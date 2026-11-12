@@ -62,7 +62,6 @@ describe(`beachball configs`, () => {
         '**/SPEC*.md',
         '**/tests/**',
       ],
-      registry: 'https://registry.npmjs.org',
       tag: 'latest',
       changelog: {
         customRenderers: {
