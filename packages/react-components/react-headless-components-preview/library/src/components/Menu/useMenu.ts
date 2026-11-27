@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import {
+  elementContains,
   useControllableState,
   useEventCallback,
   useFirstMount,
@@ -78,6 +79,8 @@ export const useMenu = (props: MenuProps): MenuState => {
     open: props.open,
     defaultOpen: props.defaultOpen,
     onOpenChange: props.onOpenChange,
+    closeOnScroll,
+    openOnContext,
   });
 
   // Like Popover: the popover (list + items) renders only while open or animating out, so a closed Menu costs only
@@ -211,7 +214,7 @@ const useMenuOpenState = (
     triggerRef: React.MutableRefObject<HTMLElement | null>;
     // eslint-disable-next-line @typescript-eslint/no-deprecated
     menuPopoverRef: React.MutableRefObject<HTMLElement | null>;
-  } & Pick<MenuProps, 'open' | 'defaultOpen' | 'onOpenChange'>,
+  } & Pick<MenuProps, 'open' | 'defaultOpen' | 'onOpenChange' | 'closeOnScroll' | 'openOnContext'>,
 ) => {
   const { targetDocument } = useFluent();
   const parentSetOpen = useMenuContext(ctx => ctx.setOpen);
@@ -266,6 +269,55 @@ const useMenuOpenState = (
       trySetOpen(e, data);
     }
   });
+
+  const onScrollOutside = useEventCallback((event: Event) =>
+    setOpen(event as MenuOpenEvent, { open: false, type: 'scrollOutside', event: event as WheelEvent | TouchEvent }),
+  );
+  const closeOnScroll = open && !!state.closeOnScroll;
+  const { menuPopoverRef, triggerRef, openOnContext } = state;
+
+  React.useEffect(() => {
+    if (!closeOnScroll || !targetDocument) {
+      return;
+    }
+
+    const insideElements = [menuPopoverRef.current, openOnContext ? null : triggerRef.current];
+
+    // A document listener sees only the host of a closed shadow root in `composedPath()`. Each shadow root that holds
+    // the menu therefore listens too: it runs first and checks the real target, and the document skips that event.
+    const roots = new Set<Document | ShadowRoot>([targetDocument]);
+    for (const element of insideElements) {
+      const root = element?.getRootNode();
+      if (root && root !== targetDocument && 'host' in root) {
+        roots.add(root as ShadowRoot);
+      }
+    }
+
+    const checked = new WeakSet<Event>();
+    const listener = (event: Event) => {
+      if (checked.has(event)) {
+        return;
+      }
+      checked.add(event);
+
+      const target = event.composedPath()[0] as Node | undefined;
+      if (!insideElements.some(element => element && elementContains(element, target ?? null))) {
+        onScrollOutside(event);
+      }
+    };
+
+    for (const root of roots) {
+      root.addEventListener('wheel', listener, { passive: true });
+      root.addEventListener('touchmove', listener, { passive: true });
+    }
+
+    return () => {
+      for (const root of roots) {
+        root.removeEventListener('wheel', listener);
+        root.removeEventListener('touchmove', listener);
+      }
+    };
+  }, [closeOnScroll, targetDocument, menuPopoverRef, triggerRef, openOnContext, onScrollOutside]);
 
   const firstMount = useFirstMount();
 
