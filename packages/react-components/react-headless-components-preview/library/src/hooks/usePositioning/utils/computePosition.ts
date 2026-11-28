@@ -14,6 +14,8 @@ export const isRendered = (element: Element): boolean => element.getClientRects(
 
 export interface ComputePositionConfig {
   tolerance?: number;
+  /** The cross axis offset, it moves aligned edges apart */
+  crossAxis?: number;
 }
 
 export interface ComputePositionReturn {
@@ -62,10 +64,18 @@ export function computePosition(
   }
 
   const block = position === ABOVE || position === BELOW;
+  const startDelta = Math.abs(block ? f.left - r.left : f.top - r.top);
+  const endDelta = Math.abs(block ? f.right - r.right : f.bottom - r.bottom);
+  const crossAxis = Math.abs(config?.crossAxis ?? 0);
+  const isOffset = (delta: number) => Math.abs(delta - crossAxis) <= tolerance;
   const align: LogicalAlignment =
-    Math.abs(block ? f.left - r.left : f.top - r.top) <= tolerance
+    startDelta <= tolerance
       ? START
-      : Math.abs(block ? f.right - r.right : f.bottom - r.bottom) <= tolerance
+      : endDelta <= tolerance
+      ? END
+      : isOffset(startDelta)
+      ? START
+      : isOffset(endDelta)
       ? END
       : CENTER;
 
@@ -73,8 +83,12 @@ export function computePosition(
 }
 
 /** Mirrors the placement of the floating element into its `data-placement` attribute */
-export function updatePlacementAttribute(reference: Measurable, floating: HTMLElement): ComputePositionReturn | null {
-  const result = computePosition(reference, floating);
+export function updatePlacementAttribute(
+  reference: Measurable,
+  floating: HTMLElement,
+  config?: ComputePositionConfig,
+): ComputePositionReturn | null {
+  const result = computePosition(reference, floating, config);
 
   if (result && floating.getAttribute('data-placement') !== result.placement) {
     floating.setAttribute('data-placement', result.placement);

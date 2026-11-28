@@ -56,27 +56,62 @@ const FLOATING_STYLES = [
 ];
 const FLOATING_ATTRIBUTES = ['data-popper-placement', 'data-popper-is-intersecting'];
 
+/** Written for CSS anchor positioning, restored when it stops positioning the container */
+const CSS_STYLES = [
+  'position',
+  // Shorthands first so that restoring them doesn't override the longhands
+  'inset',
+  'top',
+  'right',
+  'bottom',
+  'left',
+  'margin',
+  'margin-top',
+  'margin-right',
+  'margin-bottom',
+  'margin-left',
+  ...ANCHOR_STYLES,
+];
+
+const AUTO_SIZE_DIMENSION = /^(width|height)(-always)?$/;
+
+/** The inline styles that `@fluentui/react-positioning` writes with the options */
+const getFloatingStyles = ({ autoSize, matchTargetSize }: UsePositioningOptions): string[] => {
+  const dimensions =
+    autoSize === true || autoSize === 'always'
+      ? ['width', 'height']
+      : AUTO_SIZE_DIMENSION.exec(String(autoSize))?.slice(1, 2) ?? [];
+  return [
+    'position',
+    'left',
+    'top',
+    'margin',
+    'transform',
+    ...dimensions.flatMap(dimension => [
+      dimension,
+      `max-${dimension}`,
+      'box-sizing',
+      `overflow-${dimension === 'width' ? 'x' : 'y'}`,
+    ]),
+    ...(matchTargetSize === 'width' ? ['width', '--fui-match-target-size'] : []),
+  ];
+};
+
 const preserveStyles = (node: HTMLElement, properties: string[]) => {
+  const read = (property: string) =>
+    `${node.style.getPropertyValue(property)}!${node.style.getPropertyPriority(property)}`;
   const original = properties.map(property => [
     property,
     node.style.getPropertyValue(property),
     node.style.getPropertyPriority(property),
   ]);
-  let written: string[][] | undefined;
-  const record = () => {
-    written = properties.map(property => [
-      node.style.getPropertyValue(property),
-      node.style.getPropertyPriority(property),
-    ]);
-  };
+  // The values of the properties that the engine wrote, as of its last completed positioning pass
+  const written = new Map<string, string>();
+  const record = (owned: string[] = properties) => owned.forEach(property => written.set(property, read(property)));
   const restore = () => {
-    original.forEach(([property, value, priority], index) => {
-      // A consumer may have replaced an engine's inline value since the last completed positioning pass.
-      if (
-        written &&
-        (node.style.getPropertyValue(property) !== written[index][0] ||
-          node.style.getPropertyPriority(property) !== written[index][1])
-      ) {
+    original.forEach(([property, value, priority]) => {
+      // After a completed pass, only restore what the engine wrote and a consumer hasn't replaced since.
+      if (written.size && written.get(property) !== read(property)) {
         return;
       }
       if (value) {
@@ -202,7 +237,7 @@ export function usePositioning(options: UsePositioningOptions): PositioningRetur
   const floatingPositioningRef = React.useRef<PositioningImperativeRef>(null);
   const onFloatingPositioningEnd = useEventCallback((event: PositioningEndEvent) => {
     if (jsMode) {
-      floatingStylesRef.current?.record();
+      floatingStylesRef.current?.record(getFloatingStyles(options));
       if (containerEl && effectiveTarget) {
         updatePlacementAttribute(effectiveTarget, containerEl);
       }
@@ -220,7 +255,8 @@ export function usePositioning(options: UsePositioningOptions): PositioningRetur
     align: blockPosition || align === CENTER ? align : align === START ? 'top' : 'bottom',
     // The defaults are different
     position,
-    strategy,
+    // `@fluentui/react-positioning` resolves any explicit strategy to `fixed`, and `absolute` without one
+    strategy: strategy === 'absolute' ? undefined : strategy,
     target: overrideTarget,
     positioningRef: floatingPositioningRef,
     enabled: enabled && jsMode,
@@ -277,6 +313,9 @@ export function usePositioning(options: UsePositioningOptions): PositioningRetur
       return;
     }
 
+    // Disabling, the other engine and unmounting release the container: restore what this effect wrote
+    const saved = preserveStyles(node, jsMode ? ANCHOR_STYLES : CSS_STYLES);
+    const originalPlacement = node.getAttribute('data-placement');
     const set = (property: string, value: string | null) =>
       value === null ? node.style.removeProperty(property) : node.style.setProperty(property, value);
     const setAxisMargin = (axis: 'block' | 'inline', px: number) => {
@@ -291,39 +330,47 @@ export function usePositioning(options: UsePositioningOptions): PositioningRetur
     if (jsMode) {
       // Positioned by `@fluentui/react-positioning`, it writes the position and the offsets
       ANCHOR_STYLES.forEach(property => set(property, null));
-      return;
-    }
-
-    Object.assign(node.style, { position: strategy, inset: 'auto', margin: '0' });
-    setAxisMargin(blockPosition ? 'block' : 'inline', mainAxis);
-    setAxisMargin(blockPosition ? 'inline' : 'block', crossAxis);
-    set('position-anchor', anchorName);
-
-    if (coverTarget) {
-      set('position-area', 'center');
-      set('align-self', blockPosition ? (position === ABOVE ? END : START) : align);
-      set('justify-self', blockPosition ? align : position === BEFORE ? END : START);
-      set('position-try-fallbacks', null);
-      return;
-    }
-
-    set('position-area', positionArea);
-
-    /*
-     * Workaround for https://crbug.com/438334710: Chromium (<=130-ish) doesn't
-     * apply the implicit `anchor-center` self-alignment that the spec defines
-     * for single-keyword `position-area` values (`block-start`, `block-end`,
-     * `inline-start`, `inline-end`) or `span-all`.
-     */
-    if (align === CENTER) {
-      set('place-self', 'anchor-center');
     } else {
-      set('place-self', null);
-      set('align-self', null);
-      set('justify-self', null);
-    }
+      Object.assign(node.style, { position: strategy, inset: 'auto', margin: '0' });
+      setAxisMargin(blockPosition ? 'block' : 'inline', mainAxis);
+      setAxisMargin(blockPosition ? 'inline' : 'block', crossAxis);
+      set('position-anchor', anchorName);
 
-    set('position-try-fallbacks', pinned ? null : fallbackAreas);
+      if (coverTarget) {
+        set('position-area', 'center');
+        set('align-self', blockPosition ? (position === ABOVE ? END : START) : align);
+        set('justify-self', blockPosition ? align : position === BEFORE ? END : START);
+        set('position-try-fallbacks', null);
+      } else {
+        set('position-area', positionArea);
+
+        /*
+         * Workaround for https://crbug.com/438334710: Chromium (<=130-ish) doesn't
+         * apply the implicit `anchor-center` self-alignment that the spec defines
+         * for single-keyword `position-area` values (`block-start`, `block-end`,
+         * `inline-start`, `inline-end`) or `span-all`.
+         */
+        if (align === CENTER) {
+          set('place-self', 'anchor-center');
+        } else {
+          set('place-self', null);
+          set('align-self', null);
+          set('justify-self', null);
+        }
+
+        set('position-try-fallbacks', pinned ? null : fallbackAreas);
+      }
+    }
+    saved.record();
+
+    return () => {
+      saved.restore();
+      if (originalPlacement === null) {
+        node.removeAttribute('data-placement');
+      } else {
+        node.setAttribute('data-placement', originalPlacement);
+      }
+    };
   }, [
     containerEl,
     enabled,

@@ -794,6 +794,48 @@ describe('usePositioning with options that need JavaScript', () => {
     expect(container.style.getPropertyValue('position')).toBe('');
   });
 
+  it('restores the container and the trigger when CSS positioning is disabled without unmounting', () => {
+    const result = mountHook({ position: 'below', align: 'start', offset: 4 });
+    const target = document.createElement('div');
+    const container = document.createElement('div');
+    container.style.cssText = 'position:relative;top:5px;margin-left:3px';
+    const original = container.style.cssText;
+    act(() => {
+      result.current.targetRef(target);
+      result.current.containerRef(container);
+    });
+    expect(container.style.getPropertyValue('position-anchor')).not.toBe('');
+    container.setAttribute('data-popper-reference-hidden', '');
+
+    result.rerender({ position: 'below', align: 'start', offset: 4, enabled: false });
+
+    expect(container.style.cssText).toBe(original);
+    expect(container.hasAttribute('data-placement')).toBe(false);
+    expect(container.hasAttribute('data-popper-reference-hidden')).toBe(false);
+    expect(target.style.getPropertyValue('anchor-name')).toBe('');
+  });
+
+  it('keeps consumer styles that the JS engine does not write after a completed update', async () => {
+    const positioningRef = React.createRef<{ updatePosition: () => void }>();
+    const ref = positioningRef as UsePositioningOptions['positioningRef'];
+    const { result, target, container } = mountWithTargets({ offset: () => 0, positioningRef: ref });
+    container.style.height = '73px';
+    document.body.append(target, container);
+    await flushPositioning();
+    container.style.height = '123px';
+    act(() => {
+      positioningRef.current?.updatePosition();
+    });
+    await flushPositioning();
+
+    result.rerender({ positioningRef: ref });
+
+    expect(container.style.height).toBe('123px');
+    expect(container.style.getPropertyValue('position-anchor')).not.toBe('');
+    target.remove();
+    container.remove();
+  });
+
   it('does not position when it is disabled and needs JavaScript', () => {
     mountWithTargets({ position: 'below', autoSize: true, enabled: false });
 

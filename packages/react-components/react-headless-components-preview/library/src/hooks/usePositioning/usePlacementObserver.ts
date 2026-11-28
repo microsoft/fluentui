@@ -5,6 +5,7 @@ import { useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-uti
 import type { UsePositioningOptions } from './types';
 import { ABOVE, AFTER, BEFORE, BELOW, CENTER, END, START } from './constants';
 import { applyVisibility, getPlacementString, isRendered, updatePlacementAttribute } from './utils';
+import { DATA_POSITIONING_ESCAPED, DATA_POSITIONING_HIDDEN } from './utils/visibility';
 import { normalizeAlign } from './utils/placement';
 
 type PlacementObserverOptions = Pick<
@@ -59,7 +60,7 @@ export function usePlacementObserver(
       rtl && (position === ABOVE || position === BELOW) && align !== CENTER ? (align === START ? END : START) : align;
     const physicalPosition =
       rtl && (position === BEFORE || position === AFTER) ? (position === BEFORE ? AFTER : BEFORE) : position;
-    const placement = (!coverTarget && updatePlacementAttribute(targetEl, containerEl)) || {
+    const placement = (!coverTarget && updatePlacementAttribute(targetEl, containerEl, { crossAxis })) || {
       position: physicalPosition,
       align: physicalAlign,
       placement: getPlacementString(physicalPosition, physicalAlign),
@@ -126,6 +127,8 @@ export function usePlacementObserver(
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
       stopListening();
+      containerEl.removeAttribute(DATA_POSITIONING_HIDDEN);
+      containerEl.removeAttribute(DATA_POSITIONING_ESCAPED);
     };
   }, [containerEl, targetEl, disableUpdateOnResize, update]);
 

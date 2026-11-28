@@ -2,7 +2,7 @@ import * as React from 'react';
 import { mount } from '@fluentui/scripts-cypress';
 import { Provider_unstable as Provider } from '@fluentui/react-shared-contexts';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
-import type { Alignment, Position } from '@fluentui/react-positioning';
+import type { Alignment, Position, PositioningImperativeRef } from '@fluentui/react-positioning';
 import { usePositioning } from './usePositioning';
 import type { UsePositioningOptions } from './types';
 
@@ -34,6 +34,8 @@ interface Scenario {
 
 interface Result {
   rect: Rect;
+  /** The placement of the last completion */
+  placement: string | undefined;
   anchorName: string;
   arrow: Rect | null;
   maxHeight: string;
@@ -43,9 +45,16 @@ const POSITIONS: Position[] = ['above', 'below', 'before', 'after'];
 const ALIGNMENTS: Alignment[] = ['start', 'center', 'end'];
 const ANCHOR = { left: 450, top: 300, width: 100, height: 40 };
 
+let lastPlacement: string | undefined;
+
 const Content: ForwardRefComponent<Scenario> = React.forwardRef(
   ({ options, arrow, height = 100, anchor = ANCHOR }, ref) => {
-    const { targetRef, containerRef, arrowRef } = usePositioning(options);
+    const { targetRef, containerRef, arrowRef } = usePositioning({
+      ...options,
+      onPositioningEnd: event => {
+        lastPlacement = event.detail.placement;
+      },
+    });
 
     return (
       <div ref={ref} style={{ position: 'absolute', inset: 0 }}>
@@ -125,6 +134,64 @@ const Handoff: ForwardRefComponent<{ sizing: 'match' | 'auto' }> = React.forward
   );
 });
 
+/** Positions with each of the options in turn, "Next step" moves to the next ones */
+const Steps: ForwardRefComponent<{
+  steps: UsePositioningOptions[];
+  wrapperStyle?: React.CSSProperties;
+  popupStyle?: React.CSSProperties;
+  anchor?: Rect;
+}> = React.forwardRef(({ steps, wrapperStyle, popupStyle, anchor = ANCHOR }, ref) => {
+  const [step, setStep] = React.useState(0);
+  const { targetRef, containerRef } = usePositioning(steps[step]);
+  return (
+    <div ref={ref}>
+      <button onClick={() => setStep(value => value + 1)}>Next step</button>
+      <div style={wrapperStyle} data-testid="wrapper">
+        <div ref={targetRef} data-testid="anchor" style={{ position: 'absolute', ...anchor }} />
+        <div ref={containerRef} data-testid="popup" style={{ width: 200, height: 100, ...popupStyle }} />
+      </div>
+    </div>
+  );
+});
+
+/** Two surfaces anchored to one trigger, the second can be removed */
+const SharedTrigger: ForwardRefComponent<object> = React.forwardRef((_, ref) => {
+  const [second, setSecond] = React.useState(true);
+  const first = usePositioning({ position: 'below', align: 'start' });
+  const other = usePositioning({ position: 'above', align: 'start', enabled: second });
+  const { targetRef: firstTargetRef } = first;
+  const { targetRef: otherTargetRef } = other;
+  const targetRef = React.useCallback(
+    (node: HTMLElement | null) => {
+      firstTargetRef(node);
+      otherTargetRef(node);
+    },
+    [firstTargetRef, otherTargetRef],
+  );
+  return (
+    <div ref={ref}>
+      <button onClick={() => setSecond(false)}>Remove second</button>
+      <div ref={targetRef} data-testid="anchor" style={{ position: 'absolute', ...ANCHOR }} />
+      <div ref={first.containerRef} data-testid="popup" style={{ width: 200, height: 100 }} />
+      {second && <div ref={other.containerRef} data-testid="second" style={{ width: 200, height: 100 }} />}
+    </div>
+  );
+});
+
+const ScaledTarget: ForwardRefComponent<object> = React.forwardRef((_, ref) => {
+  const { targetRef, containerRef } = usePositioning({ position: 'below' });
+  return (
+    <div ref={ref}>
+      <div
+        ref={targetRef}
+        data-testid="anchor"
+        style={{ position: 'absolute', left: 75, top: 10, width: 10, height: 10 }}
+      />
+      <div ref={containerRef} data-testid="popup" style={{ width: 20, height: 20 }} />
+    </div>
+  );
+});
+
 const nextFrame = () =>
   new Promise<void>(resolve => {
     requestAnimationFrame(() => resolve());
@@ -145,6 +212,7 @@ function render(scenario: Scenario, withoutAnchors: boolean): Cypress.Chainable<
 
   return cy
     .then(() => {
+      lastPlacement = undefined;
       if (withoutAnchors) {
         window.CSS.supports = () => false;
       }
@@ -170,6 +238,7 @@ function render(scenario: Scenario, withoutAnchors: boolean): Cypress.Chainable<
 
         return {
           rect: toRect(popup),
+          placement: lastPlacement,
           anchorName: anchor.style.getPropertyValue('anchor-name'),
           arrow: arrow && toRect(arrow),
           maxHeight: popup.style.maxHeight,
@@ -246,7 +315,7 @@ describe('usePositioning', () => {
   const updates: Array<[UsePositioningOptions, string]> = [
     [{ position: 'above' }, 'top-start'],
     [{ align: 'end' }, 'bottom-end'],
-    [{ offset: { mainAxis: 8, crossAxis: 4 } }, 'bottom'],
+    [{ offset: { mainAxis: 8, crossAxis: 4 } }, 'bottom-start'],
     [{ coverTarget: true }, 'bottom-start'],
   ];
   updates.forEach(([next, placement]) => {
@@ -376,6 +445,182 @@ describe('usePositioning', () => {
     ]);
 
     compare(scenarios).should('deep.equal', []);
+  });
+
+  const skipWithoutAnchors = (context: Mocha.Context) =>
+    cy.window().then(win => {
+      if (!win.CSS.supports('(anchor-name: --a) and (position-area: top)')) {
+        context.skip();
+      }
+    });
+  const popup = () => document.querySelector('[data-testid="popup"]') as HTMLElement;
+  const anchor = () => document.querySelector('[data-testid="anchor"]') as HTMLElement;
+  const expectBelowStart = () => {
+    const target = anchor().getBoundingClientRect();
+    const { left, top } = popup().getBoundingClientRect();
+    expect(left).to.be.closeTo(target.left, 0.5);
+    expect(top).to.be.closeTo(target.bottom, 0.5);
+  };
+
+  it('releases the surface when CSS positioning is disabled at runtime, and positions it again when enabled', function () {
+    skipWithoutAnchors(this);
+    const options: UsePositioningOptions = { position: 'below', align: 'start' };
+    mount(<Steps steps={[options, { ...options, enabled: false }, options]} />);
+    cy.get('[data-testid="popup"]').should(() => expectBelowStart());
+    cy.contains('Next step').click();
+    cy.get('[data-testid="popup"]').should($popup => {
+      const style = $popup[0].style;
+      expect(style.position).to.equal('');
+      expect(style.getPropertyValue('position-anchor')).to.equal('');
+      expect(style.getPropertyValue('position-area')).to.equal('');
+      expect(style.getPropertyValue('position-try-fallbacks')).to.equal('');
+      expect(getComputedStyle($popup[0]).position).to.equal('static');
+      expect($popup[0].hasAttribute('data-placement')).to.equal(false);
+      expect(anchor().style.getPropertyValue('anchor-name')).to.equal('');
+    });
+    cy.contains('Next step').click();
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].style.getPropertyValue('position-anchor')).not.to.equal('');
+      expectBelowStart();
+    });
+  });
+
+  it('keeps a consumer edit made after a completed JavaScript update on the handoff to CSS', function () {
+    skipWithoutAnchors(this);
+    const positioningRef = React.createRef<PositioningImperativeRef>();
+    const options: UsePositioningOptions = { position: 'below', align: 'start', positioningRef };
+    mount(<Steps steps={[{ ...options, offset: () => 0 }, options]} popupStyle={{ height: 73 }} />);
+    cy.get('[data-testid="popup"]')
+      .should($popup => expect($popup[0].hasAttribute('data-popper-placement')).to.equal(true))
+      .then(
+        $popup =>
+          new Promise<void>(resolve => {
+            $popup[0].addEventListener('fui-positioningend', () => resolve(), { once: true });
+            $popup[0].style.height = '123px';
+            positioningRef.current!.updatePosition();
+          }),
+      );
+    cy.contains('Next step').click();
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].style.getPropertyValue('position-anchor')).not.to.equal('');
+      expect($popup[0].style.height).to.equal('123px');
+      expect($popup[0].getBoundingClientRect().height).to.equal(123);
+    });
+  });
+
+  it('positions with strategy: absolute in an offset containing block with CSS, JavaScript and back', function () {
+    skipWithoutAnchors(this);
+    const options: UsePositioningOptions = { position: 'below', align: 'start', strategy: 'absolute' };
+    const wrapperStyle: React.CSSProperties = { position: 'relative', left: 37, top: 23, height: 600 };
+    mount(<Steps steps={[options, { ...options, offset: () => 0 }, options]} wrapperStyle={wrapperStyle} />);
+    const assertAbsolute = (css: boolean) =>
+      cy.get('[data-testid="popup"]').should($popup => {
+        expect($popup[0].style.getPropertyValue('position-anchor') !== '').to.equal(css);
+        expect($popup[0].style.position).to.equal('absolute');
+        expect($popup[0].offsetParent).to.equal(document.querySelector('[data-testid="wrapper"]'));
+        expectBelowStart();
+      });
+    assertAbsolute(true);
+    cy.contains('Next step').click();
+    assertAbsolute(false);
+    cy.contains('Next step').click();
+    assertAbsolute(true);
+  });
+
+  it('reports the same placement with a cross axis offset with CSS and JavaScript', function () {
+    skipWithoutAnchors(this);
+    const scenario: Scenario = {
+      options: { position: 'below', align: 'start', offset: { mainAxis: 8, crossAxis: 4 } },
+    };
+    render(scenario, false).then(css =>
+      render(scenario, true).then(js => {
+        expect(css.anchorName).not.to.equal('');
+        expect(js.anchorName).to.equal('');
+        expect(css.rect).to.deep.equal(js.rect);
+        expect(css.placement).to.equal('bottom-start');
+        expect(js.placement).to.equal('bottom-start');
+      }),
+    );
+  });
+
+  it('does not hide a target that is visible in a scaled clipping ancestor', () => {
+    mount(
+      <div style={{ position: 'absolute', left: 0, top: 0, transform: 'scale(2)', transformOrigin: '0 0' }}>
+        <div style={{ position: 'relative', width: 100, height: 100, overflow: 'hidden' }}>
+          <ScaledTarget />
+        </div>
+      </div>,
+    );
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect(anchor().getBoundingClientRect().left).to.equal(150);
+      expect($popup[0].hasAttribute('data-placement')).to.equal(true);
+      expect($popup[0].hasAttribute('data-popper-reference-hidden')).to.equal(false);
+    });
+  });
+
+  it('switches to a virtual target with setTarget() in JavaScript, and back to the trigger with CSS', function () {
+    skipWithoutAnchors(this);
+    const positioningRef = React.createRef<PositioningImperativeRef>();
+    mount(<Steps steps={[{ position: 'below', align: 'start', positioningRef }]} />);
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].style.getPropertyValue('position-anchor')).not.to.equal('');
+      expectBelowStart();
+    });
+    cy.then(() => positioningRef.current!.setTarget({ getBoundingClientRect: () => new DOMRect(100, 120, 20, 30) }));
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].style.getPropertyValue('position-anchor')).to.equal('');
+      expect(anchor().style.getPropertyValue('anchor-name')).to.equal('');
+      expect(toRect($popup[0])).to.deep.equal({ left: 100, top: 150, width: 200, height: 100 });
+    });
+    cy.then(() => positioningRef.current!.setTarget(null));
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].style.getPropertyValue('position-anchor')).not.to.equal('');
+      expect($popup[0].style.transform).to.equal('');
+      expectBelowStart();
+    });
+  });
+
+  it('keeps the anchor of a surface when another surface of the same trigger is removed', function () {
+    skipWithoutAnchors(this);
+    mount(<SharedTrigger />);
+    cy.get('[data-testid="second"]').should($second => {
+      expect(anchor().style.getPropertyValue('anchor-name').split(',')).to.have.length(2);
+      expect($second[0].getBoundingClientRect().bottom).to.equal(anchor().getBoundingClientRect().top);
+      expectBelowStart();
+    });
+    cy.contains('Remove second').click();
+    cy.get('[data-testid="second"]').should('not.exist');
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect(anchor().style.getPropertyValue('anchor-name')).to.equal(
+        $popup[0].style.getPropertyValue('position-anchor'),
+      );
+      expectBelowStart();
+    });
+  });
+
+  it('marks the target hidden when it is scrolled out of its scroll container, and visible when scrolled back', () => {
+    mount(
+      <div
+        data-testid="scroller"
+        style={{ position: 'absolute', left: 400, top: 200, width: 300, height: 300, overflow: 'auto' }}
+      >
+        <div style={{ position: 'relative', height: 1000 }}>
+          <Steps
+            steps={[{ position: 'below', align: 'start' }]}
+            anchor={{ left: 50, top: 100, width: 100, height: 40 }}
+          />
+        </div>
+      </div>,
+    );
+    const hidden = (value: boolean) =>
+      cy
+        .get('[data-testid="popup"]')
+        .should($popup => expect($popup[0].hasAttribute('data-popper-reference-hidden')).to.equal(value));
+    hidden(false);
+    cy.get('[data-testid="scroller"]').scrollTo(0, 500);
+    hidden(true);
+    cy.get('[data-testid="scroller"]').scrollTo(0, 0);
+    hidden(false);
   });
 
   it('positions in JavaScript when there is an arrow', () => {

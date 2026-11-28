@@ -14,12 +14,15 @@ export const getViewportRect = (element: Element): Rect => {
 
 /** The area inside the borders of an element, in the viewport */
 export const getPaddingBox = (element: HTMLElement): Rect => {
-  const { left, top } = element.getBoundingClientRect();
+  const { left, top, width, height } = element.getBoundingClientRect();
+  // The rect is transformed (e.g. by a `scale()` of the element or an ancestor), the client sizes are not
+  const scaleX = element.offsetWidth ? width / element.offsetWidth : 1;
+  const scaleY = element.offsetHeight ? height / element.offsetHeight : 1;
   return {
-    left: left + element.clientLeft,
-    top: top + element.clientTop,
-    width: element.clientWidth,
-    height: element.clientHeight,
+    left: left + element.clientLeft * scaleX,
+    top: top + element.clientTop * scaleY,
+    width: element.clientWidth * scaleX,
+    height: element.clientHeight * scaleY,
   };
 };
 

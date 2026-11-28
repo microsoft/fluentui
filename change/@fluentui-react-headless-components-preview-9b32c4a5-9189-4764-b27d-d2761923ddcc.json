@@ -1,6 +1,6 @@
 {
   "type": "minor",
-  "comment": "feat(usePositioning): fall back to usePositioning() from @fluentui/react-positioning when CSS anchor positioning is not supported or an option needs JavaScript (autoSize, boundaries, nonzero flip boundary padding, function offsets, arrows, virtual targets), and return arrowRef. Preserve the headless placement defaults, shared trigger anchors and consumer sizing/overflow during engine handoffs, and dispatch positioning completion consistently from both engines, including overlapping and covered targets and CSS option updates.",
+  "comment": "feat(usePositioning): fall back to usePositioning() from @fluentui/react-positioning when CSS anchor positioning is not supported or an option needs JavaScript (autoSize, boundaries, nonzero flip boundary padding, function offsets, arrows, virtual targets), and return arrowRef. Preserve the headless placement defaults, shared trigger anchors and consumer sizing/overflow during engine handoffs, and dispatch positioning completion consistently from both engines, including overlapping and covered targets and CSS option updates. Restore CSS-owned styles and placement attributes when positioning is disabled, keep consumer styles that the JavaScript engine does not write, honor strategy: 'absolute' in JavaScript, detect start/end placement with cross axis offsets and account for scaled clipping ancestors.",
   "packageName": "@fluentui/react-headless-components-preview",
   "email": "dmytrokirpa@microsoft.com"
 }
