@@ -1,5 +1,4 @@
-import type { ComponentProps, ComponentState, RefAttributes, Slot } from '@fluentui/react-utilities';
-import type { ButtonProps } from '../../Button';
+import type { ComponentProps, ComponentState, Slot } from '@fluentui/react-utilities';
 
 export type CarouselDirectionButtonSlots = {
   /**
@@ -9,18 +8,20 @@ export type CarouselDirectionButtonSlots = {
   root: Slot<'div'>;
   /**
    * Icon-only button, named "Previous" or "Next" through `aria-label` unless it has its own `aria-label` or
-   * `aria-labelledby`. Supply the chevron through `button={{ icon }}`; mirror it in RTL. To add a tooltip, wrap the
-   * button in a slot render function; `disabledFocusable` marks an arrow that is unavailable.
+   * `aria-labelledby`. Pass the chevron as its children and mirror it in RTL. While the arrow is unavailable it has
+   * `aria-disabled="true"`. To add a tooltip, wrap the button in a slot render function.
    */
-  button: NonNullable<Slot<Extract<ButtonProps, { as?: 'button' }> & RefAttributes<HTMLButtonElement>>>;
+  button: NonNullable<Slot<'button'>>;
 };
 
 export type CarouselDirectionButtonProps = ComponentProps<Partial<CarouselDirectionButtonSlots>>;
 
 export type CarouselDirectionButtonState = ComponentState<CarouselDirectionButtonSlots> & {
   root: {
+    /** Which arrow this is; also marks its layout slot while hidden. */
     'data-carousel-button': 'previous' | 'next';
   };
+  /** Which direction the button navigates. */
   kind: 'previous' | 'next';
   /** False when the collection isn't paged: fewer than two groups, or controls that can't reach every group. */
   rendered: boolean;

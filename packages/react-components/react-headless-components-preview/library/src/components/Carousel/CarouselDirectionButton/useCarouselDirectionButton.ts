@@ -3,7 +3,6 @@
 import * as React from 'react';
 import { mergeCallbacks, slot, useIsomorphicLayoutEffect, useMergedRefs } from '@fluentui/react-utilities';
 import { getActiveElement } from '../../../hooks/top-layer/utils';
-import { Button } from '../../Button';
 import {
   isControlDisabled,
   isControlHidden,
@@ -27,7 +26,7 @@ export const useCarouselDirectionButton = (
   const context = useCarouselContext();
   const { button, ...rest } = props;
   const unavailable = kind === 'previous' ? context.previousUnavailable : context.nextUnavailable;
-  const buttonSlot = slot.always(button, { elementType: Button });
+  const buttonSlot = slot.always(button, { elementType: 'button' });
   const present = !isControlHidden(props) && !isControlHidden(buttonSlot);
   const wrapperDisabled = isControlDisabled(rest);
   const enabled = !wrapperDisabled && !isControlDisabled(buttonSlot);
@@ -73,23 +72,27 @@ export const useCarouselDirectionButton = (
   );
   const rootRef = useMergedRefs(ref, wrapper, inertRef);
   const named = !!buttonSlot['aria-label'] || !!buttonSlot['aria-labelledby'];
+  const navigate = kind === 'previous' ? context.previous : context.next;
   const control = {
+    type: 'button' as const,
     ...buttonSlot,
     'aria-controls': context.viewportId,
     'aria-label': named ? buttonSlot['aria-label'] : kind === 'previous' ? 'Previous' : 'Next',
-    'aria-disabled': wrapperDisabled || buttonSlot['aria-disabled'],
+    // An unavailable arrow stays focusable as an anchor until the transition settles; a render callback can read it.
+    'aria-disabled': wrapperDisabled || unavailable || buttonSlot['aria-disabled'] || undefined,
     'data-carousel-action': kind,
     ref: controlRef,
     autoFocus: undefined,
-    disabled: buttonSlot.disabled || unavailable,
-    // An unavailable arrow stays a focusable anchor until the transition settles; a render callback can read it.
-    disabledFocusable: buttonSlot.disabledFocusable || (!buttonSlot.disabled && unavailable),
     onFocus: mergeCallbacks(buttonSlot.onFocus, () => setFocused(true)),
     onBlur: mergeCallbacks(buttonSlot.onBlur, () => setFocused(false)),
-    onClick: mergeCallbacks(buttonSlot.onClick, kind === 'previous' ? context.previous : context.next),
+    onClick: mergeCallbacks(buttonSlot.onClick, (event: React.MouseEvent<HTMLButtonElement>) => {
+      if (enabled && !unavailable) {
+        navigate(event);
+      }
+    }),
   };
   return {
-    components: { root: 'div', button: Button },
+    components: { root: 'div', button: 'button' },
     root: Object.assign(
       slot.always(
         {

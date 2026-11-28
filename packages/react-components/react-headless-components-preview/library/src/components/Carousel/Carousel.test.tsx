@@ -132,8 +132,9 @@ describe('Carousel', () => {
   });
 
   it.each(['disabled', 'disabledFocusable'] as const)('honors %s for directions and playback', restriction => {
-    const restricted = { [restriction]: true };
-    render(example({ next: { button: restricted }, autoplay: restricted }));
+    // The arrow is a plain button: `aria-disabled` keeps it focusable, as `disabledFocusable` does for playback.
+    const arrow = restriction === 'disabled' ? { disabled: true } : { 'aria-disabled': true };
+    render(example({ next: { button: arrow }, autoplay: { [restriction]: true } }));
     for (const name of ['Play', 'Next']) {
       const button = screen.getByRole('button', { name });
       if (restriction === 'disabled') {
@@ -200,7 +201,7 @@ describe('Carousel', () => {
     { button: { hidden: true } },
     { button: { inert: true } },
     { button: { disabled: true } },
-    { button: { disabledFocusable: true } },
+    { button: { 'aria-disabled': true } },
   ])('does not hide slides behind unavailable sequential controls (%p)', next => {
     render(example({ next, nav: false }));
     expect(screen.getAllByRole('group', { name: /^Slide/ })).toHaveLength(items.length);
@@ -447,14 +448,14 @@ describe('Carousel', () => {
   });
 
   it('unmounts a custom arrow at a boundary, keeping its empty slot', () => {
-    const seen: (boolean | undefined)[] = [];
-    const track = (Component: React.ElementType, props: { disabledFocusable?: boolean }) => {
-      seen.push(props.disabledFocusable);
+    const seen: React.AriaAttributes['aria-disabled'][] = [];
+    const track = (Component: React.ElementType, props: React.ComponentProps<'button'>) => {
+      seen.push(props['aria-disabled']);
       return <Component {...props} />;
     };
     const { container } = render(example({ next: { button: { children: track } } }));
     const next = screen.getByRole('button', { name: 'Next' });
-    expect(seen[seen.length - 1]).toBe(false);
+    expect(seen[seen.length - 1]).toBeUndefined();
     fireEvent.click(next);
     fireEvent.click(next);
     expect(selected()).toHaveAttribute('aria-label', 'Page 3 of 3');
@@ -465,7 +466,7 @@ describe('Carousel', () => {
     expect(slot).toBeEmptyDOMElement();
     fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
     expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument();
-    expect(seen[seen.length - 1]).toBe(false);
+    expect(seen[seen.length - 1]).toBeUndefined();
   });
 
   it('changes pages immediately without page animations', () => {

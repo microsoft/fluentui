@@ -12,7 +12,6 @@ import type { EventHandler } from '@fluentui/react-utilities';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
 import * as React_2 from 'react';
-import type { RefAttributes } from '@fluentui/react-utilities';
 import type { Slot } from '@fluentui/react-utilities';
 
 // @public
@@ -98,9 +97,7 @@ export { CarouselDirectionButtonProps as CarouselPreviousProps }
 // @public (undocumented)
 type CarouselDirectionButtonSlots = {
     root: Slot<'div'>;
-    button: NonNullable<Slot<Extract<ButtonBaseProps, {
-        as?: 'button';
-    }> & RefAttributes<HTMLButtonElement>>>;
+    button: NonNullable<Slot<'button'>>;
 };
 export { CarouselDirectionButtonSlots as CarouselNextSlots }
 export { CarouselDirectionButtonSlots as CarouselPreviousSlots }

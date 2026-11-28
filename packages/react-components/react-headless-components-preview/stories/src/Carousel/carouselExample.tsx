@@ -66,15 +66,6 @@ export const WorkshopSlide = ({ track, title, description, when }: Workshop): Re
   </>
 );
 
-/**
- * Arrow glyphs live in an `aria-hidden` span, so the button's label alone names it.
- * A factory rather than exported objects: Storybook's docgen tags exported values, which would then be spread onto the span.
- */
-export const arrowIcon = (direction: 'previous' | 'next'): { children: React.ReactElement; 'aria-hidden': true } => ({
-  children: direction === 'previous' ? <ChevronLeftRegular /> : <ChevronRightRegular />,
-  'aria-hidden': true as const,
-});
-
 /** Keeps the tooltip closed, and drops a pending show, while the arrow is unavailable. */
 const ArrowTooltip = ({
   label,
@@ -111,17 +102,26 @@ const ArrowTooltip = ({
 };
 
 /**
- * Arrows have no built-in tooltip. Compose one through the button slot's render function. The button keeps its
- * `aria-label` ("Previous"/"Next" by default), so the tooltip only shows that name and stays `inaccessible`.
- * `disabledFocusable` marks an unavailable arrow, including one hidden at the first or last group.
+ * Props for the plain-button arrow slot. Arrows have no built-in tooltip, so the slot render function composes one
+ * and draws the chevron in an `aria-hidden` span, leaving the button's `aria-label` ("Previous"/"Next" by default)
+ * as its name; the tooltip only shows that name and stays `inaccessible`. `aria-disabled` marks an unavailable arrow.
+ * A factory rather than exported objects: Storybook's docgen tags exported values.
  */
-export const arrowTooltip: SlotRenderFunction<
-  React.ComponentPropsWithRef<'button'> & { disabledFocusable?: boolean }
-> = (Component, props) => (
-  <ArrowTooltip label={props['aria-label']} unavailable={!!props.disabledFocusable}>
-    <Component {...props} />
-  </ArrowTooltip>
-);
+export const arrowButton = (
+  direction: 'previous' | 'next',
+): { className: string; children: SlotRenderFunction<React.ComponentPropsWithRef<'button'>> } => ({
+  className: styles.button,
+  children: (Component, props) => (
+    <ArrowTooltip
+      label={props['aria-label']}
+      unavailable={props['aria-disabled'] === true || props['aria-disabled'] === 'true'}
+    >
+      <Component {...props}>
+        <span aria-hidden="true">{direction === 'previous' ? <ChevronLeftRegular /> : <ChevronRightRegular />}</span>
+      </Component>
+    </ArrowTooltip>
+  ),
+});
 
 /** Shared story composition: autoplay button first, arrows around the viewport, nav below. */
 export const CarouselExample = ({
@@ -131,7 +131,7 @@ export const CarouselExample = ({
 }: CarouselProps & { slides: React.ReactNode[]; autoplay?: boolean }): React.ReactElement => (
   <Carousel className={styles.carousel} {...props}>
     {autoplay && <CarouselAutoplayButton className={`${styles.button} ${styles.playback}`} />}
-    <CarouselPrevious button={{ className: styles.button, icon: arrowIcon('previous'), children: arrowTooltip }} />
+    <CarouselPrevious button={arrowButton('previous')} />
     <CarouselViewport className={styles.viewport}>
       {slides.map((slide, i) => (
         <CarouselCard key={i} className={styles.card}>
@@ -139,7 +139,7 @@ export const CarouselExample = ({
         </CarouselCard>
       ))}
     </CarouselViewport>
-    <CarouselNext button={{ className: styles.button, icon: arrowIcon('next'), children: arrowTooltip }} />
+    <CarouselNext button={arrowButton('next')} />
     <CarouselNav className={styles.nav}>
       <CarouselNavButton className={styles.navButton} indicator={{ className: styles.indicator }} />
     </CarouselNav>

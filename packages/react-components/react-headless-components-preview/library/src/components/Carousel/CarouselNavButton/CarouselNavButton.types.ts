@@ -11,6 +11,7 @@ export type CarouselNavButtonProps = ComponentProps<Partial<CarouselNavButtonSlo
 
 export type CarouselNavButtonState = ComponentState<CarouselNavButtonSlots> & {
   root: {
+    /** Present on the tab of the selected group. */
     'data-selected'?: string;
   };
 };

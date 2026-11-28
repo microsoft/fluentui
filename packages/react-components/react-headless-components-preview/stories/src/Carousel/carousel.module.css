@@ -252,13 +252,15 @@
 }
 
 .button[data-disabled],
-.button[data-disabled-focusable] {
+.button[data-disabled-focusable],
+.button[aria-disabled='true'] {
   opacity: 0.4;
   cursor: not-allowed;
 }
 
 .button[data-disabled]:hover,
-.button[data-disabled-focusable]:hover {
+.button[data-disabled-focusable]:hover,
+.button[aria-disabled='true']:hover {
   background: var(--bg-elev);
   border-color: var(--border-strong);
 }

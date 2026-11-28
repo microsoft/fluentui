@@ -9,7 +9,9 @@ export type CarouselSlots = {
 
 /** A zero-based group selection, not an individual slide index. */
 export type CarouselIndexChangeData = EventData<'select', React.SyntheticEvent | Event> & {
+  /** Zero-based index of the requested group. */
   index: number;
+  /** What requested the change: Previous, Next, a nav tab, or autoplay. */
   reason: 'previous' | 'next' | 'nav' | 'autoplay';
 };
 
@@ -25,7 +27,9 @@ export type CarouselProps = ComponentProps<CarouselSlots> &
     groupSize?: 1 | 2 | 3 | 4;
     /** Controlled zero-based group index. */
     activeIndex?: number;
+    /** Uncontrolled zero-based group index to start at. Defaults to 0. */
     defaultActiveIndex?: number;
+    /** Called when a control or autoplay requests another group; in controlled mode, pass the new `activeIndex`. */
     onActiveIndexChange?: EventHandler<CarouselIndexChangeData>;
     /** Wrap sequential navigation and playback. Defaults to false. */
     circular?: boolean;
@@ -40,8 +44,11 @@ export type CarouselProps = ComponentProps<CarouselSlots> &
 export type CarouselState = ComponentState<CarouselSlots> &
   CarouselContextValue & {
     root: {
+      /** Present when the collection pages; absent when every slide is visible. */
       'data-paged'?: string;
+      /** Present while autoplay is rotating. */
       'data-playing'?: string;
+      /** Present when navigation wraps. */
       'data-circular'?: string;
     };
   };

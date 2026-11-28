@@ -70,7 +70,7 @@ describe('Carousel browser behavior', () => {
         <button>Before</button>
         <Carousel id="lessons" aria-label="Lessons" groupSize={2} className="carousel" {...props}>
           {autoplay && <CarouselAutoplayButton className="button playback" />}
-          <CarouselPrevious button={{ className: 'button', icon: '<' }} />
+          <CarouselPrevious button={{ className: 'button', children: <span aria-hidden>‹</span> }} />
           <CarouselViewport className="viewport">
             {[1, 2, 3, 4, 5].map(index => (
               <CarouselCard key={index}>
@@ -78,7 +78,7 @@ describe('Carousel browser behavior', () => {
               </CarouselCard>
             ))}
           </CarouselViewport>
-          <CarouselNext button={{ className: 'button', icon: { children: '›', 'aria-hidden': true } }} />
+          <CarouselNext button={{ className: 'button', children: <span aria-hidden>›</span> }} />
           <CarouselNav />
         </Carousel>
         <button>After</button>

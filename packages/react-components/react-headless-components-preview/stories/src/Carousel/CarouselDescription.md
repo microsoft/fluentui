@@ -8,13 +8,13 @@ Import from `@fluentui/react-headless-components-preview/carousel` and compose t
 ```tsx
 <Carousel aria-label="Upcoming workshops" groupSize={2}>
   <CarouselAutoplayButton />
-  <CarouselPrevious button={{ icon: <ChevronLeftRegular /> }} />
+  <CarouselPrevious button={{ children: <ChevronLeftRegular /> }} />
   <CarouselViewport>
     <CarouselCard>Keyboard navigation</CarouselCard>
     <CarouselCard>Semantic HTML</CarouselCard>
     <CarouselCard>Responsive layouts</CarouselCard>
   </CarouselViewport>
-  <CarouselNext button={{ icon: <ChevronRightRegular /> }} />
+  <CarouselNext button={{ children: <ChevronRightRegular /> }} />
   <CarouselNav>
     <CarouselNavButton />
   </CarouselNav>
@@ -39,24 +39,26 @@ Import from `@fluentui/react-headless-components-preview/carousel` and compose t
 
 ## Previous and Next
 
-The arrows are named "Previous" and "Next". Localize them with `button={{ 'aria-label': 'Précédent' }}`, and
-supply your own chevron icons, mirrored in RTL. At the first or last group (unless `circular`) the arrow is
-hidden.
+The arrows are plain buttons named "Previous" and "Next". Localize them with `button={{ 'aria-label': 'Précédent' }}`,
+and pass your own chevron as the button's children, mirrored in RTL. At the first or last group (unless `circular`)
+the arrow is hidden.
 
-To add a tooltip, wrap the button through the slot render function and show its name:
+To add a tooltip, wrap the button through the slot render function, render the chevron inside it, and show its name:
 
 ```tsx
 const withTooltip: SlotRenderFunction<React.ComponentPropsWithRef<'button'>> = (Component, props) => (
   <Tooltip relationship="inaccessible" content={props['aria-label']}>
-    <Component {...props} />
+    <Component {...props}>
+      <ChevronRightRegular />
+    </Component>
   </Tooltip>
 );
 
-<CarouselNext button={{ icon: <ChevronRightRegular />, children: withTooltip }} />;
+<CarouselNext button={{ children: withTooltip }} />;
 ```
 
-The render function receives `disabledFocusable` while the arrow is unavailable, including while it's hidden at
-the first or last group. Keep the tooltip closed then; the examples do this with a controlled `visible`.
+While a group change runs at the first or last group, the arrow stays focusable with `aria-disabled="true"`. Keep
+the tooltip closed then; the examples do this with a controlled `visible`.
 
 ## Autoplay
 
