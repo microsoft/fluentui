@@ -15,35 +15,6 @@ const tryFocus = (target: HTMLElement): boolean => {
   return getActiveElement(target) === target;
 };
 
-// Whether the page's own content hides the target: hidden, inert, display:none, a closed details body or a visibility
-// that the page doesn't share. The generated page's inactive state is ignored.
-const isConcealedWithin = (target: HTMLElement, page: HTMLElement): boolean => {
-  const win = page.ownerDocument.defaultView;
-  for (let node: HTMLElement | null = target; node && node !== page; node = node.parentElement) {
-    const parent: HTMLElement | null = node.parentElement;
-    if (
-      node.hidden ||
-      node.hasAttribute('inert') ||
-      win?.getComputedStyle(node).display === 'none' ||
-      (parent?.matches('details:not([open])') && node !== parent.querySelector(':scope > summary'))
-    ) {
-      return true;
-    }
-  }
-  const visibility = win?.getComputedStyle(target).visibility;
-  return !!visibility && visibility !== 'visible' && visibility !== win?.getComputedStyle(page).visibility;
-};
-
-/**
- * Whether the group's own content provides a sequential focus stop, irrespective of whether the group itself is
- * currently hidden.
- */
-export function hasTabStop(page: HTMLElement): boolean {
-  return Array.from(page.querySelectorAll<HTMLElement>(tabStops)).some(
-    target => isSequential(target) && !isConcealedWithin(target, page),
-  );
-}
-
 /** Prefer the slide's focus stop, then sequentially focusable content, then the group itself. */
 export function focusCarouselPage(page: HTMLElement): void {
   if (Array.from(page.querySelectorAll<HTMLElement>('[aria-roledescription="slide"]')).some(tryFocus)) {

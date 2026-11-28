@@ -98,6 +98,11 @@ export const CarouselRegisterTabContext = React.createContext<CarouselNavState['
 
 export const useCarouselItemIndex = (): number => React.useContext(CarouselItemIndexContext) ?? 0;
 
+/** Registers a `CarouselCard` by its zero-based slide index, so its group doesn't need to be a focus stop itself. */
+export const CarouselCardRegistrationContext = React.createContext<((slide: number) => () => void) | undefined>(
+  undefined,
+);
+
 /**
  * Number of slides, provided by `CarouselViewport` while it renders. Unlike the root's `slideCount`, which the
  * viewport reports in a layout effect, it is known during the server render.

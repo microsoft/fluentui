@@ -21,7 +21,8 @@ Import from `@fluentui/react-headless-components-preview/carousel` and compose t
 </Carousel>
 ```
 
-- Each child of `CarouselViewport` is one slide. Wrap it in `CarouselCard` so keyboard users can reach it.
+- Each child of `CarouselViewport` is one slide. Wrap it in `CarouselCard` so keyboard users can reach it. With a
+  `CarouselNav`, a page without a card becomes a tab stop itself.
 - Render only the controls you need. The carousel pages when its controls can reach every group: `CarouselNav`,
   both arrows, or one arrow with `circular`. Otherwise every slide stays visible, which is also what the server
   renders.

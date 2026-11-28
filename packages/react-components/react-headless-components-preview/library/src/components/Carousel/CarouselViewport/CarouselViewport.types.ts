@@ -36,8 +36,10 @@ export type CarouselViewportState = ComponentState<CarouselViewportSlots> & {
   paged: boolean;
   /** Paged, with `CarouselNav` rendered: groups become tab panels. */
   nav: boolean;
-  /** Per group: a tab panel whose slides provide no focus stop, so the panel itself takes `tabIndex={0}`. */
+  /** Per group: a tab panel with no `CarouselCard`, so the panel itself takes `tabIndex={0}`. */
   focusablePages: boolean[];
+  /** Registers a `CarouselCard` by its zero-based slide index. */
+  registerCard: (slide: number) => () => void;
   /** Names each group when there is no nav. */
   getPageLabel: (position: number, total: number) => string;
 };

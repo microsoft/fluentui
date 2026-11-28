@@ -232,6 +232,7 @@ export type CarouselViewportState = ComponentState<CarouselViewportSlots> & {
     paged: boolean;
     nav: boolean;
     focusablePages: boolean[];
+    registerCard: (slide: number) => () => void;
     getPageLabel: (position: number, total: number) => string;
 };
 

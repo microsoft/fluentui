@@ -1,8 +1,13 @@
 'use client';
 
 import * as React from 'react';
-import { slot } from '@fluentui/react-utilities';
-import { CarouselSlideCountContext, useCarouselContext, useCarouselItemIndex } from '../carouselContext';
+import { slot, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
+import {
+  CarouselCardRegistrationContext,
+  CarouselSlideCountContext,
+  useCarouselContext,
+  useCarouselItemIndex,
+} from '../carouselContext';
 import type { CarouselCardProps, CarouselCardState } from './CarouselCard.types';
 
 /**
@@ -15,6 +20,8 @@ export const useCarouselCard = (props: CarouselCardProps, ref: React.Ref<HTMLDiv
   const index = useCarouselItemIndex();
   // The viewport's render-time count is correct on the server, before the root learns it in a layout effect.
   const total = React.useContext(CarouselSlideCountContext) ?? slideCount;
+  const registerCard = React.useContext(CarouselCardRegistrationContext);
+  useIsomorphicLayoutEffect(() => registerCard?.(index), [registerCard, index]);
   return {
     components: { root: 'div' },
     root: slot.always(

@@ -81,16 +81,6 @@ const animatePages = (animate: (page: HTMLElement) => Animation[]) => {
   });
 };
 
-/** Applies a DOM change, then waits for the viewport's next-frame focus-stop measurement. */
-const changeAndMeasure = async (change: () => unknown) => {
-  await act(async () => {
-    change();
-    await new Promise(resolve => {
-      requestAnimationFrame(resolve);
-    });
-  });
-};
-
 describe('Carousel', () => {
   isConformant({ Component: Carousel, displayName: 'Carousel', requiredProps: { 'aria-label': 'Notes' } });
 
@@ -980,11 +970,7 @@ describe('Carousel', () => {
     expect(onActiveIndexChange.mock.calls.map(([, data]) => data.index)).toEqual([0, 0, 1]);
   });
 
-  it('makes only a tab panel without its own focus stop a tab stop, tracking slide content', async () => {
-    const Toggle = () => {
-      const [action, setAction] = React.useState(false);
-      return action ? <button>Act</button> : <span onClick={() => setAction(true)}>Plain</span>;
-    };
+  it('makes only a tab panel without a CarouselCard a tab stop', () => {
     const markup = renderToString(
       <Carousel aria-label="Notes">
         <CarouselViewport>{['First', 'Second']}</CarouselViewport>
@@ -992,18 +978,20 @@ describe('Carousel', () => {
       </Carousel>,
     );
     expect(markup).not.toContain('tabindex="0"');
-    const { rerender } = render(
+    const tree = (cards: boolean) => (
       <Carousel aria-label="Notes">
         <CarouselViewport>
-          <Toggle />
+          {cards ? <CarouselCard>First</CarouselCard> : <button>First</button>}
           {'Second'}
         </CarouselViewport>
         <CarouselNav />
-      </Carousel>,
+      </Carousel>
     );
+    const { rerender } = render(tree(false));
     const panels = () => Array.from(document.querySelectorAll('[data-carousel-page]'));
+    // Content isn't inspected: a panel without a card is a tab stop even if a slide holds a button.
     expect(panels().map(panel => panel.getAttribute('tabindex'))).toEqual(['0', '0']);
-    await changeAndMeasure(() => fireEvent.click(screen.getByText('Plain')));
+    rerender(tree(true));
     expect(panels().map(panel => panel.getAttribute('tabindex'))).toEqual([null, '0']);
     rerender(example());
     expect(panels().every(panel => !panel.hasAttribute('tabindex'))).toBe(true);
@@ -1050,65 +1038,6 @@ describe('Carousel', () => {
     act(() => screen.getByText('Outside').focus());
     rerender(<Collection count={2} />);
     expect(screen.getByText('Outside')).toHaveFocus();
-  });
-
-  it('remeasures panel focus stops when a fieldset legend changes', async () => {
-    const { container } = render(
-      <div id="host">
-        <Carousel aria-label="Notes">
-          <fieldset disabled>
-            <legend>
-              <CarouselViewport>
-                <button id="action">Act</button>
-                <button>Other</button>
-              </CarouselViewport>
-            </legend>
-          </fieldset>
-          <CarouselNav />
-        </Carousel>
-      </div>,
-    );
-    const panels = () => Array.from(document.querySelectorAll('[data-carousel-page]'));
-    await changeAndMeasure(() => undefined);
-    expect(panels()[0]).not.toHaveAttribute('tabindex');
-    // A new first legend leaves the carousel's legend disabled by the fieldset.
-    await changeAndMeasure(() => {
-      const fieldset = container.querySelector('fieldset')!;
-      fieldset.insertBefore(document.createElement('legend'), fieldset.firstChild);
-    });
-    expect(panels().map(panel => panel.getAttribute('tabindex'))).toEqual(['0', '0']);
-  });
-
-  it('ignores concealed slide controls and remeasures when their concealment or a surrounding fieldset changes', async () => {
-    const { container } = render(
-      <Carousel aria-label="Notes">
-        <fieldset>
-          <CarouselViewport>
-            <div>
-              <button style={{ display: 'none' }}>Collapsed</button>
-            </div>
-            <details>
-              <summary tabIndex={-1}>Summary</summary>
-              <button>Closed body</button>
-            </details>
-            <span style={{ visibility: 'hidden' }}>
-              <button>Invisible</button>
-            </span>
-            <button>Visible</button>
-          </CarouselViewport>
-        </fieldset>
-        <CarouselNav />
-      </Carousel>,
-    );
-    const panels = () => Array.from(document.querySelectorAll('[data-carousel-page]'));
-    expect(panels().map(panel => panel.getAttribute('tabindex'))).toEqual(['0', '0', '0', null]);
-    await changeAndMeasure(() => {
-      screen.getByText('Collapsed', { selector: 'button' }).style.display = '';
-      screen.getByText('Summary').parentElement!.setAttribute('open', '');
-    });
-    expect(panels().map(panel => panel.getAttribute('tabindex'))).toEqual([null, null, '0', null]);
-    await changeAndMeasure(() => container.querySelector('fieldset')!.setAttribute('disabled', ''));
-    expect(panels().map(panel => panel.getAttribute('tabindex'))).toEqual(['0', '0', '0', '0']);
   });
 
   it('recovers focus that the browser drops from a hidden outgoing group after a controlled change', () => {
