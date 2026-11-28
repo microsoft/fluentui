@@ -1,4 +1,4 @@
-import type { Alignment, Position, PositioningShorthandValue } from '@fluentui/react-positioning';
+import type { Alignment, Position, PositioningProps, PositioningShorthandValue } from '@fluentui/react-positioning';
 import type { LogicalAlignment } from '../types';
 import { ABOVE, AFTER, BEFORE, BELOW, CENTER, END, START } from '../constants';
 import { resolvePositioningShorthand } from '../resolvePositioningShorthand';
@@ -41,4 +41,20 @@ export function getPositionArea(position: Position, align: LogicalAlignment): st
   const area = `${block ? 'block' : 'inline'}-${position === ABOVE || position === BEFORE ? 'start' : 'end'}`;
 
   return align === CENTER ? area : `${area} span-${block ? 'inline' : 'block'}-${align === START ? 'end' : 'start'}`;
+}
+
+type FloatingPlacement = Parameters<NonNullable<PositioningProps['onPositioningEnd']>>[0]['detail']['placement'];
+
+const SIDE_POSITIONS = { top: ABOVE, bottom: BELOW, left: BEFORE, right: AFTER } as const;
+
+/**
+ * Maps a placement of `@fluentui/react-positioning` into the physical `data-placement` value: its side is physical,
+ * and its alignment is logical on the inline axis.
+ */
+export function fromFloatingPlacement(placement: FloatingPlacement, rtl: boolean): PositioningShorthandValue {
+  const [side, align = CENTER] = placement.split('-') as [keyof typeof SIDE_POSITIONS, LogicalAlignment?];
+  const position = SIDE_POSITIONS[side];
+  const swap = rtl && (position === ABOVE || position === BELOW) && align !== CENTER;
+
+  return getPlacementString(position, swap ? (align === START ? END : START) : align);
 }

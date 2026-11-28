@@ -1,6 +1,9 @@
 import * as React from 'react';
 import { act, render } from '@testing-library/react';
-import { usePositioning as useFloatingPositioning } from '@fluentui/react-positioning';
+import {
+  PositioningConfigurationProvider,
+  usePositioning as useFloatingPositioning,
+} from '@fluentui/react-positioning';
 import { usePositioning } from './usePositioning';
 import { getPlacementString } from './utils/placement';
 import type { PositioningReturn, UsePositioningOptions } from './types';
@@ -29,14 +32,17 @@ afterAll(() => {
   Reflect.deleteProperty(globalThis, 'CSS');
 });
 
-function mountHook(options: UsePositioningOptions = {}) {
+function mountHook(
+  options: UsePositioningOptions = {},
+  wrapper?: React.JSXElementConstructor<{ children: React.ReactNode }>,
+) {
   const resultRef = React.createRef<{ current: PositioningReturn }>();
   const Capture = () => {
     const result = usePositioning(options);
     (resultRef as unknown as { current: PositioningReturn }).current = result;
     return null;
   };
-  const view = render(<Capture />);
+  const view = render(<Capture />, { wrapper });
   return {
     get current() {
       return (resultRef as unknown as { current: PositioningReturn }).current;
@@ -378,22 +384,32 @@ describe('usePositioning without CSS anchor positioning', () => {
     container.remove();
   });
 
-  it('mirrors the placement in data-placement after the container is positioned', async () => {
+  it.each([
+    ['ltr', 'bottom-start', 'below-start'],
+    ['rtl', 'bottom-start', 'below-end'],
+    ['rtl', 'left-end', 'before-bottom'],
+    ['ltr', 'right', 'after'],
+  ])('mirrors the resolved %s placement %s in data-placement as %s', async (direction, placement, expected) => {
     const result = mountHook({ position: 'above' });
     const target = document.createElement('div');
     const container = document.createElement('div');
+    container.style.direction = direction;
     document.body.append(target, container);
-    mockRect(target, { left: 450, top: 60, width: 100, height: 40 });
-    // The container flipped below the target
-    mockRect(container, { left: 400, top: 100, width: 200, height: 100 });
 
     act(() => {
       result.current.targetRef(target);
       result.current.containerRef(container);
     });
     await flushPositioning();
+    expect(container).toHaveAttribute('data-placement', 'above');
 
-    expect(container).toHaveAttribute('data-placement', 'below');
+    // Geometry can't tell offsets apart, the placement that the engine resolved is mirrored instead
+    act(() => {
+      container.dispatchEvent(
+        new CustomEvent('fui-positioningend', { detail: { placement, escaped: false, referenceHidden: false } }),
+      );
+    });
+    expect(container).toHaveAttribute('data-placement', expected);
 
     target.remove();
     container.remove();
@@ -835,6 +851,74 @@ describe('usePositioning with options that need JavaScript', () => {
     target.remove();
     container.remove();
   });
+
+  it.each([{}, { enabled: false }])(
+    'restores what the JS engine wrote with options of the positioning configuration when it hands off with %j',
+    async next => {
+      const Provider = ({ children }: { children: React.ReactNode }) => (
+        <PositioningConfigurationProvider value={({ options }) => ({ ...options, autoSize: 'height' })}>
+          {children}
+        </PositioningConfigurationProvider>
+      );
+      const result = mountHook({ offset: () => 0 }, Provider);
+      const target = document.createElement('div');
+      const container = document.createElement('div');
+      document.body.append(target, container);
+      mockRect(target, { left: 450, top: 300, width: 100, height: 40 });
+      mockRect(container, { left: 450, top: 340, width: 100, height: 600 });
+      act(() => {
+        result.current.targetRef(target);
+        result.current.containerRef(container);
+      });
+      await flushPositioning();
+      expect(container.style.maxHeight).not.toBe('');
+      expect(container.style.boxSizing).toBe('border-box');
+
+      result.rerender(next);
+
+      expect(container.style.maxHeight).toBe('');
+      expect(container.style.boxSizing).toBe('');
+      expect(container.style.height).toBe('');
+      expect(container.style.overflowY).toBe('');
+      target.remove();
+      container.remove();
+    },
+  );
+
+  it.each([
+    ['transform', { useTransform: false }, 'scale(1)', 'scale(1.2)'],
+    ['width', { matchTargetSize: 'width' }, '50px', '60px'],
+  ] as const)(
+    'keeps consumer %s changes that the JS engine did not write after a completed update',
+    async (property, options, initial, changed) => {
+      const positioningRef = React.createRef<{ updatePosition: () => void }>();
+      const ref = positioningRef as UsePositioningOptions['positioningRef'];
+      const result = mountHook({ ...options, offset: () => 0, positioningRef: ref });
+      const target = document.createElement('div');
+      const container = document.createElement('div');
+      container.style.setProperty(property, initial);
+      document.body.append(target, container);
+      mockRect(target, { left: 450, top: 300, width: 100, height: 40 });
+      mockRect(container, { left: 450, top: 340, width: 50, height: 100 });
+      act(() => {
+        result.current.targetRef(target);
+        result.current.containerRef(container);
+      });
+      await flushPositioning();
+      container.style.setProperty(property, changed);
+      act(() => {
+        positioningRef.current?.updatePosition();
+      });
+      await flushPositioning();
+
+      result.rerender({ ...options, positioningRef: ref, enabled: false });
+
+      expect(container.style.getPropertyValue(property)).toBe(changed);
+      expect(container.style.position).toBe('');
+      target.remove();
+      container.remove();
+    },
+  );
 
   it('does not position when it is disabled and needs JavaScript', () => {
     mountWithTargets({ position: 'below', autoSize: true, enabled: false });

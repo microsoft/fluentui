@@ -14,6 +14,8 @@ import { getBoundary } from './getBoundary';
 import { toPhysicalPlacement } from './toPhysicalPlacement';
 import { fromPhysicalPlacement } from './fromPhysicalPlacement';
 import { getAutoSizeDimensions } from './normalizeAutoSize';
+import type { ElementWriter } from './elementWrites';
+import { createElementWriter } from './elementWrites';
 import {
   getClippingRect,
   getCoordinateSpace,
@@ -34,6 +36,8 @@ type Options = {
   options?: PositioningOptions;
   isRtl?: boolean;
   arrow?: HTMLElement | null;
+  /** Writes the styles of the container */
+  writer?: ElementWriter;
 };
 type Axis = 'x' | 'y';
 type Coords = Record<Axis, number>;
@@ -109,7 +113,14 @@ const shiftOverflow = (coords: Coords, axis: Axis, overflow: SideObject) =>
 export async function computePosition(
   target: TargetElement,
   container: HTMLElement,
-  { placement: initial = BOTTOM, strategy, options = {}, isRtl, arrow }: Options,
+  {
+    placement: initial = BOTTOM,
+    strategy,
+    options = {},
+    isRtl,
+    arrow,
+    writer = createElementWriter(container),
+  }: Options,
 ): Promise<ComputePositionResult> {
   const {
     autoSize: rawAutoSize,
@@ -128,7 +139,7 @@ export async function computePosition(
   } = options;
   const css = container.style;
   // An empty value removes the property
-  const setStyle = (property: string, value = '') => css.setProperty(property, value);
+  const setStyle = (property: string, value = '') => writer.setStyle(property, value);
   const autoSize = getAutoSizeDimensions(rawAutoSize);
   for (const dimension of autoSize) {
     setStyle('box-sizing');
@@ -239,7 +250,7 @@ export async function computePosition(
       const property = '--fui-match-target-size';
       setStyle(property, px(r.width));
       if (!css.width) {
-        css.width = `var(${property})`;
+        setStyle('width', `var(${property})`);
       }
       matchWidth = undefined;
       if (resetsLeft) {

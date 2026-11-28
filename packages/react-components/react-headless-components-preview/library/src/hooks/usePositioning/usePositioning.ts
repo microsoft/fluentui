@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
-import { usePositioning as useFloatingPositioning } from '@fluentui/react-positioning';
+import { releasePositioningContainer, usePositioning as useFloatingPositioning } from '@fluentui/react-positioning';
 import type {
   PositioningImperativeRef,
   PositioningShorthandValue,
@@ -11,8 +11,8 @@ import type {
 } from '@fluentui/react-positioning';
 import type { PositioningReturn, PositioningTarget, UsePositioningOptions } from './types';
 import { ABOVE, BEFORE, BELOW, CENTER, END, START } from './constants';
-import { getPlacementString, normalizeAlign } from './utils/placement';
-import { getPositionArea, shorthandToPositionArea, updatePlacementAttribute } from './utils';
+import { fromFloatingPlacement, getPlacementString, normalizeAlign } from './utils/placement';
+import { getPositionArea, shorthandToPositionArea } from './utils';
 import { usePlacementObserver } from './usePlacementObserver';
 
 export type TargetElement = HTMLElement | PositioningVirtualElement;
@@ -38,24 +38,6 @@ const ANCHOR_STYLES = [
   'margin-inline-end',
 ];
 
-/** Written by `@fluentui/react-positioning`, removed when CSS anchor positioning takes over */
-const FLOATING_STYLES = [
-  'position',
-  'left',
-  'top',
-  'margin',
-  'transform',
-  'max-width',
-  'max-height',
-  'width',
-  'height',
-  'box-sizing',
-  'overflow-x',
-  'overflow-y',
-  '--fui-match-target-size',
-];
-const FLOATING_ATTRIBUTES = ['data-popper-placement', 'data-popper-is-intersecting'];
-
 /** Written for CSS anchor positioning, restored when it stops positioning the container */
 const CSS_STYLES = [
   'position',
@@ -73,30 +55,6 @@ const CSS_STYLES = [
   ...ANCHOR_STYLES,
 ];
 
-const AUTO_SIZE_DIMENSION = /^(width|height)(-always)?$/;
-
-/** The inline styles that `@fluentui/react-positioning` writes with the options */
-const getFloatingStyles = ({ autoSize, matchTargetSize }: UsePositioningOptions): string[] => {
-  const dimensions =
-    autoSize === true || autoSize === 'always'
-      ? ['width', 'height']
-      : AUTO_SIZE_DIMENSION.exec(String(autoSize))?.slice(1, 2) ?? [];
-  return [
-    'position',
-    'left',
-    'top',
-    'margin',
-    'transform',
-    ...dimensions.flatMap(dimension => [
-      dimension,
-      `max-${dimension}`,
-      'box-sizing',
-      `overflow-${dimension === 'width' ? 'x' : 'y'}`,
-    ]),
-    ...(matchTargetSize === 'width' ? ['width', '--fui-match-target-size'] : []),
-  ];
-};
-
 const preserveStyles = (node: HTMLElement, properties: string[]) => {
   const read = (property: string) =>
     `${node.style.getPropertyValue(property)}!${node.style.getPropertyPriority(property)}`;
@@ -105,13 +63,12 @@ const preserveStyles = (node: HTMLElement, properties: string[]) => {
     node.style.getPropertyValue(property),
     node.style.getPropertyPriority(property),
   ]);
-  // The values of the properties that the engine wrote, as of its last completed positioning pass
+  // The values that were written, a consumer replaced the ones that changed since
   const written = new Map<string, string>();
-  const record = (owned: string[] = properties) => owned.forEach(property => written.set(property, read(property)));
+  const record = () => properties.forEach(property => written.set(property, read(property)));
   const restore = () => {
     original.forEach(([property, value, priority]) => {
-      // After a completed pass, only restore what the engine wrote and a consumer hasn't replaced since.
-      if (written.size && written.get(property) !== read(property)) {
+      if (written.get(property) !== read(property)) {
         return;
       }
       if (value) {
@@ -123,8 +80,6 @@ const preserveStyles = (node: HTMLElement, properties: string[]) => {
   };
   return { record, restore };
 };
-
-type SavedStyles = ReturnType<typeof preserveStyles> & { node: HTMLElement };
 
 let nextAnchorId = 0;
 
@@ -155,7 +110,10 @@ const needsJavaScript = (
  * arrows and virtual element targets.
  * Both paths dispatch `fui-positioningend` on the container and deliver `onPositioningEnd` through its listener.
  * CSS option updates schedule completion after the new styles have been applied.
- * Engine handoffs restore consumer inline sizing and overflow before the next engine takes ownership.
+ * Engine handoffs, disabling and unmounting restore the inline styles and attributes that each engine wrote, unless
+ * they were changed since (a change to the value that was written can't be detected).
+ * The engine is chosen with the options of the hook: options added by a `PositioningConfigurationProvider` don't
+ * switch to JavaScript, and they only apply while JavaScript positions the container.
  */
 export function usePositioning(options: UsePositioningOptions): PositioningReturn {
   const {
@@ -205,10 +163,8 @@ export function usePositioning(options: UsePositioningOptions): PositioningRetur
     [fallbackPositions],
   );
 
-  const floatingStylesRef = React.useRef<SavedStyles | null>(null);
-  const initialFloatingStylesRef = React.useRef<SavedStyles | null>(null);
-  // These effects precede the delegated hook: release CSS's width before JS measures it, and save consumer styles
-  // before the position manager writes. Cleanup restores sizing/overflow on handoff, disable and unmount.
+  // These effects precede the delegated hook: release CSS's width before JS measures it, and release what the position
+  // manager wrote on handoff, disable and unmount.
   useIsomorphicLayoutEffect(() => {
     if (!containerEl || !enabled || jsMode || matchTargetSize !== 'width') {
       return;
@@ -220,27 +176,19 @@ export function usePositioning(options: UsePositioningOptions): PositioningRetur
   }, [containerEl, enabled, jsMode, matchTargetSize]);
 
   useIsomorphicLayoutEffect(() => {
-    const initial = initialFloatingStylesRef.current;
-    initialFloatingStylesRef.current = null;
-    if (!containerEl || !enabled || !jsMode) {
-      return;
+    if (containerEl && enabled && jsMode) {
+      // The manager is disposed in the same commit, this also stops its in-flight updates from writing
+      return () => releasePositioningContainer(containerEl);
     }
-    floatingStylesRef.current =
-      initial?.node === containerEl ? initial : { node: containerEl, ...preserveStyles(containerEl, FLOATING_STYLES) };
-    return () => {
-      floatingStylesRef.current?.restore();
-      floatingStylesRef.current = null;
-      FLOATING_ATTRIBUTES.forEach(attribute => containerEl.removeAttribute(attribute));
-    };
   }, [containerEl, enabled, jsMode]);
 
   const floatingPositioningRef = React.useRef<PositioningImperativeRef>(null);
   const onFloatingPositioningEnd = useEventCallback((event: PositioningEndEvent) => {
-    if (jsMode) {
-      floatingStylesRef.current?.record(getFloatingStyles(options));
-      if (containerEl && effectiveTarget) {
-        updatePlacementAttribute(effectiveTarget, containerEl);
-      }
+    const win = containerEl?.ownerDocument.defaultView;
+    if (jsMode && containerEl && win) {
+      // The geometry doesn't reflect offsets, the resolved placement of the engine does
+      const rtl = win.getComputedStyle(containerEl).direction === 'rtl';
+      containerEl.setAttribute('data-placement', fromFloatingPlacement(event.detail.placement, rtl));
     }
     onPositioningEnd?.(event);
   });
@@ -408,10 +356,6 @@ export function usePositioning(options: UsePositioningOptions): PositioningRetur
       containerNodeRef.current = node;
       setContainerEl(node);
       setTriggerEl(node ? triggerNodeRef.current : null);
-      // A ref can initialize the JS manager before layout effects run.
-      if (node) {
-        initialFloatingStylesRef.current = { node, ...preserveStyles(node, FLOATING_STYLES) };
-      }
       floatingContainerRef.current = node;
     },
     [floatingContainerRef, setContainerEl, setTriggerEl],

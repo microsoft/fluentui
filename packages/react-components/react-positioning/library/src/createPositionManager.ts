@@ -19,6 +19,7 @@ import {
   POSITIONING_END_EVENT,
 } from './constants';
 import { createResizeObserver } from './utils/createResizeObserver';
+import { createElementWriter } from './utils/elementWrites';
 
 interface PositionManagerOptions {
   /**
@@ -85,9 +86,13 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
     scrollTarget.addEventListener('scroll', updatePosition, { passive: true });
   };
 
+  const writer = createElementWriter(container);
+  const setStyles = (styles: Record<string, string>) =>
+    Object.entries(styles).forEach(([property, value]) => writer.setStyle(property, value));
+
   // When the container is first resolved, set position `fixed` to avoid scroll jumps.
   // Without this scroll jumps can occur when the element is rendered initially and receives focus
-  Object.assign(container.style, { position: 'fixed', left: 0, top: 0, margin: 0 });
+  setStyles({ position: 'fixed', left: '0px', top: '0px', margin: '0px' });
 
   const forceUpdate = () => {
     // debounced update can still occur afterwards
@@ -105,8 +110,8 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
       isFirstUpdate = false;
     }
 
-    container.style.position = strategy;
-    computePosition(target, container, managerOptions)
+    writer.setStyle('position', strategy);
+    computePosition(target, container, { ...managerOptions, writer })
       .then(({ x, y, placement, arrow: arrowCoordinates, intersecting, escaped, referenceHidden }) => {
         // Promise can still resolve after destruction
         // early return to avoid applying outdated position
@@ -117,10 +122,10 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
         if (arrow && arrowCoordinates) {
           Object.assign(arrow.style, { left: px(arrowCoordinates.x), top: px(arrowCoordinates.y) });
         }
-        container.setAttribute(DATA_POSITIONING_PLACEMENT, placement);
-        container.toggleAttribute(DATA_POSITIONING_INTERSECTING, intersecting);
-        container.toggleAttribute(DATA_POSITIONING_ESCAPED, escaped);
-        container.toggleAttribute(DATA_POSITIONING_HIDDEN, referenceHidden);
+        writer.setAttribute(DATA_POSITIONING_PLACEMENT, placement);
+        writer.setAttribute(DATA_POSITIONING_INTERSECTING, intersecting ? '' : null);
+        writer.setAttribute(DATA_POSITIONING_ESCAPED, escaped ? '' : null);
+        writer.setAttribute(DATA_POSITIONING_HIDDEN, referenceHidden ? '' : null);
 
         // Round so that the coordinates land on device pixels.
         // This prevents blurriness in cases where the browser doesn't apply pixel snapping, such as when other
@@ -129,8 +134,7 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
         const devicePixelRatio = targetWindow.devicePixelRatio || 1;
         const left = px(Math.round(x * devicePixelRatio) / devicePixelRatio);
         const top = px(Math.round(y * devicePixelRatio) / devicePixelRatio);
-        Object.assign(
-          container.style,
+        setStyles(
           useTransform
             ? {
                 // Layer acceleration can disable subpixel rendering which causes slightly

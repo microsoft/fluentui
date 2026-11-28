@@ -9,6 +9,7 @@ export type { CreateArrowStylesOptions } from './createArrowStyles';
 export { PositioningConfigurationProvider } from './PositioningConfigurationContext';
 
 export { usePositioning } from './usePositioning';
+export { releasePositioningContainer } from './utils/elementWrites';
 export { usePositioningMouseTarget } from './usePositioningMouseTarget';
 export { useSafeZoneArea } from './hooks/useSafeZoneArea/useSafeZoneArea';
 export type { UseSafeZoneOptions } from './hooks/useSafeZoneArea/useSafeZoneArea';

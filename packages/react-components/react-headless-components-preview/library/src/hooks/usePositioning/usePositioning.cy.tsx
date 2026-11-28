@@ -2,6 +2,7 @@ import * as React from 'react';
 import { mount } from '@fluentui/scripts-cypress';
 import { Provider_unstable as Provider } from '@fluentui/react-shared-contexts';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
+import { PositioningConfigurationProvider } from '@fluentui/react-positioning';
 import type { Alignment, Position, PositioningImperativeRef } from '@fluentui/react-positioning';
 import { usePositioning } from './usePositioning';
 import type { UsePositioningOptions } from './types';
@@ -36,6 +37,8 @@ interface Result {
   rect: Rect;
   /** The placement of the last completion */
   placement: string | undefined;
+  /** The `data-placement` of the container */
+  placementAttribute: string | null;
   anchorName: string;
   arrow: Rect | null;
   maxHeight: string;
@@ -140,7 +143,8 @@ const Steps: ForwardRefComponent<{
   wrapperStyle?: React.CSSProperties;
   popupStyle?: React.CSSProperties;
   anchor?: Rect;
-}> = React.forwardRef(({ steps, wrapperStyle, popupStyle, anchor = ANCHOR }, ref) => {
+  children?: React.ReactNode;
+}> = React.forwardRef(({ steps, wrapperStyle, popupStyle, anchor = ANCHOR, children }, ref) => {
   const [step, setStep] = React.useState(0);
   const { targetRef, containerRef } = usePositioning(steps[step]);
   return (
@@ -149,6 +153,7 @@ const Steps: ForwardRefComponent<{
       <div style={wrapperStyle} data-testid="wrapper">
         <div ref={targetRef} data-testid="anchor" style={{ position: 'absolute', ...anchor }} />
         <div ref={containerRef} data-testid="popup" style={{ width: 200, height: 100, ...popupStyle }} />
+        {children}
       </div>
     </div>
   );
@@ -239,6 +244,7 @@ function render(scenario: Scenario, withoutAnchors: boolean): Cypress.Chainable<
         return {
           rect: toRect(popup),
           placement: lastPlacement,
+          placementAttribute: popup.getAttribute('data-placement'),
           anchorName: anchor.style.getPropertyValue('anchor-name'),
           arrow: arrow && toRect(arrow),
           maxHeight: popup.style.maxHeight,
@@ -539,8 +545,165 @@ describe('usePositioning', () => {
         expect(css.rect).to.deep.equal(js.rect);
         expect(css.placement).to.equal('bottom-start');
         expect(js.placement).to.equal('bottom-start');
+        expect(css.placementAttribute).to.equal('below-start');
+        expect(js.placementAttribute).to.equal('below-start');
       }),
     );
+  });
+
+  const autoSizeConfiguration = ({ options }: { options: UsePositioningOptions }) => ({
+    ...options,
+    autoSize: 'height' as const,
+  });
+  [{}, { enabled: false }].forEach(next => {
+    it(`restores what JavaScript wrote with configured autoSize when it hands off with ${JSON.stringify(
+      next,
+    )}`, function () {
+      skipWithoutAnchors(this);
+      const options: UsePositioningOptions = { position: 'below', align: 'start' };
+      mount(
+        <PositioningConfigurationProvider value={autoSizeConfiguration}>
+          <Steps
+            steps={[
+              { ...options, offset: () => 0 },
+              { ...options, ...next },
+            ]}
+            popupStyle={{ height: 600 }}
+          />
+        </PositioningConfigurationProvider>,
+      );
+      // The content is taller than the space on either side of the target
+      cy.get('[data-testid="popup"]').should($popup => {
+        const { style } = $popup[0];
+        expect(style.maxHeight).to.match(/^\d+(\.\d+)?px$/);
+        expect(parseFloat(style.maxHeight)).to.be.lessThan(600);
+        // The reset of autoSize removes the height
+        expect(style.height).to.equal('');
+        expect(style.boxSizing).to.equal('border-box');
+      });
+      cy.contains('Next step').click();
+      cy.get('[data-testid="popup"]').should($popup => {
+        const { style } = $popup[0];
+        expect(style.getPropertyValue('position-anchor') !== '').to.equal(next.enabled !== false);
+        expect([style.maxHeight, style.height, style.boxSizing, style.overflowY]).to.deep.equal(['', '600px', '', '']);
+        expect($popup[0].getBoundingClientRect().height).to.equal(600);
+      });
+    });
+  });
+
+  const updateAndWait = (
+    positioningRef: React.RefObject<PositioningImperativeRef | null>,
+    edit: (element: HTMLElement) => void,
+  ) =>
+    cy
+      .get('[data-testid="popup"]')
+      .should($popup => expect($popup[0].hasAttribute('data-popper-placement')).to.equal(true))
+      .then(
+        $popup =>
+          new Promise<void>(resolve => {
+            $popup[0].addEventListener('fui-positioningend', () => resolve(), { once: true });
+            edit($popup[0]);
+            positioningRef.current!.updatePosition();
+          }),
+      );
+
+  it('keeps a consumer transform that JavaScript does not write with useTransform: false on the handoff to CSS', function () {
+    skipWithoutAnchors(this);
+    const positioningRef = React.createRef<PositioningImperativeRef>();
+    const options: UsePositioningOptions = { position: 'below', align: 'start', positioningRef };
+    mount(
+      <Steps
+        steps={[{ ...options, offset: () => 0, useTransform: false }, options]}
+        popupStyle={{ transform: 'scale(1)' }}
+      />,
+    );
+    updateAndWait(positioningRef, element => {
+      expect(element.style.left).not.to.equal('');
+      element.style.transform = 'scale(1.2)';
+    });
+    cy.contains('Next step').click();
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].style.getPropertyValue('position-anchor')).not.to.equal('');
+      expect($popup[0].style.transform).to.equal('scale(1.2)');
+    });
+  });
+
+  it('keeps a consumer width that JavaScript does not write with matchTargetSize when it is disabled', () => {
+    const positioningRef = React.createRef<PositioningImperativeRef>();
+    const options: UsePositioningOptions = {
+      position: 'below',
+      align: 'start',
+      matchTargetSize: 'width',
+      positioningRef,
+    };
+    mount(
+      <Steps
+        steps={[
+          { ...options, offset: () => 0 },
+          { ...options, enabled: false },
+        ]}
+        popupStyle={{ width: 50 }}
+      />,
+    );
+    updateAndWait(positioningRef, element => {
+      expect(element.style.getPropertyValue('--fui-match-target-size')).to.equal('100px');
+      element.style.width = '60px';
+    });
+    cy.contains('Next step').click();
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].style.position).to.equal('');
+      expect($popup[0].style.getPropertyValue('--fui-match-target-size')).to.equal('');
+      expect($popup[0].style.width).to.equal('60px');
+    });
+  });
+
+  it('restores the consumer margins that JavaScript overwrote when it is disabled', () => {
+    const options: UsePositioningOptions = { position: 'below', align: 'start', offset: () => 0 };
+    mount(<Steps steps={[options, { ...options, enabled: false }]} popupStyle={{ marginTop: 4 }} />);
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].hasAttribute('data-popper-placement')).to.equal(true);
+      expect($popup[0].style.margin).to.equal('0px');
+    });
+    cy.contains('Next step').click();
+    cy.get('[data-testid="popup"]').should($popup => {
+      const { style } = $popup[0];
+      expect([style.marginTop, style.marginRight, style.marginBottom, style.marginLeft]).to.deep.equal([
+        '4px',
+        '',
+        '',
+        '',
+      ]);
+    });
+  });
+
+  it('removes the visibility attributes of JavaScript when it is disabled', () => {
+    const options: UsePositioningOptions = { position: 'below', align: 'start', offset: () => 0 };
+    mount(
+      <Steps
+        steps={[options, { ...options, enabled: false }]}
+        wrapperStyle={{ position: 'absolute', left: 400, top: 200, width: 300, height: 300, overflow: 'auto' }}
+        anchor={{ left: 50, top: 100, width: 100, height: 40 }}
+      >
+        <div style={{ height: 1000 }} />
+      </Steps>,
+    );
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].hasAttribute('data-popper-placement')).to.equal(true);
+      expect($popup[0].style.getPropertyValue('position-anchor')).to.equal('');
+    });
+    cy.get('[data-testid="wrapper"]').scrollTo(0, 500);
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].hasAttribute('data-popper-reference-hidden')).to.equal(true);
+      expect($popup[0].hasAttribute('data-popper-escaped')).to.equal(true);
+    });
+    cy.contains('Next step').click();
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].style.position).to.equal('');
+      ['data-popper-placement', 'data-popper-reference-hidden', 'data-popper-escaped'].forEach(attribute =>
+        expect($popup[0].hasAttribute(attribute), attribute).to.equal(false),
+      );
+    });
+    cy.get('[data-testid="wrapper"]').should($wrapper => expect($wrapper[0].scrollTop).to.equal(500));
   });
 
   it('does not hide a target that is visible in a scaled clipping ancestor', () => {

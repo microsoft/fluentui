@@ -130,6 +130,9 @@ export type PositioningVirtualElement = {
     contextElement?: Element;
 };
 
+// @internal
+export function releasePositioningContainer(element: HTMLElement): void;
+
 // @public (undocumented)
 export function resolvePositioningShorthand(shorthand: PositioningShorthand | undefined | null): Readonly<PositioningProps>;
 
