@@ -59,11 +59,11 @@ const track = <T>(
 const restore = (
   element: HTMLElement,
   writes: ElementWrites,
-  filter: (write: Write<unknown>, name: string) => boolean,
+  filter: (write: Write<unknown>, name: string, latest: string | null) => boolean,
 ) => {
   const { style } = element;
   writes.styles.forEach((write, property) => {
-    if (!filter(write, property)) {
+    if (!filter(write, property, write.latest)) {
       return;
     }
     writes.styles.delete(property);
@@ -78,7 +78,7 @@ const restore = (
     }
   });
   writes.attributes.forEach((write, name) => {
-    if (!filter(write, name)) {
+    if (!filter(write, name, write.latest === null ? null : serialize([write.latest, '']))) {
       return;
     }
     writes.attributes.delete(name);
@@ -102,9 +102,10 @@ export interface ElementWriter {
   setAttribute(name: string, value: string | null): void;
   /**
    * Restores what previous writers of the element (e.g. of a replaced position manager) wrote and this one didn't
-   * write since, unless it was changed since. Keeps the styles and attributes that this writer is going to rewrite.
+   * write since, unless it was changed since. Keeps the styles and attributes that this writer is going to rewrite,
+   * a `[name, value]` entry keeps the one only while a previous writer last wrote that value to it.
    */
-  releasePrevious(keep?: string[]): void;
+  releasePrevious(keep?: (string | [name: string, value: string])[]): void;
   /** Stops this writer from writing (e.g. the in-flight update of a disposed position manager) */
   stop(): void;
 }
@@ -154,7 +155,15 @@ export function createElementWriter(element: HTMLElement): ElementWriter {
     },
     releasePrevious(keep = []) {
       if (!writes.released && !stopped) {
-        restore(element, writes, (write, name) => write.writer !== writer && !keep.includes(name));
+        restore(
+          element,
+          writes,
+          (write, name, latest) =>
+            write.writer !== writer &&
+            !keep.some(entry =>
+              typeof entry === 'string' ? entry === name : entry[0] === name && latest === serialize([entry[1], '']),
+            ),
+        );
       }
     },
     stop() {

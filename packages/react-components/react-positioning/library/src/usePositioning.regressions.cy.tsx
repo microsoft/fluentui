@@ -6,7 +6,9 @@ import { computePosition as computeOracle, hide, shift, offset, limitShift } fro
 import { computePosition } from './utils/computePosition';
 import { getClippingRect } from './utils/domGeometry';
 import { usePositioning } from './usePositioning';
-import type { OnPositioningEndEventDetail, TargetElement } from './types';
+import { createPositionManager } from './createPositionManager';
+import { POSITIONING_END_EVENT } from './constants';
+import type { OnPositioningEndEventDetail, PositionManager, PositioningOptions, TargetElement } from './types';
 
 // These dimensions are geometry inputs, not product styling.
 function element(doc: Document, tag: string, css: Partial<CSSStyleDeclaration>, parent: Node): HTMLElement {
@@ -479,6 +481,43 @@ describe('positioning engine browser regressions', () => {
       expect(actual.placement).to.equal('bottom');
       expect(floating.style.maxHeight).to.equal('160px');
       expect(floating.style.maxWidth, 'available width of the resized scroller').to.equal('300px');
+    });
+  });
+
+  it('restores the width of the consumer that a replaced auto-sizing manager wrote before matching the target', () => {
+    cy.document().then(async doc => {
+      const target = element(doc, 'div', { position: 'fixed', left: '300px', top: '100px', width: '100px' }, root);
+      target.style.height = '40px';
+      // 100px wide without the 200px of the consumer
+      const floating = element(doc, 'div', { width: '200px' }, root);
+      element(doc, 'div', { width: '100px', height: '40px' }, floating);
+      const manage = (options: PositioningOptions) =>
+        new Promise<PositionManager>(resolve => {
+          const onEnd = () => {
+            floating.removeEventListener(POSITIONING_END_EVENT, onEnd);
+            resolve(manager);
+          };
+          floating.addEventListener(POSITIONING_END_EVENT, onEnd);
+          const manager = createPositionManager({
+            container: floating,
+            target,
+            arrow: null,
+            strategy: 'fixed',
+            placement: 'bottom',
+            options: { ...options, disableUpdateOnResize: true },
+          });
+        });
+
+      // Auto-sizing measures without the width of the consumer, and doesn't limit the fitting surface
+      const autoSized = await manage({ autoSize: 'width' });
+      expect(floating.style.width, 'auto-sized width').to.equal('');
+      autoSized.dispose();
+      await manage({ matchTargetSize: 'width' });
+
+      const { left, width } = floating.getBoundingClientRect();
+      expect(floating.style.width, 'width of the consumer').to.equal('200px');
+      expect(width).to.equal(200);
+      expect(left + width / 2, 'centered on the target').to.equal(350);
     });
   });
 

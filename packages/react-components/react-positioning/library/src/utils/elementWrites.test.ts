@@ -85,6 +85,19 @@ describe('releasePositioningContainer', () => {
     expect(element.getAttribute('data-popper-placement')).toBe('top');
   });
 
+  it.each([
+    ['var(--size)', 'var(--size)'],
+    ['100px', '200px'],
+  ])('keeps a previous write of %s only if it has the kept value', (written, expected) => {
+    const element = document.createElement('div');
+    element.style.width = '200px';
+    createElementWriter(element).setStyle('width', written);
+
+    createElementWriter(element).releasePrevious([['width', 'var(--size)']]);
+
+    expect(element.style.width).toBe(expected);
+  });
+
   it('does not write with a stopped writer, nor take over what others wrote', () => {
     const element = document.createElement('div');
     const stopped = createElementWriter(element);

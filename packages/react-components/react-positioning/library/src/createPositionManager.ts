@@ -95,14 +95,17 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
   setStyles({ position: 'fixed', left: '0px', top: '0px', margin: '0px' });
 
   // What every update rewrites after measuring, writes of a previous manager of the container for anything else (e.g.
-  // the size of options that this one doesn't have) are released before measuring
-  const rewritten = [
+  // the size of options that this one doesn't have) are released before measuring. Only a width that matches the
+  // target is rewritten, another one (e.g. of `autoSize`) would be measured as the size of the container.
+  const rewritten: Parameters<typeof writer.releasePrevious>[0] = [
     DATA_POSITIONING_PLACEMENT,
     DATA_POSITIONING_INTERSECTING,
     DATA_POSITIONING_ESCAPED,
     DATA_POSITIONING_HIDDEN,
     ...(useTransform ? ['transform'] : []),
-    ...(matchTargetSize ? [MATCH_TARGET_SIZE_PROPERTY, 'width'] : []),
+    ...(matchTargetSize
+      ? [MATCH_TARGET_SIZE_PROPERTY, ['width', `var(${MATCH_TARGET_SIZE_PROPERTY})`] as [string, string]]
+      : []),
   ];
 
   const forceUpdate = () => {

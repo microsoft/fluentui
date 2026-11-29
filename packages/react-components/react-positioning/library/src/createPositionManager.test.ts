@@ -5,6 +5,7 @@ import { createElementWriter } from './utils/elementWrites';
 import type { OnPositioningEndEvent, PositioningPlacement } from './types';
 
 jest.mock('./utils/computePosition', () => ({
+  ...jest.requireActual('./utils/computePosition'),
   computePosition: jest.fn(),
 }));
 
