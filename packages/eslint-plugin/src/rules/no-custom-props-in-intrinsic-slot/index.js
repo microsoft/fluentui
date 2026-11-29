@@ -52,6 +52,22 @@ const getSpreadConstituents = type => getConstituents(type).filter(t => !isPrimi
 /** @param {ts.Type} type */
 const isUnknownType = type => isTypeFlagSet(type, ts.TypeFlags.Any) || isTypeFlagSet(type, ts.TypeFlags.Unknown);
 
+/**
+ * Symbol-keyed properties (`__@name@id`) and private names (`__#id@name`) are never rendered as DOM attributes:
+ * React reads props with `for...in`, which skips symbol keys.
+ * @param {ts.Symbol} prop
+ */
+const isSymbolKeyed = prop => {
+  const name = String(prop.escapedName);
+  return name.startsWith('__@') || name.startsWith('__#');
+};
+
+/** @param {ts.Symbol} symbol */
+function isOptional(symbol) {
+  // eslint-disable-next-line no-bitwise
+  return (symbol.getFlags() & ts.SymbolFlags.Optional) !== 0;
+}
+
 module.exports = createRule({
   name: 'no-custom-props-in-intrinsic-slot',
   defaultOptions: [],
@@ -105,23 +121,6 @@ module.exports = createRule({
       }
       const type = getType(property.key);
       return type && !typeChecker.isTypeAssignableTo(typeChecker.getStringLiteralType(name), type) ? false : undefined;
-    }
-
-    /**
-     * @param {TSESTree.ObjectExpression} object
-     * @param {TSESTree.SpreadElement} spread
-     * @returns {Set<string>} keys that are set explicitly after `spread`, so they override the spread value
-     */
-    function getKeysOverriddenAfter(object, spread) {
-      const keys = new Set();
-      const index = object.properties.indexOf(spread);
-      for (const property of object.properties.slice(index + 1)) {
-        const key = property.type === AST_NODE_TYPES.Property ? getPropertyKey(property) : undefined;
-        if (key !== undefined) {
-          keys.add(key);
-        }
-      }
-      return keys;
     }
 
     /**
@@ -187,10 +186,51 @@ module.exports = createRule({
       return values;
     }
 
-    /** @param {ts.Symbol} symbol */
-    function isOptional(symbol) {
-      // eslint-disable-next-line no-bitwise
-      return (symbol.getFlags() & ts.SymbolFlags.Optional) !== 0;
+    /**
+     * @param {ts.Type} type
+     * @returns {Set<string>} keys that every constituent of `type` sets as required properties
+     */
+    function getRequiredKeys(type) {
+      /** @type {Set<string> | undefined} */
+      let keys;
+      for (const constituent of getConstituents(type)) {
+        // A primitive member, such as the `false` of `...(enabled && rest)`, sets no keys.
+        const own = isPrimitive(constituent)
+          ? new Set()
+          : new Set(
+              typeChecker
+                .getPropertiesOfType(typeChecker.getApparentType(constituent))
+                .filter(prop => !isOptional(prop))
+                .map(prop => prop.name),
+            );
+        keys = keys ? new Set([...keys].filter(key => own.has(key))) : own;
+      }
+      return keys ?? new Set();
+    }
+
+    /**
+     * @param {TSESTree.ObjectExpression} object
+     * @param {TSESTree.SpreadElement} spread
+     * @returns {Set<string>} keys that are always set after `spread`, explicitly or by a later spread with a
+     * required property, so they override the spread value
+     */
+    function getKeysOverriddenAfter(object, spread) {
+      const keys = new Set();
+      const index = object.properties.indexOf(spread);
+      for (const property of object.properties.slice(index + 1)) {
+        if (property.type === AST_NODE_TYPES.SpreadElement) {
+          const type = getType(property.argument);
+          if (type && !isUnknownType(type)) {
+            getRequiredKeys(type).forEach(required => keys.add(required));
+          }
+          continue;
+        }
+        const key = getPropertyKey(property);
+        if (key !== undefined) {
+          keys.add(key);
+        }
+      }
+      return keys;
     }
 
     /**
@@ -450,6 +490,7 @@ module.exports = createRule({
             for (const prop of typeChecker.getPropertiesOfType(typeChecker.getApparentType(constituent))) {
               const { name } = prop;
               if (
+                isSymbolKeyed(prop) ||
                 isAlwaysAllowed(name) ||
                 overridden.has(name) ||
                 isValidOnSomeTag(name) ||
