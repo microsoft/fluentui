@@ -7,7 +7,7 @@ import type {
   Strategy,
   TargetElement,
 } from './types';
-import { computePosition } from './utils/computePosition';
+import { computePosition, MATCH_TARGET_SIZE_PROPERTY } from './utils/computePosition';
 import { getWindow, px } from './utils/domGeometry';
 import { debounce } from './utils';
 import { listScrollParents } from './utils/listScrollParents';
@@ -56,7 +56,7 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
   let isDestroyed = false;
   const { container, target, arrow, strategy, options = {} } = managerOptions;
   // Modifies whether the container is positioned using transform
-  const { useTransform = true, disableUpdateOnResize } = options;
+  const { useTransform = true, disableUpdateOnResize, matchTargetSize } = options;
   const targetWindow = getWindow(container) as (Window & typeof globalThis) | null;
   // Containers of documents without a window (e.g. `DOMParser`) can't be positioned
   if (!targetWindow) {
@@ -94,6 +94,17 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
   // Without this scroll jumps can occur when the element is rendered initially and receives focus
   setStyles({ position: 'fixed', left: '0px', top: '0px', margin: '0px' });
 
+  // What every update rewrites after measuring, writes of a previous manager of the container for anything else (e.g.
+  // the size of options that this one doesn't have) are released before measuring
+  const rewritten = [
+    DATA_POSITIONING_PLACEMENT,
+    DATA_POSITIONING_INTERSECTING,
+    DATA_POSITIONING_ESCAPED,
+    DATA_POSITIONING_HIDDEN,
+    ...(useTransform ? ['transform'] : []),
+    ...(matchTargetSize ? [MATCH_TARGET_SIZE_PROPERTY, 'width'] : []),
+  ];
+
   const forceUpdate = () => {
     // debounced update can still occur afterwards
     // early return to avoid memory leaks
@@ -111,6 +122,7 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
     }
 
     writer.setStyle('position', strategy);
+    writer.releasePrevious(rewritten);
     computePosition(target, container, { ...managerOptions, writer })
       .then(({ x, y, placement, arrow: arrowCoordinates, intersecting, escaped, referenceHidden }) => {
         // Promise can still resolve after destruction
@@ -143,9 +155,6 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
               }
             : { left, top },
         );
-        // A previous manager of the container could have written styles for options that this one doesn't have
-        writer.releasePrevious();
-
         container.dispatchEvent(
           new CustomEvent<OnPositioningEndEventDetail>(POSITIONING_END_EVENT, {
             detail: {
@@ -175,6 +184,8 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
 
   const dispose = () => {
     isDestroyed = true;
+    // An in-flight update must not write over the next manager of the container
+    writer.stop();
 
     targetWindow.removeEventListener('resize', updatePosition);
     scrollTargets.forEach(scrollTarget => {

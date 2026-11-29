@@ -70,4 +70,33 @@ describe('releasePositioningContainer', () => {
     releasePositioningContainer(element);
     expect(element.style.top).toBe('');
   });
+
+  it('keeps what previous writers wrote that the current one is going to rewrite', () => {
+    const element = document.createElement('div');
+    const previous = createElementWriter(element);
+    previous.setStyle('width', '10px');
+    previous.setStyle('transform', 'translate(1px, 2px)');
+    previous.setAttribute('data-popper-placement', 'top');
+
+    createElementWriter(element).releasePrevious(['transform', 'data-popper-placement']);
+
+    expect(element.style.width).toBe('');
+    expect(element.style.transform).toBe('translate(1px, 2px)');
+    expect(element.getAttribute('data-popper-placement')).toBe('top');
+  });
+
+  it('does not write with a stopped writer, nor take over what others wrote', () => {
+    const element = document.createElement('div');
+    const stopped = createElementWriter(element);
+    const writer = createElementWriter(element);
+    writer.setStyle('top', '10px');
+    stopped.stop();
+
+    stopped.setStyle('top', '20px');
+    stopped.setAttribute('data-popper-placement', 'top');
+    writer.releasePrevious();
+
+    expect(element.style.top).toBe('10px');
+    expect(element.hasAttribute('data-popper-placement')).toBe(false);
+  });
 });

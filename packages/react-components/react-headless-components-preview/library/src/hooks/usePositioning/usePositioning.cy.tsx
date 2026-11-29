@@ -697,6 +697,45 @@ describe('usePositioning', () => {
     });
   });
 
+  (
+    [
+      // Centered below the target, narrower than the target without matchTargetSize
+      ['matchTargetSize', { position: 'below', matchTargetSize: 'width' }, { width: undefined, minWidth: 50 }],
+      // Above the target, shorter than its height without the reset of autoSize
+      ['autoSize', { position: 'above', autoSize: 'height' }, { height: 200, minHeight: 50 }],
+    ] as const
+  ).forEach(([name, option, popupStyle]) => {
+    it(`places the first completion after ${name} is removed with the size that it restores`, () => {
+      const options: UsePositioningOptions = { ...option, offset: () => 0, disableUpdateOnResize: true };
+      mount(<Steps steps={[options, { ...options, [name]: undefined }]} popupStyle={popupStyle} />);
+      const completions: Rect[] = [];
+      cy.get('[data-testid="popup"]')
+        .should($popup => {
+          expect($popup[0].hasAttribute('data-popper-placement')).to.equal(true);
+          expect(toRect($popup[0])[name === 'matchTargetSize' ? 'width' : 'height']).to.equal(
+            name === 'matchTargetSize' ? ANCHOR.width : 50,
+          );
+        })
+        .then(async $popup => {
+          await nextFrame();
+          await nextFrame();
+          $popup[0].addEventListener('fui-positioningend', () => completions.push(toRect($popup[0])));
+        });
+      cy.contains('Next step').click();
+      cy.wrap(completions).should('not.be.empty');
+      cy.then(() => {
+        const [first] = completions;
+        if (name === 'matchTargetSize') {
+          expect(first.width).to.equal(50);
+          expect(first.left + first.width / 2).to.equal(ANCHOR.left + ANCHOR.width / 2);
+        } else {
+          expect(first.height).to.equal(200);
+          expect(first.top + first.height).to.equal(ANCHOR.top);
+        }
+      });
+    });
+  });
+
   const updateAndWait = (
     positioningRef: React.RefObject<PositioningImperativeRef | null>,
     edit: (element: HTMLElement) => void,

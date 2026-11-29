@@ -53,6 +53,9 @@ export type ComputePositionResult = Coords & {
   intersecting: boolean;
 };
 
+/** The custom property that holds the width of the target with `matchTargetSize` */
+export const MATCH_TARGET_SIZE_PROPERTY = '--fui-match-target-size';
+
 const TOP = 'top';
 const RIGHT = 'right';
 const BOTTOM = 'bottom';
@@ -246,7 +249,7 @@ export async function computePosition(
       }
     }
     preserveCoordinates = false;
-    const matchProperty = '--fui-match-target-size';
+    const matchProperty = MATCH_TARGET_SIZE_PROPERTY;
     // Rewriting the size that is already matched keeps it, e.g. when a new position manager takes over
     if (matchWidth && (r.width !== f.width || css.getPropertyValue(matchProperty))) {
       setStyle(matchProperty, px(r.width));

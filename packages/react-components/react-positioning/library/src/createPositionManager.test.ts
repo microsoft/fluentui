@@ -1,6 +1,7 @@
 import { computePosition } from './utils/computePosition';
 import { createPositionManager } from './createPositionManager';
 import { POSITIONING_END_EVENT } from './constants';
+import { createElementWriter } from './utils/elementWrites';
 import type { OnPositioningEndEvent, PositioningPlacement } from './types';
 
 jest.mock('./utils/computePosition', () => ({
@@ -254,5 +255,64 @@ describe('createPositionManager', () => {
     await flushMicrotasks();
 
     expect(listener).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ useTransform: false }, ['', '', 'scale(1)']],
+    [{ matchTargetSize: 'width' as const }, ['var(--fui-match-target-size)', '', 'translate(1px, 2px)']],
+  ])(
+    'measures without what a replaced manager wrote for options that it does not have: %j',
+    async (options, expected) => {
+      const { container, target } = createTestElements();
+      container.style.transform = 'scale(1)';
+      const previous = createElementWriter(container);
+      previous.setStyle('--fui-match-target-size', '100px');
+      previous.setStyle('width', 'var(--fui-match-target-size)');
+      previous.setStyle('max-height', '50px');
+      previous.setStyle('transform', 'translate(1px, 2px)');
+      let measured: string[] = [];
+      computePositionMock.mockImplementation(async () => {
+        const { style } = container;
+        measured = [style.width, style.maxHeight, style.transform];
+        return { x: 0, y: 0, placement: 'bottom', ...mockVisibility };
+      });
+
+      createPositionManager({
+        container,
+        target,
+        arrow: null,
+        strategy: 'absolute',
+        options: { ...options, disableUpdateOnResize: true },
+      });
+      await flushMicrotasks();
+
+      expect(measured).toEqual(expected);
+    },
+  );
+
+  it('does not write over the next manager with an in-flight update after dispose', async () => {
+    let write!: () => void;
+    computePositionMock.mockImplementationOnce(
+      (_target, _container, { writer }) =>
+        new Promise(resolve => {
+          write = () => {
+            writer!.setStyle('max-height', '10px');
+            resolve({ x: 0, y: 0, placement: 'bottom', ...mockVisibility });
+          };
+        }),
+    );
+    computePositionMock.mockResolvedValue({ x: 0, y: 0, placement: 'bottom', ...mockVisibility });
+    const { container, target } = createTestElements();
+    const managerOptions = { container, target, arrow: null, strategy: 'absolute' as const };
+    const manager = createPositionManager(managerOptions);
+    await flushMicrotasks();
+
+    manager.dispose();
+    createPositionManager({ ...managerOptions, options: { disableUpdateOnResize: true } });
+    await flushMicrotasks();
+    write();
+    await flushMicrotasks();
+
+    expect(container.style.maxHeight).toBe('');
   });
 });

@@ -20,17 +20,16 @@ const serialize = ([value, priority]: StyleValue): string | null => (value ? `${
 const readStyle = (style: CSSStyleDeclaration, property: string): string | null =>
   serialize(readDeclaration(style, property));
 
-let probe: CSSStyleDeclaration | undefined;
 const longhandsByProperty = new Map<string, string[]>();
 
 /** The declarations that writing the property sets, a shorthand sets its longhands */
 const getLonghands = (element: HTMLElement, property: string): string[] => {
   let longhands = longhandsByProperty.get(property);
   if (!longhands) {
-    probe ||= element.ownerDocument.createElement('div').style;
-    probe.cssText = '';
+    // A probe per lookup, so that no declaration (and its document) outlives it
+    const probe = element.ownerDocument.createElement('div').style;
     probe.setProperty(property, 'inherit');
-    longhands = probe.length ? Array.from({ length: probe.length }, (_, index) => probe![index]) : [property];
+    longhands = probe.length ? Array.from({ length: probe.length }, (_, index) => probe[index]) : [property];
     longhandsByProperty.set(property, longhands);
   }
   return longhands;
@@ -57,10 +56,14 @@ const track = <T>(
 };
 
 /** Restores the recorded writes that the filter accepts, unless they were changed since */
-const restore = (element: HTMLElement, writes: ElementWrites, filter: (write: Write<unknown>) => boolean) => {
+const restore = (
+  element: HTMLElement,
+  writes: ElementWrites,
+  filter: (write: Write<unknown>, name: string) => boolean,
+) => {
   const { style } = element;
   writes.styles.forEach((write, property) => {
-    if (!filter(write)) {
+    if (!filter(write, property)) {
       return;
     }
     writes.styles.delete(property);
@@ -75,7 +78,7 @@ const restore = (element: HTMLElement, writes: ElementWrites, filter: (write: Wr
     }
   });
   writes.attributes.forEach((write, name) => {
-    if (!filter(write)) {
+    if (!filter(write, name)) {
       return;
     }
     writes.attributes.delete(name);
@@ -99,9 +102,11 @@ export interface ElementWriter {
   setAttribute(name: string, value: string | null): void;
   /**
    * Restores what previous writers of the element (e.g. of a replaced position manager) wrote and this one didn't
-   * write since, unless it was changed since.
+   * write since, unless it was changed since. Keeps the styles and attributes that this writer is going to rewrite.
    */
-  releasePrevious(): void;
+  releasePrevious(keep?: string[]): void;
+  /** Stops this writer from writing (e.g. the in-flight update of a disposed position manager) */
+  stop(): void;
 }
 
 /**
@@ -110,10 +115,11 @@ export interface ElementWriter {
  */
 export function createElementWriter(element: HTMLElement): ElementWriter {
   const writes = getWrites(element);
+  let stopped = false;
 
   const writer: ElementWriter = {
     setStyle(property, value = '') {
-      if (writes.released) {
+      if (writes.released || stopped) {
         return;
       }
       const { style } = element;
@@ -135,7 +141,7 @@ export function createElementWriter(element: HTMLElement): ElementWriter {
       }
     },
     setAttribute(name, value) {
-      if (writes.released) {
+      if (writes.released || stopped) {
         return;
       }
       const original = element.getAttribute(name);
@@ -146,10 +152,13 @@ export function createElementWriter(element: HTMLElement): ElementWriter {
       }
       track(writes.attributes, name, original, element.getAttribute(name), writer);
     },
-    releasePrevious() {
-      if (!writes.released) {
-        restore(element, writes, write => write.writer !== writer);
+    releasePrevious(keep = []) {
+      if (!writes.released && !stopped) {
+        restore(element, writes, (write, name) => write.writer !== writer && !keep.includes(name));
       }
+    },
+    stop() {
+      stopped = true;
     },
   };
   return writer;
