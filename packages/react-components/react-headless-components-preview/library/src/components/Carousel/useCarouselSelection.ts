@@ -117,12 +117,13 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
       return;
     }
     const active = viewport ? getActiveElement(viewport) : null;
+    // Only this carousel's own Previous/Next buttons anchor focus; a nested carousel's are content. Ownership comes
+    // from the control registry, so an arrow a render function portals outside the root still counts.
+    const action = getOwnCarouselAction(viewportRef, active);
     // Focus in another carousel (or elsewhere on the page) is neither an anchor nor content of this one.
-    const focused = active && rootRef.current?.contains(active) ? active : null;
+    const focused = active && (action || rootRef.current?.contains(active)) ? active : null;
     const oldPage = viewport?.children[view.index];
     const inContent = !!focused && !!oldPage?.contains(focused);
-    // Only this carousel's own Previous/Next buttons anchor focus; a nested carousel's are content.
-    const action = getOwnCarouselAction(viewportRef, focused);
     const anchor = action === 'previous' || action === 'next' ? action : undefined;
     const boundary =
       !options.circular && ((anchor === 'previous' && index === 0) || (anchor === 'next' && index === pageCount - 1));

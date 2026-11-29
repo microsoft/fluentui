@@ -669,6 +669,24 @@ describe('Carousel browser behavior', () => {
     cy.get('[aria-label="Slide 2 of 2"]').should('be.focused');
   });
 
+  it('recovers boundary focus from an arrow a render function portals outside the root', () => {
+    const portaled: SlotRenderFunction<React.ComponentPropsWithRef<'button'>> = (Component, props) =>
+      createPortal(<Component {...props} />, document.body);
+    mount(
+      <Carousel aria-label="Lessons">
+        <CarouselPrevious />
+        <CarouselViewport>
+          <CarouselCard>First</CarouselCard>
+          <CarouselCard>Second</CarouselCard>
+        </CarouselViewport>
+        <CarouselNext button={{ children: portaled }} />
+      </Carousel>,
+    );
+    cy.get('[data-carousel-action="next"]').then(([next]) => expect(next.closest('[role="region"]')).to.equal(null));
+    cy.get('[data-carousel-action="next"]').focus().realPress('Enter');
+    cy.get('[aria-label="Slide 2 of 2"]').should('be.focused');
+  });
+
   [
     {
       name: 'a hidden card',
