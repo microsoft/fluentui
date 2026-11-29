@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
+import { useEventCallback, useIsomorphicLayoutEffect, useTimeout } from '@fluentui/react-utilities';
 import { getOwnCarouselAction } from './carouselControls';
 
 type Environment = { visible: boolean; documentVisible: boolean };
@@ -55,7 +55,6 @@ const isOwnPlayback = (owner: object, target: EventTarget): boolean =>
   getOwnCarouselAction(owner, target as Node) === 'autoplay';
 
 export function useCarouselRotation(
-  targetDocument: Document | undefined,
   enabled: boolean,
   interval: number,
   index: number,
@@ -94,17 +93,17 @@ export function useCarouselRotation(
     }
     wasAtEnd.current = atEnd;
   }, [atEnd, stop]);
+  const [setTimer, clearTimer] = useTimeout();
   React.useEffect(() => {
-    const win = targetDocument?.defaultView;
-    if (!win || !enabled || !playing || busy || hovered || !visible || !documentVisible) {
+    if (!enabled || !playing || busy || hovered || !visible || !documentVisible) {
       return;
     }
-    const timer = win.setTimeout(() => {
+    setTimer(() => {
       advance();
       setTick(current => current + 1);
     }, interval);
-    return () => win.clearTimeout(timer);
-  }, [enabled, playing, busy, hovered, visible, documentVisible, interval, index, tick, advance, targetDocument]);
+    return clearTimer;
+  }, [enabled, playing, busy, hovered, visible, documentVisible, interval, index, tick, advance, setTimer, clearTimer]);
 
   return {
     playing: enabled && playing,

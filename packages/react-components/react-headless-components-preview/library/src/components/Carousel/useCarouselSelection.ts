@@ -27,19 +27,19 @@ type SelectionOptions = Pick<CarouselProps, 'activeIndex' | 'defaultActiveIndex'
   viewportRef: React.RefObject<HTMLDivElement | null>;
 };
 
-/**
- * Selection never reads geometry or runs a JavaScript animation loop. A page change marks the pages with
- * `data-incoming` and `data-outgoing`, then settles once the finite animations on both page elements finish.
- */
-export function useCarouselSelection(options: SelectionOptions): {
-  view: {
-    paged: boolean;
-    index: number;
-    outgoing: number | undefined;
-    busy: boolean;
-    direction: 1 | -1;
-    anchor: 'previous' | 'next' | undefined;
-  };
+type CarouselView = {
+  paged: boolean;
+  index: number;
+  /** The group leaving while a change runs. */
+  outgoing: number | undefined;
+  busy: boolean;
+  direction: 1 | -1;
+  /** This carousel's arrow that had focus when the running change started; it stays shown until settlement. */
+  anchor: 'previous' | 'next' | undefined;
+};
+
+type CarouselSelection = {
+  view: CarouselView;
   request: (
     index: number,
     reason: CarouselIndexChangeData['reason'],
@@ -47,7 +47,13 @@ export function useCarouselSelection(options: SelectionOptions): {
     direction?: 1 | -1,
   ) => void;
   settle: (restoreFocus?: boolean) => void;
-} {
+};
+
+/**
+ * Selection never reads geometry or runs a JavaScript animation loop. A page change marks the pages with
+ * `data-incoming` and `data-outgoing`, then settles once the finite animations on both page elements finish.
+ */
+export function useCarouselSelection(options: SelectionOptions): CarouselSelection {
   const { pageCount, paged, targetDocument, viewportRef, rootRef, groupSize } = options;
   const [requested, setRequested] = useControllableState({
     state: options.activeIndex,
@@ -55,13 +61,13 @@ export function useCarouselSelection(options: SelectionOptions): {
     initialState: 0,
   });
   const index = paged ? Math.min(Math.max(0, requested), Math.max(0, pageCount - 1)) : 0;
-  const [view, setView] = React.useState({
+  const [view, setView] = React.useState<CarouselView>({
     paged,
     index,
-    outgoing: undefined as number | undefined,
+    outgoing: undefined,
     busy: false,
-    direction: 1 as 1 | -1,
-    anchor: undefined as 'previous' | 'next' | undefined,
+    direction: 1,
+    anchor: undefined,
   });
   const pending = React.useRef<{ index: number; direction: 1 | -1 } | undefined>(undefined);
   const recovery = React.useRef<Element | null>(null);

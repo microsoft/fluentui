@@ -97,7 +97,6 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
     selection.request((view.index + 1) % pageCount, 'autoplay', undefined, 1);
   });
   const rotation = useCarouselRotation(
-    fluent.targetDocument,
     autoplay,
     autoplayInterval,
     view.index,

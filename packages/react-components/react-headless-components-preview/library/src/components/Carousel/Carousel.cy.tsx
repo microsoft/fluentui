@@ -160,7 +160,8 @@ describe('Carousel browser behavior', () => {
     cy.get(glyph).should('have.css', 'transform', 'none');
     cy.get('[aria-selected="true"]').realPress('ArrowLeft');
     cy.get('[role="tab"]').first().should('be.focused').and('have.attr', 'aria-selected', 'true');
-    axis().should('equal', '');
+    // Without :dir() support (older Chromium), the [dir='ltr'] fallback sets the axis to 1 instead of leaving it unset.
+    axis().should('be.oneOf', ['', '1']);
   });
 
   it('names arrows through aria-label unless the button slot names them', () => {
