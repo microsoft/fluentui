@@ -143,10 +143,8 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
               }
             : { left, top },
         );
-        if (!useTransform) {
-          // A previous manager of the container could have positioned it with the transform
-          writer.restoreStyle('transform');
-        }
+        // A previous manager of the container could have written styles for options that this one doesn't have
+        writer.releasePrevious();
 
         container.dispatchEvent(
           new CustomEvent<OnPositioningEndEventDetail>(POSITIONING_END_EVENT, {

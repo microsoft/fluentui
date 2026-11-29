@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix: record the inline styles and attributes that position managers write to the container, add an internal releasePositioningContainer() that restores them, and restore the transform that a previous position manager wrote when useTransform is disabled",
+  "comment": "fix: record which position manager wrote each inline style and attribute of the container, add an internal releasePositioningContainer() that restores them, and restore what a replaced position manager wrote for options that the current one doesn't have (such as useTransform, matchTargetSize and autoSize) unless it was changed since",
   "packageName": "@fluentui/react-positioning",
   "email": "dmytrokirpa@microsoft.com",
   "dependentChangeType": "patch"

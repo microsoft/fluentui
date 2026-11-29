@@ -3,6 +3,7 @@ import { ABOVE, BEFORE, BELOW, END, START } from '../constants';
 import type { ComputePositionReturn } from './computePosition';
 import type { Rect } from './geometry';
 import { getClippingRect } from './geometry';
+import { writeAttribute } from './attributes';
 
 type PositioningEndDetail = Parameters<NonNullable<PositioningProps['onPositioningEnd']>>[0]['detail'];
 
@@ -32,8 +33,10 @@ export function applyVisibility(
   const referenceHidden = isClipped(target.getBoundingClientRect(), clip);
   const escaped = isClipped(container.getBoundingClientRect(), clip);
 
-  container.toggleAttribute(DATA_POSITIONING_HIDDEN, referenceHidden);
-  container.toggleAttribute(DATA_POSITIONING_ESCAPED, escaped);
+  const toggle = (name: string, force: boolean) =>
+    writeAttribute(container, name, force ? container.getAttribute(name) ?? '' : null);
+  toggle(DATA_POSITIONING_HIDDEN, referenceHidden);
+  toggle(DATA_POSITIONING_ESCAPED, escaped);
 
   if (placement) {
     const { position } = placement;

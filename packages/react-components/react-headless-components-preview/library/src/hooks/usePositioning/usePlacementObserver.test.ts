@@ -324,6 +324,31 @@ describe('usePlacementObserver', () => {
     },
   );
 
+  it('restores only the visibility attributes that it wrote and that were not changed since', async () => {
+    showBelow();
+    container.setAttribute('data-popper-reference-hidden', '');
+    container.setAttribute('data-popper-escaped', 'consumer');
+    const other = document.createElement('div');
+    setRendered(other, true);
+    other.getBoundingClientRect = container.getBoundingClientRect;
+    const first = renderHook(() => usePlacementObserver(container, target, {}));
+    const second = renderHook(() => usePlacementObserver(other, target, {}));
+    await Promise.resolve();
+    expect(container.getAttribute('data-popper-reference-hidden')).toBe('');
+    expect(container.getAttribute('data-popper-escaped')).toBe('consumer');
+    expect(other.hasAttribute('data-popper-reference-hidden')).toBe(true);
+    expect(other.hasAttribute('data-popper-escaped')).toBe(true);
+    other.setAttribute('data-popper-escaped', 'consumer');
+
+    first.unmount();
+    second.unmount();
+
+    expect(container.getAttribute('data-popper-reference-hidden')).toBe('');
+    expect(container.getAttribute('data-popper-escaped')).toBe('consumer');
+    expect(other.hasAttribute('data-popper-reference-hidden')).toBe(false);
+    expect(other.getAttribute('data-popper-escaped')).toBe('consumer');
+  });
+
   it('does not dispatch a queued completion after unmount', async () => {
     showBelow();
     const listener = jest.fn();

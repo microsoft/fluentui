@@ -821,15 +821,69 @@ describe('usePositioning with options that need JavaScript', () => {
       result.current.containerRef(container);
     });
     expect(container.style.getPropertyValue('position-anchor')).not.toBe('');
+    // The observer didn't write it, the consumer did
     container.setAttribute('data-popper-reference-hidden', '');
 
     result.rerender({ position: 'below', align: 'start', offset: 4, enabled: false });
 
     expect(container.style.cssText).toBe(original);
     expect(container.hasAttribute('data-placement')).toBe(false);
-    expect(container.hasAttribute('data-popper-reference-hidden')).toBe(false);
+    expect(container.getAttribute('data-popper-reference-hidden')).toBe('');
     expect(target.style.getPropertyValue('anchor-name')).toBe('');
   });
+
+  it.each([
+    ['CSS', {}],
+    ['JS', { offset: () => 0 }],
+  ] as const)(
+    'keeps a data-placement that the consumer changed when %s positioning is disabled',
+    async (_, options) => {
+      const { result, target, container } = mountWithTargets({ ...options, position: 'below' });
+      document.body.append(target, container);
+      mockRect(target, { left: 450, top: 300, width: 100, height: 40 });
+      mockRect(container, { left: 450, top: 340, width: 100, height: 100 });
+      await flushPositioning();
+      expect(container).toHaveAttribute('data-placement');
+      container.setAttribute('data-placement', 'consumer');
+
+      result.rerender({ ...options, position: 'below', enabled: false });
+
+      expect(container.getAttribute('data-placement')).toBe('consumer');
+      target.remove();
+      container.remove();
+    },
+  );
+
+  it.each([
+    ['matchTargetSize', { matchTargetSize: 'width' }, ['width', '--fui-match-target-size']],
+    ['autoSize', { autoSize: true }, ['max-height', 'box-sizing']],
+  ] as const)(
+    'restores what the JS engine wrote for %s when the option is removed and keeps it when it is added back',
+    async (_, option, properties) => {
+      const offset = () => 0;
+      const { result, target, container } = mountWithTargets({ ...option, offset });
+      document.body.append(target, container);
+      mockRect(target, { left: 450, top: 300, width: 100, height: 40 });
+      // Narrower than the target, and taller than the viewport
+      mockRect(container, { left: 450, top: 340, width: 50, height: 600 });
+      const read = () => properties.map(property => container.style.getPropertyValue(property));
+      result.rerender({ ...option, offset });
+      await flushPositioning();
+      const written = read();
+      expect(written.every(Boolean)).toBe(true);
+
+      result.rerender({ offset });
+      await flushPositioning();
+      expect(read()).toEqual(properties.map(() => ''));
+      expect(container.style.position).toBe('fixed');
+
+      result.rerender({ ...option, offset });
+      await flushPositioning();
+      expect(read()).toEqual(written);
+      target.remove();
+      container.remove();
+    },
+  );
 
   it('keeps consumer styles that the JS engine does not write after a completed update', async () => {
     const positioningRef = React.createRef<{ updatePosition: () => void }>();

@@ -12,7 +12,7 @@ import type {
 import type { PositioningReturn, PositioningTarget, UsePositioningOptions } from './types';
 import { ABOVE, BEFORE, BELOW, CENTER, END, START } from './constants';
 import { fromFloatingPlacement, getPlacementString, normalizeAlign } from './utils/placement';
-import { getPositionArea, shorthandToPositionArea } from './utils';
+import { getPositionArea, restoreAttribute, shorthandToPositionArea, writeAttribute } from './utils';
 import { usePlacementObserver } from './usePlacementObserver';
 
 export type TargetElement = HTMLElement | PositioningVirtualElement;
@@ -205,7 +205,7 @@ export function usePositioning(options: UsePositioningOptions): PositioningRetur
     if (jsMode && containerEl && win) {
       // The geometry doesn't reflect offsets, the resolved placement of the engine does
       const rtl = win.getComputedStyle(containerEl).direction === 'rtl';
-      containerEl.setAttribute('data-placement', fromFloatingPlacement(event.detail.placement, rtl));
+      writeAttribute(containerEl, 'data-placement', fromFloatingPlacement(event.detail.placement, rtl));
     }
     onPositioningEnd?.(event);
   });
@@ -280,7 +280,6 @@ export function usePositioning(options: UsePositioningOptions): PositioningRetur
 
     // Disabling, the other engine and unmounting release the container: restore what this effect wrote
     const saved = preserveStyles(node, jsMode ? ANCHOR_STYLES : CSS_STYLES);
-    const originalPlacement = node.getAttribute('data-placement');
     const set = (property: string, value: string | null) =>
       value === null ? node.style.removeProperty(property) : node.style.setProperty(property, value);
     const setAxisMargin = (axis: 'block' | 'inline', px: number) => {
@@ -290,7 +289,7 @@ export function usePositioning(options: UsePositioningOptions): PositioningRetur
       }
     };
 
-    node.setAttribute('data-placement', placement);
+    writeAttribute(node, 'data-placement', placement);
 
     if (jsMode) {
       // Positioned by `@fluentui/react-positioning`, it writes the position and the offsets
@@ -330,11 +329,7 @@ export function usePositioning(options: UsePositioningOptions): PositioningRetur
 
     return () => {
       saved.restore();
-      if (originalPlacement === null) {
-        node.removeAttribute('data-placement');
-      } else {
-        node.setAttribute('data-placement', originalPlacement);
-      }
+      restoreAttribute(node, 'data-placement');
     };
   }, [
     containerEl,

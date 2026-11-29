@@ -4,7 +4,14 @@ import * as React from 'react';
 import { useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import type { UsePositioningOptions } from './types';
 import { ABOVE, AFTER, BEFORE, BELOW, CENTER, END, START } from './constants';
-import { applyVisibility, getPlacementString, isRendered, updatePlacementAttribute } from './utils';
+import {
+  applyVisibility,
+  getPlacementString,
+  isRendered,
+  restoreAttribute,
+  updatePlacementAttribute,
+  writeAttribute,
+} from './utils';
 import { DATA_POSITIONING_ESCAPED, DATA_POSITIONING_HIDDEN } from './utils/visibility';
 import { normalizeAlign } from './utils/placement';
 
@@ -66,8 +73,8 @@ export function usePlacementObserver(
       align: physicalAlign,
       placement: getPlacementString(physicalPosition, physicalAlign),
     };
-    if (!measured && containerEl.getAttribute('data-placement') !== placement.placement) {
-      containerEl.setAttribute('data-placement', placement.placement);
+    if (!measured) {
+      writeAttribute(containerEl, 'data-placement', placement.placement);
     }
 
     applyVisibility(containerEl, targetEl, placement, rtl);
@@ -131,8 +138,8 @@ export function usePlacementObserver(
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
       stopListening();
-      containerEl.removeAttribute(DATA_POSITIONING_HIDDEN);
-      containerEl.removeAttribute(DATA_POSITIONING_ESCAPED);
+      restoreAttribute(containerEl, DATA_POSITIONING_HIDDEN);
+      restoreAttribute(containerEl, DATA_POSITIONING_ESCAPED);
     };
   }, [containerEl, targetEl, disableUpdateOnResize, update]);
 

@@ -246,14 +246,13 @@ export async function computePosition(
       }
     }
     preserveCoordinates = false;
-    if (matchWidth && r.width !== f.width) {
-      const property = '--fui-match-target-size';
-      setStyle(property, px(r.width));
-      if (!css.width) {
-        setStyle('width', `var(${property})`);
-      }
+    const matchProperty = '--fui-match-target-size';
+    // Rewriting the size that is already matched keeps it, e.g. when a new position manager takes over
+    if (matchWidth && (r.width !== f.width || css.getPropertyValue(matchProperty))) {
+      setStyle(matchProperty, px(r.width));
+      writer.setDefaultStyle('width', `var(${matchProperty})`);
       matchWidth = undefined;
-      if (resetsLeft) {
+      if (resetsLeft && r.width !== f.width) {
         rects = measure();
         continue;
       }
@@ -328,9 +327,7 @@ export async function computePosition(
         if (f[dimension] > size) {
           setStyle(dimension, px(size));
           const property = `overflow-${axis}`;
-          if (!css.getPropertyValue(property)) {
-            setStyle(property, 'auto');
-          }
+          writer.setDefaultStyle(property, 'auto');
         }
       }
       const dimensions = getDimensions(container);

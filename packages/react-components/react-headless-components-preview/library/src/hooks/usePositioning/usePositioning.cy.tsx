@@ -654,6 +654,49 @@ describe('usePositioning', () => {
     });
   });
 
+  (
+    [
+      // Without a consumer width, narrower than the target
+      ['matchTargetSize', { matchTargetSize: 'width' }, { width: undefined, minWidth: 50 }],
+      ['autoSize', { autoSize: true }, { height: 600 }],
+    ] as const
+  ).forEach(([name, option, popupStyle]) => {
+    it(`restores what JavaScript wrote for ${name} when it is removed, and writes it again when it is added back`, () => {
+      const options: UsePositioningOptions = { position: 'below', align: 'start', offset: () => 0 };
+      mount(<Steps steps={[{ ...options, ...option }, options, { ...options, ...option }]} popupStyle={popupStyle} />);
+      const expectWritten = () =>
+        cy.get('[data-testid="popup"]').should($popup => {
+          const { style } = $popup[0];
+          if (name === 'matchTargetSize') {
+            expect(style.width).to.equal('var(--fui-match-target-size)');
+            expect($popup[0].getBoundingClientRect().width).to.equal(ANCHOR.width);
+          } else {
+            expect(parseFloat(style.maxHeight)).to.be.lessThan(600);
+            expect(style.boxSizing).to.equal('border-box');
+          }
+          expect(style.transform).to.match(/^translate/);
+        });
+      expectWritten();
+      cy.contains('Next step').click();
+      cy.get('[data-testid="popup"]').should($popup => {
+        const { style } = $popup[0];
+        expect(style.transform).to.match(/^translate/);
+        expect([
+          style.width,
+          style.getPropertyValue('--fui-match-target-size'),
+          style.maxHeight,
+          style.boxSizing,
+          style.overflowY,
+        ]).to.deep.equal([name === 'matchTargetSize' ? '' : '200px', '', '', '', '']);
+        expect($popup[0].getBoundingClientRect()[name === 'matchTargetSize' ? 'width' : 'height']).to.equal(
+          name === 'matchTargetSize' ? 50 : 600,
+        );
+      });
+      cy.contains('Next step').click();
+      expectWritten();
+    });
+  });
+
   const updateAndWait = (
     positioningRef: React.RefObject<PositioningImperativeRef | null>,
     edit: (element: HTMLElement) => void,

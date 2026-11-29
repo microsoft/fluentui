@@ -1,5 +1,5 @@
-/** The value before the first write, and the value read back after the latest write */
-type Write<T> = { original: T; latest: string | null };
+/** The value before the first write, the value read back after the latest write, and the writer of the latest write */
+type Write<T> = { original: T; latest: string | null; writer: ElementWriter };
 type StyleValue = [value: string, priority: string];
 type ElementWrites = {
   styles: Map<string, Write<StyleValue>>;
@@ -8,8 +8,6 @@ type ElementWrites = {
 };
 
 const writesByElement = new WeakMap<HTMLElement, ElementWrites>();
-
-const NO_DECLARATION: StyleValue = ['', ''];
 
 const readDeclaration = (style: CSSStyleDeclaration, property: string): StyleValue => [
   style.getPropertyValue(property),
@@ -22,13 +20,20 @@ const serialize = ([value, priority]: StyleValue): string | null => (value ? `${
 const readStyle = (style: CSSStyleDeclaration, property: string): string | null =>
   serialize(readDeclaration(style, property));
 
-/** The inline declarations of the style, a shorthand is enumerated as its longhands */
-const readDeclarations = (style: CSSStyleDeclaration): Map<string, StyleValue> => {
-  const declarations = new Map<string, StyleValue>();
-  for (let index = 0; index < style.length; index++) {
-    declarations.set(style[index], readDeclaration(style, style[index]));
+let probe: CSSStyleDeclaration | undefined;
+const longhandsByProperty = new Map<string, string[]>();
+
+/** The declarations that writing the property sets, a shorthand sets its longhands */
+const getLonghands = (element: HTMLElement, property: string): string[] => {
+  let longhands = longhandsByProperty.get(property);
+  if (!longhands) {
+    probe ||= element.ownerDocument.createElement('div').style;
+    probe.cssText = '';
+    probe.setProperty(property, 'inherit');
+    longhands = probe.length ? Array.from({ length: probe.length }, (_, index) => probe![index]) : [property];
+    longhandsByProperty.set(property, longhands);
   }
-  return declarations;
+  return longhands;
 };
 
 const getWrites = (element: HTMLElement): ElementWrites => {
@@ -40,18 +45,63 @@ const getWrites = (element: HTMLElement): ElementWrites => {
   return writes;
 };
 
-const track = <T>(map: Map<string, Write<T>>, key: string, original: T, latest: string | null) => {
+const track = <T>(
+  map: Map<string, Write<T>>,
+  key: string,
+  original: T,
+  latest: string | null,
+  writer: ElementWriter,
+) => {
   const previous = map.get(key);
-  map.set(key, { original: previous ? previous.original : original, latest });
+  map.set(key, { original: previous ? previous.original : original, latest, writer });
+};
+
+/** Restores the recorded writes that the filter accepts, unless they were changed since */
+const restore = (element: HTMLElement, writes: ElementWrites, filter: (write: Write<unknown>) => boolean) => {
+  const { style } = element;
+  writes.styles.forEach((write, property) => {
+    if (!filter(write)) {
+      return;
+    }
+    writes.styles.delete(property);
+    const [value, priority] = write.original;
+    if (readStyle(style, property) !== write.latest) {
+      return;
+    }
+    if (value) {
+      style.setProperty(property, value, priority);
+    } else {
+      style.removeProperty(property);
+    }
+  });
+  writes.attributes.forEach((write, name) => {
+    if (!filter(write)) {
+      return;
+    }
+    writes.attributes.delete(name);
+    if (element.getAttribute(name) !== write.latest) {
+      return;
+    }
+    if (write.original === null) {
+      element.removeAttribute(name);
+    } else {
+      element.setAttribute(name, write.original);
+    }
+  });
 };
 
 export interface ElementWriter {
   /** Sets an inline style, an empty value removes it */
   setStyle(property: string, value?: string): void;
+  /** Sets an inline style unless the element has a declaration of it that positioning didn't write */
+  setDefaultStyle(property: string, value: string): void;
   /** Sets an attribute, `null` removes it */
   setAttribute(name: string, value: string | null): void;
-  /** Restores a style that was written to its value before the first write, unless it was changed since */
-  restoreStyle(property: string): void;
+  /**
+   * Restores what previous writers of the element (e.g. of a replaced position manager) wrote and this one didn't
+   * write since, unless it was changed since.
+   */
+  releasePrevious(): void;
 }
 
 /**
@@ -61,23 +111,28 @@ export interface ElementWriter {
 export function createElementWriter(element: HTMLElement): ElementWriter {
   const writes = getWrites(element);
 
-  return {
+  const writer: ElementWriter = {
     setStyle(property, value = '') {
       if (writes.released) {
         return;
       }
       const { style } = element;
-      // Track the declarations that the write changed, a shorthand changes its longhands
-      const before = readDeclarations(style);
+      const longhands = getLonghands(element, property);
+      const before = longhands.map(name => readDeclaration(style, name));
       style.setProperty(property, value);
-      const after = readDeclarations(style);
-      new Set([...before.keys(), ...after.keys()]).forEach(name => {
-        const original = before.get(name) ?? NO_DECLARATION;
+      // Track the declarations that the write changed, and take over the ones that it rewrote
+      longhands.forEach((name, index) => {
         const latest = readStyle(style, name);
-        if (latest !== serialize(original)) {
-          track(writes.styles, name, original, latest);
+        if (latest !== serialize(before[index]) || writes.styles.has(name)) {
+          track(writes.styles, name, before[index], latest, writer);
         }
       });
+    },
+    setDefaultStyle(property, value) {
+      const current = readStyle(element.style, property);
+      if (!current || current === writes.styles.get(property)?.latest) {
+        writer.setStyle(property, value);
+      }
     },
     setAttribute(name, value) {
       if (writes.released) {
@@ -89,26 +144,15 @@ export function createElementWriter(element: HTMLElement): ElementWriter {
       } else {
         element.setAttribute(name, value);
       }
-      track(writes.attributes, name, original, element.getAttribute(name));
+      track(writes.attributes, name, original, element.getAttribute(name), writer);
     },
-    restoreStyle(property) {
-      const write = writes.styles.get(property);
-      if (writes.released || !write) {
-        return;
-      }
-      writes.styles.delete(property);
-      const { style } = element;
-      if (readStyle(style, property) !== write.latest) {
-        return;
-      }
-      const [value, priority] = write.original;
-      if (value) {
-        style.setProperty(property, value, priority);
-      } else {
-        style.removeProperty(property);
+    releasePrevious() {
+      if (!writes.released) {
+        restore(element, writes, write => write.writer !== writer);
       }
     },
   };
+  return writer;
 }
 
 /**
@@ -125,26 +169,5 @@ export function releasePositioningContainer(element: HTMLElement): void {
   }
   writesByElement.delete(element);
   writes.released = true;
-
-  const { style } = element;
-  writes.styles.forEach(({ original: [value, priority], latest }, property) => {
-    if (readStyle(style, property) !== latest) {
-      return;
-    }
-    if (value) {
-      style.setProperty(property, value, priority);
-    } else {
-      style.removeProperty(property);
-    }
-  });
-  writes.attributes.forEach(({ original, latest }, name) => {
-    if (element.getAttribute(name) !== latest) {
-      return;
-    }
-    if (original === null) {
-      element.removeAttribute(name);
-    } else {
-      element.setAttribute(name, original);
-    }
-  });
+  restore(element, writes, () => true);
 }

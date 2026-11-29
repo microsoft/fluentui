@@ -2,6 +2,7 @@ import type { Position, PositioningShorthandValue } from '@fluentui/react-positi
 import type { LogicalAlignment } from '../types';
 import { ABOVE, AFTER, BEFORE, BELOW, CENTER, END, START } from '../constants';
 import { getPlacementString } from './placement';
+import { writeAttribute } from './attributes';
 
 const DEFAULT_TOLERANCE = 2;
 
@@ -90,8 +91,8 @@ export function updatePlacementAttribute(
 ): ComputePositionReturn | null {
   const result = computePosition(reference, floating, config);
 
-  if (result && floating.getAttribute('data-placement') !== result.placement) {
-    floating.setAttribute('data-placement', result.placement);
+  if (result) {
+    writeAttribute(floating, 'data-placement', result.placement);
   }
 
   return result;

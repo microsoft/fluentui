@@ -24,22 +24,34 @@ describe('releasePositioningContainer', () => {
     expect(element.hasAttribute('data-popper-escaped')).toBe(false);
   });
 
-  it('restores a style that a previous writer wrote, unless it was changed since', () => {
+  it('restores what previous writers wrote and the current one did not rewrite, unless it was changed since', () => {
     const element = document.createElement('div');
-    element.style.transform = 'scale(1)';
-    createElementWriter(element).setStyle('transform', 'translate(1px, 2px)');
-    createElementWriter(element).setStyle('opacity', '0.5');
+    element.style.cssText = 'transform:scale(1);width:5px';
+    element.setAttribute('data-popper-escaped', 'consumer');
+    const previous = createElementWriter(element);
+    previous.setStyle('margin', '0px');
+    previous.setStyle('transform', 'translate(1px, 2px)');
+    previous.setStyle('--fui-match-target-size', '10px');
+    previous.setStyle('width', 'var(--fui-match-target-size)');
+    previous.setStyle('opacity', '0.5');
+    previous.setAttribute('data-popper-escaped', '');
     element.style.opacity = '1';
     const writer = createElementWriter(element);
 
-    writer.restoreStyle('transform');
-    writer.restoreStyle('opacity');
-    expect(element.style.transform).toBe('scale(1)');
-    expect(element.style.opacity).toBe('1');
+    writer.setStyle('margin', '0px');
+    writer.setDefaultStyle('width', '20px');
+    writer.releasePrevious();
 
-    element.style.transform = 'scale(2)';
+    expect(element.style.margin).toBe('0px');
+    expect(element.style.width).toBe('20px');
+    expect(element.style.transform).toBe('scale(1)');
+    expect(element.style.getPropertyValue('--fui-match-target-size')).toBe('');
+    expect(element.style.opacity).toBe('1');
+    expect(element.getAttribute('data-popper-escaped')).toBe('consumer');
+
     releasePositioningContainer(element);
-    expect(element.style.transform).toBe('scale(2)');
+    expect(element.style.getPropertyValue('margin')).toBe('');
+    expect(element.style.width).toBe('5px');
   });
 
   it('stops the writers of the element, later writers write again', () => {
