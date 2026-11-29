@@ -71,6 +71,24 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
       `,
     },
     {
+      name: 'a later spread with a required key overrides the earlier spread value',
+      filename,
+      code: `${prelude}
+        declare const rest: React.HTMLAttributes<HTMLDivElement> & { size?: string };
+        declare const overrides: { size: undefined };
+        slot.always({ ...rest, ...overrides }, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'symbol-keyed props are ignored',
+      filename,
+      code: `${prelude}
+        declare const marker: unique symbol;
+        declare const rest: React.HTMLAttributes<HTMLDivElement> & { [marker]?: string };
+        slot.always({ ...rest }, { elementType: 'div' });
+      `,
+    },
+    {
       name: 'props typed as never are ignored',
       filename,
       code: `${prelude}
@@ -397,6 +415,34 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
     },
   ],
   invalid: [
+    {
+      name: 'a later conditional spread may set nothing, so it does not override the earlier spread value',
+      filename,
+      code: `${prelude}
+        declare const enabled: boolean;
+        slot.always({ ...props, ...(enabled && { size: undefined }) }, { elementType: 'div' });
+      `,
+      errors: [
+        {
+          messageId: 'customProps',
+          data: { names: '`appearance`, `size`', tags: 'div', verb: 'are', pronoun: 'them' },
+        },
+      ],
+    },
+    {
+      name: 'a later spread with an optional key does not always override the earlier spread value',
+      filename,
+      code: `${prelude}
+        declare const overrides: { size?: undefined };
+        slot.always({ ...props, ...overrides }, { elementType: 'div' });
+      `,
+      errors: [
+        {
+          messageId: 'customProps',
+          data: { names: '`appearance`, `size`', tags: 'div', verb: 'are', pronoun: 'them' },
+        },
+      ],
+    },
     {
       name: 'design props spread into slot.always',
       filename,

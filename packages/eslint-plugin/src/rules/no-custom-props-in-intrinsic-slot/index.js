@@ -52,6 +52,23 @@ const getSpreadConstituents = type => getConstituents(type).filter(t => !isPrimi
 /** @param {ts.Type} type */
 const isUnknownType = type => isTypeFlagSet(type, ts.TypeFlags.Any) || isTypeFlagSet(type, ts.TypeFlags.Unknown);
 
+/**
+ * Symbol-keyed properties (`__@name@id`) and private names (`__#id@name`) are never rendered as DOM attributes:
+ * React only copies string keys into props. String keys starting with `__` are escaped with an extra `_`, so they
+ * cannot be confused with these.
+ * @param {ts.Symbol} prop
+ */
+const isSymbolKeyed = prop => {
+  const name = String(prop.escapedName);
+  return name.startsWith('__@') || name.startsWith('__#');
+};
+
+/** @param {ts.Symbol} symbol */
+function isOptional(symbol) {
+  // eslint-disable-next-line no-bitwise
+  return (symbol.getFlags() & ts.SymbolFlags.Optional) !== 0;
+}
+
 module.exports = createRule({
   name: 'no-custom-props-in-intrinsic-slot',
   defaultOptions: [],
@@ -127,14 +144,6 @@ module.exports = createRule({
     }
 
     /**
-     * Unique and well-known symbol keys are reported with an escaped name such as `__@sym@12`. React only copies
-     * string keys into props, so they never become DOM attributes. String keys starting with `__` are escaped with an
-     * extra `_`, so they cannot be confused with symbol keys.
-     * @param {ts.Symbol} prop
-     */
-    const isSymbolKeyed = prop => String(prop.escapedName).startsWith('__@');
-
-    /**
      * Lazily maps every intrinsic tag name to the prop names its JSX type accepts.
      * @param {ts.Node} location
      */
@@ -195,12 +204,6 @@ module.exports = createRule({
         }
       }
       return values;
-    }
-
-    /** @param {ts.Symbol} symbol */
-    function isOptional(symbol) {
-      // eslint-disable-next-line no-bitwise
-      return (symbol.getFlags() & ts.SymbolFlags.Optional) !== 0;
     }
 
     /** @param {ts.Symbol} symbol */
