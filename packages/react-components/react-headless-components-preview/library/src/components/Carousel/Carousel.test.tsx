@@ -999,6 +999,42 @@ describe('Carousel', () => {
     expect(panels().every(panel => !panel.hasAttribute('tabindex'))).toBe(true);
   });
 
+  it('keeps the panel fallback tab stop when its only card cannot take focus', () => {
+    const tree = (card: React.ComponentProps<typeof CarouselCard>) => (
+      <Carousel aria-label="Notes">
+        <CarouselViewport>
+          <CarouselCard {...card}>First</CarouselCard>
+          <CarouselCard>Second</CarouselCard>
+        </CarouselViewport>
+        <CarouselNav />
+      </Carousel>
+    );
+    const firstPanel = () => document.querySelector('[data-carousel-page]');
+    const { rerender } = render(tree({}));
+    expect(firstPanel()).not.toHaveAttribute('tabindex');
+    rerender(tree({ tabIndex: -1 }));
+    expect(firstPanel()).toHaveAttribute('tabindex', '0');
+    rerender(tree({ hidden: true }));
+    expect(firstPanel()).toHaveAttribute('tabindex', '0');
+    rerender(tree({}));
+    expect(firstPanel()).not.toHaveAttribute('tabindex');
+  });
+
+  it('lets a card localize its role description', () => {
+    render(
+      <Carousel aria-label="Notes">
+        <CarouselViewport>
+          <CarouselCard aria-roledescription="diapositive">First</CarouselCard>
+          <CarouselCard>Second</CarouselCard>
+        </CarouselViewport>
+      </Carousel>,
+    );
+    const [first, second] = Array.from(document.querySelectorAll('[data-carousel-card]'));
+    expect(first).toHaveAttribute('aria-roledescription', 'diapositive');
+    expect(second).toHaveAttribute('aria-roledescription', 'slide');
+    expect(first).toHaveAttribute('role', 'group');
+  });
+
   it('moves focus to the selected tab when the focused tab is removed from a nav that stays complete', () => {
     const Collection = ({ count }: { count: number }) => (
       <Carousel aria-label="Notes" defaultActiveIndex={2}>

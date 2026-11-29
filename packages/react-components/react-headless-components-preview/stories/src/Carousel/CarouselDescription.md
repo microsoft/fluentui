@@ -26,12 +26,15 @@ Import from `@fluentui/react-headless-components-preview/carousel` and compose t
 - Render only the controls you need. The carousel pages when its controls can reach every group: `CarouselNav`,
   both arrows, or one arrow with `circular`. Otherwise every slide stays visible, which is also what the server
   renders.
+- Controls count as available from their own `disabled` and `hidden` props. If you disable a whole region, for
+  example with `<fieldset disabled>`, pass `disabled` to the carousel parts too.
 - `CarouselAutoplayButton` is optional. Render it first so it's the first focus stop.
 
 ## Selection
 
 - `groupSize` (1–4, default 1) sets how many slides show at once. Keep it fixed and stack cards with CSS at
-  narrow widths; regrouping remounts slides, so keep slide state outside them.
+  narrow widths. Changing it, or adding, removing or reordering slides, can move slides into another group and
+  remounts them, even with stable keys, so keep slide state outside them.
 - `activeIndex` / `defaultActiveIndex` are zero-based **group** indices. `onActiveIndexChange` reports the
   `index` and the `reason` (`previous`, `next`, `nav` or `autoplay`).
 - `circular` wraps navigation in both directions.
@@ -64,8 +67,9 @@ the tooltip closed then; the examples do this with a controlled `visible`.
 ## Autoplay
 
 Rotation starts only when the user presses Play. It pauses on hover and while the carousel is off-screen or the
-tab is hidden, and stops on manual navigation. `autoplayInterval` defaults to 4000ms. To respect reduced motion,
-don't render `CarouselAutoplayButton` when the user prefers it.
+tab is hidden, and stops on manual navigation. `autoplayInterval` defaults to 4000ms. The carousel doesn't read
+`prefers-reduced-motion`: to respect it, don't render `CarouselAutoplayButton` when the user prefers reduced
+motion. The Autoplay example hides it with a `prefers-reduced-motion` media query.
 
 ## Animation
 
@@ -73,7 +77,9 @@ Animate page changes in CSS with keyframe `animation` on `[data-carousel-page]`.
 has `data-direction` (`next` or `previous`), the new page `data-incoming` and the old page `data-outgoing`; keep
 the outgoing page visible until its animation ends. The carousel waits for these animations before moving focus,
 so remove them under `prefers-reduced-motion` to make changes instant. Without animations, pages switch
-immediately.
+immediately. The carousel waits for animations you start with `element.animate()` but never cancels them; if a
+change settles early (for example when focus is inside the old page), cancel your own animations when
+`data-incoming` and `data-outgoing` are removed.
 
 ## Styling hooks
 

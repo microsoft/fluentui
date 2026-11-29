@@ -56,9 +56,14 @@ export const useCarouselDirectionButton = (
     if (retiring) {
       // Keep a retiring arrow mounted until this commit can check actual focus ownership; focus dropped since it was
       // tracked was dropped from here.
+      // The button itself may live outside the wrapper when a render function portals it.
       const owner = wrapper.current;
-      const active = owner && getActiveElement(owner);
-      if (owner && (owner.contains(active) || !active || active === owner.ownerDocument.body)) {
+      const target = focusTarget.current;
+      const active = owner && getActiveElement(target ?? owner);
+      if (
+        owner &&
+        (owner.contains(active) || (!!target && active === target) || !active || active === owner.ownerDocument.body)
+      ) {
         focusSelectedPage(context.viewportRef.current, context.activeIndex);
       }
       setFocused(false);

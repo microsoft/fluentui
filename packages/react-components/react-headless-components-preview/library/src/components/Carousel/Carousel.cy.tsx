@@ -669,6 +669,56 @@ describe('Carousel browser behavior', () => {
     cy.get('[aria-label="Slide 2 of 2"]').should('be.focused');
   });
 
+  it('recovers focus when a focused portaled arrow retires without a page change', () => {
+    const portaled: SlotRenderFunction<React.ComponentPropsWithRef<'button'>> = (Component, props) =>
+      createPortal(<Component {...props} />, document.body);
+    let removeLast: () => void;
+    const Collection = () => {
+      const [last, setLast] = React.useState(true);
+      removeLast = () => setLast(false);
+      return (
+        <Carousel aria-label="Lessons" defaultActiveIndex={1}>
+          <CarouselPrevious />
+          <CarouselViewport>
+            <CarouselCard>First</CarouselCard>
+            <CarouselCard>Second</CarouselCard>
+            {last && <CarouselCard>Third</CarouselCard>}
+          </CarouselViewport>
+          <CarouselNext button={{ children: portaled }} />
+        </Carousel>
+      );
+    };
+    mount(<Collection />);
+    cy.get('[data-carousel-action="next"]').focus();
+    cy.then(() => removeLast());
+    cy.get('[data-carousel-action="next"]').should('not.exist');
+    cy.get('[aria-label="Slide 2 of 2"]').should('be.focused');
+  });
+
+  it('moves focus into the content when a focused Play button retires because paging ends', () => {
+    let shrink: () => void;
+    const Collection = () => {
+      const [count, setCount] = React.useState(2);
+      shrink = () => setCount(1);
+      return (
+        <Carousel aria-label="Lessons">
+          <CarouselAutoplayButton />
+          <CarouselViewport>
+            {['First', 'Second'].slice(0, count).map(text => (
+              <CarouselCard key={text}>{text}</CarouselCard>
+            ))}
+          </CarouselViewport>
+          <CarouselNav />
+        </Carousel>
+      );
+    };
+    mount(<Collection />);
+    cy.get('[data-carousel-action="autoplay"]').focus();
+    cy.then(() => shrink());
+    cy.get('[data-carousel-action="autoplay"]').should('not.exist');
+    cy.get('[aria-label="Slide 1 of 1"]').should('be.focused');
+  });
+
   it('recovers boundary focus from an arrow a render function portals outside the root', () => {
     const portaled: SlotRenderFunction<React.ComponentPropsWithRef<'button'>> = (Component, props) =>
       createPortal(<Component {...props} />, document.body);

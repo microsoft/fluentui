@@ -1,7 +1,8 @@
 'use client';
 
-import type * as React from 'react';
+import * as React from 'react';
 import { mergeCallbacks, slot, useIsomorphicLayoutEffect, useMergedRefs } from '@fluentui/react-utilities';
+import { getActiveElement } from '../../../hooks/top-layer/utils';
 import { Button } from '../../Button';
 import {
   isControlDisabled,
@@ -10,6 +11,7 @@ import {
   useCarouselPartRegistration,
 } from '../carouselContext';
 import { useCarouselControlRef } from '../carouselControls';
+import { focusSelectedPage } from '../focusCarouselPage';
 import type {
   CarouselAutoplayButtonProps,
   CarouselAutoplayButtonSlots,
@@ -27,10 +29,24 @@ export const useCarouselAutoplayButton = (
   ref: React.Ref<HTMLButtonElement>,
 ): CarouselAutoplayButtonState => {
   const context = useCarouselContext();
-  const rendered = context.paged && !isControlHidden(props);
-  const register = useCarouselPartRegistration('autoplay', rendered, !isControlDisabled(props));
+  const available = context.paged && !isControlHidden(props);
+  const register = useCarouselPartRegistration('autoplay', available, !isControlDisabled(props));
   useIsomorphicLayoutEffect(() => register(true), [register]);
-  const mergedRef = useMergedRefs(ref, useCarouselControlRef<HTMLButtonElement>(context.viewportRef, 'autoplay'));
+  const [focused, setFocused] = React.useState(false);
+  // When paging ends, the focused control stays for one commit so focus can move to the selected page.
+  const retiring = focused && !available;
+  const node = React.useRef<HTMLButtonElement | null>(null);
+  useIsomorphicLayoutEffect(() => {
+    if (retiring) {
+      const target = node.current;
+      const active = target && getActiveElement(target);
+      if (target && (active === target || !active || active === target.ownerDocument.body)) {
+        focusSelectedPage(context.viewportRef.current, context.activeIndex);
+      }
+      setFocused(false);
+    }
+  }, [retiring, context.activeIndex, context.viewportRef]);
+  const mergedRef = useMergedRefs(ref, node, useCarouselControlRef<HTMLButtonElement>(context.viewportRef, 'autoplay'));
   const { playLabel = 'Play', pauseLabel = 'Pause', ...rest } = props;
   const root = slot.always({ ...rest, ref: mergedRef } as NonNullable<CarouselAutoplayButtonSlots['root']>, {
     elementType: Button,
@@ -45,7 +61,9 @@ export const useCarouselAutoplayButton = (
       'data-carousel-action': 'autoplay',
       children: context.playing ? pauseLabel : playLabel,
       onClick: mergeCallbacks(root.onClick, context.toggleAutoplay),
+      onFocus: mergeCallbacks(root.onFocus, () => setFocused(true)),
+      onBlur: mergeCallbacks(root.onBlur, () => setFocused(false)),
     }),
-    rendered,
+    rendered: available || retiring,
   };
 };

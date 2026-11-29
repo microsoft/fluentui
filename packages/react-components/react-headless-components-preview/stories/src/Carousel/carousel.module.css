@@ -444,6 +444,11 @@
   .viewport[data-direction] > [data-carousel-page] {
     animation: none;
   }
+
+  /* The carousel doesn't read motion preferences: this wrapper policy offers autoplay only without reduced motion. */
+  .carousel .playback {
+    display: none;
+  }
 }
 
 @container (max-width: 400px) {

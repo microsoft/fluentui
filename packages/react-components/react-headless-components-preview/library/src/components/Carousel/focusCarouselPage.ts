@@ -15,9 +15,9 @@ const tryFocus = (target: HTMLElement): boolean => {
   return getActiveElement(target) === target;
 };
 
-/** Prefer the slide's focus stop, then sequentially focusable content, then the group itself. */
+/** Prefer the card's focus stop, then sequentially focusable content, then the group itself. */
 export function focusCarouselPage(page: HTMLElement): void {
-  if (Array.from(page.querySelectorAll<HTMLElement>('[aria-roledescription="slide"]')).some(tryFocus)) {
+  if (Array.from(page.querySelectorAll<HTMLElement>('[data-carousel-card]')).some(tryFocus)) {
     return;
   }
   for (const target of Array.from(page.querySelectorAll<HTMLElement>(tabStops))) {
