@@ -26,53 +26,31 @@ const isAlwaysAllowed = name => ALWAYS_ALLOWED.has(name) || name.startsWith('dat
 const getConstituents = type => (type.isUnion() ? type.types : [type]);
 
 /**
- * @param {TSESTree.Property} property
- * @returns {string | undefined} the property's key when it is known statically: `as`, `'as'`, `['as']` or `` [`as`] ``
+ * Primitives have no own enumerable keys, so spreading them (e.g. the `false` of `cond && {...}`) adds no props.
+ * TypeScript rejects spreading a possibly non-empty string (TS2698), so only `''` reaches here in valid code.
  */
-function getStaticKey(property) {
-  const { key } = property;
-  if (key.type === AST_NODE_TYPES.Identifier && !property.computed) {
-    return key.name;
-  }
-  if (key.type === AST_NODE_TYPES.Literal && typeof key.value === 'string') {
-    return key.value;
-  }
-  if (key.type === AST_NODE_TYPES.TemplateLiteral && key.expressions.length === 0) {
-    return key.quasis[0].value.cooked ?? undefined;
-  }
-  return undefined;
-}
+const PRIMITIVE_FLAGS = [
+  ts.TypeFlags.StringLike,
+  ts.TypeFlags.NumberLike,
+  ts.TypeFlags.BigIntLike,
+  ts.TypeFlags.BooleanLike,
+  ts.TypeFlags.EnumLike,
+  ts.TypeFlags.ESSymbolLike,
+  ts.TypeFlags.VoidLike,
+  ts.TypeFlags.Null,
+];
+
+/** @param {ts.Type} type */
+const isPrimitive = type => PRIMITIVE_FLAGS.some(flags => isTypeFlagSet(type, flags));
 
 /**
- * @param {TSESTree.ObjectExpression} options
- * @param {string} name
- * @returns {TSESTree.Node | undefined}
+ * @param {ts.Type} type
+ * @returns {ts.Type[]} the union constituents that can contribute keys to an object spread
  */
-function getOptionValue(options, name) {
-  for (const property of options.properties) {
-    if (property.type === AST_NODE_TYPES.Property && getStaticKey(property) === name) {
-      return property.value;
-    }
-  }
-  return undefined;
-}
+const getSpreadConstituents = type => getConstituents(type).filter(t => !isPrimitive(t));
 
-/**
- * @param {TSESTree.ObjectExpression} object
- * @param {TSESTree.SpreadElement} spread
- * @returns {Set<string>} keys that are set explicitly after `spread`, so they override the spread value
- */
-function getKeysOverriddenAfter(object, spread) {
-  const keys = new Set();
-  const index = object.properties.indexOf(spread);
-  for (const property of object.properties.slice(index + 1)) {
-    const key = property.type === AST_NODE_TYPES.Property ? getStaticKey(property) : undefined;
-    if (key !== undefined) {
-      keys.add(key);
-    }
-  }
-  return keys;
-}
+/** @param {ts.Type} type */
+const isUnknownType = type => isTypeFlagSet(type, ts.TypeFlags.Any) || isTypeFlagSet(type, ts.TypeFlags.Unknown);
 
 module.exports = createRule({
   name: 'no-custom-props-in-intrinsic-slot',
@@ -97,6 +75,56 @@ module.exports = createRule({
     let intrinsicProps;
 
     /**
+     * @param {TSESTree.Property} property
+     * @returns {string | undefined} the property's key, or undefined when a computed key is not a single literal type
+     */
+    function getPropertyKey(property) {
+      const { key } = property;
+      if (key.type === AST_NODE_TYPES.Identifier && !property.computed) {
+        return key.name;
+      }
+      if (key.type === AST_NODE_TYPES.Literal) {
+        return String(key.value);
+      }
+      if (key.type === AST_NODE_TYPES.TemplateLiteral && key.expressions.length === 0) {
+        return key.quasis[0].value.cooked ?? undefined;
+      }
+      const type = getType(key);
+      return type?.isStringLiteral() || type?.isNumberLiteral() ? String(type.value) : undefined;
+    }
+
+    /**
+     * @param {TSESTree.Property} property
+     * @param {string} name
+     * @returns {boolean | undefined} whether the property's key is `name`, or undefined when a computed key may be it
+     */
+    function isKey(property, name) {
+      const key = getPropertyKey(property);
+      if (key !== undefined) {
+        return key === name;
+      }
+      const type = getType(property.key);
+      return type && !typeChecker.isTypeAssignableTo(typeChecker.getStringLiteralType(name), type) ? false : undefined;
+    }
+
+    /**
+     * @param {TSESTree.ObjectExpression} object
+     * @param {TSESTree.SpreadElement} spread
+     * @returns {Set<string>} keys that are set explicitly after `spread`, so they override the spread value
+     */
+    function getKeysOverriddenAfter(object, spread) {
+      const keys = new Set();
+      const index = object.properties.indexOf(spread);
+      for (const property of object.properties.slice(index + 1)) {
+        const key = property.type === AST_NODE_TYPES.Property ? getPropertyKey(property) : undefined;
+        if (key !== undefined) {
+          keys.add(key);
+        }
+      }
+      return keys;
+    }
+
+    /**
      * Lazily maps every intrinsic tag name to the prop names its JSX type accepts.
      * @param {ts.Node} location
      */
@@ -112,11 +140,10 @@ module.exports = createRule({
     }
 
     /**
-     * @param {TSESTree.Node} node
+     * @param {ts.Type | undefined} type
      * @returns {string[] | undefined} intrinsic tag names, or undefined when the element type is a component or unknown
      */
-    function getIntrinsicTags(node) {
-      const type = getType(node);
+    function getIntrinsicTags(type) {
       if (!type) {
         return undefined;
       }
@@ -167,6 +194,102 @@ module.exports = createRule({
     }
 
     /**
+     * @param {ts.Type} type an apparent object type
+     * @param {string} name
+     * @returns {ts.Type | undefined} the value type of an index signature that applies to the key `name`
+     */
+    function getIndexType(type, name) {
+      const key = typeChecker.getStringLiteralType(name);
+      return typeChecker.getIndexInfosOfType(type).find(info => typeChecker.isTypeAssignableTo(key, info.keyType))
+        ?.type;
+    }
+
+    /**
+     * What spreading a value of `type` does to the property `name`.
+     * @param {ts.Type | undefined} type
+     * @param {string} name
+     * @param {ts.Node} location
+     * @returns {{ types: ts.Type[], keepsEarlier: boolean } | undefined} the possible types the spread gives `name`,
+     * and whether it may leave the earlier value in place (a primitive, or a missing, optional or index signature
+     * property); undefined when the spread type is unknown
+     */
+    function getSpreadValues(type, name, location) {
+      if (!type || isUnknownType(type)) {
+        return undefined;
+      }
+      /** @type {ts.Type[]} */
+      const types = [];
+      let keepsEarlier = false;
+      for (const constituent of getConstituents(type)) {
+        if (isPrimitive(constituent)) {
+          keepsEarlier = true;
+          continue;
+        }
+        const apparent = typeChecker.getApparentType(constituent);
+        const prop = typeChecker.getPropertyOfType(apparent, name);
+        const propType = prop ? typeChecker.getTypeOfSymbolAtLocation(prop, location) : getIndexType(apparent, name);
+        if (propType) {
+          types.push(propType);
+        }
+        if (!prop || isOptional(prop)) {
+          keepsEarlier = true;
+        }
+      }
+      return { types, keepsEarlier };
+    }
+
+    /**
+     * A possible value of an option: an explicit property value, or the type of a property from a spread.
+     * @typedef {{ node: TSESTree.Node } | { type: ts.Type }} OptionSource
+     */
+
+    /**
+     * Walks the options object in order, as object spread merges it.
+     * @param {TSESTree.ObjectExpression} options
+     * @param {string} name
+     * @param {ts.Node} location
+     * @returns {{ sources: OptionSource[], maybeAbsent: boolean } | undefined} the possible values of the option,
+     * or undefined when a spread or computed key that no later entry overrides may set it to something unknown
+     */
+    function getOptionValues(options, name, location) {
+      /** @type {OptionSource[]} */
+      let sources = [];
+      let maybeAbsent = true;
+      let maybeUnknown = false;
+      for (const property of options.properties) {
+        if (property.type === AST_NODE_TYPES.Property) {
+          const match = isKey(property, name);
+          if (match) {
+            sources = [{ node: property.value }];
+            maybeAbsent = false;
+            maybeUnknown = false;
+          } else if (match === undefined) {
+            maybeUnknown = true;
+          }
+          continue;
+        }
+
+        const spread = getSpreadValues(getType(property.argument), name, location);
+        if (!spread) {
+          maybeUnknown = true;
+          continue;
+        }
+        const spreadSources = spread.types.map(type => ({ type }));
+        if (spread.keepsEarlier) {
+          sources = [...sources, ...spreadSources];
+        } else {
+          sources = spreadSources;
+          maybeAbsent = false;
+          maybeUnknown = false;
+        }
+      }
+      return maybeUnknown ? undefined : { sources, maybeAbsent };
+    }
+
+    /** @param {OptionSource} source */
+    const getSourceType = source => ('node' in source ? getType(source.node) : source.type);
+
+    /**
      * Applies a spread of `type` on top of `state`: a required `as` replaces it, an optional one may or may not.
      * @param {AsState} state
      * @param {ts.Type | undefined} type
@@ -174,20 +297,13 @@ module.exports = createRule({
      * @returns {AsState}
      */
     function spreadAs(state, type, location) {
-      if (!type || isTypeFlagSet(type, ts.TypeFlags.Any) || isTypeFlagSet(type, ts.TypeFlags.Unknown)) {
+      const spread = getSpreadValues(type, 'as', location);
+      if (!spread) {
         return new Set([...state, UNKNOWN]);
       }
       /** @type {AsState} */
-      const next = new Set();
-      for (const constituent of getConstituents(type)) {
-        const asProp = typeChecker.getPropertyOfType(typeChecker.getApparentType(constituent), 'as');
-        if (!asProp || isOptional(asProp)) {
-          state.forEach(value => next.add(value));
-        }
-        if (asProp) {
-          getAsValues(typeChecker.getTypeOfSymbolAtLocation(asProp, location)).forEach(value => next.add(value));
-        }
-      }
+      const next = new Set(spread.keepsEarlier ? state : []);
+      spread.types.forEach(asType => getAsValues(asType).forEach(value => next.add(value)));
       return next;
     }
 
@@ -203,9 +319,14 @@ module.exports = createRule({
       for (const property of object.properties) {
         if (property.type === AST_NODE_TYPES.SpreadElement) {
           current = spreadAs(current, getType(property.argument), location);
-        } else if (getStaticKey(property) === 'as') {
-          const type = getType(property.value);
-          current = type ? getAsValues(type) : new Set([UNKNOWN]);
+        } else {
+          const match = isKey(property, 'as');
+          if (match) {
+            const type = getType(property.value);
+            current = type ? getAsValues(type) : new Set([UNKNOWN]);
+          } else if (match === undefined) {
+            current = new Set([...current, UNKNOWN]);
+          }
         }
       }
       return current;
@@ -220,13 +341,18 @@ module.exports = createRule({
      * @returns {string[] | undefined} the possible root tags, or undefined when `as` can be something else
      */
     function getRootTags(value, options, elementTags, location) {
+      const defaultProps = getOptionValues(options, 'defaultProps', location);
+      // Unknown defaultProps make `as` unknown, but a known `as` in the value can still replace it.
       /** @type {AsState} */
-      let state = new Set([ABSENT]);
-      const defaultProps = getOptionValue(options, 'defaultProps');
-      if (defaultProps?.type === AST_NODE_TYPES.ObjectExpression) {
-        state = mergeObjectAs(state, defaultProps, location);
-      } else if (defaultProps) {
-        state = spreadAs(state, getType(defaultProps), location);
+      let state = new Set(!defaultProps ? [UNKNOWN] : defaultProps.maybeAbsent ? [ABSENT] : []);
+      for (const source of defaultProps?.sources ?? []) {
+        /** @type {AsState} */
+        const initial = new Set([ABSENT]);
+        const merged =
+          'node' in source && source.node.type === AST_NODE_TYPES.ObjectExpression
+            ? mergeObjectAs(initial, source.node, location)
+            : spreadAs(initial, getSourceType(source), location);
+        merged.forEach(entry => state.add(entry));
       }
       state = mergeObjectAs(state, value, location);
 
@@ -283,14 +409,21 @@ module.exports = createRule({
           return;
         }
 
-        const elementType = getOptionValue(options, 'elementType');
-        const elementTags = elementType && getIntrinsicTags(elementType);
-        if (!elementTags) {
+        const location = esTreeNodeToTSNodeMap.get(node);
+        const elementType = getOptionValues(options, 'elementType', location);
+        if (!elementType || elementType.maybeAbsent) {
           return;
         }
+        const elementTags = new Set();
+        for (const source of elementType.sources) {
+          const sourceTags = getIntrinsicTags(getSourceType(source));
+          if (!sourceTags) {
+            return;
+          }
+          sourceTags.forEach(tag => elementTags.add(tag));
+        }
 
-        const location = esTreeNodeToTSNodeMap.get(node);
-        const tags = getRootTags(value, options, elementTags, location);
+        const tags = getRootTags(value, options, [...elementTags], location);
         if (!tags) {
           // `as` can be a component or an unknown string, so the rendered element is unknown.
           return;
@@ -307,17 +440,13 @@ module.exports = createRule({
 
         for (const spread of spreads) {
           const spreadType = getType(spread.argument);
-          if (
-            !spreadType ||
-            isTypeFlagSet(spreadType, ts.TypeFlags.Any) ||
-            isTypeFlagSet(spreadType, ts.TypeFlags.Unknown)
-          ) {
+          if (!spreadType || isUnknownType(spreadType)) {
             continue;
           }
 
           const overridden = getKeysOverriddenAfter(value, spread);
           const invalid = new Set();
-          for (const constituent of getConstituents(spreadType)) {
+          for (const constituent of getSpreadConstituents(spreadType)) {
             for (const prop of typeChecker.getPropertiesOfType(typeChecker.getApparentType(constituent))) {
               const { name } = prop;
               if (
