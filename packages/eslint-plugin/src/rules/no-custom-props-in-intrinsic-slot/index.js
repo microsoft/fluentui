@@ -68,7 +68,7 @@ module.exports = createRule({
     schema: [],
   },
   create(context) {
-    const { esTreeNodeToTSNodeMap } = ESLintUtils.getParserServices(context);
+    const { esTreeNodeToTSNodeMap, program } = ESLintUtils.getParserServices(context);
     const { getType, typeChecker } = getTypeServices(context);
 
     /** @type {Map<string, Set<string>> | undefined} */
@@ -110,19 +110,29 @@ module.exports = createRule({
     /**
      * @param {TSESTree.ObjectExpression} object
      * @param {TSESTree.SpreadElement} spread
-     * @returns {Set<string>} keys that are set explicitly after `spread`, so they override the spread value
+     * @param {string} name
+     * @param {ts.Node} location
+     * @returns {boolean} whether a later entry always replaces the value `spread` gives `name`: an explicit key,
+     * or a spread whose every object member has `name` as a required property
      */
-    function getKeysOverriddenAfter(object, spread) {
-      const keys = new Set();
+    function isOverriddenAfter(object, spread, name, location) {
       const index = object.properties.indexOf(spread);
-      for (const property of object.properties.slice(index + 1)) {
-        const key = property.type === AST_NODE_TYPES.Property ? getPropertyKey(property) : undefined;
-        if (key !== undefined) {
-          keys.add(key);
+      return object.properties.slice(index + 1).some(property => {
+        if (property.type === AST_NODE_TYPES.Property) {
+          return getPropertyKey(property) === name;
         }
-      }
-      return keys;
+        const later = getSpreadValues(getType(property.argument), name, location);
+        return later !== undefined && !later.keepsEarlier;
+      });
     }
+
+    /**
+     * Unique and well-known symbol keys are reported with an escaped name such as `__@sym@12`. React only copies
+     * string keys into props, so they never become DOM attributes. String keys starting with `__` are escaped with an
+     * extra `_`, so they cannot be confused with symbol keys.
+     * @param {ts.Symbol} prop
+     */
+    const isSymbolKeyed = prop => String(prop.escapedName).startsWith('__@');
 
     /**
      * Lazily maps every intrinsic tag name to the prop names its JSX type accepts.
@@ -193,6 +203,101 @@ module.exports = createRule({
       return (symbol.getFlags() & ts.SymbolFlags.Optional) !== 0;
     }
 
+    /** @param {ts.Symbol} symbol */
+    function isSetterOnly(symbol) {
+      // eslint-disable-next-line no-bitwise
+      const flags = symbol.getFlags() & ts.SymbolFlags.Accessor;
+      return flags === ts.SymbolFlags.SetAccessor;
+    }
+
+    /** @param {ts.Declaration} declaration */
+    const isPrivateIdentifierClassElement = declaration =>
+      (ts.isPropertyDeclaration(declaration) ||
+        ts.isMethodDeclaration(declaration) ||
+        ts.isGetAccessorDeclaration(declaration) ||
+        ts.isSetAccessorDeclaration(declaration)) &&
+      ts.isPrivateIdentifier(declaration.name);
+
+    /**
+     * Object spread only copies own enumerable properties, so class methods and accessors, which live on the
+     * prototype, and `#private` class members are not copied. Object literal methods and accessors, and other class
+     * fields (including `private` ones), are own properties. Mirrors TypeScript's spread type.
+     * @param {ts.Symbol} symbol
+     */
+    function isSpreadable(symbol) {
+      // eslint-disable-next-line no-bitwise
+      const isMethodOrAccessor = (symbol.getFlags() & (ts.SymbolFlags.Method | ts.SymbolFlags.Accessor)) !== 0;
+      const declarations = symbol.declarations ?? [];
+      return (
+        !declarations.some(isPrivateIdentifierClassElement) &&
+        (!isMethodOrAccessor || !declarations.some(declaration => ts.isClassLike(declaration.parent)))
+      );
+    }
+
+    /**
+     * The type a spread copies for a spreadable property: an object literal setter without a getter is copied as
+     * `undefined`, as in TypeScript's spread type. Accessors with a getter are copied with the getter type.
+     * @param {ts.Symbol} prop
+     * @param {ts.Node} location
+     */
+    function getSpreadPropertyType(prop, location) {
+      return isSetterOnly(prop)
+        ? typeChecker.getUndefinedType()
+        : typeChecker.getTypeOfSymbolAtLocation(prop, location);
+    }
+
+    /** @type {boolean | undefined} */
+    let useDefineForClassFields;
+
+    /**
+     * The effective `useDefineForClassFields`, defaulting from the target as TypeScript does: true for ES2022 and
+     * later, where an unset or ES3 target defaults from `module` (ES2022 for Node16, ESNext for NodeNext, else ES5).
+     */
+    function getUseDefineForClassFields() {
+      if (useDefineForClassFields === undefined) {
+        const options = program.getCompilerOptions();
+        const target =
+          (options.target === ts.ScriptTarget.ES3 ? undefined : options.target) ??
+          (options.module === ts.ModuleKind.Node16
+            ? ts.ScriptTarget.ES2022
+            : options.module === ts.ModuleKind.NodeNext
+            ? ts.ScriptTarget.ESNext
+            : ts.ScriptTarget.ES5);
+        useDefineForClassFields = options.useDefineForClassFields ?? target >= ts.ScriptTarget.ES2022;
+      }
+      return useDefineForClassFields;
+    }
+
+    /**
+     * Whether a class field declaration may emit no own property: a `declare` field never emits one, and an
+     * uninitialized field only does with `useDefineForClassFields`. Either is still set if the constructor assigns it.
+     * Initialized fields, constructor parameter properties, fields of ambient classes, abstract fields and other typed
+     * declarations are trusted as own properties.
+     * @param {ts.Declaration} declaration
+     */
+    function isPossiblyAbsentField(declaration) {
+      if (!ts.isPropertyDeclaration(declaration)) {
+        return false;
+      }
+      const modifiers = ts.getModifiers(declaration) ?? [];
+      if (modifiers.some(modifier => modifier.kind === ts.SyntaxKind.DeclareKeyword)) {
+        return true;
+      }
+      return (
+        !declaration.initializer &&
+        // eslint-disable-next-line no-bitwise
+        (declaration.flags & ts.NodeFlags.Ambient) === 0 &&
+        !modifiers.some(modifier => modifier.kind === ts.SyntaxKind.AbstractKeyword) &&
+        !getUseDefineForClassFields()
+      );
+    }
+
+    /** @param {ts.Symbol} prop */
+    function mayBeUnset(prop) {
+      const declarations = prop.declarations ?? [];
+      return isOptional(prop) || (declarations.length > 0 && declarations.every(isPossiblyAbsentField));
+    }
+
     /**
      * @param {ts.Type} type an apparent object type
      * @param {string} name
@@ -226,12 +331,14 @@ module.exports = createRule({
           continue;
         }
         const apparent = typeChecker.getApparentType(constituent);
-        const prop = typeChecker.getPropertyOfType(apparent, name);
-        const propType = prop ? typeChecker.getTypeOfSymbolAtLocation(prop, location) : getIndexType(apparent, name);
+        const property = typeChecker.getPropertyOfType(apparent, name);
+        // A prototype member is not copied, so the key stays unset unless an index signature may set it.
+        const prop = property && isSpreadable(property) ? property : undefined;
+        const propType = prop ? getSpreadPropertyType(prop, location) : getIndexType(apparent, name);
         if (propType) {
           types.push(propType);
         }
-        if (!prop || isOptional(prop)) {
+        if (!prop || mayBeUnset(prop)) {
           keepsEarlier = true;
         }
       }
@@ -371,13 +478,18 @@ module.exports = createRule({
     }
 
     /**
+     * React omits `undefined` and `null` attributes from the DOM. Setter-only object literal accessors spread as
+     * `undefined`.
      * @param {ts.Symbol} prop
      * @param {ts.Node} location
      */
     function isNeverSet(prop, location) {
-      const type = typeChecker.getTypeOfSymbolAtLocation(prop, location);
+      const type = getSpreadPropertyType(prop, location);
       return getConstituents(type).every(
-        t => isTypeFlagSet(t, ts.TypeFlags.Never) || isTypeFlagSet(t, ts.TypeFlags.Undefined),
+        t =>
+          isTypeFlagSet(t, ts.TypeFlags.Never) ||
+          isTypeFlagSet(t, ts.TypeFlags.Undefined) ||
+          isTypeFlagSet(t, ts.TypeFlags.Null),
       );
     }
 
@@ -444,16 +556,18 @@ module.exports = createRule({
             continue;
           }
 
-          const overridden = getKeysOverriddenAfter(value, spread);
           const invalid = new Set();
           for (const constituent of getSpreadConstituents(spreadType)) {
             for (const prop of typeChecker.getPropertiesOfType(typeChecker.getApparentType(constituent))) {
               const { name } = prop;
               if (
+                invalid.has(name) ||
+                isSymbolKeyed(prop) ||
+                !isSpreadable(prop) ||
                 isAlwaysAllowed(name) ||
-                overridden.has(name) ||
                 isValidOnSomeTag(name) ||
-                isNeverSet(prop, location)
+                isNeverSet(prop, location) ||
+                isOverriddenAfter(value, spread, name, location)
               ) {
                 continue;
               }

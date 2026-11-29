@@ -259,6 +259,142 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         slot.always({ ...props, as: 'div', [k]: 'a' }, { ...opts, elementType: 'div' });
       `,
     },
+    {
+      name: 'symbol-keyed props are not DOM attributes',
+      filename,
+      code: `${prelude}
+        declare const sym: unique symbol;
+        declare const rest: React.HTMLAttributes<HTMLDivElement> & {
+          [sym]: string;
+          [Symbol.iterator]?: () => Iterator<string>;
+        } & Record<typeof sym, string>;
+        slot.always({ ...rest }, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'a required key in a later spread overrides the earlier spread value',
+      filename,
+      code: `${prelude}
+        declare const rest: React.HTMLAttributes<HTMLDivElement> & { size?: string };
+        declare const reset: { size: undefined };
+        declare const removed: { size: never };
+        slot.always({ ...rest, ...reset }, { elementType: 'div' });
+        slot.always({ ...rest, ...removed }, { elementType: 'div' });
+        slot.always({ ...rest, ...{ size: undefined } }, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'a required null key in a later spread overrides the earlier spread value and is not rendered',
+      filename,
+      code: `${prelude}
+        declare const rest: React.HTMLAttributes<HTMLDivElement> & { size: string };
+        declare const reset: { size: null };
+        slot.always({ ...rest, ...reset }, { elementType: 'div' });
+        slot.always({ ...rest, ...{ size: null } }, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'own class fields and object literal getters in a later spread override the earlier spread value',
+      filename,
+      code: `${prelude}
+        class Reset {
+          customProp: undefined = undefined;
+          constructor(public size: undefined) {}
+        }
+        declare const rest: React.HTMLAttributes<HTMLDivElement> & { customProp: string; size: string };
+        slot.always({ ...rest, ...new Reset(undefined) }, { elementType: 'div' });
+        slot.always(
+          { ...rest, ...{ get customProp(): undefined { return undefined; }, size: undefined } },
+          { elementType: 'div' },
+        );
+      `,
+    },
+    {
+      name: 'class prototype methods and accessors are not copied by a spread',
+      filename,
+      code: `${prelude}
+        class AsGetter {
+          get as(): 'div' {
+            return 'div';
+          }
+          customProp(): string {
+            return '';
+          }
+        }
+        declare const rest: React.AnchorHTMLAttributes<HTMLAnchorElement>;
+        slot.always({ ...rest, ...new AsGetter() }, { elementType: 'a' });
+      `,
+    },
+    {
+      name: 'private identifier class fields are not copied by a spread',
+      filename,
+      code: `${prelude}
+        class Fields {
+          title = 'ok';
+          #cache = 1;
+        }
+        slot.always({ ...new Fields() }, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'object literal setter-only accessors spread as undefined',
+      filename,
+      code: `${prelude}
+        declare const rest: React.HTMLAttributes<HTMLDivElement> & { customProp: string };
+        slot.always({ ...{ set size(value: string) {} } }, { elementType: 'div' });
+        slot.always({ ...rest, ...{ set customProp(value: string) {} } }, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'object literal accessors with a getter spread the getter type',
+      filename,
+      code: `${prelude}
+        declare const rest: { href: string };
+        slot.always(
+          { ...rest, ...{ get as(): 'a' { return 'a'; }, set as(value: 'a') {} } },
+          { elementType: 'div' },
+        );
+      `,
+    },
+    {
+      name: 'declare class fields in a later spread may leave the earlier value in place',
+      filename,
+      code: `${prelude}
+        class AsDiv {
+          declare as: 'div';
+        }
+        declare const rest: { href: string };
+        slot.always({ ...rest, ...new AsDiv() }, { elementType: 'a' });
+      `,
+    },
+    {
+      name: 'ambient class fields in a later spread override the earlier spread value',
+      filename,
+      code: `${prelude}
+        declare class Reset {
+          customProp: undefined;
+        }
+        declare const rest: React.HTMLAttributes<HTMLDivElement> & { customProp: string };
+        slot.always({ ...rest, ...new Reset() }, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'uninitialized class fields in a later spread override the earlier spread value with useDefineForClassFields',
+      filename,
+      languageOptions: {
+        parserOptions: {
+          project: path.join(fixtureRoot, 'tsconfig.define-class-fields.json'),
+          tsconfigRootDir: fixtureRoot,
+        },
+      },
+      code: `${prelude}
+        class Reset {
+          customProp: undefined;
+        }
+        declare const rest: React.HTMLAttributes<HTMLDivElement> & { customProp: string };
+        slot.always({ ...rest, ...new Reset() }, { elementType: 'div' });
+      `,
+    },
   ],
   invalid: [
     {
@@ -542,6 +678,159 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
           messageId: 'customProps',
           data: { names: '`appearance`, `size`', tags: 'div', verb: 'are', pronoun: 'them' },
         },
+      ],
+    },
+    {
+      name: 'string-keyed custom props next to symbol-keyed props are reported',
+      filename,
+      code: `${prelude}
+        declare const sym: unique symbol;
+        declare const rest: { [sym]: string; title: string; size: string; '__@size': string };
+        slot.always({ ...rest }, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`__@size`, `size`', tags: 'div', verb: 'are', pronoun: 'them' } },
+      ],
+    },
+    {
+      name: 'a later spread that may leave a key unset keeps the earlier spread value',
+      filename,
+      code: `${prelude}
+        declare const rest: { size: string };
+        declare const reset: { size?: undefined };
+        declare const enabled: boolean;
+        declare const record: Record<string, undefined>;
+        slot.always({ ...rest, ...reset }, { elementType: 'div' });
+        slot.always({ ...rest, ...(enabled && { size: undefined }) }, { elementType: 'div' });
+        slot.always({ ...rest, ...record }, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`size`', tags: 'div', verb: 'is', pronoun: 'it' } },
+        { messageId: 'customProps', data: { names: '`size`', tags: 'div', verb: 'is', pronoun: 'it' } },
+        { messageId: 'customProps', data: { names: '`size`', tags: 'div', verb: 'is', pronoun: 'it' } },
+      ],
+    },
+    {
+      name: 'a custom key in a later spread is reported on that spread instead of the earlier one',
+      filename,
+      code: `${prelude}
+        declare const rest: { size: string; appearance: string };
+        declare const overrides: { size: number };
+        slot.always({ ...rest, ...overrides }, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
+        { messageId: 'customProps', data: { names: '`size`', tags: 'div', verb: 'is', pronoun: 'it' } },
+      ],
+    },
+    {
+      name: 'class prototype accessors and methods in a later spread do not override the earlier spread value',
+      filename,
+      code: `${prelude}
+        class Reset {
+          get customProp(): undefined {
+            return undefined;
+          }
+          size(): void {}
+        }
+        const rest = { customProp: 'leaks', size: 'small' };
+        slot.always({ ...rest, ...new Reset() }, { elementType: 'div' });
+      `,
+      errors: [
+        {
+          messageId: 'customProps',
+          data: { names: '`customProp`, `size`', tags: 'div', verb: 'are', pronoun: 'them' },
+          column: 23,
+        },
+      ],
+    },
+    {
+      name: 'class prototype accessors in an options spread do not set the option',
+      filename,
+      code: `${prelude}
+        class Options {
+          get elementType(): 'a' {
+            return 'a';
+          }
+        }
+        declare const rest: { href: string };
+        slot.always({ ...rest }, { elementType: 'div', ...new Options() });
+      `,
+      errors: [{ messageId: 'customProps', data: { names: '`href`', tags: 'div', verb: 'is', pronoun: 'it' } }],
+    },
+    {
+      name: 'private keyword class fields and string keys that look like private names are copied by a spread',
+      filename,
+      code: `${prelude}
+        class Fields {
+          title = 'ok';
+          private size = 1;
+          '__#cache' = 1;
+        }
+        slot.always({ ...new Fields() }, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`__#cache`, `size`', tags: 'div', verb: 'are', pronoun: 'them' } },
+      ],
+    },
+    {
+      name: 'an object literal setter-only `as` spreads as undefined, so `elementType` is rendered',
+      filename,
+      code: `${prelude}
+        declare const rest: { href: string };
+        slot.always({ ...rest, ...{ set as(value: 'a') {} } }, { elementType: 'div' });
+      `,
+      errors: [{ messageId: 'customProps', data: { names: '`href`', tags: 'div', verb: 'is', pronoun: 'it' } }],
+    },
+    {
+      name: 'object literal getters are copied by a spread',
+      filename,
+      code: `${prelude}
+        slot.always({ ...{ get size(): string { return 'small'; } } }, { elementType: 'div' });
+      `,
+      errors: [{ messageId: 'customProps', data: { names: '`size`', tags: 'div', verb: 'is', pronoun: 'it' } }],
+    },
+    {
+      name: 'declare class fields in a later spread do not override the earlier spread value',
+      filename,
+      code: `${prelude}
+        class Reset {
+          declare customProp: undefined;
+        }
+        declare const rest: React.HTMLAttributes<HTMLDivElement> & { customProp: string };
+        slot.always({ ...rest, ...new Reset() }, { elementType: 'div' });
+      `,
+      errors: [{ messageId: 'customProps', data: { names: '`customProp`', tags: 'div', verb: 'is', pronoun: 'it' } }],
+    },
+    {
+      name: 'uninitialized class fields in a later spread do not override the earlier spread value without useDefineForClassFields',
+      filename,
+      code: `${prelude}
+        class Reset {
+          customProp: undefined;
+        }
+        declare const rest: React.HTMLAttributes<HTMLDivElement> & { customProp: string };
+        slot.always({ ...rest, ...new Reset() }, { elementType: 'div' });
+      `,
+      errors: [{ messageId: 'customProps', data: { names: '`customProp`', tags: 'div', verb: 'is', pronoun: 'it' } }],
+    },
+    {
+      name: 'ambient and initialized class fields in a later spread set `as`',
+      filename,
+      code: `${prelude}
+        declare class AmbientAsDiv {
+          as: 'div';
+        }
+        class AsDiv {
+          as = 'div' as const;
+        }
+        declare const rest: { href: string };
+        slot.always({ ...rest, ...new AmbientAsDiv() }, { elementType: 'a' });
+        slot.always({ ...rest, ...new AsDiv() }, { elementType: 'a' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`href`', tags: 'div', verb: 'is', pronoun: 'it' } },
+        { messageId: 'customProps', data: { names: '`href`', tags: 'div', verb: 'is', pronoun: 'it' } },
       ],
     },
   ],
