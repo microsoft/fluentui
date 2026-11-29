@@ -303,20 +303,26 @@ describe('usePlacementObserver', () => {
   });
 
   it.each([
-    ['below', 'bottom-start'],
-    ['before', 'right-start'],
-  ] as const)('uses the configured logical %s placement for a covered target in RTL', async (position, placement) => {
-    container.style.direction = 'rtl';
-    showBelow();
-    const listener = jest.fn();
-    container.addEventListener('fui-positioningend', listener);
-    renderHook(() => usePlacementObserver(container, target, { coverTarget: true, position, align: 'start' }));
-    await Promise.resolve();
+    ['below', 'bottom-start', 'below-end'],
+    ['before', 'right-start', 'after-top'],
+  ] as const)(
+    'uses the configured logical %s placement for a covered target in RTL',
+    async (position, placement, placementAttribute) => {
+      container.style.direction = 'rtl';
+      showBelow();
+      const attributes: Array<string | null> = [];
+      const listener = jest.fn().mockImplementation(() => attributes.push(container.getAttribute('data-placement')));
+      container.addEventListener('fui-positioningend', listener);
+      renderHook(() => usePlacementObserver(container, target, { coverTarget: true, position, align: 'start' }));
+      await Promise.resolve();
 
-    expect(listener).toHaveBeenCalledTimes(1);
-    expect(listener.mock.calls[0][0].detail.placement).toBe(placement);
-    expect(listener.mock.calls[0][0].target).toBe(container);
-  });
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener.mock.calls[0][0].detail.placement).toBe(placement);
+      expect(listener.mock.calls[0][0].target).toBe(container);
+      // The physical placement is written before the completion is dispatched
+      expect(attributes).toEqual([placementAttribute]);
+    },
+  );
 
   it('does not dispatch a queued completion after unmount', async () => {
     showBelow();

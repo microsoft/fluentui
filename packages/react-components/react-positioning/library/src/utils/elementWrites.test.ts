@@ -24,6 +24,24 @@ describe('releasePositioningContainer', () => {
     expect(element.hasAttribute('data-popper-escaped')).toBe(false);
   });
 
+  it('restores a style that a previous writer wrote, unless it was changed since', () => {
+    const element = document.createElement('div');
+    element.style.transform = 'scale(1)';
+    createElementWriter(element).setStyle('transform', 'translate(1px, 2px)');
+    createElementWriter(element).setStyle('opacity', '0.5');
+    element.style.opacity = '1';
+    const writer = createElementWriter(element);
+
+    writer.restoreStyle('transform');
+    writer.restoreStyle('opacity');
+    expect(element.style.transform).toBe('scale(1)');
+    expect(element.style.opacity).toBe('1');
+
+    element.style.transform = 'scale(2)';
+    releasePositioningContainer(element);
+    expect(element.style.transform).toBe('scale(2)');
+  });
+
   it('stops the writers of the element, later writers write again', () => {
     const element = document.createElement('div');
     const writer = createElementWriter(element);

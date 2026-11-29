@@ -55,16 +55,20 @@ export function usePlacementObserver(
 
     const rtl = win.getComputedStyle(containerEl).direction === 'rtl';
     // Geometry is physical, but the configured block alignment is logical. Overlap (including coverTarget and
-    // negative offsets) can't determine a side: use the resolved configuration for completion in that case.
+    // negative offsets) can't determine a side: both report the physical configured placement.
     const physicalAlign =
       rtl && (position === ABOVE || position === BELOW) && align !== CENTER ? (align === START ? END : START) : align;
     const physicalPosition =
       rtl && (position === BEFORE || position === AFTER) ? (position === BEFORE ? AFTER : BEFORE) : position;
-    const placement = (!coverTarget && updatePlacementAttribute(targetEl, containerEl, { crossAxis })) || {
+    const measured = !coverTarget && updatePlacementAttribute(targetEl, containerEl, { crossAxis });
+    const placement = measured || {
       position: physicalPosition,
       align: physicalAlign,
       placement: getPlacementString(physicalPosition, physicalAlign),
     };
+    if (!measured && containerEl.getAttribute('data-placement') !== placement.placement) {
+      containerEl.setAttribute('data-placement', placement.placement);
+    }
 
     applyVisibility(containerEl, targetEl, placement, rtl);
   });

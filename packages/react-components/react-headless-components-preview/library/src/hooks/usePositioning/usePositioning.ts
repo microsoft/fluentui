@@ -55,26 +55,43 @@ const CSS_STYLES = [
   ...ANCHOR_STYLES,
 ];
 
+/** Restoring these also restores their longhands, which are preserved with them */
+const SHORTHANDS = new Set(['inset', 'margin', 'place-self']);
+
 const preserveStyles = (node: HTMLElement, properties: string[]) => {
   const read = (property: string) =>
     `${node.style.getPropertyValue(property)}!${node.style.getPropertyPriority(property)}`;
-  const original = properties.map(property => [
-    property,
-    node.style.getPropertyValue(property),
-    node.style.getPropertyPriority(property),
-  ]);
+  const snapshot = () =>
+    properties.map(property => ({
+      property,
+      value: node.style.getPropertyValue(property),
+      priority: node.style.getPropertyPriority(property),
+    }));
+  const apply = ({ property, value, priority }: ReturnType<typeof snapshot>[number]) => {
+    if (value) {
+      node.style.setProperty(property, value, priority);
+    } else {
+      node.style.removeProperty(property);
+    }
+  };
+  const original = snapshot();
   // The values that were written, a consumer replaced the ones that changed since
   const written = new Map<string, string>();
   const record = () => properties.forEach(property => written.set(property, read(property)));
   const restore = () => {
-    original.forEach(([property, value, priority]) => {
-      if (written.get(property) !== read(property)) {
-        return;
+    // Evaluate every guard first: restoring a shorthand also resets its longhands
+    const current = snapshot();
+    const changed = new Set(properties.filter(property => written.get(property) !== read(property)));
+    original.forEach(declaration => {
+      if (!changed.has(declaration.property)) {
+        apply(declaration);
       }
-      if (value) {
-        node.style.setProperty(property, value, priority);
-      } else {
-        node.style.removeProperty(property);
+    });
+    // Keep the longhands that were changed since
+    current.forEach(declaration => {
+      const { property, value, priority } = declaration;
+      if (changed.has(property) && !SHORTHANDS.has(property) && read(property) !== `${value}!${priority}`) {
+        apply(declaration);
       }
     });
   };

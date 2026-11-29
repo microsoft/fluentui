@@ -551,6 +551,69 @@ describe('usePositioning', () => {
     );
   });
 
+  it('reports the same physical placement for a covered target in RTL with CSS and JavaScript', function () {
+    skipWithoutAnchors(this);
+    const scenario: Scenario = { options: { position: 'before', align: 'start', coverTarget: true }, dir: 'rtl' };
+    render(scenario, false).then(css =>
+      render(scenario, true).then(js => {
+        expect(css.anchorName).not.to.equal('');
+        expect(js.anchorName).to.equal('');
+        expect(css.placement).to.equal('right-start');
+        expect(js.placement).to.equal('right-start');
+        expect(css.placementAttribute).to.equal('after-top');
+        expect(js.placementAttribute).to.equal('after-top');
+      }),
+    );
+  });
+
+  it('positions with left and top instead of the transform when useTransform changes, and back', () => {
+    const options: UsePositioningOptions = { position: 'below', align: 'start', offset: () => 0 };
+    mount(<Steps steps={[options, { ...options, useTransform: false }, options]} />);
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].style.transform).to.match(/^translate/);
+      expect($popup[0].style.left).to.equal('0px');
+      expectBelowStart();
+    });
+    cy.contains('Next step').click();
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].style.left).not.to.equal('0px');
+      expect($popup[0].style.transform).to.equal('');
+      expectBelowStart();
+    });
+    cy.contains('Next step').click();
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].style.transform).to.match(/^translate/);
+      expect($popup[0].style.left).to.equal('0px');
+      expectBelowStart();
+    });
+  });
+
+  it('restores the partial consumer margin and inset that CSS overwrote when it is disabled', function () {
+    skipWithoutAnchors(this);
+    const options: UsePositioningOptions = { position: 'below', align: 'start' };
+    mount(<Steps steps={[options, { ...options, enabled: false }]} popupStyle={{ marginTop: 4, top: 5 }} />);
+    cy.get('[data-testid="popup"]')
+      .should($popup => {
+        const { style } = $popup[0];
+        expect(style.getPropertyValue('position-anchor')).not.to.equal('');
+        expect([style.marginTop, style.top]).to.deep.equal(['0px', 'auto']);
+      })
+      .then($popup => $popup[0].style.setProperty('margin-left', '7px', 'important'));
+    cy.contains('Next step').click();
+    cy.get('[data-testid="popup"]').should($popup => {
+      const { style } = $popup[0];
+      expect(style.position).to.equal('');
+      expect([style.marginTop, style.marginRight, style.marginBottom, style.marginLeft]).to.deep.equal([
+        '4px',
+        '',
+        '',
+        '7px',
+      ]);
+      expect(style.getPropertyPriority('margin-left')).to.equal('important');
+      expect([style.top, style.right, style.bottom, style.left]).to.deep.equal(['5px', '', '', '']);
+    });
+  });
+
   const autoSizeConfiguration = ({ options }: { options: UsePositioningOptions }) => ({
     ...options,
     autoSize: 'height' as const,

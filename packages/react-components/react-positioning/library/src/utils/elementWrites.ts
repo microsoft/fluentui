@@ -50,6 +50,8 @@ export interface ElementWriter {
   setStyle(property: string, value?: string): void;
   /** Sets an attribute, `null` removes it */
   setAttribute(name: string, value: string | null): void;
+  /** Restores a style that was written to its value before the first write, unless it was changed since */
+  restoreStyle(property: string): void;
 }
 
 /**
@@ -88,6 +90,23 @@ export function createElementWriter(element: HTMLElement): ElementWriter {
         element.setAttribute(name, value);
       }
       track(writes.attributes, name, original, element.getAttribute(name));
+    },
+    restoreStyle(property) {
+      const write = writes.styles.get(property);
+      if (writes.released || !write) {
+        return;
+      }
+      writes.styles.delete(property);
+      const { style } = element;
+      if (readStyle(style, property) !== write.latest) {
+        return;
+      }
+      const [value, priority] = write.original;
+      if (value) {
+        style.setProperty(property, value, priority);
+      } else {
+        style.removeProperty(property);
+      }
     },
   };
 }
