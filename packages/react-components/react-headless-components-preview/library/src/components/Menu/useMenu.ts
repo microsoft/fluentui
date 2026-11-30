@@ -20,6 +20,8 @@ import type {
 import { useMenuContext } from './menuContext';
 import { useHasParentMenuList } from './menuListPresenceContext';
 import { usePositioning, resolvePositioningShorthand } from '../../positioning';
+import { getActiveElement } from '../../hooks/top-layer/utils';
+import { useLayerPresence } from '../../hooks/top-layer';
 import type { MenuOpenChangeData, MenuOpenEvent, MenuProps, MenuState } from './Menu.types';
 
 export const useMenu = (props: MenuProps): MenuState => {
@@ -78,6 +80,11 @@ export const useMenu = (props: MenuProps): MenuState => {
     onOpenChange: props.onOpenChange,
   });
 
+  // Like Popover: the popover (list + items) renders only while open or animating out, so a closed Menu costs only
+  // its trigger. This Menu's checked values live here, so they survive the unmount. A nested Menu inside the popover
+  // unmounts with it and loses uncontrolled state (as in v9); use controlled `checkedValues` to keep it.
+  const { shouldRender: shouldRenderPopover } = useLayerPresence(menuPopoverRef, { open });
+
   const [checkedValues, onCheckedValueChange] = useMenuSelectableState({
     checkedValues: props.checkedValues,
     defaultCheckedValues,
@@ -113,7 +120,7 @@ export const useMenu = (props: MenuProps): MenuState => {
     hasIcons,
     closeOnScroll,
     menuTrigger,
-    menuPopover,
+    menuPopover: shouldRenderPopover ? menuPopover : undefined,
     mountNode,
     triggerRef: mergedTriggerRef,
     menuPopoverRef: mergedMenuPopoverRef,
@@ -267,10 +274,10 @@ const useMenuOpenState = (
       return;
     }
 
-    if (
-      targetDocument?.activeElement === targetDocument?.body ||
-      state.menuPopoverRef.current?.contains(targetDocument?.activeElement ?? null)
-    ) {
+    const surface = state.menuPopoverRef.current;
+    const activeElement = surface ? getActiveElement(surface) : targetDocument?.activeElement;
+
+    if (targetDocument?.activeElement === targetDocument?.body || surface?.contains(activeElement ?? null)) {
       state.triggerRef.current?.focus();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
