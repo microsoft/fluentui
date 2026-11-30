@@ -689,6 +689,28 @@ describe('Menu', () => {
       expect(onOpenChange).not.toHaveBeenCalled();
     });
 
+    it('does not close on wheel inside a popover that replaced the original', () => {
+      const onOpenChange = jest.fn();
+      const renderWithKey = (popoverKey: string) => (
+        <Menu defaultOpen closeOnScroll onOpenChange={onOpenChange}>
+          <MenuTrigger>
+            <button>Trigger</button>
+          </MenuTrigger>
+          <MenuPopover key={popoverKey}>
+            <MenuList>
+              <MenuItem>Item {popoverKey}</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+      );
+      const { getByText, rerender } = render(renderWithKey('a'));
+
+      rerender(renderWithKey('b'));
+      fireEvent.wheel(getByText('Item b'));
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+
     describe('in a closed shadow root', () => {
       let host: HTMLElement;
       let sibling: HTMLElement;

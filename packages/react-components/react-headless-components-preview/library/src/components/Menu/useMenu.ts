@@ -270,54 +270,54 @@ const useMenuOpenState = (
     }
   });
 
-  const onScrollOutside = useEventCallback((event: Event) =>
-    setOpen(event as MenuOpenEvent, { open: false, type: 'scrollOutside', event: event as WheelEvent | TouchEvent }),
-  );
   const closeOnScroll = open && !!state.closeOnScroll;
-  const { menuPopoverRef, triggerRef, openOnContext } = state;
 
+  // Read the refs on every event: the popover (or trigger) element can be replaced while the menu stays open.
+  const getInsideElements = useEventCallback(() => [
+    state.menuPopoverRef.current,
+    state.openOnContext ? null : state.triggerRef.current,
+  ]);
+
+  const onScroll = useEventCallback((event: Event) => {
+    const target = event.composedPath()[0] as Node | undefined;
+    if (!getInsideElements().some(element => element && elementContains(element, target ?? null))) {
+      setOpen(event as MenuOpenEvent, { open: false, type: 'scrollOutside', event: event as WheelEvent | TouchEvent });
+    }
+  });
+
+  const scrollSubscription = React.useRef<{ roots: (Document | ShadowRoot)[]; unsubscribe: () => void } | null>(null);
+
+  // A document listener sees only the host of a closed shadow root in `composedPath()`. Each shadow root that holds
+  // the menu therefore listens too: it runs first and checks the real target, and the document skips that event.
+  // Runs after every render so the shadow roots follow replaced elements; it re-subscribes only when they change.
   React.useEffect(() => {
-    if (!closeOnScroll || !targetDocument) {
+    const roots: (Document | ShadowRoot)[] = [];
+    if (closeOnScroll && targetDocument) {
+      roots.push(targetDocument);
+      for (const element of getInsideElements()) {
+        const root = element?.getRootNode();
+        if (root && 'host' in root && !roots.includes(root as ShadowRoot)) {
+          roots.push(root as ShadowRoot);
+        }
+      }
+    }
+
+    const current = scrollSubscription.current;
+    if (current && current.roots.length === roots.length && current.roots.every(root => roots.includes(root))) {
       return;
     }
 
-    const insideElements = [menuPopoverRef.current, openOnContext ? null : triggerRef.current];
+    current?.unsubscribe();
+    scrollSubscription.current = roots.length > 0 ? { roots, unsubscribe: subscribeToScroll(roots, onScroll) } : null;
+  });
 
-    // A document listener sees only the host of a closed shadow root in `composedPath()`. Each shadow root that holds
-    // the menu therefore listens too: it runs first and checks the real target, and the document skips that event.
-    const roots = new Set<Document | ShadowRoot>([targetDocument]);
-    for (const element of insideElements) {
-      const root = element?.getRootNode();
-      if (root && root !== targetDocument && 'host' in root) {
-        roots.add(root as ShadowRoot);
-      }
-    }
-
-    const checked = new WeakSet<Event>();
-    const listener = (event: Event) => {
-      if (checked.has(event)) {
-        return;
-      }
-      checked.add(event);
-
-      const target = event.composedPath()[0] as Node | undefined;
-      if (!insideElements.some(element => element && elementContains(element, target ?? null))) {
-        onScrollOutside(event);
-      }
-    };
-
-    for (const root of roots) {
-      root.addEventListener('wheel', listener, { passive: true });
-      root.addEventListener('touchmove', listener, { passive: true });
-    }
-
-    return () => {
-      for (const root of roots) {
-        root.removeEventListener('wheel', listener);
-        root.removeEventListener('touchmove', listener);
-      }
-    };
-  }, [closeOnScroll, targetDocument, menuPopoverRef, triggerRef, openOnContext, onScrollOutside]);
+  React.useEffect(
+    () => () => {
+      scrollSubscription.current?.unsubscribe();
+      scrollSubscription.current = null;
+    },
+    [],
+  );
 
   const firstMount = useFirstMount();
 
@@ -336,4 +336,29 @@ const useMenuOpenState = (
   }, [open, targetDocument, state.menuPopoverRef, state.triggerRef]);
 
   return [open, setOpen] as const;
+};
+
+/**
+ * Listens for wheel and touchmove on each root, handling every event once (the innermost root sees it first).
+ */
+const subscribeToScroll = (roots: (Document | ShadowRoot)[], onScroll: (event: Event) => void): (() => void) => {
+  const handled = new WeakSet<Event>();
+  const listener = (event: Event) => {
+    if (!handled.has(event)) {
+      handled.add(event);
+      onScroll(event);
+    }
+  };
+
+  for (const root of roots) {
+    root.addEventListener('wheel', listener, { passive: true });
+    root.addEventListener('touchmove', listener, { passive: true });
+  }
+
+  return () => {
+    for (const root of roots) {
+      root.removeEventListener('wheel', listener);
+      root.removeEventListener('touchmove', listener);
+    }
+  };
 };
