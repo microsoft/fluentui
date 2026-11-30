@@ -413,6 +413,30 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         slot.always({ ...rest, ...new Reset() }, { elementType: 'div' });
       `,
     },
+    {
+      name: 'an explicit getter `as` selects the tag',
+      filename,
+      code: `${prelude}
+        declare const rest: { href: string };
+        slot.always({ ...rest, get as(): 'a' { return 'a'; } }, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'a render function child decides which props reach the DOM',
+      filename,
+      code: `${prelude}
+        declare const rest: { appearance: 'filled' };
+        slot.always({ ...rest, children: () => null }, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'a render function child from a spread decides which props reach the DOM',
+      filename,
+      code: `${prelude}
+        declare const rest: { appearance: 'filled'; children: (C: unknown, p: unknown) => React.ReactNode };
+        slot.always({ ...rest }, { elementType: 'div' });
+      `,
+    },
   ],
   invalid: [
     {
@@ -827,6 +851,52 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         slot.always({ ...rest, ...{ set as(value: 'a') {} } }, { elementType: 'div' });
       `,
       errors: [{ messageId: 'customProps', data: { names: '`href`', tags: 'div', verb: 'is', pronoun: 'it' } }],
+    },
+    {
+      name: 'an explicit setter-only `as` reads as undefined, so `elementType` is rendered',
+      filename,
+      code: `${prelude}
+        declare const rest: { href: string };
+        slot.always({ ...rest, set as(value: 'a') {} }, { elementType: 'div' });
+      `,
+      errors: [{ messageId: 'customProps', data: { names: '`href`', tags: 'div', verb: 'is', pronoun: 'it' } }],
+    },
+    {
+      name: 'a setter-only `as` in defaultProps reads as undefined, so `elementType` is rendered',
+      filename,
+      code: `${prelude}
+        declare const rest: { href: string };
+        slot.always({ ...rest }, { elementType: 'div', defaultProps: { set as(value: 'a') {} } });
+      `,
+      errors: [{ messageId: 'customProps', data: { names: '`href`', tags: 'div', verb: 'is', pronoun: 'it' } }],
+    },
+    {
+      name: 'children that may not be a render function do not skip the check',
+      filename,
+      code: `${prelude}
+        declare const children: React.ReactNode | (() => React.ReactNode);
+        slot.always({ ...props, children }, { elementType: 'div' });
+      `,
+      errors: [
+        {
+          messageId: 'customProps',
+          data: { names: '`appearance`, `size`', tags: 'div', verb: 'are', pronoun: 'them' },
+        },
+      ],
+    },
+    {
+      name: 'a spread after a render function may replace it with other children',
+      filename,
+      code: `${prelude}
+        declare const more: { children?: React.ReactNode };
+        slot.always({ children: () => null, ...props, ...more }, { elementType: 'div' });
+      `,
+      errors: [
+        {
+          messageId: 'customProps',
+          data: { names: '`appearance`, `size`', tags: 'div', verb: 'are', pronoun: 'them' },
+        },
+      ],
     },
     {
       name: 'object literal getters are copied by a spread',

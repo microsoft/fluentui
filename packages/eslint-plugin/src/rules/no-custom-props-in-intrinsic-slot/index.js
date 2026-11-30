@@ -349,6 +349,24 @@ module.exports = createRule({
     }
 
     /**
+     * The type reading an explicit entry of an object literal gives: the value's type, the getter's type for an
+     * accessor, or `undefined` for a setter without a getter, as object spread copies them.
+     * @param {TSESTree.ObjectExpression} object
+     * @param {TSESTree.Property} property
+     * @param {ts.Node} location
+     * @returns {ts.Type | undefined}
+     */
+    function getEntryType(object, property, location) {
+      if (property.kind === 'init') {
+        return getType(property.value);
+      }
+      const key = getPropertyKey(property);
+      const objectType = getType(object);
+      const symbol = key !== undefined && objectType ? typeChecker.getPropertyOfType(objectType, key) : undefined;
+      return symbol && getSpreadPropertyType(symbol, location);
+    }
+
+    /**
      * A possible value of an option: an explicit property value, or the type of a property from a spread.
      * @typedef {{ node: TSESTree.Node } | { type: ts.Type }} OptionSource
      */
@@ -370,7 +388,12 @@ module.exports = createRule({
         if (property.type === AST_NODE_TYPES.Property) {
           const match = isKey(property, name);
           if (match) {
-            sources = [{ node: property.value }];
+            const accessorType = property.kind === 'init' ? undefined : getEntryType(options, property, location);
+            if (property.kind !== 'init' && !accessorType) {
+              maybeUnknown = true;
+              continue;
+            }
+            sources = accessorType ? [{ type: accessorType }] : [{ node: property.value }];
             maybeAbsent = false;
             maybeUnknown = false;
           } else if (match === undefined) {
@@ -432,7 +455,7 @@ module.exports = createRule({
         } else {
           const match = isKey(property, 'as');
           if (match) {
-            const type = getType(property.value);
+            const type = getEntryType(object, property, location);
             current = type ? getAsValues(type) : new Set([UNKNOWN]);
           } else if (match === undefined) {
             current = new Set([...current, UNKNOWN]);
@@ -496,6 +519,42 @@ module.exports = createRule({
       );
     }
 
+    /** @param {ts.Type} type */
+    const isCallable = type =>
+      getConstituents(type).every(
+        constituent => typeChecker.getSignaturesOfType(constituent, ts.SignatureKind.Call).length > 0,
+      );
+
+    /**
+     * Whether `children` of the merged value is always a render function. The slot runtime then calls it instead of
+     * rendering the element, so the callback decides which props reach the DOM.
+     * @param {TSESTree.ObjectExpression} value
+     * @param {ts.Node} location
+     */
+    function hasRenderCallback(value, location) {
+      let callback = false;
+      for (const property of value.properties) {
+        if (property.type === AST_NODE_TYPES.Property) {
+          const match = isKey(property, 'children');
+          if (match) {
+            const type = getEntryType(value, property, location);
+            callback = type !== undefined && isCallable(type);
+          } else if (match === undefined) {
+            callback = false;
+          }
+          continue;
+        }
+        const spread = getSpreadValues(getType(property.argument), 'children', location);
+        if (!spread) {
+          callback = false;
+          continue;
+        }
+        const allCallable = spread.types.every(isCallable);
+        callback = spread.keepsEarlier ? callback && allCallable : spread.types.length > 0 && allCallable;
+      }
+      return callback;
+    }
+
     return {
       /** @param {TSESTree.CallExpression} node */
       CallExpression(node) {
@@ -525,6 +584,9 @@ module.exports = createRule({
         }
 
         const location = esTreeNodeToTSNodeMap.get(node);
+        if (hasRenderCallback(value, location)) {
+          return;
+        }
         const elementType = getOptionValues(options, 'elementType', location);
         if (!elementType || elementType.maybeAbsent) {
           return;
