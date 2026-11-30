@@ -8131,6 +8131,7 @@ export interface IResizeGroupProps extends React_2.HTMLAttributes<HTMLDivElement
 // @public (undocumented)
 export interface IResizeGroupState {
     dataToMeasure?: any;
+    growToFullData?: boolean;
     measureContainer?: boolean;
     renderedData?: any;
     resizeDirection?: 'grow' | 'shrink';

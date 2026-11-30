@@ -138,51 +138,60 @@ export class CommandBarBase extends React.Component<ICommandBarProps, {}> implem
     const hasSecondSet = data.farItems && data.farItems.length > 0;
 
     return (
-      <FocusZone
-        className={css(this._classNames.root)}
-        direction={FocusZoneDirection.horizontal}
-        role={'menubar'}
-        aria-label={ariaLabel}
-      >
-        {/*Primary Items*/}
-        <MeasuredContext.Consumer>
-          {({ isMeasured }) => (
+      <MeasuredContext.Consumer>
+        {({ isMeasured }) => (
+          <FocusZone
+            className={css(this._classNames.root)}
+            direction={FocusZoneDirection.horizontal}
+            role={'menubar'}
+            aria-label={ariaLabel}
+          >
+            {/*Primary Items*/}
             <OverflowSet
               role={hasSecondSet ? 'group' : 'none'}
               aria-label={hasSecondSet ? primaryGroupAriaLabel : undefined}
-              // ResizeGroup also renders the data in a hidden copy to measure it. That copy must not take the
-              // ref, because it would clear the ref when it is removed, and focus() would stop working.
+              // ResizeGroup also renders the data in a hidden copy to measure it. That copy must not take a ref,
+              // because it would clear the ref when it is removed: focus() would stop working, and so would the
+              // componentRef of an item.
               componentRef={isMeasured ? undefined : this._overflowSet}
               className={css(this._classNames.primarySet)}
               items={data.primaryItems}
               overflowItems={data.overflowItems.length ? data.overflowItems : undefined}
-              onRenderItem={this._onRenderItem}
+              onRenderItem={isMeasured ? this._onRenderMeasuredItem : this._onRenderItem}
               onRenderOverflowButton={this._onRenderOverflowButton}
             />
-          )}
-        </MeasuredContext.Consumer>
 
-        {/*Secondary Items*/}
-        {hasSecondSet && (
-          <OverflowSet
-            role="group"
-            aria-label={farItemsGroupAriaLabel}
-            className={css(this._classNames.secondarySet)}
-            items={data.farItems}
-            onRenderItem={this._onRenderItem}
-            onRenderOverflowButton={nullRender}
-          />
+            {/*Secondary Items*/}
+            {hasSecondSet && (
+              <OverflowSet
+                role="group"
+                aria-label={farItemsGroupAriaLabel}
+                className={css(this._classNames.secondarySet)}
+                items={data.farItems}
+                onRenderItem={isMeasured ? this._onRenderMeasuredItem : this._onRenderItem}
+                onRenderOverflowButton={nullRender}
+              />
+            )}
+          </FocusZone>
         )}
-      </FocusZone>
+      </MeasuredContext.Consumer>
     );
   };
 
-  private _onRenderItem = (item: ICommandBarItemProps): JSXElement | React.ReactNode => {
+  private _onRenderMeasuredItem = (item: ICommandBarItemProps): JSXElement | React.ReactNode =>
+    this._onRenderItem(item, true);
+
+  private _onRenderItem = (item: ICommandBarItemProps, isMeasured?: boolean): JSXElement | React.ReactNode => {
     // This renders the items of the bar, so none of them is in the overflow menu. The flag of an item can still
     // say that it is: the bar sets it when it moves the item into the menu, and only the step that moves the
     // item back clears it. A pass that starts from the full data renders every item here to measure it, without
     // moving any of them. Render such an item with the flag off.
-    const renderedItem = item.renderedInOverflow ? { ...item, renderedInOverflow: false } : item;
+    let renderedItem: ICommandBarItemProps = item.renderedInOverflow ? { ...item, renderedInOverflow: false } : item;
+    if (isMeasured && renderedItem.componentRef) {
+      // The hidden copy that ResizeGroup measures is removed afterwards, which would clear the componentRef of the
+      // item while its button in the bar is still there.
+      renderedItem = { ...renderedItem, componentRef: undefined };
+    }
 
     if (item.onRender) {
       // These are the top level items, there is no relevant menu dismissing function to

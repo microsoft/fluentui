@@ -5,7 +5,7 @@ import { CommandBar } from './CommandBar';
 import { isConformant } from '../../common/isConformant';
 import { resetIds } from '../../Utilities';
 import type { IButtonProps } from '../../Button';
-import type { IContextualMenuItem } from '../../ContextualMenu';
+import type { IContextualMenuItem, IContextualMenuRenderItem } from '../../ContextualMenu';
 import type { ICommandBar, ICommandBarItemProps, ICommandBarProps } from './CommandBar.types';
 import type { IResizeGroup, IResizeGroupProps } from '../../ResizeGroup';
 
@@ -637,7 +637,8 @@ describe('CommandBar', () => {
       onDataReduced.mockClear();
       forceLayoutUpdate();
       expect(items.map(item => item.renderedInOverflow)).toEqual([undefined, true, true]);
-      expect(onDataReduced).toHaveBeenCalledTimes(1);
+      // The new fit grows the items to the full data, and moves the second and third items back into the menu.
+      expect(onDataReduced).toHaveBeenCalledTimes(2);
     });
 
     it('settles when two bars call forceLayoutUpdate() of each other in onDataReduced', () => {
@@ -668,27 +669,29 @@ describe('CommandBar', () => {
       expect(getButtonsInBar()).toEqual(['A', 'A']);
     });
 
-    // Four items in a 250px or 310px bar: two items and the overflow button fit, and three do not. The new fit
-    // of forceLayoutUpdate tries the third item and stops at two items, so it does not measure all four. The bar
-    // is then rendered again, and the pass from the full data that this starts measures all four items in the bar.
-    const fourItems = ['First', 'Second', 'Third', 'Fourth'];
+    // Three items in a 250px bar: two items and the overflow button fit, and the third item is in the overflow menu.
+    // The application then adds a fourth item and the bar gets wider. The pass from the full data that this starts
+    // measures all four items in the bar, while the flag of the third item still says that it is in the menu.
+    const threeItems = ['First', 'Second', 'Third'];
+    const addFourthItem = (renderAgain: () => void, item: Partial<ICommandBarItemProps> = {}) => {
+      items = [...items, { key: 'Fourth', text: 'Fourth', ...item }];
+      barWidth = 380;
+      renderAgain();
+    };
 
-    it('keeps the overflow menu when the bar renders again after forceLayoutUpdate and an item reads its flag', () => {
+    it('keeps the overflow menu when an item that reads its flag is measured in the bar', () => {
       // Each item is 100px wide in the bar and 50px wide in the overflow menu, and the overflow button is 20px.
       buttonWidth = 20;
-      barWidth = 310;
       const onRender = (item: ICommandBarItemProps) => (
         <button data-width={item.renderedInOverflow ? 50 : 100}>{item.text}</button>
       );
-      const { renderAgain } = renderBar(fourItems.map(text => ({ key: text, text, onRender })));
-      expect(items.map(item => item.renderedInOverflow)).toEqual([undefined, undefined, true, true]);
+      const { renderAgain } = renderBar(threeItems.map(text => ({ key: text, text, onRender })));
+      expect(items.map(item => item.renderedInOverflow)).toEqual([undefined, undefined, true]);
 
-      forceLayoutUpdate();
-      renderAgain();
+      addFourthItem(renderAgain, { onRender });
 
-      // Drawn with their flags, the four items would take 300px and all of them would be shown.
-      expect(items.map(item => item.renderedInOverflow)).toEqual([undefined, undefined, true, true]);
-      expect(getButtonsInBar()).toEqual(['First', 'Second']);
+      // Drawn with their flags, the four items would take 350px and all of them would be shown.
+      expect(getButtonsInBar()).toEqual(['First', 'Second', 'Third']);
     });
 
     it('renders an item in the bar with the flag off and gives its click handler the item itself', () => {
@@ -700,24 +703,170 @@ describe('CommandBar', () => {
         return <button data-width={100}>{props.text}</button>;
       };
       const { renderAgain } = renderBar(
-        fourItems.map(text => ({ key: text, text, onClick })),
+        threeItems.map(text => ({ key: text, text, onClick })),
         { buttonAs },
       );
-      expect(items.map(item => item.renderedInOverflow)).toEqual([undefined, undefined, true, true]);
+      expect(items.map(item => item.renderedInOverflow)).toEqual([undefined, undefined, true]);
 
-      forceLayoutUpdate();
       rendered.length = 0;
-      renderAgain();
+      addFourthItem(renderAgain, { onClick });
 
-      // The pass from the full data renders the third item in the bar to measure it, while the flag on the item
-      // still says that it is in the overflow menu.
+      // The pass from the full data renders the third item in the bar to measure it, and the bar then shows it,
+      // while the flag on the item still says that it is in the overflow menu.
+      expect(getButtonsInBar()).toEqual(['First', 'Second', 'Third']);
       const thirdButtons = rendered.filter(props => props.text === 'Third');
-      expect(thirdButtons.map(props => props.renderedInOverflow)).toEqual([false]);
+      expect(thirdButtons.length).toBeGreaterThan(0);
+      thirdButtons.forEach(props => expect(props.renderedInOverflow).toBe(false));
       expect(items[2].renderedInOverflow).toBe(true);
 
       thirdButtons[0].onClick!({} as React.MouseEvent<HTMLButtonElement>);
       expect(onClick).toHaveBeenCalledTimes(1);
       expect(onClick.mock.calls[0][1]).toBe(items[2]);
     });
+
+    it('keeps the componentRef of an item set after forceLayoutUpdate()', () => {
+      const firstRef = React.createRef<IContextualMenuRenderItem>();
+      const farRef = React.createRef<IContextualMenuRenderItem>();
+      barWidth = 400;
+      renderBar(
+        [
+          { key: '1', text: 'First', componentRef: firstRef },
+          { key: '2', text: 'Second' },
+        ],
+        { farItems: [{ key: 'far', text: 'Far', componentRef: farRef }] },
+      );
+      expect(getButtonsInBar()).toEqual(['First', 'Second', 'Far']);
+      expect(firstRef.current).not.toBeNull();
+      expect(farRef.current).not.toBeNull();
+
+      // The new fit renders a hidden copy of the items to measure them, and removes it again.
+      forceLayoutUpdate();
+
+      expect(firstRef.current).not.toBeNull();
+      expect(farRef.current).not.toBeNull();
+    });
+
+    it('keeps the overflow menu when the bar renders after forceLayoutUpdate() and an item reads its own state', () => {
+      // Each item looks up in a set whether it is in the overflow menu, and the application keeps that set up to
+      // date in onDataReduced and onDataGrown: 100px in the bar, and 50px in the menu. The overflow button is 20px.
+      buttonWidth = 20;
+      barWidth = 310;
+      const inMenu = new Set<string>();
+      const onRender = (item: ICommandBarItemProps) => (
+        <button data-width={inMenu.has(item.key) ? 50 : 100}>{item.text}</button>
+      );
+      const { renderAgain } = renderBar(
+        ['First', 'Second', 'Third', 'Fourth'].map(text => ({ key: text, text, onRender })),
+        {
+          onDataReduced: item => {
+            inMenu.add(item.key);
+          },
+          onDataGrown: item => {
+            inMenu.delete(item.key);
+          },
+        },
+      );
+      // Two items and the overflow button fit in 310px, and three items do not.
+      expect(items.map(item => item.renderedInOverflow)).toEqual([undefined, undefined, true, true]);
+
+      // The new fit grows the items to the full data, so the pass from the full data that the next render of the
+      // bar starts finds every step in the cache. Measured then, the four items would take 300px and fit.
+      forceLayoutUpdate();
+      renderAgain();
+
+      expect(getButtonsInBar()).toEqual(['First', 'Second']);
+      expect(items.map(item => item.renderedInOverflow)).toEqual([undefined, undefined, true, true]);
+    });
+
+    // An application that keeps the items in the overflow menu in its state, so that each change renders the bar
+    // again. Each item is 100px wide in the bar and 50px wide in the menu, and the overflow button is 20px. Two items
+    // and the overflow button fit in 310px, and three items do not.
+    const renderBarWithMenuInState = () => {
+      buttonWidth = 20;
+      barWidth = 310;
+      let inMenu = new Set<string>();
+      const onRender = (item: ICommandBarItemProps) => (
+        <button data-width={inMenu.has(item.key) ? 50 : 100}>{item.text}</button>
+      );
+      const barItems: ICommandBarItemProps[] = ['First', 'Second', 'Third', 'Fourth'].map(text => ({
+        key: text,
+        text,
+        onRender,
+      }));
+      let renderAppAgain = (): void => undefined;
+      const App = () => {
+        const [menuKeys, setMenuKeys] = React.useState(() => new Set<string>());
+        const [, setRenders] = React.useState(0);
+        renderAppAgain = () => setRenders(count => count + 1);
+        inMenu = menuKeys;
+        const handleDataReduced = (item: ICommandBarItemProps) =>
+          setMenuKeys(keys => (keys.has(item.key) ? keys : new Set(keys).add(item.key)));
+        const handleDataGrown = (item: ICommandBarItemProps) =>
+          setMenuKeys(keys => {
+            if (!keys.has(item.key)) {
+              return keys;
+            }
+            const next = new Set(keys);
+            next.delete(item.key);
+            return next;
+          });
+        return (
+          <CommandBar
+            componentRef={commandBar}
+            items={barItems}
+            onDataReduced={handleDataReduced}
+            onDataGrown={handleDataGrown}
+          />
+        );
+      };
+      render(<App />);
+      runAllTimers();
+      expect(getButtonsInBar()).toEqual(['First', 'Second']);
+      return { renderAppAgain: () => renderAppAgain() };
+    };
+    const resizeWindow = (width: number) => {
+      barWidth = width;
+      act(() => {
+        window.dispatchEvent(new Event('resize'));
+      });
+      runAllTimers();
+    };
+
+    it('keeps the overflow menu when the bar renders again from its callbacks during forceLayoutUpdate()', () => {
+      renderBarWithMenuInState();
+
+      // The new fit brings the third and the fourth item back to measure them, and each one renders the bar again.
+      forceLayoutUpdate();
+      expect(getButtonsInBar()).toEqual(['First', 'Second']);
+
+      // Measured while the fourth item was still drawn for the menu, the four items would take 350px.
+      resizeWindow(360);
+      expect(getButtonsInBar()).toEqual(['First', 'Second', 'Third']);
+    });
+
+    it.each([['the call first'], ['the render first']])(
+      'keeps the overflow menu when the bar renders again together with forceLayoutUpdate() (%s)',
+      order => {
+        const app = renderBarWithMenuInState();
+
+        act(() => {
+          if (order === 'the call first') {
+            commandBar.current!.forceLayoutUpdate();
+          }
+          app.renderAppAgain();
+        });
+        if (order === 'the render first') {
+          act(() => {
+            commandBar.current!.forceLayoutUpdate();
+          });
+        }
+        runAllTimers();
+
+        // Measured with the third and the fourth item drawn for the menu, the four items would take 300px and fit.
+        expect(getButtonsInBar()).toEqual(['First', 'Second']);
+        resizeWindow(360);
+        expect(getButtonsInBar()).toEqual(['First', 'Second', 'Third']);
+      },
+    );
   });
 });

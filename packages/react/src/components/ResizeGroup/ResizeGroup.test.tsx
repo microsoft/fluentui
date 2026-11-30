@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { ResizeGroup } from './ResizeGroup';
-import { getNextResizeGroupStateProvider, getMeasurementCache } from './ResizeGroup.base';
+import { getNextResizeGroupStateProvider, getMeasurementCache, MeasuredContext } from './ResizeGroup.base';
+import { ResizeGroupDirection } from './ResizeGroup.types';
 import { act, render } from '@testing-library/react';
 import { isConformant } from '../../common/isConformant';
 import { getBySelector } from '../../common/testUtilities';
@@ -764,6 +765,41 @@ describe('ResizeGroup forceLayoutUpdate and remeasure', () => {
     },
   );
 
+  it.each(growCases)(
+    'fits the data again in the direction of the latest render when a frame of an earlier render runs first (%s)',
+    (_name, onGrowData) => {
+      // Each item is 100px wide and 150px tall. The group is 300px wide in a row, and 300px tall in a column.
+      let isVertical = false;
+      Element.prototype.getBoundingClientRect = function (this: HTMLElement): DOMRect {
+        let width = 0;
+        let height = 0;
+        if (this.classList.contains('resizeGroupRoot')) {
+          width = isVertical ? 0 : 300;
+          height = isVertical ? 300 : 0;
+        } else if (this.style.visibility === 'hidden') {
+          const count = Number(this.querySelector('[data-item-count]')!.getAttribute('data-item-count'));
+          width = count * 100;
+          height = count * 150;
+        }
+        return { width, height, top: 0, right: width, bottom: height, left: 0, x: 0, y: 0 } as DOMRect;
+      };
+      const { componentRef, getRenderedCount, rerenderWithProps } = renderResizeGroup({ onGrowData });
+      expect(getRenderedCount()).toBe(3);
+
+      // A render in a row asks for a frame. Before that frame runs, the group becomes a column, and the
+      // application calls forceLayoutUpdate. In a column the group has no width.
+      rerenderWithProps({});
+      isVertical = true;
+      rerenderWithProps({ direction: ResizeGroupDirection.vertical });
+      act(() => {
+        componentRef.current!.forceLayoutUpdate();
+      });
+      runAllTimers();
+
+      expect(getRenderedCount()).toBe(2);
+    },
+  );
+
   it('fits the data when forceLayoutUpdate is called after a first layout that had no size', () => {
     // The same as a ResizeGroup inside an element with display: none.
     itemWidth = 0;
@@ -854,9 +890,9 @@ describe('ResizeGroup forceLayoutUpdate and remeasure', () => {
     });
     expect(getRenderedCount()).toBe(3);
 
-    // Two renders with the same data object, the second without onGrowData, and then the call. The frame of the
-    // first render handles the call. The items get narrower, so all five fit, and without onGrowData only a new
-    // fit from the full data can show them.
+    // Two renders with the same data object, the second without onGrowData, and then the call. Only the frame of
+    // the latest render handles the call. The items get narrower, so all five fit, and without onGrowData only a
+    // new fit from the full data can show them.
     rerenderWithProps({});
     rerenderWithProps({ onGrowData: undefined });
     itemWidth = 50;
@@ -929,9 +965,10 @@ describe('ResizeGroup forceLayoutUpdate and remeasure', () => {
     forceLayoutUpdate();
 
     expect(getRenderedCount()).toBe(4);
-    // One onGrowData step from the three rendered items, and no new pass from the full data.
-    expect(onGrowData.mock.calls.map(([data]) => data.count)).toEqual([3]);
-    expect(onReduceData).not.toHaveBeenCalled();
+    // From the three rendered items, one onGrowData step at a time up to the full data, and one onReduceData step
+    // back to the four items that fit.
+    expect(onGrowData.mock.calls.map(([data]) => data.count)).toEqual([3, 4]);
+    expect(onReduceData.mock.calls.map(([data]) => data.count)).toEqual([5]);
   });
 
   it('goes through onGrowData from the rendered data when the content has become smaller', () => {
@@ -1033,43 +1070,48 @@ describe('ResizeGroup forceLayoutUpdate and remeasure', () => {
     runAllTimers();
 
     expect(getRenderedCount()).toBe(4);
-    // The new fit starts from the two items that were being measured.
-    expect(onGrowData.mock.calls.map(([data]) => data.count)).toEqual([2, 3]);
-    expect(onReduceData).not.toHaveBeenCalled();
+    // The new fit starts from the two items that were being measured, grows them to the full data, and reduces
+    // that to the four items that fit.
+    expect(onGrowData.mock.calls.map(([data]) => data.count)).toEqual([2, 3, 4]);
+    expect(onReduceData.mock.calls.map(([data]) => data.count)).toEqual([5]);
   });
 
   // The items get wider, and forceLayoutUpdate fits the data again from the three items that are rendered. That fit
-  // stops at two items, so it never measures the full data, and nothing is cached for it.
-  const renderAfterFitThatStopsBeforeFullData = (props: Partial<IResizeGroupProps> = {}) => {
+  // grows on to the full data, so it measures every step from five items down, and then it shrinks to two items.
+  const renderAfterFitOfWiderItems = (props: Partial<IResizeGroupProps> = {}) => {
     containerWidth = 300;
     const result = renderResizeGroup({ onGrowData: onGrowItems, ...props });
     expect(result.getRenderedCount()).toBe(3);
 
     itemWidth = 150;
+    measurements = 0;
     result.forceLayoutUpdate();
     expect(result.getRenderedCount()).toBe(2);
+    // Three, four, five and two items.
+    expect(measurements).toBe(4);
     return result;
   };
 
-  it('fits the data again when the content is back at an earlier size after another pass measured it', () => {
-    const { getRenderedCount, forceLayoutUpdate, rerenderWithData } = renderAfterFitThatStopsBeforeFullData();
+  it('measures nothing for a new data object after the fit of forceLayoutUpdate, as after the first layout', () => {
+    const { getRenderedCount, forceLayoutUpdate, rerenderWithData } = renderAfterFitOfWiderItems();
 
-    // The items get narrower, and a new data object with the same cacheKey is measured at that size.
-    itemWidth = 50;
+    // A new data object with the same cacheKey starts a pass from the full data, and every step is cached.
+    measurements = 0;
     rerenderWithData({ ...fullData });
     runAllTimers();
-    expect(getRenderedCount()).toBe(5);
-
-    // The items are as wide as at the latest forceLayoutUpdate call again.
-    itemWidth = 150;
-    forceLayoutUpdate();
     expect(getRenderedCount()).toBe(2);
+    expect(measurements).toBe(0);
+
+    // The items are narrower again, and the application calls forceLayoutUpdate for it.
+    itemWidth = 50;
+    forceLayoutUpdate();
+    expect(getRenderedCount()).toBe(5);
   });
 
-  it('fits the data again when the group is shown after a pass that measured the data while it had no size', () => {
-    const { getRenderedCount, forceLayoutUpdate, rerenderWithData } = renderAfterFitThatStopsBeforeFullData();
+  it('fits the data again when the group is shown after a pass that ran while it had no size', () => {
+    const { getRenderedCount, forceLayoutUpdate, rerenderWithData } = renderAfterFitOfWiderItems();
 
-    // The same as an ancestor with display: none while a new data object with the same cacheKey is measured.
+    // The same as an ancestor with display: none while a new data object with the same cacheKey gets its pass.
     itemWidth = 0;
     containerWidth = 0;
     rerenderWithData({ ...fullData });
@@ -1082,7 +1124,7 @@ describe('ResizeGroup forceLayoutUpdate and remeasure', () => {
     expect(getRenderedCount()).toBe(2);
   });
 
-  it('fits the data again when a new data object was measured with no size during a forceLayoutUpdate fit', () => {
+  it('fits the data again when a new data object comes with no size during a forceLayoutUpdate fit', () => {
     containerWidth = 300;
     const { componentRef, getRenderedCount, forceLayoutUpdate, rerenderWithData } = renderResizeGroup({
       onGrowData: onGrowItems,
@@ -1099,7 +1141,8 @@ describe('ResizeGroup forceLayoutUpdate and remeasure', () => {
     });
     expect(getMeasuredCount()).toBe(3);
 
-    // Before that fit ends, the group loses its size and gets a new data object with the same cacheKey.
+    // Before that fit ends, the group loses its size and gets a new data object with the same cacheKey, which
+    // waits for the fit. The fit goes on and measures each step as 0.
     itemWidth = 0;
     containerWidth = 0;
     rerenderWithData({ ...fullData });
@@ -1116,24 +1159,23 @@ describe('ResizeGroup forceLayoutUpdate and remeasure', () => {
     const { getRenderedCount, forceLayoutUpdate } = renderResizeGroup({ onGrowData: onGrowItems });
     expect(getRenderedCount()).toBe(3);
 
-    // The items get a little narrower. The new fit grows from the three items, finds that four do not fit and
-    // stops there, so nothing is cached for the full data.
+    // The items get a little narrower. The new fit grows from the three items, finds that four do not fit, goes
+    // on to the full data, and shrinks back to three.
     itemWidth = 90;
     forceLayoutUpdate();
     expect(getRenderedCount()).toBe(3);
 
-    // The window gets wider while the items are narrower still. The pass that follows grows to the full data
-    // and measures it.
-    itemWidth = 50;
+    // The window gets wider. The pass that follows grows to the full data with the measurements of that fit.
+    measurements = 0;
     containerWidth = 500;
     act(() => {
       window.dispatchEvent(new Event('resize'));
     });
     runAllTimers();
     expect(getRenderedCount()).toBe(5);
+    expect(measurements).toBe(0);
 
-    // Back to the size of the latest forceLayoutUpdate call, in the first container.
-    itemWidth = 90;
+    // Back in the first container.
     containerWidth = 300;
     forceLayoutUpdate();
     expect(getRenderedCount()).toBe(3);
@@ -1264,11 +1306,55 @@ describe('ResizeGroup forceLayoutUpdate and remeasure', () => {
     expect(measurements).toBe(0);
   });
 
+  it('shrinks the data after it grew to the last step when the full data has another cacheKey', () => {
+    containerWidth = 300;
+    // onReduceData and onGrowData give the steps cacheKeys of their own, so no step has the cacheKey of the full data.
+    const onGrowData = jest.fn(onGrowItems);
+    const { getRenderedCount, forceLayoutUpdate } = renderResizeGroup({
+      data: { count: 5, cacheKey: 'all' },
+      onGrowData,
+    });
+    expect(getRenderedCount()).toBe(3);
+
+    // The new fit grows the three items until onGrowData returns undefined, and then shrinks the data until it fits.
+    itemWidth = 150;
+    forceLayoutUpdate();
+    expect(getRenderedCount()).toBe(2);
+
+    // A pass that a wider window starts after that fit grows the data only until it fills the group, as before.
+    onGrowData.mockClear();
+    containerWidth = 450;
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    runAllTimers();
+    expect(getRenderedCount()).toBe(3);
+    expect(onGrowData.mock.calls.map(([data]) => data.count)).toEqual([2]);
+  });
+
+  it('keeps a ref that the content sets only where MeasuredContext says that it is not measured', () => {
+    const contentRef = React.createRef<HTMLDivElement>();
+    const onRenderData = (data: IItemsData) => (
+      <MeasuredContext.Consumer>
+        {({ isMeasured }) => <div ref={isMeasured ? undefined : contentRef} data-item-count={data.count} />}
+      </MeasuredContext.Consumer>
+    );
+    const { getRenderedCount, forceLayoutUpdate } = renderResizeGroup({ onGrowData: onGrowItems, onRenderData });
+    expect(getRenderedCount()).toBe(5);
+
+    // The new fit measures the data in a hidden copy of the content, and removes that copy again.
+    itemWidth = 150;
+    forceLayoutUpdate();
+
+    expect(getRenderedCount()).toBe(3);
+    expect(contentRef.current).toBe(document.querySelector('[data-automation-id="visibleContent"] [data-item-count]'));
+  });
+
   describe('content that depends on more than the data', () => {
     // Like a CommandBar item that is drawn smaller while it is in the overflow menu: the caller keeps the number
     // of items that are shown up to date in onReduceData and onGrowData, and an item that is not shown takes
     // 10px in place of the width of an item.
-    const renderGroupWithShownCount = () => {
+    const renderGroupWithShownCount = (width: number = 420, expectedCount: number = 4) => {
       let shown = fullData.count;
       const onReduceData = jest.fn((data: IItemsData) => {
         const nextData = onReduceItems(data);
@@ -1287,10 +1373,10 @@ describe('ResizeGroup forceLayoutUpdate and remeasure', () => {
         />
       );
 
-      containerWidth = 420;
+      containerWidth = width;
       const result = renderResizeGroup({ onGrowData, onReduceData, onRenderData });
-      // Five items are 500px wide, and four items fit.
-      expect(result.getRenderedCount()).toBe(4);
+      // Five items are 500px wide, and four items fit in 420px.
+      expect(result.getRenderedCount()).toBe(expectedCount);
       onGrowData.mockClear();
       onReduceData.mockClear();
       measurements = 0;
@@ -1336,5 +1422,117 @@ describe('ResizeGroup forceLayoutUpdate and remeasure', () => {
 
       expect(getRenderedCount()).toBe(2);
     });
+
+    it('keeps the data that fits for a new data object, because the new fit measured the full data', () => {
+      // Four items are 400px wide, and three items fit in 320px.
+      const { getRenderedCount, forceLayoutUpdate, rerenderWithData, onGrowData, onReduceData } =
+        renderGroupWithShownCount(320, 3);
+
+      forceLayoutUpdate();
+      expect(getRenderedCount()).toBe(3);
+      // The new fit grows the three items to the full data, and reduces that to the three items again.
+      expect(onGrowData.mock.calls.map(([data]) => data.count)).toEqual([3, 4]);
+      expect(onReduceData.mock.calls.map(([data]) => data.count)).toEqual([5, 4]);
+
+      // A parent such as CommandBar passes a new data object with the same cacheKey, which starts a pass from the
+      // full data. Measured now, while three items are shown, the five items would take 320px and fit.
+      measurements = 0;
+      rerenderWithData({ ...fullData });
+      runAllTimers();
+
+      expect(getRenderedCount()).toBe(3);
+      expect(measurements).toBe(0);
+    });
+
+    it.each([
+      ['one call', false],
+      ['a second call during the fit', true],
+    ])(
+      'keeps the data that fits when a parent renders the group again from onGrowData during the fit (%s)',
+      (_name, callAgain) => {
+        // Like a CommandBar in an application that keeps the items in the overflow menu in its state: the parent
+        // renders the group again, with a new data object with the same cacheKey, each time that onGrowData brings
+        // an item back. Each data object carries the number of the render that made it.
+        type IRenderData = IItemsData & { render: number };
+        containerWidth = 320;
+        let shown = fullData.count;
+        let parentRenders = 0;
+        let renderParentAgain = (): void => undefined;
+        const onReduceData = (data: IRenderData): IRenderData | undefined => {
+          const nextData =
+            data.count > 1 ? { ...data, count: data.count - 1, cacheKey: `items${data.count - 1}` } : undefined;
+          shown = nextData ? nextData.count : shown;
+          return nextData;
+        };
+        const onGrowData = (data: IRenderData): IRenderData | undefined => {
+          const nextData =
+            data.count < 5 ? { ...data, count: data.count + 1, cacheKey: `items${data.count + 1}` } : undefined;
+          if (nextData) {
+            shown = nextData.count;
+            renderParentAgain();
+          }
+          return nextData;
+        };
+        const onRenderData = (data: IRenderData) => (
+          <div
+            data-item-count={data.count}
+            data-render={data.render}
+            data-width={Math.min(data.count, shown) * itemWidth + Math.max(data.count - shown, 0) * 10}
+          />
+        );
+        const componentRef = React.createRef<IResizeGroup>();
+        const Parent = () => {
+          const [, setRenders] = React.useState(0);
+          renderParentAgain = () => setRenders(count => count + 1);
+          parentRenders++;
+          return (
+            <ResizeGroup
+              className="resizeGroupRoot"
+              componentRef={componentRef}
+              data={{ ...fullData, render: parentRenders }}
+              onGrowData={onGrowData}
+              onReduceData={onReduceData}
+              onRenderData={onRenderData}
+            />
+          );
+        };
+        render(<Parent />);
+        runAllTimers();
+        const getRendered = (name: string) =>
+          document.querySelector('[data-automation-id="visibleContent"] [data-item-count]')!.getAttribute(name);
+        expect(getRendered('data-item-count')).toBe('3');
+
+        act(() => {
+          componentRef.current!.forceLayoutUpdate();
+        });
+        if (callAgain) {
+          // While the fit measures the four items, which the parent has rendered the group again for, the
+          // application calls forceLayoutUpdate again.
+          for (let frame = 0; frame < 5 && getMeasuredCount() !== 4; frame++) {
+            act(() => {
+              jest.runOnlyPendingTimers();
+            });
+          }
+          expect(getMeasuredCount()).toBe(4);
+          act(() => {
+            componentRef.current!.forceLayoutUpdate();
+          });
+        }
+        runAllTimers();
+
+        // The fit grows the three items to the full data and reduces that to three items again, and the group then
+        // shows the data of the latest render.
+        expect(getRendered('data-item-count')).toBe('3');
+        expect(getRendered('data-render')).toBe(String(parentRenders));
+
+        // Measured while four items were shown, the five items would take 410px and fit in 450px.
+        containerWidth = 450;
+        act(() => {
+          window.dispatchEvent(new Event('resize'));
+        });
+        runAllTimers();
+        expect(getRendered('data-item-count')).toBe('4');
+      },
+    );
   });
 });

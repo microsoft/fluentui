@@ -3,3 +3,4 @@
 - Include a cacheKey in your data to improve performance. Two objects with the same cacheKey are assumed to have the same width, so the ResizeGroup will only store one measurement per resize group.
 - Implement onGrowData for improved performance when the container for the resize group increases in size.
 - Call `forceLayoutUpdate` on the component ref when something other than the data has changed the size of the content, for example a style sheet. It drops the cached measurements and fits the data again, which `remeasure` does not do.
+- Read `MeasuredContext` in content that sets a ref, and set the ref only when `isMeasured` is false. The ResizeGroup measures data in a hidden copy of the content, which would take the ref and clear it when the copy is removed.

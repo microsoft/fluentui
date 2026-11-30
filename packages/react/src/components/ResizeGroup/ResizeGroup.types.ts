@@ -22,12 +22,14 @@ export interface IResizeGroup {
   remeasure(): void;
 
   /**
-   * Drops the cached measurements and fits the data again in the next frame. Call this when something other than
-   * the data has changed the size of the content, for example a style sheet or a font. It measures the data again,
-   * so it costs more than `remeasure` and should be called sparingly. A call while such a fit runs waits for it to
-   * end. Do not call it in response to `onGrowData` or `onReduceData`, since the new fit calls them again. A call
-   * from inside those callbacks of any `ResizeGroup`, and a call while the group has no size, only remeasure the
-   * available space.
+   * Drops the cached measurements and fits the data again, starting in the next frame. Call this when something
+   * other than the data has changed the size of the content, for example a style sheet or a font. It measures every
+   * step between the full data and the data that fits, as the first layout does, so it costs more than `remeasure`
+   * and should be called sparingly. A call while such a fit runs waits for it to end. Do not call it in response to
+   * `onGrowData` or `onReduceData`, since the new fit calls them again. A call from inside those callbacks of any
+   * `ResizeGroup`, and a call while the group has no size, only remeasure the available space. The data is measured
+   * in a hidden copy of the content, which takes any ref that the content sets and clears it when the copy is
+   * removed. Content that sets a ref can read `MeasuredContext` and set the ref only where `isMeasured` is false.
    */
   forceLayoutUpdate(): void;
 }

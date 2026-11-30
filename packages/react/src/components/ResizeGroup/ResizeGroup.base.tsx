@@ -32,6 +32,13 @@ export interface IResizeGroupState {
    * to find a transformation of the data that makes everything fit.
    */
   resizeDirection?: 'grow' | 'shrink';
+
+  /**
+   * Set by `forceLayoutUpdate` until the pass that it starts ends. With `onGrowData`, that pass goes on growing the
+   * data after it no longer fits, until it has measured the full data or `onGrowData` returns `undefined`, and then
+   * shrinks the data until it fits. So every step from the full data down is cached again, as after the first layout.
+   */
+  growToFullData?: boolean;
 }
 
 /**
@@ -167,17 +174,25 @@ export const getNextResizeGroupStateProvider = (
     onGrowData: (prevData: any) => any,
     getElementToMeasureDimension: () => number,
     onReduceData: (prevData: any) => any,
+    fullData?: any,
   ): IResizeGroupState {
     let dataToMeasure = data;
     let measuredDimension: number | undefined = _getMeasuredDimension(data, getElementToMeasureDimension);
+    // With fullData, grow on past data that does not fit, until the full data is measured.
+    const isFullDataToMeasure = (): boolean =>
+      !!fullData?.cacheKey && _measurementCache.getCachedMeasurement(fullData) === undefined;
 
-    while (measuredDimension < _containerDimension!) {
+    while (measuredDimension < _containerDimension! || isFullDataToMeasure()) {
       const nextMeasuredData = onGrowData(dataToMeasure);
 
       // We don't want to get stuck in an infinite render loop when there are no more
       // scaling steps, so implementations of onGrowData should return undefined when
       // there are no more scaling states to apply.
       if (nextMeasuredData === undefined) {
+        // The data has grown past the point where it fits, so shrink it below.
+        if (!(measuredDimension < _containerDimension!)) {
+          break;
+        }
         return {
           renderedData: dataToMeasure,
           resizeDirection: undefined,
@@ -278,6 +293,7 @@ export const getNextResizeGroupStateProvider = (
             props.onGrowData,
             getElementToMeasureDimension,
             props.onReduceData,
+            currentState.growToFullData ? props.data : undefined,
           ),
         };
       } else {
@@ -286,6 +302,11 @@ export const getNextResizeGroupStateProvider = (
           ..._shrinkContentsUntilTheyFit(currentState.dataToMeasure, props.onReduceData, getElementToMeasureDimension),
         };
       }
+    }
+
+    if (nextState.growToFullData && !nextState.dataToMeasure) {
+      // The pass that forceLayoutUpdate started has ended.
+      nextState = { ...nextState, growToFullData: false };
     }
 
     return nextState;
@@ -335,6 +356,11 @@ type ResizeDataAction =
     }
   | {
       type: 'fitAgain';
+      // Whether the new fit starts from the rendered data in place of the data that is waiting to be measured.
+      fromRenderedData: boolean;
+    }
+  | {
+      type: 'latestData';
     };
 
 /**
@@ -352,12 +378,16 @@ function resizeDataReducer(
       return { ...action.value };
     case 'dataToMeasure':
       return { ...state, dataToMeasure: action.value, resizeDirection: 'grow', measureContainer: true };
+    case 'latestData':
+      return { ...state, dataToMeasure: props.data, resizeDirection: 'grow', measureContainer: true };
     case 'fitAgain': {
       // With onGrowData, go on from the data that is being measured or that is rendered, and grow it first, so
-      // that every step goes through onGrowData or onReduceData. Without onGrowData the data can only get
-      // larger again by starting from the full data.
-      const dataToMeasure = props.onGrowData ? state.dataToMeasure ?? state.renderedData ?? props.data : props.data;
-      return { ...state, dataToMeasure, resizeDirection: 'grow', measureContainer: true };
+      // that every step goes through onGrowData or onReduceData. It grows up to the full data, so that afterwards
+      // every step from the full data down is cached, as after the first layout. Without onGrowData the data can
+      // only get larger again by starting from the full data.
+      const dataInState = action.fromRenderedData ? state.renderedData : state.dataToMeasure;
+      const dataToMeasure = props.onGrowData ? dataInState ?? state.renderedData ?? props.data : props.data;
+      return { ...state, dataToMeasure, resizeDirection: 'grow', measureContainer: true, growToFullData: true };
     }
     default:
       return { ...state, [action.type]: action.value };
@@ -376,14 +406,6 @@ function useResizeState(
     (state: IResizeGroupState, action: ResizeDataAction) => resizeDataReducer(state, action, props),
     initialStateData,
   );
-
-  // Reset state when new data is provided
-  React.useEffect(() => {
-    dispatchResizeDataAction({
-      type: 'dataToMeasure',
-      value: props.data,
-    });
-  }, [props.data]);
 
   // Because it's possible that we may force more than one re-render per animation frame, we
   // want to make sure that the RAF request is using the most recent data.
@@ -409,11 +431,21 @@ function useResizeState(
   }, [rootRef]);
 
   // Fits the data again after its cached measurements have been dropped.
-  const fitDataAgain: () => void = React.useCallback(() => {
-    dispatchResizeDataAction({ type: 'fitAgain' });
+  const fitDataAgain: (fromRenderedData: boolean) => void = React.useCallback((fromRenderedData: boolean) => {
+    dispatchResizeDataAction({ type: 'fitAgain', fromRenderedData });
   }, []);
 
-  return [stateRef, updateResizeState, remeasureContainer, fitDataAgain] as const;
+  // Starts a pass from new data.
+  const measureNewData: (data: any) => void = React.useCallback((data: any) => {
+    dispatchResizeDataAction({ type: 'dataToMeasure', value: data });
+  }, []);
+
+  // Starts a pass from the data of the render that applies it.
+  const measureLatestData: () => void = React.useCallback(() => {
+    dispatchResizeDataAction({ type: 'latestData' });
+  }, []);
+
+  return [stateRef, updateResizeState, remeasureContainer, fitDataAgain, measureNewData, measureLatestData] as const;
 }
 
 function useResizingBehavior(props: IResizeGroupProps, rootRef: React.RefObject<HTMLDivElement | null>) {
@@ -431,6 +463,14 @@ function useResizingBehavior(props: IResizeGroupProps, rootRef: React.RefObject<
   const isFitAgainRunningRef = React.useRef(false);
   // True when forceLayoutUpdate was called while that pass was running.
   const isFitAgainQueuedRef = React.useRef(false);
+  // How many frames the renders of the group have queued, so that a frame can tell whether it is the latest one.
+  const queuedFrameCountRef = React.useRef(0);
+  // The data of the previous render, so that a new data object can tell whether it has the same cacheKey.
+  const previousDataRef = React.useRef<any>(props.data);
+  // The latest new data object with the same cacheKey as the data before it whose pass started at once.
+  const sameCacheKeyDataRef = React.useRef<any>(undefined);
+  // True while a new data object with the same cacheKey waits for the fit of a forceLayoutUpdate call to end.
+  const isDataPassWaitingRef = React.useRef(false);
 
   // A div that can be used for the initial measurement so that we can avoid mounting a second instance
   // of the component being measured for the initial render.
@@ -447,11 +487,29 @@ function useResizingBehavior(props: IResizeGroupProps, rootRef: React.RefObject<
 
   const async: Async = useAsync();
 
-  const [stateRef, updateResizeState, remeasureContainer, fitDataAgain] = useResizeState(
-    props,
-    nextResizeGroupStateProvider,
-    rootRef,
-  );
+  const [stateRef, updateResizeState, remeasureContainer, fitDataAgain, measureNewData, measureLatestData] =
+    useResizeState(props, nextResizeGroupStateProvider, rootRef);
+
+  // Reset state when new data is provided
+  React.useEffect(() => {
+    const previousData = previousDataRef.current;
+    previousDataRef.current = props.data;
+    const hasSameCacheKey =
+      previousData !== props.data &&
+      props.data?.cacheKey !== undefined &&
+      props.data.cacheKey === previousData?.cacheKey;
+    // A new data object starts a pass from the full data. After a forceLayoutUpdate call has dropped the cached
+    // measurements, that pass would measure the full data while the content still draws the layout of another step,
+    // for example from a list that the application keeps up to date in onGrowData and onReduceData. So a new data
+    // object with the same cacheKey waits until the fit of the call has measured every step from the full data down,
+    // and its pass then finds every step in the cache.
+    if (hasSameCacheKey && (isFitAgainPendingRef.current || isFitAgainRunningRef.current)) {
+      isDataPassWaitingRef.current = true;
+      return;
+    }
+    sameCacheKeyDataRef.current = hasSameCacheKey ? props.data : undefined;
+    measureNewData(props.data);
+  }, [props.data, measureNewData]);
 
   React.useEffect(() => {
     if (stateRef.current.renderedData) {
@@ -465,10 +523,16 @@ function useResizingBehavior(props: IResizeGroupProps, rootRef: React.RefObject<
   const renderedWithCache = measurementCache.current;
 
   React.useEffect((): void => {
+    const frameNumber = ++queuedFrameCountRef.current;
     async.requestAnimationFrame(() => {
       // A forceLayoutUpdate call has dropped the cached measurements since this render, so the measuring div may
       // not hold the data that the next state would measure. The render that follows the drop runs its own frame.
       if (measurementCache.current !== renderedWithCache) {
+        return;
+      }
+      // Each frame reads the props of the render that asked for it, for example the direction. So while a
+      // forceLayoutUpdate call is pending, only the frame of the latest render goes on, and it handles the call.
+      if (isFitAgainPendingRef.current && frameNumber !== queuedFrameCountRef.current) {
         return;
       }
       let containerDimension = undefined;
@@ -500,7 +564,15 @@ function useResizingBehavior(props: IResizeGroupProps, rootRef: React.RefObject<
         if (containerDimension) {
           measurementCache.current = getMeasurementCache();
           isFitAgainRunningRef.current = true;
-          fitDataAgain();
+          // A pass that a new data object with the same cacheKey started before the call, and that has measured
+          // nothing yet, waits for the fit too, so the fit starts from what is rendered.
+          const { dataToMeasure, renderedData } = stateRef.current;
+          const isSameDataPassWaiting =
+            dataToMeasure !== undefined && dataToMeasure === sameCacheKeyDataRef.current && renderedData !== undefined;
+          if (isSameDataPassWaiting) {
+            isDataPassWaitingRef.current = true;
+          }
+          fitDataAgain(isSameDataPassWaiting);
           return;
         }
       }
@@ -530,6 +602,12 @@ function useResizingBehavior(props: IResizeGroupProps, rootRef: React.RefObject<
           isFitAgainPendingRef.current = true;
           remeasureContainer();
         }
+      }
+      // A new data object with the same cacheKey waited for the fit of a forceLayoutUpdate call, or for a call that
+      // found the group without a size. Its pass from the full data finds every step in the cache now.
+      if (isDataPassWaitingRef.current && !isFitAgainPendingRef.current && !isFitAgainRunningRef.current) {
+        isDataPassWaitingRef.current = false;
+        measureLatestData();
       }
     }, rootRef.current);
   });
