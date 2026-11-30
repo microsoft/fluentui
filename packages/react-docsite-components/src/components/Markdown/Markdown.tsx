@@ -36,13 +36,32 @@ const getStyles: IStyleFunction<IMarkdownStyleProps, IMarkdownStyles> = () => {
 
 const getClassNames = classNamesFunction<IMarkdownStyleProps, IMarkdownStyles>();
 
+const createMarkdownElement: MarkdownToJSX.Options['createElement'] = (type, props, ...children) => {
+  const filteredProps: Record<string, unknown> = { ...props };
+
+  // Only lowercase href/src pass through the parser's URL sanitizer. Do not normalize unchecked aliases.
+  for (const name of Object.keys(filteredProps)) {
+    const lowerName = name.toLowerCase();
+    if ((lowerName === 'href' || lowerName === 'src') && name !== lowerName) {
+      delete filteredProps[name];
+    }
+  }
+
+  return React.createElement(type, filteredProps, ...children);
+};
+
 const MarkdownBase: React.FunctionComponent<React.PropsWithChildren<IMarkdownProps>> = props => {
   const { styles, theme, children } = props;
   const classNames = getClassNames(styles, { theme: theme! });
 
   return (
     <div className={classNames.root}>
-      <MarkdownComponent options={{ overrides: getOverrides(classNames.subComponentStyles, props) }}>
+      <MarkdownComponent
+        options={{
+          createElement: createMarkdownElement,
+          overrides: getOverrides(classNames.subComponentStyles, props),
+        }}
+      >
         {children as string}
       </MarkdownComponent>
     </div>

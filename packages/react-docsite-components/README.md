@@ -4,6 +4,10 @@ Components and utilities used to build internal documentation sites and inner lo
 
 **This package is in maintenance mode while we work on a replacement.** It should only be used in new projects if you must have a published documentation site that looks like the official Fluent UI React docs. If all you need is an inner loop for component development, **please use [Storybook](https://storybook.js.org/) instead.** Storybook is a well-supported, well-documented platform for component development and documentation.
 
+## Markdown content
+
+`Markdown` supports embedded HTML and React component overrides for developer-authored documentation; it is not a general-purpose HTML sanitizer. Use canonical lowercase `href` and `src` attributes: other casing is ignored. Do not render untrusted Markdown without an application-appropriate sanitization policy. The deprecated `enableRenderHtmlBlock` option renders raw HTML without sanitization and must never be enabled for externally controlled content.
+
 ## Live editor support
 
 To set up the live code editor in the demo app for a package other than the `@fluentui/react` package itself:
