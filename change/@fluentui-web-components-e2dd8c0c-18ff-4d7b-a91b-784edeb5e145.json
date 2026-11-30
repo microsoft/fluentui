@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix(radio-group): apply disabled value changes and restore focus and required validation on re-enable",
+  "packageName": "@fluentui/web-components",
+  "email": "paulmardling@microsoft.com"
+}
