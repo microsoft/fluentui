@@ -7,6 +7,9 @@ export const FileTypeIconMap: { [key: string]: { extensions?: string[] } } = {
   accdb: {
     extensions: ['accdb', 'mdb'],
   },
+  agentwork: {
+    extensions: ['work'],
+  },
   aipage: {
     extensions: ['page'],
   },
@@ -49,7 +52,7 @@ export const FileTypeIconMap: { [key: string]: { extensions?: string[] } } = {
     extensions: ['classifier'],
   },
   clipchamp: {
-    extensions: ['clipchamp'],
+    extensions: ['clipchamp', 'clpx'],
   },
   cliptemplate: {
     extensions: ['cliptemplate'],
@@ -263,9 +266,6 @@ export const FileTypeIconMap: { [key: string]: { extensions?: string[] } } = {
   copilot: {
     extensions: ['copilot'],
   },
-  cowork: {
-    extensions: ['work'],
-  },
   /*  css: {},  not broken out yet, snapping to 'code' for now */
   csv: {
     extensions: ['csv'],
@@ -277,6 +277,9 @@ export const FileTypeIconMap: { [key: string]: { extensions?: string[] } } = {
   desktopfolder: {},
   docset: {},
   documentsfolder: {},
+  docuworks: {
+    extensions: ['xbd', 'xct', 'xdw'],
+  },
   docx: {
     extensions: ['doc', 'docm', 'docx', 'docb'],
   },
@@ -289,6 +292,7 @@ export const FileTypeIconMap: { [key: string]: { extensions?: string[] } } = {
   exe: {
     extensions: ['application', 'appref-ms', 'apk', 'app', 'appx', 'exe', 'ipa', 'msi', 'xap'],
   },
+  fabricontology: {},
   favoritesfolder: {},
   folder: {},
   font: {
@@ -377,6 +381,10 @@ export const FileTypeIconMap: { [key: string]: { extensions?: string[] } } = {
     extensions: ['ms-one-stub', 'onetoc', 'onetoc2', 'onepkg'], // This represents a complete, logical notebook.
   },
   pbiapp: {},
+  pbidashboard: {},
+  pbipagereport: {},
+  pbiscorecard: {},
+  pbisemmodel: {},
   pdf: {
     extensions: ['pdf'],
   },
@@ -576,6 +584,7 @@ export const FileTypeIconMap: { [key: string]: { extensions?: string[] } } = {
   whiteboard: {
     extensions: ['whiteboard', 'wbtx'],
   },
+  wikipage: {},
   xlsx: {
     extensions: ['xlc', 'xls', 'xlsb', 'xlsm', 'xlsx', 'xlw'],
   },

@@ -154,6 +154,7 @@ describe('Build Executor', () => {
       'greeter.styles.js.map',
       'index.js',
       'index.js.map',
+      'utils',
     ]);
     expect(readdirSync(join(workspaceRoot, 'libs/proj/lib-commonjs'))).toEqual([
       'greeter.js',
@@ -162,6 +163,7 @@ describe('Build Executor', () => {
       'greeter.styles.js.map',
       'index.js',
       'index.js.map',
+      'utils',
     ]);
 
     // ====================================
@@ -202,14 +204,13 @@ describe('Build Executor', () => {
     expect(readFileSync(join(workspaceRoot, 'libs/proj/lib/greeter.js'), 'utf-8')).toMatchInlineSnapshot(`
       "import { useStyles } from './greeter.styles';
       export function greeter(greeting, user) {
-          var _user_hometown;
           const styles = useStyles();
-          return \`<h1 class=\\"\${styles}\\">\${greeting} \${user.name} from \${(_user_hometown = user.hometown) === null || _user_hometown === void 0 ? void 0 : _user_hometown.name}</h1>\`;
+          return \`<h1 class=\\"\${styles}\\">\${greeting} \${user.name} from \${user.hometown?.name}</h1>\`;
       }
       "
     `);
     expect(readFileSync(join(workspaceRoot, 'libs/proj/lib/greeter.js.map'), 'utf-8')).toMatchInlineSnapshot(
-      `"{\\"version\\":3,\\"sources\\":[\\"../src/greeter.ts\\"],\\"sourcesContent\\":[\\"import { useStyles } from './greeter.styles';\\\\nexport function greeter(greeting: string, user: User): string {\\\\n  const styles = useStyles();\\\\n  return \`<h1 class=\\\\\\"\${styles}\\\\\\">\${greeting} \${user.name} from \${user.hometown?.name}</h1>\`;\\\\n}\\\\n\\\\ntype User = {\\\\n  name: string;\\\\n  hometown?: {\\\\n    name: string;\\\\n  };\\\\n};\\\\n\\"],\\"names\\":[\\"useStyles\\",\\"greeter\\",\\"greeting\\",\\"user\\",\\"styles\\",\\"name\\",\\"hometown\\"],\\"mappings\\":\\"AAAA,SAASA,SAAS,QAAQ,mBAAmB;AAC7C,OAAO,SAASC,QAAQC,QAAgB,EAAEC,IAAU;QAEYA;IAD9D,MAAMC,SAASJ;IACf,OAAO,CAAC,WAAW,EAAEI,OAAO,EAAE,EAAEF,SAAS,CAAC,EAAEC,KAAKE,IAAI,CAAC,MAAM,GAAEF,iBAAAA,KAAKG,QAAQ,cAAbH,qCAAAA,eAAeE,IAAI,CAAC,KAAK,CAAC;AAC1F\\"}"`,
+      `"{\\"version\\":3,\\"sources\\":[\\"../src/greeter.ts\\"],\\"sourcesContent\\":[\\"import { useStyles } from './greeter.styles';\\\\nexport function greeter(greeting: string, user: User): string {\\\\n  const styles = useStyles();\\\\n  return \`<h1 class=\\\\\\"\${styles}\\\\\\">\${greeting} \${user.name} from \${user.hometown?.name}</h1>\`;\\\\n}\\\\n\\\\ntype User = {\\\\n  name: string;\\\\n  hometown?: {\\\\n    name: string;\\\\n  };\\\\n};\\\\n\\"],\\"names\\":[\\"useStyles\\",\\"greeter\\",\\"greeting\\",\\"user\\",\\"styles\\",\\"name\\",\\"hometown\\"],\\"mappings\\":\\"AAAA,SAASA,SAAS,QAAQ,mBAAmB;AAC7C,OAAO,SAASC,QAAQC,QAAgB,EAAEC,IAAU;IAClD,MAAMC,SAASJ;IACf,OAAO,CAAC,WAAW,EAAEI,OAAO,EAAE,EAAEF,SAAS,CAAC,EAAEC,KAAKE,IAAI,CAAC,MAAM,EAAEF,KAAKG,QAAQ,EAAED,KAAK,KAAK,CAAC;AAC1F\\"}"`,
     );
 
     expect(readFileSync(join(workspaceRoot, 'libs/proj/lib-commonjs/greeter.js'), 'utf-8')).toMatchInlineSnapshot(`
@@ -225,12 +226,22 @@ describe('Build Executor', () => {
       });
       const _greeterstyles = require(\\"./greeter.styles\\");
       function greeter(greeting, user) {
-          var _user_hometown;
           const styles = (0, _greeterstyles.useStyles)();
-          return \`<h1 class=\\"\${styles}\\">\${greeting} \${user.name} from \${(_user_hometown = user.hometown) === null || _user_hometown === void 0 ? void 0 : _user_hometown.name}</h1>\`;
+          return \`<h1 class=\\"\${styles}\\">\${greeting} \${user.name} from \${user.hometown?.name}</h1>\`;
       }
       "
     `);
+
+    for (const [outputFile, sourceFile, expectedSource] of [
+      ['lib/greeter.js.map', 'src/greeter.ts', '../src/greeter.ts'],
+      ['lib/utils/nested.js.map', 'src/utils/nested.ts', '../../src/utils/nested.ts'],
+      ['lib-commonjs/greeter.js.map', 'src/greeter.ts', '../src/greeter.ts'],
+      ['lib-commonjs/utils/nested.js.map', 'src/utils/nested.ts', '../../src/utils/nested.ts'],
+    ]) {
+      const map = JSON.parse(readFileSync(join(workspaceRoot, 'libs/proj', outputFile), 'utf-8'));
+      expect(map.sources).toEqual([expectedSource]);
+      expect(map.sourcesContent).toEqual([readFileSync(join(workspaceRoot, 'libs/proj', sourceFile), 'utf-8')]);
+    }
 
     // =====================
     // assert griffel AOT
@@ -390,6 +401,91 @@ describe('Build Executor', () => {
     }, 60000);
   });
 
+  describe(`#__esmFirst`, () => {
+    const esmFirstContext: ExecutorContext = {
+      root: workspaceRoot,
+      cwd: process.cwd(),
+      isVerbose: false,
+      projectName: 'esm-first-proj',
+      projectsConfigurations: {
+        version: 2,
+        projects: {
+          'esm-first-proj': {
+            root: 'libs/esm-first-proj',
+            name: 'esm-first-proj',
+          },
+        },
+      },
+      nxJsonConfiguration: {},
+      projectGraph: { nodes: {}, dependencies: {} },
+    };
+
+    it('renames lib-commonjs output to *.cjs, rewrites relative require() extensions, and copies dist/*.d.cts', async () => {
+      const esmFirstOptions: BuildExecutorSchema = {
+        sourceRoot: 'src',
+        outputPathRoot: 'libs/esm-first-proj/dist',
+        moduleOutput: [
+          { module: 'es6', outputPath: 'lib' },
+          { module: 'commonjs', outputPath: 'lib-commonjs' },
+        ],
+        assets: [],
+        generateApi: true,
+        clean: true,
+        __esmFirst: true,
+      };
+
+      const output = await executor(esmFirstOptions, esmFirstContext);
+      expect(output.success).toBe(true);
+
+      // ESM (`lib`) output keeps *.js, with fully-resolved relative specifiers (resolveFully, driven by .swcrc's jsc.baseUrl)
+      expect(readdirSync(join(workspaceRoot, 'libs/esm-first-proj/lib')).sort()).toEqual([
+        'greeter.js',
+        'greeter.js.map',
+        'helper.js',
+        'helper.js.map',
+        'index.js',
+        'index.js.map',
+      ]);
+      const greeterEsm = readFileSync(join(workspaceRoot, 'libs/esm-first-proj/lib/greeter.js'), 'utf-8');
+      expect(greeterEsm).toContain(`./helper.js`);
+
+      // commonjs output is renamed to *.cjs and its relative `require()` is rewritten to the `.cjs` extension
+      expect(readdirSync(join(workspaceRoot, 'libs/esm-first-proj/lib-commonjs')).sort()).toEqual([
+        'greeter.cjs',
+        'greeter.cjs.map',
+        'helper.cjs',
+        'helper.cjs.map',
+        'index.cjs',
+        'index.cjs.map',
+      ]);
+      const greeterCjs = readFileSync(join(workspaceRoot, 'libs/esm-first-proj/lib-commonjs/greeter.cjs'), 'utf-8');
+      expect(greeterCjs).toContain(`require("./helper.cjs")`);
+      expect(greeterCjs).not.toContain(`./helper.js`);
+
+      // package.json itself is never modified by this temporary flag
+      expect(readFileSync(join(workspaceRoot, 'libs/esm-first-proj/package.json'), 'utf-8')).toBe(
+        '{\n  "name": "esm-first-proj"\n}\n',
+      );
+
+      // `copyCjsTypes` is driven by the same `isEsmPackage` flag as the `.cjs` rename - unified via `options.isEsmPackage`
+      expect(existsSync(join(workspaceRoot, 'libs/esm-first-proj/dist/index.d.cts'))).toBe(true);
+      expect(readFileSync(join(workspaceRoot, 'libs/esm-first-proj/dist/index.d.cts'), 'utf-8')).toBe(
+        readFileSync(join(workspaceRoot, 'libs/esm-first-proj/dist/index.d.ts'), 'utf-8'),
+      );
+    }, 60000);
+
+    it('fails fast when ESM-first postprocessing is enabled but .swcrc is missing "jsc.baseUrl"', async () => {
+      // `libs/proj/.swcrc` has no `jsc.baseUrl`, so its commonjs output never gets extensioned relative
+      // `require()` specifiers - renaming those files to `.cjs` would ship an unrequireable package.
+      const optionsWithoutBaseUrl: BuildExecutorSchema = {
+        ...options,
+        __esmFirst: true,
+      };
+
+      await expect(executor(optionsWithoutBaseUrl, context)).rejects.toThrow(/jsc\.baseUrl/);
+    });
+  });
+
   describe(`#reactCompiler`, () => {
     const reactCompilerContext: ExecutorContext = {
       root: workspaceRoot,
@@ -482,9 +578,8 @@ describe('Build Executor', () => {
       expect(readFileSync(join(workspaceRoot, 'libs/proj/lib/greeter.js'), 'utf-8')).toMatchInlineSnapshot(`
         "import { useStyles } from './greeter.styles';
         export function greeter(greeting, user) {
-            var _user_hometown;
             const styles = useStyles();
-            return \`<h1 class=\\"\${styles}\\">\${greeting} \${user.name} from \${(_user_hometown = user.hometown) === null || _user_hometown === void 0 ? void 0 : _user_hometown.name}</h1>\`;
+            return \`<h1 class=\\"\${styles}\\">\${greeting} \${user.name} from \${user.hometown?.name}</h1>\`;
         }
         "
       `);

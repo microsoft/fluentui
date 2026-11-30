@@ -2,15 +2,16 @@
 
 import type * as React from 'react';
 import { useRadioGroupBase_unstable } from '@fluentui/react-radio';
-
 import type { RadioGroupProps, RadioGroupState } from './RadioGroup.types';
+import { toDataAttributeValue } from '../../utils';
 
-/**
- * Returns the state for a RadioGroup component, given its props and ref.
- * The returned state can be modified with hooks before being passed to `renderRadioGroup`.
- */
 export const useRadioGroup = (props: RadioGroupProps, ref: React.Ref<HTMLDivElement>): RadioGroupState => {
   const state = useRadioGroupBase_unstable(props, ref);
-
-  return state;
+  return {
+    ...state,
+    root: {
+      ...state.root,
+      'data-disabled': toDataAttributeValue(state.disabled),
+    },
+  };
 };

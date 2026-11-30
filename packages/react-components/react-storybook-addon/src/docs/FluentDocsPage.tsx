@@ -19,8 +19,8 @@ import { makeStyles } from '@griffel/react';
 import { InfoFilled } from '@fluentui/react-icons';
 import type { JSXElement } from '@fluentui/react-utilities';
 
-import { DIR_ID, THEME_ID } from '../constants';
-import { themes } from '../theme';
+import { DIR_ID, THEME_ID, THEMES } from '../constants';
+import { themes as defaultThemes, type Theme } from '../theme';
 
 import { getDocsPageConfig } from './utils';
 import { DirSwitch } from './DirSwitch';
@@ -191,6 +191,10 @@ function withSlotEnhancer(story: PreparedStory, options: { slotsApi?: boolean; n
       return `Slot`;
     }
 
+    if (typeName === 'Slot' || /^Slot<.+>$/.test(typeName)) {
+      hasArgAsSlot = true;
+    }
+
     return typeName;
   };
 
@@ -296,7 +300,7 @@ const RenderArgsTable = ({
                 approach to customizing components. Each slot is exposed as a top-level prop and can be filled with
                 primitive values, JSX/TSX, props objects, or render functions. This allows for more dynamic and reusable
                 component structures, similar to slots in other frameworks.{' '}
-                <Link href="/?path=/docs/concepts-developer-customizing-components-with-slots--docs">
+                <Link href="./?path=/docs/concepts-developer-customizing-components-with-slots--docs">
                   Customizing components with slots{' '}
                 </Link>
               </span>
@@ -327,8 +331,8 @@ const RenderPrimaryStory = ({
   );
 };
 
-const RenderStories = ({ skipPrimaryStory }: { stories: PrimaryStory[]; skipPrimaryStory?: boolean }) => (
-  <Stories includePrimary={!skipPrimaryStory} />
+const RenderStories = (_props: { stories: PrimaryStory[]; skipPrimaryStory?: boolean }) => (
+  <Stories includePrimary={false} />
 );
 
 export type FluentDocsPageProps = {
@@ -371,6 +375,8 @@ export const FluentDocsPage = ({
   assertStoryMetaValues(primaryStory);
 
   const dir = primaryStoryContext.parameters?.dir ?? primaryStoryContext.globals?.[DIR_ID] ?? 'ltr';
+  const themes: Theme[] =
+    primaryStoryContext.parameters?.fluentThemes ?? primaryStoryContext.globals?.[THEMES] ?? defaultThemes;
   const selectedTheme = themes.find(theme => theme.id === primaryStoryContext.globals![THEME_ID]);
 
   const hideArgsTable = Boolean(primaryStoryContext.parameters?.docs?.hideArgsTable);
@@ -421,7 +427,7 @@ export const FluentDocsPage = ({
         <div className={styles.container}>
           {(showThemePicker || showDirSwitcher || showCopyAsMarkdown) && (
             <div className={styles.globalTogglesContainer}>
-              {showThemePicker && <ThemePicker selectedThemeId={selectedTheme?.id} />}
+              {showThemePicker && <ThemePicker selectedThemeId={selectedTheme?.id} themes={themes} />}
               {showDirSwitcher && <DirSwitch dir={dir} />}
               {showCopyAsMarkdown && <CopyAsMarkdownButton storyId={primaryStory.id} />}
             </div>

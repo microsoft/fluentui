@@ -4,51 +4,56 @@
 
 ```ts
 
-import { JSXElement } from '@fluentui/react-utilities';
-import * as React_2 from 'react';
-import { SkeletonBaseProps } from '@fluentui/react-skeleton';
-import { SkeletonBaseState } from '@fluentui/react-skeleton';
+import type { ForwardRefComponent } from '@fluentui/react-utilities';
+import type { RefAttributes } from '@fluentui/react-utilities';
+import { renderSkeleton_unstable as renderSkeleton } from '@fluentui/react-skeleton';
+import { renderSkeletonItem_unstable as renderSkeletonItem } from '@fluentui/react-skeleton';
+import { SkeletonContextValue } from '@fluentui/react-skeleton';
 import { SkeletonContextValues } from '@fluentui/react-skeleton';
-import { SkeletonItemBaseProps } from '@fluentui/react-skeleton';
-import { SkeletonItemBaseState } from '@fluentui/react-skeleton';
-import type { SkeletonItemSlots as SkeletonItemSlots_2 } from '@fluentui/react-skeleton';
-import type { SkeletonSlots as SkeletonSlots_2 } from '@fluentui/react-skeleton';
+import { SkeletonItemBaseProps as SkeletonItemProps } from '@fluentui/react-skeleton';
+import { SkeletonItemSlots } from '@fluentui/react-skeleton';
+import { SkeletonItemBaseState as SkeletonItemState } from '@fluentui/react-skeleton';
+import { SkeletonBaseProps as SkeletonProps } from '@fluentui/react-skeleton';
+import { SkeletonSlots } from '@fluentui/react-skeleton';
+import { SkeletonBaseState as SkeletonState } from '@fluentui/react-skeleton';
+import { useSkeletonBase_unstable as useSkeleton } from '@fluentui/react-skeleton';
+import { useSkeletonContext } from '@fluentui/react-skeleton';
+import { useSkeletonItemBase_unstable as useSkeletonItem } from '@fluentui/react-skeleton';
+
+export { renderSkeleton }
+
+export { renderSkeletonItem }
 
 // @public
-export const renderSkeleton: (state: SkeletonBaseState, contextValues: SkeletonContextValues) => JSXElement;
+export const Skeleton: ForwardRefComponent<SkeletonProps & RefAttributes<HTMLDivElement>>;
+
+export { SkeletonContextValue }
+
+export { SkeletonContextValues }
 
 // @public
-export const renderSkeletonItem: (state: SkeletonItemBaseState) => JSXElement;
+export const SkeletonItem: ForwardRefComponent<SkeletonItemProps & RefAttributes<HTMLDivElement>>;
+
+export { SkeletonItemProps }
+
+export { SkeletonItemSlots }
+
+export { SkeletonItemState }
+
+export { SkeletonProps }
+
+export { SkeletonSlots }
+
+export { SkeletonState }
+
+export { useSkeleton }
+
+export { useSkeletonContext }
 
 // @public
-export const Skeleton: React_2.ForwardRefExoticComponent<SkeletonBaseProps & React_2.RefAttributes<HTMLDivElement>>;
+export const useSkeletonContextValues: (state: SkeletonState) => SkeletonContextValues;
 
-// @public
-export const SkeletonItem: React_2.ForwardRefExoticComponent<SkeletonItemBaseProps & React_2.RefAttributes<HTMLDivElement>>;
-
-// @public
-export type SkeletonItemProps = SkeletonItemBaseProps;
-
-// @public
-export type SkeletonItemSlots = SkeletonItemSlots_2;
-
-// @public
-export type SkeletonItemState = SkeletonItemBaseState;
-
-// @public
-export type SkeletonProps = SkeletonBaseProps;
-
-// @public
-export type SkeletonSlots = SkeletonSlots_2;
-
-// @public
-export type SkeletonState = SkeletonBaseState;
-
-// @public
-export const useSkeleton: (props: SkeletonProps, ref: React_2.Ref<HTMLDivElement>) => SkeletonState;
-
-// @public
-export const useSkeletonItem: (props: SkeletonItemProps, ref: React_2.Ref<HTMLDivElement>) => SkeletonItemState;
+export { useSkeletonItem }
 
 // (No @packageDocumentation comment for this package)
 

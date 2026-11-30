@@ -3,18 +3,16 @@
 import type * as React from 'react';
 import { useMergedRefs, slot, useEventCallback } from '@fluentui/react-utilities';
 import { usePopoverContext } from '../popoverContext';
-import { stringifyDataAttribute } from '../../../utils';
+import { toDataAttributeValue } from '../../../utils';
 import type { PopoverSurfaceProps, PopoverSurfaceState } from './PopoverSurface.types';
 
 /**
  * Returns the state for a PopoverSurface component.
- *
- * The surface is rendered with `popover="auto"` so the browser owns light
- * dismiss (Escape, click-outside, popover-stack peer dismissal) — there is
- * no React-side Escape handler. Hover handlers stay because hover is an
- * open-side concern.
  */
-export const usePopoverSurface = (props: PopoverSurfaceProps, ref: React.Ref<HTMLDivElement>): PopoverSurfaceState => {
+export const usePopoverSurface = (
+  props: PopoverSurfaceProps,
+  ref: React.Ref<HTMLDialogElement | HTMLDivElement>,
+): PopoverSurfaceState => {
   const contentRef = usePopoverContext(context => context.contentRef);
   const openOnHover = usePopoverContext(context => context.openOnHover);
   const setOpen = usePopoverContext(context => context.setOpen);
@@ -23,36 +21,49 @@ export const usePopoverSurface = (props: PopoverSurfaceProps, ref: React.Ref<HTM
   const open = usePopoverContext(context => context.open);
   const positioningCtx = usePopoverContext(context => context.positioning);
   const surfaceId = usePopoverContext(context => context.surfaceId);
+  const inertTrapFocus = usePopoverContext(context => context.inertTrapFocus);
+
+  if (process.env.NODE_ENV !== 'production' && inertTrapFocus && props.as === 'div') {
+    // eslint-disable-next-line no-console
+    console.warn(
+      '@fluentui/react-headless-components-preview [PopoverSurface]: ' +
+        '`as="div"` is incompatible with `Popover inertTrapFocus`. ' +
+        'Use the default `dialog` element when focus trapping is enabled.',
+    );
+  }
 
   const state: PopoverSurfaceState = {
     withArrow,
     arrowRef,
-    components: { root: 'div' },
+    components: { root: 'dialog' },
     root: slot.always(
       {
-        ref: useMergedRefs(ref, contentRef, positioningCtx.containerRef) as React.Ref<HTMLDivElement>,
-        role: 'group',
+        ref: useMergedRefs(ref, contentRef, positioningCtx.containerRef),
+        role: inertTrapFocus ? 'dialog' : 'group',
         ...props,
         id: surfaceId,
-        popover: 'auto',
         'data-popover-surface': '',
-        'data-open': stringifyDataAttribute(open),
+        'data-open': toDataAttributeValue(open),
       },
-      { elementType: 'div' },
-    ),
-    'data-open': open ? 'true' : 'false',
+      {
+        defaultProps: {
+          popover: inertTrapFocus ? undefined : 'auto',
+        },
+        elementType: 'dialog',
+      },
+    ) as PopoverSurfaceState['root'],
   };
 
   const { onMouseEnter: onMouseEnterOriginal, onMouseLeave: onMouseLeaveOriginal } = state.root;
 
-  state.root.onMouseEnter = useEventCallback((e: React.MouseEvent<HTMLDivElement>) => {
+  state.root.onMouseEnter = useEventCallback((e: React.MouseEvent<HTMLDialogElement & HTMLDivElement>) => {
     if (openOnHover) {
       setOpen(e, true);
     }
     onMouseEnterOriginal?.(e);
   });
 
-  state.root.onMouseLeave = useEventCallback((e: React.MouseEvent<HTMLDivElement>) => {
+  state.root.onMouseLeave = useEventCallback((e: React.MouseEvent<HTMLDialogElement & HTMLDivElement>) => {
     if (openOnHover) {
       setOpen(e, false);
     }

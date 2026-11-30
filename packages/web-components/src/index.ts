@@ -1,19 +1,19 @@
 export {
   AccordionItem,
-  accordionItemDefinition,
+  AccordionItemDefinition,
   AccordionItemMarkerPosition,
   AccordionItemSize,
-  accordionItemStyles,
-  accordionItemTemplate,
+  AccordionItemStyles,
+  AccordionItemTemplate,
   BaseAccordionItem,
 } from './accordion-item/index.js';
 export type { AccordionItemOptions } from './accordion-item/index.js';
 export {
   Accordion,
-  accordionDefinition,
+  AccordionDefinition,
   AccordionExpandMode,
-  accordionStyles,
-  accordionTemplate,
+  AccordionStyles,
+  AccordionTemplate,
 } from './accordion/index.js';
 export { Link, LinkAppearance, LinkDefinition, LinkTemplate, LinkStyles, LinkTarget } from './link/index.js';
 export {
@@ -72,6 +72,7 @@ export {
   CompoundButtonTemplate,
 } from './compound-button/index.js';
 export {
+  BaseCounterBadge,
   CounterBadge,
   CounterBadgeAppearance,
   CounterBadgeColor,
@@ -79,6 +80,7 @@ export {
   CounterBadgeShape,
   CounterBadgeSize,
   CounterBadgeStyles,
+  CounterBadgeTagName,
   CounterBadgeTemplate,
 } from './counter-badge/index.js';
 export { Dialog, DialogType, DialogDefinition, DialogTemplate, DialogStyles, isDialog } from './dialog/index.js';

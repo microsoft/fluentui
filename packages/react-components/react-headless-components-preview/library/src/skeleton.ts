@@ -5,6 +5,8 @@ export {
   Skeleton,
   renderSkeleton,
   useSkeleton,
+  useSkeletonContext,
+  useSkeletonContextValues,
 } from './components/Skeleton/index';
 export type {
   SkeletonItemSlots,
@@ -13,4 +15,6 @@ export type {
   SkeletonSlots,
   SkeletonProps,
   SkeletonState,
+  SkeletonContextValue,
+  SkeletonContextValues,
 } from './components/Skeleton/index';

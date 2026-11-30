@@ -1,12 +1,25 @@
 import { expect, test } from '../../test/playwright/index.js';
 import type { Tooltip } from './tooltip.js';
-import type { TooltipPositioningOption } from './tooltip.options.js';
 import { tagName } from './tooltip.options.js';
 
 test.describe('Tooltip', () => {
   test.use({
     tagName,
     innerHTML: 'This is a tooltip',
+  });
+
+  test('should set default host attributes when connected', async ({ fastPage }) => {
+    await fastPage.setTemplate();
+
+    await expect(fastPage.element).toHaveAttribute('popover', 'auto');
+    await expect(fastPage.element).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  test('should preserve authored host attributes when connected', async ({ fastPage }) => {
+    await fastPage.setTemplate({ attributes: { popover: 'manual', 'aria-hidden': 'false' } });
+
+    await expect(fastPage.element).toHaveAttribute('popover', 'manual');
+    await expect(fastPage.element).toHaveAttribute('aria-hidden', 'false');
   });
 
   test('should create with document.createElement()', async ({ page, fastPage }) => {
@@ -69,6 +82,45 @@ test.describe('Tooltip', () => {
     const id = await element.evaluate((node: Tooltip) => node.id);
 
     await expect(button).toHaveAttribute('aria-describedby', id);
+  });
+
+  test('should remove the tooltip id from `aria-describedby` attribute when tooltip is removed', async ({
+    fastPage,
+  }) => {
+    const { element, page } = fastPage;
+    const button = page.locator('button');
+
+    await fastPage.setTemplate(/* html */ `
+      <div style="position: absolute; inset: 200px">
+        <button id="target">Target</button>
+        <${tagName} anchor="target">This is a tooltip</${tagName}>
+        <${tagName} anchor="target">This is another tooltip</${tagName}>
+      </div>
+    `);
+
+    const id1 = await element.nth(0).evaluate((node: Tooltip) => node.id);
+    const id2 = await element.nth(1).evaluate((node: Tooltip) => node.id);
+
+    await expect(button).toHaveAttribute('aria-describedby', [id1, id2].join(' '));
+
+    await element.nth(0).evaluate(node => {
+      node.remove();
+    });
+
+    await expect(button).toHaveAttribute('aria-describedby', id2);
+
+    await button.evaluate(
+      (node, [tagName, id]) => {
+        const tooltip = document.createElement(tagName);
+        tooltip.id = id;
+        tooltip.setAttribute('anchor', 'target');
+        tooltip.textContent = 'New tooltip';
+        node.after(tooltip);
+      },
+      [tagName, id1],
+    );
+
+    await expect(button).toHaveAttribute('aria-describedby', [id2, id1].join(' '));
   });
 
   test('should not be visible by default', async ({ fastPage }) => {
@@ -153,7 +205,7 @@ test.describe('Tooltip', () => {
     `);
 
     await element.evaluate((node: Tooltip) => {
-      node.positioning = 'above' as TooltipPositioningOption;
+      node.positioning = 'above';
     });
 
     await expect(element).toHaveAttribute('positioning', 'above');

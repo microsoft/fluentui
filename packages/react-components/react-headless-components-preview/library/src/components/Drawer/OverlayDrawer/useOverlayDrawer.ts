@@ -3,15 +3,13 @@ import type { JSXElement } from '@fluentui/react-utilities';
 import { slot } from '@fluentui/react-utilities';
 
 import { Dialog, DialogSurface } from '../../Dialog';
-import { stringifyDataAttribute } from '../../../utils';
+import { toDataAttributeValue } from '../../../utils';
 import type { OverlayDrawerProps, OverlayDrawerState } from './OverlayDrawer.types';
 
 /**
  * Returns the state for an OverlayDrawer component, given its props and ref.
  */
 export const useOverlayDrawer = (props: OverlayDrawerProps, ref: React.Ref<HTMLDialogElement>): OverlayDrawerState => {
-  'use no memo';
-
   const {
     open = false,
     position = 'start',
@@ -24,8 +22,7 @@ export const useOverlayDrawer = (props: OverlayDrawerProps, ref: React.Ref<HTMLD
   const root = slot.always(
     {
       ...rootProps,
-      unmountOnClose,
-      'data-open': stringifyDataAttribute(open),
+      'data-open': toDataAttributeValue(open),
       'data-position': position,
       ref,
     },

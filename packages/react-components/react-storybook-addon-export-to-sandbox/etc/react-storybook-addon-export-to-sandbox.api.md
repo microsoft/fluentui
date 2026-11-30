@@ -15,6 +15,7 @@ import { TransformOptions } from '@babel/core';
 interface Parameters_2 {
     // (undocumented)
     exportToSandbox?: ParametersConfig;
+    openInNewTab?: boolean;
 }
 export { Parameters_2 as Parameters }
 
@@ -25,6 +26,8 @@ export interface PresetConfig {
     cssModules?: BabelPluginOptions['cssModules'];
     // (undocumented)
     importMappings: BabelPluginOptions['importMappings'];
+    // (undocumented)
+    storyGranularity?: BabelPluginOptions['storyGranularity'];
     // (undocumented)
     webpackRule?: RuleSetRule;
 }

@@ -38,7 +38,6 @@ const useStyles = makeStyles({
     boxSizing: 'border-box',
     borderTopRightRadius: tokens.borderRadiusNone,
     borderBottomRightRadius: tokens.borderRadiusNone,
-    borderRightStyle: 'none',
     ...createCustomFocusIndicatorStyle({
       outline: `${tokens.strokeWidthThick} solid ${tokens.colorStrokeFocus2}`,
       borderRadius: tokens.borderRadiusMedium,
@@ -53,11 +52,10 @@ const useStyles = makeStyles({
 
 /** Applies style classnames to slots */
 export const useTeachingPopoverTitleStyles_unstable = (state: TeachingPopoverTitleState): TeachingPopoverTitleState => {
-  'use no memo';
-
   const styles = useStyles();
   const { appearance } = state;
 
+  // eslint-disable-next-line react-hooks/immutability
   state.root.className = mergeClasses(
     teachingPopoverTitleClassNames.root,
     styles.root,
@@ -66,6 +64,7 @@ export const useTeachingPopoverTitleStyles_unstable = (state: TeachingPopoverTit
   );
 
   if (state.dismissButton) {
+    // eslint-disable-next-line react-hooks/immutability
     state.dismissButton.className = mergeClasses(
       teachingPopoverTitleClassNames.dismissButton,
       styles.dismissButton,

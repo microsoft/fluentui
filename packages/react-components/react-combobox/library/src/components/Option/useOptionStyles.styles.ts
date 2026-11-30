@@ -80,7 +80,7 @@ const useStyles = makeStyles({
     marginRight: tokens.spacingHorizontalXXS,
     visibility: 'hidden',
 
-    '& svg': {
+    '& svg, & .fui-Icon-font': {
       display: 'block',
     },
   },
@@ -125,10 +125,9 @@ const useStyles = makeStyles({
  * Apply styling to the Option slots based on the state
  */
 export const useOptionStyles_unstable = (state: OptionState): OptionState => {
-  'use no memo';
-
   const { disabled, multiselect, selected } = state;
   const styles = useStyles();
+  // eslint-disable-next-line react-hooks/immutability
   state.root.className = mergeClasses(
     optionClassNames.root,
     styles.root,
@@ -140,6 +139,7 @@ export const useOptionStyles_unstable = (state: OptionState): OptionState => {
   );
 
   if (state.checkIcon) {
+    // eslint-disable-next-line react-hooks/immutability
     state.checkIcon.className = mergeClasses(
       optionClassNames.checkIcon,
       styles.checkIcon,

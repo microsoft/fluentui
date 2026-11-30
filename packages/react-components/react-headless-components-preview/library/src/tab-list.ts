@@ -1,4 +1,13 @@
-export { Tab, renderTab, useTab, TabList, renderTabList, useTabList } from './components/TabList/index';
+export {
+  Tab,
+  renderTab,
+  useTab,
+  TabList,
+  renderTabList,
+  useTabList,
+  useTabListContext,
+  useTabListContextValues,
+} from './components/TabList/index';
 export type {
   TabSlots,
   TabValue,
@@ -7,4 +16,6 @@ export type {
   TabListSlots,
   TabListProps,
   TabListState,
+  TabListContextValue,
+  TabListContextValues,
 } from './components/TabList/index';

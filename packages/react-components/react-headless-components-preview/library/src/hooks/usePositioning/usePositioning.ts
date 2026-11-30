@@ -20,6 +20,18 @@ const DEFAULT_FLIP = ['flip-block', 'flip-inline', 'flip-block flip-inline'];
 
 const EMPTY_FALLBACK_POSITIONS: PositioningShorthandValue[] = [];
 
+/**
+ * Reads the current anchor-name property from an element and parses it into an array of names.
+ * Handles comma-separated values and trimming.
+ */
+const readAnchorNames = (element: HTMLElement): string[] => {
+  return element.style
+    .getPropertyValue('anchor-name')
+    .split(',')
+    .map(name => name.trim())
+    .filter(Boolean);
+};
+
 export function usePositioning(options: PositioningProps): PositioningReturn {
   const {
     pinned,
@@ -72,23 +84,52 @@ export function usePositioning(options: PositioningProps): PositioningReturn {
     if (!effectiveTarget) {
       return;
     }
-    effectiveTarget.style.setProperty('anchor-name', anchorName);
+
+    // `anchor-name` is a comma-separated list. Append this instance's name
+    // instead of overwriting so that multiple positioned popovers can share a
+    // single trigger (e.g. a Tooltip on hover and a Menu on click attached to
+    // the same button) without clobbering each other's anchor. On cleanup we
+    // remove only our own name, preserving any others still in use.
+    if (anchorName) {
+      const names = readAnchorNames(effectiveTarget);
+      if (!names.includes(anchorName)) {
+        effectiveTarget.style.setProperty('anchor-name', [...names, anchorName].join(', '));
+      }
+    }
+
     return () => {
-      effectiveTarget.style.removeProperty('anchor-name');
+      if (anchorName) {
+        const remaining = readAnchorNames(effectiveTarget).filter(name => name !== anchorName);
+        if (remaining.length > 0) {
+          effectiveTarget.style.setProperty('anchor-name', remaining.join(', '));
+        } else {
+          effectiveTarget.style.removeProperty('anchor-name');
+        }
+      }
     };
   }, [effectiveTarget, anchorName]);
 
+  // The trigger is tracked in a ref and only promoted to state once a container exists (the surface is rendered):
+  // a closed overlay then neither re-renders after mount nor writes `anchor-name` onto its trigger.
+  const triggerNodeRef = React.useRef<HTMLElement | null>(null);
+  const containerNodeRef = React.useRef<HTMLElement | null>(null);
   const targetRef: React.RefCallback<HTMLElement> = React.useCallback(node => {
-    setTriggerEl(node);
+    triggerNodeRef.current = node;
+    // A removed trigger is always released, so a closed overlay never keeps (or anchors) a detached element.
+    if (containerNodeRef.current || node === null) {
+      setTriggerEl(node);
+    }
   }, []);
 
   const containerRef: React.RefCallback<HTMLElement> = React.useCallback(
     node => {
+      containerNodeRef.current = node;
       setContainerEl(node);
 
       if (!node) {
         return;
       }
+      setTriggerEl(triggerNodeRef.current);
 
       node.style.setProperty('position', strategy);
       node.style.setProperty('inset', 'auto');

@@ -13,12 +13,11 @@ export const useDrawerHeaderTitle = (
   props: DrawerHeaderTitleProps,
   ref: React.Ref<HTMLDivElement>,
 ): DrawerHeaderTitleState => {
-  'use no memo';
-
   const state = useDrawerHeaderTitle_unstable(props, ref);
   const { dialogTitleId } = useDialogContext();
 
   if (state.heading && dialogTitleId) {
+    // eslint-disable-next-line react-hooks/immutability
     state.heading.id = dialogTitleId;
   }
 

@@ -1,26 +1,16 @@
-import type {
-  RadioGroupSlots as RadioGroupBaseSlots,
-  RadioGroupBaseProps,
-  RadioGroupBaseState,
-  RadioGroupContextValues as RadioGroupContextValuesBase,
+import type { RadioGroupBaseState } from '@fluentui/react-radio';
+
+export type {
+  RadioGroupSlots,
+  RadioGroupBaseProps as RadioGroupProps,
+  RadioGroupContextValues,
 } from '@fluentui/react-radio';
 
-/**
- * RadioGroup component slots
- */
-export type RadioGroupSlots = RadioGroupBaseSlots;
-
-/**
- * RadioGroup component props
- */
-export type RadioGroupProps = RadioGroupBaseProps;
-
-/**
- * RadioGroup component state
- */
-export type RadioGroupState = RadioGroupBaseState;
-
-/**
- * RadioGroup component context values
- */
-export type RadioGroupContextValues = RadioGroupContextValuesBase;
+export type RadioGroupState = RadioGroupBaseState & {
+  root: {
+    /**
+     * Data attribute set when the radio group is disabled.
+     */
+    'data-disabled'?: string;
+  };
+};

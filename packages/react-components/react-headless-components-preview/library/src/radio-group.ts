@@ -5,6 +5,8 @@ export {
   RadioGroup,
   renderRadioGroup,
   useRadioGroup,
+  useRadioGroupContextValue,
+  useRadioGroupContextValues,
 } from './components/RadioGroup/index';
 export type {
   RadioSlots,
@@ -13,4 +15,6 @@ export type {
   RadioGroupSlots,
   RadioGroupProps,
   RadioGroupState,
+  RadioGroupContextValue,
+  RadioGroupContextValues,
 } from './components/RadioGroup/index';

@@ -1,5 +1,5 @@
 import { attr, FASTElement, observable, Updates, volatile } from '@microsoft/fast-element';
-import { DrawerPosition, DrawerSize, DrawerType } from './drawer.options.js';
+import { type DrawerPosition, type DrawerSize, DrawerType } from './drawer.options.js';
 
 /**
  * A Drawer component that allows content to be displayed in a side panel. It can be rendered as modal or non-modal.
@@ -9,17 +9,19 @@ import { DrawerPosition, DrawerSize, DrawerType } from './drawer.options.js';
  * @extends FASTElement
  *
  * @attr type - Determines whether the drawer should be displayed as modal, non-modal, or alert.
- * @attr position - Sets the position of the drawer (start/end).
- * @attr size - Sets the size of the drawer (small/medium/large).
  * @attr ariaDescribedby - The ID of the element that describes the drawer.
  * @attr ariaLabelledby - The ID of the element that labels the drawer.
  *
+ * @presentational {DrawerPosition} [position=start] - Sets the position of the drawer (start/end).
+ * @presentational {DrawerSize} [size=medium] - Sets the size of the drawer (small/medium/large/full).
+ *
  * @csspart dialog - The dialog element of the drawer.
+ * @cssprop --drawer-width - Sets the width of the drawer to a custom value (e.g., 300px).
  *
  * @slot - Default slot for the content of the drawer.
  *
- * @fires toggle - Event emitted after the dialog's open state changes.
- * @fires beforetoggle - Event emitted before the dialog's open state changes.
+ * @fires { ToggleEvent } toggle - Event emitted after the dialog's open state changes.
+ * @fires { ToggleEvent } beforetoggle - Event emitted before the dialog's open state changes.
  *
  * @method show - Method to show the drawer.
  * @method hide - Method to hide the drawer.
@@ -29,8 +31,6 @@ import { DrawerPosition, DrawerSize, DrawerType } from './drawer.options.js';
  * @method emitBeforeToggle - Emits an event before the dialog's open state changes.
  *
  * @summary A component that provides a drawer for displaying content in a side panel.
- *
- * @tag fluent-drawer
  */
 export class Drawer extends FASTElement {
   /**
@@ -58,25 +58,8 @@ export class Drawer extends FASTElement {
   @attr({ attribute: 'aria-describedby' })
   public ariaDescribedby?: string;
 
-  /**
-   * Sets the position of the drawer (start/end).
-   *
-   * @public
-   * @defaultValue start
-   */
-  @attr
-  public position: DrawerPosition = DrawerPosition.start;
-
   @observable
   public role!: string | null;
-
-  /**
-   * @public
-   * @defaultValue medium
-   * Sets the size of the drawer (small/medium/large).
-   */
-  @attr({ attribute: 'size' })
-  public size: DrawerSize = DrawerSize.medium;
 
   /**
    * The dialog element.
@@ -200,6 +183,10 @@ export class Drawer extends FASTElement {
       } else {
         this.dialog.showModal();
       }
+      // Using `autofocus` inside a `<dialog>` is implemented inconsistently
+      // across browsers, so artificially focusing here. See details:
+      // https://codepen.io/marchbox/pen/PwbRmXE
+      (this.querySelector('[autofocus]') as HTMLElement)?.focus?.();
       this.emitToggle();
     });
   }

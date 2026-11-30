@@ -1,10 +1,11 @@
 import { Meta } from '@storybook/addon-docs/blocks';
-import { Image } from '@fluentui/react-components';
 import { FitDifferences } from './FitDifferences';
 
 <Meta title="Concepts/Migration/from v8/Components/Image Migration" />
 
 # Image Migration
+
+## Overview
 
 **v8 -> v9**
 
@@ -13,6 +14,8 @@ import { FitDifferences } from './FitDifferences';
 - **Different markup**: image in v9 is not wrapped into a `<div>` with predefined styles, instead it renders plain `<img>` element with
   styles applied directly to it based on props.
 - **Fit API renamed & simplified**: `imageFit` → `fit` (`'none' | 'center' | 'contain' | 'cover'`) and maps directly to CSS `object-fit`/`object-position`.
+  The v8 hybrid values `centerCover` and `centerContain` need additional
+  composition when their conditional no-upscale behavior matters.
 
 ## Markup
 
@@ -28,7 +31,133 @@ that [object-fit](https://developer.mozilla.org/en-US/docs/Web/CSS/object-fit) i
 - `fit="center"` → `object-fit: none; object-position: center;`
 - `fit="none"` → `object-fit: none; object-position: left top;`
 
-v8 values like `centerContain` and `centerCover` are not needed in v9 because **centering is the default** for all fits except `none`.
+V8 `centerContain` and `centerCover` are not direct aliases for `contain` and
+`cover`. Both can leave a naturally small image unscaled and centered:
+
+- `centerCover` behaves like `center` when either natural dimension is smaller
+  than the frame; only when both natural dimensions are larger does it scale
+  down like `cover`.
+- `centerContain` behaves like `center` when both natural dimensions are
+  smaller than the frame; when either dimension is larger it scales down like
+  `contain`.
+
+Neither hybrid mode is a v9 `fit` value. Mapping them directly to `fit="contain"`
+or `fit="cover"` incorrectly upscales small images. The examples below preserve
+the no-upscale rules for a fixed **200 x 150** content box, with no border or
+padding. In v8, these dimensions sized the wrapper; in v9, they size the `<img>`
+itself. `object-position: center` centers the image pixels, not the element in
+its parent.
+
+### Replacing `ImageFit.centerContain`
+
+CSS `object-fit: scale-down` chooses the smaller of the intrinsic image size
+and `contain`, so it does not upscale. Use a custom class because v9 does not
+expose `scale-down` through `fit`. Keep both dimensions explicit; without a
+bounded box, there may be nothing for `object-fit` to scale into.
+
+```tsx
+import * as React from 'react';
+import { Image, makeStyles } from '@fluentui/react-components';
+
+const useStyles = makeStyles({
+  centerContain: {
+    objectFit: 'scale-down',
+    objectPosition: 'center',
+  },
+});
+
+export const CenterContainExample = () => {
+  const styles = useStyles();
+
+  return (
+    <Image
+      src="https://fabricweb.azureedge.net/fabric-website/placeholders/300x100.png"
+      alt="A 300 by 100 placeholder"
+      width={200}
+      height={150}
+      className={styles.centerContain}
+    />
+  );
+};
+```
+
+Here a 300 x 100 source becomes approximately 200 x 67, while a 100 x 100
+source stays 100 x 100. Both are centered, with empty space around the pixels.
+
+### Replacing `ImageFit.centerCover`
+
+There is no single CSS `object-fit` value for this rule. Compare both natural
+dimensions with the content box and select `cover` only when **both** are
+larger; otherwise select `center`. Both v9 modes already set
+`object-position: center`.
+
+```tsx
+import * as React from 'react';
+import { Image } from '@fluentui/react-components';
+
+const frameWidth = 200;
+const frameHeight = 150;
+
+type CenterCoverProps = { src: string; alt: string };
+
+const LoadedCenterCover = ({ src, alt }: CenterCoverProps) => {
+  const imageRef = React.useRef<HTMLImageElement>(null);
+  const [fit, setFit] = React.useState<'center' | 'cover'>('center');
+
+  const updateFit = React.useCallback((image: HTMLImageElement) => {
+    setFit(image.naturalWidth > frameWidth && image.naturalHeight > frameHeight ? 'cover' : 'center');
+  }, []);
+
+  React.useEffect(() => {
+    const image = imageRef.current;
+    if (image?.complete && image.naturalWidth > 0 && image.naturalHeight > 0) {
+      updateFit(image);
+    }
+  }, [updateFit]);
+
+  return (
+    <Image
+      ref={imageRef}
+      src={src}
+      alt={alt}
+      width={frameWidth}
+      height={frameHeight}
+      fit={fit}
+      onLoad={event => updateFit(event.currentTarget)}
+      onError={() => setFit('center')}
+    />
+  );
+};
+
+export const CenterCoverExample = ({ src, alt }: CenterCoverProps) => (
+  <LoadedCenterCover key={src} src={src} alt={alt} />
+);
+
+// For example:
+// <CenterCoverExample src="https://fabricweb.azureedge.net/fabric-website/placeholders/300x300.png" alt="A square placeholder" />
+```
+
+The mount check handles cached or hydrated images that completed before the
+React load handler was attached. The `key` is on the **state-owning component**:
+changing `src` resets its previous fit before the new image loads.
+
+For the same 200 x 150 box:
+
+| Natural source size | `centerContain` result | `centerCover` result                               |
+| ------------------- | ---------------------- | -------------------------------------------------- |
+| 100 x 100           | Unscaled, centered     | Unscaled, centered                                 |
+| 300 x 100           | Shrinks to contain     | Unscaled; horizontal crop and vertical empty space |
+| 100 x 300           | Shrinks to contain     | Unscaled; vertical crop and horizontal empty space |
+| 300 x 300           | Shrinks to contain     | Shrinks to cover; vertical crop                    |
+| 200 x 300           | Shrinks to contain     | Unscaled; vertical crop                            |
+| 200 x 150           | Unscaled               | Unscaled                                           |
+
+These examples assume v8's automatically calculated `coverStyle`, not a manual
+orientation override. For a responsive frame, `scale-down` responds to the CSS
+box automatically, but the `centerCover` example must also remeasure the content
+box and recompute the fit when it resizes (for example, with `ResizeObserver`).
+An `onLoad` comparison alone is insufficient after a resize. Account for border
+and padding when measuring, and preserve any wrapper clipping separately.
 
 ### Notes on `none` and `center`
 
@@ -56,10 +185,12 @@ Below is an example of a migration:
 
 ```jsx
 import { useState } from 'react';
-import { Image } from '@fluentui/react-image';
-import { makeStyles } from '@griffel/react';
+import { Image, makeStyles } from '@fluentui/react-components';
 
-const useStyles = makeStyles(theme => ({
+const useStyles = makeStyles({
+  notLoaded: {
+    opacity: 0,
+  },
   fadeIn400: {
     animationName: {
       from: {
@@ -72,22 +203,37 @@ const useStyles = makeStyles(theme => ({
     animationIterationCount: '1',
     animationDuration: '0.367s',
   },
-}));
+});
 
 const Component = () => {
   const [isLoaded, setLoaded] = useState(false);
+  const imageRef = React.useRef < HTMLImageElement > null;
   const styles = useStyles();
+
+  React.useEffect(() => {
+    if (imageRef.current?.complete && imageRef.current.naturalWidth > 0) {
+      setLoaded(true);
+    }
+  }, []);
 
   return (
     <Image
+      ref={imageRef}
       src="https://via.placeholder.com/300x300"
       alt="Example image"
       onLoad={() => setLoaded(true)}
-      className={!isLoaded ? styles.fadeIn400 : ''}
+      className={isLoaded ? styles.fadeIn400 : styles.notLoaded}
     />
   );
 };
 ```
+
+Apply the animation class only after `onLoad` changes the state. Applying it
+while the image is still loading starts the animation on mount and can finish
+before any pixels are available. Also check the image element's `complete` and
+`naturalWidth` values after mount so cached, data-URL, or hydrated images do not
+remain hidden if loading completed before the React handler was attached.
+Reset the app-owned load state when `src` changes if the source is dynamic.
 
 ### shouldStartVisible
 
@@ -96,31 +242,35 @@ Below is an example showcasing this:
 
 ```jsx
 import { useState } from 'react';
-import { makeStyles } from '@griffel/react';
-import { Image } from '@fluentui/react-image';
+import { Image, makeStyles } from '@fluentui/react-components';
 
 const useStyles = makeStyles({
-  root: {
+  hidden: {
     display: 'none',
   },
 });
 
 const Component = () => {
-  const [isLoaded, setLoaded] = useState(false);
-
+  const [isVisible, setVisible] = useState(true);
   const styles = useStyles();
 
   return (
     <Image
       src="https://via.placeholder.com/300x300"
       alt="Example image"
-      onLoad={() => setLoaded(true)}
-      onError={() => setLoaded(false)}
-      hidden={!isLoaded}
+      onLoad={() => setVisible(true)}
+      onError={() => setVisible(false)}
+      className={!isVisible ? styles.hidden : undefined}
     />
   );
 };
 ```
+
+Do not use the native `hidden` attribute for this replacement. The v9 Image
+base class sets `display`, which can override the browser's default
+`[hidden] { display: none }` rule. Use a class that explicitly sets
+`display: none`, or conditionally render the image when retry behavior is not
+required.
 
 ### styles
 
@@ -135,7 +285,9 @@ const Component = () => {
   return (
     <Image
       src="example.jpg"
-      styles={props => ({ root: { border: '1px solid ' + props.theme.palette.neutralSecondary } })}
+      styles={props => ({
+        root: { border: '1px solid ' + props.theme.palette.neutralSecondary },
+      })}
     />
   );
 };
@@ -159,25 +311,30 @@ const Component = () => {
 };
 ```
 
-## Props mapping
+## Prop Mapping
 
 The table below presents a mapping of props between the v8 and v9 `Image` components in order to clarify which properties require changes.
 
-| v8                       | v9                                                                         |
-| ------------------------ | -------------------------------------------------------------------------- |
-| \`height\`               | \`height\`                                                                 |
-| \`width\`                | \`width\`                                                                  |
-| \`className\`            | \`className\`                                                              |
-| \`coverStyle\`           | \`fit="cover"\`                                                            |
-| \`imageFit\`             | \`fit\`                                                                    |
-| \`maximizeFrame\`        | \`block\`.                                                                 |
-| \`styles\`               | \`className\`                                                              |
-| \`loading\`              | Not supported -> use onLoad and onError events                             |
-| \`onLoadingStateChange\` | Not supported -> use onLoad and onError events                             |
-| \`shouldFadeIn\`         | Not supported -> implement animation via makeStyles and className + onLoad |
-| \`shouldStartVisible\`   | Not supported -> use onLoad and onError events                             |
-| \`theme\`                | Use \`FluentProvider\` to customize the theme                              |
+| v8                     | v9                                                                         |
+| ---------------------- | -------------------------------------------------------------------------- |
+| `height`               | `height`                                                                   |
+| `width`                | `width`                                                                    |
+| `className`            | `className`                                                                |
+| `coverStyle`           | `fit="cover"`                                                              |
+| `imageFit`             | `fit`; compose `centerCover`/`centerContain` to preserve no-upscale rules  |
+| `maximizeFrame`        | `block`, for width only; preserve height/frame sizing separately           |
+| `styles`               | `className`                                                                |
+| `loading`              | `loading`                                                                  |
+| `onLoadingStateChange` | Not supported -> use onLoad and onError events                             |
+| `shouldFadeIn`         | Not supported -> implement animation via makeStyles and className + onLoad |
+| `shouldStartVisible`   | Not supported -> use onLoad and onError events                             |
+| `theme`                | Use `FluentProvider` to customize the theme                                |
 
 In v9, the boolean props from [IImageStyleProps](https://developer.microsoft.com/en-us/fluentui#/controls/web/image#IImageStyleProps)
 — such as `isCenter`, `isCenterCover`, `isCenterContain`, `isContain`, `isLandscape`, `isNone`, `isError`, `isLoaded`, and `isNotImageFit` — are no longer supported.
 Use the className prop for custom styling and the fit prop to control image fitting instead.
+
+`block` sets the v9 image width to `100%`; it does not maximize height and can
+override an explicit `width`. Do not combine it with a fixed-width frame when
+the v8 image was intended to remain square or circular. Preserve that frame
+with explicit width and height (or a clipping wrapper) and omit `block`.

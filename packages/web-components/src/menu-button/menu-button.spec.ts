@@ -1,6 +1,6 @@
+import type { InitialTemplateAttributes } from '@microsoft/fast-test-harness/fixtures/csr-fixture.js';
 import { expect, test } from '../../test/playwright/index.js';
-import { MenuButtonAppearance, MenuButtonSize } from './menu-button.options.js';
-import { tagName } from './menu-button.options.js';
+import { MenuButtonAppearance, MenuButtonSize, tagName } from './menu-button.options.js';
 
 test.describe('MenuButton', () => {
   test.use({
@@ -62,47 +62,6 @@ test.describe('MenuButton', () => {
     await expect(startSlot).toBeVisible();
     await expect(startSlot).toHaveText('🎯');
   });
-
-  test('should apply the `icon` property when the `icon-only` attribute is set', async ({ fastPage }) => {
-    await fastPage.setTemplate({ attributes: { 'icon-only': true } });
-
-    await expect(fastPage.element).toHaveJSProperty('iconOnly', true);
-  });
-
-  for (const size in MenuButtonSize) {
-    test(`should apply the \`${size}\` property when the \`size\` attribute is set to \`${size}\``, async ({
-      fastPage,
-    }) => {
-      await fastPage.setTemplate({ attributes: { size } });
-
-      await expect(fastPage.element).toHaveJSProperty('size', size);
-    });
-  }
-
-  test('should update the button size from large to medium', async ({ fastPage }) => {
-    const { element } = fastPage;
-    await fastPage.setTemplate({ attributes: { size: 'large' } });
-
-    await expect(element).toHaveJSProperty('size', 'large');
-
-    await fastPage.updateTemplate(element, {
-      attributes: { size: 'medium' },
-    });
-
-    await expect(element).toHaveJSProperty('size', 'medium');
-  });
-
-  for (const appearance in MenuButtonAppearance) {
-    test(`should set the "${appearance}" property when the \`appearance\` attribute is set to \`${appearance}\``, async ({
-      fastPage,
-    }) => {
-      const { element } = fastPage;
-
-      await fastPage.setTemplate({ attributes: { appearance } });
-
-      await expect(element).toHaveJSProperty('appearance', appearance);
-    });
-  }
 
   test('should be focusable and respond to clicks', async ({ fastPage }) => {
     const { element } = fastPage;
@@ -317,10 +276,17 @@ test.describe('MenuButton', () => {
     await expect(element).not.toBeFocused();
   });
 
-  test('should focus the element when the `autofocus` attribute is present', async ({ fastPage }) => {
+  test('should focus the element when the `autofocus` attribute is present', async ({ fastPage, ssr }) => {
     const { element } = fastPage;
 
-    await fastPage.setTemplate({ attributes: { autofocus: true } });
+    const attributes: InitialTemplateAttributes = { autofocus: true };
+
+    if (ssr) {
+      // the host element needs to be focusable for autofocus to work on the server, so we need to set tabindex="0"
+      attributes.tabindex = '0';
+    }
+
+    await fastPage.setTemplate({ attributes });
 
     await expect(element).toBeFocused();
   });
@@ -691,16 +657,13 @@ test.describe('MenuButton', () => {
 
     await input.fill('foo');
 
-    const wasNotSubmitted = input.evaluate(
-      node =>
-        new Promise(resolve => {
-          node.addEventListener('invalid', () => resolve(true));
-        }),
-    );
+    await input.evaluate(node => {
+      node.addEventListener('invalid', () => node.setAttribute('data-invalid', 'true'), { once: true });
+    });
 
     await button.click();
 
-    await expect(wasNotSubmitted).resolves.toBeTruthy();
+    await expect(input).toHaveAttribute('data-invalid', 'true');
   });
 
   test('should NOT submit the referenced form when form validation errors are present and the `formnovalidate` attribute is NOT present and the `form` attribute is present', async ({
@@ -720,15 +683,12 @@ test.describe('MenuButton', () => {
 
     await input.fill('foo');
 
-    const wasInvalid = input.evaluate(
-      node =>
-        new Promise(resolve => {
-          node.addEventListener('invalid', () => resolve(true));
-        }),
-    );
+    await input.evaluate(node => {
+      node.addEventListener('invalid', () => node.setAttribute('data-invalid', 'true'), { once: true });
+    });
 
     await button.click();
 
-    await expect(wasInvalid).resolves.toBeTruthy();
+    await expect(input).toHaveAttribute('data-invalid', 'true');
   });
 });

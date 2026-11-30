@@ -27,10 +27,18 @@ interface ParametersConfig {
 
 export interface ParametersExtension {
   exportToSandbox?: ParametersConfig;
+  /**
+   * Adds an "Open in new tab" button to each story in the Docs view.
+   * Opens the story's iframe URL directly in a new browser tab, outside of the Storybook shell.
+   *
+   * @default true
+   */
+  openInNewTab?: boolean;
 }
 
 export interface PresetConfig {
   importMappings: import('@fluentui/babel-preset-storybook-full-source').BabelPluginOptions['importMappings'];
+  storyGranularity?: import('@fluentui/babel-preset-storybook-full-source').BabelPluginOptions['storyGranularity'];
   webpackRule?: import('webpack').RuleSetRule;
   babelLoaderOptionsUpdater?: (value: import('@babel/core').TransformOptions) => typeof value;
   /**

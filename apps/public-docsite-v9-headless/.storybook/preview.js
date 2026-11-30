@@ -8,7 +8,22 @@ export const parameters = {
   options: {
     storySort: {
       method: 'alphabetical',
-      order: ['Overview', ['Introduction', 'Getting Started', 'Accessibility'], 'Guides', 'Components', 'Concepts'],
+      order: [
+        'Overview',
+        [
+          'Introduction',
+          'Getting Started',
+          'Architecture',
+          'Accessibility',
+          ['Overview', 'Keyboard navigation', 'Overlays', 'Focus indicator', 'Disabled & native controls'],
+          'Browser support',
+          'Polyfills & fallbacks',
+        ],
+        'Guides',
+        ['Styling state'],
+        'Components',
+        'Concepts',
+      ],
     },
   },
   reactStorybookAddon: {
