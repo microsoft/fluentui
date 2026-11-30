@@ -14,6 +14,7 @@ export type {
   TagPickerState,
   TagPickerOnOpenChangeData,
   TagPickerOnOptionSelectData,
+  TagPickerSelectionMode,
   TagPickerSize,
 } from './TagPicker';
 export {
@@ -63,6 +64,7 @@ export {
   useTagPickerControlBase_unstable,
 } from './TagPickerControl';
 export type {
+  TagPickerControlBaseProps,
   TagPickerControlBaseState,
   TagPickerControlInternalSlots,
   TagPickerControlProps,
