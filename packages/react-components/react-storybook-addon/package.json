@@ -42,7 +42,7 @@
     }
   },
   "devDependencies": {
-    "react-docgen-typescript": "2.2.2",
+    "react-docgen-typescript": "^2.1.0",
     "typescript": "5.7.3"
   },
   "beachball": {

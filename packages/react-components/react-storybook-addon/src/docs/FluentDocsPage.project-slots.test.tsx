@@ -39,15 +39,40 @@ const entryPoints = files.filter(
     /\/(?:library\/)?src\/index\.ts$/.test(file) ||
     /react-headless-components-preview\/library\/src\/components\/[^/]+\/index\.ts$/.test(file),
 );
+const configPath = resolve(packagesRoot, '../../tsconfig.base.all.json');
+const config = ts.readConfigFile(configPath, ts.sys.readFile);
+if (config.error) {
+  throw new Error(ts.flattenDiagnosticMessageText(config.error.messageText, '\n'));
+}
+const sourceOptions = ts.convertCompilerOptionsFromJson(config.config.compilerOptions, resolve(packagesRoot, '../..'));
+if (sourceOptions.errors.length) {
+  throw new Error(
+    sourceOptions.errors.map(error => ts.flattenDiagnosticMessageText(error.messageText, '\n')).join('\n'),
+  );
+}
 const compilerOptions: ts.CompilerOptions = {
+  ...sourceOptions.options,
   jsx: ts.JsxEmit.React,
   esModuleInterop: true,
   target: ts.ScriptTarget.ES2020,
   moduleResolution: ts.ModuleResolutionKind.Node10,
 };
-const program = ts.createProgram(entryPoints, compilerOptions);
+const isGeneratedWorkspaceFile = (file: string) =>
+  file.replace(/\\/g, '/').startsWith(resolve(packagesRoot, '..').replace(/\\/g, '/')) &&
+  !file.replace(/\\/g, '/').includes('/node_modules/') &&
+  /\/(dist|lib|lib-commonjs)\//.test(file.replace(/\\/g, '/'));
+const host = ts.createCompilerHost(compilerOptions);
+const getSourceFile = host.getSourceFile;
+const fileExists = host.fileExists;
+host.getSourceFile = (...args) => (isGeneratedWorkspaceFile(args[0]) ? undefined : getSourceFile(...args));
+host.fileExists = file => !isGeneratedWorkspaceFile(file) && fileExists(file);
+const program = ts.createProgram(entryPoints, compilerOptions, host);
 const checker = program.getTypeChecker();
 const componentFiles = new Set<string>();
+const exportedSlots = new Map<string, Set<string>>();
+const containsSlot = (node: ts.Node): boolean =>
+  (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName) && node.typeName.text === 'Slot') ||
+  Boolean(ts.forEachChild(node, child => (containsSlot(child) ? true : undefined)));
 for (const entry of entryPoints) {
   const source = program.getSourceFile(entry);
   const moduleSymbol = source && checker.getSymbolAtLocation(source);
@@ -58,16 +83,31 @@ for (const entry of entryPoints) {
     // eslint-disable-next-line no-bitwise -- TypeScript symbol flags are a bitmask.
     const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
     const declaration = symbol.valueDeclaration;
+    const signature = declaration && checker.getTypeOfSymbolAtLocation(symbol, declaration).getCallSignatures()[0];
     if (
       declaration &&
       /^[A-Z]/.test(exported.name) &&
-      /ForwardRef(Component|ExoticComponent)/.test(
-        checker.typeToString(checker.getTypeOfSymbolAtLocation(symbol, declaration)),
-      ) &&
+      signature?.parameters.length &&
       declaration.getSourceFile().fileName.startsWith(packagesRoot) &&
       !/\/(dist|lib|lib-commonjs)\//.test(declaration.getSourceFile().fileName)
     ) {
-      componentFiles.add(declaration.getSourceFile().fileName);
+      const file = declaration.getSourceFile().fileName.replace(/\\/g, '/');
+      componentFiles.add(file);
+      const props = checker.getTypeOfSymbolAtLocation(signature.parameters[0], declaration);
+      const slotNames = props
+        .getProperties()
+        .filter(
+          prop =>
+            checker.typeToString(checker.getNonNullableType(checker.getTypeOfSymbolAtLocation(prop, declaration))) !==
+              'never' &&
+            prop.declarations?.some(
+              node => ts.isPropertySignature(node) && node.type !== undefined && containsSlot(node.type),
+            ),
+        )
+        .map(prop => prop.name);
+      if (slotNames.length) {
+        exportedSlots.set(`${file}/${symbol.name}`, new Set(slotNames));
+      }
     }
   }
 }
@@ -75,9 +115,9 @@ const parser = withCompilerOptions(compilerOptions, {
   shouldExtractLiteralValuesFromEnum: true,
   propFilter: prop => !prop.parent?.fileName.includes('node_modules'),
 });
-const componentMetadata = parser.parse([...componentFiles]);
+const componentMetadata = parser.parseWithProgramProvider([...componentFiles], () => program);
 const slotComponents = componentMetadata.filter(component =>
-  Object.values(component.props).some(prop => prop.type.name.includes('WithSlotShorthandValue')),
+  exportedSlots.has(`${component.filePath.replace(/\\/g, '/')}/${component.displayName}`),
 );
 const excludedPackages = new Set(['react-alert', 'react-infobutton', 'react-virtualizer']);
 const packageOf = (file: string) => {
@@ -128,7 +168,18 @@ describe('project-wide slot documentation', () => {
   afterAll(() => {
     globalThis.ResizeObserver = originalResizeObserver;
   });
+  it('resolves workspace components from source rather than generated declarations', () => {
+    const generated = program
+      .getSourceFiles()
+      .filter(source => isGeneratedWorkspaceFile(source.fileName))
+      .map(source => source.fileName);
+    expect(generated).toEqual([]);
+  });
   it('registers every exported slot-bearing component in its package documentation', () => {
+    expect(exportedSlots.size).toBeGreaterThan(0);
+    expect(slotComponents.length).toBeGreaterThan(0);
+    const extracted = new Set(slotComponents.map(component => `${component.filePath}/${component.displayName}`));
+    expect([...exportedSlots.keys()].filter(key => inScope(key) && !extracted.has(key))).toEqual([]);
     const missing = slotComponents
       .filter(component => inScope(component.filePath))
       .map(component => `${packageOf(component.filePath)}/${component.displayName}`)
@@ -190,8 +241,10 @@ describe('project-wide slot documentation', () => {
         </ThemeProvider>
       );
       const assertTable = () => {
-        for (const prop of Object.values(metadata.props).filter(p => p.type.name.includes('WithSlotShorthandValue'))) {
-          const cell = screen.getByText(prop.name, { selector: 'td span' });
+        const slotNames = exportedSlots.get(`${metadata.filePath}/${metadata.displayName}`)!;
+        for (const name of slotNames) {
+          expect(metadata.props[name]).toBeDefined();
+          const cell = screen.getByText(name, { selector: 'td span' });
           const row = cell.closest('tr');
           expect(row).not.toBeNull();
           expect(within(row!).getByText(/^Slot(?:<.+>)?$/)).toBeTruthy();

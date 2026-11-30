@@ -94,11 +94,8 @@ describe('FluentDocsPage slot guidance', () => {
     ['{ as?: "span"; children?: ReactNode }', 'Slot<"span">'],
     ['WithSlotShorthandValue<HTMLAttributes<HTMLElement>>', 'Slot'],
     ['Slot', 'Slot'],
+    ['Slot\nSlot', 'Slot'],
     ['Slot<"span">', 'Slot<"span">'],
-    [
-      '({ as: "h1"; } & Omit<DetailedHTMLProps<HTMLAttributes<HTMLHeadingElement>, HTMLHeadingElement>, "children"> & { ...; }) | ... 7 more ...',
-      'Slot',
-    ],
   ])('keeps guidance and readable story summaries across rerenders and revisits for %s', (input, expected) => {
     const story = createStory();
     const argType = { name: 'icon', description: 'The icon slot.', table: { type: { summary: input } } };
@@ -191,8 +188,12 @@ describe('FluentDocsPage slot guidance', () => {
     'Slotted',
     'SomeSlot',
     'SlotProps',
+    'Slot\nstring',
     'Slot<"span"> | undefined',
     '{ as: "span"; } & Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "children">',
+    '{ as: "span"; } & Omit<DetailedHTMLProps<HTMLAttributes<HTMLSpanElement>, HTMLSpanElement>, "children"> | undefined',
+    '({ as: "h1"; } & Omit<DetailedHTMLProps<HTMLAttributes<HTMLHeadingElement>, HTMLHeadingElement>, "children">) | ({ as: "h2"; } & Omit<DetailedHTMLProps<HTMLAttributes<HTMLHeadingElement>, HTMLHeadingElement>, "children">)',
+    '({ as: "h1"; } & Omit<DetailedHTMLProps<HTMLAttributes<HTMLHeadingElement>, HTMLHeadingElement>, "children"> & { ...; }) | ... 7 more ...',
   ])('does not classify unrelated types as slots: %s', input => {
     const story = createStory();
     story.argTypes.value = { name: 'value', table: { type: { summary: input } } };

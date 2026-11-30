@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "Normalize polymorphic slot types and link shared slot guidance across v9 documentation surfaces.",
+  "comment": "Preserve slot labels and shared guidance across v9 documentation surfaces without misclassifying native-props unions.",
   "packageName": "@fluentui/react-storybook-addon",
   "email": "paulmardling@microsoft.com"
 }

@@ -17,11 +17,13 @@ export type OverlayDrawerSlots = {
   /**
    * For more information refer to the [Motion docs page](https://react.fluentui.dev/?path=/docs/motion-motion-slot--docs).
    *
+   * @type Slot
    */
   backdropMotion?: Slot<PresenceMotionSlotProps<OverlayDrawerSurfaceMotionParams>>;
   /**
    * For more information refer to the [Motion docs page](https://react.fluentui.dev/?path=/docs/motion-motion-slot--docs).
    *
+   * @type Slot
    */
   surfaceMotion?: Slot<PresenceMotionSlotProps<DrawerMotionParams>>;
 };

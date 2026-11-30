@@ -5740,7 +5740,7 @@ __metadata:
     "@fluentui/react-utilities": "npm:^9.27.1"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
-    react-docgen-typescript: "npm:2.2.2"
+    react-docgen-typescript: "npm:^2.1.0"
     typescript: "npm:5.7.3"
   peerDependencies:
     "@storybook/addon-docs": ^9.1.17
@@ -27938,7 +27938,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"react-docgen-typescript@npm:2.2.2, react-docgen-typescript@npm:^2.1.0, react-docgen-typescript@npm:^2.2.2":
+"react-docgen-typescript@npm:^2.1.0, react-docgen-typescript@npm:^2.2.2":
   version: 2.2.2
   resolution: "react-docgen-typescript@npm:2.2.2"
   peerDependencies:

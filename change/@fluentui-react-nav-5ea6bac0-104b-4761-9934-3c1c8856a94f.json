@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "Preserve source-declared slot types in generated component documentation.",
+  "packageName": "@fluentui/react-nav",
+  "email": "paulmardling@microsoft.com"
+}

@@ -179,11 +179,6 @@ function withSlotEnhancer(story: PreparedStory, options: { slotsApi?: boolean; n
   };
 
   const transformArgTypeNameWithSlotShorthand = (typeName: string) => {
-    // Docgen expands polymorphic slots into unions with required `as` discriminants.
-    if (typeName.includes(' | ') && /as:\s*"[^"]+"/.test(typeName) && typeName.includes('Omit<DetailedHTMLProps<')) {
-      hasArgAsSlot = true;
-      return 'Slot';
-    }
     const match = typeName.match(slotRegex);
 
     if (match) {
@@ -196,7 +191,13 @@ function withSlotEnhancer(story: PreparedStory, options: { slotsApi?: boolean; n
       return `Slot`;
     }
 
-    if (typeName === 'Slot' || /^Slot<.+>$/.test(typeName)) {
+    // Docgen can merge identical @type tags from intersected prop declarations.
+    if (/^Slot(?:\r?\nSlot)*$/.test(typeName)) {
+      hasArgAsSlot = true;
+      return 'Slot';
+    }
+
+    if (/^Slot<.+>$/.test(typeName)) {
       hasArgAsSlot = true;
     }
 

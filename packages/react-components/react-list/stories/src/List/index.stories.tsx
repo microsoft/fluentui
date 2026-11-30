@@ -1,4 +1,4 @@
-import { List } from '@fluentui/react-components';
+import { List, ListItem } from '@fluentui/react-components';
 
 import descriptionMd from './ListDescription.md';
 import bestPracticesMd from './ListBestPractices.md';
@@ -18,6 +18,7 @@ export { ListActiveElement } from './ListActiveElement.stories';
 export default {
   title: 'Components/List',
   component: List,
+  subcomponents: { ListItem },
   parameters: {
     docs: {
       description: {

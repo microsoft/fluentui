@@ -11,6 +11,7 @@ export type MenuSlots = {
   /**
    * Slot for the surface motion animation.
    * For more information refer to the [Motion docs page](https://react.fluentui.dev/?path=/docs/motion-motion-slot--docs).
+   * @type Slot
    */
   surfaceMotion: Slot<PresenceMotionSlotProps>;
 };
