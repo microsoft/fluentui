@@ -146,26 +146,27 @@ treated as the stable styling surface for headless primitives.
 
 Core attributes:
 
-| Attribute                 | Values                         |
-| ------------------------- | ------------------------------ |
-| `data-disabled`           | presence                       |
-| `data-disabled-focusable` | presence                       |
-| `data-checked`            | presence \| `"mixed"`          |
-| `data-selected`           | presence                       |
-| `data-open`               | presence                       |
-| `data-orientation`        | `"horizontal"` \| `"vertical"` |
-| `data-icon-position`      | `"before"` \| `"after"`        |
-| `data-icon-only`          | presence                       |
-| `data-label-position`     | `"before"` \| `"after"`        |
-| `data-invalid`            | presence                       |
-| `data-readonly`           | presence                       |
-| `data-required`           | presence                       |
+| Attribute                 | Values                                  |
+| ------------------------- | --------------------------------------- |
+| `data-disabled`           | presence                                |
+| `data-disabled-focusable` | presence                                |
+| `data-checked`            | presence \| `"mixed"`                   |
+| `data-selected`           | presence                                |
+| `data-open`               | presence                                |
+| `data-orientation`        | `"horizontal"` \| `"vertical"`          |
+| `data-icon-position`      | `"before"` \| `"after"`                 |
+| `data-icon-only`          | presence                                |
+| `data-label-position`     | `"before"` \| `"after"`                 |
+| `data-invalid`            | presence \| `"grammar"` \| `"spelling"` |
+| `data-readonly`           | presence                                |
+| `data-required`           | presence                                |
 
 Attribute emission rules:
 
 - presence attributes are emitted only when the state is true; otherwise omitted
 - boolean attributes are presence attributes: emitted as an empty string when true and omitted when false (never `"true"`/`"false"`)
 - tri-state attributes add a value to a presence attribute (for example `data-checked="mixed"`)
+- `data-invalid` mirrors the resolved `aria-invalid`: `true` is presence, `"grammar"` and `"spelling"` pass through as values
 - attributes are emitted on the root slot unless a documented component exception exists
 
 Rules:
