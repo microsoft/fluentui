@@ -519,6 +519,49 @@ module.exports = createRule({
       );
     }
 
+    /**
+     * Whether `type` is `React.ReactElement` (or extends it, like `JSX.Element`).
+     * @param {ts.Type} type
+     * @returns {boolean}
+     */
+    function isReactElementType(type) {
+      const symbol = type.aliasSymbol ?? type.getSymbol();
+      if (symbol?.name === 'ReactElement') {
+        return true;
+      }
+      return type.isClassOrInterface() && (typeChecker.getBaseTypes(type) ?? []).some(isReactElementType);
+    }
+
+    /**
+     * `resolveShorthand` wraps iterable values and React elements as `{ children: value }`, so their own fields are
+     * not rendered as attributes. Object spread copies `Symbol.iterator` and `$$typeof`, so a value is normalized when
+     * its type always has an iterator, or a spread of it is always a React element.
+     * @param {TSESTree.ObjectExpression} value
+     */
+    function isNormalizedToChildren(value) {
+      const type = getType(value);
+      const iterable =
+        type !== undefined &&
+        getConstituents(type).every(constituent =>
+          typeChecker
+            .getPropertiesOfType(typeChecker.getApparentType(constituent))
+            .some(
+              prop =>
+                (String(prop.escapedName).startsWith('__@iterator@') || prop.name === '$$typeof') && !isOptional(prop),
+            ),
+        );
+      return (
+        iterable ||
+        value.properties.some(property => {
+          if (property.type !== AST_NODE_TYPES.SpreadElement) {
+            return false;
+          }
+          const spreadType = getType(property.argument);
+          return spreadType !== undefined && getConstituents(spreadType).every(isReactElementType);
+        })
+      );
+    }
+
     /** @param {ts.Type} type */
     const isCallable = type =>
       getConstituents(type).every(
@@ -584,7 +627,7 @@ module.exports = createRule({
         }
 
         const location = esTreeNodeToTSNodeMap.get(node);
-        if (hasRenderCallback(value, location)) {
+        if (hasRenderCallback(value, location) || isNormalizedToChildren(value)) {
           return;
         }
         const elementType = getOptionValues(options, 'elementType', location);
@@ -648,7 +691,7 @@ module.exports = createRule({
               messageId: 'customProps',
               data: {
                 names: names.map(name => `\`${name}\``).join(', '),
-                tags: tags.join('> | <'),
+                tags: [...tags].sort().join('> | <'),
                 verb: plural ? 'are' : 'is',
                 pronoun: plural ? 'them' : 'it',
               },

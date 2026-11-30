@@ -437,8 +437,49 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         slot.always({ ...rest }, { elementType: 'div' });
       `,
     },
+    {
+      name: 'an explicit iterator makes the value a children shorthand',
+      filename,
+      code: `${prelude}
+        declare const rest: { appearance: 'filled' };
+        slot.always({ ...rest, *[Symbol.iterator]() { yield 'text'; } }, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'an iterator copied by a spread makes the value a children shorthand',
+      filename,
+      code: `${prelude}
+        declare const rest: { appearance: 'filled'; [Symbol.iterator](): Iterator<string> };
+        slot.always({ ...rest }, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'a spread React element makes the value a children shorthand',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement<{ appearance: 'filled' }>;
+        slot.always({ ...element }, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'a spread JSX element makes the value a children shorthand',
+      filename,
+      code: `${prelude}
+        declare const element: React.JSX.Element;
+        slot.always({ ...element }, { elementType: 'div' });
+      `,
+    },
   ],
   invalid: [
+    {
+      name: 'an optional iterator may leave the value a props object',
+      filename,
+      code: `${prelude}
+        declare const rest: { appearance: 'filled'; [Symbol.iterator]?: () => Iterator<string> };
+        slot.always({ ...rest }, { elementType: 'div' });
+      `,
+      errors: [{ messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } }],
+    },
     {
       name: 'a later conditional spread may set nothing, so it does not override the earlier spread value',
       filename,
@@ -519,7 +560,7 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         declare const rest: React.HTMLAttributes<HTMLElement> & { as?: 'a'; href?: string; size?: string };
         slot.always({ ...rest }, { elementType: 'div' });
       `,
-      errors: [{ messageId: 'customProps', data: { names: '`size`', tags: 'div> | <a', verb: 'is', pronoun: 'it' } }],
+      errors: [{ messageId: 'customProps', data: { names: '`size`', tags: 'a> | <div', verb: 'is', pronoun: 'it' } }],
     },
     {
       name: 'an explicit "as" after the spread replaces a component "as" from the spread',
@@ -704,7 +745,7 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         declare const rest: { href: string; size: string };
         slot.always({ ...rest }, { elementType: 'div', defaultProps: { ...anchor } });
       `,
-      errors: [{ messageId: 'customProps', data: { names: '`size`', tags: 'div> | <a', verb: 'is', pronoun: 'it' } }],
+      errors: [{ messageId: 'customProps', data: { names: '`size`', tags: 'a> | <div', verb: 'is', pronoun: 'it' } }],
     },
     {
       name: 'an explicit "as" after a computed key that may be "as" selects the tag',
