@@ -14,6 +14,7 @@ import { TagPickerOption } from '../TagPickerOption/TagPickerOption';
 import { Avatar } from '@fluentui/react-avatar';
 import { Button } from '@fluentui/react-button';
 import { useTabsterAttributes } from '@fluentui/react-tabster';
+import { createTabster, disposeTabster } from 'tabster';
 
 import 'cypress-real-events';
 import { tagPickerControlClassNames } from '../TagPickerControl/useTagPickerControlStyles.styles';
@@ -130,6 +131,94 @@ const TabsterRoot = (props: { children?: React.ReactNode }) => {
   const tabsterAttrs = useTabsterAttributes({ root: {} });
   return <div {...tabsterAttrs}>{props.children}</div>;
 };
+
+describe('TagPicker single-select replacement navigation', () => {
+  let hostTabster: ReturnType<typeof createTabster> | undefined;
+  afterEach(() => {
+    if (hostTabster) {
+      disposeTabster(hostTabster);
+      hostTabster = undefined;
+    }
+  });
+
+  const ReplacementPicker = (props: {
+    trigger: 'input' | 'button';
+    onOptionSelect: TagPickerProps['onOptionSelect'];
+  }) => {
+    const [selected, setSelected] = React.useState(['Cat']);
+    return (
+      <TagPicker
+        selectionMode="single"
+        selectedOptions={selected}
+        onOptionSelect={(event, data) => {
+          setSelected(data.selectedOptions);
+          props.onOptionSelect?.(event, data);
+        }}
+      >
+        <TagPickerControl>
+          <TagPickerGroup>
+            {selected.map(value => (
+              <Tag key={value} value={value} dismissible data-testid={`selected-${value}`}>
+                {value}
+              </Tag>
+            ))}
+          </TagPickerGroup>
+          {props.trigger === 'input' ? (
+            <TagPickerInput id="replacement-trigger" />
+          ) : (
+            <TagPickerButton id="replacement-trigger" />
+          )}
+        </TagPickerControl>
+        <TagPickerList>
+          {['Cat', 'Dog']
+            .filter(value => !selected.includes(value))
+            .map(value => (
+              <TagPickerOption key={value} value={value}>
+                {value}
+              </TagPickerOption>
+            ))}
+        </TagPickerList>
+      </TagPicker>
+    );
+  };
+
+  [false, true].forEach(controlTab => {
+    (['input', 'button'] as const).forEach(trigger => {
+      it(`moves backward to the replacement tag with ${trigger} and controlTab=${controlTab}`, () => {
+        const onOptionSelect = cy.stub().as('onOptionSelect');
+        cy.window().then(win => {
+          hostTabster = createTabster(win, { controlTab, autoRoot: {} });
+        });
+        mount(<ReplacementPicker trigger={trigger} onOptionSelect={onOptionSelect} />);
+        cy.get('#replacement-trigger')
+          .realClick()
+          .should('have.attr', 'aria-activedescendant')
+          .realPress(['Shift', 'Tab']);
+
+        cy.get('@onOptionSelect').should('have.been.calledOnce');
+        cy.get('[data-testid="selected-Cat"]').should('not.exist');
+        cy.get('[data-testid="selected-Dog"]').should('be.focused');
+        cy.get('#replacement-trigger').should('have.attr', 'aria-expanded', 'false');
+      });
+    });
+  });
+
+  it('preserves consumer cancellation when selection replaces the pending destination', () => {
+    const onOptionSelect = cy
+      .stub()
+      .callsFake((event: React.KeyboardEvent<HTMLElement>) => event.preventDefault())
+      .as('onOptionSelect');
+    cy.window().then(win => {
+      hostTabster = createTabster(win, { controlTab: true, autoRoot: {} });
+    });
+    mount(<ReplacementPicker trigger="input" onOptionSelect={onOptionSelect} />);
+    cy.get('#replacement-trigger').realClick().should('have.attr', 'aria-activedescendant').realPress(['Shift', 'Tab']);
+
+    cy.get('@onOptionSelect').should('have.been.calledOnce');
+    cy.get('[data-testid="selected-Dog"]').should('exist');
+    cy.get('#replacement-trigger').should('be.focused').and('have.attr', 'aria-expanded', 'true');
+  });
+});
 
 describe('TagPicker', () => {
   it('should render a closed listbox', () => {

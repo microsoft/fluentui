@@ -13,6 +13,8 @@ import { isTabKeyEventHandled, markTabKeyEventHandled } from '../utils/handledTa
 const tabsterMoveFocusEventName = 'tabster:movefocus';
 
 type TabsterMoveFocusEventDetail = {
+  by?: string;
+  next?: HTMLElement | null;
   relatedEvent?: KeyboardEvent;
 };
 
@@ -39,7 +41,8 @@ export function useSelectOptionOnMoveFocus<Trigger extends HTMLElement>(
   const { targetDocument } = useFluent();
 
   const onTabsterMoveFocus = useEventCallback((event: Event) => {
-    const relatedEvent = (event as CustomEvent<TabsterMoveFocusEventDetail>).detail?.relatedEvent;
+    const detail = (event as CustomEvent<TabsterMoveFocusEventDetail>).detail;
+    const relatedEvent = detail?.relatedEvent;
 
     if (
       event.defaultPrevented ||
@@ -65,6 +68,7 @@ export function useSelectOptionOnMoveFocus<Trigger extends HTMLElement>(
     const syntheticEvent = createReactKeyboardEvent(relatedEvent, trigger);
     const wasFocused = trigger.matches(':focus');
     const focusRoot = trigger.getRootNode() as Document | ShadowRoot;
+    const pendingTarget = detail?.by === 'root' && detail.next?.isConnected ? detail.next : undefined;
 
     try {
       ReactDOM.flushSync(() => selectOption(syntheticEvent.event, activeOption));
@@ -90,6 +94,9 @@ export function useSelectOptionOnMoveFocus<Trigger extends HTMLElement>(
     }
 
     if (relatedEvent.defaultPrevented) {
+      event.preventDefault();
+    } else if (pendingTarget && !pendingTarget.isConnected) {
+      // Native Tab recalculates its destination after selection replaces the pending root target.
       event.preventDefault();
     }
   });
