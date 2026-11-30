@@ -92,4 +92,22 @@ describe('PopoverSurface', () => {
     expect(result.current.root.dangerouslySetInnerHTML).toBe(html);
     expect(result.current.root.suppressHydrationWarning).toBe(true);
   });
+
+  it('renders dangerouslySetInnerHTML content when no children or arrow are provided', () => {
+    const { getByTestId } = render(
+      <PopoverSurface {...props} dangerouslySetInnerHTML={{ __html: '<b>Details</b>' }} />,
+    );
+
+    expect(getByTestId(testid).textContent).toBe('Details');
+    expect(getByTestId(testid).querySelector('b')).not.toBeNull();
+  });
+
+  it('renders children together with the arrow', () => {
+    mockPopoverContext({ withArrow: true });
+    const { getByTestId } = render(<PopoverSurface {...props}>Content</PopoverSurface>);
+
+    const surface = getByTestId(testid);
+    expect(surface.textContent).toBe('Content');
+    expect(surface.firstElementChild).not.toBeNull();
+  });
 });
