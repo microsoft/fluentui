@@ -63,11 +63,30 @@ export function useSelectOptionOnMoveFocus<Trigger extends HTMLElement>(
 
     markTabKeyEventHandled(relatedEvent);
     const syntheticEvent = createReactKeyboardEvent(relatedEvent, trigger);
+    const wasFocused = trigger.matches(':focus');
+    const focusRoot = trigger.getRootNode() as Document | ShadowRoot;
 
     try {
       ReactDOM.flushSync(() => selectOption(syntheticEvent.event, activeOption));
     } finally {
       syntheticEvent.release();
+    }
+
+    // Selection can open another surface and focus it before Tabster completes its pending move.
+    const doc = trigger.ownerDocument;
+    let next = focusRoot.activeElement ?? doc.activeElement;
+    while (next?.shadowRoot?.activeElement) {
+      next = next.shadowRoot.activeElement;
+    }
+    if (
+      wasFocused &&
+      next &&
+      next !== trigger &&
+      next !== doc.body &&
+      next !== doc.documentElement &&
+      next.isConnected
+    ) {
+      relatedEvent.preventDefault();
     }
 
     if (relatedEvent.defaultPrevented) {
@@ -80,9 +99,9 @@ export function useSelectOptionOnMoveFocus<Trigger extends HTMLElement>(
       return;
     }
 
-    targetDocument.addEventListener(tabsterMoveFocusEventName, onTabsterMoveFocus, true);
+    targetDocument.addEventListener(tabsterMoveFocusEventName, onTabsterMoveFocus);
     return () => {
-      targetDocument.removeEventListener(tabsterMoveFocusEventName, onTabsterMoveFocus, true);
+      targetDocument.removeEventListener(tabsterMoveFocusEventName, onTabsterMoveFocus);
     };
   }, [multiselect, onTabsterMoveFocus, open, targetDocument]);
 

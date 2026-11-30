@@ -64,6 +64,11 @@ export type TagPickerProps = ComponentProps<TagPickerSlots> &
      */
     noPopover?: boolean;
     onOpenChange?: EventHandler<TagPickerOnOpenChangeData>;
+    /**
+     * Called when selection changes. In single mode, Tab/Shift+Tab also commits the active option
+     * at a Tabster boundary. Consumers performing actions can ignore keyboard events with
+     * `event.key === 'Tab'` and `event.shiftKey` to exclude backward Tab from those actions.
+     */
     onOptionSelect?: EventHandler<TagPickerOnOptionSelectData>;
 
     /**

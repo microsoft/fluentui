@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix: select active single-select option when tabbing away, respecting canceled focus moves and shadow-root event targets",
+  "comment": "fix: select active single-select option when tabbing away, respecting root-level cancellation, selection-driven focus transfers and shadow-root event targets",
   "packageName": "@fluentui/react-combobox",
   "email": "bernardo.sunderhus@gmail.com",
   "dependentChangeType": "patch"
