@@ -11,10 +11,20 @@ import type { PopoverSurfaceSlots, PopoverSurfaceState } from './PopoverSurface.
 export const renderPopoverSurface_unstable = (state: PopoverSurfaceState): JSXElement => {
   assertSlots<PopoverSurfaceSlots>(state);
 
-  const surface = (
+  // React rejects JSX children alongside dangerouslySetInnerHTML, so the HTML-only case must stay self-closing
+  const { children, dangerouslySetInnerHTML } = state.root;
+  const htmlOnly =
+    dangerouslySetInnerHTML !== undefined &&
+    dangerouslySetInnerHTML !== null &&
+    (children === undefined || children === null) &&
+    !state.withArrow;
+
+  const surface = htmlOnly ? (
+    <state.root />
+  ) : (
     <state.root>
       {state.withArrow && <div ref={state.arrowRef} className={state.arrowClassName} />}
-      {state.root.children}
+      {children}
     </state.root>
   );
 
