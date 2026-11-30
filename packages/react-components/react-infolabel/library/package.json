@@ -14,7 +14,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@fluentui/react-icons": "^2.0.245",
+    "@fluentui/react-icons": "^2.0.332",
     "@fluentui/react-jsx-runtime": "^9.4.7",
     "@fluentui/react-label": "^9.4.6",
     "@fluentui/react-popover": "^9.14.10",

@@ -16,7 +16,7 @@
   "dependencies": {
     "@fluentui/keyboard-keys": "^9.0.9",
     "@fluentui/react-avatar": "^9.11.10",
-    "@fluentui/react-icons": "^2.0.245",
+    "@fluentui/react-icons": "^2.0.332",
     "@fluentui/react-jsx-runtime": "^9.4.7",
     "@fluentui/react-shared-contexts": "^9.26.4",
     "@fluentui/react-tabster": "^9.26.19",

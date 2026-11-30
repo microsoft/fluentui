@@ -258,6 +258,31 @@ describe('css-modules entry', () => {
     );
   });
 
+  it.each([
+    ['^2.0.245', false],
+    [undefined, false],
+    ['^2.0.332', true],
+  ])('checks the react-icons range %p against its headless CSS import', async (range, valid) => {
+    write(
+      join(projectRoot, 'package.json'),
+      JSON.stringify({
+        name: '@fluentui/proj',
+        type: 'module',
+        exports: { '.': {}, ...cssModulesExport },
+        dependencies: range ? { '@fluentui/react-icons': range } : {},
+      }),
+    );
+    write(
+      join(projectRoot, 'src/components/Card/Card.module.css'),
+      `@import url('@fluentui/react-icons/headless/styles.css') layer(fluent);\n.root {}`,
+    );
+
+    expect(await emitCssModulesEntry(options)).toBe(valid);
+    if (!valid) {
+      expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('needs @fluentui/react-icons >= 2.0.332'));
+    }
+  });
+
   it('emits declarations re-exporting the root entry', async () => {
     await emitCssModulesTypes(options);
 

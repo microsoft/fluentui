@@ -16,68 +16,97 @@ export const tabReservedSpaceClassNames = {
   content: 'fui-Tab__content--reserved-space',
 };
 
-export const useTabStyles_unstable = (state: TabState): TabState => {
-  const { appearance, disabled, selected, size, vertical } = state;
-  const isCircular = appearance === 'subtle-circular' || appearance === 'filled-circular';
+const getLayoutClasses = (state: TabState) => {
+  const { size, vertical } = state;
 
   // Orthogonal size and orientation classes — CSS compound selectors handle all combinations:
   // padding, pending/active indicator positions, icon size, content size, circular padding.
-  const sizeClass = size === 'small' ? styles.small : size === 'large' ? styles.large : undefined;
-  const orientationClass = vertical ? styles.vertical : styles.horizontal;
+  return [
+    vertical ? styles.vertical : styles.horizontal,
+    size === 'small' ? styles.small : size === 'large' ? styles.large : undefined,
+  ];
+};
 
-  if (!isCircular) {
-    // eslint-disable-next-line react-hooks/immutability
-    state.root.className = clsx(
-      tabClassNames.root,
-      styles.root,
-      styles.button,
-      orientationClass,
-      sizeClass,
-      styles.focusBase,
-      !disabled && appearance === 'subtle' && styles.subtle,
-      !disabled && appearance === 'transparent' && styles.transparent,
-      !disabled && selected && styles.selected,
-      disabled && styles.disabled,
+const isCircularAppearance = (state: TabState) =>
+  state.appearance === 'subtle-circular' || state.appearance === 'filled-circular';
+
+/**
+ * Applies the root class and the pending/active selection indicator styles to the Tab root.
+ */
+export const useTabIndicatorStyles_unstable = (state: TabState): TabState => {
+  const { disabled, selected } = state;
+
+  // eslint-disable-next-line react-hooks/immutability
+  state.root.className = clsx(
+    tabClassNames.root,
+    styles.root,
+    ...getLayoutClasses(state),
+    !isCircularAppearance(state) && [
       styles.pendingBase,
       disabled && styles.pendingDisabled,
       selected && styles.activeBase,
       selected && !disabled && styles.activeSelected,
       selected && disabled && styles.activeDisabled,
-      state.root.className,
-    );
-  } else {
-    const isSubtleCircular = appearance === 'subtle-circular';
-    // eslint-disable-next-line react-hooks/immutability
-    state.root.className = clsx(
-      tabClassNames.root,
-      styles.root,
-      styles.button,
-      orientationClass,
-      sizeClass,
-      styles.circularBase,
-      styles.focusCircular,
-      // Appearance class: CSS handles .subtleCircular.selected, .subtleCircular.disabled, etc.
-      isSubtleCircular ? styles.subtleCircular : styles.filledCircular,
-      selected && styles.selected,
-      disabled && styles.disabled,
-      state.root.className,
-    );
-  }
+    ],
+    state.root.className,
+  );
 
   useTabAnimatedIndicatorStyles_unstable(state);
 
+  return state;
+};
+
+/**
+ * Applies styles to the Tab button slot based on its current state.
+ *
+ * @param state - The Tab component's current state
+ * @param slot - The button slot of the Tab component
+ */
+export const useTabButtonStyles_unstable = (state: TabState, slot: TabState['root']): TabState => {
+  const { appearance, disabled, selected } = state;
+
+  const appearanceClasses = isCircularAppearance(state)
+    ? [
+        styles.circularBase,
+        styles.focusCircular,
+        // Appearance class: CSS handles .subtleCircular.selected, .subtleCircular.disabled, etc.
+        appearance === 'subtle-circular' ? styles.subtleCircular : styles.filledCircular,
+        selected && styles.selected,
+        disabled && styles.disabled,
+      ]
+    : [
+        styles.focusBase,
+        !disabled && appearance === 'subtle' && styles.subtle,
+        !disabled && appearance === 'transparent' && styles.transparent,
+        !disabled && selected && styles.selected,
+        disabled && styles.disabled,
+      ];
+
+  slot.className = clsx(
+    styles.button,
+    // The indicator styles already put the layout classes on the root.
+    slot !== state.root && getLayoutClasses(state),
+    appearanceClasses,
+    slot.className,
+  );
+
+  return state;
+};
+
+/**
+ * Applies styles to the Tab icon, content and reserved-space content slots.
+ */
+export const useTabContentStyles_unstable = (state: TabState): TabState => {
   if (state.icon) {
     // Icon size is driven by `.large :global(.fui-Tab__icon)` in CSS.
     // Icon fill swap (selected) is driven by `.selected :global(.fui-Tab__icon) .fui-Icon-*` in CSS.
-    // eslint-disable-next-line react-hooks/immutability
+
     state.icon.className = clsx(tabClassNames.icon, styles.icon, state.icon.className);
   }
 
-  const hasIcon = Boolean(state.icon);
-  const positionClass = hasIcon ? styles.contentIconBefore : styles.contentNoIconBefore;
+  const positionClass = state.icon ? styles.contentIconBefore : styles.contentNoIconBefore;
 
   if (state.contentReservedSpace) {
-    // eslint-disable-next-line react-hooks/immutability
     state.contentReservedSpace.className = clsx(
       tabReservedSpaceClassNames.content,
       styles.content,
@@ -85,19 +114,22 @@ export const useTabStyles_unstable = (state: TabState): TabState => {
       styles.contentPlaceholder,
       state.content.className,
     );
-    // eslint-disable-next-line @typescript-eslint/no-deprecated, react-hooks/immutability
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
     state.contentReservedSpaceClassName = state.contentReservedSpace.className;
   }
 
   // Content size (large) and selected weight are handled by descendant CSS from the button's
   // .large and .selected classes — no conditional class needed in the hook.
-  // eslint-disable-next-line react-hooks/immutability
+
   state.content.className = clsx(tabClassNames.content, styles.content, positionClass, state.content.className);
 
   return state;
 };
 
-// Keep the individual exports for external callers.
-export const useTabIndicatorStyles_unstable = useTabStyles_unstable;
-export const useTabButtonStyles_unstable = useTabStyles_unstable;
-export const useTabContentStyles_unstable = useTabStyles_unstable;
+export const useTabStyles_unstable = (state: TabState): TabState => {
+  useTabIndicatorStyles_unstable(state);
+  useTabButtonStyles_unstable(state, state.root);
+  useTabContentStyles_unstable(state);
+
+  return state;
+};

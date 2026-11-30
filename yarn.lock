@@ -4747,7 +4747,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fluentui/react-icons@npm:^2.0.237, @fluentui/react-icons@npm:^2.0.239, @fluentui/react-icons@npm:^2.0.245, @fluentui/react-icons@npm:^2.0.306, @fluentui/react-icons@npm:^2.0.339":
+"@fluentui/react-icons@npm:^2.0.237, @fluentui/react-icons@npm:^2.0.239, @fluentui/react-icons@npm:^2.0.245, @fluentui/react-icons@npm:^2.0.306, @fluentui/react-icons@npm:^2.0.332, @fluentui/react-icons@npm:^2.0.339":
   version: 2.0.341
   resolution: "@fluentui/react-icons@npm:2.0.341"
   dependencies:
@@ -4817,7 +4817,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/react-infolabel@workspace:packages/react-components/react-infolabel/library"
   dependencies:
-    "@fluentui/react-icons": "npm:^2.0.245"
+    "@fluentui/react-icons": "npm:^2.0.332"
     "@fluentui/react-jsx-runtime": "npm:^9.4.7"
     "@fluentui/react-label": "npm:^9.4.6"
     "@fluentui/react-popover": "npm:^9.14.10"
@@ -4986,7 +4986,7 @@ __metadata:
   resolution: "@fluentui/react-menu-grid-preview@workspace:packages/react-components/react-menu-grid-preview/library"
   dependencies:
     "@fluentui/keyboard-keys": "npm:^9.0.9"
-    "@fluentui/react-icons": "npm:^2.0.245"
+    "@fluentui/react-icons": "npm:^2.0.332"
     "@fluentui/react-jsx-runtime": "npm:^9.4.7"
     "@fluentui/react-menu": "npm:^9.25.9"
     "@fluentui/react-shared-contexts": "npm:^9.26.4"
@@ -5019,7 +5019,7 @@ __metadata:
     "@fluentui/keyboard-keys": "npm:^9.0.9"
     "@fluentui/react-aria": "npm:^9.17.16"
     "@fluentui/react-context-selector": "npm:^9.2.21"
-    "@fluentui/react-icons": "npm:^2.0.245"
+    "@fluentui/react-icons": "npm:^2.0.332"
     "@fluentui/react-jsx-runtime": "npm:^9.4.7"
     "@fluentui/react-motion": "npm:^9.16.5"
     "@fluentui/react-motion-components-preview": "npm:^0.15.10"
@@ -5219,7 +5219,7 @@ __metadata:
     "@fluentui/react-button": "npm:^9.11.3"
     "@fluentui/react-divider": "npm:^9.7.6"
     "@fluentui/react-drawer": "npm:^9.13.5"
-    "@fluentui/react-icons": "npm:^2.0.245"
+    "@fluentui/react-icons": "npm:^2.0.332"
     "@fluentui/react-jsx-runtime": "npm:^9.4.7"
     "@fluentui/react-motion": "npm:^9.16.5"
     "@fluentui/react-motion-components-preview": "npm:^0.15.10"
@@ -6090,7 +6090,7 @@ __metadata:
   dependencies:
     "@fluentui/keyboard-keys": "npm:^9.0.9"
     "@fluentui/react-avatar": "npm:^9.11.10"
-    "@fluentui/react-icons": "npm:^2.0.245"
+    "@fluentui/react-icons": "npm:^2.0.332"
     "@fluentui/react-jsx-runtime": "npm:^9.4.7"
     "@fluentui/react-shared-contexts": "npm:^9.26.4"
     "@fluentui/react-tabster": "npm:^9.26.19"

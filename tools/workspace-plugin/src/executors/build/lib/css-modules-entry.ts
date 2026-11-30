@@ -15,6 +15,15 @@ const CSS_HOOK = /\.styles\.css\.js$/;
 const RAW_STYLES = /\.styles\.raw\.(css\.)?js$/;
 const CJS_REQUIRE = /(\brequire\(\s*)(["'])([^"'\n]+)\2(\s*\))/g;
 const CREATE_CONTEXT = /\bcreateContext\b/;
+const CSS_IMPORT = /@import\s+(?:url\(\s*)?(["'])([^"'\n]+)\1/g;
+
+/**
+ * Package CSS that `./css-modules` styles import, with the first release that ships it. A dependency range allowing an
+ * older version resolves in an existing lockfile but fails to import the CSS.
+ */
+const CSS_IMPORT_MINIMUM_VERSIONS: Record<string, { packageName: string; version: string }> = {
+  '@fluentui/react-icons/headless/styles.css': { packageName: '@fluentui/react-icons', version: '2.0.332' },
+};
 
 interface ModuleInfo {
   /** posix path relative to the ESM output root, eg. `components/Button/Button.js` */
@@ -73,6 +82,17 @@ export async function emitCssModulesEntry(options: NormalizedOptions): Promise<b
       [
         `"${CSS_MODULES_SUBPATH}" entry requires every Griffel style hook (X.styles.ts) to have a CSS Modules style hook (X.styles.css.ts) exporting the same names:`,
         ...styleHookErrors.map(error => `  - ${error}`),
+      ].join('\n'),
+    );
+    return false;
+  }
+
+  const cssImportErrors = validateCssImportMinimums(options.absoluteProjectRoot, packageJson);
+  if (cssImportErrors.length > 0) {
+    logger.error(
+      [
+        `"${CSS_MODULES_SUBPATH}" entry imports package CSS that the declared dependency range does not guarantee:`,
+        ...cssImportErrors.map(error => `  - ${error}`),
       ].join('\n'),
     );
     return false;
@@ -161,6 +181,50 @@ export async function emitCssModulesTypes(options: NormalizedOptions): Promise<b
  *
  * @returns problems found, empty when the contract holds
  */
+/**
+ * Checks that every package CSS imported by the project's CSS files is available from the lowest version the
+ * dependency range allows.
+ */
+export function validateCssImportMinimums(projectRoot: string, packageJson: PackageJson): string[] {
+  const errors: string[] = [];
+  const dependencies: Record<string, string> = {
+    ...packageJson.peerDependencies,
+    ...packageJson.dependencies,
+  };
+
+  for (const file of globSync('src/**/*.css', { cwd: projectRoot })) {
+    const css = readFileSync(join(projectRoot, file), 'utf-8');
+
+    for (const [, , specifier] of css.matchAll(CSS_IMPORT)) {
+      const minimum = CSS_IMPORT_MINIMUM_VERSIONS[specifier];
+      if (!minimum) {
+        continue;
+      }
+
+      const range = dependencies[minimum.packageName];
+      const lowest = range && parseVersion(range);
+      if (!lowest || compareVersions(lowest, parseVersion(minimum.version)!) < 0) {
+        errors.push(
+          `${file} imports "${specifier}", which needs ${minimum.packageName} >= ${
+            minimum.version
+          }, but the declared range is "${range ?? 'missing'}"`,
+        );
+      }
+    }
+  }
+
+  return errors;
+}
+
+function parseVersion(value: string): [number, number, number] | undefined {
+  const match = /(\d+)\.(\d+)\.(\d+)/.exec(value);
+  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : undefined;
+}
+
+function compareVersions(a: [number, number, number], b: [number, number, number]) {
+  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+}
+
 export function validateStyleHooks(modules: Map<string, ModuleInfo>): string[] {
   const errors: string[] = [];
 
