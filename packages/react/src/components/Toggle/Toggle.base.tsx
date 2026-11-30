@@ -59,9 +59,9 @@ export const ToggleBase: React.FunctionComponent<IToggleProps> = React.forwardRe
     const labelId = `${id}-label`;
     const stateTextId = `${id}-stateText`;
     const stateText = checked ? onText : offText;
-    const toggleNativeProps = getNativeProps<React.HTMLAttributes<HTMLButtonElement>>(props, inputProperties, [
-      'defaultChecked',
-    ]);
+    const toggleNativeProps = getNativeProps<
+      React.HTMLAttributes<HTMLButtonElement> & { 'data-is-focusable'?: boolean | 'true' | 'false' }
+    >(props, inputProperties, ['defaultChecked']);
 
     // The following properties take priority for what Narrator should read:
     // 1. ariaLabel
@@ -126,7 +126,7 @@ export const ToggleBase: React.FunctionComponent<IToggleProps> = React.forwardRe
         'aria-label': ariaLabel ? ariaLabel : badAriaLabel,
         'aria-labelledby': labelledById,
         className: classNames.pill,
-        'data-is-focusable': true,
+        'data-is-focusable': toggleNativeProps['data-is-focusable'] ?? true,
         'data-ktp-target': true,
         disabled,
         id,
