@@ -1,6 +1,6 @@
 {
-  "type": "patch",
-  "comment": "Preserve slot labels and shared guidance across v9 documentation surfaces without misclassifying native-props unions.",
+  "type": "minor",
+  "comment": "fix: preserve slot labels and shared guidance across v9 documentation surfaces without misclassifying native-props unions.",
   "packageName": "@fluentui/react-storybook-addon",
   "email": "paulmardling@microsoft.com"
 }
