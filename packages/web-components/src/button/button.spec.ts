@@ -1,6 +1,7 @@
 import type { InitialTemplateAttributes } from '@microsoft/fast-test-harness/fixtures/csr-fixture.js';
 import { expect, test } from '../../test/playwright/index.js';
 import { tagName } from './button.options.js';
+import type { Button } from './button.js';
 
 test.describe('Button', () => {
   test.use({
@@ -684,4 +685,148 @@ test.describe('Button', () => {
 
     await expect(wasInvalid).resolves.toBeTruthy();
   });
+
+  for (const tabIndex of ['0', '-1']) {
+    test(`should recover from an associated fieldset disabling it with tabindex="${tabIndex}"`, async ({
+      fastPage,
+      page,
+    }) => {
+      const { element } = fastPage;
+      const fieldset = page.locator('fieldset');
+
+      await fastPage.setTemplate(/* html */ `
+        <form>
+          <fieldset>
+            <${tagName} tabindex="${tabIndex}">Button</${tagName}>
+          </fieldset>
+        </form>
+      `);
+
+      for (let cycle = 0; cycle < 2; cycle++) {
+        await fieldset.evaluate((node: HTMLFieldSetElement) => (node.disabled = true));
+
+        expect(await element.evaluate(node => node.matches(':disabled'))).toBe(true);
+        expect(await element.evaluate((node: Button) => node.disabled)).toBeFalsy();
+        await expect(element).not.toHaveAttribute('disabled');
+        await expect(element).not.toHaveAttribute('tabindex');
+        await element.focus();
+        await expect(element).not.toBeFocused();
+
+        await fieldset.evaluate((node: HTMLFieldSetElement) => (node.disabled = false));
+
+        expect(await element.evaluate(node => node.matches(':disabled'))).toBe(false);
+        await expect(element).not.toHaveAttribute('disabled');
+        await expect(element).toHaveAttribute('tabindex', tabIndex);
+        await element.focus();
+        await expect(element).toBeFocused();
+        await element.blur();
+      }
+    });
+  }
+
+  test('should preserve explicit disabled state when the associated fieldset is re-enabled', async ({
+    fastPage,
+    page,
+  }) => {
+    const { element } = fastPage;
+    const fieldset = page.locator('fieldset');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <fieldset disabled>
+          <${tagName} disabled>Button</${tagName}>
+        </fieldset>
+      </form>
+    `);
+
+    await fieldset.evaluate((node: HTMLFieldSetElement) => (node.disabled = false));
+
+    await expect(element).toHaveAttribute('disabled');
+    await expect(element).not.toHaveAttribute('tabindex');
+    await element.focus();
+    await expect(element).not.toBeFocused();
+
+    await element.evaluate(node => node.removeAttribute('disabled'));
+    await expect(element).toHaveAttribute('tabindex', '0');
+    await element.focus();
+    await expect(element).toBeFocused();
+  });
+
+  for (const fieldsetFirst of [true, false]) {
+    test(`should preserve negative tabindex with overlapping disabled states, fieldset re-enabled first: ${fieldsetFirst}`, async ({
+      fastPage,
+      page,
+    }) => {
+      const { element } = fastPage;
+      const fieldset = page.locator('fieldset');
+
+      await fastPage.setTemplate(/* html */ `
+        <form>
+          <fieldset>
+            <${tagName} tabindex="-1">Button</${tagName}>
+          </fieldset>
+        </form>
+      `);
+
+      await fieldset.evaluate((node: HTMLFieldSetElement) => (node.disabled = true));
+      await element.evaluate((node: Button) => (node.disabled = true));
+
+      if (fieldsetFirst) {
+        await fieldset.evaluate((node: HTMLFieldSetElement) => (node.disabled = false));
+        await expect(element).toHaveAttribute('disabled');
+        await element.focus();
+        await expect(element).not.toBeFocused();
+        await element.evaluate((node: Button) => (node.disabled = false));
+      } else {
+        await element.evaluate((node: Button) => (node.disabled = false));
+        await element.focus();
+        await expect(element).not.toBeFocused();
+        await fieldset.evaluate((node: HTMLFieldSetElement) => (node.disabled = false));
+      }
+
+      await expect(element).not.toHaveAttribute('disabled');
+      await expect(element).toHaveAttribute('tabindex', '-1');
+      await element.focus();
+      await expect(element).toBeFocused();
+    });
+  }
+
+  for (const attributes of ['', 'name="button" value="submitted"']) {
+    test(`should not submit synthetically inside a disabled fieldset with ${attributes || 'no overrides'}`, async ({
+      fastPage,
+      page,
+    }) => {
+      const { element } = fastPage;
+      const form = page.locator('form');
+      const fieldset = page.locator('fieldset');
+
+      await fastPage.setTemplate(/* html */ `
+        <form>
+          <fieldset>
+            <${tagName} type="submit" ${attributes}>Button</${tagName}>
+          </fieldset>
+        </form>
+      `);
+
+      await form.evaluate((node: HTMLFormElement) => {
+        node.dataset.submissions = '0';
+        node.addEventListener('submit', event => {
+          event.preventDefault();
+          node.dataset.submissions = String(Number(node.dataset.submissions) + 1);
+        });
+      });
+
+      await fieldset.evaluate((node: HTMLFieldSetElement) => (node.disabled = true));
+      await element.dispatchEvent('click');
+      await expect(form).toHaveAttribute('data-submissions', '0');
+
+      await fieldset.evaluate((node: HTMLFieldSetElement) => (node.disabled = false));
+      await element.dispatchEvent('click');
+      await expect(form).toHaveAttribute('data-submissions', '1');
+
+      await element.evaluate(node => node.setAttribute('disabled', ''));
+      await element.dispatchEvent('click');
+      await expect(form).toHaveAttribute('data-submissions', '1');
+    });
+  }
 });

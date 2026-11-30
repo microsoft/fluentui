@@ -161,6 +161,8 @@ export class BaseButton extends FASTElement {
    */
   private formSubmissionFallbackControlSlot?: HTMLSlotElement;
 
+  private tabIndexBeforeDisabled: string | null = null;
+
   /**
    * The target frame or window to open the form submission in.
    * @see The {@link https://developer.mozilla.org/en-US/docs/Web/HTML/Element/button#formtarget | `formtarget`} attribute
@@ -319,9 +321,20 @@ export class BaseButton extends FASTElement {
    * @param disabled - the disabled value of the form / fieldset
    *
    * @internal
+   * @privateRemarks
+   * Reflecting inherited disabled state would keep the button disabled after
+   * its fieldset is re-enabled.
    */
   public formDisabledCallback(disabled: boolean): void {
-    this.disabled = disabled;
+    if (disabled) {
+      this.tabIndexBeforeDisabled = this.getAttribute('tabindex') ?? this.tabIndexBeforeDisabled;
+      this.removeAttribute('tabindex');
+    } else {
+      this.setTabIndex();
+      if (!this.disabled) {
+        this.tabIndexBeforeDisabled = null;
+      }
+    }
   }
 
   /**
@@ -388,7 +401,7 @@ export class BaseButton extends FASTElement {
     // respect it, otherwise set it to 0 to avoid the anti-pattern of setting
     // tabindex to a positive number. See details:
     // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/tabindex
-    this.tabIndex = Number(this.getAttribute('tabindex') ?? 0) < 0 ? -1 : 0;
+    this.tabIndex = Number(this.getAttribute('tabindex') ?? this.tabIndexBeforeDisabled ?? 0) < 0 ? -1 : 0;
   }
 
   /**
@@ -397,7 +410,7 @@ export class BaseButton extends FASTElement {
    * @internal
    */
   private submitForm(): void {
-    if (!this.elementInternals.form || this.disabled || this.type !== ButtonType.submit) {
+    if (!this.elementInternals.form || this.disabled || this.matches(':disabled') || this.type !== ButtonType.submit) {
       return;
     }
 

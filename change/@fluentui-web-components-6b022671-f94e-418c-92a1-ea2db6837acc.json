@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix(web-components): restore button focus after re-enabling an ancestor fieldset without reflecting inherited disabled state",
+  "packageName": "@fluentui/web-components",
+  "email": "paulmardling@microsoft.com"
+}
