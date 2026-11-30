@@ -164,7 +164,8 @@ export const useCombobox = (props: ComboboxProps, ref: React.Ref<HTMLInputElemen
     state.clearIcon.onMouseDown = onClearIconMouseDown;
     state.clearIcon.onClick = onClearIconClick;
     // The icon stays mounted so TimePicker and consumers can toggle it; it's aria-hidden and not focusable.
-    state.clearIcon.hidden = !showClearIcon;
+    // A consumer-supplied `hidden` still wins when the icon would otherwise show.
+    state.clearIcon.hidden = !showClearIcon || state.clearIcon.hidden;
   }
 
   // Heads up! We don't support "clearable" in multiselect mode, so we should never display a slot
