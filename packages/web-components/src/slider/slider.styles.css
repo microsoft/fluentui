@@ -97,6 +97,9 @@
   --slider-step: attr(data-step type(<number>), 1);
   --slider-progress: calc((var(--slider-value) - var(--slider-min)) / var(--slider-range) * 100%);
   --step-rate: calc(var(--slider-step) / var(--slider-range) * 100%);
+  container-type: inline-size;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   position: absolute;
   inset-inline: 0;
   inset-block-start: 50%;
@@ -137,19 +140,20 @@
 }
 
 .thumb-container {
-  position: absolute;
-  inset-inline-start: var(--slider-progress);
-  inset-block-start: 50%;
-  translate: calc(0% - var(--slider-progress)) -50%;
+  --thumb-offset: calc((100cqi - 100%) * (var(--slider-value) - var(--slider-min)) / var(--slider-range));
+  grid-area: 1 / 1;
+  justify-self: start;
+  align-self: center;
+  translate: var(--thumb-offset) 0;
   z-index: 1;
 }
 
 :host(:dir(rtl)) .thumb-container {
-  translate: var(--slider-progress) -50%;
+  translate: calc(-1 * var(--thumb-offset)) 0;
 }
 
 :host([orientation='vertical']) .thumb-container {
-  translate: -50% var(--slider-progress);
+  translate: 0 calc(-1 * var(--thumb-offset));
 }
 
 .thumb {
