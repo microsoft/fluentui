@@ -190,10 +190,8 @@ describe('TagPicker single-select replacement navigation', () => {
           hostTabster = createTabster(win, { controlTab, autoRoot: {} });
         });
         mount(<ReplacementPicker trigger={trigger} onOptionSelect={onOptionSelect} />);
-        cy.get('#replacement-trigger')
-          .realClick()
-          .should('have.attr', 'aria-activedescendant')
-          .realPress(['Shift', 'Tab']);
+        cy.get('#replacement-trigger').focus().realPress('ArrowDown');
+        cy.get('#replacement-trigger').should('have.attr', 'aria-activedescendant').realPress(['Shift', 'Tab']);
 
         cy.get('@onOptionSelect').should('have.been.calledOnce');
         cy.get('[data-testid="selected-Cat"]').should('not.exist');
@@ -212,7 +210,8 @@ describe('TagPicker single-select replacement navigation', () => {
       hostTabster = createTabster(win, { controlTab: true, autoRoot: {} });
     });
     mount(<ReplacementPicker trigger="input" onOptionSelect={onOptionSelect} />);
-    cy.get('#replacement-trigger').realClick().should('have.attr', 'aria-activedescendant').realPress(['Shift', 'Tab']);
+    cy.get('#replacement-trigger').focus().realPress('ArrowDown');
+    cy.get('#replacement-trigger').should('have.attr', 'aria-activedescendant').realPress(['Shift', 'Tab']);
 
     cy.get('@onOptionSelect').should('have.been.calledOnce');
     cy.get('[data-testid="selected-Dog"]').should('exist');
