@@ -34,9 +34,12 @@ export interface IResizeGroupState {
   resizeDirection?: 'grow' | 'shrink';
 
   /**
-   * Set by `forceLayoutUpdate` until the pass that it starts ends. With `onGrowData`, that pass goes on growing the
-   * data after it no longer fits, until it has measured the full data or `onGrowData` returns `undefined`, and then
-   * shrinks the data until it fits. So every step from the full data down is cached again, as after the first layout.
+   * Set by `forceLayoutUpdate` until the pass that it starts ends. With `onGrowData`, that pass goes on growing data
+   * that is below the full data after it no longer fits, one `onGrowData` step for each `onReduceData` step that led
+   * to it, until it has measured the full data, and then shrinks the data until it fits. When those steps are used
+   * up or `onGrowData` has no more steps, and none of them had the `cacheKey` of the full data, the pass measures
+   * the full data itself. So every step from the full data down is cached again, as after the first layout. Data
+   * that is not below the full data only grows until it no longer fits, as in every other pass.
    */
   growToFullData?: boolean;
 }
@@ -93,6 +96,19 @@ export const getNextResizeGroupStateProvider = (
 } => {
   const _measurementCache = measurementCache;
   let _containerDimension: number | undefined;
+  // How many onReduceData steps a data object is below the full data: each onReduceData step adds one, and each
+  // onGrowData step takes one off. The full data, and data that did not come out of those two, count as 0.
+  const _stepsBelowFullData = new WeakMap<object, number>();
+
+  function _getStepsBelowFullData(data: any): number {
+    return (typeof data === 'object' && data !== null && _stepsBelowFullData.get(data)) || 0;
+  }
+
+  function _setStepsBelowFullData(data: any, steps: number): void {
+    if (typeof data === 'object' && data !== null) {
+      _stepsBelowFullData.set(data, steps);
+    }
+  }
 
   /**
    * Gets the width/height of the data rendered in a hidden div.
@@ -141,6 +157,7 @@ export const getNextResizeGroupStateProvider = (
         };
       }
 
+      _setStepsBelowFullData(nextMeasuredData, _getStepsBelowFullData(dataToMeasure) + 1);
       measuredDimension = _measurementCache.getCachedMeasurement(nextMeasuredData);
 
       // If the measurement isn't in the cache, we need to re-render with some data in a hidden div
@@ -178,26 +195,35 @@ export const getNextResizeGroupStateProvider = (
   ): IResizeGroupState {
     let dataToMeasure = data;
     let measuredDimension: number | undefined = _getMeasuredDimension(data, getElementToMeasureDimension);
-    // With fullData, grow on past data that does not fit, until the full data is measured.
+    // With fullData, data that is below the full data grows on after it no longer fits, until the full data is
+    // measured. It grows one step for each onReduceData step that led to it, so the growing always ends, also when
+    // onGrowData never returns undefined. Data that is above the full data would not get to it by growing.
     const isFullDataToMeasure = (): boolean =>
       !!fullData?.cacheKey && _measurementCache.getCachedMeasurement(fullData) === undefined;
 
-    while (measuredDimension < _containerDimension! || isFullDataToMeasure()) {
-      const nextMeasuredData = onGrowData(dataToMeasure);
+    while (
+      measuredDimension < _containerDimension! ||
+      (isFullDataToMeasure() && _getStepsBelowFullData(dataToMeasure) > 0)
+    ) {
+      let nextMeasuredData = onGrowData(dataToMeasure);
 
       // We don't want to get stuck in an infinite render loop when there are no more
       // scaling steps, so implementations of onGrowData should return undefined when
       // there are no more scaling states to apply.
       if (nextMeasuredData === undefined) {
-        // The data has grown past the point where it fits, so shrink it below.
-        if (!(measuredDimension < _containerDimension!)) {
-          break;
+        if (!isFullDataToMeasure() || _getStepsBelowFullData(dataToMeasure) < 0) {
+          return {
+            renderedData: dataToMeasure,
+            resizeDirection: undefined,
+            dataToMeasure: undefined,
+          };
         }
-        return {
-          renderedData: dataToMeasure,
-          resizeDirection: undefined,
-          dataToMeasure: undefined,
-        };
+        // No step had the cacheKey of the full data. Measure the full data itself as the last step, while the
+        // content is in the state of the largest step. A later pass from the full data then finds it in the cache,
+        // and does not measure it in the state of a smaller layout.
+        nextMeasuredData = fullData;
+      } else {
+        _setStepsBelowFullData(nextMeasuredData, _getStepsBelowFullData(dataToMeasure) - 1);
       }
 
       measuredDimension = _measurementCache.getCachedMeasurement(nextMeasuredData);
@@ -209,6 +235,14 @@ export const getNextResizeGroupStateProvider = (
       }
 
       dataToMeasure = nextMeasuredData;
+    }
+
+    if (isFullDataToMeasure() && _getStepsBelowFullData(dataToMeasure) === 0) {
+      // The data has grown back every step that it was below the full data, and no step had the cacheKey of the
+      // full data. Measure the full data itself, as above.
+      return {
+        dataToMeasure: fullData,
+      };
     }
 
     // Once the loop is done, we should now shrink until the contents fit.
@@ -235,9 +269,11 @@ export const getNextResizeGroupStateProvider = (
     let nextState: IResizeGroupState;
     if (newDimension > _containerDimension!) {
       if (onGrowData) {
+        const grownData = onGrowData(renderedData);
+        _setStepsBelowFullData(grownData, _getStepsBelowFullData(renderedData) - 1);
         nextState = {
           resizeDirection: 'grow',
-          dataToMeasure: onGrowData(renderedData),
+          dataToMeasure: grownData,
         };
       } else {
         nextState = {
@@ -265,6 +301,9 @@ export const getNextResizeGroupStateProvider = (
     if (newContainerDimension === undefined && currentState.dataToMeasure === undefined) {
       return undefined;
     }
+
+    // The steps are counted from the full data, also when the application has passed this object as a step before.
+    _setStepsBelowFullData(props.data, 0);
 
     if (newContainerDimension) {
       // If we know the last container size and we rendered data at that width/height, we can do an optimized render

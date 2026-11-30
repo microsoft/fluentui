@@ -4,8 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { CommandBar } from './CommandBar';
 import { isConformant } from '../../common/isConformant';
 import { resetIds } from '../../Utilities';
-import type { IButtonProps } from '../../Button';
+import type { IButton, IButtonProps } from '../../Button';
 import type { IContextualMenuItem, IContextualMenuRenderItem } from '../../ContextualMenu';
+import type { ITooltipHost } from '../../Tooltip';
 import type { ICommandBar, ICommandBarItemProps, ICommandBarProps } from './CommandBar.types';
 import type { IResizeGroup, IResizeGroupProps } from '../../ResizeGroup';
 
@@ -744,6 +745,58 @@ describe('CommandBar', () => {
 
       expect(firstRef.current).not.toBeNull();
       expect(farRef.current).not.toBeNull();
+    });
+
+    it('keeps the elementRef of an item and the refs of the overflow button set after forceLayoutUpdate()', () => {
+      const itemElementRef = React.createRef<HTMLElement>();
+      const overflowButtonRef = React.createRef<IButton>();
+      const overflowElementRef = React.createRef<HTMLElement>();
+      renderBar([{ key: '1', text: 'First', elementRef: itemElementRef }], {
+        overflowItems: [{ key: 'more', text: 'More' }],
+        overflowButtonProps: { componentRef: overflowButtonRef, elementRef: overflowElementRef },
+      });
+      const getVisibleButtons = () =>
+        Array.from(document.querySelectorAll('[data-automation-id="visibleContent"] button'));
+      expect(getVisibleButtons()).toHaveLength(2);
+      expect(itemElementRef.current).toBe(getVisibleButtons()[0]);
+      expect(overflowButtonRef.current).not.toBeNull();
+      expect(overflowElementRef.current).toBe(getVisibleButtons()[1]);
+
+      // The new fit renders a hidden copy of the bar, with an overflow button of its own, and removes it again.
+      forceLayoutUpdate();
+
+      expect(itemElementRef.current).toBe(getVisibleButtons()[0]);
+      expect(overflowButtonRef.current).not.toBeNull();
+      expect(overflowElementRef.current).toBe(getVisibleButtons()[1]);
+    });
+
+    it('keeps the componentRef of the tooltip host of an icon-only item set after forceLayoutUpdate()', () => {
+      const tooltipHostRef = React.createRef<ITooltipHost>();
+      renderBar([
+        { key: '1', text: 'First', iconOnly: true, tooltipHostProps: { componentRef: tooltipHostRef } },
+        { key: '2', text: 'Second' },
+      ]);
+      expect(document.querySelectorAll('[data-automation-id="visibleContent"] button')).toHaveLength(2);
+      expect(tooltipHostRef.current).not.toBeNull();
+
+      // The new fit renders a hidden copy of the bar, with a tooltip host of its own, and removes it again.
+      forceLayoutUpdate();
+
+      expect(tooltipHostRef.current).not.toBeNull();
+    });
+
+    it('gives onRender the item itself in the hidden copy too when the item has no ref', () => {
+      const onRender = jest.fn((item: ICommandBarItemProps) => <button>{item.text}</button>);
+      const first: ICommandBarItemProps = { key: '1', text: 'First', onRender };
+      renderBar([first, { key: '2', text: 'Second' }]);
+      onRender.mockClear();
+
+      // The new fit renders the item in the bar and in a hidden copy of the bar. An onRender function that
+      // compares the item with one that the application holds gets the same object in both.
+      forceLayoutUpdate();
+
+      expect(onRender.mock.calls.length).toBeGreaterThan(1);
+      expect(onRender.mock.calls.filter(([item]) => item !== first)).toHaveLength(0);
     });
 
     it('keeps the overflow menu when the bar renders after forceLayoutUpdate() and an item reads its own state', () => {

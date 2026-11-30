@@ -158,7 +158,7 @@ export class CommandBarBase extends React.Component<ICommandBarProps, {}> implem
               items={data.primaryItems}
               overflowItems={data.overflowItems.length ? data.overflowItems : undefined}
               onRenderItem={isMeasured ? this._onRenderMeasuredItem : this._onRenderItem}
-              onRenderOverflowButton={this._onRenderOverflowButton}
+              onRenderOverflowButton={isMeasured ? this._onRenderMeasuredOverflowButton : this._onRenderOverflowButton}
             />
 
             {/*Secondary Items*/}
@@ -187,10 +187,19 @@ export class CommandBarBase extends React.Component<ICommandBarProps, {}> implem
     // item back clears it. A pass that starts from the full data renders every item here to measure it, without
     // moving any of them. Render such an item with the flag off.
     let renderedItem: ICommandBarItemProps = item.renderedInOverflow ? { ...item, renderedInOverflow: false } : item;
-    if (isMeasured && renderedItem.componentRef) {
-      // The hidden copy that ResizeGroup measures is removed afterwards, which would clear the componentRef of the
-      // item while its button in the bar is still there.
-      renderedItem = { ...renderedItem, componentRef: undefined };
+    if (isMeasured) {
+      const { componentRef, elementRef, tooltipHostProps } = renderedItem;
+      if (componentRef || elementRef || tooltipHostProps?.componentRef) {
+        // The hidden copy that ResizeGroup measures is removed afterwards, which would clear a ref that it took
+        // while the button or the tooltip host in the bar is still there. So the copy gets the item without those
+        // refs. An item that has none of them is passed on as it is.
+        renderedItem = {
+          ...renderedItem,
+          componentRef: undefined,
+          elementRef: undefined,
+          tooltipHostProps: tooltipHostProps && { ...tooltipHostProps, componentRef: undefined },
+        };
+      }
     }
 
     if (item.onRender) {
@@ -219,7 +228,7 @@ export class CommandBarBase extends React.Component<ICommandBarProps, {}> implem
           content={itemText}
           // eslint-disable-next-line @typescript-eslint/no-deprecated
           setAriaDescribedBy={false}
-          {...item.tooltipHostProps}
+          {...renderedItem.tooltipHostProps}
         >
           {this._commandButton(item, commandButtonProps)}
         </TooltipHost>
@@ -262,7 +271,13 @@ export class CommandBarBase extends React.Component<ICommandBarProps, {}> implem
     };
   }
 
-  private _onRenderOverflowButton = (overflowItems: ICommandBarItemProps[]): JSXElement => {
+  private _onRenderOverflowButton = (overflowItems: ICommandBarItemProps[]): JSXElement =>
+    this._renderOverflowButton(overflowItems, false);
+
+  private _onRenderMeasuredOverflowButton = (overflowItems: ICommandBarItemProps[]): JSXElement =>
+    this._renderOverflowButton(overflowItems, true);
+
+  private _renderOverflowButton = (overflowItems: ICommandBarItemProps[], isMeasured: boolean): JSXElement => {
     const {
       overflowButtonProps = {}, // assure that props is not empty
     } = this.props;
@@ -275,6 +290,8 @@ export class CommandBarBase extends React.Component<ICommandBarProps, {}> implem
     const overflowProps: IButtonProps = {
       role: 'menuitem',
       ...overflowButtonProps,
+      // The hidden copy that ResizeGroup measures must not take the refs of the overflow button either.
+      ...(isMeasured && { componentRef: undefined, elementRef: undefined }),
       styles: { menuIcon: { fontSize: '17px' }, ...overflowButtonProps.styles },
       className: css('ms-CommandBar-overflowButton', overflowButtonProps.className),
       menuProps: { ...overflowButtonProps.menuProps, items: combinedOverflowItems },

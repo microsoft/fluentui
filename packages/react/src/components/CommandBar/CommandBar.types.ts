@@ -29,8 +29,9 @@ export interface ICommandBar {
    * `onDataReduced`. So it should be called sparingly. A call while such a fit runs waits for it to end. Do not call
    * it in response to those callbacks, since the new fit calls them again. While the bar has no size, it only
    * remeasures the available space. The items are measured in a hidden copy of the bar, which does not take the
-   * `componentRef` of an item. An `onRender` function that sets a ref can read `MeasuredContext` and set the ref only
-   * where `isMeasured` is false.
+   * `componentRef` or `elementRef` of an item or of `overflowButtonProps`, or the `componentRef` of the
+   * `tooltipHostProps` of an item. An `onRender` function that sets a ref can read `MeasuredContext` and set the ref
+   * only where `isMeasured` is false.
    */
   forceLayoutUpdate(): void;
 }
