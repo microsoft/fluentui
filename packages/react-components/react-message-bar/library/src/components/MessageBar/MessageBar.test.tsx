@@ -74,6 +74,27 @@ describe('MessageBar', () => {
     });
   });
 
+  it.each([['assertive', 'info'] as const, ['polite', 'error'] as const])(
+    'should announce with explicit %s politeness over %s intent',
+    (politeness, intent) => {
+      const announce = jest.fn();
+      render(
+        <AnnounceProvider value={{ announce }}>
+          <MessageBar intent={intent} politeness={politeness}>
+            <MessageBarBody>
+              <MessageBarTitle>Title</MessageBarTitle>Body
+            </MessageBarBody>
+          </MessageBar>
+        </AnnounceProvider>,
+      );
+
+      expect(announce).toHaveBeenCalledWith('TitleBody', {
+        alert: politeness === 'assertive',
+        polite: politeness === 'polite',
+      });
+    },
+  );
+
   it('should announce actions', () => {
     const announce = jest.fn();
     render(
@@ -206,5 +227,24 @@ describe('MessageBar', () => {
       resizeTo(singleLineWidth);
       expect(isReflowing(container)).toBe(false);
     });
+  });
+});
+
+describe('MessageBar DOM attributes', () => {
+  it('does not render component props as DOM attributes', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { container } = render(
+      <MessageBar intent="warning" layout="multiline" politeness="polite" shape="square" icon={<span />}>
+        Message
+      </MessageBar>,
+    );
+
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+    expect((container.firstElementChild as HTMLElement).getAttributeNames().sort()).toEqual([
+      'aria-labelledby',
+      'class',
+      'role',
+    ]);
   });
 });

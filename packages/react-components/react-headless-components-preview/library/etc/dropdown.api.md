@@ -29,6 +29,7 @@ import { renderListbox_unstable as renderListbox } from '@fluentui/react-combobo
 import { renderOption_unstable as renderOption } from '@fluentui/react-combobox';
 import { renderOptionGroup_unstable as renderOptionGroup } from '@fluentui/react-combobox';
 import { useActiveDescendantContext } from '@fluentui/react-aria';
+import { useListbox_unstable as useListbox } from '@fluentui/react-combobox';
 import { useListboxContext_unstable as useListboxContext } from '@fluentui/react-combobox';
 import { useListboxContextValues } from '@fluentui/react-combobox';
 
@@ -48,6 +49,7 @@ export { DropdownSlots }
 
 // @public (undocumented)
 export type DropdownState = DropdownBaseHookState & {
+    shouldRenderListbox: boolean;
     root: DropdownBaseHookState['root'] & {
         'data-open'?: string;
         'data-disabled'?: string;
@@ -113,8 +115,7 @@ export const useDropdown: (props: DropdownProps, ref: React_2.Ref<HTMLButtonElem
 // @public (undocumented)
 export const useDropdownContextValues: (state: DropdownState) => DropdownContextValues;
 
-// @public
-export const useListbox: (props: ListboxProps, ref: React_2.Ref<HTMLElement>) => ListboxState;
+export { useListbox }
 
 export { useListboxContext }
 
