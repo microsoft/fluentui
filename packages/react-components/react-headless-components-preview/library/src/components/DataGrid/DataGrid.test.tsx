@@ -175,6 +175,41 @@ describe('DataGrid family', () => {
       expect(document.activeElement).toBe(headers[0]);
     });
 
+    it('keeps Home and End on the built-in sort button and selection indicator within the row', () => {
+      const { getAllByRole, getByRole } = renderGrid({ sortable: true, selectionMode: 'multiselect' });
+      const nameButton = getByRole('button', { name: 'Name' });
+      // the age column is not sortable, its header cell is the focus target
+      const ageHeader = getByRole('columnheader', { name: 'Age' });
+      const selectAll = getByRole('checkbox', { name: 'Select all' });
+
+      nameButton.focus();
+      expect(fireEvent.keyDown(nameButton, { key: 'End' })).toBe(false);
+      expect(document.activeElement).toBe(ageHeader);
+
+      selectAll.focus();
+      expect(fireEvent.keyDown(selectAll, { key: 'End' })).toBe(false);
+      expect(document.activeElement).toBe(ageHeader);
+
+      expect(fireEvent.keyDown(nameButton, { key: 'Home' })).toBe(false);
+      expect(document.activeElement).toBe(selectAll);
+
+      const selectAlice = getByRole('checkbox', { name: 'Select Alice' });
+      selectAlice.focus();
+      expect(fireEvent.keyDown(selectAlice, { key: 'End' })).toBe(false);
+      expect(document.activeElement).toBe(getAllByRole('gridcell', { name: '25' })[0]);
+    });
+
+    it('leaves Home and End to other controls in the cells', () => {
+      const { getAllByRole } = renderGrid();
+      const cell = getAllByRole('gridcell')[0];
+      const button = cell.ownerDocument.createElement('button');
+      cell.appendChild(button);
+
+      button.focus();
+      expect(fireEvent.keyDown(button, { key: 'End' })).toBe(true);
+      expect(document.activeElement).toBe(button);
+    });
+
     it('leaves the horizontal arrow keys to the focusgroup', () => {
       const { getAllByRole } = renderGrid();
       const cells = getAllByRole('gridcell');
@@ -234,6 +269,22 @@ describe('DataGrid family', () => {
 
       const rowGrid = renderGrid({ focusMode: 'row_unstable' });
       expect(fireEvent.keyDown(rowGrid.getAllByRole('gridcell')[1], { key: 'ArrowRight' })).toBe(true);
+    });
+
+    it('leaves the keys of editable cells to them, and calls the consumer key handlers once', () => {
+      const onKeyDown = jest.fn();
+      const onKeyDownCapture = jest.fn();
+      const { getAllByRole } = renderGrid({ onKeyDown, onKeyDownCapture });
+      const cells = getAllByRole('gridcell');
+      // jsdom does not implement editing hosts
+      Object.defineProperty(cells[0], 'isContentEditable', { value: true });
+
+      cells[0].focus();
+      expect(fireEvent.keyDown(cells[0], { key: 'End' })).toBe(true);
+      expect(fireEvent.keyDown(cells[0], { key: 'ArrowDown' })).toBe(true);
+      expect(document.activeElement).toBe(cells[0]);
+      expect(onKeyDown).toHaveBeenCalledTimes(2);
+      expect(onKeyDownCapture).toHaveBeenCalledTimes(2);
     });
 
     it('adds no keyboard navigation in the none focus mode, and still calls the consumer key handlers', () => {
@@ -411,6 +462,32 @@ describe('DataGrid family', () => {
       fireEvent.click(header());
       expect(headerCell()).not.toHaveAttribute('data-checked');
       expect(getAllByRole('row').some(row => row.hasAttribute('data-selected'))).toBe(false);
+    });
+
+    it('keeps the empty header selection cell inert in single-select mode', () => {
+      const onClick = jest.fn();
+      const onSelectionChange = jest.fn();
+      const { getAllByRole } = render(
+        <DataGrid
+          items={items}
+          columns={columns}
+          aria-label="People"
+          selectionMode="single"
+          onSelectionChange={onSelectionChange}
+        >
+          <DataGridHeader>
+            <DataGridRow selectionCell={{ onClick }}>
+              {({ renderHeaderCell }) => <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>}
+            </DataGridRow>
+          </DataGridHeader>
+        </DataGrid>,
+      );
+      const headerSelectionCell = getAllByRole('gridcell')[0];
+
+      expect(headerSelectionCell).toHaveAttribute('data-selection-type', 'radio');
+      expect(() => fireEvent.click(headerSelectionCell)).not.toThrow();
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(onSelectionChange).not.toHaveBeenCalled();
     });
 
     it('renders no selection cells and no aria-selected without a selection mode', () => {
