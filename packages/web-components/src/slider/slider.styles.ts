@@ -211,7 +211,9 @@ export const styles = css`
   }
 
   @media (forced-colors: active) {
-    :host {
+    :host,
+    :host(:hover),
+    :host(:active) {
       --_rail-color: Highlight;
       --_track-color: WindowText;
     }
