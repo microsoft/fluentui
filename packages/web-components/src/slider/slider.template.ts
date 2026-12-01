@@ -1,29 +1,26 @@
-import { html, ref } from '@microsoft/fast-element';
 import type { ElementViewTemplate } from '@microsoft/fast-element';
+import { html, ref } from '@microsoft/fast-element';
 import { staticallyCompose } from '../utils/template-helpers.js';
-import type { SliderOptions } from './slider.options.js';
 import type { Slider } from './slider.js';
+import type { SliderOptions } from './slider.options.js';
 
 export function sliderTemplate<T extends Slider>(options: SliderOptions = {}): ElementViewTemplate<T> {
   return html<T>`
-    <template @keydown="${(x, c) => x.keydownHandler(c.event as KeyboardEvent)}">
+    <template @click="${x => x.clickHandler()}">
       <input
         ${ref('control')}
         class="control"
         type="range"
-        tabindex="-1"
-        aria-hidden="true"
         min="${x => x.min}"
-        max="${x => x.controlMax}"
+        max="${x => x.max}"
         step="${x => x.step}"
+        aria-orientation="${x => x.orientation}"
         :value="${x => x.value}"
         ?disabled="${x => x.controlDisabled}"
-        @focus="${x => x.controlFocusHandler()}"
-        @pointerdown="${(x, c) => x.controlPointerdownHandler(c.event as PointerEvent)}"
         @input="${(x, c) => x.controlInputHandler(c.event)}"
         @change="${(x, c) => x.controlChangeHandler(c.event)}"
       />
-      <div ${ref('track')} part="track-container" class="track">
+      <div ${ref('track')} part="track-container" class="track" aria-hidden="true">
         <div ${ref('thumb')} part="thumb-container" class="thumb-container">
           <slot name="thumb">${staticallyCompose(options.thumb)}</slot>
         </div>

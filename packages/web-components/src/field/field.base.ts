@@ -1,4 +1,4 @@
-import { FASTElement, observable } from '@microsoft/fast-element';
+import { FASTElement, observable, Updates } from '@microsoft/fast-element';
 import { uniqueId } from '../utils/unique-id.js';
 import { toggleState } from '../utils/element-internals.js';
 import { type SlottableInput, ValidationFlags } from './field.options.js';
@@ -177,7 +177,10 @@ export class BaseField extends FASTElement {
    * @internal
    */
   public focusinHandler(e: FocusEvent): boolean | void {
-    if (this.matches(':focus-within:has(> :focus-visible)')) {
+    if (
+      this.matches(':focus-within:has(> :focus-visible)') ||
+      (this.input?.constructor.elementIdentity === 'slider' && this.input.control?.matches(':focus-visible'))
+    ) {
       toggleState(this.elementInternals, 'focus-visible', true);
     }
 
@@ -223,6 +226,19 @@ export class BaseField extends FASTElement {
 
     input.id ||= uniqueId('input');
 
+    if (this.input.constructor.elementIdentity === 'slider') {
+      this.input.id ||= uniqueId('input');
+      const labels = this.labelSlot.filter((label): label is HTMLLabelElement => label instanceof HTMLLabelElement);
+      for (const label of labels) {
+        label.htmlFor ||= this.input.id;
+        label.id ||= `${this.input.id}--label`;
+      }
+      // Element references can cross into the slider's shadow root; IDREFs cannot.
+      // @ts-expect-error Baseline 2025 (April): remove when lib.dom includes ariaLabelledByElements.
+      input.ariaLabelledByElements = labels;
+      return;
+    }
+
     this.labelSlot?.forEach(label => {
       if (label instanceof HTMLLabelElement) {
         label.htmlFor ||= input.id;
@@ -238,12 +254,18 @@ export class BaseField extends FASTElement {
         return resolve(null);
       }
 
-      if (this.input.constructor.elementIdentity !== 'dropdown') {
+      const identity = this.input.constructor.elementIdentity;
+      if (identity !== 'dropdown' && identity !== 'slider') {
         return resolve(this.input);
       }
 
       if (this.input.control) {
         return resolve(this.input.control);
+      }
+
+      if (identity === 'slider') {
+        Updates.enqueue(() => resolve(this.input.control ?? null));
+        return;
       }
 
       new MutationObserver((_, observer) => {

@@ -1,10 +1,15 @@
 import { attr, FASTElement, Observable, observable, Updates } from '@microsoft/fast-element';
 import { maybeSetAutoFocus } from '../utils/autofocus.js';
 import { numberLikeStringConverter } from '../utils/converters.js';
-import { Direction, getDirection } from '../utils/direction.js';
-import { limit } from '../utils/numbers.js';
-import { Orientation } from '../utils/orientation.js';
-import { type SliderConfiguration, SliderMode, SliderOrientation, type SliderSize } from './slider.options.js';
+import type { Orientation } from '../utils/orientation.js';
+import { type SliderConfiguration, SliderMode } from './slider.options.js';
+
+const ariaRelations = [
+  ['aria-labelledby', 'ariaLabelledByElements'],
+  ['aria-describedby', 'ariaDescribedByElements'],
+  ['aria-details', 'ariaDetailsElements'],
+  ['aria-errormessage', 'ariaErrorMessageElements'],
+] as const;
 
 /**
  * The base class used for constructing a fluent-slider custom element
@@ -20,6 +25,13 @@ import { type SliderConfiguration, SliderMode, SliderOrientation, type SliderSiz
  * @public
  */
 export class Slider extends FASTElement implements SliderConfiguration {
+  /**
+   * Identifies Slider and its subclasses independently of their tag names.
+   *
+   * @internal
+   */
+  public static readonly elementIdentity = 'slider';
+
   /**
    * The internal {@link https://developer.mozilla.org/docs/Web/API/ElementInternals | `ElementInternals`} instance for the component.
    *
@@ -56,17 +68,20 @@ export class Slider extends FASTElement implements SliderConfiguration {
           return;
         }
         this.control.min = this.minAsNumber.toString();
+        this.control.max = this.maxAsNumber.toString();
         this.control.step = this.stepAsNumber.toString();
-        // Let native snapping find the nearest step even when it is above the public maximum.
-        this.control.max = (this.maxAsNumber + this.stepAsNumber).toString();
-        this.control.value = this.maxAsNumber.toString();
-        this.controlMax = this.control.value;
-        const range = this.control.valueAsNumber - this.minAsNumber;
-        this.track.dataset.range = range > 0 ? range.toString() : '1';
-        this.track.dataset.step = this.control.step;
-        this.control.max = this.controlMax;
+        if (!this.supportsTypedAttr) {
+          this.track.style.setProperty('--_slider-min', this.control.min);
+        }
+        this.updateTrackInput('max', this.control.max);
+        this.updateTrackInput('step', this.control.step);
         this.control.value = this.value;
-        this.updateControlValue();
+        if (this.value !== this.control.value) {
+          this.value = this.control.value;
+        } else {
+          this.updateControlValue();
+          this.setFormValue(this.value);
+        }
         break;
       }
     }
@@ -124,7 +139,7 @@ export class Slider extends FASTElement implements SliderConfiguration {
    *
    * @public
    * @remarks
-   * Reflects the {@link https://developer.mozilla.org/en-US/docs/Web/API/ElementInternals/willValidate | `ElemenentInternals.willValidate`} property.
+   * Reflects the {@link https://developer.mozilla.org/en-US/docs/Web/API/ElementInternals/willValidate | `ElementInternals.willValidate`} property.
    */
   public get willValidate() {
     return this.elementInternals.willValidate;
@@ -134,7 +149,7 @@ export class Slider extends FASTElement implements SliderConfiguration {
    * Checks the element's validity.
    * @public
    * @remarks
-   * Reflects the {@link https://developer.mozilla.org/en-US/docs/Web/API/ElementInternals/checkValidity | `ElemenentInternals.checkValidity`} method.
+   * Reflects the {@link https://developer.mozilla.org/en-US/docs/Web/API/ElementInternals/checkValidity | `ElementInternals.checkValidity`} method.
    */
   public checkValidity() {
     return this.elementInternals.checkValidity();
@@ -144,7 +159,7 @@ export class Slider extends FASTElement implements SliderConfiguration {
    * Reports the element's validity.
    * @public
    * @remarks
-   * Reflects the {@link https://developer.mozilla.org/en-US/docs/Web/API/ElementInternals/reportValidity | `ElemenentInternals.reportValidity`} method.
+   * Reflects the {@link https://developer.mozilla.org/en-US/docs/Web/API/ElementInternals/reportValidity | `ElementInternals.reportValidity`} method.
    */
   public reportValidity() {
     return this.elementInternals.reportValidity();
@@ -205,11 +220,8 @@ export class Slider extends FASTElement implements SliderConfiguration {
       return;
     }
 
-    const nextAsNumber = parseFloat(value);
-    this.control.value = (Number.isFinite(nextAsNumber) ? nextAsNumber : this.minAsNumber).toString();
-    this._value = limit(this.minAsNumber, this.maxAsNumber, this.control.valueAsNumber).toString();
-    this.elementInternals.ariaValueNow = this._value;
-    this.elementInternals.ariaValueText = this.valueTextFormatter(this._value);
+    this.control.value = value;
+    this._value = this.control.value;
     this.updateControlValue();
     this.$emit('change');
     this.setFormValue(this._value);
@@ -222,7 +234,7 @@ export class Slider extends FASTElement implements SliderConfiguration {
    * @internal
    */
   formResetCallback(): void {
-    this.value = this.initialValue ?? this.midpoint;
+    this.value = this.initialValue ?? '';
   }
 
   /**
@@ -271,33 +283,9 @@ export class Slider extends FASTElement implements SliderConfiguration {
   @observable
   public controlDisabled: boolean = false;
 
-  /**
-   * Native step-aligned maximum; the public value remains clamped to max.
-   *
-   * @internal
-   */
-  @observable
-  public controlMax: string = '100';
-
-  /**
-   * @internal
-   */
-  @observable
-  public direction: Direction = Direction.ltr;
-
-  /**
-   * @internal
-   */
-  @observable
-  public isDragging: boolean = false;
-
-  private pointerController?: AbortController;
-  private pointerupHandler = (): void => {
-    this.controlPointerdownHandler(null);
-  };
-  private pointercancelHandler = (): void => {
-    this.controlPointerdownHandler(null);
-  };
+  private accessibilityObserver?: MutationObserver;
+  private readonly supportsTypedAttr =
+    this.ownerDocument.defaultView?.CSS?.supports('opacity', 'attr(data-value type(<number>), 0)') ?? false;
 
   /**
    * The value property, typed as a number.
@@ -313,18 +301,14 @@ export class Slider extends FASTElement implements SliderConfiguration {
   }
 
   /**
-   * Custom function that generates a string for the component's "ariaValueText" on element internals based on the current value.
+   * Custom function that generates the accessible value text based on the current value.
    *
    * @public
    */
   @observable
   public valueTextFormatter: (value: string) => string = () => '';
-  protected valueTextFormatterChanged() {
-    if (typeof this.valueTextFormatter === 'function') {
-      this.elementInternals.ariaValueText = this.valueTextFormatter(this._value);
-    } else {
-      this.elementInternals.ariaValueText = '';
-    }
+  protected valueTextFormatterChanged(): void {
+    this.updateControlValue();
   }
 
   /**
@@ -340,15 +324,12 @@ export class Slider extends FASTElement implements SliderConfiguration {
   }
 
   /**
-   * Returns true if the component is disabled, taking into account the `disabled`
-   * attribute, `aria-disabled` attribute, and the `:disabled` pseudo-class.
+   * Returns true if the component or its associated fieldset is disabled.
    *
    * @internal
    */
   protected get isDisabled() {
-    return (
-      this.disabled || this.elementInternals?.ariaDisabled === 'true' || (this.isConnected && this.matches(':disabled'))
-    );
+    return this.disabled || this.controlDisabled || (this.isConnected && this.matches(':disabled'));
   }
 
   /**
@@ -361,12 +342,8 @@ export class Slider extends FASTElement implements SliderConfiguration {
   @attr({ converter: numberLikeStringConverter })
   public min: string = '';
   protected minChanged(): void {
-    this.elementInternals.ariaValueMin = `${this.minAsNumber}`;
     if (this.$fastController.isConnected) {
       this.handleChange(this, 'min');
-      if (this.minAsNumber > this.valueAsNumber) {
-        this.value = this.min!;
-      }
     }
   }
 
@@ -378,7 +355,7 @@ export class Slider extends FASTElement implements SliderConfiguration {
   private get minAsNumber(): number {
     if (this.min !== undefined) {
       const parsed = parseFloat(this.min);
-      if (!Number.isNaN(parsed)) {
+      if (Number.isFinite(parsed)) {
         return parsed;
       }
     }
@@ -395,12 +372,8 @@ export class Slider extends FASTElement implements SliderConfiguration {
   @attr({ converter: numberLikeStringConverter })
   public max: string = '';
   protected maxChanged(): void {
-    this.elementInternals.ariaValueMax = `${this.maxAsNumber}`;
     if (this.$fastController.isConnected) {
       this.handleChange(this, 'max');
-      if (this.maxAsNumber < this.valueAsNumber) {
-        this.value = this.max!;
-      }
     }
   }
 
@@ -412,7 +385,7 @@ export class Slider extends FASTElement implements SliderConfiguration {
   private get maxAsNumber(): number {
     if (this.max !== undefined) {
       const parsed = parseFloat(this.max);
-      if (!Number.isNaN(parsed)) {
+      if (Number.isFinite(parsed)) {
         return parsed;
       }
     }
@@ -429,10 +402,8 @@ export class Slider extends FASTElement implements SliderConfiguration {
   @attr({ converter: numberLikeStringConverter })
   public step: string = '';
   protected stepChanged(): void {
-    // Update value to align with the new step if needed.
     if (this.$fastController.isConnected) {
       this.handleChange(this, 'step');
-      this.value = this._value;
     }
   }
 
@@ -444,7 +415,7 @@ export class Slider extends FASTElement implements SliderConfiguration {
   private get stepAsNumber(): number {
     if (this.step !== undefined) {
       const parsed = parseFloat(this.step);
-      if (!Number.isNaN(parsed) && parsed > 0) {
+      if (Number.isFinite(parsed) && parsed > 0) {
         return parsed;
       }
     }
@@ -467,9 +438,6 @@ export class Slider extends FASTElement implements SliderConfiguration {
    */
   @attr
   public orientation?: Orientation;
-  protected orientationChanged(prev: Orientation | undefined, next: Orientation | undefined) {
-    this.elementInternals.ariaOrientation = next ?? Orientation.horizontal;
-  }
 
   /**
    * The selection mode.
@@ -481,13 +449,6 @@ export class Slider extends FASTElement implements SliderConfiguration {
   @attr
   public mode: SliderMode = SliderMode.singleValue;
 
-  constructor() {
-    super();
-
-    this.elementInternals.role = 'slider';
-    this.elementInternals.ariaOrientation = this.orientation ?? SliderOrientation.horizontal;
-  }
-
   public connectedCallback(): void {
     super.connectedCallback();
 
@@ -496,11 +457,14 @@ export class Slider extends FASTElement implements SliderConfiguration {
         return;
       }
 
-      this.direction = getDirection(this);
-
       this.setDisabledSideEffect(this.disabled || this.matches(':disabled'));
       this.handleChange(this, 'step');
-      this.setupDefaultValue();
+      this.syncControlAccessibility();
+      this.accessibilityObserver ??= new MutationObserver(this.syncControlAccessibility);
+      this.accessibilityObserver.observe(this, {
+        attributes: true,
+        attributeFilter: ['aria-label', 'aria-description', ...ariaRelations.map(([attribute]) => attribute)],
+      });
     });
 
     maybeSetAutoFocus(this);
@@ -512,8 +476,7 @@ export class Slider extends FASTElement implements SliderConfiguration {
   public disconnectedCallback(): void {
     super.disconnectedCallback();
 
-    this.pointerController?.abort();
-    this.isDragging = false;
+    this.accessibilityObserver?.disconnect();
   }
 
   /**
@@ -522,7 +485,7 @@ export class Slider extends FASTElement implements SliderConfiguration {
    * @public
    */
   public increment(): void {
-    this.control.stepUp(this.direction === Direction.rtl ? -1 : 1);
+    this.control.stepUp(this.matches(':dir(rtl)') ? -1 : 1);
     this.value = this.control.value;
   }
 
@@ -532,75 +495,24 @@ export class Slider extends FASTElement implements SliderConfiguration {
    * @public
    */
   public decrement(): void {
-    this.control.stepDown(this.direction === Direction.rtl ? -1 : 1);
+    this.control.stepDown(this.matches(':dir(rtl)') ? -1 : 1);
     this.value = this.control.value;
-  }
-
-  /**
-   * @internal
-   */
-  public keydownHandler(event: KeyboardEvent): boolean {
-    if (this.isDisabled) {
-      return true;
-    }
-
-    switch (event.key) {
-      case 'Home':
-        event.preventDefault();
-        this.value =
-          this.direction !== Direction.rtl && this.orientation !== Orientation.vertical
-            ? `${this.minAsNumber}`
-            : `${this.maxAsNumber}`;
-        break;
-      case 'End':
-        event.preventDefault();
-        this.value =
-          this.direction !== Direction.rtl && this.orientation !== Orientation.vertical
-            ? `${this.maxAsNumber}`
-            : `${this.minAsNumber}`;
-        break;
-      case 'ArrowRight':
-      case 'ArrowUp':
-        if (!event.shiftKey) {
-          event.preventDefault();
-          this.increment();
-        }
-        break;
-      case 'ArrowLeft':
-      case 'ArrowDown':
-        if (!event.shiftKey) {
-          event.preventDefault();
-          this.decrement();
-        }
-        break;
-    }
-
-    return true;
   }
 
   private updateControlValue(): void {
     if (this.control && this.track) {
-      this.track.dataset.value = this.control.value;
+      this.updateTrackInput('value', this.control.value);
+      this.control.ariaValueText =
+        typeof this.valueTextFormatter === 'function' ? this.valueTextFormatter(this.value) : '';
     }
   }
 
-  private get midpoint(): string {
-    return `${(this.maxAsNumber + this.minAsNumber) / 2}`;
-  }
-
-  private setupDefaultValue(): void {
-    if (!this._value) {
-      this.value = this.initialValue ?? this.midpoint;
+  private updateTrackInput(name: 'value' | 'max' | 'step', value: string): void {
+    if (this.supportsTypedAttr) {
+      this.track.dataset[name] = value;
+    } else {
+      this.track.style.setProperty(`--_slider-${name}`, value);
     }
-
-    if (
-      !Number.isNaN(this.valueAsNumber) &&
-      (this.valueAsNumber < this.minAsNumber || this.valueAsNumber > this.maxAsNumber)
-    ) {
-      this.value = this.midpoint;
-    }
-
-    this.elementInternals.ariaValueNow = this.value;
   }
 
   /**
@@ -621,39 +533,51 @@ export class Slider extends FASTElement implements SliderConfiguration {
    */
   public controlChangeHandler(event: Event): boolean {
     event.stopPropagation();
-    this.controlPointerdownHandler(null);
+    this.clickHandler();
     return true;
   }
 
   /**
    * @internal
    */
-  public controlFocusHandler(): boolean {
-    if (!this.isDragging) {
-      this.focus();
+  public clickHandler(): boolean {
+    // Safari does not focus range inputs on pointer interaction or label activation.
+    if (!this.isDisabled) {
+      this.control.focus();
     }
     return true;
   }
 
-  /**
-   * @internal
-   */
-  public controlPointerdownHandler = (event: PointerEvent | null): boolean => {
-    const wasDragging = this.isDragging;
-    this.pointerController?.abort();
-    this.isDragging = event !== null && event.button === 0 && !this.isDisabled;
-    if (this.isDragging) {
-      this.pointerController = new AbortController();
-      const options = { once: true, signal: this.pointerController.signal };
-      // Native release events can target outside the input after dragging past its bounds.
-      this.ownerDocument.addEventListener('pointerup', this.pointerupHandler, options);
-      this.ownerDocument.addEventListener('pointercancel', this.pointercancelHandler, options);
+  private syncControlAccessibility = (): void => {
+    if (!this.control) {
+      return;
     }
-    // Moving focus out of the native input during a drag cancels it in Firefox.
-    if (wasDragging && event === null && !this.isDisabled) {
-      this.focus();
+
+    const control = this.control;
+
+    for (const attribute of ['aria-label', 'aria-description']) {
+      const value = this.getAttribute(attribute);
+      if (value !== null) {
+        control.setAttribute(attribute, value);
+        this.removeAttribute(attribute);
+      }
     }
-    return true;
+
+    for (const [attribute, property] of ariaRelations) {
+      if (!this.hasAttribute(attribute)) {
+        continue;
+      }
+      // @ts-expect-error: Baseline 2025
+      const references: ReadonlyArray<Element> | null = this[property];
+      // @ts-expect-error: Baseline 2025
+      control[property] = references?.length ? Array.from(references) : null;
+      if (!references?.length) {
+        control.removeAttribute(attribute);
+      }
+      this.removeAttribute(attribute);
+    }
+
+    this.accessibilityObserver?.takeRecords();
   };
 
   /**
@@ -661,12 +585,7 @@ export class Slider extends FASTElement implements SliderConfiguration {
    */
   private setDisabledSideEffect(disabled: boolean = this.isDisabled): void {
     Updates.enqueue(() => {
-      this.elementInternals.ariaDisabled = disabled.toString();
       this.controlDisabled = disabled;
-      if (disabled) {
-        this.controlPointerdownHandler(null);
-      }
-      this.tabIndex = disabled ? -1 : 0;
     });
   }
 }

@@ -27,7 +27,7 @@ export type SlottableInput = HTMLElement &
     checked?: boolean;
     value?: string;
 
-    // Dropdown
+    // Components whose labelable control is internal (Dropdown and Slider).
     control?: HTMLButtonElement | HTMLInputElement;
     constructor: {
       elementIdentity?: string;

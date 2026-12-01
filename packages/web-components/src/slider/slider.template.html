@@ -1,23 +1,20 @@
-<f-template name="fluent-slider" shadowrootmode="open">
-  <template @keydown="{keydownHandler($e)}">
+<f-template name="fluent-slider" shadowrootmode="open" shadowrootdelegatesfocus>
+  <template @click="{clickHandler()}">
     {{styles}}
     <input
       f-ref="{control}"
       class="control"
       type="range"
-      tabindex="-1"
-      aria-hidden="true"
       min="{{min}}"
-      max="{{controlMax}}"
+      max="{{max}}"
       step="{{step}}"
+      aria-orientation="{{orientation}}"
       :value="{{value}}"
       ?disabled="{{controlDisabled}}"
-      @focus="{controlFocusHandler()}"
-      @pointerdown="{controlPointerdownHandler($e)}"
       @input="{controlInputHandler($e)}"
       @change="{controlChangeHandler($e)}"
     />
-    <div f-ref="{track}" part="track-container" class="track">
+    <div f-ref="{track}" part="track-container" class="track" aria-hidden="true">
       <div f-ref="{thumb}" part="thumb-container" class="thumb-container">
         <slot name="thumb"><div class="thumb"></div></slot>
       </div>

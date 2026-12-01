@@ -3590,8 +3590,9 @@ export const shadow8Brand = "var(--shadow8Brand)";
 
 // @public
 export class Slider extends FASTElement implements SliderConfiguration {
-    constructor();
     checkValidity(): boolean;
+    // @internal (undocumented)
+    clickHandler(): boolean;
     // (undocumented)
     connectedCallback(): void;
     // @internal (undocumented)
@@ -3600,22 +3601,16 @@ export class Slider extends FASTElement implements SliderConfiguration {
     controlChangeHandler(event: Event): boolean;
     // @internal
     controlDisabled: boolean;
-    // @internal (undocumented)
-    controlFocusHandler(): boolean;
     // @internal
     controlInputHandler(event: Event): boolean;
-    // @internal
-    controlMax: string;
-    // @internal (undocumented)
-    controlPointerdownHandler: (event: PointerEvent | null) => boolean;
     decrement(): void;
-    // @internal (undocumented)
-    direction: Direction;
     disabled: boolean;
     // (undocumented)
     protected disabledChanged(): void;
     // @internal (undocumented)
     disconnectedCallback(): void;
+    // @internal
+    static readonly elementIdentity = "slider";
     // @internal
     elementInternals: ElementInternals;
     static formAssociated: boolean;
@@ -3631,10 +3626,6 @@ export class Slider extends FASTElement implements SliderConfiguration {
     protected initialValueChanged(_: string, next: string): void;
     // @internal
     protected get isDisabled(): boolean;
-    // @internal (undocumented)
-    isDragging: boolean;
-    // @internal (undocumented)
-    keydownHandler(event: KeyboardEvent): boolean;
     get labels(): ReadonlyArray<Node>;
     max: string;
     // (undocumented)
@@ -3644,8 +3635,6 @@ export class Slider extends FASTElement implements SliderConfiguration {
     protected minChanged(): void;
     mode: SliderMode;
     orientation?: Orientation;
-    // (undocumented)
-    protected orientationChanged(prev: Orientation | undefined, next: Orientation | undefined): void;
     reportValidity(): boolean;
     setCustomValidity(message: string): void;
     // @internal
@@ -3673,8 +3662,6 @@ export class Slider extends FASTElement implements SliderConfiguration {
 
 // @public (undocumented)
 export interface SliderConfiguration {
-    // (undocumented)
-    direction?: Direction;
     // (undocumented)
     disabled?: boolean;
     // (undocumented)

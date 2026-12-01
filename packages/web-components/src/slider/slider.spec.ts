@@ -1,4 +1,5 @@
 import { expect, test } from '../../test/playwright/index.js';
+import { tagName as FieldTagName } from '../field/field.options.js';
 import type { Slider } from './slider.js';
 import { tagName } from './slider.options.js';
 
@@ -7,6 +8,44 @@ interface BoundingBox {
   y: number;
   width: number;
   height: number;
+}
+
+// Playwright's accessible-name matcher crashes Firefox on cross-shadow element references.
+function referencedLabel(node: Element): string {
+  return (Reflect.get(node, 'ariaLabelledByElements') ?? []).map((label: Element) => label.textContent).join(' ');
+}
+
+function disableTypedAttributes(): void {
+  const supports = CSS.supports.bind(CSS);
+  Object.defineProperty(CSS, 'supports', {
+    configurable: true,
+    value: (property: string, value?: string) =>
+      (value ?? property).includes('attr(')
+        ? false
+        : value === undefined
+        ? supports(property)
+        : supports(property, value),
+  });
+}
+
+function disableAttributeStyles(node: Slider): void {
+  const root = node.shadowRoot!;
+  const sheets = [...root.adoptedStyleSheets, ...Array.from(root.styleSheets)];
+  let replaced = 0;
+  for (const sheet of sheets) {
+    for (let index = sheet.cssRules.length - 1; index >= 0; index--) {
+      const rule = sheet.cssRules[index];
+      if (rule instanceof CSSSupportsRule && rule.conditionText.includes('attr(')) {
+        const content = Array.from(rule.cssRules, child => child.cssText).join('\n');
+        sheet.deleteRule(index);
+        sheet.insertRule(`@supports not (display: block) { ${content} }`, index);
+        replaced++;
+      }
+    }
+  }
+  if (!replaced) {
+    throw new Error('No typed attr() support rules found to disable');
+  }
 }
 
 test.describe('Slider', () => {
@@ -30,12 +69,14 @@ test.describe('Slider', () => {
     expect(hasError).toBe(false);
   });
 
-  test('should have a default role of `slider`', async ({ fastPage }) => {
+  test('should expose only the native input as a slider', async ({ fastPage, page }) => {
     const { element } = fastPage;
 
     await fastPage.setTemplate();
 
-    await expect(element).toHaveJSProperty('elementInternals.role', 'slider');
+    await expect(page.getByRole('slider')).toHaveCount(1);
+    await expect(element.locator('input')).toHaveRole('slider');
+    await expect(element).toHaveJSProperty('elementInternals.role', null);
   });
 
   test('should have default empty string values if `min`, `max`, and `step` attributes are not set', async ({
@@ -68,22 +109,235 @@ test.describe('Slider', () => {
     expect(await element.evaluate((el: Slider) => el.labels[1].textContent)).toBe('Label 2');
   });
 
-  test('should set a `tabindex` of 0', async ({ fastPage }) => {
+  test('should forward external ARIA relations and react to attribute changes', async ({ fastPage, page }) => {
     const { element } = fastPage;
+    const control = element.locator('input');
+    await fastPage.setTemplate(/* html */ `
+      <span id="label">Volume</span>
+      <span id="description">Choose a volume</span>
+      <div id="details">Volume details</div>
+      <div id="error">Volume error</div>
+      <${tagName}
+        aria-labelledby="label"
+        aria-describedby="description"
+        aria-details="details"
+        aria-errormessage="error"
+      ></${tagName}>
+    `);
 
-    await fastPage.setTemplate();
+    await expect.poll(() => control.evaluate(referencedLabel)).toBe('Volume');
+    for (const [property, id] of [
+      ['ariaLabelledByElements', 'label'],
+      ['ariaDescribedByElements', 'description'],
+      ['ariaDetailsElements', 'details'],
+      ['ariaErrorMessageElements', 'error'],
+    ]) {
+      await expect
+        .poll(() => control.evaluate((node, property) => Reflect.get(node, property)?.[0]?.id, property))
+        .toBe(id);
+    }
 
-    await expect(element).toHaveAttribute('tabindex', '0');
+    await page.locator('#label').evaluate(node => {
+      node.textContent = 'Output level';
+    });
+    await expect.poll(() => control.evaluate(referencedLabel)).toBe('Output level');
+
+    await element.evaluate((node: Slider) => {
+      node.setAttribute('aria-labelledby', '');
+      node.setAttribute('aria-describedby', '');
+      node.ariaLabel = 'Sound';
+      node.ariaDescription = 'Set the output level';
+    });
+    await expect(control).toHaveAccessibleName('Sound');
+    await expect(control).toHaveAccessibleDescription('Set the output level');
+    await expect(element).not.toHaveAttribute('aria-label');
+    await expect(element).not.toHaveAttribute('aria-description');
+    await expect(element).not.toHaveAttribute('aria-labelledby');
+    await expect(element).not.toHaveAttribute('aria-describedby');
+    await expect(page.getByRole('slider')).toHaveCount(1);
   });
 
-  test('should set a default `elementInternals.ariaOrientation` when `orientation` is not defined', async ({
+  test('should forward direct ARIA element references', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const control = element.locator('input');
+    await fastPage.setTemplate(/* html */ `
+      <span id="label">Volume</span>
+      <span id="description">Output level</span>
+      <${tagName}></${tagName}>
+    `);
+    await element.evaluate(node => {
+      const root = node.getRootNode() as Document | ShadowRoot;
+      Reflect.set(node, 'ariaLabelledByElements', [root.getElementById('label')]);
+      Reflect.set(node, 'ariaDescribedByElements', [root.getElementById('description')]);
+    });
+    await expect.poll(() => control.evaluate(referencedLabel)).toBe('Volume');
+    await expect
+      .poll(() =>
+        control.evaluate(node =>
+          Reflect.get(node, 'ariaDescribedByElements')
+            ?.map((element: Element) => element.textContent)
+            .join(' '),
+        ),
+      )
+      .toBe('Output level');
+
+    await page.locator('#label').evaluate(node => {
+      node.textContent = 'Sound';
+    });
+    await expect.poll(() => control.evaluate(referencedLabel)).toBe('Sound');
+  });
+
+  test('should expose forwarded descriptions in the native accessibility tree', async ({
     fastPage,
+    page,
+    context,
+    browserName,
   }) => {
+    test.skip(browserName !== 'chromium', 'The native accessibility tree is inspected through CDP.');
+    await fastPage.setTemplate(/* html */ `
+      <span id="description">Choose a volume</span>
+      <${FieldTagName}>
+        <label slot="label">Volume</label>
+        <${tagName} slot="input" aria-describedby="description" min="10" max="15" step="2" value="15"></${tagName}>
+      </${FieldTagName}>
+    `);
+    await expect(fastPage.element.locator('input')).toHaveAccessibleName('Volume');
+
+    const session = await context.newCDPSession(page);
+    try {
+      await expect
+        .poll(async () => {
+          const { nodes } = await session.send('Accessibility.getFullAXTree');
+          const sliders = nodes.filter(node => node.role?.value === 'slider');
+          return sliders.map(node => ({
+            name: node.name?.value,
+            description: node.description?.value,
+            value: node.value?.value,
+            min: node.properties?.find(property => property.name === 'valuemin')?.value.value,
+            max: node.properties?.find(property => property.name === 'valuemax')?.value.value,
+            orientation: node.properties?.find(property => property.name === 'orientation')?.value.value,
+          }));
+        })
+        .toEqual([
+          { name: 'Volume', description: 'Choose a volume', value: 14, min: 10, max: 15, orientation: 'horizontal' },
+        ]);
+    } finally {
+      await session.detach();
+    }
+  });
+
+  test('should delegate focus and provide a single tab stop without hidden-focus warnings', async ({
+    fastPage,
+    page,
+  }) => {
+    const { element } = fastPage;
+    const control = element.locator('input');
+    const warnings: string[] = [];
+    page.on('console', message => {
+      if (message.text().includes('Blocked aria-hidden')) {
+        warnings.push(message.text());
+      }
+    });
+    await fastPage.setTemplate(/* html */ `
+      <button id="before">Before</button>
+      <${tagName} aria-label="Volume"></${tagName}>
+      <button id="after">After</button>
+    `);
+
+    await page.locator('#before').focus();
+    await page.keyboard.press('Tab');
+    await expect(control).toBeFocused();
+    await expect(control).not.toHaveCSS('box-shadow', 'none');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#after')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(control).toBeFocused();
+
+    await element.evaluate((node: Slider) => node.focus());
+    await expect(control).toBeFocused();
+    const thumb = (await element.locator('.thumb-container').boundingBox()) as BoundingBox;
+    await page.mouse.click(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2);
+    await expect(control).toBeFocused();
+    await expect(control).not.toHaveAttribute('aria-hidden');
+    await expect(page.getByRole('slider')).toHaveCount(1);
+    expect(warnings).toEqual([]);
+  });
+
+  test('should let the native input handle Home, End, and arrow keys', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const control = element.locator('input');
+    await fastPage.setTemplate({ attributes: { min: '10', max: '15', step: '2', value: '12' } });
+    await element.evaluate((node: Slider) => node.focus());
+
+    await page.keyboard.press('End');
+    await expect(element).toHaveJSProperty('value', '14');
+    await expect(control).toHaveValue('14');
+    await expect(control).not.toHaveAttribute('aria-valuenow');
+    await expect(control).not.toHaveAttribute('aria-valuemax');
+    await page.keyboard.press('Home');
+    await expect(element).toHaveJSProperty('value', '10');
+    await page.keyboard.press('ArrowRight');
+    await expect(element).toHaveJSProperty('value', '12');
+  });
+
+  test('should keep forwarded relations working after reconnecting in a shadow root', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    await fastPage.setTemplate(/* html */ `<${tagName}></${tagName}>`);
+    await element.evaluate(node => {
+      const wrapper = node.ownerDocument.createElement('div');
+      node.after(wrapper);
+      const root = wrapper.attachShadow({ mode: 'open' });
+      root.innerHTML = '<span id="label">Shadow volume</span><span id="description">Shadow description</span>';
+      root.appendChild(node);
+      node.setAttribute('aria-labelledby', 'label');
+      node.setAttribute('aria-describedby', 'description');
+    });
+
+    const control = page.locator('input');
+    await expect.poll(() => control.evaluate(referencedLabel)).toBe('Shadow volume');
+    await expect
+      .poll(() => control.evaluate(node => Reflect.get(node, 'ariaDescribedByElements')?.[0]?.textContent))
+      .toBe('Shadow description');
+  });
+
+  test('should move an author-provided accessible name off the host', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    await fastPage.setTemplate({ attributes: { 'aria-label': 'Volume', 'aria-description': 'Output level' } });
+
+    await expect(element.locator('input')).toHaveAccessibleName('Volume');
+    await expect(element.locator('input')).toHaveAccessibleDescription('Output level');
+    await expect(element).not.toHaveAttribute('aria-label');
+    await expect(element).not.toHaveAttribute('aria-description');
+    await expect(page.getByRole('slider', { name: 'Volume' })).toHaveCount(1);
+  });
+
+  test('should preserve an author-provided tabindex when disabled changes', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate({ attributes: { tabindex: '-1' } });
+    await expect(element).toHaveAttribute('tabindex', '-1');
+    await element.evaluate((node: Slider) => {
+      node.disabled = true;
+    });
+    await expect(element.locator('input')).toBeDisabled();
+    await expect(element).toHaveAttribute('tabindex', '-1');
+    await element.evaluate((node: Slider) => {
+      node.disabled = false;
+    });
+    await expect(element.locator('input')).toBeEnabled();
+    await expect(element).toHaveAttribute('tabindex', '-1');
+  });
+
+  test('should use the native orientation default when orientation is not defined', async ({ fastPage }) => {
     const { element } = fastPage;
 
     await fastPage.setTemplate();
 
-    await expect(element).toHaveJSProperty('elementInternals.ariaOrientation', 'horizontal');
+    await expect(element.locator('input')).not.toHaveAttribute('aria-orientation');
+    await element.evaluate((node: Slider) => {
+      node.orientation = 'vertical';
+    });
+    await expect(element).toHaveJSProperty('control.ariaOrientation', 'vertical');
   });
 
   test('should initialize to the initial value if no value property is set', async ({ fastPage }) => {
@@ -92,48 +346,60 @@ test.describe('Slider', () => {
     await fastPage.setTemplate();
 
     await expect(element).toHaveJSProperty('value', '50');
+    await expect(element).toHaveJSProperty('control.value', '50');
   });
 
-  test('should NOT set default `elementInternals.ariaDisabled` when `disabled` is not defined', async ({
-    fastPage,
-  }) => {
+  test('should enable the native input when `disabled` is not defined', async ({ fastPage }) => {
     const { element } = fastPage;
 
     await fastPage.setTemplate();
 
-    await expect(element).toHaveJSProperty('elementInternals.ariaDisabled', 'false');
+    await expect(element).toHaveJSProperty('controlDisabled', false);
   });
 
-  test('should set `elementInternals.ariaDisabled` when the `disabled` attribute is set', async ({ fastPage }) => {
+  test('should disable the native input when the `disabled` attribute is set', async ({ fastPage }) => {
     const { element } = fastPage;
 
     await fastPage.setTemplate({ attributes: { disabled: true } });
 
-    await expect(element).toHaveJSProperty('elementInternals.ariaDisabled', 'true');
+    await expect(element).toHaveJSProperty('controlDisabled', true);
   });
 
-  test('should set the `elementInternals.ariaDisabled` when `disabled` property is true', async ({ fastPage }) => {
+  test('should disable the native input when the `disabled` property is true', async ({ fastPage }) => {
     const { element } = fastPage;
 
     await fastPage.setTemplate();
 
-    await expect(element).toHaveJSProperty('elementInternals.ariaDisabled', 'false');
+    await expect(element).toHaveJSProperty('controlDisabled', false);
 
     await element.evaluate((node: Slider) => {
       node.disabled = true;
     });
 
-    await expect(element).toHaveJSProperty('elementInternals.ariaDisabled', 'true');
+    await expect(element).toHaveJSProperty('controlDisabled', true);
   });
 
-  test('should set a negative `tabindex` when `disabled` is true', async ({ fastPage }) => {
+  test('should skip the disabled native input during tab navigation', async ({ fastPage, page }) => {
     const { element } = fastPage;
 
-    await fastPage.setTemplate({ attributes: { disabled: true } });
-
-    await expect(element).toHaveAttribute('tabindex', '-1');
-
+    await fastPage.setTemplate(/* html */ `
+      <button id="before">Before</button>
+      <${tagName} disabled></${tagName}>
+      <button id="after">After</button>
+    `);
     await expect(element.locator('input')).toBeDisabled();
+    await expect(element).not.toHaveAttribute('tabindex');
+    await page.locator('#before').focus();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#after')).toBeFocused();
+
+    await element.evaluate((node: Slider) => {
+      node.disabled = false;
+    });
+    await expect(element.locator('input')).toBeEnabled();
+    await page.locator('#before').focus();
+    await page.keyboard.press('Tab');
+    await expect(element.locator('input')).toBeFocused();
   });
 
   test('should be enabled/disabled by the associated fieldset', async ({ fastPage, page }) => {
@@ -155,10 +421,9 @@ test.describe('Slider', () => {
 
     await expect(element).not.toHaveAttribute('disabled');
 
-    // But `ariaDisabled` and `tabIndex` should be updated.
-    await expect(element).toHaveJSProperty('elementInternals.ariaDisabled', 'true');
+    await expect(element).toHaveJSProperty('controlDisabled', true);
 
-    await expect(element).toHaveAttribute('tabindex', '-1');
+    await expect(element).not.toHaveAttribute('tabindex');
 
     await expect(element.locator('input')).toBeDisabled();
 
@@ -169,56 +434,83 @@ test.describe('Slider', () => {
 
     await expect(element).not.toHaveAttribute('disabled');
 
-    // But `ariaDisabled` and `tabIndex` should be updated.
-    await expect(element).toHaveJSProperty('elementInternals.ariaDisabled', 'false');
+    await expect(element).toHaveJSProperty('controlDisabled', false);
 
-    await expect(element).toHaveAttribute('tabindex', '0');
+    await expect(element).not.toHaveAttribute('tabindex');
 
     await expect(element.locator('input')).toBeEnabled();
   });
 
-  test('should set `elementInternals.ariaOrientation` to `horizontal` when `orientation` is set to `horizontal`', async ({
+  test('should set `control.ariaOrientation` to `horizontal` when `orientation` is set to `horizontal`', async ({
     fastPage,
   }) => {
     const { element } = fastPage;
     await fastPage.setTemplate({ attributes: { orientation: 'horizontal' } });
 
-    await expect(element).toHaveJSProperty('elementInternals.ariaOrientation', 'horizontal');
+    await expect(element).toHaveJSProperty('control.ariaOrientation', 'horizontal');
+
+    await element.evaluate((node: Slider) => {
+      node.orientation = 'vertical';
+    });
+    await expect(element).toHaveJSProperty('control.ariaOrientation', 'vertical');
+
+    await element.evaluate((node: Slider) => {
+      node.orientation = undefined;
+    });
+    await expect(element.locator('input')).not.toHaveAttribute('aria-orientation');
   });
 
-  test('should set `elementInternals.ariaOrientation` to `vertical` when `orientation` is set to `vertical`', async ({
+  test('should set `control.ariaOrientation` to `vertical` when `orientation` is set to `vertical`', async ({
     fastPage,
   }) => {
     const { element } = fastPage;
     await fastPage.setTemplate({ attributes: { orientation: 'vertical' } });
 
-    await expect(element).toHaveJSProperty('elementInternals.ariaOrientation', 'vertical');
+    await expect(element).toHaveJSProperty('control.ariaOrientation', 'vertical');
   });
 
-  test('should set `elementInternals.ariaValueNow` with the `value` property when provided', async ({ fastPage }) => {
+  test('should set `control.value` with the `value` property when provided', async ({ fastPage }) => {
     const { element } = fastPage;
 
     await fastPage.setTemplate({ attributes: { value: '8' } });
 
-    await expect(element).toHaveJSProperty('elementInternals.ariaValueNow', '8');
+    await expect(element).toHaveJSProperty('control.value', '8');
+    await expect(element.locator('input')).not.toHaveAttribute('aria-valuenow');
   });
 
-  test('should set `elementInternals.ariaValueMin` with the `min` property when provided', async ({ fastPage }) => {
+  test('should expose the minimum natively without an ARIA override', async ({ fastPage }) => {
     const { element } = fastPage;
+    const control = element.locator('input');
 
-    await fastPage.setTemplate({ attributes: { min: '0' } });
+    await fastPage.setTemplate({ attributes: { min: '10' } });
+    await expect(control).toHaveAttribute('min', '10');
+    await expect(control).not.toHaveAttribute('aria-valuemin');
 
-    await expect(element).toHaveJSProperty('elementInternals.ariaValueMin', '0');
+    await element.evaluate((node: Slider) => {
+      node.min = '20';
+    });
+    await expect(control).toHaveAttribute('min', '20');
+    await expect(control).not.toHaveAttribute('aria-valuemin');
   });
 
-  test('should set `elementInternals.ariaValueMax` attribute with the `max` property when provided', async ({
-    fastPage,
-  }) => {
+  test('should expose the maximum natively without an ARIA override', async ({ fastPage, page }) => {
     const { element } = fastPage;
+    const control = element.locator('input');
 
     await fastPage.setTemplate({ attributes: { max: '75' } });
 
-    await expect(element).toHaveJSProperty('elementInternals.ariaValueMax', '75');
+    await expect(element).toHaveJSProperty('control.max', '75');
+    await expect(control).not.toHaveAttribute('aria-valuemax');
+
+    await element.evaluate((node: Slider) => {
+      node.step = '3';
+      node.max = '';
+    });
+    await element.evaluate((node: Slider) => node.focus());
+    await page.keyboard.press('End');
+    await expect(element).toHaveJSProperty('value', '99');
+    await expect(control).toHaveValue('99');
+    await expect(control).not.toHaveAttribute('aria-valuemax');
   });
 
   test.describe('valueAsNumber', () => {
@@ -243,7 +535,7 @@ test.describe('Slider', () => {
     });
   });
 
-  test('should set `elementInternals.ariaValueText` attribute with the result of the valueTextFormatter() method', async ({
+  test('should set `control.ariaValueText` attribute with the result of the valueTextFormatter() method', async ({
     fastPage,
   }) => {
     const { element } = fastPage;
@@ -254,17 +546,49 @@ test.describe('Slider', () => {
       node.valueTextFormatter = () => 'Seventy Five Years';
     });
 
-    await expect(element).toHaveJSProperty('elementInternals.ariaValueText', 'Seventy Five Years');
+    await expect(element).toHaveJSProperty('control.ariaValueText', 'Seventy Five Years');
 
     await element.evaluate((node: Slider) => {
       node.valueTextFormatter = value => `New value is ${value}`;
       node.value = '100';
     });
 
-    await expect(element).toHaveJSProperty('elementInternals.ariaValueText', 'New value is 100');
+    await expect(element).toHaveJSProperty('control.ariaValueText', 'New value is 100');
   });
 
   test.describe('increment and decrement methods', () => {
+    test('should follow current inherited and explicit dir values', async ({ fastPage, page }) => {
+      const { element } = fastPage;
+      await fastPage.setTemplate(/* html */ `
+        <div id="container" dir="rtl">
+          <${tagName} value="50" step="5"></${tagName}>
+        </div>
+      `);
+
+      await element.evaluate((node: Slider) => node.increment());
+      await expect(element).toHaveJSProperty('value', '45');
+      await element.evaluate((node: Slider) => node.decrement());
+      await expect(element).toHaveJSProperty('value', '50');
+
+      await page.locator('#container').evaluate((node: HTMLElement) => {
+        node.dir = 'ltr';
+      });
+      await element.evaluate((node: Slider) => node.increment());
+      await expect(element).toHaveJSProperty('value', '55');
+
+      await element.evaluate((node: Slider) => {
+        node.dir = 'rtl';
+        node.decrement();
+      });
+      await expect(element).toHaveJSProperty('value', '60');
+
+      await element.evaluate((node: Slider) => {
+        node.removeAttribute('dir');
+        node.decrement();
+      });
+      await expect(element).toHaveJSProperty('value', '55');
+    });
+
     test('should increment the value when the `increment()` method is invoked', async ({ fastPage }) => {
       const { element } = fastPage;
 
@@ -275,7 +599,7 @@ test.describe('Slider', () => {
       });
 
       await expect(element).toHaveJSProperty('value', '55');
-      await expect(element).toHaveJSProperty('elementInternals.ariaValueNow', '55');
+      await expect(element).toHaveJSProperty('control.value', '55');
     });
 
     test('should decrement the value when the `decrement()` method is invoked', async ({ fastPage }) => {
@@ -288,7 +612,7 @@ test.describe('Slider', () => {
       });
 
       await expect(element).toHaveJSProperty('value', '45');
-      await expect(element).toHaveJSProperty('elementInternals.ariaValueNow', '45');
+      await expect(element).toHaveJSProperty('control.value', '45');
     });
 
     test('should increment the value when the `increment()` method is invoked and step is not provided', async ({
@@ -303,7 +627,7 @@ test.describe('Slider', () => {
       });
 
       await expect(element).toHaveJSProperty('value', '51');
-      await expect(element).toHaveJSProperty('elementInternals.ariaValueNow', '51');
+      await expect(element).toHaveJSProperty('control.value', '51');
     });
 
     test('should decrement the value when the `decrement()` method is invoked and step is not provided', async ({
@@ -318,7 +642,7 @@ test.describe('Slider', () => {
       });
 
       await expect(element).toHaveJSProperty('value', '49');
-      await expect(element).toHaveJSProperty('elementInternals.ariaValueNow', '49');
+      await expect(element).toHaveJSProperty('control.value', '49');
     });
   });
 
@@ -387,7 +711,7 @@ test.describe('Slider', () => {
 
     await expect(element).toHaveJSProperty('value', '100');
 
-    await expect(element).toHaveJSProperty('elementInternals.ariaValueNow', '100');
+    await expect(element).toHaveJSProperty('control.value', '100');
 
     await element.evaluate((node: Slider) => {
       node.value = '-5';
@@ -439,7 +763,7 @@ test.describe('Slider', () => {
 
     await expect(element).toHaveJSProperty('value', '4');
 
-    await expect(element).toHaveJSProperty('elementInternals.ariaValueNow', '4');
+    await expect(element).toHaveJSProperty('control.value', '4');
   });
 
   test('should initialize to the provided value property when set pre-connection', async ({ fastPage, page }) => {
@@ -456,7 +780,7 @@ test.describe('Slider', () => {
     }, tagName);
 
     await expect(element).toHaveJSProperty('value', '3');
-    await expect(element).toHaveJSProperty('elementInternals.ariaValueNow', '3');
+    await expect(element).toHaveJSProperty('control.value', '3');
   });
 
   test('should initialize to the provided value attribute when set post-connection', async ({ fastPage }) => {
@@ -469,7 +793,7 @@ test.describe('Slider', () => {
     });
 
     await expect(element).toHaveJSProperty('value', '3');
-    await expect(element).toHaveJSProperty('elementInternals.ariaValueNow', '3');
+    await expect(element).toHaveJSProperty('control.value', '3');
   });
 
   test('should use the updated fractional step when incrementing', async ({ fastPage, page }) => {
@@ -679,12 +1003,14 @@ test.describe('Slider', () => {
           }) => {
             const { element } = fastPage;
             await fastPage.setTemplate({ attributes: { orientation, dir, size, value: '0' } });
+            await expect(element.locator('.track')).not.toHaveCSS('background-image', 'none');
+            await expect(element.locator('.thumb-container')).not.toHaveCSS('translate', 'none');
 
             const axis = orientation === 'vertical' ? 'y' : 'x';
             const dimension = orientation === 'vertical' ? 'height' : 'width';
             const reversed = orientation === 'vertical' || dir === 'rtl';
 
-            for (const value of [0, 1, 99, 100]) {
+            for (const value of [0, 1, 50, 73, 99, 100]) {
               await element.evaluate((node: Slider, value) => {
                 node.valueAsNumber = value;
               }, value);
@@ -891,7 +1217,7 @@ test.describe('Slider', () => {
           const styles = getComputedStyle(node);
           return {
             color: getComputedStyle(node.track).color,
-            inset: parseFloat(styles.getPropertyValue('--thumb-size')) / 2,
+            inset: parseFloat(styles.getPropertyValue('--_thumb-size')) / 2,
           };
         });
         const screenshot = await element.locator('.track').screenshot({ scale: 'css' });
@@ -997,17 +1323,71 @@ test.describe('Slider', () => {
     await element.evaluate((node: Slider) => {
       node.step = '2';
     });
-    await expect(element).toHaveJSProperty('value', '15');
-    await expect(control).toHaveValue('16');
+    await expect(element).toHaveJSProperty('value', '14');
+    await expect(control).toHaveValue('14');
   });
 
-  for (const { max, step, endpoint, nativeMax, previous } of [
-    { max: '15', step: '2', endpoint: '15', nativeMax: '16', previous: '14' },
-    { max: '15.7', step: '2', endpoint: '15.7', nativeMax: '16', previous: '14' },
-    { max: '14.2', step: '2', endpoint: '14', nativeMax: '14', previous: '12' },
-    { max: '10.2', step: '1', endpoint: '10', nativeMax: '10', previous: '10' },
+  test('should synchronize values re-snapped by native constraint changes', async ({ fastPage }) => {
+    const { element } = fastPage;
+    await fastPage.setTemplate({ attributes: { min: '0', max: '10', step: '2', value: '4' } });
+
+    await element.evaluate((node: Slider) => {
+      node.min = '1';
+    });
+    await expect(element).toHaveJSProperty('value', '5');
+    await expect(element.locator('input')).toHaveValue('5');
+
+    await element.evaluate((node: Slider) => {
+      node.max = '4';
+    });
+    await expect(element).toHaveJSProperty('value', '3');
+    await expect(element.locator('input')).toHaveValue('3');
+
+    await element.evaluate((node: Slider) => {
+      node.value = '';
+    });
+    await expect(element).toHaveJSProperty('value', '3');
+  });
+
+  test('should use native defaults for non-finite constraints', async ({ fastPage }) => {
+    const { element } = fastPage;
+    await fastPage.setTemplate({ attributes: { min: 'Infinity', max: 'Infinity', step: 'Infinity', value: '50' } });
+
+    await expect(element).toHaveJSProperty('value', '50');
+    await expect(element.locator('.track')).not.toHaveCSS('background-image', 'none');
+    await element.evaluate((node: Slider) => node.increment());
+    await expect(element).toHaveJSProperty('value', '51');
+    await expect(element.locator('input')).toHaveValue('51');
+  });
+
+  test('should submit and reset the native snapped value', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} name="volume" min="10" max="15" step="2" value="12"></${tagName}>
+      </form>
+    `);
+    await expect.poll(() => element.evaluate(node => new FormData(node.closest('form')!).get('volume'))).toBe('12');
+
+    await element.evaluate((node: Slider) => {
+      node.value = '15';
+    });
+    await expect(element).toHaveJSProperty('value', '14');
+    await expect.poll(() => element.evaluate(node => new FormData(node.closest('form')!).get('volume'))).toBe('14');
+
+    await page.locator('form').evaluate((form: HTMLFormElement) => form.reset());
+    await expect(element).toHaveJSProperty('value', '12');
+    await expect.poll(() => element.evaluate(node => new FormData(node.closest('form')!).get('volume'))).toBe('12');
+  });
+
+  for (const { max, step, endpoint, previous } of [
+    { max: '15', step: '2', endpoint: '14', previous: '12' },
+    { max: '15.7', step: '2', endpoint: '14', previous: '12' },
+    { max: '14.2', step: '2', endpoint: '14', previous: '12' },
+    { max: '10.2', step: '1', endpoint: '10', previous: '10' },
+    { max: '10.7', step: '1', endpoint: '10', previous: '10' },
   ]) {
-    test(`should preserve off-step maximum ${max} with native stepping`, async ({ fastPage }) => {
+    test(`should respect native stepping with off-step maximum ${max}`, async ({ fastPage }) => {
       const { element } = fastPage;
       const control = element.locator('input');
       await fastPage.setTemplate({ attributes: { min: '10', max, step, value: '10' } });
@@ -1016,10 +1396,14 @@ test.describe('Slider', () => {
         node.value = '100';
       });
       await expect(element).toHaveJSProperty('value', endpoint);
-      await expect(element).toHaveJSProperty('elementInternals.ariaValueNow', endpoint);
-      await expect(element).toHaveJSProperty('elementInternals.ariaValueMax', max);
-      await expect(control).toHaveAttribute('max', nativeMax);
-      await expect(control).toHaveValue(nativeMax);
+      await expect(element).toHaveJSProperty('control.value', endpoint);
+      await expect(element).toHaveJSProperty('control.max', max);
+      await expect(control).toHaveAttribute('max', max);
+      await expect(control).toHaveValue(endpoint);
+      await expect(control).not.toHaveAttribute('aria-valuemax');
+      await expect(control).not.toHaveAttribute('aria-valuenow');
+      await expect(element.locator('.track')).not.toHaveCSS('background-image', 'none');
+      await expect(element.locator('.thumb-container')).not.toHaveCSS('translate', 'none');
 
       await element.evaluate((node: Slider) => {
         node.decrement();
@@ -1063,17 +1447,102 @@ test.describe('Slider', () => {
     await page.mouse.move(trackBox.x + trackBox.width, y);
     await page.mouse.up();
 
-    await expect(element).toHaveJSProperty('value', '15');
+    await expect(element).toHaveJSProperty('value', '14');
     await expect
       .poll(async () => {
         const box = (await thumb.boundingBox()) as BoundingBox;
-        return box.x + box.width - trackBox.x - trackBox.width;
+        return (box.x - trackBox.x) / (trackBox.width - box.width);
       })
-      .toBeCloseTo(0, 1);
+      .toBeCloseTo(0.8, 2);
+  });
+
+  test('should write only the track inputs needed by the browser', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    await fastPage.setTemplate({ attributes: { min: '10', max: '20', step: '0.5', value: '12' } });
+    const supportsTypedAttr = await page.evaluate(() => CSS.supports('opacity', 'attr(data-value type(<number>), 0)'));
+
+    await element.evaluate((node: Slider) => {
+      node.min = '11';
+      node.max = '17';
+      node.step = '1';
+      node.value = '15';
+    });
+    const inputs = await element.evaluate((node: Slider) => ({
+      attributes: { ...node.track.dataset },
+      variables: Object.fromEntries(
+        Array.from(node.track.style, name => [name, node.track.style.getPropertyValue(name)]),
+      ),
+    }));
+
+    expect(inputs).toEqual(
+      supportsTypedAttr
+        ? { attributes: { max: '17', step: '1', value: '15' }, variables: {} }
+        : {
+            attributes: {},
+            variables: {
+              '--_slider-min': '11',
+              '--_slider-max': '17',
+              '--_slider-step': '1',
+              '--_slider-value': '15',
+            },
+          },
+    );
   });
 
   for (const orientation of ['horizontal', 'vertical']) {
     for (const dir of ['ltr', 'rtl']) {
+      test(`should position the thumb with CSS variables in ${orientation} ${dir}`, async ({ fastPage, page }) => {
+        const { element } = fastPage;
+        await page.addInitScript(disableTypedAttributes);
+        await page.evaluate(disableTypedAttributes);
+        await fastPage.setTemplate({
+          attributes: { orientation, dir, min: '10', max: '20', step: '0.5', value: '17.5' },
+        });
+        await element.evaluate(disableAttributeStyles);
+        await expect(element.locator('.track')).not.toHaveAttribute('data-value');
+        await expect(element.locator('.track')).not.toHaveAttribute('data-max');
+        await expect(element.locator('.track')).not.toHaveAttribute('data-step');
+
+        const axis = orientation === 'vertical' ? 'y' : 'x';
+        const dimension = orientation === 'vertical' ? 'height' : 'width';
+        const reversed = orientation === 'vertical' || dir === 'rtl';
+        for (const [value, progress] of [
+          ['17.5', 0.75],
+          ['12.5', 0.25],
+        ] as const) {
+          await element.evaluate((node: Slider, value) => {
+            node.value = value;
+            node.track.dataset.value = 'invalid';
+            node.track.dataset.max = 'invalid';
+            node.track.dataset.step = 'invalid';
+          }, value);
+          await expect(element.locator('.track')).not.toHaveCSS('background-image', 'none');
+          await expect
+            .poll(async () => {
+              const track = (await element.locator('.track').boundingBox()) as BoundingBox;
+              const thumb = (await element.locator('.thumb-container').boundingBox()) as BoundingBox;
+              const position = (thumb[axis] - track[axis]) / (track[dimension] - thumb[dimension]);
+              return reversed ? 1 - position : position;
+            })
+            .toBeCloseTo(progress, 2);
+        }
+
+        await element.evaluate((node: Slider) => {
+          node.min = '11';
+          node.max = '17';
+          node.step = '1';
+        });
+        await expect(element).toHaveJSProperty('value', '13');
+        await expect
+          .poll(async () => {
+            const track = (await element.locator('.track').boundingBox()) as BoundingBox;
+            const thumb = (await element.locator('.thumb-container').boundingBox()) as BoundingBox;
+            const position = (thumb[axis] - track[axis]) / (track[dimension] - thumb[dimension]);
+            return reversed ? 1 - position : position;
+          })
+          .toBeCloseTo(1 / 3, 2);
+      });
+
       test(`should drag a resized ${orientation} ${dir} slider without JavaScript geometry reads`, async ({
         fastPage,
         page,
@@ -1108,7 +1577,7 @@ test.describe('Slider', () => {
 
         await expect(element).toHaveJSProperty('value', '17');
         await expect(element.locator('input')).toHaveValue('17');
-        await expect(element).toBeFocused();
+        await expect(element.locator('input')).toBeFocused();
       });
     }
   }
@@ -1142,7 +1611,7 @@ test.describe('Slider', () => {
     await expect(element).toHaveAttribute('data-change-target', tagName);
   });
 
-  test('should restore host focus after dragging beyond the track', async ({ fastPage, page }) => {
+  test('should retain native input focus after dragging beyond the track', async ({ fastPage, page }) => {
     const { element } = fastPage;
     await fastPage.setTemplate();
 
@@ -1156,8 +1625,7 @@ test.describe('Slider', () => {
     await page.mouse.up();
 
     await expect(element).toHaveJSProperty('value', '100');
-    await expect(element).toHaveJSProperty('isDragging', false);
-    await expect(element).toBeFocused();
+    await expect(element.locator('input')).toBeFocused();
     await page.keyboard.press('ArrowLeft');
     await expect(element).toHaveJSProperty('value', '99');
   });
