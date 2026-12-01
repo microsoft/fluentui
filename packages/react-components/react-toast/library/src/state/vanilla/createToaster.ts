@@ -202,8 +202,18 @@ export function createToaster(options: Partial<ToasterOptions>): {
   const buildToast = (toastOptions: Partial<ToastOptions> & { toastId: ToastId }, onUpdate: () => void) => {
     const { toastId, content, toasterId } = toastOptions;
 
-    if (toasts.has(toastId)) {
-      return;
+    const existingToast = toasts.get(toastId);
+    if (existingToast) {
+      const existingDismissal = getToastDismissal(existingToast);
+      if (!existingDismissal || existingDismissal.status === 'open') {
+        return;
+      }
+
+      // A closed toast can stay registered until its container removes it; replace it with the new dispatch.
+      existingToast.remove();
+      if (toasts.has(toastId)) {
+        return;
+      }
     }
 
     const close = () => {

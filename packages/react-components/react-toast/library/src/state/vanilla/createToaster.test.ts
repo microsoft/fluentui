@@ -313,6 +313,45 @@ describe('createToaster', () => {
     expect(toaster.isToastVisible('toast')).toBe(true);
   });
 
+  it('replaces a closed toast when its dismissal callback dispatches the same id', () => {
+    const toaster = createToaster({ limit: 1 });
+    toaster.buildToast(
+      {
+        toastId: 'toast',
+        onStatusChange: (_, data) => {
+          if (data.status === 'dismissed') {
+            toaster.buildToast({ toastId: 'toast' }, () => null);
+          }
+        },
+      },
+      () => null,
+    );
+    toaster.buildToast({ toastId: 'queued' }, () => null);
+    const oldToast = toaster.toasts.get('toast');
+    assertToast(oldToast);
+
+    toaster.dismissToast('toast');
+
+    const replacement = toaster.toasts.get('toast');
+    assertToast(replacement);
+    expect(replacement).not.toBe(oldToast);
+    expect(toaster.isToastVisible('queued')).toBe(true);
+    expect(toaster.getQueuedToastIds()).toEqual(['toast']);
+
+    oldToast.remove();
+    expect(toaster.toasts.get('toast')).toBe(replacement);
+  });
+
+  it('ignores a same-id dispatch while the toast is still open', () => {
+    const toaster = createToaster({});
+    toaster.buildToast({ toastId: 'toast' }, () => null);
+    const toast = toaster.toasts.get('toast');
+
+    toaster.buildToast({ toastId: 'toast' }, () => null);
+
+    expect(toaster.toasts.get('toast')).toBe(toast);
+  });
+
   it('does not enqueue a toast removed by its queued callback', () => {
     const toaster = createToaster({ limit: 1 });
     toaster.buildToast({ toastId: 'first' }, () => null);
