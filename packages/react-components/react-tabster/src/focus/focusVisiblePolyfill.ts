@@ -1,4 +1,4 @@
-import { elementContains, isHTMLElement } from '@fluentui/react-utilities';
+import { getParent, isHTMLElement } from '@fluentui/react-utilities';
 import type { KeyborgFocusInEvent } from 'keyborg';
 import { KEYBORG_FOCUSIN, createKeyborg, disposeKeyborg } from 'keyborg';
 
@@ -23,6 +23,12 @@ type HTMLElementWithFocusVisibleScope = {
 } & HTMLElement;
 
 /**
+ * Tracks which active polyfill scopes currently own the focus-visible attribute on an element,
+ * so disposing one scope does not clear the indicator while another active scope still owns it.
+ */
+const focusVisibleOwners = new WeakMap<HTMLElement, Set<FocusVisibleState>>();
+
+/**
  * @internal
  * @param scope - Applies the ponyfill to all DOM children
  * @param targetWindow - window
@@ -40,16 +46,31 @@ export function applyFocusVisiblePolyfill(scope: HTMLElement, targetWindow: Wind
   const keyborg = createKeyborg(targetWindow);
 
   function registerElementIfNavigating(el: EventTarget | HTMLElement | null) {
-    if (keyborg.isNavigatingWithKeyboard() && isHTMLElement(el) && elementContains(scope, el)) {
+    if (keyborg.isNavigatingWithKeyboard() && isHTMLElement(el) && scopeContains(scope, el)) {
+      if (state.current && state.current !== el) {
+        disposeCurrentElement();
+      }
       state.current = el;
+      let owners = focusVisibleOwners.get(el);
+      if (!owners) {
+        owners = new Set();
+        focusVisibleOwners.set(el, owners);
+      }
+      owners.add(state);
       el.setAttribute(FOCUS_VISIBLE_ATTR, '');
     }
   }
 
   function disposeCurrentElement() {
-    if (state.current) {
-      state.current.removeAttribute(FOCUS_VISIBLE_ATTR);
+    const el = state.current;
+    if (el) {
       state.current = undefined;
+      const owners = focusVisibleOwners.get(el);
+      owners?.delete(state);
+      if (!owners || owners.size === 0) {
+        focusVisibleOwners.delete(el);
+        el.removeAttribute(FOCUS_VISIBLE_ATTR);
+      }
     }
   }
 
@@ -72,7 +93,7 @@ export function applyFocusVisiblePolyfill(scope: HTMLElement, targetWindow: Wind
 
   // Make sure that when focus leaves the scope, the focus visible class is removed
   const blurListener = (e: FocusEvent) => {
-    if (!e.relatedTarget || (isHTMLElement(e.relatedTarget) && !elementContains(scope, e.relatedTarget))) {
+    if (!e.relatedTarget || (isHTMLElement(e.relatedTarget) && !scopeContains(scope, e.relatedTarget))) {
       disposeCurrentElement();
     }
   };
@@ -81,10 +102,7 @@ export function applyFocusVisiblePolyfill(scope: HTMLElement, targetWindow: Wind
   scope.addEventListener('focusout', blurListener);
   (scope as HTMLElementWithFocusVisibleScope).focusVisible = true;
 
-  const initialActiveElement = getActiveElement(targetWindow.document);
-  if (elementContains(scope, initialActiveElement)) {
-    registerElementIfNavigating(initialActiveElement);
-  }
+  registerElementIfNavigating(getActiveElement(targetWindow.document));
 
   // Return disposer
   return () => {
@@ -96,6 +114,21 @@ export function applyFocusVisiblePolyfill(scope: HTMLElement, targetWindow: Wind
 
     disposeKeyborg(keyborg);
   };
+}
+
+/**
+ * Checks DOM containment across shadow roots while ignoring virtual parents (e.g. portals),
+ * matching the real/shadow DOM subtree where focusin/focusout events bubble for this scope.
+ */
+function scopeContains(scope: HTMLElement, target: Node | null): boolean {
+  let current = target;
+  while (current) {
+    if (current === scope) {
+      return true;
+    }
+    current = getParent(current, { skipVirtual: true });
+  }
+  return false;
 }
 
 function getActiveElement(doc: Document): Element | null {
