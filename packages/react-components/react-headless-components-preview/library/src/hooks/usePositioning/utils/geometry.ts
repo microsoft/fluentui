@@ -1,11 +1,11 @@
+import { getScrollAncestors } from '@fluentui/react-positioning';
+
 export interface Rect {
   left: number;
   top: number;
   width: number;
   height: number;
 }
-
-const OVERFLOW = /auto|scroll|overlay|hidden|clip/;
 
 export const getViewportRect = (element: Element): Rect => {
   const { clientWidth, clientHeight } = element.ownerDocument.documentElement;
@@ -38,24 +38,10 @@ export const intersect = (a: Rect, b: Rect): Rect => {
   };
 };
 
-/** The ancestors that can clip the element, the closest first */
-export const getScrollAncestors = (element: Element): HTMLElement[] => {
-  const win = element.ownerDocument.defaultView;
-  const root = element.ownerDocument.documentElement;
-  const ancestors: HTMLElement[] = [];
-
-  for (let node = element.parentElement; win && node && node !== root; node = node.parentElement) {
-    const { overflow, overflowX, overflowY } = win.getComputedStyle(node);
-
-    if (OVERFLOW.test(overflow + overflowX + overflowY)) {
-      ancestors.push(node);
-    }
-  }
-
-  return ancestors;
-};
-
-/** The visible area of an element: the viewport clipped by every scrollable ancestor */
+/**
+ * The visible area of an element: the viewport clipped by every ancestor that clips it. The ancestry is composed
+ * (slots and shadow hosts), boxless ancestors and those that a fixed or absolute element escapes don't clip it.
+ */
 export const getClippingRect = (element: Element): Rect =>
   getScrollAncestors(element).reduce(
     (rect, ancestor) => intersect(rect, getPaddingBox(ancestor)),

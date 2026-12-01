@@ -177,6 +177,105 @@ describe('usePlacementObserver', () => {
     expect(container.getAttribute('data-placement')).toBe('above-start');
   });
 
+  it('reports the target as hidden with the last placement when only the target stops rendering', async () => {
+    Object.defineProperty(document.documentElement, 'clientWidth', { value: 1000, configurable: true });
+    Object.defineProperty(document.documentElement, 'clientHeight', { value: 700, configurable: true });
+    const listener = jest.fn();
+    container.addEventListener('fui-positioningend', listener);
+    renderHook(() => usePlacementObserver(container, target, { position: 'above' }));
+    showBelow();
+    notify(container);
+    await Promise.resolve();
+    expect(container.getAttribute('data-placement')).toBe('below-start');
+    expect(container).not.toHaveAttribute('data-popper-reference-hidden');
+
+    // A hidden target keeps its last rect in this mock, only the client rects tell that it isn't rendered
+    setRendered(target, false);
+    notify(target);
+    await Promise.resolve();
+
+    expect(container.getAttribute('data-placement')).toBe('below-start');
+    expect(container).toHaveAttribute('data-popper-reference-hidden');
+    expect(listener).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        detail: expect.objectContaining({ placement: 'bottom-start', referenceHidden: true }),
+      }),
+    );
+
+    setRendered(target, true);
+    notify(target);
+    await Promise.resolve();
+
+    expect(container).not.toHaveAttribute('data-popper-reference-hidden');
+    Reflect.deleteProperty(document.documentElement, 'clientWidth');
+    Reflect.deleteProperty(document.documentElement, 'clientHeight');
+  });
+
+  it('keeps the placement attribute equal to the completion when the position changes while the target is hidden', async () => {
+    Object.defineProperty(document.documentElement, 'clientWidth', { value: 1000, configurable: true });
+    Object.defineProperty(document.documentElement, 'clientHeight', { value: 700, configurable: true });
+    const attributes: Array<string | null> = [];
+    const listener = jest.fn().mockImplementation(() => attributes.push(container.getAttribute('data-placement')));
+    container.addEventListener('fui-positioningend', listener);
+    const { rerender } = renderHook(({ position }) => usePlacementObserver(container, target, { position }), {
+      initialProps: { position: 'above' as 'above' | 'after' },
+    });
+    showBelow();
+    notify(container);
+    await Promise.resolve();
+    setRendered(target, false);
+    notify(target);
+    await Promise.resolve();
+    listener.mockClear();
+    attributes.length = 0;
+
+    // `usePositioning()` writes the requested placement, the observer reports the last one
+    container.setAttribute('data-placement', 'after');
+    rerender({ position: 'after' });
+    await Promise.resolve();
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener.mock.calls[0][0].detail.placement).toBe('bottom-start');
+    expect(attributes).toEqual(['below-start']);
+    expect(container.getAttribute('data-placement')).toBe('below-start');
+    Reflect.deleteProperty(document.documentElement, 'clientWidth');
+    Reflect.deleteProperty(document.documentElement, 'clientHeight');
+  });
+
+  it('keeps the last placement of a hidden target when disableUpdateOnResize changes', async () => {
+    Object.defineProperty(document.documentElement, 'clientWidth', { value: 1000, configurable: true });
+    Object.defineProperty(document.documentElement, 'clientHeight', { value: 700, configurable: true });
+    const listener = jest.fn();
+    container.addEventListener('fui-positioningend', listener);
+    const { rerender } = renderHook(
+      ({ disableUpdateOnResize }) =>
+        usePlacementObserver(container, target, { position: 'above', disableUpdateOnResize }),
+      { initialProps: { disableUpdateOnResize: false } },
+    );
+    showBelow();
+    notify(container);
+    await Promise.resolve();
+    setRendered(target, false);
+    notify(target);
+    await Promise.resolve();
+
+    for (const disableUpdateOnResize of [true, false]) {
+      listener.mockClear();
+      rerender({ disableUpdateOnResize });
+      await Promise.resolve();
+
+      expect(container.getAttribute('data-placement')).toBe('below-start');
+      expect(container).toHaveAttribute('data-popper-reference-hidden');
+      expect(listener).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          detail: expect.objectContaining({ placement: 'bottom-start', referenceHidden: true }),
+        }),
+      );
+    }
+    Reflect.deleteProperty(document.documentElement, 'clientWidth');
+    Reflect.deleteProperty(document.documentElement, 'clientHeight');
+  });
+
   it('updates placement for a laid-out 0x0 point anchor', async () => {
     renderHook(() => usePlacementObserver(container, target, {}));
     target.getBoundingClientRect = () => makeRect({ top: 100, left: 150, width: 0, height: 0 });

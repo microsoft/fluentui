@@ -11,8 +11,10 @@ type PositioningEndDetail = Parameters<NonNullable<PositioningProps['onPositioni
 export const DATA_POSITIONING_HIDDEN = 'data-popper-reference-hidden';
 export const DATA_POSITIONING_ESCAPED = 'data-popper-escaped';
 
-/** Whether one of the sides of the rect is completely outside of the clipping rect */
+/** Whether one of the sides of the rect is completely outside of the clipping rect, an empty clip shows nothing */
 const isClipped = (rect: Rect, clip: Rect): boolean =>
+  clip.width <= 0 ||
+  clip.height <= 0 ||
   rect.left + rect.width <= clip.left ||
   rect.left >= clip.left + clip.width ||
   rect.top + rect.height <= clip.top ||
@@ -20,7 +22,7 @@ const isClipped = (rect: Rect, clip: Rect): boolean =>
 
 /**
  * Sets the `data-popper-reference-hidden` (the target is not visible) and `data-popper-escaped` (the container is not
- * visible) attributes, and dispatches `fui-positioningend`. Used with CSS anchor positioning, `@fluentui/react-positioning`
+ * visible) attributes, and dispatches `fui-positioningend`. `targetHidden` marks a target that is not rendered as hidden. The attributes are written for the owner. Used with CSS anchor positioning, `@fluentui/react-positioning`
  * does the same when it positions the container.
  */
 export function applyVisibility(
@@ -28,13 +30,15 @@ export function applyVisibility(
   target: HTMLElement,
   placement: ComputePositionReturn | null,
   rtl: boolean,
+  targetHidden = false,
+  owner?: object,
 ): void {
   const clip = getClippingRect(target);
-  const referenceHidden = isClipped(target.getBoundingClientRect(), clip);
+  const referenceHidden = targetHidden || isClipped(target.getBoundingClientRect(), clip);
   const escaped = isClipped(container.getBoundingClientRect(), clip);
 
   const toggle = (name: string, force: boolean) =>
-    writeAttribute(container, name, force ? container.getAttribute(name) ?? '' : null);
+    writeAttribute(container, name, force ? container.getAttribute(name) ?? '' : null, owner);
   toggle(DATA_POSITIONING_HIDDEN, referenceHidden);
   toggle(DATA_POSITIONING_ESCAPED, escaped);
 

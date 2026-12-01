@@ -367,9 +367,13 @@ export async function computePosition(
     ? overflow({ ...floating, ...coords }, visibilityClip)
     : intersectionOverflow;
   const { clientWidth, clientHeight } = getRoot(container);
-  // Visibility can't be determined without a layout viewport (e.g. in jsdom)
+  // Visibility can't be determined without a layout viewport (e.g. in jsdom). Nothing is visible in an empty clip
+  // (e.g. a zero height clipping ancestor, or clipping ancestors that don't intersect), as for CSS anchor positioning.
   const isHidden = (values: SideObject, box: PositioningRect) =>
-    !!(clientWidth || clientHeight) && SIDES.some((side, index) => values[side] >= box[index % 2 ? 'width' : 'height']);
+    !!(clientWidth || clientHeight) &&
+    (visibilityClip.width <= 0 ||
+      visibilityClip.height <= 0 ||
+      SIDES.some((side, index) => values[side] >= box[index % 2 ? 'width' : 'height']));
   return {
     ...coords,
     placement,

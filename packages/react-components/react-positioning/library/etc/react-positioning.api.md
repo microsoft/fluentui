@@ -19,6 +19,9 @@ export type AutoSize = 'height' | 'height-always' | 'width' | 'width-always' | '
 export type Boundary = PositioningBoundary;
 
 // @internal
+export function claimPositioningContainer(element: HTMLElement, claimant: object): () => void;
+
+// @internal
 export function createArrowHeightStyles(arrowHeight: number): GriffelStyle;
 
 // @internal
@@ -37,6 +40,9 @@ export function createSlideStyles(mainAxis: number): GriffelStyle;
 
 // @public
 export function createVirtualElementFromClick(nativeEvent: MouseEvent): PositioningVirtualElement;
+
+// @internal
+export const getScrollAncestors: (element: Element) => HTMLElement[];
 
 // @internal
 export function mergeArrowOffset(userOffset: Offset | undefined | null, arrowHeight: number): Offset;
@@ -131,7 +137,7 @@ export type PositioningVirtualElement = {
 };
 
 // @internal
-export function releasePositioningContainer(element: HTMLElement): void;
+export function releaseContainerWrites(element: HTMLElement, owner: object, name?: string): void;
 
 // @public (undocumented)
 export function resolvePositioningShorthand(shorthand: PositioningShorthand | undefined | null): Readonly<PositioningProps>;
@@ -140,7 +146,10 @@ export function resolvePositioningShorthand(shorthand: PositioningShorthand | un
 export type SetVirtualMouseTarget = (event: React_2.MouseEvent | MouseEvent | undefined | null) => void;
 
 // @internal (undocumented)
-export function usePositioning(options: PositioningProps & PositioningOptions): UsePositioningReturn;
+export function usePositioning(options: PositioningProps & PositioningOptions, configure?: PositioningConfigurationFn, claimant?: object): UsePositioningReturn;
+
+// @internal
+export const usePositioningConfiguration: () => PositioningConfigurationFn;
 
 // @internal
 export const usePositioningMouseTarget: (initialState?: PositioningVirtualElement | (() => PositioningVirtualElement)) => readonly [PositioningVirtualElement | undefined, SetVirtualMouseTarget];
@@ -165,6 +174,12 @@ export type UseSafeZoneOptions = {
     onSafeZoneLeave?: (e: React_2.MouseEvent) => void;
     onSafeZoneTimeout?: () => void;
 };
+
+// @internal
+export function writeContainerAttribute(element: HTMLElement, owner: object, name: string, value: string | null): void;
+
+// @internal
+export function writeContainerStyles(element: HTMLElement, owner: object, properties: string[], write: () => void): void;
 
 // (No @packageDocumentation comment for this package)
 

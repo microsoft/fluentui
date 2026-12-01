@@ -41,6 +41,56 @@ describe('computePosition', () => {
   });
 
   it.each([
+    { name: 'a clipping ancestor that contains them', hidden: false, clips: [{ x: 0, y: 0, width: 100, height: 100 }] },
+    // A clipping ancestor of zero height that spans the target
+    { name: 'an empty clipping ancestor', hidden: true, clips: [{ x: 0, y: 50, width: 100, height: 0 }] },
+    // The target spans both clipping ancestors, which don't intersect
+    {
+      name: 'clipping ancestors that do not intersect',
+      hidden: true,
+      clips: [
+        { x: 0, y: 0, width: 50, height: 100 },
+        { x: 60, y: 0, width: 40, height: 100 },
+      ],
+    },
+  ])('reports whether elements are hidden in $name', async ({ clips, hidden }) => {
+    jest.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(100);
+    jest.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(100);
+    let parent: HTMLElement = document.body;
+    clips.forEach(({ x, y, width, height }) => {
+      const ancestor = document.createElement('div');
+      ancestor.style.overflow = 'hidden';
+      jest
+        .spyOn(ancestor, 'getBoundingClientRect')
+        .mockReturnValue({ x, y, left: x, top: y, right: x + width, bottom: y + height, width, height } as DOMRect);
+      jest.spyOn(ancestor, 'clientWidth', 'get').mockReturnValue(width);
+      jest.spyOn(ancestor, 'clientHeight', 'get').mockReturnValue(height);
+      jest.spyOn(ancestor, 'offsetWidth', 'get').mockReturnValue(width);
+      jest.spyOn(ancestor, 'offsetHeight', 'get').mockReturnValue(height);
+      parent.append(ancestor);
+      parent = ancestor;
+    });
+    const target = document.createElement('button');
+    const container = document.createElement('div');
+    parent.append(target);
+    document.body.append(container);
+    jest.spyOn(target, 'getBoundingClientRect').mockReturnValue({
+      x: 40,
+      y: 40,
+      left: 40,
+      top: 40,
+      right: 70,
+      bottom: 60,
+      width: 30,
+      height: 20,
+    } as DOMRect);
+
+    const result = await computePosition(target, container, { placement: 'bottom', strategy: 'absolute' });
+
+    expect(result).toMatchObject({ escaped: hidden, referenceHidden: hidden });
+  });
+
+  it.each([
     // Only bottom-end fits on its side; it misses the flip boundary by one pixel on its alignment axis.
     { height: 100, placement: 'bottom-end', lastOffset: 'below-end', x: 2, y: 24 },
     // No side fits. The initial left-end has the least total overflow.

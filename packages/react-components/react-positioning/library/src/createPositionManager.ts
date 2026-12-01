@@ -46,6 +46,8 @@ interface PositionManagerOptions {
    * [Floating UI placement](https://floating-ui.com/docs/computePosition#placement)
    */
   placement?: PositioningPlacement;
+  /** Releasing the claim of the claimant on the container releases what this manager wrote, see `usePositioning()` */
+  claimant?: object;
 }
 
 /**
@@ -54,7 +56,7 @@ interface PositionManagerOptions {
  */
 export function createPositionManager(managerOptions: PositionManagerOptions): PositionManager {
   let isDestroyed = false;
-  const { container, target, arrow, strategy, options = {} } = managerOptions;
+  const { container, target, arrow, strategy, options = {}, claimant } = managerOptions;
   // Modifies whether the container is positioned using transform
   const { useTransform = true, disableUpdateOnResize, matchTargetSize } = options;
   const targetWindow = getWindow(container) as (Window & typeof globalThis) | null;
@@ -86,7 +88,7 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
     scrollTarget.addEventListener('scroll', updatePosition, { passive: true });
   };
 
-  const writer = createElementWriter(container);
+  const writer = createElementWriter(container, claimant);
   const setStyles = (styles: Record<string, string>) =>
     Object.entries(styles).forEach(([property, value]) => writer.setStyle(property, value));
 

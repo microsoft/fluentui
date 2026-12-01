@@ -1,8 +1,9 @@
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { mount } from '@fluentui/scripts-cypress';
 import { Provider_unstable as Provider } from '@fluentui/react-shared-contexts';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
-import { PositioningConfigurationProvider } from '@fluentui/react-positioning';
+import { PositioningConfigurationProvider, usePositioning as useEnginePositioning } from '@fluentui/react-positioning';
 import type { Alignment, Position, PositioningImperativeRef } from '@fluentui/react-positioning';
 import { usePositioning } from './usePositioning';
 import type { UsePositioningOptions } from './types';
@@ -31,6 +32,8 @@ interface Scenario {
   /** The height of the content of the container */
   height?: number;
   anchor?: Rect;
+  /** The value of a `PositioningConfigurationProvider` around the scenario */
+  configure?: React.ComponentProps<typeof PositioningConfigurationProvider>['value'];
 }
 
 interface Result {
@@ -226,7 +229,13 @@ function render(scenario: Scenario, withoutAnchors: boolean): Cypress.Chainable<
     .then(() =>
       mount(
         <Provider value={{ dir, targetDocument: document }}>
-          <Content {...scenario} />
+          {scenario.configure ? (
+            <PositioningConfigurationProvider value={scenario.configure}>
+              <Content {...scenario} />
+            </PositioningConfigurationProvider>
+          ) : (
+            <Content {...scenario} />
+          )}
         </Provider>,
       ),
     )
@@ -295,6 +304,49 @@ function supportsSafeAnchorCenter(): boolean {
   // Centered on the anchor the box would start at -20px
   return top === 40;
 }
+
+/** Renders the trigger and optionally the popup in a shadow root, the trigger in a scroll container */
+const ShadowFixture = ({ popupInShadow, scroller }: { popupInShadow: boolean; scroller?: boolean }) => {
+  const [shadowRoot, setShadowRoot] = React.useState<ShadowRoot | null>(null);
+  const hostRef = React.useCallback((host: HTMLDivElement | null) => {
+    if (host) {
+      setShadowRoot(host.shadowRoot ?? host.attachShadow({ mode: 'open' }));
+    }
+  }, []);
+  const { targetRef, containerRef } = usePositioning({ position: 'below', align: 'start' });
+  const trigger = (
+    <div
+      ref={targetRef}
+      data-testid="anchor"
+      style={{ position: 'absolute', left: 50, top: 70, width: 100, height: 40 }}
+    />
+  );
+  const popup = <div ref={containerRef} data-testid="popup" style={{ width: 200, height: 100 }} />;
+
+  return (
+    <>
+      <div ref={hostRef} data-testid="host" style={{ position: 'absolute', inset: 0 }} />
+      {shadowRoot &&
+        ReactDOM.createPortal(
+          <>
+            {scroller ? (
+              <div
+                data-testid="scroller"
+                style={{ position: 'absolute', left: 0, top: 100, width: 300, height: 200, overflow: 'auto' }}
+              >
+                <div style={{ position: 'relative', height: 1000 }}>{trigger}</div>
+              </div>
+            ) : (
+              trigger
+            )}
+            {popupInShadow && popup}
+          </>,
+          shadowRoot as unknown as Element,
+        )}
+      {!popupInShadow && popup}
+    </>
+  );
+};
 
 describe('usePositioning', () => {
   beforeEach(() => {
@@ -449,6 +501,25 @@ describe('usePositioning', () => {
       'fallbackPositions',
       { options: { position: 'before', align: 'end', fallbackPositions: ['after-top'] } },
     ]);
+
+    compare(scenarios).should('deep.equal', []);
+  });
+
+  it('aligns as @fluentui/react-positioning when the positioning configuration changes only the position', function () {
+    // The configured `before` centers the alignment of the other axis
+    if (!window.CSS.supports('(anchor-name: --a) and (position-area: top)') || !supportsSafeAnchorCenter()) {
+      this.skip();
+    }
+    const configure: Scenario['configure'] = ({ options }) => ({ ...options, position: 'before' });
+    const scenarios: Array<[string, Scenario]> = [];
+    for (const align of [undefined, 'start', 'end'] as const) {
+      for (const dir of ['ltr', 'rtl'] as const) {
+        scenarios.push([
+          `above-${align} to before in ${dir}`,
+          { options: { position: 'above', align }, dir, configure },
+        ]);
+      }
+    }
 
     compare(scenarios).should('deep.equal', []);
   });
@@ -614,10 +685,9 @@ describe('usePositioning', () => {
     });
   });
 
-  const autoSizeConfiguration = ({ options }: { options: UsePositioningOptions }) => ({
-    ...options,
-    autoSize: 'height' as const,
-  });
+  // A configured option that needs JavaScript positions in JavaScript, only the function offset adds it
+  const autoSizeConfiguration = ({ options }: { options: UsePositioningOptions }) =>
+    typeof options.offset === 'function' ? { ...options, autoSize: 'height' as const } : options;
   [{}, { enabled: false }].forEach(next => {
     it(`restores what JavaScript wrote with configured autoSize when it hands off with ${JSON.stringify(
       next,
@@ -931,6 +1001,158 @@ describe('usePositioning', () => {
     hidden(false);
   });
 
+  it('positions in JavaScript next to a target in a shadow root, whose anchor name CSS can not reach', () => {
+    mount(<ShadowFixture popupInShadow={false} />);
+    cy.get('[data-testid="popup"]').should($popup => {
+      const shadowAnchor = document
+        .querySelector('[data-testid="host"]')!
+        .shadowRoot!.querySelector('[data-testid="anchor"]') as HTMLElement;
+      expect(shadowAnchor.style.getPropertyValue('anchor-name')).to.equal('');
+      expect($popup[0].style.getPropertyValue('position-anchor')).to.equal('');
+      expect($popup[0].getAttribute('data-placement')).to.equal('below-start');
+      const { left, top } = $popup[0].getBoundingClientRect();
+      expect(left).to.be.closeTo(50, 1);
+      expect(top).to.be.closeTo(110, 1);
+    });
+  });
+
+  it('marks the target hidden when it is scrolled out of a scroll container in a shadow root, while the surface stays visible', function () {
+    skipWithoutAnchors(this);
+    mount(<ShadowFixture popupInShadow scroller />);
+    const shadow = () => document.querySelector('[data-testid="host"]')?.shadowRoot ?? null;
+    const shadowPopup = () => shadow()!.querySelector('[data-testid="popup"]') as HTMLElement;
+    const hidden = (value: boolean) =>
+      cy.get('[data-testid="host"]').should(() => {
+        const surface = shadowPopup();
+        // CSS positions the surface, which stays inside the viewport: only the scroll event can notify
+        expect(surface.style.getPropertyValue('position-anchor')).not.to.equal('');
+        expect(surface.hasAttribute('data-popper-reference-hidden')).to.equal(value);
+        const { top, bottom } = surface.getBoundingClientRect();
+        expect(top).to.be.at.least(0);
+        expect(bottom).to.be.at.most(700);
+      });
+    hidden(false);
+    cy.then(() => {
+      shadow()!.querySelector('[data-testid="scroller"]')!.scrollTop = 150;
+    });
+    hidden(true);
+    cy.then(() => {
+      shadow()!.querySelector('[data-testid="scroller"]')!.scrollTop = 0;
+    });
+    hidden(false);
+  });
+
+  it('positions in JavaScript when the positioning configuration adds an option that needs it', () => {
+    mount(
+      <PositioningConfigurationProvider value={({ options }) => ({ ...options, autoSize: 'height' })}>
+        <Steps steps={[{ position: 'below', align: 'start', pinned: true }]} popupStyle={{ height: 500 }} />
+      </PositioningConfigurationProvider>,
+    );
+    // There are 360px below the target
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].style.getPropertyValue('position-anchor')).to.equal('');
+      expect(anchor().style.getPropertyValue('anchor-name')).to.equal('');
+      expect($popup[0].style.maxHeight).to.equal('360px');
+      expect($popup[0].getAttribute('data-placement')).to.equal('below-start');
+    });
+  });
+
+  it('positions with a function offset that changes without other options, nor resize updates', () => {
+    mount(
+      <Steps
+        steps={[
+          { position: 'below', align: 'start', offset: () => 4, disableUpdateOnResize: true },
+          { position: 'below', align: 'start', offset: () => 40, disableUpdateOnResize: true },
+        ]}
+      />,
+    );
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].style.getPropertyValue('position-anchor')).to.equal('');
+      expect($popup[0].getBoundingClientRect().top).to.be.closeTo(344, 1);
+    });
+    cy.contains('Next step').click();
+    cy.get('[data-testid="popup"]').should($popup => {
+      const { left, top } = $popup[0].getBoundingClientRect();
+      expect(left).to.be.closeTo(450, 1);
+      expect(top).to.be.closeTo(380, 1);
+    });
+  });
+
+  (
+    [
+      ['CSS', {}],
+      ['JavaScript', { offset: () => 0 }],
+    ] as Array<[string, UsePositioningOptions]>
+  ).forEach(([name, extra]) => {
+    it(`positions with ${name} with a literal absolute strategy of the positioning configuration`, function () {
+      if (name === 'CSS') {
+        skipWithoutAnchors(this);
+      }
+      mount(
+        <PositioningConfigurationProvider value={({ options }) => ({ ...options, strategy: 'absolute' })}>
+          <Steps
+            steps={[{ position: 'below', align: 'start', ...extra }]}
+            wrapperStyle={{ position: 'relative', left: 100, top: 50, width: 800, height: 600 }}
+          />
+        </PositioningConfigurationProvider>,
+      );
+      cy.get('[data-testid="popup"]').should($popup => {
+        expect($popup[0].style.getPropertyValue('position-anchor') !== '').to.equal(name === 'CSS');
+        expect(getComputedStyle($popup[0]).position).to.equal('absolute');
+        expect($popup[0].offsetParent).to.equal(document.querySelector('[data-testid="wrapper"]'));
+        const { left, top } = $popup[0].getBoundingClientRect();
+        expect(left).to.be.closeTo(anchor().getBoundingClientRect().left, 1);
+        expect(top).to.be.closeTo(anchor().getBoundingClientRect().bottom, 1);
+      });
+    });
+  });
+
+  (
+    [
+      ['a fixed target inside a static', { width: 100, height: 100 }, 'fixed'],
+      ['a target inside a boxless', { display: 'contents' }, 'absolute'],
+    ] as const
+  ).forEach(([name, wrapperStyle, position]) => {
+    it(`does not hide ${name} ancestor that clips overflow`, () => {
+      const Fixture = () => {
+        const { targetRef, containerRef } = usePositioning({ position: 'below' });
+        return (
+          <div style={{ overflow: 'hidden', ...wrapperStyle }} data-testid="wrapper">
+            <div ref={targetRef} data-testid="anchor" style={{ position, ...ANCHOR }} />
+            <div ref={containerRef} data-testid="popup" style={{ width: 200, height: 100 }} />
+          </div>
+        );
+      };
+      mount(<Fixture />);
+      cy.get('[data-testid="popup"]').should($popup => {
+        expect($popup[0].hasAttribute('data-placement')).to.equal(true);
+        expect($popup[0].hasAttribute('data-popper-reference-hidden')).to.equal(false);
+      });
+    });
+  });
+
+  it('marks the target hidden when only the target stops rendering, and keeps the placement', function () {
+    skipWithoutAnchors(this);
+    mount(<Steps steps={[{ position: 'below', align: 'start' }]} />);
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].getAttribute('data-placement')).to.equal('below-start');
+      expect($popup[0].hasAttribute('data-popper-reference-hidden')).to.equal(false);
+    });
+    cy.then(() => {
+      anchor().style.display = 'none';
+    });
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].getAttribute('data-placement')).to.equal('below-start');
+      expect($popup[0].hasAttribute('data-popper-reference-hidden')).to.equal(true);
+    });
+    cy.then(() => {
+      anchor().style.display = '';
+    });
+    cy.get('[data-testid="popup"]').should($popup =>
+      expect($popup[0].hasAttribute('data-popper-reference-hidden')).to.equal(false),
+    );
+  });
+
   it('positions in JavaScript when there is an arrow', () => {
     render({ options: { position: 'below' }, arrow: true }, false).then(result => {
       expect(result.anchorName).to.equal('');
@@ -949,5 +1171,529 @@ describe('usePositioning', () => {
       expect(result.rect.top).to.equal(340);
       expect(result.rect.height).to.equal(360);
     });
+  });
+
+  it('positions in JavaScript with a flip boundary rectangle that is new on every render', () => {
+    const Fixture = () => {
+      const { targetRef, containerRef } = usePositioning({
+        position: 'below',
+        align: 'start',
+        flipBoundary: new DOMRect(0, 0, 1000, 1000),
+      });
+      return (
+        <>
+          <div ref={targetRef} data-testid="anchor" style={{ position: 'fixed', ...ANCHOR }} />
+          <div ref={containerRef} data-testid="popup" style={{ width: 200, height: 100 }} />
+        </>
+      );
+    };
+    mount(<Fixture />);
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].style.getPropertyValue('position-anchor')).to.equal('');
+      expect($popup[0].getAttribute('data-placement')).to.equal('below-start');
+      expectBelowStart();
+    });
+  });
+
+  it('keeps a consumer margin changed with a keyed replacement of the trigger on a handoff from JavaScript', function () {
+    skipWithoutAnchors(this);
+    const Fixture = () => {
+      const [step, setStep] = React.useState(0);
+      const javascript = step === 0;
+      const { targetRef, containerRef } = usePositioning({
+        position: 'below',
+        align: 'start',
+        enabled: step < 2,
+        ...(javascript ? { offset: () => 0 } : {}),
+      });
+      return (
+        <>
+          <button onClick={() => setStep(step + 1)}>Next step</button>
+          <div
+            key={javascript ? 'a' : 'b'}
+            ref={targetRef}
+            data-testid="anchor"
+            style={{ position: 'fixed', ...ANCHOR }}
+          />
+          <div ref={containerRef} data-testid="popup" style={{ width: 200, height: 100, margin: javascript ? 3 : 5 }} />
+        </>
+      );
+    };
+    mount(<Fixture />);
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].hasAttribute('data-popper-placement')).to.equal(true);
+      expect($popup[0].style.margin).to.equal('0px');
+    });
+    cy.contains('Next step').click();
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].style.getPropertyValue('position-anchor')).not.to.equal('');
+      expect(anchor().style.getPropertyValue('anchor-name')).not.to.equal('');
+      expect($popup[0].style.margin).to.equal('0px');
+      expectBelowStart();
+    });
+    cy.contains('Next step').click();
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].style.position).to.equal('');
+      expect($popup[0].style.margin).to.equal('5px');
+    });
+  });
+
+  (
+    [
+      ['margin', { margin: 5 }, { marginTop: '5px', marginLeft: '5px' }],
+      ['margin-top', { margin: 3, marginTop: 7 }, { marginTop: '7px', marginLeft: '3px' }],
+    ] as const
+  ).forEach(([name, edited, expected]) => {
+    it(`keeps a consumer ${name} changed with a keyed replacement of the trigger in JavaScript`, () => {
+      const Fixture = () => {
+        const [step, setStep] = React.useState(0);
+        const { targetRef, containerRef } = usePositioning({
+          position: 'below',
+          align: 'start',
+          enabled: step < 2,
+          offset: () => 0,
+        });
+        return (
+          <>
+            <button onClick={() => setStep(step + 1)}>Next step</button>
+            <div
+              key={step === 0 ? 'a' : 'b'}
+              ref={targetRef}
+              data-testid="anchor"
+              style={{ position: 'fixed', ...ANCHOR }}
+            />
+            <div
+              ref={containerRef}
+              data-testid="popup"
+              style={{ width: 200, height: 100, ...(step === 0 ? { margin: 3 } : edited) }}
+            />
+          </>
+        );
+      };
+      mount(<Fixture />);
+      cy.get('[data-testid="popup"]').should($popup => {
+        expect($popup[0].hasAttribute('data-popper-placement')).to.equal(true);
+        expect($popup[0].style.margin).to.equal('0px');
+      });
+      cy.contains('Next step').click();
+      cy.get('[data-testid="popup"]').should($popup => {
+        expect($popup[0].hasAttribute('data-popper-placement')).to.equal(true);
+        expect($popup[0].style.margin).to.equal('0px');
+        expectBelowStart();
+      });
+      cy.contains('Next step').click();
+      cy.get('[data-testid="popup"]').should($popup => {
+        expect($popup[0].style.position).to.equal('');
+        expect({ marginTop: $popup[0].style.marginTop, marginLeft: $popup[0].style.marginLeft }).to.deep.equal(
+          expected,
+        );
+      });
+    });
+  });
+
+  (
+    [
+      ['CSS', {}],
+      ['JavaScript', { offset: () => 0 }],
+    ] as Array<[string, UsePositioningOptions]>
+  ).forEach(([name, extra]) => {
+    it(`positions above with ${name} when the positioning configuration replaces the options without a position`, function () {
+      if (name === 'CSS') {
+        skipWithoutAnchors(this);
+      }
+      mount(
+        <PositioningConfigurationProvider value={() => ({ pinned: true, ...extra })}>
+          <Steps steps={[{ position: 'below', align: 'start' }]} />
+        </PositioningConfigurationProvider>,
+      );
+      cy.get('[data-testid="popup"]').should($popup => {
+        expect($popup[0].style.getPropertyValue('position-anchor') !== '').to.equal(name === 'CSS');
+        expect($popup[0].getAttribute('data-placement')).to.equal('above');
+        // Older browsers center on the target in both axes with anchor-center, as in the comparison above
+        if (name === 'JavaScript' || supportsSafeAnchorCenter()) {
+          expect($popup[0].getBoundingClientRect().bottom).to.be.closeTo(anchor().getBoundingClientRect().top, 1);
+        }
+      });
+    });
+
+    (
+      [
+        // Clips the trigger with no height
+        ['an empty', { left: 0, top: 300, width: 1000, height: 0 }, { left: 450, top: -10 }, undefined],
+        // Clips the trigger with an ancestor that does not overlap the clipping ancestor of the trigger
+        [
+          'a disjoint',
+          { left: 400, top: 300, width: 100, height: 100 },
+          { left: -150, top: 10 },
+          { left: 200, top: 0, width: 100, height: 100 },
+        ],
+      ] as const
+    ).forEach(([clip, outer, target, inner]) => {
+      it(`marks the target hidden with ${name} when it spans ${clip} clipping rectangle`, function () {
+        if (name === 'CSS') {
+          skipWithoutAnchors(this);
+        }
+        const Fixture = () => {
+          const { targetRef, containerRef } = usePositioning({ position: 'below', align: 'start', ...extra });
+          const trigger = (
+            <div
+              ref={targetRef}
+              data-testid="anchor"
+              style={{ position: 'absolute', width: 200, height: 40, ...target }}
+            />
+          );
+          return (
+            <>
+              <div style={{ position: 'absolute', overflow: 'hidden', ...outer }}>
+                {inner ? <div style={{ position: 'absolute', overflow: 'hidden', ...inner }}>{trigger}</div> : trigger}
+              </div>
+              <div ref={containerRef} data-testid="popup" style={{ width: 200, height: 100 }} />
+            </>
+          );
+        };
+        mount(<Fixture />);
+        cy.get('[data-testid="popup"]').should($popup => {
+          expect($popup[0].style.getPropertyValue('position-anchor') !== '').to.equal(name === 'CSS');
+          expect($popup[0].hasAttribute('data-placement')).to.equal(true);
+          expect($popup[0].hasAttribute('data-popper-reference-hidden')).to.equal(true);
+        });
+      });
+    });
+  });
+
+  (
+    [
+      ['first, edit, second', ['first', 'edit', 'second']],
+      ['second, edit, first', ['second', 'edit', 'first']],
+      ['first, second', ['first', 'second']],
+      ['second, first', ['second', 'first']],
+    ] as const
+  ).forEach(([name, actions]) => {
+    it(`keeps a container positioned with CSS by two hooks until both are disabled: ${name}`, function () {
+      skipWithoutAnchors(this);
+      const Fixture = () => {
+        const [enabled, setEnabled] = React.useState({ first: true, second: true });
+        const [margin, setMargin] = React.useState(3);
+        const options = { position: 'below', align: 'start' } as const;
+        const first = usePositioning({ ...options, enabled: enabled.first });
+        const second = usePositioning({ ...options, enabled: enabled.second });
+        const targetRef = React.useCallback(
+          (node: HTMLElement | null) => [first, second].forEach(hook => hook.targetRef(node)),
+          // eslint-disable-next-line react-hooks/exhaustive-deps
+          [first.targetRef, second.targetRef],
+        );
+        const containerRef = React.useCallback(
+          (node: HTMLElement | null) => [first, second].forEach(hook => hook.containerRef(node)),
+          // eslint-disable-next-line react-hooks/exhaustive-deps
+          [first.containerRef, second.containerRef],
+        );
+        return (
+          <>
+            <button data-testid="first" onClick={() => setEnabled(state => ({ ...state, first: false }))} />
+            <button data-testid="second" onClick={() => setEnabled(state => ({ ...state, second: false }))} />
+            <button data-testid="edit" onClick={() => setMargin(5)} />
+            <div ref={targetRef} data-testid="anchor" style={{ position: 'fixed', ...ANCHOR }} />
+            <div ref={containerRef} data-testid="popup" style={{ width: 200, height: 100, margin }} />
+          </>
+        );
+      };
+      mount(<Fixture />);
+      const expectPositioned = (edited: boolean) =>
+        cy.get('[data-testid="popup"]').should($popup => {
+          const { style } = $popup[0];
+          expect(style.position).to.equal('fixed');
+          expect(style.inset).to.equal('auto');
+          expect(style.getPropertyValue('position-area')).to.not.equal('');
+          expect(anchor().style.getPropertyValue('anchor-name').split(', ')).to.include(
+            style.getPropertyValue('position-anchor'),
+          );
+          expect($popup[0].getAttribute('data-placement')).to.equal('below-start');
+          expect(style.margin).to.equal(edited ? '5px' : '0px');
+          if (!edited) {
+            expectBelowStart();
+          }
+        });
+      expectPositioned(false);
+      actions.forEach((action, index) => {
+        cy.get(`[data-testid="${action}"]`).click();
+        const done = actions.slice(0, index + 1);
+        if (done.includes('first') && done.includes('second')) {
+          cy.get('[data-testid="popup"]').should($popup => {
+            const { style } = $popup[0];
+            expect(style.position).to.equal('');
+            expect(style.inset).to.equal('');
+            expect(style.getPropertyValue('position-anchor')).to.equal('');
+            expect(style.getPropertyValue('position-area')).to.equal('');
+            expect(style.getPropertyValue('position-try-fallbacks')).to.equal('');
+            expect($popup[0].hasAttribute('data-placement')).to.equal(false);
+            expect(style.margin).to.equal(done.includes('edit') ? '5px' : '3px');
+            expect(anchor().style.getPropertyValue('anchor-name')).to.equal('');
+          });
+        } else {
+          expectPositioned(done.includes('edit'));
+        }
+      });
+    });
+  });
+
+  (
+    [
+      ['first, edit, second', ['first', 'edit', 'second']],
+      ['second, edit, first', ['second', 'edit', 'first']],
+      ['edit, first, second', ['edit', 'first', 'second']],
+      ['edit, second, first', ['edit', 'second', 'first']],
+    ] as const
+  ).forEach(([name, actions]) => {
+    it(`keeps a container positioned by two hooks until both are disabled: ${name}`, () => {
+      const Fixture = () => {
+        const [enabled, setEnabled] = React.useState({ first: true, second: true });
+        const [margin, setMargin] = React.useState(3);
+        const options = { position: 'below', align: 'start', offset: () => 0 } as const;
+        const first = usePositioning({ ...options, enabled: enabled.first });
+        const second = usePositioning({ ...options, enabled: enabled.second });
+        const targetRef = React.useCallback(
+          (node: HTMLElement | null) => [first, second].forEach(hook => hook.targetRef(node)),
+          // eslint-disable-next-line react-hooks/exhaustive-deps
+          [first.targetRef, second.targetRef],
+        );
+        const containerRef = React.useCallback(
+          (node: HTMLElement | null) => [first, second].forEach(hook => hook.containerRef(node)),
+          // eslint-disable-next-line react-hooks/exhaustive-deps
+          [first.containerRef, second.containerRef],
+        );
+        return (
+          <>
+            <button data-testid="first" onClick={() => setEnabled(state => ({ ...state, first: false }))} />
+            <button data-testid="second" onClick={() => setEnabled(state => ({ ...state, second: false }))} />
+            <button data-testid="edit" onClick={() => setMargin(5)} />
+            <div ref={targetRef} data-testid="anchor" style={{ position: 'fixed', ...ANCHOR }} />
+            <div ref={containerRef} data-testid="popup" style={{ width: 200, height: 100, margin }} />
+          </>
+        );
+      };
+      mount(<Fixture />);
+      cy.get('[data-testid="popup"]').should($popup => {
+        expect($popup[0].hasAttribute('data-popper-placement')).to.equal(true);
+        expect($popup[0].style.margin).to.equal('0px');
+        expectBelowStart();
+      });
+      actions.forEach((action, index) => {
+        cy.get(`[data-testid="${action}"]`).click();
+        const done = actions.slice(0, index + 1);
+        if (done.includes('first') && done.includes('second')) {
+          cy.get('[data-testid="popup"]').should($popup => {
+            expect($popup[0].style.position).to.equal('');
+            expect($popup[0].hasAttribute('data-popper-placement')).to.equal(false);
+            expect($popup[0].style.margin).to.equal('5px');
+          });
+        } else {
+          cy.get('[data-testid="popup"]').should($popup => {
+            expect($popup[0].style.position).to.equal('fixed');
+            expect($popup[0].hasAttribute('data-popper-placement')).to.equal(true);
+            if (done.includes('edit')) {
+              expect($popup[0].style.margin).to.equal('5px');
+            } else {
+              expect($popup[0].style.margin).to.equal('0px');
+              expectBelowStart();
+            }
+          });
+        }
+      });
+    });
+  });
+
+  type Hook = UsePositioningOptions & { anchorName: 'first' | 'second' };
+  const TARGETS = { first: ANCHOR, second: { ...ANCHOR, left: 150, top: 400 } };
+
+  const withoutName = ({ anchorName, ...options }: Hook): UsePositioningOptions => options;
+
+  /** Two hooks that position the same container, each next to its target */
+  const TwoHooks: React.FC<{ first: Hook; second: Hook }> = props => {
+    const [enabled, setEnabled] = React.useState({ first: true, second: true });
+    const positioningRefs = {
+      first: React.useRef<PositioningImperativeRef>(null),
+      second: React.useRef<PositioningImperativeRef>(null),
+    };
+    const first = usePositioning({
+      ...withoutName(props.first),
+      enabled: enabled.first,
+      positioningRef: positioningRefs.first,
+    });
+    const second = usePositioning({
+      ...withoutName(props.second),
+      enabled: enabled.second,
+      positioningRef: positioningRefs.second,
+    });
+    const containerRef = React.useCallback(
+      (node: HTMLElement | null) => [first, second].forEach(hook => hook.containerRef(node)),
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [first.containerRef, second.containerRef],
+    );
+    const hooksOf = (name: Hook['anchorName']) =>
+      [first, second].filter((_, index) => [props.first, props.second][index].anchorName === name);
+    const firstTargetRef = React.useCallback(
+      (node: HTMLElement | null) => hooksOf('first').forEach(hook => hook.targetRef(node)),
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [first.targetRef, second.targetRef],
+    );
+    const secondTargetRef = React.useCallback(
+      (node: HTMLElement | null) => hooksOf('second').forEach(hook => hook.targetRef(node)),
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [first.targetRef, second.targetRef],
+    );
+    return (
+      <>
+        <button data-testid="first" onClick={() => setEnabled(state => ({ ...state, first: false }))} />
+        <button data-testid="second" onClick={() => setEnabled(state => ({ ...state, second: false }))} />
+        <button
+          data-testid="both"
+          onClick={() => {
+            positioningRefs.first.current?.updatePosition();
+            positioningRefs.second.current?.updatePosition();
+            setEnabled({ first: false, second: false });
+          }}
+        />
+        <div ref={firstTargetRef} style={{ position: 'fixed', ...TARGETS.first }} />
+        <div ref={secondTargetRef} style={{ position: 'fixed', ...TARGETS.second }} />
+        <div ref={containerRef} data-testid="popup" style={{ margin: 3 }}>
+          <div style={{ width: 200, height: 100 }} />
+        </div>
+      </>
+    );
+  };
+
+  /** The container is next to the target of the hook, with its placement and its width, without scroll updates */
+  const expectPositionedBy = (hook: Hook) =>
+    cy.get('[data-testid="popup"]').should($popup => {
+      const target = TARGETS[hook.anchorName];
+      const rect = $popup[0].getBoundingClientRect();
+      expect(rect.left).to.be.closeTo(target.left, 0.5);
+      expect(rect.top).to.be.closeTo(
+        hook.position === 'above' ? target.top - rect.height : target.top + target.height,
+        0.5,
+      );
+      expect(rect.width).to.be.closeTo(hook.matchTargetSize === 'width' ? target.width : 200, 0.5);
+      expect($popup[0].getAttribute('data-placement')).to.equal(`${hook.position}-start`);
+    });
+  const expectReleased = () =>
+    cy.get('[data-testid="popup"]').should($popup => {
+      const { style } = $popup[0];
+      expect(style.cssText).to.equal('margin: 3px;');
+      expect(
+        $popup[0]
+          .getAttributeNames()
+          .filter(name => name.startsWith('data-placement') || name.startsWith('data-popper')),
+      ).to.deep.equal([]);
+    });
+
+  const JS_BELOW = { position: 'below', align: 'start', offset: () => 0, disableUpdateOnResize: true } as const;
+  const CSS_ABOVE = { position: 'above', align: 'start', matchTargetSize: 'width' } as const;
+  const JS_BELOW_MATCH = { ...JS_BELOW, matchTargetSize: 'width' } as const;
+  (
+    [
+      [
+        'with JavaScript for different targets',
+        { ...JS_BELOW, anchorName: 'first' },
+        { ...JS_BELOW, anchorName: 'second' },
+      ],
+      [
+        'with CSS and JavaScript that match the target width',
+        { ...CSS_ABOVE, anchorName: 'first' },
+        { ...JS_BELOW_MATCH, anchorName: 'first' },
+      ],
+      [
+        'with JavaScript and CSS that match the target width',
+        { ...JS_BELOW_MATCH, anchorName: 'first' },
+        { ...CSS_ABOVE, anchorName: 'first' },
+      ],
+      [
+        'with CSS and JavaScript for different targets',
+        { ...CSS_ABOVE, anchorName: 'second' },
+        { ...JS_BELOW, anchorName: 'first' },
+      ],
+    ] as [string, Hook, Hook][]
+  ).forEach(([name, first, second]) => {
+    const css = [first, second].some(hook => !hook.offset);
+    (['first', 'second'] as const).forEach(released => {
+      it(`positions the container with the other hook when the ${released} of two hooks ${name} is disabled`, function () {
+        if (css) {
+          skipWithoutAnchors(this);
+        }
+        mount(<TwoHooks first={first} second={second} />);
+        cy.get('[data-testid="popup"]').should($popup => expect($popup[0].style.position).to.equal('fixed'));
+        cy.get(`[data-testid="${released}"]`).click();
+        expectPositionedBy(released === 'first' ? second : first);
+        cy.get(`[data-testid="${released === 'first' ? 'second' : 'first'}"]`).click();
+        expectReleased();
+      });
+    });
+
+    it(`restores the container when two hooks ${name} are disabled during an update`, function () {
+      if (css) {
+        skipWithoutAnchors(this);
+      }
+      mount(<TwoHooks first={first} second={second} />);
+      cy.get('[data-testid="popup"]').should($popup => expect($popup[0].style.position).to.equal('fixed'));
+      cy.get('[data-testid="both"]').click();
+      expectReleased();
+      // The in-flight update of a released hook doesn't write
+      cy.wait(50);
+      expectReleased();
+    });
+  });
+
+  it('keeps a position manager of @fluentui/react-positioning positioning the same container when the hook is disabled', () => {
+    const Fixture = () => {
+      const [enabled, setEnabled] = React.useState(true);
+      const [left, setLeft] = React.useState(TARGETS.second.left);
+      const positioningRef = React.useRef<PositioningImperativeRef>(null);
+      const hook = usePositioning({ ...JS_BELOW, enabled });
+      const engine = useEnginePositioning({
+        position: 'below',
+        align: 'start',
+        strategy: 'fixed',
+        disableUpdateOnResize: true,
+        positioningRef,
+      });
+      const containerRef = React.useCallback(
+        (node: HTMLElement | null) => {
+          hook.containerRef(node);
+          engine.containerRef.current = node;
+        },
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [hook.containerRef, engine.containerRef],
+      );
+      return (
+        <>
+          <button data-testid="disable" onClick={() => setEnabled(false)} />
+          <button data-testid="move" onClick={() => setLeft(300)} />
+          <button data-testid="update" onClick={() => positioningRef.current?.updatePosition()} />
+          <div ref={hook.targetRef} style={{ position: 'fixed', ...TARGETS.first }} />
+          <div ref={engine.targetRef} style={{ position: 'fixed', ...TARGETS.second, left }} />
+          <div ref={containerRef} data-testid="popup" style={{ margin: 3 }}>
+            <div style={{ width: 200, height: 100 }} />
+          </div>
+        </>
+      );
+    };
+    const expectBelowSecond = (left: number) =>
+      cy.get('[data-testid="popup"]').should($popup => {
+        const rect = $popup[0].getBoundingClientRect();
+        expect(rect.left).to.be.closeTo(left, 0.5);
+        expect(rect.top).to.be.closeTo(TARGETS.second.top + TARGETS.second.height, 0.5);
+        expect($popup[0].style.position).to.equal('fixed');
+        expect($popup[0].getAttribute('data-popper-placement')).to.equal('bottom-start');
+        expect($popup[0].hasAttribute('data-placement')).to.equal(false);
+      });
+
+    mount(<Fixture />);
+    cy.get('[data-testid="popup"]').should($popup => {
+      expect($popup[0].getAttribute('data-placement')).to.equal('below-start');
+    });
+    cy.get('[data-testid="disable"]').click();
+    expectBelowSecond(TARGETS.second.left);
+    cy.get('[data-testid="move"]').click();
+    cy.get('[data-testid="update"]').click();
+    expectBelowSecond(300);
   });
 });

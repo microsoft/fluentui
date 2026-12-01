@@ -4,6 +4,7 @@ import {
   PositioningConfigurationProvider,
   usePositioning as useFloatingPositioning,
 } from '@fluentui/react-positioning';
+import type { IdPrefixProvider } from '@fluentui/react-utilities';
 import { usePositioning } from './usePositioning';
 import { getPlacementString } from './utils/placement';
 import type { PositioningReturn, UsePositioningOptions } from './types';
@@ -152,6 +153,51 @@ describe('usePositioning', () => {
     expect(names.some(name => /^--popover-anchor-/.test(name))).toBe(true);
   });
 
+  it('gives separately bundled copies distinct anchor names with the prefixes of their IdPrefixProvider', () => {
+    // Each copy has its own modules (and contexts), like two independently bundled apps on one page
+    const loadBundle = () => {
+      let bundle!: { usePositioning: typeof usePositioning; IdPrefixProvider: typeof IdPrefixProvider };
+      jest.isolateModules(() => {
+        jest.doMock('react', () => React);
+        bundle = {
+          usePositioning: jest.requireActual('./usePositioning').usePositioning,
+          IdPrefixProvider: jest.requireActual('@fluentui/react-utilities').IdPrefixProvider,
+        };
+      });
+      return bundle;
+    };
+    const mountBundle = (prefix: string) => {
+      const bundle = loadBundle();
+      const target = document.createElement('button');
+      const Capture = () => {
+        const { targetRef, containerRef } = bundle.usePositioning({});
+        React.useEffect(() => {
+          targetRef(target);
+          containerRef(document.createElement('div'));
+        }, [targetRef, containerRef]);
+        return null;
+      };
+      render(
+        <bundle.IdPrefixProvider value={prefix}>
+          <Capture />
+        </bundle.IdPrefixProvider>,
+      );
+      return target.style.getPropertyValue('anchor-name');
+    };
+
+    const first = mountBundle('app-one-');
+    const second = mountBundle('app two:');
+
+    expect(first).toMatch(/^--app-one-popover-anchor-[\w-]+$/);
+    expect(second).toMatch(/^--app_20_two_3a_popover-anchor-[\w-]+$/);
+    expect(first).not.toBe(second);
+
+    // Each bundle has its own counter, the IDs differ only in the prefixes, which differ only in escaped characters
+    const names = ['app.one-', 'app_one-', 'app:one-', 'app_2e_one-'].map(mountBundle);
+    expect(new Set(names).size).toBe(names.length);
+    names.forEach(name => expect(name).toMatch(/^--[\w-]+$/));
+  });
+
   it('containerRef writes position-anchor and position-area matching the props', () => {
     const result = mountHook({ position: 'below', align: 'start' });
     const node = document.createElement('div');
@@ -195,6 +241,74 @@ describe('usePositioning', () => {
     });
 
     expect(node).toHaveAttribute('data-placement', 'below-start');
+  });
+
+  describe('with another hook that positions the same container', () => {
+    const mountShared = () => {
+      const node = document.createElement('div');
+      node.setAttribute('data-placement', 'consumer');
+      const first = mountHook({ position: 'below' });
+      const second = mountHook({ position: 'after' });
+      act(() => {
+        first.current.containerRef(node);
+      });
+      act(() => {
+        second.current.containerRef(node);
+      });
+      return { node, first, second };
+    };
+
+    it.each([
+      ['the latest writer first', 'second', 'below'],
+      ['the other writer first', 'first', 'after'],
+    ] as const)('keeps the placement of the other hook when %s is disabled', (_, disabled, kept) => {
+      const shared = mountShared();
+      const survivor = disabled === 'first' ? shared.second : shared.first;
+      expect(shared.node).toHaveAttribute('data-placement', 'after');
+
+      shared[disabled].rerender({ position: disabled === 'first' ? 'below' : 'after', enabled: false });
+      expect(shared.node).toHaveAttribute('data-placement', kept);
+
+      survivor.unmount();
+      expect(shared.node).toHaveAttribute('data-placement', 'consumer');
+    });
+
+    it.each(['first', 'second'] as const)('keeps the styles of the other hook when the %s is disabled', disabled => {
+      const properties = ['position', 'margin-top', 'position-anchor', 'position-area', 'place-self'];
+      const node = document.createElement('div');
+      node.style.setProperty('margin', '3px');
+      const styles = () => properties.map(property => node.style.getPropertyValue(property));
+      const hooks = { first: mountHook({ position: 'below' }), second: mountHook({ position: 'after' }) };
+      act(() => {
+        hooks.first.current.containerRef(node);
+      });
+      const firstStyles = styles();
+      act(() => {
+        hooks.second.current.containerRef(node);
+      });
+      const secondStyles = styles();
+      expect(secondStyles).not.toEqual(firstStyles);
+
+      hooks[disabled].rerender({ position: disabled === 'first' ? 'below' : 'after', enabled: false });
+      expect(styles()).toEqual(disabled === 'first' ? secondStyles : firstStyles);
+
+      hooks[disabled === 'first' ? 'second' : 'first'].unmount();
+      expect(styles()).toEqual(['', '3px', '', '', '']);
+    });
+
+    it('keeps a consumer placement changed while both position the container', () => {
+      const { node, first, second } = mountShared();
+
+      node.setAttribute('data-placement', 'custom');
+      second.rerender({ position: 'after', enabled: false });
+      expect(node).toHaveAttribute('data-placement', 'custom');
+
+      first.rerender({ position: 'above' });
+      expect(node).toHaveAttribute('data-placement', 'above');
+
+      first.unmount();
+      expect(node).toHaveAttribute('data-placement', 'custom');
+    });
   });
 
   it('containerRef sets position-try-fallbacks to the default flip chain', () => {
@@ -314,6 +428,12 @@ const lastFloatingOptions = (): UsePositioningOptions => {
 };
 
 // Floating UI computes the position asynchronously
+/** Function options are passed to the engine as stable delegates */
+const withAnyFunctions = (options: object) =>
+  Object.fromEntries(
+    Object.entries(options).map(([key, value]) => [key, typeof value === 'function' ? expect.any(Function) : value]),
+  );
+
 const flushPositioning = () =>
   act(async () => {
     await new Promise<void>(resolve => {
@@ -417,7 +537,11 @@ describe('usePositioning without CSS anchor positioning', () => {
 
   it('updates the position with updatePosition()', () => {
     const positioningRef = React.createRef<{ updatePosition: () => void }>();
-    mountHook({ positioningRef: positioningRef as unknown as UsePositioningOptions['positioningRef'] });
+    const result = mountHook({ positioningRef: positioningRef as unknown as UsePositioningOptions['positioningRef'] });
+    act(() => {
+      result.current.targetRef(document.createElement('div'));
+      result.current.containerRef(document.createElement('div'));
+    });
     const floatingPositioningRef = lastFloatingOptions().positioningRef as React.RefObject<{
       updatePosition: () => void;
     }>;
@@ -442,8 +566,11 @@ describe('usePositioning with options that need JavaScript', () => {
     Reflect.deleteProperty(globalThis, 'CSS');
   });
 
-  const mountWithTargets = (options: UsePositioningOptions) => {
-    const result = mountHook(options);
+  const mountWithTargets = (
+    options: UsePositioningOptions,
+    wrapper?: React.JSXElementConstructor<{ children: React.ReactNode }>,
+  ) => {
+    const result = mountHook(options, wrapper);
     const target = document.createElement('div');
     const container = document.createElement('div');
 
@@ -614,6 +741,166 @@ describe('usePositioning with options that need JavaScript', () => {
     expect(container).toHaveStyle({ positionArea: 'block-end' });
   });
 
+  const withConfiguration =
+    (configure: React.ComponentProps<typeof PositioningConfigurationProvider>['value']) =>
+    ({ children }: { children: React.ReactNode }) =>
+      <PositioningConfigurationProvider value={configure}>{children}</PositioningConfigurationProvider>;
+
+  it.each([
+    ['autoSize', { autoSize: 'height' }],
+    ['a function offset', { offset: () => 4 }],
+    ['a boundary', { overflowBoundary: 'window' }],
+  ] as const)('positions in JavaScript when the positioning configuration adds %s', (_, added) => {
+    const configure = jest.fn(({ options }) => ({ ...options, ...added }));
+    const result = mountHook({ position: 'below' }, withConfiguration(configure));
+    const target = document.createElement('div');
+    const container = document.createElement('div');
+    act(() => {
+      result.current.targetRef(target);
+      result.current.containerRef(container);
+    });
+
+    // The engine that the configuration selects positions with its result, and doesn't apply it again
+    expect(lastFloatingOptions()).toMatchObject({ enabled: true, position: 'below', ...withAnyFunctions(added) });
+    expect(configure).toHaveBeenCalledTimes(1);
+    expect(container.style.getPropertyValue('position-anchor')).toBe('');
+    expect(target.style.getPropertyValue('anchor-name')).toBe('');
+    expect(configure).toHaveBeenCalledWith(
+      expect.objectContaining({ container, arrow: null, options: expect.objectContaining({ position: 'below' }) }),
+    );
+  });
+
+  it('positions in JavaScript when the positioning configuration only adds unstable_disableTether', () => {
+    const configure = jest.fn(({ options }) => ({ ...options, ['unstable_disableTether']: 'all' as const }));
+    const { target, container } = mountWithTargets({ position: 'below' }, withConfiguration(configure));
+
+    expect(lastFloatingOptions()).toMatchObject({ enabled: true, ['unstable_disableTether']: 'all' });
+    expect(container.style.getPropertyValue('position-anchor')).toBe('');
+    expect(target.style.getPropertyValue('anchor-name')).toBe('');
+  });
+
+  it('applies the configuration to the attributes of the committed container', () => {
+    // The configuration reads an attribute that changes in the same commit as the options
+    const configure = jest.fn(({ container, options }) =>
+      container.dataset.compact === 'true' ? options : { ...options, autoSize: 'height' as const },
+    );
+    const target = document.createElement('div');
+    const Test = ({ compact, position }: { compact: boolean; position: 'above' | 'below' }) => {
+      const { targetRef, containerRef } = usePositioning({ position });
+      return (
+        <>
+          <div ref={targetRef} />
+          <div ref={containerRef} data-compact={String(compact)} data-testid="container" />
+        </>
+      );
+    };
+    const view = render(<Test compact position="above" />, { wrapper: withConfiguration(configure) });
+    const container = view.getByTestId('container');
+    expect(lastFloatingOptions()).toMatchObject({ enabled: false });
+    expect(container.style.getPropertyValue('position-area')).toBe('block-start');
+
+    view.rerender(<Test compact={false} position="below" />);
+
+    expect(configure).toHaveBeenLastCalledWith(
+      expect.objectContaining({ container, options: expect.objectContaining({ position: 'below' }) }),
+    );
+    expect(lastFloatingOptions()).toMatchObject({ enabled: true, position: 'below', autoSize: 'height' });
+    expect(container.style.getPropertyValue('position-anchor')).toBe('');
+    expect(container.style.getPropertyValue('position-area')).toBe('');
+    target.remove();
+  });
+
+  it('does not position before the configuration is applied, nor write for options that it removes', () => {
+    const configure = jest.fn(({ options }) => ({ ...options, autoSize: undefined }));
+    useFloatingPositioningMock.mockClear();
+    const result = mountHook({ autoSize: true }, withConfiguration(configure));
+    const target = document.createElement('div');
+    const container = document.createElement('div');
+    container.style.cssText = 'position: relative; inset: 1px; margin: 2px; max-height: 50px';
+    act(() => {
+      result.current.targetRef(target);
+      result.current.containerRef(container);
+    });
+
+    // The raw options need JavaScript, the configured ones don't
+    expect(useFloatingPositioningMock.mock.calls.every(([options]) => options.enabled === false)).toBe(true);
+    expect(container.style.getPropertyValue('position-area')).not.toBe('');
+
+    result.rerender({ autoSize: true, enabled: false });
+
+    const { position, marginTop, marginLeft, maxHeight, boxSizing, overflowY } = container.style;
+    const inset = container.style.getPropertyValue('inset');
+    expect({ position, inset, marginTop, marginLeft, maxHeight, boxSizing, overflowY }).toEqual({
+      position: 'relative',
+      inset: '1px',
+      marginTop: '2px',
+      marginLeft: '2px',
+      maxHeight: '50px',
+      boxSizing: '',
+      overflowY: '',
+    });
+    expect(container.style.getPropertyValue('position-area')).toBe('');
+  });
+
+  it('positions with CSS from the options of the positioning configuration', () => {
+    const configure = ({ options }: { options: UsePositioningOptions }) => ({
+      ...options,
+      position: 'after' as const,
+      align: 'bottom' as const,
+      offset: 6,
+      strategy: undefined,
+    });
+    const result = mountHook({ position: 'below' }, withConfiguration(configure));
+    const target = document.createElement('div');
+    const container = document.createElement('div');
+    act(() => {
+      result.current.targetRef(target);
+      result.current.containerRef(container);
+    });
+
+    expect(lastFloatingOptions()).toMatchObject({ enabled: false });
+    expect(container).toHaveAttribute('data-placement', 'after-bottom');
+    expect(container.style.getPropertyValue('position-area')).toBe('inline-end span-block-start');
+    expect(container.style.getPropertyValue('margin-inline-start')).toBe('6px');
+    expect(container.style.position).toBe('absolute');
+  });
+
+  it.each([
+    [{ position: 'above', align: 'start' }, 'before', 'before', 'inline-start'],
+    [{ position: 'above' }, 'before', 'before', 'inline-start'],
+    [{ position: 'before', align: 'start' }, 'below', 'below', 'block-end'],
+    [{ position: 'before', align: 'start' }, 'after', 'after-top', 'inline-end span-block-end'],
+  ] as const)(
+    'aligns %o as the JavaScript engine does when the configuration changes only the position to %s',
+    (input, position, placement, positionArea) => {
+      const configure = ({ options }: { options: UsePositioningOptions }) => ({ ...options, position });
+      const { container } = mountWithTargets(input, withConfiguration(configure));
+
+      expect(lastFloatingOptions()).toMatchObject({ enabled: false });
+      expect(container).toHaveAttribute('data-placement', placement);
+      expect(container.style.getPropertyValue('position-area')).toBe(positionArea);
+    },
+  );
+
+  it.each([
+    ['CSS', {}],
+    ['JavaScript', { autoSize: true }],
+  ])('positions with %s with a literal absolute strategy of the positioning configuration', async (_name, extra) => {
+    const configure = jest.fn(({ options }) => ({ ...options, strategy: 'absolute' as const }));
+    const { target, container } = mountWithTargets({ position: 'below', ...extra }, withConfiguration(configure));
+    document.body.append(target, container);
+    await flushPositioning();
+
+    expect(configure).toHaveBeenCalledWith(
+      expect.objectContaining({ options: expect.objectContaining({ strategy: 'fixed' }) }),
+    );
+    // `@fluentui/react-positioning` resolves any strategy to `fixed`
+    expect(lastFloatingOptions().strategy).toBeUndefined();
+    expect(container.style.position).toBe('absolute');
+    target.remove();
+    container.remove();
+  });
+
   it.each([0, {}, { top: 0, end: 0, bottom: 0, start: 0 }, { bottom: undefined }])(
     'uses CSS for zero flip boundary padding %j',
     flipBoundaryPadding => {
@@ -697,10 +984,179 @@ describe('usePositioning with options that need JavaScript', () => {
   ])('positions in JavaScript with %s', (_name, extra) => {
     const { target, container } = mountWithTargets({ position: 'below', align: 'start', ...extra });
 
-    expect(lastFloatingOptions()).toMatchObject({ ...extra, enabled: true });
+    expect(lastFloatingOptions()).toMatchObject({ ...withAnyFunctions(extra), enabled: true });
     expect(target.style.getPropertyValue('anchor-name')).toBe('');
     expect(container.style.getPropertyValue('position-anchor')).toBe('');
     expect(container.style.getPropertyValue('position-area')).toBe('');
+  });
+
+  it('positions with the latest of the function offsets and arrays that are new on every render', () => {
+    const configure = jest.fn(({ options }) => options);
+    const offset = (value: number) => () => value;
+    const { result } = mountWithTargets(
+      { offset: offset(4), fallbackPositions: ['above'] },
+      withConfiguration(configure),
+    );
+    const delegate = lastFloatingOptions().offset as () => number;
+    expect(delegate()).toBe(4);
+    const calls = useFloatingPositioningMock.mock.calls.length;
+    const floatingPositioningRef = lastFloatingOptions().positioningRef as React.RefObject<{
+      updatePosition: () => void;
+    }>;
+    const updatePosition = jest.spyOn(floatingPositioningRef.current!, 'updatePosition');
+
+    result.rerender({ offset: offset(8), fallbackPositions: ['above'] });
+
+    // Rendered once: the resolution doesn't change, the delegate calls the latest function
+    expect(useFloatingPositioningMock.mock.calls.length).toBe(calls + 1);
+    expect(lastFloatingOptions().offset).toBe(delegate);
+    expect(delegate()).toBe(8);
+    expect(configure).toHaveBeenCalledTimes(2);
+    // The position manager is kept, the position is computed with the new function
+    expect(updatePosition).toHaveBeenCalledTimes(1);
+
+    result.rerender({ offset: offset(8), fallbackPositions: ['above'] });
+    expect(updatePosition).toHaveBeenCalledTimes(2);
+    expect(lastFloatingOptions().offset).toBe(delegate);
+  });
+
+  it('does not position a keyed replacement of the container with the configuration of the previous one', () => {
+    const margins: string[] = [];
+    const configure = jest.fn(({ container, options }) => {
+      margins.push(container.style.margin);
+      return container.dataset.javascript === 'true' ? { ...options, autoSize: 'height' as const } : options;
+    });
+    const Test = ({ javascript, enabled = true }: { javascript: boolean; enabled?: boolean }) => {
+      const { targetRef, containerRef } = usePositioning({ position: 'below', enabled });
+      return (
+        <>
+          <div ref={targetRef} />
+          <div
+            key={String(javascript)}
+            ref={containerRef}
+            data-javascript={String(javascript)}
+            data-testid="container"
+            style={{ margin: '3px' }}
+          />
+        </>
+      );
+    };
+    const view = render(<Test javascript />, { wrapper: withConfiguration(configure) });
+    expect(lastFloatingOptions()).toMatchObject({ enabled: true });
+    expect(view.getByTestId('container').style.position).toBe('fixed');
+    margins.length = 0;
+
+    view.rerender(<Test javascript={false} />);
+    const container = view.getByTestId('container');
+
+    // The configuration of the replacement sees its own styles, nothing positioned it with the previous configuration
+    expect(margins).toEqual(['3px']);
+    expect(lastFloatingOptions()).toMatchObject({ enabled: false });
+    expect(container.style.getPropertyValue('position-area')).toBe('block-end');
+
+    view.rerender(<Test javascript={false} enabled={false} />);
+
+    const { margin, position, top, left } = container.style;
+    expect({ margin, position, top, left }).toEqual({ margin: '3px', position: '', top: '', left: '' });
+  });
+
+  it('keeps a consumer margin changed with a keyed replacement of the trigger on a handoff from JavaScript', async () => {
+    const Test = ({ javascript, enabled = true }: { javascript: boolean; enabled?: boolean }) => {
+      const { targetRef, containerRef } = usePositioning({
+        position: 'below',
+        offset: javascript ? () => 0 : 0,
+        enabled,
+      });
+      return (
+        <>
+          <div key={String(javascript)} ref={targetRef} data-testid="target" />
+          <div ref={containerRef} data-testid="container" style={{ margin: javascript ? '3px' : '5px' }} />
+        </>
+      );
+    };
+    const view = render(<Test javascript />);
+    const container = view.getByTestId('container');
+    await flushPositioning();
+    expect(container.style.margin).toBe('0px');
+
+    // The trigger, the options and the consumer margin change in one commit
+    view.rerender(<Test javascript={false} />);
+    await flushPositioning();
+
+    expect(container.style.getPropertyValue('position-area')).toBe('block-end');
+    expect(view.getByTestId('target').style.getPropertyValue('anchor-name')).not.toBe('');
+    expect(lastFloatingOptions()).toMatchObject({ enabled: false, target: null });
+
+    view.rerender(<Test javascript={false} enabled={false} />);
+
+    expect(container.style.margin).toBe('5px');
+    expect(container.style.position).toBe('');
+  });
+
+  it.each([
+    ['CSS', {}],
+    ['JavaScript', { autoSize: 'height' }],
+  ] as Array<[string, { autoSize?: 'height' }]>)(
+    'positions above in %s when the positioning configuration replaces the options without a position',
+    (_, added) => {
+      const { container } = mountWithTargets(
+        { position: 'below', align: 'start' },
+        withConfiguration(() => ({ pinned: true, ...added })),
+      );
+
+      expect(lastFloatingOptions()).toMatchObject({ position: 'above', enabled: !!added.autoSize });
+      expect(container).toHaveAttribute('data-placement', 'above');
+      expect(container.style.getPropertyValue('position-area')).toBe(added.autoSize ? '' : 'block-start');
+    },
+  );
+
+  it.each([
+    [
+      'inline rectangles',
+      ({ options }: { options: object }) => options,
+      () => ({ flipBoundary: new DOMRect(0, 0, 500, 500) }),
+    ],
+    [
+      'rectangles of the positioning configuration',
+      ({ options }: { options: object }) => ({ ...options, overflowBoundary: new DOMRect(0, 0, 500, 500) }),
+      // A new array applies the configuration again
+      () => ({ fallbackPositions: ['above' as const] }),
+    ],
+    [
+      'arrays of elements and padding objects',
+      ({ options }: { options: object }) => options,
+      (element: HTMLElement) => ({
+        overflowBoundary: [element],
+        overflowBoundaryPadding: { top: 1, end: 2, bottom: 3, start: 4 },
+      }),
+    ],
+  ] as const)('keeps the resolution with %s that are new on every render', (_, configure, inline) => {
+    const element = document.createElement('div');
+    const renders = jest.fn();
+    const Test = ({ count }: { count: number }) => {
+      renders();
+      const { targetRef, containerRef } = usePositioning({ position: 'below', ...inline(element) });
+      return (
+        <>
+          <div ref={targetRef} />
+          <div ref={containerRef} data-count={count} />
+        </>
+      );
+    };
+    const view = render(<Test count={0} />, {
+      wrapper: withConfiguration(configure as React.ComponentProps<typeof PositioningConfigurationProvider>['value']),
+    });
+    const options = lastFloatingOptions();
+    expect(options).toMatchObject({ enabled: true });
+    renders.mockClear();
+
+    view.rerender(<Test count={1} />);
+
+    // Rendered once, the delegated hook keeps the options that the manager was created with
+    expect(renders).toHaveBeenCalledTimes(1);
+    expect(lastFloatingOptions().flipBoundary).toBe(options.flipBoundary);
+    expect(lastFloatingOptions().overflowBoundary).toBe(options.overflowBoundary);
+    expect(lastFloatingOptions().overflowBoundaryPadding).toBe(options.overflowBoundaryPadding);
   });
 
   it.each([
@@ -909,8 +1365,11 @@ describe('usePositioning with options that need JavaScript', () => {
   it.each([{}, { enabled: false }])(
     'restores what the JS engine wrote with options of the positioning configuration when it hands off with %j',
     async next => {
+      // Only the function offset needs JavaScript, without it the configuration doesn't add autoSize
       const Provider = ({ children }: { children: React.ReactNode }) => (
-        <PositioningConfigurationProvider value={({ options }) => ({ ...options, autoSize: 'height' })}>
+        <PositioningConfigurationProvider
+          value={({ options }) => (typeof options.offset === 'function' ? { ...options, autoSize: 'height' } : options)}
+        >
           {children}
         </PositioningConfigurationProvider>
       );
@@ -969,6 +1428,45 @@ describe('usePositioning with options that need JavaScript', () => {
 
       expect(container.style.getPropertyValue(property)).toBe(changed);
       expect(container.style.position).toBe('');
+      target.remove();
+      container.remove();
+    },
+  );
+
+  it.each(['handoff', 'disable', 'unmount'] as const)(
+    'does not write the sizing of an autoSize calculation that is pending on %s',
+    async cleanup => {
+      const result = mountHook({ autoSize: true, offset: () => 0 });
+      const target = document.createElement('div');
+      const container = document.createElement('div');
+      container.style.height = '600px';
+      document.body.append(target, container);
+      mockRect(target, { left: 450, top: 300, width: 100, height: 40 });
+      mockRect(container, { left: 450, top: 340, width: 100, height: 600 });
+      act(() => {
+        result.current.targetRef(target);
+        result.current.containerRef(container);
+      });
+
+      // The debounced update starts in a microtask: it resets the sizing synchronously, then measures and writes after
+      // awaiting more microtasks
+      for (let i = 0; i < 3 && container.style.height === '600px'; i++) {
+        await Promise.resolve();
+      }
+      expect(container.style.height).toBe('');
+      expect(container.style.maxHeight).toBe('');
+      if (cleanup === 'unmount') {
+        result.unmount();
+      } else {
+        result.rerender(cleanup === 'disable' ? { enabled: false } : {});
+      }
+      await flushPositioning();
+
+      expect(container.style.maxHeight).toBe('');
+      expect(container.style.boxSizing).toBe('');
+      expect(container.style.overflowY).toBe('');
+      expect(container.style.height).toBe('600px');
+      expect(container).not.toHaveAttribute('data-popper-placement');
       target.remove();
       container.remove();
     },

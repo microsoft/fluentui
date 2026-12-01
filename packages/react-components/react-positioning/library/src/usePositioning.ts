@@ -7,6 +7,7 @@ import { POSITIONING_END_EVENT } from './constants';
 import { createPositionManager } from './createPositionManager';
 import type {
   OnPositioningEndEvent,
+  PositioningConfigurationFn,
   PositioningOptions,
   PositioningProps,
   PositionManager,
@@ -17,9 +18,17 @@ import { usePositioningOptions } from './usePositioningOptions';
 import { useCallbackRef, hasAutofocusFilter } from './utils';
 
 /**
+ * @param configure - Overrides the configuration of the closest `PositioningConfigurationProvider`, e.g. with
+ * `({ options }) => options` for options that the caller has resolved with it already.
+ * @param claimant - A stable object that the caller claims the container with (see `claimPositioningContainer()`):
+ * releasing its claim releases what the position managers of this hook wrote, and only that.
  * @internal
  */
-export function usePositioning(options: PositioningProps & PositioningOptions): UsePositioningReturn {
+export function usePositioning(
+  options: PositioningProps & PositioningOptions,
+  configure?: PositioningConfigurationFn,
+  claimant?: object,
+): UsePositioningReturn {
   const managerRef = React.useRef<PositionManager | null>(null);
   // The latest elements, an imperatively set target overrides the target ref
   const elementsRef = React.useRef<
@@ -30,7 +39,7 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
   >({});
 
   const { enabled = true } = options;
-  const resolvePositioningOptions = usePositioningOptions(options);
+  const resolvePositioningOptions = usePositioningOptions(options, configure);
   const updatePositionManager = React.useCallback(() => {
     if (managerRef.current) {
       managerRef.current.dispose();
@@ -46,10 +55,11 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
         container,
         target: positioningTarget,
         arrow,
+        claimant,
         ...resolvePositioningOptions(container, arrow),
       });
     }
-  }, [enabled, resolvePositioningOptions]);
+  }, [claimant, enabled, resolvePositioningOptions]);
 
   const setOverrideTarget = useEventCallback((target: TargetElement | null) => {
     elementsRef.current.override = target;

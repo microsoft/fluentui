@@ -83,16 +83,17 @@ export function computePosition(
   return { position, align, placement: getPlacementString(position, align) };
 }
 
-/** Mirrors the placement of the floating element into its `data-placement` attribute */
+/** Mirrors the placement of the floating element into its `data-placement` attribute, written for the owner */
 export function updatePlacementAttribute(
   reference: Measurable,
   floating: HTMLElement,
   config?: ComputePositionConfig,
+  owner?: object,
 ): ComputePositionReturn | null {
   const result = computePosition(reference, floating, config);
 
   if (result) {
-    writeAttribute(floating, 'data-placement', result.placement);
+    writeAttribute(floating, 'data-placement', result.placement, owner);
   }
 
   return result;

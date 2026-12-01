@@ -12,6 +12,17 @@ export function normalizeAlign(raw: string): LogicalAlignment {
 }
 
 /**
+ * Normalizes an alignment in the format of `@fluentui/react-positioning`, which centers an alignment of the other axis
+ * than the position's: `start` and `end` only align `above` and `below`, `top` and `bottom` only `before` and `after`.
+ */
+export function normalizeFloatingAlign(position: Position, align: Alignment): LogicalAlignment {
+  const block = position === ABOVE || position === BELOW;
+  const alignedVertically = align === 'top' || align === 'bottom';
+
+  return block === alignedVertically ? CENTER : normalizeAlign(align);
+}
+
+/**
  * Maps (position, align) into the placement value used for the `data-placement`
  * attribute. Center alignment renders as the bare position; horizontal positions
  * (`before`/`after`) render their alignment as physical (`top`/`bottom`) to

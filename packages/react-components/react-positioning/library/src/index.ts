@@ -6,10 +6,16 @@ export { createArrowHeightStyles, createArrowStyles } from './createArrowStyles'
 export { createSlideStyles } from './createSlideStyles';
 export type { CreateArrowStylesOptions } from './createArrowStyles';
 
-export { PositioningConfigurationProvider } from './PositioningConfigurationContext';
+export { PositioningConfigurationProvider, usePositioningConfiguration } from './PositioningConfigurationContext';
 
 export { usePositioning } from './usePositioning';
-export { releasePositioningContainer } from './utils/elementWrites';
+export {
+  claimPositioningContainer,
+  releaseContainerWrites,
+  writeContainerAttribute,
+  writeContainerStyles,
+} from './utils/elementWrites';
+export { getScrollAncestors } from './utils/domGeometry';
 export { usePositioningMouseTarget } from './usePositioningMouseTarget';
 export { useSafeZoneArea } from './hooks/useSafeZoneArea/useSafeZoneArea';
 export type { UseSafeZoneOptions } from './hooks/useSafeZoneArea/useSafeZoneArea';

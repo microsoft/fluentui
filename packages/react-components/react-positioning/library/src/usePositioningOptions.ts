@@ -2,7 +2,7 @@
 
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import * as React from 'react';
-import type { PositioningOptions, PositioningPlacement } from './types';
+import type { PositioningConfigurationFn, PositioningOptions, PositioningPlacement } from './types';
 import { toPhysicalPlacement } from './utils';
 import { usePositioningConfiguration } from './PositioningConfigurationContext';
 
@@ -16,8 +16,14 @@ const OPTION_KEYS = (
   'unstable_disableTether useTransform'
 ).split(' ') as (keyof PositioningOptions)[];
 
-/** Keep callback/ref rerenders out of the manager lifecycle, including removed options. */
-export function usePositioningOptions(options: PositioningOptions): (
+/**
+ * Keep callback/ref rerenders out of the manager lifecycle, including removed options. `configure` overrides the
+ * configuration of the closest `PositioningConfigurationProvider`.
+ */
+export function usePositioningOptions(
+  options: PositioningOptions,
+  configure?: PositioningConfigurationFn,
+): (
   container: HTMLElement,
   arrow: HTMLElement | null,
 ) => {
@@ -28,7 +34,8 @@ export function usePositioningOptions(options: PositioningOptions): (
   isRtl: boolean;
 } {
   const isRtl = useFluent().dir === 'rtl';
-  const configFn = usePositioningConfiguration();
+  const contextConfigFn = usePositioningConfiguration();
+  const configFn = configure ?? contextConfigFn;
   // eslint-disable-next-line @typescript-eslint/no-deprecated
   const { positionFixed } = options;
   const values = OPTION_KEYS.map(key => options[key]);
