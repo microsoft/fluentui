@@ -18,3 +18,6 @@ export const declarativeDefinition: PartialFASTElementDefinition = {
   },
   template: declarativeTemplate(),
 };
+
+// The SSR template generator resolves shadow options from the `definition` export.
+export { declarativeDefinition as definition };
