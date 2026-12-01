@@ -55,6 +55,8 @@ export const useToaster = (props: ToasterProps): ToasterState => {
       priority,
       shortcuts: toasterShortcuts,
       limit,
+      // Headless toasts have no exit transition, so closed toasts are removed immediately.
+      removeOnClose: true,
     });
   useIsomorphicLayoutEffect(() => {
     playAllToastsRef.current = playAllToasts;
@@ -71,7 +73,7 @@ export const useToaster = (props: ToasterProps): ToasterState => {
     // Leave Escape that a popover or dialog inside a toast already handled.
     if (e.key === Escape && !e.isDefaultPrevented()) {
       e.preventDefault();
-      closeAllToasts({ immediate: true });
+      closeAllToasts();
     }
     onKeyDownProp?.(e);
   });

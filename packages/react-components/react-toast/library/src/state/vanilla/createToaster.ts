@@ -111,7 +111,7 @@ export const reportToastStatus = (toast: Toast, status: ToastStatus): void => {
  * dispatched imperatively. Therefore the state of toast visibility can't
  * really be managed properly by a declarative lifecycle.
  */
-export function createToaster(options: Partial<ToasterOptions>): {
+export function createToaster(options: Partial<ToasterOptions> & { removeOnClose?: boolean }): {
   buildToast: (toastOptions: Partial<ToastOptions> & { toastId: ToastId }, onUpdate: () => void) => void;
   dismissAllToasts: () => void;
   dismissToast: (toastId: ToastId) => void;
@@ -122,7 +122,8 @@ export function createToaster(options: Partial<ToasterOptions>): {
   visibleToasts: Set<ToastId>;
   toasts: Map<ToastId, Toast>;
 } {
-  const { limit = Number.POSITIVE_INFINITY } = options;
+  const { removeOnClose = false, ...toasterOptions } = options;
+  const { limit = Number.POSITIVE_INFINITY } = toasterOptions;
   const visibleToasts = new Set<ToastId>();
   const toasts = new Map<ToastId, Toast>();
 
@@ -159,9 +160,19 @@ export function createToaster(options: Partial<ToasterOptions>): {
     Object.assign(toastToUpdate, { close, remove, updateId: updateId + 1, order, imperativeRef });
 
     if (toastToUpdate.priority !== priority && queue.contains(toastId)) {
-      const queuedToastIds = queue.all();
-      queue.clear();
-      queuedToastIds.forEach(queue.enqueue);
+      rebuildQueue(queue.all());
+    }
+  };
+
+  // The priority queue's arbitrary removal only sifts down, so rebuild it to keep priority order.
+  const rebuildQueue = (toastIds: ToastId[]) => {
+    queue.clear();
+    toastIds.forEach(queue.enqueue);
+  };
+
+  const removeFromQueue = (toastId: ToastId) => {
+    if (queue.contains(toastId)) {
+      rebuildQueue(queue.all().filter(queuedToastId => queuedToastId !== toastId));
     }
   };
 
@@ -174,7 +185,7 @@ export function createToaster(options: Partial<ToasterOptions>): {
       return;
     }
 
-    queue.remove(toastId);
+    removeFromQueue(toastId);
     toast.close();
   };
 
@@ -195,6 +206,17 @@ export function createToaster(options: Partial<ToasterOptions>): {
     return activeToasts;
   };
 
+  const deleteAndPromote = (toastId: ToastId) => {
+    toasts.delete(toastId);
+
+    if (visibleToasts.size < limit && queue.size() > 0) {
+      const nextToast = toasts.get(queue.dequeue());
+      if (nextToast) {
+        visibleToasts.add(nextToast.toastId);
+      }
+    }
+  };
+
   /**
    * @param toastOptions user configured options
    * @param onUpdate Some toast methods can result in UI changes (i.e. close) use this to dispatch callbacks
@@ -202,18 +224,8 @@ export function createToaster(options: Partial<ToasterOptions>): {
   const buildToast = (toastOptions: Partial<ToastOptions> & { toastId: ToastId }, onUpdate: () => void) => {
     const { toastId, content, toasterId } = toastOptions;
 
-    const existingToast = toasts.get(toastId);
-    if (existingToast) {
-      const existingDismissal = getToastDismissal(existingToast);
-      if (!existingDismissal || existingDismissal.status === 'open') {
-        return;
-      }
-
-      // A closed toast can stay registered until its container removes it; replace it with the new dispatch.
-      existingToast.remove();
-      if (toasts.has(toastId)) {
-        return;
-      }
+    if (toasts.has(toastId)) {
+      return;
     }
 
     const close = () => {
@@ -224,6 +236,11 @@ export function createToaster(options: Partial<ToasterOptions>): {
 
       visibleToasts.delete(toastId);
       markToastDismissalPending(toast);
+      if (removeOnClose) {
+        // Without an exit transition there is nothing to wait for, so free the slot and the id right away.
+        removeFromQueue(toastId);
+        deleteAndPromote(toastId);
+      }
       runToastCallbacks(
         [onUpdate, () => reportToastStatus(toast, 'dismissed')],
         'Multiple errors occurred while closing a toast',
@@ -237,16 +254,7 @@ export function createToaster(options: Partial<ToasterOptions>): {
       }
 
       markToastDismissalPending(toast);
-      toasts.delete(toastId);
-
-      if (visibleToasts.size < limit && queue.size() > 0) {
-        const nextToast = toasts.get(queue.dequeue());
-        if (!nextToast) {
-          return;
-        }
-
-        visibleToasts.add(nextToast.toastId);
-      }
+      deleteAndPromote(toastId);
 
       runToastCallbacks(
         [
@@ -278,14 +286,15 @@ export function createToaster(options: Partial<ToasterOptions>): {
       imperativeRef,
     };
 
-    assignDefined(toast, options);
+    assignDefined(toast, toasterOptions);
     assignDefined(toast, toastOptions);
     Object.assign(toast, { close, remove, updateId: 0, order, imperativeRef });
 
     dismissalStates.set(imperativeRef, { status: 'open', toast, pendingUnmounts: [] });
     toasts.set(toastId, toast);
     toast.onStatusChange?.(null, { ...toast, status: 'queued' });
-    if (toasts.get(toastId) !== toast) {
+    // The queued callback may have dismissed or replaced this toast; only an open instance takes a slot.
+    if (toasts.get(toastId) !== toast || getToastDismissal(toast)?.status !== 'open') {
       return;
     }
 

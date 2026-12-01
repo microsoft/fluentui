@@ -47,6 +47,22 @@ describe('Toaster', () => {
     expect(queryByText('third')).toBeNull();
   });
 
+  it('keeps toasts rendered for their exit transition on dismiss all', () => {
+    let controller: ReturnType<typeof useToastController>;
+    const onStatusChange = jest.fn();
+    const Test = () => {
+      controller = useToastController('dismiss-all-transition');
+      return <Toaster toasterId="dismiss-all-transition" />;
+    };
+    const { queryByText } = render(<Test />);
+    act(() => controller.dispatchToast('toast', { toastId: 'toast', timeout: -1, onStatusChange }));
+
+    act(() => controller.dismissAllToasts());
+
+    expect(queryByText('toast')).not.toBeNull();
+    expect(onStatusChange).not.toHaveBeenCalledWith(null, expect.objectContaining({ status: 'unmounted' }));
+  });
+
   it('reports a toast dismissed before rendering only once on Escape', () => {
     let controller: ReturnType<typeof useToastController>;
     const onStatusChange = jest.fn();

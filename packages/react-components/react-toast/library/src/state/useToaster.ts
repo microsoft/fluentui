@@ -18,7 +18,13 @@ import type {
 import { EVENTS } from './constants';
 
 export function useToaster<TElement extends HTMLElement = HTMLDivElement>(
-  options: Partial<ToasterOptions> = {},
+  options: Partial<ToasterOptions> & {
+    /**
+     * Removes toasts as soon as they close instead of waiting for their containers to call `remove`, and makes
+     * dismiss-all remove queued toasts too. Intended for toasters that render without exit transitions.
+     */
+    removeOnClose?: boolean;
+  } = {},
 ): {
   isToastVisible: (toastId: ToastId) => boolean;
   /** IDs waiting for a visibility slot at the time of this render. */
@@ -27,11 +33,10 @@ export function useToaster<TElement extends HTMLElement = HTMLDivElement>(
   pauseAllToasts: () => void;
   playAllToasts: () => void;
   tryRestoreFocus: () => void;
-  /** Immediately removes queued and visible toasts when `immediate` is set. */
-  closeAllToasts: (options?: { immediate?: boolean }) => void;
+  closeAllToasts: () => void;
 } {
   const forceUpdate = useForceUpdate();
-  const { toasterId: userToasterId, shortcuts } = options;
+  const { toasterId: userToasterId, shortcuts, removeOnClose } = options;
   // Currently the toaster options can never be changed at runtime
   const [toaster] = React.useState(() => createToaster(options));
   const { targetDocument } = useFluent();
@@ -91,24 +96,37 @@ export function useToaster<TElement extends HTMLElement = HTMLDivElement>(
     }
   }, [getMostRecentVisibleToast]);
 
-  const closeAllToasts = React.useCallback(
-    (closeOptions?: { immediate?: boolean }) => {
-      if (closeOptions?.immediate) {
-        const toasts = toaster.takeAllToasts();
-        runToastCallbacks(
-          [...toasts.map(toast => () => reportToastStatus(toast, 'dismissed')), forceUpdate, tryRestoreFocus],
-          'Multiple errors occurred while dismissing toasts',
-        );
-        return;
-      } else {
-        const visibleToasts = Array.from(toaster.visibleToasts, toastId => toaster.toasts.get(toastId));
-        visibleToasts.forEach(toast => toast?.close());
-      }
-
-      tryRestoreFocus();
+  const removeAllToasts = React.useCallback(
+    (restoreFocus: boolean) => {
+      const activeElement = targetDocument?.activeElement;
+      const toasts = toaster.takeAllToasts();
+      runToastCallbacks(
+        [
+          ...toasts.map(toast => () => reportToastStatus(toast, 'dismissed')),
+          forceUpdate,
+          () => {
+            // A dismissal callback that moved focus (e.g. to a replacement) keeps it.
+            if (restoreFocus && targetDocument?.activeElement === activeElement) {
+              tryRestoreFocus();
+            }
+          },
+        ],
+        'Multiple errors occurred while dismissing toasts',
+      );
     },
-    [toaster, forceUpdate, tryRestoreFocus],
+    [toaster, forceUpdate, targetDocument, tryRestoreFocus],
   );
+
+  const closeAllToasts = React.useCallback(() => {
+    if (removeOnClose) {
+      removeAllToasts(true);
+      return;
+    }
+
+    const visibleToasts = Array.from(toaster.visibleToasts, toastId => toaster.toasts.get(toastId));
+    visibleToasts.forEach(toast => toast?.close());
+    tryRestoreFocus();
+  }, [toaster, removeOnClose, removeAllToasts, tryRestoreFocus]);
 
   React.useEffect(() => {
     if (!targetDocument) {
@@ -145,7 +163,12 @@ export function useToaster<TElement extends HTMLElement = HTMLDivElement>(
     };
 
     const dismissAllToasts: ToastListenerMap[typeof EVENTS.dismissAll] = () => {
-      closeAllToasts({ immediate: true });
+      if (removeOnClose) {
+        // Programmatic dismissal may happen while focus is outside the toaster, so it doesn't move focus.
+        removeAllToasts(false);
+      } else {
+        toaster.dismissAllToasts();
+      }
     };
 
     const pauseToast: ToastListenerMap[typeof EVENTS.pause] = e => {
@@ -203,7 +226,8 @@ export function useToaster<TElement extends HTMLElement = HTMLDivElement>(
     pauseAllToasts,
     getMostRecentVisibleToast,
     isFocusShortcut,
-    closeAllToasts,
+    removeOnClose,
+    removeAllToasts,
   ]);
 
   const toastsToRender = (() => {

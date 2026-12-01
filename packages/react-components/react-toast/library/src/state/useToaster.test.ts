@@ -47,8 +47,29 @@ describe('useToaster', () => {
 
     expect(toaster.buildToast).toHaveBeenCalledTimes(1);
     expect(toaster.updateToast).toHaveBeenCalledTimes(1);
-    expect(toaster.takeAllToasts).toHaveBeenCalledTimes(1);
+    expect(toaster.dismissAllToasts).toHaveBeenCalledTimes(1);
+    expect(toaster.takeAllToasts).not.toHaveBeenCalled();
     expect(toaster.dismissToast).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes all toasts on dismissAll with removeOnClose without moving focus', () => {
+    const toaster = mockToaster();
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    try {
+      outside.focus();
+      renderHook(() => useToaster({ removeOnClose: true }));
+
+      act(() => {
+        document.dispatchEvent(new CustomEvent(EVENTS.dismissAll, { detail: { toasterId: undefined } }));
+      });
+
+      expect(toaster.takeAllToasts).toHaveBeenCalledTimes(1);
+      expect(toaster.dismissAllToasts).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(outside);
+    } finally {
+      outside.remove();
+    }
   });
 
   it('should respect toasterId for events', () => {
@@ -65,7 +86,7 @@ describe('useToaster', () => {
 
     expect(toaster.buildToast).toHaveBeenCalledTimes(0);
     expect(toaster.updateToast).toHaveBeenCalledTimes(0);
-    expect(toaster.takeAllToasts).toHaveBeenCalledTimes(0);
+    expect(toaster.dismissAllToasts).toHaveBeenCalledTimes(0);
     expect(toaster.dismissToast).toHaveBeenCalledTimes(0);
   });
 
@@ -97,14 +118,16 @@ describe('useToaster', () => {
     try {
       second.imperativeRef.current = { focus: () => toast.focus(), pause: jest.fn(), play: jest.fn() };
       mockToaster(toaster);
-      const { result } = renderHook(() => useToaster({ shortcuts: { focus: event => event.key === 'F2' } }));
+      const { result } = renderHook(() =>
+        useToaster({ removeOnClose: true, shortcuts: { focus: event => event.key === 'F2' } }),
+      );
       trigger.focus();
       act(() => {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2' }));
       });
       expect(document.activeElement).toBe(toast);
 
-      expect(() => act(() => result.current.closeAllToasts({ immediate: true }))).toThrow(error);
+      expect(() => act(() => result.current.closeAllToasts())).toThrow(error);
       expect(secondStatus).toHaveBeenCalledWith(null, expect.objectContaining({ status: 'dismissed' }));
       expect(document.activeElement).toBe(trigger);
     } finally {
@@ -131,11 +154,11 @@ describe('useToaster', () => {
       );
     });
     mockToaster(toaster);
-    const { result } = renderHook(() => useToaster());
+    const { result } = renderHook(() => useToaster({ removeOnClose: true }));
     let thrown: unknown;
 
     try {
-      act(() => result.current.closeAllToasts({ immediate: true }));
+      act(() => result.current.closeAllToasts());
     } catch (error) {
       thrown = error;
     }

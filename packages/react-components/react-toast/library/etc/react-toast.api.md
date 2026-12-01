@@ -375,16 +375,16 @@ export function useToastController(toasterId?: ToasterId): {
 };
 
 // @public (undocumented)
-export function useToaster<TElement extends HTMLElement = HTMLDivElement>(options?: Partial<ToasterOptions>): {
+export function useToaster<TElement extends HTMLElement = HTMLDivElement>(options?: Partial<ToasterOptions> & {
+    removeOnClose?: boolean;
+}): {
     isToastVisible: (toastId: ToastId) => boolean;
     queuedToastIds: ReadonlySet<ToastId>;
     toastsToRender: Map<ToastPosition, ToastData[]>;
     pauseAllToasts: () => void;
     playAllToasts: () => void;
     tryRestoreFocus: () => void;
-    closeAllToasts: (options?: {
-        immediate?: boolean;
-    }) => void;
+    closeAllToasts: () => void;
 };
 
 // @public

@@ -107,7 +107,8 @@ describe('Toaster', () => {
 
     expect(queryByText('first toast')).toBeNull();
     expect(queryByText('second toast')).not.toBeNull();
-    expect(onStatusChange.mock.calls.map(([, data]) => data.status)).toEqual(['queued', 'dismissed', 'unmounted']);
+    // The toast is removed before its first render, so it never mounts.
+    expect(onStatusChange.mock.calls.map(([, data]) => data.status)).toEqual(['queued', 'dismissed']);
 
     act(() => {
       controller.dismissToast('second');
@@ -447,6 +448,40 @@ describe('Toaster', () => {
     fireEvent.keyDown(getByText('first'), { key: 'Escape' });
 
     expect(focusResults).toEqual([true]);
+    expect(getByText('second replacement')).toHaveFocus();
+  });
+
+  it('does not move focus from outside the toaster on a programmatic dismiss all', () => {
+    let controller: ReturnType<typeof useToastController>;
+    const Test = () => {
+      controller = useToastController('programmatic-dismiss-all');
+      return (
+        <>
+          <button>outside</button>
+          <Toaster toasterId="programmatic-dismiss-all" shortcuts={{ focus: e => e.key === 'F2' }} />
+        </>
+      );
+    };
+    const { getByRole, getByText, queryByRole } = render(<Test />);
+    const outside = getByText('outside');
+    act(() => controller.dispatchToast('toast', { toastId: 'toast', timeout: -1 }));
+    act(() => outside.focus());
+    act(() => {
+      fireEvent.keyDown(document, { key: 'F2' });
+    });
+    expect(getByRole('listitem')).toHaveFocus();
+    const other = document.createElement('input');
+    document.body.append(other);
+    try {
+      other.focus();
+
+      act(() => controller.dismissAllToasts());
+
+      expect(queryByRole('listitem')).toBeNull();
+      expect(other).toHaveFocus();
+    } finally {
+      other.remove();
+    }
   });
 
   it('uses the updated callback for dismissal and the committed callback for unmount', () => {
