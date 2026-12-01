@@ -1,7 +1,6 @@
 :host([hidden]) {
   display: none;
 }
-
 :host {
   display: inline-grid;
 }

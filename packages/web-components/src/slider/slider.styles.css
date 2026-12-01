@@ -128,7 +128,7 @@
   );
 }
 
-@supports (opacity: attr(data-value type(<number>), 0)) {
+@supports (--foo: attr(data-value type(<number>), 0)) {
   :host {
     --_slider-min: attr(min type(<number>), 0);
   }
@@ -193,7 +193,9 @@
 }
 
 @media (forced-colors: active) {
-  :host {
+  :host,
+  :host(:hover),
+  :host(:active) {
     --_rail-color: Highlight;
     --_track-color: WindowText;
   }
