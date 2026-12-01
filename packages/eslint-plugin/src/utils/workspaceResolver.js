@@ -49,7 +49,7 @@ function getWorkspacePackages(filename) {
         );
         const entries = fs.globSync(
           [...new Set([...discoveryPatterns, ...included.map(pattern => `${pattern}/package.json`)])],
-          { cwd: directory, withFileTypes: true },
+          { cwd: directory },
         );
         /** @type {Record<string, string>} */
         const packages = Object.create(null);
@@ -58,11 +58,12 @@ function getWorkspacePackages(filename) {
           [directory, signature(directory)],
         ]);
         for (const entry of entries) {
-          const workspaceManifest = path.join(entry.parentPath, entry.name);
+          const workspaceManifest = path.resolve(directory, entry);
+          const stat = fs.lstatSync(workspaceManifest);
           const relativeManifest = path.relative(directory, workspaceManifest).split(path.sep).join('/');
           const isManifest =
-            !entry.isDirectory() && included.some(pattern => minimatch(relativeManifest, `${pattern}/package.json`));
-          if (entry.isDirectory() || entry.isSymbolicLink() || isManifest) {
+            !stat.isDirectory() && included.some(pattern => minimatch(relativeManifest, `${pattern}/package.json`));
+          if (stat.isDirectory() || stat.isSymbolicLink() || isManifest) {
             signatures.set(workspaceManifest, signature(workspaceManifest));
           }
           if (!isManifest) {

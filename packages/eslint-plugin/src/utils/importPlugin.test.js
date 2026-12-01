@@ -214,6 +214,19 @@ test('discovers negative globs and workspaces.packages independent of cwd', () =
   expect(packages['@fixture/excluded']).toBeUndefined();
 });
 
+test('discovers workspaces from the string glob results supported by Node 22.0', () => {
+  const glob = jest
+    .spyOn(fs, 'globSync')
+    .mockReturnValue([
+      'packages',
+      'packages/dependency',
+      'packages/dependency/library',
+      'packages/dependency/library/package.json',
+    ]);
+  expect(verify("import '@fixture/dependency';")).toHaveLength(1);
+  expect(glob).toHaveBeenCalledWith(expect.any(Array), { cwd: root });
+});
+
 test('shared core configuration installs the wrapper and keeps development-file exemptions', () => {
   const core = require('../configs/core');
   const configs = core.map(config => ({
