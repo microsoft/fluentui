@@ -47,20 +47,58 @@ describe('Toaster', () => {
     expect(queryByText('third')).toBeNull();
   });
 
-  it('keeps toasts rendered for their exit transition on dismiss all', () => {
-    let controller: ReturnType<typeof useToastController>;
-    const onStatusChange = jest.fn();
-    const Test = () => {
-      controller = useToastController('dismiss-all-transition');
-      return <Toaster toasterId="dismiss-all-transition" />;
+  it('keeps toasts rendered for their exit transition on dismiss all and reports unmount after it', async () => {
+    type PendingAnimation = { finish: () => void };
+    const animations: PendingAnimation[] = [];
+    const originalAnimate = HTMLElement.prototype.animate;
+    // JSDOM does not implement the Web Animations API, so keep animations pending until the test finishes them.
+    HTMLElement.prototype.animate = function () {
+      const animation = {
+        playState: 'running',
+        playbackRate: 1,
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+        persist: () => undefined,
+        pause: () => undefined,
+        play: () => undefined,
+        cancel: () => animation.oncancel?.(),
+        finish: () => {
+          animation.playState = 'finished';
+          animation.onfinish?.();
+        },
+      };
+      animations.push(animation);
+      return animation as unknown as Animation;
     };
-    const { queryByText } = render(<Test />);
-    act(() => controller.dispatchToast('toast', { toastId: 'toast', timeout: -1, onStatusChange }));
+    const finishAnimations = async () => {
+      await act(async () => {
+        animations.splice(0).forEach(animation => animation.finish());
+      });
+    };
 
-    act(() => controller.dismissAllToasts());
+    try {
+      let controller: ReturnType<typeof useToastController>;
+      const onStatusChange = jest.fn();
+      const Test = () => {
+        controller = useToastController('dismiss-all-transition');
+        return <Toaster toasterId="dismiss-all-transition" />;
+      };
+      const { queryByRole } = render(<Test />);
+      act(() => controller.dispatchToast('toast', { toastId: 'toast', timeout: -1, onStatusChange }));
+      await finishAnimations();
 
-    expect(queryByText('toast')).not.toBeNull();
-    expect(onStatusChange).not.toHaveBeenCalledWith(null, expect.objectContaining({ status: 'unmounted' }));
+      act(() => controller.dismissAllToasts());
+
+      expect(queryByRole('listitem')).not.toBeNull();
+      expect(onStatusChange.mock.calls.map(([, data]) => data.status)).toEqual(['queued', 'visible']);
+
+      await finishAnimations();
+
+      expect(queryByRole('listitem')).toBeNull();
+      expect(onStatusChange.mock.calls.map(([, data]) => data.status)).toEqual(['queued', 'visible', 'unmounted']);
+    } finally {
+      HTMLElement.prototype.animate = originalAnimate;
+    }
   });
 
   it('reports a toast dismissed before rendering only once on Escape', () => {

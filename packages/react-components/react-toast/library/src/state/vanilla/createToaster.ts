@@ -35,7 +35,7 @@ const defaulToastOptions: Pick<
 let counter = 0;
 const dismissalStates = new WeakMap<
   Toast['imperativeRef'],
-  { status: 'open' | 'pending' | 'reported'; toast: Toast; pendingUnmounts: Toast[] }
+  { status: 'open' | 'pending' | 'reported'; toast: Toast; pendingUnmounts: Toast[]; shown: boolean }
 >();
 
 const getToastDismissal = (toast: Toast) => {
@@ -141,6 +141,14 @@ export function createToaster(options: Partial<ToasterOptions> & { removeOnClose
     return a.priority - b.priority;
   });
 
+  const showToast = (toast: Toast) => {
+    visibleToasts.add(toast.toastId);
+    const dismissal = getToastDismissal(toast);
+    if (dismissal) {
+      dismissal.shown = true;
+    }
+  };
+
   const isToastVisible = (toastId: ToastId) => {
     return visibleToasts.has(toastId);
   };
@@ -212,7 +220,7 @@ export function createToaster(options: Partial<ToasterOptions> & { removeOnClose
     if (visibleToasts.size < limit && queue.size() > 0) {
       const nextToast = toasts.get(queue.dequeue());
       if (nextToast) {
-        visibleToasts.add(nextToast.toastId);
+        showToast(nextToast);
       }
     }
   };
@@ -235,10 +243,11 @@ export function createToaster(options: Partial<ToasterOptions> & { removeOnClose
       }
 
       visibleToasts.delete(toastId);
+      // A closed toast must not be promoted later.
+      removeFromQueue(toastId);
       markToastDismissalPending(toast);
       if (removeOnClose) {
         // Without an exit transition there is nothing to wait for, so free the slot and the id right away.
-        removeFromQueue(toastId);
         deleteAndPromote(toastId);
       }
       runToastCallbacks(
@@ -253,7 +262,13 @@ export function createToaster(options: Partial<ToasterOptions> & { removeOnClose
         return;
       }
 
-      markToastDismissalPending(toast);
+      // Only a toast that never got a slot is removed together with its dismissal report; a toast that was shown
+      // either reported dismissal on close or was hidden by dismiss all, which reports only unmount.
+      if (!getToastDismissal(toast)?.shown) {
+        markToastDismissalPending(toast);
+      }
+      visibleToasts.delete(toastId);
+      removeFromQueue(toastId);
       deleteAndPromote(toastId);
 
       runToastCallbacks(
@@ -290,19 +305,16 @@ export function createToaster(options: Partial<ToasterOptions> & { removeOnClose
     assignDefined(toast, toastOptions);
     Object.assign(toast, { close, remove, updateId: 0, order, imperativeRef });
 
-    dismissalStates.set(imperativeRef, { status: 'open', toast, pendingUnmounts: [] });
+    dismissalStates.set(imperativeRef, { status: 'open', toast, pendingUnmounts: [], shown: false });
     toasts.set(toastId, toast);
-    toast.onStatusChange?.(null, { ...toast, status: 'queued' });
-    // The queued callback may have dismissed or replaced this toast; only an open instance takes a slot.
-    if (toasts.get(toastId) !== toast || getToastDismissal(toast)?.status !== 'open') {
-      return;
-    }
-
+    // Take a slot before running user code, so a render triggered by the callback sees this toast as queued or visible.
+    // Dismissing, removing or replacing it from the callback releases the slot through close/remove.
     if (visibleToasts.size >= limit || queue.size() > 0) {
       queue.enqueue(toastId);
     } else {
-      visibleToasts.add(toastId);
+      showToast(toast);
     }
+    toast.onStatusChange?.(null, { ...toast, status: 'queued' });
   };
 
   return {

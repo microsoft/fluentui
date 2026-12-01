@@ -105,8 +105,17 @@ export function useToaster<TElement extends HTMLElement = HTMLDivElement>(
           ...toasts.map(toast => () => reportToastStatus(toast, 'dismissed')),
           forceUpdate,
           () => {
-            // A dismissal callback that moved focus (e.g. to a replacement) keeps it.
-            if (restoreFocus && targetDocument?.activeElement === activeElement) {
+            if (!restoreFocus) {
+              return;
+            }
+            const currentActiveElement = targetDocument?.activeElement;
+            // A dismissal callback that moved focus (e.g. to a replacement) keeps it, but focus that only fell back
+            // to the body because the focused toast was unmounted by a synchronous render is still restored.
+            const focusLost =
+              !!activeElement &&
+              !activeElement.isConnected &&
+              (!currentActiveElement || currentActiveElement === targetDocument?.body);
+            if (currentActiveElement === activeElement || focusLost) {
               tryRestoreFocus();
             }
           },

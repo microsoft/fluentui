@@ -78,11 +78,13 @@ describe('createToaster', () => {
     expect(managedStatus).not.toHaveBeenCalledWith(null, expect.objectContaining({ status: 'visible' }));
   });
 
-  it('finishes pending unmount reporting when a toast is removed directly', () => {
-    const toaster = createToaster({});
+  it('finishes pending unmount reporting when a toast that was never shown is removed directly', () => {
+    const toaster = createToaster({ limit: 1 });
     const statuses: string[] = [];
     const onUpdate = jest.fn();
+    toaster.buildToast({ toastId: 'first' }, () => null);
     toaster.buildToast({ toastId: 'toast', onStatusChange: (_, data) => statuses.push(data.status) }, onUpdate);
+    toaster.dismissAllToasts();
     const toast = toaster.toasts.get('toast');
     assertToast(toast);
     onUpdate.mockImplementation(() => {
@@ -446,6 +448,64 @@ describe('createToaster', () => {
     expect(toaster.isToastVisible('replacement')).toBe(true);
     expect(toaster.getQueuedToastIds()).toEqual([]);
     expect(Array.from(toaster.toasts.keys())).toEqual(['replacement']);
+  });
+
+  it('takes a slot before running the queued callback', () => {
+    const toaster = createToaster({ limit: 1 });
+    const observed: Array<[string, boolean, string[]]> = [];
+    const observe = (toastId: string) => () =>
+      observed.push([toastId, toaster.isToastVisible(toastId), toaster.getQueuedToastIds()]);
+
+    toaster.buildToast(
+      {
+        toastId: 'first',
+        onStatusChange: (_, data) => {
+          if (data.status === 'queued') {
+            observe('first')();
+            toaster.buildToast({ toastId: 'second', onStatusChange: observe('second') }, () => null);
+          }
+        },
+      },
+      () => null,
+    );
+
+    expect(observed).toEqual([
+      ['first', true, []],
+      ['second', false, ['second']],
+    ]);
+    expect(toaster.isToastVisible('first')).toBe(true);
+    expect(toaster.getQueuedToastIds()).toEqual(['second']);
+  });
+
+  it('does not promote a queued toast that was closed', () => {
+    const toaster = createToaster({ limit: 1 });
+    toaster.buildToast({ toastId: 'first' }, () => null);
+    toaster.buildToast({ toastId: 'second' }, () => null);
+    const first = toaster.toasts.get('first');
+    const second = toaster.toasts.get('second');
+    assertToast(first);
+    assertToast(second);
+
+    second.close();
+    first.close();
+    first.remove();
+
+    expect(toaster.getQueuedToastIds()).toEqual([]);
+    expect(toaster.isToastVisible('second')).toBe(false);
+  });
+
+  it('reports unmount of a shown toast removed without a dismissal', () => {
+    const onStatusChange = jest.fn();
+    const toaster = createToaster({});
+    toaster.buildToast({ toastId: 'toast', onStatusChange }, () => null);
+    const toast = toaster.toasts.get('toast');
+    assertToast(toast);
+
+    toaster.dismissAllToasts();
+    toast.remove();
+    reportToastStatus(toast, 'unmounted');
+
+    expect(onStatusChange.mock.calls.map(([, data]) => data.status)).toEqual(['queued', 'unmounted']);
   });
 
   it('promotes a queued toast with an empty id', () => {

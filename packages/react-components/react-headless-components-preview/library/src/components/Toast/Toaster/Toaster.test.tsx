@@ -311,6 +311,71 @@ describe('Toaster', () => {
     ]);
   });
 
+  it('keeps a toast whose queued callback synchronously renders another toast', () => {
+    let controller: ReturnType<typeof useToastController>;
+    const firstStatus = jest.fn();
+    const Test = () => {
+      controller = useToastController('queued-callback-render');
+      return <Toaster toasterId="queued-callback-render" />;
+    };
+    const { queryByText } = render(<Test />);
+
+    act(() =>
+      controller.dispatchToast('first', {
+        toastId: 'first',
+        timeout: -1,
+        onStatusChange: (_, data) => {
+          firstStatus(data.status);
+          if (data.status === 'queued') {
+            flushSync(() => controller.dispatchToast('second', { toastId: 'second', timeout: -1 }));
+          }
+        },
+      }),
+    );
+
+    expect(queryByText('first')).not.toBeNull();
+    expect(queryByText('second')).not.toBeNull();
+    expect(firstStatus.mock.calls.map(([status]) => status)).toEqual(['queued', 'visible']);
+  });
+
+  it('restores focus on Escape when a callback synchronously unmounts the focused toast', async () => {
+    let controller: ReturnType<typeof useToastController>;
+    const Test = () => {
+      controller = useToastController('escape-unmounted-focus');
+      return (
+        <>
+          <button>outside</button>
+          <Toaster toasterId="escape-unmounted-focus" shortcuts={{ focus: e => e.key === 'F2' }} />
+        </>
+      );
+    };
+    const { getByRole, getByText } = render(<Test />);
+    act(() =>
+      controller.dispatchToast('first', {
+        toastId: 'first',
+        timeout: -1,
+        onStatusChange: (_, data) => {
+          if (data.status === 'dismissed') {
+            flushSync(() => controller.dispatchToast('replacement', { toastId: 'replacement', timeout: -1 }));
+          }
+        },
+      }),
+    );
+    act(() => getByText('outside').focus());
+    await act(async () => {
+      fireEvent.keyDown(document, { key: 'F2' });
+    });
+    expect(getByRole('listitem')).toHaveFocus();
+
+    fireEvent.keyDown(getByRole('listitem'), { key: 'Escape' });
+
+    // The replacement is now the most recent visible toast, so focus moves to it instead of falling back to the body.
+    expect(getByRole('listitem')).toHaveTextContent('replacement');
+    expect(getByRole('listitem')).toHaveFocus();
+    await act(async () => undefined);
+    expect(getByRole('listitem')).toHaveFocus();
+  });
+
   it('runs same-batch dismissal callbacks after the commit', async () => {
     let controller: ReturnType<typeof useToastController>;
     const focusResults: boolean[] = [];
