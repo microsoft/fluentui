@@ -75,10 +75,25 @@ describe('Tag DOM attributes', () => {
     expect((getByRole('button') as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('keeps native button type behavior for a non-dismissible button root override', () => {
+    const onSubmit = jest.fn((ev: React.FormEvent) => ev.preventDefault());
+    const { getByRole } = render(
+      <form onSubmit={onSubmit}>
+        <Tag as="button">tag</Tag>
+      </form>,
+    );
+
+    const button = getByRole('button') as HTMLButtonElement;
+    expect(button.hasAttribute('type')).toBe(false);
+    button.click();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
   it('does not render disabled on a span root override', () => {
     const { getByTestId } = render(<Tag as="span" dismissible disabled data-testid="tag" />);
 
     expect(getByTestId('tag').tagName).toBe('SPAN');
     expect(getByTestId('tag').hasAttribute('disabled')).toBe(false);
+    expect(getByTestId('tag').hasAttribute('type')).toBe(false);
   });
 });

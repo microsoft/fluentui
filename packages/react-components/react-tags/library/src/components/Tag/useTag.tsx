@@ -96,7 +96,8 @@ export const useTagBase_unstable = (
       },
       {
         defaultProps: {
-          type: elementType === 'button' ? 'button' : undefined,
+          // only dismissible tags default to type="button"; a non-dismissible `as="button"` keeps the native default
+          type: dismissible && elementType === 'button' ? 'button' : undefined,
         },
         elementType,
       },
