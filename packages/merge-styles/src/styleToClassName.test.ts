@@ -325,6 +325,68 @@ describe('styleToClassName', () => {
     expect(_stylesheet.getRules()).toEqual('.class1{top:140px;}.class2{top:140px;}.class3{top:140px;}');
   });
 
+  it.each([
+    ['__proto__', Object.prototype],
+    ['constructor', Object],
+    ['toString', Object.prototype.toString],
+    ['hasOwnProperty', Object.prototype.hasOwnProperty],
+    ['__order', undefined],
+    ['order', undefined],
+    ['rules', undefined],
+    ['prototype', undefined],
+  ] as const)('keeps global selector %s isolated from object properties', (selector, target) => {
+    const original = target && Object.getOwnPropertyDescriptor(target, 'opacity');
+
+    try {
+      styleToClassName({}, { [`:global(${selector})`]: { opacity: 0.5 } });
+
+      if (target) {
+        expect(Object.getOwnPropertyDescriptor(target, 'opacity')).toEqual(original);
+      }
+      expect(_stylesheet.getRules()).toEqual(`${selector}{opacity:0.5;}`);
+    } finally {
+      if (target) {
+        if (original) {
+          Object.defineProperty(target, 'opacity', original);
+        } else {
+          delete (target as { opacity?: number }).opacity;
+        }
+      }
+    }
+  });
+
+  it('preserves order, merging and caching for global selectors with object property names', () => {
+    const styles = [
+      {
+        selectors: {
+          ':global(order, __order, rules)': { opacity: 0.5 },
+        },
+      },
+      { ':global(__order)': { opacity: 1, display: 'block' } },
+    ];
+
+    const first = styleToClassName({}, styles);
+    const second = styleToClassName({}, styles);
+
+    expect(second).toEqual(first);
+    expect(_stylesheet.getRules()).toEqual('order{opacity:0.5;}__order{opacity:1;display:block;}rules{opacity:0.5;}');
+  });
+
+  it('accepts prototype-free styles and selectors without calling their hasOwnProperty', () => {
+    const declarations: Record<string, string | number> = Object.create(null);
+    declarations.opacity = 0.5;
+    Object.defineProperty(declarations, 'hasOwnProperty', { value: 'not callable' });
+    const selectors: Record<string, typeof declarations> = Object.create(null);
+    selectors[':global(button)'] = declarations;
+    const styles: { selectors: typeof selectors } = Object.create(null);
+    styles.selectors = selectors;
+
+    styleToClassName({}, styles);
+
+    expect(_stylesheet.getRules()).toEqual('button{opacity:0.5;}');
+    expect(serializeRuleEntries({}, declarations)).toEqual('opacity:0.5;');
+  });
+
   it('can register multiple selectors wrapped within a global wrappers', () => {
     const className = styleToClassName(
       {},
