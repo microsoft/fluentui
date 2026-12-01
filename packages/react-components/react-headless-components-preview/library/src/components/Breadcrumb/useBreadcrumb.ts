@@ -10,11 +10,12 @@ import type { BreadcrumbProps, BreadcrumbState, BreadcrumbContextValues } from '
  * The returned state can be modified with hooks before being passed to `renderBreadcrumb`.
  */
 export const useBreadcrumb = (props: BreadcrumbProps, ref: React.Ref<HTMLElement>): BreadcrumbState => {
-  const state: BreadcrumbState = useBreadcrumbBase_unstable(props, ref);
+  const state = useBreadcrumbBase_unstable(props, ref);
 
-  if (props.focusMode === 'arrow' && state.root.focusgroup === undefined) {
+  // v9 implements focusMode="arrow" with tabster; headless uses the native focusgroup (polyfilled by consumers).
+  if (props.focusMode === 'arrow' && state.list && state.list.focusgroup === undefined) {
     // eslint-disable-next-line react-hooks/immutability
-    state.root.focusgroup = 'toolbar inline wrap';
+    state.list.focusgroup = 'toolbar inline wrap';
   }
 
   return state;
