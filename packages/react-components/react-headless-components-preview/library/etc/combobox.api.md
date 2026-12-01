@@ -28,6 +28,7 @@ import { renderListbox_unstable as renderListbox } from '@fluentui/react-combobo
 import { renderOption_unstable as renderOption } from '@fluentui/react-combobox';
 import { renderOptionGroup_unstable as renderOptionGroup } from '@fluentui/react-combobox';
 import { useActiveDescendantContext } from '@fluentui/react-aria';
+import { useListbox_unstable as useListbox } from '@fluentui/react-combobox';
 import { useListboxContext_unstable as useListboxContext } from '@fluentui/react-combobox';
 import { useListboxContextValues } from '@fluentui/react-combobox';
 
@@ -125,8 +126,7 @@ export type UseComboboxFilterConfig = {
     renderOption: (option: string) => JSXElement;
 };
 
-// @public
-export const useListbox: (props: ListboxProps, ref: React_2.Ref<HTMLElement>) => ListboxState;
+export { useListbox }
 
 export { useListboxContext }
 
