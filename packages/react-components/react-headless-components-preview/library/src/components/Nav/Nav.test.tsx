@@ -224,6 +224,18 @@ describe('Nav', () => {
     expect(link).toHaveAttribute('href', 'https://example.com');
   });
 
+  it('defaults the item icon to decorative', () => {
+    const { getByRole, getByTestId } = render(
+      <Nav>
+        <NavItem value="item" icon={<span data-testid="icon">Icon</span>}>
+          Item
+        </NavItem>
+      </Nav>,
+    );
+    expect(getByRole('button', { name: 'Item' })).toBeInTheDocument();
+    expect(getByTestId('icon').parentElement).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('hides NavCategoryItem expandIcon from assistive technology by default', () => {
     const result = render(
       <Nav>
@@ -252,5 +264,25 @@ describe('Nav', () => {
 
     expect(result.getByRole('button', { name: 'Category 1 expand' })).toBeInTheDocument();
     expect(result.getByAltText('expand').parentElement).toHaveAttribute('aria-hidden', 'false');
+  });
+
+  it('defaults the root role to navigation', () => {
+    const { container } = render(
+      <Nav>
+        <NavItem value="item1">Item 1</NavItem>
+      </Nav>,
+    );
+
+    expect(container.firstElementChild).toHaveAttribute('role', 'navigation');
+  });
+
+  it('lets a consumer role override the default', () => {
+    const { container } = render(
+      <Nav role="none">
+        <NavItem value="item1">Item 1</NavItem>
+      </Nav>,
+    );
+
+    expect(container.firstElementChild).toHaveAttribute('role', 'none');
   });
 });
