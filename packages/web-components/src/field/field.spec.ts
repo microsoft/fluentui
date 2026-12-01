@@ -517,6 +517,18 @@ test.describe('Field', () => {
     await expect(control).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await expect(slider).toHaveJSProperty('value', '51');
+
+    await label.evaluate(node => {
+      const replacement = node.ownerDocument.createElement('label');
+      replacement.slot = 'label';
+      replacement.textContent = 'Output level';
+      node.replaceWith(replacement);
+    });
+    await expect
+      .poll(() => control.evaluate(node => Reflect.get(node, 'ariaLabelledByElements')?.[0]?.textContent))
+      .toBe('Output level');
+    await label.click();
+    await expect(control).toBeFocused();
   });
 
   test('should show field focus indication for the slider’s internal range', async ({ fastPage, page }) => {

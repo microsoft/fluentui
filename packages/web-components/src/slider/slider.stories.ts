@@ -93,8 +93,10 @@ export const SliderDisabled = {
 export const SliderInDisabledFieldset: Story = {
   render: renderComponent(html`
     <fieldset disabled>
-      <label slot="label" for="slider-in-disabled-fieldset">Slider in disabled fieldset</label>
-      <fluent-slider slot="input" id="slider-in-disabled-fieldset"></fluent-slider>
+      <fluent-field label-position="before">
+        <label slot="label" for="slider-in-disabled-fieldset">Slider in disabled fieldset</label>
+        <fluent-slider slot="input" id="slider-in-disabled-fieldset"></fluent-slider>
+      </fluent-field>
     </fieldset>
   `),
 };

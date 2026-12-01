@@ -218,9 +218,10 @@ export class BaseField extends FASTElement {
    * @internal
    */
   private async setLabelProperties() {
+    const slottedInput = this.input;
     const input = await this.getLabelableInput();
 
-    if (!input) {
+    if (!input || this.input !== slottedInput) {
       return;
     }
 
@@ -248,32 +249,38 @@ export class BaseField extends FASTElement {
     });
   }
 
-  private getLabelableInput(): Promise<HTMLElement | null> {
+  private async getLabelableInput(): Promise<HTMLElement | null> {
+    const input = this.input;
+    if (!input) {
+      return null;
+    }
+
+    if (input.localName.includes('-') && !input.matches(':defined')) {
+      // SSR can hydrate Field before the custom input exposes its element identity.
+      await this.ownerDocument.defaultView?.customElements.whenDefined(input.localName);
+    }
+
     return new Promise(resolve => {
-      if (!this.input) {
-        return resolve(null);
-      }
-
-      const identity = this.input.constructor.elementIdentity;
+      const identity = input.constructor.elementIdentity;
       if (identity !== 'dropdown' && identity !== 'slider') {
-        return resolve(this.input);
+        return resolve(input);
       }
 
-      if (this.input.control) {
-        return resolve(this.input.control);
+      if (input.control) {
+        return resolve(input.control);
       }
 
       if (identity === 'slider') {
-        Updates.enqueue(() => resolve(this.input.control ?? null));
+        Updates.enqueue(() => resolve(input.control ?? null));
         return;
       }
 
       new MutationObserver((_, observer) => {
-        if (this.input.control) {
-          resolve(this.input.control);
+        if (input.control) {
+          resolve(input.control);
           observer.disconnect();
         }
-      }).observe(this.input, {
+      }).observe(input, {
         childList: true,
       });
     });

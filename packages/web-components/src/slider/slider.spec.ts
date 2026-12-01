@@ -10,11 +10,6 @@ interface BoundingBox {
   height: number;
 }
 
-// Playwright's accessible-name matcher crashes Firefox on cross-shadow element references.
-function referencedLabel(node: Element): string {
-  return (Reflect.get(node, 'ariaLabelledByElements') ?? []).map((label: Element) => label.textContent).join(' ');
-}
-
 function disableTypedAttributes(): void {
   const supports = CSS.supports.bind(CSS);
   Object.defineProperty(CSS, 'supports', {
@@ -109,85 +104,7 @@ test.describe('Slider', () => {
     expect(await element.evaluate((el: Slider) => el.labels[1].textContent)).toBe('Label 2');
   });
 
-  test('should forward external ARIA relations and react to attribute changes', async ({ fastPage, page }) => {
-    const { element } = fastPage;
-    const control = element.locator('input');
-    await fastPage.setTemplate(/* html */ `
-      <span id="label">Volume</span>
-      <span id="description">Choose a volume</span>
-      <div id="details">Volume details</div>
-      <div id="error">Volume error</div>
-      <${tagName}
-        aria-labelledby="label"
-        aria-describedby="description"
-        aria-details="details"
-        aria-errormessage="error"
-      ></${tagName}>
-    `);
-
-    await expect.poll(() => control.evaluate(referencedLabel)).toBe('Volume');
-    for (const [property, id] of [
-      ['ariaLabelledByElements', 'label'],
-      ['ariaDescribedByElements', 'description'],
-      ['ariaDetailsElements', 'details'],
-      ['ariaErrorMessageElements', 'error'],
-    ]) {
-      await expect
-        .poll(() => control.evaluate((node, property) => Reflect.get(node, property)?.[0]?.id, property))
-        .toBe(id);
-    }
-
-    await page.locator('#label').evaluate(node => {
-      node.textContent = 'Output level';
-    });
-    await expect.poll(() => control.evaluate(referencedLabel)).toBe('Output level');
-
-    await element.evaluate((node: Slider) => {
-      node.setAttribute('aria-labelledby', '');
-      node.setAttribute('aria-describedby', '');
-      node.ariaLabel = 'Sound';
-      node.ariaDescription = 'Set the output level';
-    });
-    await expect(control).toHaveAccessibleName('Sound');
-    await expect(control).toHaveAccessibleDescription('Set the output level');
-    await expect(element).not.toHaveAttribute('aria-label');
-    await expect(element).not.toHaveAttribute('aria-description');
-    await expect(element).not.toHaveAttribute('aria-labelledby');
-    await expect(element).not.toHaveAttribute('aria-describedby');
-    await expect(page.getByRole('slider')).toHaveCount(1);
-  });
-
-  test('should forward direct ARIA element references', async ({ fastPage, page }) => {
-    const { element } = fastPage;
-    const control = element.locator('input');
-    await fastPage.setTemplate(/* html */ `
-      <span id="label">Volume</span>
-      <span id="description">Output level</span>
-      <${tagName}></${tagName}>
-    `);
-    await element.evaluate(node => {
-      const root = node.getRootNode() as Document | ShadowRoot;
-      Reflect.set(node, 'ariaLabelledByElements', [root.getElementById('label')]);
-      Reflect.set(node, 'ariaDescribedByElements', [root.getElementById('description')]);
-    });
-    await expect.poll(() => control.evaluate(referencedLabel)).toBe('Volume');
-    await expect
-      .poll(() =>
-        control.evaluate(node =>
-          Reflect.get(node, 'ariaDescribedByElements')
-            ?.map((element: Element) => element.textContent)
-            .join(' '),
-        ),
-      )
-      .toBe('Output level');
-
-    await page.locator('#label').evaluate(node => {
-      node.textContent = 'Sound';
-    });
-    await expect.poll(() => control.evaluate(referencedLabel)).toBe('Sound');
-  });
-
-  test('should expose forwarded descriptions in the native accessibility tree', async ({
+  test('should expose the field label and native range semantics in the accessibility tree', async ({
     fastPage,
     page,
     context,
@@ -195,10 +112,9 @@ test.describe('Slider', () => {
   }) => {
     test.skip(browserName !== 'chromium', 'The native accessibility tree is inspected through CDP.');
     await fastPage.setTemplate(/* html */ `
-      <span id="description">Choose a volume</span>
       <${FieldTagName}>
         <label slot="label">Volume</label>
-        <${tagName} slot="input" aria-describedby="description" min="10" max="15" step="2" value="15"></${tagName}>
+        <${tagName} slot="input" min="10" max="15" step="2" value="15"></${tagName}>
       </${FieldTagName}>
     `);
     await expect(fastPage.element.locator('input')).toHaveAccessibleName('Volume');
@@ -211,16 +127,13 @@ test.describe('Slider', () => {
           const sliders = nodes.filter(node => node.role?.value === 'slider');
           return sliders.map(node => ({
             name: node.name?.value,
-            description: node.description?.value,
             value: node.value?.value,
             min: node.properties?.find(property => property.name === 'valuemin')?.value.value,
             max: node.properties?.find(property => property.name === 'valuemax')?.value.value,
             orientation: node.properties?.find(property => property.name === 'orientation')?.value.value,
           }));
         })
-        .toEqual([
-          { name: 'Volume', description: 'Choose a volume', value: 14, min: 10, max: 15, orientation: 'horizontal' },
-        ]);
+        .toEqual([{ name: 'Volume', value: 14, min: 10, max: 15, orientation: 'horizontal' }]);
     } finally {
       await session.detach();
     }
@@ -240,7 +153,7 @@ test.describe('Slider', () => {
     });
     await fastPage.setTemplate(/* html */ `
       <button id="before">Before</button>
-      <${tagName} aria-label="Volume"></${tagName}>
+      <${tagName}></${tagName}>
       <button id="after">After</button>
     `);
 
@@ -280,35 +193,21 @@ test.describe('Slider', () => {
     await expect(element).toHaveJSProperty('value', '12');
   });
 
-  test('should keep forwarded relations working after reconnecting in a shadow root', async ({ fastPage, page }) => {
-    const { element } = fastPage;
-    await fastPage.setTemplate(/* html */ `<${tagName}></${tagName}>`);
-    await element.evaluate(node => {
-      const wrapper = node.ownerDocument.createElement('div');
-      node.after(wrapper);
-      const root = wrapper.attachShadow({ mode: 'open' });
-      root.innerHTML = '<span id="label">Shadow volume</span><span id="description">Shadow description</span>';
-      root.appendChild(node);
-      node.setAttribute('aria-labelledby', 'label');
-      node.setAttribute('aria-describedby', 'description');
-    });
-
-    const control = page.locator('input');
-    await expect.poll(() => control.evaluate(referencedLabel)).toBe('Shadow volume');
-    await expect
-      .poll(() => control.evaluate(node => Reflect.get(node, 'ariaDescribedByElements')?.[0]?.textContent))
-      .toBe('Shadow description');
-  });
-
-  test('should move an author-provided accessible name off the host', async ({ fastPage, page }) => {
+  test('should not forward or consume host ARIA attributes', async ({ fastPage }) => {
     const { element } = fastPage;
     await fastPage.setTemplate({ attributes: { 'aria-label': 'Volume', 'aria-description': 'Output level' } });
 
-    await expect(element.locator('input')).toHaveAccessibleName('Volume');
-    await expect(element.locator('input')).toHaveAccessibleDescription('Output level');
+    await expect(element).toHaveAttribute('aria-label', 'Volume');
+    await expect(element).toHaveAttribute('aria-description', 'Output level');
+    await expect(element.locator('input')).not.toHaveAttribute('aria-label');
+    await expect(element.locator('input')).not.toHaveAttribute('aria-description');
+
+    await element.evaluate(node => {
+      node.ariaLabel = null;
+      node.ariaDescription = null;
+    });
     await expect(element).not.toHaveAttribute('aria-label');
     await expect(element).not.toHaveAttribute('aria-description');
-    await expect(page.getByRole('slider', { name: 'Volume' })).toHaveCount(1);
   });
 
   test('should preserve an author-provided tabindex when disabled changes', async ({ fastPage }) => {
@@ -439,6 +338,55 @@ test.describe('Slider', () => {
     await expect(element).not.toHaveAttribute('tabindex');
 
     await expect(element.locator('input')).toBeEnabled();
+  });
+
+  test('should remain disabled when local disabled is removed inside a disabled fieldset', async ({
+    fastPage,
+    page,
+  }) => {
+    const { element } = fastPage;
+    const control = element.locator('input');
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <button type="button" id="before">Before</button>
+        <fieldset disabled>
+          <${tagName} disabled name="volume" value="25"></${tagName}>
+        </fieldset>
+        <button type="button" id="after">After</button>
+      </form>
+    `);
+
+    await element.evaluate((node: Slider) => {
+      node.disabled = false;
+    });
+    await expect(element).not.toHaveAttribute('disabled');
+    await expect(control).toBeDisabled();
+    await page.locator('#before').focus();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#after')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(control).toHaveValue('25');
+    await expect(element).toHaveJSProperty('value', '25');
+
+    await element.evaluate((node: Slider) => {
+      node.disabled = true;
+    });
+    await page.locator('fieldset').evaluate((fieldset: HTMLFieldSetElement) => {
+      fieldset.disabled = false;
+    });
+    await expect(control).toBeDisabled();
+
+    await element.evaluate((node: Slider) => {
+      node.disabled = false;
+    });
+    await expect(control).toBeEnabled();
+    await page.locator('#before').focus();
+    await page.keyboard.press('Tab');
+    await expect(control).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(control).toHaveValue('26');
+    await expect(element).toHaveJSProperty('value', '26');
+    await expect.poll(() => element.evaluate(node => new FormData(node.closest('form')!).get('volume'))).toBe('26');
   });
 
   test('should set `control.ariaOrientation` to `horizontal` when `orientation` is set to `horizontal`', async ({

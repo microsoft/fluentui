@@ -3607,8 +3607,6 @@ export class Slider extends FASTElement implements SliderConfiguration {
     disabled: boolean;
     // (undocumented)
     protected disabledChanged(): void;
-    // @internal (undocumented)
-    disconnectedCallback(): void;
     // @internal
     static readonly elementIdentity = "slider";
     // @internal

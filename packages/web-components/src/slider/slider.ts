@@ -4,13 +4,6 @@ import { numberLikeStringConverter } from '../utils/converters.js';
 import type { Orientation } from '../utils/orientation.js';
 import { type SliderConfiguration, SliderMode } from './slider.options.js';
 
-const ariaRelations = [
-  ['aria-labelledby', 'ariaLabelledByElements'],
-  ['aria-describedby', 'ariaDescribedByElements'],
-  ['aria-details', 'ariaDetailsElements'],
-  ['aria-errormessage', 'ariaErrorMessageElements'],
-] as const;
-
 /**
  * The base class used for constructing a fluent-slider custom element
  *
@@ -283,7 +276,6 @@ export class Slider extends FASTElement implements SliderConfiguration {
   @observable
   public controlDisabled: boolean = false;
 
-  private accessibilityObserver?: MutationObserver;
   private readonly supportsTypedAttr =
     this.ownerDocument.defaultView?.CSS?.supports('opacity', 'attr(data-value type(<number>), 0)') ?? false;
 
@@ -457,26 +449,11 @@ export class Slider extends FASTElement implements SliderConfiguration {
         return;
       }
 
-      this.setDisabledSideEffect(this.disabled || this.matches(':disabled'));
+      this.setDisabledSideEffect(this.disabled);
       this.handleChange(this, 'step');
-      this.syncControlAccessibility();
-      this.accessibilityObserver ??= new MutationObserver(this.syncControlAccessibility);
-      this.accessibilityObserver.observe(this, {
-        attributes: true,
-        attributeFilter: ['aria-label', 'aria-description', ...ariaRelations.map(([attribute]) => attribute)],
-      });
     });
 
     maybeSetAutoFocus(this);
-  }
-
-  /**
-   * @internal
-   */
-  public disconnectedCallback(): void {
-    super.disconnectedCallback();
-
-    this.accessibilityObserver?.disconnect();
   }
 
   /**
@@ -548,44 +525,12 @@ export class Slider extends FASTElement implements SliderConfiguration {
     return true;
   }
 
-  private syncControlAccessibility = (): void => {
-    if (!this.control) {
-      return;
-    }
-
-    const control = this.control;
-
-    for (const attribute of ['aria-label', 'aria-description']) {
-      const value = this.getAttribute(attribute);
-      if (value !== null) {
-        control.setAttribute(attribute, value);
-        this.removeAttribute(attribute);
-      }
-    }
-
-    for (const [attribute, property] of ariaRelations) {
-      if (!this.hasAttribute(attribute)) {
-        continue;
-      }
-      // @ts-expect-error: Baseline 2025
-      const references: ReadonlyArray<Element> | null = this[property];
-      // @ts-expect-error: Baseline 2025
-      control[property] = references?.length ? Array.from(references) : null;
-      if (!references?.length) {
-        control.removeAttribute(attribute);
-      }
-      this.removeAttribute(attribute);
-    }
-
-    this.accessibilityObserver?.takeRecords();
-  };
-
   /**
    * Makes sure the side effects of set up when the disabled state changes.
    */
-  private setDisabledSideEffect(disabled: boolean = this.isDisabled): void {
+  private setDisabledSideEffect(disabled: boolean): void {
     Updates.enqueue(() => {
-      this.controlDisabled = disabled;
+      this.controlDisabled = disabled || this.disabled || this.matches(':disabled');
     });
   }
 }
