@@ -17,7 +17,8 @@ import {
 } from '../theme/design-tokens.js';
 import { display } from '../utils/display.js';
 
-/** Slider styles
+/**
+ * Slider styles
  * @public
  */
 export const styles = css`
