@@ -90,6 +90,48 @@ describe('useToaster', () => {
     expect(toaster.dismissToast).toHaveBeenCalledTimes(0);
   });
 
+  it('renders a shown toast and still reports the error when its queued callback throws', () => {
+    const actualCreateToaster: typeof createToaster = jest.requireActual('./vanilla/createToaster.ts').createToaster;
+    mockToaster(actualCreateToaster({ limit: 1 }));
+    const error = new Error('queued failed');
+    const reported: unknown[] = [];
+    const onError = (event: ErrorEvent) => {
+      reported.push(event.error);
+      event.preventDefault();
+    };
+    window.addEventListener('error', onError);
+    try {
+      let renders = 0;
+      const { result } = renderHook(() => {
+        renders++;
+        return useToaster();
+      });
+      const rendersBeforeShow = renders;
+
+      act(() => {
+        document.dispatchEvent(
+          new CustomEvent(EVENTS.show, {
+            detail: {
+              toastId: 'first',
+              toasterId: undefined,
+              onStatusChange: (_: null, data: { status: string }) => {
+                if (data.status === 'queued') {
+                  throw error;
+                }
+              },
+            },
+          }),
+        );
+      });
+
+      expect(reported).toEqual([error]);
+      expect(renders).toBeGreaterThan(rendersBeforeShow);
+      expect(result.current.isToastVisible('first')).toBe(true);
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+  });
+
   it('finishes dismissing and restores focus when a dismissal callback throws', () => {
     const actualCreateToaster: typeof createToaster = jest.requireActual('./vanilla/createToaster.ts').createToaster;
     const toaster = actualCreateToaster({});

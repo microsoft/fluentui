@@ -151,8 +151,12 @@ export function useToaster<TElement extends HTMLElement = HTMLDivElement>(
           return;
         }
 
-        callback(e as CustomEvent<ShowToastEventDetail>);
-        forceUpdate();
+        try {
+          callback(e as CustomEvent<ShowToastEventDetail>);
+        } finally {
+          // Render even if a user callback throws, since toaster state may already have changed.
+          forceUpdate();
+        }
       };
 
       targetDocument.addEventListener(eventType, listener as () => void);
