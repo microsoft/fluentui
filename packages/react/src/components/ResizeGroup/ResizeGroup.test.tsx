@@ -5,6 +5,7 @@ import { ResizeGroupDirection } from './ResizeGroup.types';
 import { act, render } from '@testing-library/react';
 import { isConformant } from '../../common/isConformant';
 import { getBySelector } from '../../common/testUtilities';
+import { useIsomorphicLayoutEffect } from '@fluentui/react-hooks';
 import type { IResizeGroupState } from './ResizeGroup.base';
 import type { IResizeGroup, IResizeGroupProps } from './ResizeGroup.types';
 
@@ -676,6 +677,35 @@ describe('ResizeGroup forceLayoutUpdate and remeasure', () => {
     expect(getMeasuredCount()).toBeNull();
   };
 
+  // Runs the frames of the fit of a forceLayoutUpdate call until it ends: nothing is measured any more, and the
+  // frame of a pass that the fit has asked for has not run.
+  const runFramesUntilFitEnds = () => {
+    let hasMeasured = false;
+    for (let frame = 0; frame < 20; frame++) {
+      act(() => {
+        jest.runOnlyPendingTimers();
+      });
+      if (getMeasuredCount() !== null) {
+        hasMeasured = true;
+      } else if (hasMeasured) {
+        break;
+      }
+    }
+    expect(hasMeasured).toBe(true);
+    expect(getMeasuredCount()).toBeNull();
+    expect(jest.getTimerCount()).toBeGreaterThan(0);
+  };
+
+  // Runs frames until the group has data with that many items in its measuring div. The next frame measures it.
+  const runFramesUntilMeasuring = (count: number) => {
+    for (let frame = 0; frame < 5 && getMeasuredCount() !== count; frame++) {
+      act(() => {
+        jest.runOnlyPendingTimers();
+      });
+    }
+    expect(getMeasuredCount()).toBe(count);
+  };
+
   const renderResizeGroup = (props: Partial<IResizeGroupProps> = {}, settle: boolean = true) => {
     const componentRef = React.createRef<IResizeGroup>();
     const group = (data: IItemsData = fullData, moreProps: Partial<IResizeGroupProps> = {}) => (
@@ -881,6 +911,51 @@ describe('ResizeGroup forceLayoutUpdate and remeasure', () => {
     runAllTimers();
 
     expect(getRenderedCount()).toBe(3);
+  });
+
+  it('fits the data again from new data with another cacheKey that came just before the call', () => {
+    containerWidth = 300;
+    const onGrowData = jest.fn(onGrowItems);
+    const { componentRef, getRenderedCount, rerenderWithData } = renderResizeGroup({ onGrowData });
+    expect(getRenderedCount()).toBe(3);
+
+    // New data with another cacheKey starts a pass, and the application calls forceLayoutUpdate before the first
+    // frame of that pass.
+    measurements = 0;
+    rerenderWithData({ count: 5, cacheKey: 'otherItems5' });
+    act(() => {
+      componentRef.current!.forceLayoutUpdate();
+    });
+    runAllTimers();
+
+    // The three items that are rendered belong to the data before it, so the new fit goes on from the new data:
+    // five, four and three items.
+    expect(getRenderedCount()).toBe(3);
+    expect(onGrowData).not.toHaveBeenCalled();
+    expect(measurements).toBe(3);
+  });
+
+  it('fits the data again from the step that a pass of new data with the same cacheKey is measuring', () => {
+    const onGrowData = jest.fn(onGrowItems);
+    const { componentRef, getRenderedCount, rerenderWithData } = renderResizeGroup({ onGrowData });
+    expect(getRenderedCount()).toBe(5);
+
+    // The container gets narrower, and a new data object with the same cacheKey starts a pass. Its first frame
+    // finds the five items in the cache and puts the four items in the measuring div.
+    containerWidth = 300;
+    rerenderWithData({ ...fullData });
+    runFramesUntilMeasuring(4);
+    measurements = 0;
+    act(() => {
+      componentRef.current!.forceLayoutUpdate();
+    });
+    runAllTimers();
+
+    // The pass has taken a step, so the new fit goes on from the four items, as from any pass that is under way:
+    // it grows them to the full data and reduces that to the three items that fit.
+    expect(getRenderedCount()).toBe(3);
+    expect(onGrowData.mock.calls.map(([data]) => data.count)).toEqual([4]);
+    expect(measurements).toBe(3);
   });
 
   it('fits the data again with the onGrowData of the latest render', () => {
@@ -1636,12 +1711,86 @@ describe('ResizeGroup forceLayoutUpdate and remeasure', () => {
       expect(measurements).toBe(0);
     });
 
-    it.each([
-      ['one call', false],
-      ['a second call during the fit', true],
-    ])(
+    it('keeps the data that fits when a second call comes before the pass of a data object that waited', () => {
+      // Four items are 400px wide, and three items fit in 320px.
+      const { componentRef, getRenderedCount, rerenderWithData, onGrowData, onReduceData } = renderGroupWithShownCount(
+        320,
+        3,
+      );
+
+      // A new data object with the same cacheKey comes while a call is pending, so it waits for the fit of the call.
+      act(() => {
+        componentRef.current!.forceLayoutUpdate();
+      });
+      rerenderWithData({ ...fullData });
+      // The fit ends in the frame that asks for the pass of that data object. Before that pass runs, the
+      // application calls forceLayoutUpdate again.
+      runFramesUntilFitEnds();
+      expect(getRenderedCount()).toBe(3);
+      onGrowData.mockClear();
+      onReduceData.mockClear();
+      measurements = 0;
+      act(() => {
+        componentRef.current!.forceLayoutUpdate();
+      });
+      runAllTimers();
+
+      // The new fit starts from the three items that are rendered, as the first one did, and grows them to the full
+      // data. Started from the full data of the pass that waited, it would measure the five items as 320px, while
+      // three are shown, and show all five.
+      expect(getRenderedCount()).toBe(3);
+      expect(onGrowData.mock.calls.map(([data]) => data.count)).toEqual([3, 4]);
+      // The fit reduces the full data to the three items, and the pass of the data object that waited then takes
+      // the same two steps from the cache.
+      expect(onReduceData.mock.calls.map(([data]) => data.count)).toEqual([5, 4, 5, 4]);
+      expect(measurements).toBe(3);
+    });
+
+    it('keeps the data that fits when a call comes between the last frame of a fit and a later frame', () => {
+      // Four items are 400px wide, and three items fit in 320px.
+      const { componentRef, getRenderedCount, rerenderWithData, onGrowData } = renderGroupWithShownCount(320, 3);
+
+      act(() => {
+        componentRef.current!.forceLayoutUpdate();
+      });
+      // The fit measures the five items in its last frame. Before that frame, the application asks for a frame of
+      // its own that calls forceLayoutUpdate again, and renders the group with a new data object with the same
+      // cacheKey, which waits for the fit and asks for one more frame of the group.
+      runFramesUntilMeasuring(5);
+      window.requestAnimationFrame(() => componentRef.current!.forceLayoutUpdate());
+      rerenderWithData({ ...fullData });
+      onGrowData.mockClear();
+      // The three frames run one after the other, and React renders only after them. The first one ends the fit and
+      // asks for the pass of the data object that waited. The last one still has the state of the fit.
+      act(() => {
+        jest.runOnlyPendingTimers();
+      });
+      runAllTimers();
+
+      // The call is handled by the frame of the render that starts that pass, so the new fit starts from the three
+      // items that are rendered. Handled by the frame before it, the fit would start from the full data of that
+      // pass, measure the five items as 320px while three are shown, and show all five.
+      expect(getRenderedCount()).toBe(3);
+      expect(onGrowData.mock.calls.map(([data]) => data.count)).toEqual([3, 4]);
+    });
+
+    type ParentCase =
+      | 'none'
+      | 'during the fit'
+      | 'after the fit'
+      | 'from a layout effect'
+      | 'render before the last frame';
+    const parentCases: Array<[string, ParentCase]> = [
+      ['one call', 'none'],
+      ['a second call during the fit', 'during the fit'],
+      ['a second call after the fit, before the pass of the latest data object', 'after the fit'],
+      ['a second call from a layout effect of the render that starts that pass', 'from a layout effect'],
+      ['one call, and one more render of the parent before the last frame of the fit', 'render before the last frame'],
+    ];
+
+    it.each(parentCases)(
       'keeps the data that fits when a parent renders the group again from onGrowData during the fit (%s)',
-      (_name, callAgain) => {
+      (_name, parentCase) => {
         // Like a CommandBar in an application that keeps the items in the overflow menu in its state: the parent
         // renders the group again, with a new data object with the same cacheKey, each time that onGrowData brings
         // an item back. Each data object carries the number of the render that made it.
@@ -1650,13 +1799,25 @@ describe('ResizeGroup forceLayoutUpdate and remeasure', () => {
         let shown = fullData.count;
         let parentRenders = 0;
         let renderParentAgain = (): void => undefined;
+        let fitStarts = 0;
+        // For the call from a layout effect: the parent also renders the group again from the next onReduceData
+        // call, and a layout effect of that render calls forceLayoutUpdate.
+        let isLayoutEffectCallArmed = false;
+        let isLayoutEffectCallDue = false;
+        let layoutEffectCalls = 0;
         const onReduceData = (data: IRenderData): IRenderData | undefined => {
           const nextData =
             data.count > 1 ? { ...data, count: data.count - 1, cacheKey: `items${data.count - 1}` } : undefined;
           shown = nextData ? nextData.count : shown;
+          if (isLayoutEffectCallArmed) {
+            isLayoutEffectCallArmed = false;
+            isLayoutEffectCallDue = true;
+            renderParentAgain();
+          }
           return nextData;
         };
         const onGrowData = (data: IRenderData): IRenderData | undefined => {
+          fitStarts += data.count === 3 ? 1 : 0;
           const nextData =
             data.count < 5 ? { ...data, count: data.count + 1, cacheKey: `items${data.count + 1}` } : undefined;
           if (nextData) {
@@ -1677,6 +1838,13 @@ describe('ResizeGroup forceLayoutUpdate and remeasure', () => {
           const [, setRenders] = React.useState(0);
           renderParentAgain = () => setRenders(count => count + 1);
           parentRenders++;
+          useIsomorphicLayoutEffect(() => {
+            if (isLayoutEffectCallDue) {
+              isLayoutEffectCallDue = false;
+              layoutEffectCalls++;
+              componentRef.current!.forceLayoutUpdate();
+            }
+          });
           return (
             <ResizeGroup
               className="resizeGroupRoot"
@@ -1694,23 +1862,50 @@ describe('ResizeGroup forceLayoutUpdate and remeasure', () => {
           document.querySelector('[data-automation-id="visibleContent"] [data-item-count]')!.getAttribute(name);
         expect(getRendered('data-item-count')).toBe('3');
 
+        fitStarts = 0;
+        isLayoutEffectCallArmed = parentCase === 'from a layout effect';
         act(() => {
           componentRef.current!.forceLayoutUpdate();
         });
-        if (callAgain) {
+        if (parentCase === 'during the fit') {
           // While the fit measures the four items, which the parent has rendered the group again for, the
           // application calls forceLayoutUpdate again.
-          for (let frame = 0; frame < 5 && getMeasuredCount() !== 4; frame++) {
-            act(() => {
-              jest.runOnlyPendingTimers();
-            });
-          }
-          expect(getMeasuredCount()).toBe(4);
+          runFramesUntilMeasuring(4);
           act(() => {
             componentRef.current!.forceLayoutUpdate();
           });
+        } else if (parentCase === 'after the fit') {
+          // The fit ends in the frame that asks for the pass of the data object that waited for it. Before that
+          // pass runs, while the group still shows the data of the first render, the application calls
+          // forceLayoutUpdate again.
+          runFramesUntilFitEnds();
+          expect(getRendered('data-item-count')).toBe('3');
+          expect(getRendered('data-render')).toBe('1');
+          act(() => {
+            componentRef.current!.forceLayoutUpdate();
+          });
+        } else if (parentCase === 'render before the last frame') {
+          // The fit measures the five items in its last frame. Before that frame, the parent renders the group once
+          // more, which asks for one more frame. The two frames run one after the other, and React renders only
+          // after them. The first one ends the fit and asks for the pass of the data object that waited. The second
+          // one still has the state of the fit.
+          runFramesUntilMeasuring(5);
+          act(() => {
+            renderParentAgain();
+          });
+          act(() => {
+            jest.runOnlyPendingTimers();
+          });
         }
+        // With the call from a layout effect, the last frame of the fit reduces the data, so the parent renders the
+        // group again with a new data object in the render that starts the pass of the data object that waited,
+        // and the call lands before the group has seen that new data object in an effect.
         runAllTimers();
+        expect(layoutEffectCalls).toBe(parentCase === 'from a layout effect' ? 1 : 0);
+        // Each fit starts with the onGrowData step from the three items that are rendered, so a second call that is
+        // not lost shows as a second such step.
+        const hasSecondCall = parentCase !== 'none' && parentCase !== 'render before the last frame';
+        expect(fitStarts).toBe(hasSecondCall ? 2 : 1);
 
         // The fit grows the three items to the full data and reduces that to three items again, and the group then
         // shows the data of the latest render.

@@ -388,10 +388,24 @@ const COMPONENT_NAME = 'ResizeGroup';
 // time, and so do the callbacks that a parent such as CommandBar calls from them.
 let groupsInNextState = 0;
 
-type ResizeDataAction =
+// The state that the reducer keeps: the resize state, and what the frames need to know about the pass that it is
+// in. A frame replaces the whole resize state with the one that it has worked out, so the rest is kept beside it.
+interface IResizeDataState {
+  resizeState: IResizeGroupState;
+  // How many passes have started: from new data, from the data of the latest render after the fit of a
+  // forceLayoutUpdate call, or from such a call.
+  passStarts: number;
+  // True while the data to measure is a new data object with the same cacheKey as the data before it, and no frame
+  // has worked with it yet. Until then the content is in the state of the rendered data.
+  isSameDataPassAtStart: boolean;
+}
+
+type PassStartAction =
   | {
-      type: 'resizeData' | keyof IResizeGroupState;
-      value: IResizeGroupState[keyof IResizeGroupState] | IResizeGroupState;
+      type: 'newData';
+      data: any;
+      // Whether the data has the same cacheKey as the data before it.
+      hasSameCacheKey: boolean;
     }
   | {
       type: 'fitAgain';
@@ -402,34 +416,57 @@ type ResizeDataAction =
       type: 'latestData';
     };
 
+type ResizeDataAction =
+  | {
+      type: 'resizeData' | keyof IResizeGroupState;
+      value: IResizeGroupState[keyof IResizeGroupState] | IResizeGroupState;
+    }
+  | PassStartAction;
+
+// Starts a pass: the container is read again, and the data is measured in the grow direction.
+function startPass(
+  state: IResizeDataState,
+  pass: Pick<IResizeGroupState, 'dataToMeasure' | 'growToFullData'>,
+  isSameDataPassAtStart: boolean,
+): IResizeDataState {
+  return {
+    resizeState: { ...state.resizeState, ...pass, resizeDirection: 'grow', measureContainer: true },
+    passStarts: state.passStarts + 1,
+    isSameDataPassAtStart,
+  };
+}
+
 /**
  * Use useReducer instead of userState because React is not batching the state updates
  * when state is set in callbacks of setTimeout or requestAnimationFrame.
  * See issue: https://github.com/facebook/react/issues/14259
  */
 function resizeDataReducer(
-  state: IResizeGroupState,
+  state: IResizeDataState,
   action: ResizeDataAction,
   props: IResizeGroupProps,
-): IResizeGroupState {
+): IResizeDataState {
+  const { resizeState } = state;
   switch (action.type) {
     case 'resizeData':
-      return { ...action.value };
-    case 'dataToMeasure':
-      return { ...state, dataToMeasure: action.value, resizeDirection: 'grow', measureContainer: true };
+      // A frame has worked with the data of the pass.
+      return { ...state, resizeState: { ...action.value }, isSameDataPassAtStart: false };
+    case 'newData':
+      return startPass(state, { dataToMeasure: action.data }, action.hasSameCacheKey);
     case 'latestData':
-      return { ...state, dataToMeasure: props.data, resizeDirection: 'grow', measureContainer: true };
+      // Only a new data object with the same cacheKey waits for a fit, so this pass starts from one.
+      return startPass(state, { dataToMeasure: props.data }, true);
     case 'fitAgain': {
       // With onGrowData, go on from the data that is being measured or that is rendered, and grow it first, so
       // that every step goes through onGrowData or onReduceData. It grows up to the full data, so that afterwards
       // every step from the full data down is cached, as after the first layout. Without onGrowData the data can
       // only get larger again by starting from the full data.
-      const dataInState = action.fromRenderedData ? state.renderedData : state.dataToMeasure;
-      const dataToMeasure = props.onGrowData ? dataInState ?? state.renderedData ?? props.data : props.data;
-      return { ...state, dataToMeasure, resizeDirection: 'grow', measureContainer: true, growToFullData: true };
+      const dataInState = action.fromRenderedData ? resizeState.renderedData : resizeState.dataToMeasure;
+      const dataToMeasure = props.onGrowData ? dataInState ?? resizeState.renderedData ?? props.data : props.data;
+      return startPass(state, { dataToMeasure, growToFullData: true }, false);
     }
     default:
-      return { ...state, [action.type]: action.value };
+      return { ...state, resizeState: { ...resizeState, [action.type]: action.value } };
   }
 }
 
@@ -438,18 +475,34 @@ function useResizeState(
   nextResizeGroupStateProvider: ReturnType<typeof getNextResizeGroupStateProvider>,
   rootRef: React.RefObject<HTMLDivElement | null>,
 ) {
-  const initialStateData = useConst(() => nextResizeGroupStateProvider.getInitialResizeGroupState(props.data));
+  const initialStateData = useConst(
+    (): IResizeDataState => ({
+      resizeState: nextResizeGroupStateProvider.getInitialResizeGroupState(props.data),
+      passStarts: 0,
+      isSameDataPassAtStart: false,
+    }),
+  );
   // The reducer reads the props of the render that applies an action. So the fit that forceLayoutUpdate starts uses
   // the latest data and onGrowData, whichever frame asks for it and whatever React renders together with it.
   const [resizeData, dispatchResizeDataAction] = React.useReducer(
-    (state: IResizeGroupState, action: ResizeDataAction) => resizeDataReducer(state, action, props),
+    (state: IResizeDataState, action: ResizeDataAction) => resizeDataReducer(state, action, props),
     initialStateData,
   );
 
   // Because it's possible that we may force more than one re-render per animation frame, we
   // want to make sure that the RAF request is using the most recent data.
-  const stateRef = React.useRef<IResizeGroupState>(initialStateData);
-  stateRef.current = { ...resizeData };
+  const stateRef = React.useRef<IResizeGroupState>(initialStateData.resizeState);
+  stateRef.current = { ...resizeData.resizeState };
+  // The frames also read what the latest render knows about the pass that it is in.
+  const passRef = React.useRef<IResizeDataState>(initialStateData);
+  passRef.current = resizeData;
+  // How many passes have been asked for. The reducer starts a pass in a later render, and until then the state in
+  // stateRef is from before that pass.
+  const requestedPassStartsRef = React.useRef(0);
+  const isPassStartPending: () => boolean = React.useCallback(
+    () => requestedPassStartsRef.current !== passRef.current.passStarts,
+    [],
+  );
 
   const updateResizeState = React.useCallback((nextState?: IResizeGroupState) => {
     if (nextState) {
@@ -469,22 +522,43 @@ function useResizeState(
     }
   }, [rootRef]);
 
-  // Fits the data again after its cached measurements have been dropped.
-  const fitDataAgain: (fromRenderedData: boolean) => void = React.useCallback((fromRenderedData: boolean) => {
-    dispatchResizeDataAction({ type: 'fitAgain', fromRenderedData });
+  // Asks for a pass, which the reducer starts in a later render.
+  const requestPass: (action: PassStartAction) => void = React.useCallback((action: PassStartAction) => {
+    requestedPassStartsRef.current++;
+    dispatchResizeDataAction(action);
   }, []);
 
+  // Fits the data again after its cached measurements have been dropped.
+  const fitDataAgain: (fromRenderedData: boolean) => void = React.useCallback(
+    (fromRenderedData: boolean) => {
+      requestPass({ type: 'fitAgain', fromRenderedData });
+    },
+    [requestPass],
+  );
+
   // Starts a pass from new data.
-  const measureNewData: (data: any) => void = React.useCallback((data: any) => {
-    dispatchResizeDataAction({ type: 'dataToMeasure', value: data });
-  }, []);
+  const measureNewData: (data: any, hasSameCacheKey: boolean) => void = React.useCallback(
+    (data: any, hasSameCacheKey: boolean) => {
+      requestPass({ type: 'newData', data, hasSameCacheKey });
+    },
+    [requestPass],
+  );
 
   // Starts a pass from the data of the render that applies it.
   const measureLatestData: () => void = React.useCallback(() => {
-    dispatchResizeDataAction({ type: 'latestData' });
-  }, []);
+    requestPass({ type: 'latestData' });
+  }, [requestPass]);
 
-  return [stateRef, updateResizeState, remeasureContainer, fitDataAgain, measureNewData, measureLatestData] as const;
+  return [
+    stateRef,
+    passRef,
+    isPassStartPending,
+    updateResizeState,
+    remeasureContainer,
+    fitDataAgain,
+    measureNewData,
+    measureLatestData,
+  ] as const;
 }
 
 function useResizingBehavior(props: IResizeGroupProps, rootRef: React.RefObject<HTMLDivElement | null>) {
@@ -506,8 +580,6 @@ function useResizingBehavior(props: IResizeGroupProps, rootRef: React.RefObject<
   const queuedFrameCountRef = React.useRef(0);
   // The data of the previous render, so that a new data object can tell whether it has the same cacheKey.
   const previousDataRef = React.useRef<any>(props.data);
-  // The latest new data object with the same cacheKey as the data before it whose pass started at once.
-  const sameCacheKeyDataRef = React.useRef<any>(undefined);
   // True while a new data object with the same cacheKey waits for the fit of a forceLayoutUpdate call to end.
   const isDataPassWaitingRef = React.useRef(false);
 
@@ -526,8 +598,16 @@ function useResizingBehavior(props: IResizeGroupProps, rootRef: React.RefObject<
 
   const async: Async = useAsync();
 
-  const [stateRef, updateResizeState, remeasureContainer, fitDataAgain, measureNewData, measureLatestData] =
-    useResizeState(props, nextResizeGroupStateProvider, rootRef);
+  const [
+    stateRef,
+    passRef,
+    isPassStartPending,
+    updateResizeState,
+    remeasureContainer,
+    fitDataAgain,
+    measureNewData,
+    measureLatestData,
+  ] = useResizeState(props, nextResizeGroupStateProvider, rootRef);
 
   // Reset state when new data is provided
   React.useEffect(() => {
@@ -546,8 +626,7 @@ function useResizingBehavior(props: IResizeGroupProps, rootRef: React.RefObject<
       isDataPassWaitingRef.current = true;
       return;
     }
-    sameCacheKeyDataRef.current = hasSameCacheKey ? props.data : undefined;
-    measureNewData(props.data);
+    measureNewData(props.data, hasSameCacheKey);
   }, [props.data, measureNewData]);
 
   React.useEffect(() => {
@@ -567,6 +646,13 @@ function useResizingBehavior(props: IResizeGroupProps, rootRef: React.RefObject<
       // A forceLayoutUpdate call has dropped the cached measurements since this render, so the measuring div may
       // not hold the data that the next state would measure. The render that follows the drop runs its own frame.
       if (measurementCache.current !== renderedWithCache) {
+        return;
+      }
+      // A pass has been asked for that the latest render has not started yet: new data, the data of the latest
+      // render after a fit, or the fit of a forceLayoutUpdate call. The state that this frame would work with is from
+      // before that pass, and what it works out would take the place of the pass. The render that starts the pass
+      // runs its own frame.
+      if (isPassStartPending()) {
         return;
       }
       // Each frame reads the props of the render that asked for it, for example the direction. So while a
@@ -603,11 +689,11 @@ function useResizingBehavior(props: IResizeGroupProps, rootRef: React.RefObject<
         if (containerDimension) {
           measurementCache.current = getMeasurementCache();
           isFitAgainRunningRef.current = true;
-          // A pass that a new data object with the same cacheKey started before the call, and that has measured
-          // nothing yet, waits for the fit too, so the fit starts from what is rendered.
-          const { dataToMeasure, renderedData } = stateRef.current;
+          // A pass that a new data object with the same cacheKey has started, at once or after it waited for an
+          // earlier fit, and that no frame has worked with yet, waits for this fit too, so the fit starts from what
+          // is rendered.
           const isSameDataPassWaiting =
-            dataToMeasure !== undefined && dataToMeasure === sameCacheKeyDataRef.current && renderedData !== undefined;
+            passRef.current.isSameDataPassAtStart && stateRef.current.renderedData !== undefined;
           if (isSameDataPassWaiting) {
             isDataPassWaitingRef.current = true;
           }
