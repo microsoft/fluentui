@@ -1134,7 +1134,7 @@ module.exports = createRule({
 
     /**
      * `ReactPortal` inherits `type` and `props` from `ReactElement`, but `createPortal` never sets them, so a spread
-     * portal (or the object rest of one) does not copy them.
+     * portal (or the object rest of one, even one that destructures `$$typeof`) does not copy them.
      * @param {ts.Symbol} prop
      * @param {ts.Type} constituent the spread type constituent that has `prop`
      * @param {TSESTree.Expression} [argument] the spread argument
@@ -1150,7 +1150,7 @@ module.exports = createRule({
         ) &&
         (isReactPortalType(constituent) ||
           (argument?.type === AST_NODE_TYPES.Identifier &&
-            isRestOfKind(argument, constituents => constituents.every(isReactPortalType))))
+            isRestFromKind(argument, constituents => constituents.every(isReactPortalType))))
       );
     }
 
@@ -1273,17 +1273,30 @@ module.exports = createRule({
      * @param {(constituents: ts.Type[]) => boolean} test whether the constituents of a source type are of the kind
      */
     function isRestOfKind(identifier, test) {
-      return getRestPatterns(identifier).some(pattern => {
-        const sourceType = getType(pattern);
-        return (
-          sourceType !== undefined &&
-          !isUnknownType(sourceType) &&
-          test(getConstituents(sourceType)) &&
+      return getRestPatterns(identifier).some(
+        pattern =>
+          isPatternOfKind(pattern, test) &&
           !pattern.properties.some(
             property => property.type === AST_NODE_TYPES.Property && getPropertyKey(property) === '$$typeof',
-          )
-        );
-      });
+          ),
+      );
+    }
+
+    /**
+     * Whether an object rest binding comes from a source of the kind, whether or not it keeps the source's `$$typeof`.
+     * @param {TSESTree.Identifier} identifier an object rest binding
+     * @param {(constituents: ts.Type[]) => boolean} test whether the constituents of a source type are of the kind
+     */
+    const isRestFromKind = (identifier, test) =>
+      getRestPatterns(identifier).some(pattern => isPatternOfKind(pattern, test));
+
+    /**
+     * @param {TSESTree.ObjectPattern} pattern
+     * @param {(constituents: ts.Type[]) => boolean} test
+     */
+    function isPatternOfKind(pattern, test) {
+      const sourceType = getType(pattern);
+      return sourceType !== undefined && !isUnknownType(sourceType) && test(getConstituents(sourceType));
     }
 
     /**

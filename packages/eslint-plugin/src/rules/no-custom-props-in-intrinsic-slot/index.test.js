@@ -827,6 +827,24 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
       ],
     },
     {
+      name: 'the object rest of a React portal that destructures $$typeof still does not set its inherited type or props',
+      filename,
+      code: `${prelude}
+        declare const portal: React.ReactPortal & { $$typeof: symbol; appearance?: string };
+        declare const Custom: React.FC<{ id?: string }>;
+        const { $$typeof, ...restOfPortal } = portal;
+        slot.always({ ...restOfPortal }, { elementType: 'div' });
+        slot.always({ ...restOfPortal }, { elementType: Custom });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
+        {
+          messageId: 'customComponentProps',
+          data: { names: '`appearance`', tags: 'Custom', verb: 'is', pronoun: 'it' },
+        },
+      ],
+    },
+    {
       name: 'a spread memo component is not a React element, so its props are checked',
       filename,
       code: `${prelude}
