@@ -759,8 +759,55 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         slot.always({ ...restOfPortal, ...element, ...props }, { elementType: 'div' });
       `,
     },
+    {
+      name: 'the object rest of a union of a React portal and an object whose type and props are never does not set them',
+      filename,
+      code: `${prelude}
+        type Source = React.ReactPortal | { id: string; props?: never; type?: never };
+        declare const source: Source;
+        const { ...rest } = source;
+        slot.always({ ...rest }, { elementType: 'span' });
+      `,
+    },
+    {
+      name: 'a later spread React element restores the children shorthand after a computed key that may be $$typeof',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement<{ appearance: 'filled' }, 'span'>;
+        declare const extras: { appearance?: string };
+        declare const key: '$$typeof' | 'title';
+        slot.always({ ...element, ...extras, [key]: undefined, ...element }, { elementType: 'div' });
+      `,
+    },
   ],
   invalid: [
+    {
+      name: 'a computed key that may be $$typeof may replace the $$typeof of a spread React element',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement<{ appearance: 'filled' }, 'span'>;
+        declare const extras: { appearance?: string };
+        declare const key: '$$typeof' | 'title';
+        slot.always({ ...element, ...extras, [key]: undefined }, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
+        { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
+      ],
+    },
+    {
+      name: 'the object rest of a discriminated union narrowed to its React portal branch does not set type or props',
+      filename,
+      code: `${prelude}
+        type Source = (React.ReactPortal & { kind: 'portal' }) | { kind: 'other'; props: object; type: string };
+        declare const source: Source;
+        const { ...rest } = source;
+        if (rest.kind === 'portal') {
+          slot.always({ ...rest }, { elementType: 'span' });
+        }
+      `,
+      errors: [{ messageId: 'customProps', data: { names: '`kind`', tags: 'span', verb: 'is', pronoun: 'it' } }],
+    },
     {
       name: 'a component template literal index signature does not accept props that do not match it',
       filename,

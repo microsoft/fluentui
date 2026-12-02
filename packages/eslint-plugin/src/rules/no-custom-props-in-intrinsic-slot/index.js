@@ -852,7 +852,7 @@ module.exports = createRule({
         const property = typeChecker.getPropertyOfType(apparent, name);
         // A prototype member is not copied, so the key stays unset unless an index signature may set it.
         const prop =
-          property && isSpreadable(property) && !isPortalPhantomField(property, constituent, argument)
+          property && isSpreadable(property) && !isPortalPhantomField(property, constituent, location, argument)
             ? property
             : undefined;
         const propType = prop ? getSpreadPropertyType(prop, location) : getIndexType(apparent, name);
@@ -1149,15 +1149,60 @@ module.exports = createRule({
     }
 
     /**
+     * @param {ts.Symbol} a
+     * @param {ts.Symbol} b
+     * @returns {boolean} whether both symbols are the same property, or may be: object rest copies a source property's
+     * symbol (or, for a readonly one, its declarations), so a rest property shares its source's declarations
+     */
+    function maySharePropertyDeclarations(a, b) {
+      if (a === b) {
+        return true;
+      }
+      const declarationsA = a.declarations ?? [];
+      const declarationsB = b.declarations ?? [];
+      if (declarationsA.length === 0 || declarationsB.length === 0) {
+        return true;
+      }
+      return (
+        declarationsA.length === declarationsB.length &&
+        declarationsA.every(declaration => declarationsB.includes(declaration))
+      );
+    }
+
+    /**
+     * The source constituents an object rest type constituent may be the rest of. Object rest of a union is the union
+     * of each constituent's rest, so a narrowed rest binding keeps only the rests of the reachable source branches.
+     * @param {ts.Type} constituent a constituent of the (possibly narrowed) rest binding's type
+     * @param {TSESTree.ObjectPattern} pattern the object pattern whose rest element binds it
+     * @returns {ts.Type[] | undefined} the matching source constituents, or undefined when the source type is unknown
+     */
+    function getRestSources(constituent, pattern) {
+      const sourceType = getType(pattern);
+      if (sourceType === undefined || isUnknownType(sourceType)) {
+        return undefined;
+      }
+      const restProps = typeChecker.getPropertiesOfType(typeChecker.getApparentType(constituent));
+      return getSpreadConstituents(sourceType).filter(source => {
+        const apparent = typeChecker.getApparentType(source);
+        return restProps.every(restProp => {
+          const sourceProp = typeChecker.getPropertyOfType(apparent, restProp.name);
+          return sourceProp !== undefined && maySharePropertyDeclarations(restProp, sourceProp);
+        });
+      });
+    }
+
+    /**
      * `ReactPortal` inherits `type` and `props` from `ReactElement`, but `createPortal` never sets them, so a spread
      * portal (or the object rest of one, even one that destructures `$$typeof`) does not copy them. For an object rest
-     * of a union, the field is skipped only when every source constituent that may supply it is a portal that inherits
-     * it from `ReactElement`.
+     * of a union, each constituent of the rest binding's actual (possibly narrowed) type is matched to the source
+     * branches it may be the rest of, and the field is skipped only when every matching branch that sets it is a portal
+     * that inherits it from `ReactElement`. A branch whose field is always `never`, `undefined` or `null` sets nothing.
      * @param {ts.Symbol} prop
      * @param {ts.Type} constituent the spread type constituent that has `prop`
+     * @param {ts.Node} location
      * @param {TSESTree.Expression} [argument] the spread argument
      */
-    function isPortalPhantomField(prop, constituent, argument) {
+    function isPortalPhantomField(prop, constituent, location, argument) {
       if (!isReactElementPhantomCandidate(prop)) {
         return false;
       }
@@ -1171,17 +1216,14 @@ module.exports = createRule({
       return (
         patterns.length > 0 &&
         patterns.every(pattern => {
-          const sourceType = getType(pattern);
-          if (sourceType === undefined || isUnknownType(sourceType)) {
+          const sources = getRestSources(constituent, pattern);
+          if (sources === undefined) {
             return false;
           }
           let suppliedByPortal = false;
-          for (const source of getConstituents(sourceType)) {
-            if (isPrimitive(source)) {
-              continue;
-            }
+          for (const source of sources) {
             const sourceProp = typeChecker.getPropertyOfType(typeChecker.getApparentType(source), prop.name);
-            if (!sourceProp || !isSpreadable(sourceProp)) {
+            if (!sourceProp || !isSpreadable(sourceProp) || isNeverSet(sourceProp, location)) {
               continue;
             }
             if (!isReactPortalType(source) || !isReactElementPhantomCandidate(sourceProp)) {
@@ -1227,13 +1269,14 @@ module.exports = createRule({
      * Whether an entry may replace the `$$typeof` of a React element, so the merged value is no longer one. Spreads of
      * another React element keep it one, and spreads of unknown types are assumed not to replace it. A spread portal
      * (or the object rest of one) copies its own `$$typeof` though `ReactPortal` does not declare it. Any other entry
-     * that sets `$$typeof`, even to a symbol, may set a marker that is not a React element's (such as `memo`'s).
+     * that sets `$$typeof`, even to a symbol, may set a marker that is not a React element's (such as `memo`'s), and so
+     * may a computed key that is not known to differ from `$$typeof`.
      * @param {TSESTree.ObjectLiteralElement} property
      * @param {ts.Node} location
      */
     function mayReplaceElementMarker(property, location) {
       if (property.type === AST_NODE_TYPES.Property) {
-        return isKey(property, '$$typeof') === true;
+        return isKey(property, '$$typeof') !== false;
       }
       if (isReactElementSpread(property.argument)) {
         return false;
@@ -1451,7 +1494,7 @@ module.exports = createRule({
                 invalid.has(name) ||
                 isSymbolKeyed(prop) ||
                 !isSpreadable(prop) ||
-                isPortalPhantomField(prop, constituent, spread.argument) ||
+                isPortalPhantomField(prop, constituent, location, spread.argument) ||
                 (resolvedSlot && isFunctionComponentStatic(prop)) ||
                 isAlwaysAllowed(name) ||
                 isValidOnSomeRoot(name) ||
