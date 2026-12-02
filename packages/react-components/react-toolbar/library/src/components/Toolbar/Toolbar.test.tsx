@@ -41,14 +41,17 @@ describe('Toolbar DOM attributes', () => {
 });
 
 describe('useToolbarBase_unstable base hook', () => {
-  it('does not forward component props to the root slot', () => {
+  it.each([
+    ['controlled', { checkedValues: {} }],
+    ['uncontrolled', { defaultCheckedValues: {} }],
+  ] as const)('does not forward component props to the root slot (%s)', (_, checkedProps) => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const { result } = renderHook(() =>
-      useToolbarBase_unstable(
-        { checkedValues: {}, defaultCheckedValues: {}, onCheckedValueChange: jest.fn(), vertical: true },
-        React.createRef(),
-      ),
+      useToolbarBase_unstable({ ...checkedProps, onCheckedValueChange: jest.fn(), vertical: true }, React.createRef()),
     );
 
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
     expect(result.current.root).not.toHaveProperty('checkedValues');
     expect(result.current.root).not.toHaveProperty('defaultCheckedValues');
     expect(result.current.root).not.toHaveProperty('onCheckedValueChange');

@@ -184,23 +184,28 @@ describe('Card DOM attributes', () => {
 });
 
 describe('useCardBase_unstable base hook', () => {
-  it('does not forward component props to the root slot', () => {
+  it.each([
+    ['controlled', { selected: true }],
+    ['uncontrolled', { defaultSelected: true }],
+  ] as const)('does not forward component props to the root slot (%s)', (_, selectedProps) => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const { result } = renderHook(() =>
       useCardBase_unstable(
         {
+          ...selectedProps,
           checkbox: {},
-          defaultSelected: true,
           disabled: false,
           floatingAction: {},
           focusMode: 'off',
           onSelectionChange: jest.fn(),
-          selected: true,
           shouldRestrictTriggerAction: () => false,
         },
         React.createRef(),
       ),
     );
 
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
     expect(result.current.root).not.toHaveProperty('checkbox');
     expect(result.current.root).not.toHaveProperty('defaultSelected');
     expect(result.current.root).not.toHaveProperty('disabled');
