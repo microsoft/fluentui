@@ -1,5 +1,5 @@
 // @ts-check
-const { AST_NODE_TYPES, ESLintUtils } = require('@typescript-eslint/utils');
+const { AST_NODE_TYPES, ASTUtils, ESLintUtils } = require('@typescript-eslint/utils');
 const { isTypeFlagSet } = require('@typescript-eslint/type-utils');
 const ts = require('typescript');
 
@@ -63,10 +63,24 @@ const isSymbolKeyed = prop => {
   return name.startsWith('__@') || name.startsWith('__#');
 };
 
+/**
+ * Whether a property name is the canonical string of a number, which number index signatures apply to.
+ * Mirrors TypeScript's `isNumericLiteralName`.
+ * @param {string} name
+ */
+const isNumericName = name => name !== '' && String(Number(name)) === name;
+
 /** @param {ts.Symbol} symbol */
 function isOptional(symbol) {
   // eslint-disable-next-line no-bitwise
   return (symbol.getFlags() & ts.SymbolFlags.Optional) !== 0;
+}
+
+/** @param {ts.Type} type */
+function isMappedType(type) {
+  const { objectFlags } = /** @type {ts.ObjectType} */ (type);
+  // eslint-disable-next-line no-bitwise
+  return isTypeFlagSet(type, ts.TypeFlags.Object) && (objectFlags & ts.ObjectFlags.Mapped) !== 0;
 }
 
 module.exports = createRule({
@@ -76,16 +90,19 @@ module.exports = createRule({
     type: 'problem',
     docs: {
       description:
-        'Disallow spreading props that are not valid attributes of the intrinsic element into a `slot.always` / `slot.optional` call',
+        'Disallow spreading props that are not valid attributes of the intrinsic element, or props of the component element type, into a `slot.always` / `slot.optional` call',
     },
     messages: {
       customProps:
         '{{names}} {{verb}} not valid on <{{tags}}> but {{verb}} spread into the slot, so React renders {{pronoun}} as DOM attributes. Destructure {{pronoun}} before spreading.',
+      customComponentProps:
+        '{{names}} {{verb}} not valid props of <{{tags}}> but {{verb}} spread into the slot, so the component can pass {{pronoun}} on to the DOM. Destructure {{pronoun}} before spreading.',
     },
     schema: [],
   },
   create(context) {
     const { esTreeNodeToTSNodeMap, program } = ESLintUtils.getParserServices(context);
+    const { sourceCode } = context;
     const { getType, typeChecker } = getTypeServices(context);
 
     /** @type {Map<string, Set<string>> | undefined} */
@@ -159,21 +176,373 @@ module.exports = createRule({
     }
 
     /**
-     * @param {ts.Type | undefined} type
-     * @returns {string[] | undefined} intrinsic tag names, or undefined when the element type is a component or unknown
+     * Whether an index signature with `keyType` applies to the property `name`, as TypeScript decides it: a string
+     * literal key matches string and pattern index signatures, and a canonical numeric name (`'0'`, `'1.5'`) also
+     * matches number index signatures.
+     * @param {string} name
+     * @param {ts.Type} keyType
      */
-    function getIntrinsicTags(type) {
-      if (!type) {
+    function isIndexKeyFor(name, keyType) {
+      return (
+        typeChecker.isTypeAssignableTo(typeChecker.getStringLiteralType(name), keyType) ||
+        (isNumericName(name) && typeChecker.isTypeAssignableTo(typeChecker.getNumberLiteralType(Number(name)), keyType))
+      );
+    }
+
+    /**
+     * @param {ts.Type} propsType the props type of a component
+     * @returns {((name: string) => boolean) | undefined} whether the component accepts a prop name, or undefined when
+     * the props type is unknown (`any`, `unknown`) or its keys depend on unresolved type parameters
+     */
+    function getPropsAcceptor(propsType) {
+      if (keysDependOnTypeParameters(propsType)) {
         return undefined;
       }
-      const tags = [];
-      for (const constituent of getConstituents(type)) {
-        if (!constituent.isStringLiteral()) {
+      /** @type {Set<string>} */
+      const names = new Set();
+      /** @type {ts.Type[]} */
+      const indexKeyTypes = [];
+      for (const constituent of getConstituents(propsType)) {
+        if (isUnknownType(constituent)) {
           return undefined;
         }
-        tags.push(constituent.value);
+        if (isPrimitive(constituent)) {
+          continue;
+        }
+        const apparent = typeChecker.getApparentType(constituent);
+        typeChecker.getPropertiesOfType(apparent).forEach(prop => names.add(prop.name));
+        typeChecker.getIndexInfosOfType(apparent).forEach(info => indexKeyTypes.push(info.keyType));
       }
-      return tags.length > 0 ? tags : undefined;
+      return name => names.has(name) || indexKeyTypes.some(keyType => isIndexKeyFor(name, keyType));
+    }
+
+    /**
+     * Whether a key type may depend on unresolved type parameters: it is or contains an instantiable type (a type
+     * parameter, `keyof`, indexed access, conditional type...), other than a template literal or string mapping of
+     * resolved types (such as `` `data-${string}` ``).
+     * @param {ts.Type} type
+     * @returns {boolean}
+     */
+    function containsTypeVariables(type) {
+      if (type.isUnionOrIntersection()) {
+        return type.types.some(containsTypeVariables);
+      }
+      if (isTypeFlagSet(type, ts.TypeFlags.TemplateLiteral)) {
+        return /** @type {ts.TemplateLiteralType} */ (type).types.some(containsTypeVariables);
+      }
+      if (isTypeFlagSet(type, ts.TypeFlags.StringMapping)) {
+        return containsTypeVariables(/** @type {ts.StringMappingType} */ (type).type);
+      }
+      if (isTypeFlagSet(type, ts.TypeFlags.IndexedAccess)) {
+        const { objectType, indexType } = /** @type {ts.IndexedAccessType} */ (type);
+        return containsTypeVariables(objectType) || containsTypeVariables(indexType);
+      }
+      if (isTypeFlagSet(type, ts.TypeFlags.Index)) {
+        return containsTypeVariables(/** @type {ts.IndexType} */ (type).type);
+      }
+      return isTypeFlagSet(type, ts.TypeFlags.Instantiable);
+    }
+
+    /**
+     * The type an instantiated type's mapper gives a type parameter declared outside of it, following the simple,
+     * array, composite and merged mappers TypeScript builds for type arguments.
+     * @param {ts.Type} type a type parameter
+     * @param {TypeMapper | undefined} mapper
+     * @returns {ts.Type | undefined} undefined when the mapper cannot be followed without instantiating types
+     */
+    function mapTypeParameter(type, mapper) {
+      if (!mapper) {
+        return type;
+      }
+      switch (mapper.kind) {
+        case ts.TypeMapKind.Simple:
+          return type === mapper.source ? mapper.target : type;
+        case ts.TypeMapKind.Array: {
+          const index = mapper.sources?.indexOf(type) ?? -1;
+          return index < 0 ? type : mapper.targets?.[index];
+        }
+        case ts.TypeMapKind.Composite:
+        case ts.TypeMapKind.Merged: {
+          const mapped = mapTypeParameter(type, mapper.mapper1);
+          if (!mapped) {
+            return undefined;
+          }
+          // A composite mapper instantiates the result of its first mapper with its second one.
+          if (mapped === type || mapper.kind === ts.TypeMapKind.Merged || mapped.isTypeParameter()) {
+            return mapTypeParameter(mapped, mapper.mapper2);
+          }
+          return containsTypeVariables(mapped) ? undefined : mapped;
+        }
+        default:
+          return undefined;
+      }
+    }
+
+    /**
+     * @param {ts.Node} node
+     * @param {ts.Node} container
+     */
+    const isWithin = (node, container) =>
+      node.getSourceFile() === container.getSourceFile() && node.pos >= container.pos && node.end <= container.end;
+
+    /**
+     * Whether the `as` clause of a mapped type may give keys that depend on unresolved type parameters. The clause is
+     * instantiated with every concrete key, so the mapped type's own key parameter (and type parameters declared in
+     * the mapped type, such as `infer` ones) are bound; other type parameters it references are resolved through the
+     * mapper of an instantiated mapped type (`Prefix<{ id: string }>`) and are unresolved otherwise. References to
+     * local type aliases and interfaces of a generic scope, `typeof` and `this` types are conservatively unresolved.
+     * @param {ts.TypeNode} nameType
+     * @param {ts.MappedTypeNode} declaration
+     * @param {TypeMapper | undefined} mapper
+     * @returns {boolean}
+     */
+    function nameTypeDependsOnTypeParameters(nameType, declaration, mapper) {
+      /**
+       * @param {ts.Node} node
+       * @returns {boolean}
+       */
+      const visit = node => {
+        if (ts.isTypeQueryNode(node) || ts.isThisTypeNode(node)) {
+          return true;
+        }
+        if (ts.isTypeReferenceNode(node) || ts.isExpressionWithTypeArguments(node)) {
+          const name = ts.isTypeReferenceNode(node) ? node.typeName : node.expression;
+          let symbol = typeChecker.getSymbolAtLocation(name);
+          // eslint-disable-next-line no-bitwise
+          if (symbol && (symbol.getFlags() & ts.SymbolFlags.Alias) !== 0) {
+            symbol = typeChecker.getAliasedSymbol(symbol);
+          }
+          if (!symbol) {
+            return true;
+          }
+          // eslint-disable-next-line no-bitwise
+          if ((symbol.getFlags() & ts.SymbolFlags.TypeParameter) !== 0) {
+            const declarations = symbol.declarations ?? [];
+            if (declarations.length > 0 && declarations.every(d => isWithin(d, declaration))) {
+              return ts.forEachChild(node, visit) ?? false;
+            }
+            const resolved = mapTypeParameter(typeChecker.getDeclaredTypeOfSymbol(symbol), mapper);
+            if (!resolved || containsTypeVariables(resolved)) {
+              return true;
+            }
+          } else if (
+            (symbol.declarations ?? []).some(d => {
+              for (let parent = d.parent; parent; parent = parent.parent) {
+                if (ts.isFunctionLike(parent) || ts.isClassLike(parent)) {
+                  return true;
+                }
+              }
+              return false;
+            })
+          ) {
+            // A local type can reference type parameters of its enclosing scope without naming them here.
+            return true;
+          }
+        }
+        return ts.forEachChild(node, visit) ?? false;
+      };
+      return visit(nameType);
+    }
+
+    /**
+     * Conservatively whether the keys of a props type may depend on unresolved type parameters, wherever they are
+     * declared (on the component signature, or on an enclosing function or class): the type is or intersects an
+     * instantiable type (a type parameter, indexed access, conditional type...), or is a mapped type whose keys are
+     * not resolved. Interfaces, classes and object literal types have the same keys for every type argument.
+     * @param {ts.Type} type
+     * @returns {boolean}
+     */
+    function keysDependOnTypeParameters(type) {
+      if (isTypeFlagSet(type, ts.TypeFlags.Instantiable)) {
+        return true;
+      }
+      if (type.isUnionOrIntersection()) {
+        return type.types.some(keysDependOnTypeParameters);
+      }
+      if (isMappedType(type)) {
+        // Resolving the members computes the mapped type's key constraint and `as` clause types.
+        typeChecker.getPropertiesOfType(type);
+        const mapped = /** @type {ts.ObjectType & MappedTypeInternals} */ (type);
+        if (!mapped.constraintType || !mapped.declaration || containsTypeVariables(mapped.constraintType)) {
+          return true;
+        }
+        const { nameType } = mapped.declaration;
+        return !!nameType && nameTypeDependsOnTypeParameters(nameType, mapped.declaration, mapped.mapper);
+      }
+      return false;
+    }
+
+    /**
+     * Internal fields of TypeScript's `MappedType`: the constraint type is set once its members are resolved, and the
+     * mapper is set on an instantiation of a mapped type declared in a generic scope.
+     * @typedef {{
+     *   declaration?: ts.MappedTypeNode,
+     *   constraintType?: ts.Type,
+     *   mapper?: TypeMapper,
+     * }} MappedTypeInternals
+     */
+
+    /**
+     * Internal shape of TypeScript's `TypeMapper`.
+     * @typedef {{
+     *   kind: ts.TypeMapKind,
+     *   source?: ts.Type,
+     *   target?: ts.Type,
+     *   sources?: readonly ts.Type[],
+     *   targets?: readonly ts.Type[],
+     *   mapper1?: TypeMapper,
+     *   mapper2?: TypeMapper,
+     * }} TypeMapper
+     */
+
+    /**
+     * The type of the first positional argument a function component takes for its first parameter: the parameter
+     * type, or for a rest parameter (`...[props]: [Props]`) the first element of its tuple or array type.
+     * @param {ts.Symbol} parameter the first parameter of a call signature
+     * @param {ts.Node} location
+     * @returns {ts.Type | undefined} undefined when a rest parameter's first element is not known
+     */
+    function getFirstArgumentType(parameter, location) {
+      const type = typeChecker.getTypeOfSymbolAtLocation(parameter, location);
+      const declaration = parameter.valueDeclaration;
+      if (!declaration || !ts.isParameter(declaration) || !declaration.dotDotDotToken) {
+        return type;
+      }
+      if (typeChecker.isArrayType(type)) {
+        return typeChecker.getTypeArguments(/** @type {ts.TypeReference} */ (type))[0];
+      }
+      if (typeChecker.isTupleType(type)) {
+        const reference = /** @type {ts.TypeReference} */ (type);
+        const { elementFlags } = /** @type {ts.TupleType} */ (reference.target);
+        // eslint-disable-next-line no-bitwise
+        if (elementFlags.length > 0 && (elementFlags[0] & ts.ElementFlags.Fixed) !== 0) {
+          return typeChecker.getTypeArguments(reference)[0];
+        }
+      }
+      return undefined;
+    }
+
+    /**
+     * Function components take their props as the first parameter of a call signature. Class components take them from
+     * the `props` property of the instance type, like TypeScript's `JSX.ElementAttributesProperty`, whatever the
+     * constructor parameters are. A prop is accepted when any signature accepts it.
+     * @param {ts.Type} type a non-string element type
+     * @param {ts.Node} location
+     * @returns {((name: string) => boolean) | undefined} whether the component accepts a prop name, or undefined when
+     * the type is not a component or its props type is unknown
+     */
+    function getComponentAcceptor(type, location) {
+      const callSignatures = typeChecker.getSignaturesOfType(type, ts.SignatureKind.Call);
+      const constructSignatures = typeChecker.getSignaturesOfType(type, ts.SignatureKind.Construct);
+      if (callSignatures.length === 0 && constructSignatures.length === 0) {
+        return undefined;
+      }
+      /** @type {ts.Type[]} */
+      const propsTypes = [];
+      for (const signature of callSignatures) {
+        const [propsParameter] = signature.getParameters();
+        if (propsParameter) {
+          const propsType = getFirstArgumentType(propsParameter, location);
+          if (!propsType) {
+            return undefined;
+          }
+          propsTypes.push(propsType);
+        }
+      }
+      for (const signature of constructSignatures) {
+        const propsProperty = typeChecker.getPropertyOfType(signature.getReturnType(), 'props');
+        if (!propsProperty) {
+          return undefined;
+        }
+        propsTypes.push(typeChecker.getTypeOfSymbolAtLocation(propsProperty, location));
+      }
+      /** @type {((name: string) => boolean)[]} */
+      const acceptors = [];
+      for (const propsType of propsTypes) {
+        const acceptor = getPropsAcceptor(propsType);
+        if (!acceptor) {
+          return undefined;
+        }
+        acceptors.push(acceptor);
+      }
+      return name => acceptors.some(accepts => accepts(name));
+    }
+
+    /**
+     * @typedef {{ label: string, accepts: (name: string) => boolean }} ComponentRoot
+     */
+
+    /**
+     * Whether a reference in an option value has a declared type with unresolved type variables. Checking a reference
+     * in a context that is not generic substitutes the constraint of a type parameter with a union constraint (such as
+     * `C extends React.ComponentType<P>`), so its checked type does not show it.
+     * @param {TSESTree.Node} node
+     * @returns {boolean}
+     */
+    function referencesUnresolvedType(node) {
+      switch (node.type) {
+        case AST_NODE_TYPES.ConditionalExpression:
+          return referencesUnresolvedType(node.consequent) || referencesUnresolvedType(node.alternate);
+        case AST_NODE_TYPES.LogicalExpression:
+          return referencesUnresolvedType(node.left) || referencesUnresolvedType(node.right);
+        case AST_NODE_TYPES.Identifier:
+        case AST_NODE_TYPES.MemberExpression: {
+          const tsNode = esTreeNodeToTSNodeMap.get(node);
+          let symbol =
+            tsNode.parent && ts.isShorthandPropertyAssignment(tsNode.parent)
+              ? typeChecker.getShorthandAssignmentValueSymbol(tsNode.parent)
+              : typeChecker.getSymbolAtLocation(ts.isPropertyAccessExpression(tsNode) ? tsNode.name : tsNode);
+          // eslint-disable-next-line no-bitwise
+          if (symbol && (symbol.getFlags() & ts.SymbolFlags.Alias) !== 0) {
+            symbol = typeChecker.getAliasedSymbol(symbol);
+          }
+          return symbol !== undefined && containsTypeVariables(typeChecker.getTypeOfSymbol(symbol));
+        }
+        default:
+          return false;
+      }
+    }
+
+    /**
+     * Splits the possible element types of a slot into intrinsic tags and components.
+     * @param {OptionSource[]} sources
+     * @param {ts.Node} location
+     * @returns {{ tags: Set<string>, components: ComponentRoot[] } | undefined} undefined when an element type is
+     * neither a string literal nor a component with a known props type
+     */
+    function getElementTypes(sources, location) {
+      /** @type {Set<string>} */
+      const tags = new Set();
+      /** @type {ComponentRoot[]} */
+      const components = [];
+      for (const source of sources) {
+        const type = getSourceType(source);
+        if (!type || ('node' in source && referencesUnresolvedType(source.node))) {
+          return undefined;
+        }
+        const constituents = getConstituents(type);
+        for (const constituent of constituents) {
+          if (constituent.isStringLiteral()) {
+            tags.add(constituent.value);
+            continue;
+          }
+          // An unresolved element type (`C extends React.ComponentType<P>`) exposes the signatures of its constraint,
+          // but the component it is instantiated with may accept more props.
+          if (containsTypeVariables(constituent)) {
+            return undefined;
+          }
+          const accepts = getComponentAcceptor(constituent, location);
+          if (!accepts) {
+            return undefined;
+          }
+          const label =
+            'node' in source && constituents.length === 1
+              ? sourceCode.getText(source.node)
+              : typeChecker.typeToString(constituent);
+          components.push({ label, accepts });
+        }
+      }
+      return tags.size > 0 || components.length > 0 ? { tags, components } : undefined;
     }
 
     /**
@@ -307,9 +676,7 @@ module.exports = createRule({
      * @returns {ts.Type | undefined} the value type of an index signature that applies to the key `name`
      */
     function getIndexType(type, name) {
-      const key = typeChecker.getStringLiteralType(name);
-      return typeChecker.getIndexInfosOfType(type).find(info => typeChecker.isTypeAssignableTo(key, info.keyType))
-        ?.type;
+      return typeChecker.getIndexInfosOfType(type).find(info => isIndexKeyFor(name, info.keyType))?.type;
     }
 
     /**
@@ -520,11 +887,14 @@ module.exports = createRule({
     }
 
     /**
-     * Whether `type` is `React.ReactElement` (or extends it, like `JSX.Element`).
+     * Whether `type` is `React.ReactElement` (or extends it, like `JSX.Element`), or an intersection with one.
      * @param {ts.Type} type
      * @returns {boolean}
      */
     function isReactElementType(type) {
+      if (type.isIntersection()) {
+        return type.types.some(isReactElementType);
+      }
       const symbol = type.aliasSymbol ?? type.getSymbol();
       if (symbol?.name === 'ReactElement') {
         return true;
@@ -535,11 +905,13 @@ module.exports = createRule({
     /**
      * `resolveShorthand` wraps iterable values and React elements as `{ children: value }`, so their own fields are
      * not rendered as attributes. Object spread copies `Symbol.iterator` and `$$typeof`, so a value is normalized when
-     * its type always has an iterator, or a spread of it is always a React element.
+     * its type always has an iterator or a `$$typeof` symbol, or it spreads a React element (or the object rest of
+     * one) whose `$$typeof` no later entry may replace.
      * @param {TSESTree.ObjectExpression} value
+     * @param {ts.Type | undefined} type the type of the slot value argument
+     * @param {ts.Node} location
      */
-    function isNormalizedToChildren(value) {
-      const type = getType(value);
+    function isNormalizedToChildren(value, type, location) {
       const iterable =
         type !== undefined &&
         getConstituents(type).every(constituent =>
@@ -547,19 +919,49 @@ module.exports = createRule({
             .getPropertiesOfType(typeChecker.getApparentType(constituent))
             .some(
               prop =>
-                (String(prop.escapedName).startsWith('__@iterator@') || prop.name === '$$typeof') && !isOptional(prop),
+                !isOptional(prop) &&
+                (String(prop.escapedName).startsWith('__@iterator@') ||
+                  (prop.name === '$$typeof' && isSymbolType(getSpreadPropertyType(prop, location)))),
             ),
         );
       return (
         iterable ||
-        value.properties.some(property => {
+        value.properties.some((property, index) => {
           if (property.type !== AST_NODE_TYPES.SpreadElement) {
             return false;
           }
-          const spreadType = getType(property.argument);
-          return spreadType !== undefined && getConstituents(spreadType).every(isReactElementType);
+          const { argument } = property;
+          const spreadType = getType(argument);
+          const isElement =
+            (spreadType !== undefined && getConstituents(spreadType).every(isReactElementType)) ||
+            (argument.type === AST_NODE_TYPES.Identifier && isRestOfReactElement(argument));
+          return (
+            isElement && !value.properties.slice(index + 1).some(later => mayReplaceElementMarker(later, location))
+          );
         })
       );
+    }
+
+    /** @param {ts.Type} type */
+    const isSymbolType = type => getConstituents(type).every(t => isTypeFlagSet(t, ts.TypeFlags.ESSymbolLike));
+
+    /**
+     * Whether an entry may set `$$typeof` to something other than a symbol, so the merged value is no longer a React
+     * element. Entries that set a symbol, or spread another React element, keep it one; spreads of unknown types are
+     * assumed not to replace it.
+     * @param {TSESTree.ObjectLiteralElement} property
+     * @param {ts.Node} location
+     */
+    function mayReplaceElementMarker(property, location) {
+      if (property.type === AST_NODE_TYPES.Property) {
+        if (!isKey(property, '$$typeof')) {
+          return false;
+        }
+        const type = property.kind === 'init' ? getType(property.value) : undefined;
+        return !type || !isSymbolType(type);
+      }
+      const spread = getSpreadValues(getType(property.argument), '$$typeof', location);
+      return spread !== undefined && !spread.types.every(isSymbolType);
     }
 
     /** @param {ts.Type} type */
@@ -598,6 +1000,78 @@ module.exports = createRule({
       return callback;
     }
 
+    /**
+     * @param {TSESTree.Identifier} identifier
+     * @returns {TSESTree.ObjectPattern[]} the object patterns whose rest element binds the identifier, or an empty
+     * array when some definition is not an object rest binding
+     */
+    function getRestPatterns(identifier) {
+      const definitions = ASTUtils.findVariable(sourceCode.getScope(identifier), identifier)?.defs ?? [];
+      /** @type {TSESTree.ObjectPattern[]} */
+      const patterns = [];
+      for (const definition of definitions) {
+        const rest = definition.name.parent;
+        if (rest?.type !== AST_NODE_TYPES.RestElement || rest.parent?.type !== AST_NODE_TYPES.ObjectPattern) {
+          return [];
+        }
+        patterns.push(rest.parent);
+      }
+      return patterns;
+    }
+
+    /**
+     * @param {TSESTree.Identifier} identifier
+     * @returns {boolean} whether the identifier refers to a variable or parameter bound by an object rest element
+     */
+    const isObjectRestBinding = identifier => getRestPatterns(identifier).length > 0;
+
+    /**
+     * Object rest copies `$$typeof` from a React element even though `ReactElement` does not declare it, so the rest
+     * of a React element is still normalized to children unless the pattern definitely destructures `$$typeof`.
+     * @param {TSESTree.Identifier} identifier an object rest binding
+     */
+    function isRestOfReactElement(identifier) {
+      return getRestPatterns(identifier).some(pattern => {
+        const sourceType = getType(pattern);
+        return (
+          sourceType !== undefined &&
+          !isUnknownType(sourceType) &&
+          getConstituents(sourceType).every(isReactElementType) &&
+          !pattern.properties.some(
+            property => property.type === AST_NODE_TYPES.Property && getPropertyKey(property) === '$$typeof',
+          )
+        );
+      });
+    }
+
+    /**
+     * Whether a type is a resolved slot: `SlotComponentType` always declares the `SLOT_ELEMENT_TYPE_SYMBOL` key.
+     * @param {ts.Type} type an apparent object type
+     */
+    const isResolvedSlotType = type =>
+      typeChecker
+        .getPropertiesOfType(type)
+        .some(prop => String(prop.escapedName).startsWith('__@SLOT_ELEMENT_TYPE_SYMBOL@') && !isOptional(prop));
+
+    /**
+     * `SlotComponentType` (the type of a resolved slot) extends React's `FunctionComponent`, but slots are plain props
+     * objects at runtime, so the statics it declares (such as `displayName`) are never set on them. Ordinary
+     * components can have them set (`Component.displayName = 'Widget'`), so only resolved slots are exempt.
+     * @param {ts.Type} type an apparent object type
+     * @param {ts.Symbol} prop
+     */
+    function isFunctionComponentStatic(type, prop) {
+      const declarations = prop.declarations ?? [];
+      return (
+        declarations.length > 0 &&
+        isResolvedSlotType(type) &&
+        declarations.every(
+          declaration =>
+            ts.isInterfaceDeclaration(declaration.parent) && declaration.parent.name.text === 'FunctionComponent',
+        )
+      );
+    }
+
     return {
       /** @param {TSESTree.CallExpression} node */
       CallExpression(node) {
@@ -613,10 +1087,26 @@ module.exports = createRule({
           return;
         }
 
-        const [value, options] = node.arguments;
-        if (value?.type !== AST_NODE_TYPES.ObjectExpression || options?.type !== AST_NODE_TYPES.ObjectExpression) {
+        const [valueArgument, options] = node.arguments;
+        if (options?.type !== AST_NODE_TYPES.ObjectExpression) {
           return;
         }
+        // An object rest binding (`const { a, ...rest } = props`) is always a plain props object, so passing it is
+        // checked like `{ ...rest }`. Other values may be shorthands that `resolveShorthand` wraps as children.
+        const isRestValue = valueArgument?.type === AST_NODE_TYPES.Identifier && isObjectRestBinding(valueArgument);
+        if (valueArgument?.type !== AST_NODE_TYPES.ObjectExpression && !isRestValue) {
+          return;
+        }
+        /** @type {TSESTree.ObjectExpression} */
+        const value =
+          valueArgument.type === AST_NODE_TYPES.ObjectExpression
+            ? valueArgument
+            : /** @type {TSESTree.ObjectExpression} */ (
+                /** @type {unknown} */ ({
+                  type: AST_NODE_TYPES.ObjectExpression,
+                  properties: [{ type: AST_NODE_TYPES.SpreadElement, argument: valueArgument }],
+                })
+              );
 
         const spreads = value.properties.filter(
           /** @returns {property is TSESTree.SpreadElement} */
@@ -627,27 +1117,27 @@ module.exports = createRule({
         }
 
         const location = esTreeNodeToTSNodeMap.get(node);
-        if (hasRenderCallback(value, location) || isNormalizedToChildren(value)) {
+        // The synthetic `{ ...rest }` of an object rest binding has no TypeScript node, so read the argument's type.
+        if (hasRenderCallback(value, location) || isNormalizedToChildren(value, getType(valueArgument), location)) {
           return;
         }
         const elementType = getOptionValues(options, 'elementType', location);
         if (!elementType || elementType.maybeAbsent) {
           return;
         }
-        const elementTags = new Set();
-        for (const source of elementType.sources) {
-          const sourceTags = getIntrinsicTags(getSourceType(source));
-          if (!sourceTags) {
-            return;
-          }
-          sourceTags.forEach(tag => elementTags.add(tag));
+        const elementTypes = getElementTypes(elementType.sources, location);
+        if (!elementTypes) {
+          return;
         }
 
-        const tags = getRootTags(value, options, [...elementTags], location);
-        if (!tags) {
+        const rootTags = getRootTags(value, options, [...elementTypes.tags], location);
+        if (!rootTags) {
           // `as` can be a component or an unknown string, so the rendered element is unknown.
           return;
         }
+        // `as` only replaces intrinsic element types: a component element type receives it as a prop.
+        const tags = elementTypes.tags.size > 0 ? rootTags : [];
+        const { components } = elementTypes;
         const allProps = getIntrinsicProps(location.getSourceFile());
         const tagProps = tags.map(tag => allProps.get(tag));
         if (tagProps.some(props => !props)) {
@@ -656,7 +1146,8 @@ module.exports = createRule({
         }
 
         /** @param {string} name */
-        const isValidOnSomeTag = name => tagProps.some(props => props?.has(name));
+        const isValidOnSomeRoot = name =>
+          tagProps.some(props => props?.has(name)) || components.some(component => component.accepts(name));
 
         for (const spread of spreads) {
           const spreadType = getType(spread.argument);
@@ -666,14 +1157,16 @@ module.exports = createRule({
 
           const invalid = new Set();
           for (const constituent of getSpreadConstituents(spreadType)) {
-            for (const prop of typeChecker.getPropertiesOfType(typeChecker.getApparentType(constituent))) {
+            const apparent = typeChecker.getApparentType(constituent);
+            for (const prop of typeChecker.getPropertiesOfType(apparent)) {
               const { name } = prop;
               if (
                 invalid.has(name) ||
                 isSymbolKeyed(prop) ||
                 !isSpreadable(prop) ||
+                isFunctionComponentStatic(apparent, prop) ||
                 isAlwaysAllowed(name) ||
-                isValidOnSomeTag(name) ||
+                isValidOnSomeRoot(name) ||
                 isNeverSet(prop, location) ||
                 isOverriddenAfter(value, spread, name, location)
               ) {
@@ -687,11 +1180,11 @@ module.exports = createRule({
             const names = [...invalid].sort();
             const plural = names.length > 1;
             context.report({
-              node: spread,
-              messageId: 'customProps',
+              node: isRestValue ? valueArgument : spread,
+              messageId: components.length > 0 ? 'customComponentProps' : 'customProps',
               data: {
                 names: names.map(name => `\`${name}\``).join(', '),
-                tags: [...tags].sort().join('> | <'),
+                tags: [...[...tags].sort(), ...components.map(component => component.label)].join('> | <'),
                 verb: plural ? 'are' : 'is',
                 pronoun: plural ? 'them' : 'it',
               },

@@ -19,7 +19,7 @@ const filename = 'src/component.tsx';
 /** Shared prelude: a props type with design props (`size`, `appearance`) next to DOM props. */
 const prelude = `
   import type * as React from 'react';
-  import { slot } from './slot';
+  import { slot, type SlotComponentType } from './slot';
 
   type Props = React.HTMLAttributes<HTMLDivElement> & {
     size?: 'small' | 'large';
@@ -40,11 +40,143 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
       `,
     },
     {
-      name: 'component element type is not checked',
+      name: 'props that a function component element type accepts are allowed',
       filename,
       code: `${prelude}
         declare const Custom: React.FC<Props>;
         slot.always({ ...props }, { elementType: Custom });
+      `,
+    },
+    {
+      name: 'props that a forwardRef component element type accepts are allowed',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.ForwardRefExoticComponent<Props & React.RefAttributes<HTMLDivElement>>;
+        slot.always({ ref, ...props }, { elementType: Custom });
+      `,
+    },
+    {
+      name: 'props that a class component element type accepts are allowed',
+      filename,
+      code: `${prelude}
+        declare class Custom extends React.Component<Props> {}
+        slot.always({ ...props }, { elementType: Custom });
+      `,
+    },
+    {
+      name: 'a prop is allowed when any member of a union props type accepts it',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.FC<{ size?: string } | { appearance?: string }>;
+        declare const rest: { size?: string; appearance?: string };
+        slot.always({ ...rest }, { elementType: Custom });
+      `,
+    },
+    {
+      name: 'a component props index signature accepts matching props',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.FC<{ [key: string]: unknown }>;
+        slot.always({ ...props }, { elementType: Custom });
+      `,
+    },
+    {
+      name: 'a component element type with unknown props is not checked',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.ComponentType<any>;
+        slot.always({ ...props }, { elementType: Custom });
+      `,
+    },
+    {
+      name: 'React.ElementType is not checked',
+      filename,
+      code: `${prelude}
+        declare const elementType: React.ElementType;
+        slot.always({ ...props }, { elementType });
+      `,
+    },
+    {
+      name: 'a generic component whose props type is a type parameter is not checked',
+      filename,
+      code: `${prelude}
+        declare function Custom<P>(props: P): null;
+        slot.always({ ...props }, { elementType: Custom });
+      `,
+    },
+    {
+      name: 'a component whose props depend on a type parameter of the enclosing function is not checked',
+      filename,
+      code: `${prelude}
+        function useWrapper<P extends object>(wrapperProps: P & { appearance?: string }) {
+          const Custom: React.FC<P & { id?: string }> = () => null;
+          return slot.always({ ...wrapperProps }, { elementType: Custom });
+        }
+      `,
+    },
+    {
+      name: 'a class component takes its props from the instance, whatever its constructor parameters are',
+      filename,
+      code: `${prelude}
+        declare class Label extends React.Component<Props> {
+          constructor();
+        }
+        slot.always({ ...props }, { elementType: Label });
+      `,
+    },
+    {
+      name: 'a component number index signature accepts numeric props',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.FC<{ [index: number]: string }>;
+        declare const rest: { 0: string; 1.5: string };
+        slot.always({ ...rest }, { elementType: Custom });
+      `,
+    },
+    {
+      name: 'a component element type with an "as" that can be a component is not checked',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.FC<React.HTMLAttributes<HTMLDivElement>>;
+        declare const rest: Props & { as?: React.ComponentType };
+        slot.always({ ...rest }, { elementType: Custom });
+      `,
+    },
+    {
+      name: 'an object rest binding without design props is allowed',
+      filename,
+      code: `${prelude}
+        const { size, appearance, ...rest } = props;
+        slot.always(rest, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'React FunctionComponent statics of a spread resolved slot are not checked',
+      filename,
+      code: `${prelude}
+        declare const resolved: SlotComponentType<React.HTMLAttributes<HTMLDivElement>>;
+        slot.always({ ...resolved }, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'a generic polymorphic component element type is not checked',
+      filename,
+      code: `${prelude}
+        type JSXIntrinsicElement<As extends keyof React.JSX.IntrinsicElements> = React.JSX.IntrinsicElements[As];
+        declare function Primitive<As extends keyof React.JSX.IntrinsicElements = 'div'>(
+          props: { as?: As } & JSXIntrinsicElement<As>,
+        ): null;
+        declare const linkProps: React.AnchorHTMLAttributes<HTMLAnchorElement>;
+        slot.always({ ...linkProps, as: 'a' }, { elementType: Primitive });
+      `,
+    },
+    {
+      name: 'an iterator copied by an object rest binding makes the value a children shorthand',
+      filename,
+      code: `${prelude}
+        declare const value: { size: 'small'; appearance: 'filled'; [Symbol.iterator](): Iterator<string> };
+        const { size, ...rest } = value;
+        slot.always(rest, { elementType: 'div' });
       `,
     },
     {
@@ -469,8 +601,353 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         slot.always({ ...element }, { elementType: 'div' });
       `,
     },
+    {
+      name: 'a component element type that is an unresolved type parameter is not checked',
+      filename,
+      code: `${prelude}
+        function useWrapper<C extends React.ComponentType<{ id?: string }>>(
+          Custom: C,
+          wrapperProps: { id?: string; appearance?: string },
+        ) {
+          // C may be instantiated with a component that also accepts appearance.
+          return slot.always({ ...wrapperProps }, { elementType: Custom });
+        }
+      `,
+    },
+    {
+      name: 'props that a concrete key-remapped mapped props type accepts are allowed',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.FC<{ [K in 'id' | 'title' as \`input-\${K}\`]?: string }>;
+        declare const rest: { 'input-id'?: string; 'input-title'?: string };
+        slot.always({ ...rest }, { elementType: Custom });
+      `,
+    },
+    {
+      name: 'a function component with a rest props parameter accepts the props of its first argument',
+      filename,
+      code: `${prelude}
+        function Custom(...[componentProps]: [Props]) {
+          return null;
+        }
+        slot.always({ ...props }, { elementType: Custom });
+      `,
+    },
+    {
+      name: 'the object rest of an intersection with a JSX element keeps its $$typeof, so the value is a children shorthand',
+      filename,
+      code: `${prelude}
+        declare const element: React.JSX.Element & { meta?: string };
+        const { key, ...rest } = element;
+        slot.always(rest, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'the object rest of a JSX element keeps its $$typeof, so the value is a children shorthand',
+      filename,
+      code: `${prelude}
+        const { key, ...rest } = <div />;
+        slot.always(rest, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'a spread object rest of a JSX element keeps its $$typeof, so the value is a children shorthand',
+      filename,
+      code: `${prelude}
+        const { key, ...rest } = <div />;
+        slot.always({ ...rest }, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'props that an instantiated generic key-remapped mapped props type accepts are allowed',
+      filename,
+      code: `${prelude}
+        type Prefix<T> = { [K in keyof T as \`input-\${string & K}\`]?: T[K] };
+        declare const Custom: React.FC<Prefix<{ id: string }>>;
+        declare const rest: { 'input-id'?: string };
+        slot.always({ ...rest }, { elementType: Custom });
+      `,
+    },
+    {
+      name: 'props that a finite conditional key-remapped mapped props type accepts are allowed',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.FC<{ [K in 'id' | 'internal' as K extends 'internal' ? never : K]?: string }>;
+        declare const rest: { id?: string };
+        slot.always({ ...rest }, { elementType: Custom });
+      `,
+    },
+    {
+      name: 'a component whose key-remapped mapped props depend on an unresolved type parameter is not checked',
+      filename,
+      code: `${prelude}
+        type Prefix<T> = { [K in keyof T as \`input-\${string & K}\`]?: T[K] };
+        function useWrapper<T extends { id: string }>(wrapperProps: { 'input-id'?: string; calendar?: object }) {
+          const Custom: React.FC<Prefix<T>> = () => null;
+          return slot.always({ ...wrapperProps }, { elementType: Custom });
+        }
+      `,
+    },
+    {
+      name: 'a component whose key remapping references an unresolved outer type parameter is not checked',
+      filename,
+      code: `${prelude}
+        type Prefix<T, P extends string> = { [K in keyof T as \`\${P}-\${string & K}\`]?: T[K] };
+        function useWrapper<P extends string>(wrapperProps: { 'input-id'?: string; calendar?: object }) {
+          const Custom: React.FC<Prefix<{ id: string }, P>> = () => null;
+          return slot.always({ ...wrapperProps }, { elementType: Custom });
+        }
+      `,
+    },
   ],
   invalid: [
+    {
+      name: 'props that a concrete key-remapped mapped props type does not accept are reported',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.FC<{ [K in 'id' | 'title' as \`input-\${K}\`]?: string }>;
+        declare const rest: { 'input-id'?: string; calendar?: object };
+        slot.always({ ...rest }, { elementType: Custom });
+      `,
+      errors: [
+        { messageId: 'customComponentProps', data: { names: '`calendar`', tags: 'Custom', verb: 'is', pronoun: 'it' } },
+      ],
+    },
+    {
+      name: 'props that an instantiated generic key-remapped mapped props type does not accept are reported',
+      filename,
+      code: `${prelude}
+        type Prefix<T> = { [K in keyof T as \`input-\${string & K}\`]?: T[K] };
+        declare const Custom: React.FC<Prefix<{ id: string }>>;
+        declare const rest: { 'input-id'?: string; id?: string; calendar?: object };
+        slot.always({ ...rest }, { elementType: Custom });
+      `,
+      errors: [
+        {
+          messageId: 'customComponentProps',
+          data: { names: '`calendar`, `id`', tags: 'Custom', verb: 'are', pronoun: 'them' },
+        },
+      ],
+    },
+    {
+      name: 'props that a key remapping with a resolved outer type parameter does not accept are reported',
+      filename,
+      code: `${prelude}
+        type Prefix<T, P extends string> = { [K in keyof T as \`\${P}-\${string & K}\`]?: T[K] };
+        declare const Custom: React.FC<Prefix<{ id: string }, 'input'>>;
+        declare const rest: { 'input-id'?: string; calendar?: object };
+        slot.always({ ...rest }, { elementType: Custom });
+      `,
+      errors: [
+        { messageId: 'customComponentProps', data: { names: '`calendar`', tags: 'Custom', verb: 'is', pronoun: 'it' } },
+      ],
+    },
+    {
+      name: 'props that a finite conditional key-remapped mapped props type does not accept are reported',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.FC<{ [K in 'id' | 'internal' as K extends 'internal' ? never : K]?: string }>;
+        declare const rest: { id?: string; internal?: string; calendar?: object };
+        slot.always({ ...rest }, { elementType: Custom });
+      `,
+      errors: [
+        {
+          messageId: 'customComponentProps',
+          data: { names: '`calendar`, `internal`', tags: 'Custom', verb: 'are', pronoun: 'them' },
+        },
+      ],
+    },
+    {
+      name: 'a spread object rest of a JSX element that destructures $$typeof is a props object',
+      filename,
+      code: `${prelude}
+        const { $$typeof, ...rest } = <div /> as React.JSX.Element & { $$typeof: symbol };
+        slot.always({ ...rest }, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
+      ],
+    },
+    {
+      name: 'a later entry that removes $$typeof from a spread object rest of a JSX element makes it a props object',
+      filename,
+      code: `${prelude}
+        const { key, ...rest } = <div />;
+        slot.always({ ...rest, $$typeof: undefined }, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
+      ],
+    },
+    {
+      name: 'props that a function component with a rest props parameter does not accept are reported',
+      filename,
+      code: `${prelude}
+        function Custom(...[componentProps]: [Props]) {
+          return null;
+        }
+        declare const rest: Props & { calendar?: object };
+        slot.always({ ...rest }, { elementType: Custom });
+      `,
+      errors: [
+        { messageId: 'customComponentProps', data: { names: '`calendar`', tags: 'Custom', verb: 'is', pronoun: 'it' } },
+      ],
+    },
+    {
+      name: 'the object rest of a JSX element that destructures $$typeof is a props object',
+      filename,
+      code: `${prelude}
+        const { $$typeof, ...rest } = <div /> as React.JSX.Element & { $$typeof: symbol };
+        slot.always(rest, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
+      ],
+    },
+    {
+      name: 'a component number index signature does not accept non-numeric or non-canonical numeric props',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.FC<{ [index: number]: string }>;
+        declare const rest: { 0: string; '01': string; foo: string };
+        slot.always({ ...rest }, { elementType: Custom });
+      `,
+      errors: [
+        {
+          messageId: 'customComponentProps',
+          data: { names: '`01`, `foo`', tags: 'Custom', verb: 'are', pronoun: 'them' },
+        },
+      ],
+    },
+    {
+      name: 'props that a concrete mapped props type does not accept are reported',
+      filename,
+      code: `${prelude}
+        type InputProps = Partial<Omit<React.HTMLAttributes<HTMLDivElement>, 'title'>>;
+        declare const Custom: React.FC<InputProps>;
+        slot.always({ ...props }, { elementType: Custom });
+      `,
+      errors: [
+        {
+          messageId: 'customComponentProps',
+          data: { names: '`appearance`, `size`, `title`', tags: 'Custom', verb: 'are', pronoun: 'them' },
+        },
+      ],
+    },
+    {
+      name: 'React FunctionComponent statics of a spread ordinary component are reported',
+      filename,
+      code: `${prelude}
+        const Widget: React.FC = () => null;
+        Widget.displayName = 'Widget';
+        slot.always({ ...Widget }, { elementType: 'div' });
+      `,
+      errors: [
+        {
+          messageId: 'customProps',
+          data: { names: '`displayName`, `propTypes`', tags: 'div', verb: 'are', pronoun: 'them' },
+        },
+      ],
+    },
+    {
+      name: 'props that the component element type does not accept are reported for an object rest binding',
+      filename,
+      code: `${prelude}
+        type InputProps = React.InputHTMLAttributes<HTMLInputElement> & { appearance?: 'outline' | 'underline' };
+        declare const Input: React.ForwardRefExoticComponent<InputProps & React.RefAttributes<HTMLInputElement>>;
+        type DatePickerProps = InputProps & {
+          calendar?: object;
+          open?: boolean;
+          popupSurface?: object;
+          positioning?: string;
+          onOpenChange?: () => void;
+        };
+        declare const datePickerProps: DatePickerProps;
+        const { onOpenChange, ...restOfProps } = datePickerProps;
+        slot.always(restOfProps, { elementType: Input });
+      `,
+      errors: [
+        {
+          messageId: 'customComponentProps',
+          data: {
+            names: '`calendar`, `open`, `popupSurface`, `positioning`',
+            tags: 'Input',
+            verb: 'are',
+            pronoun: 'them',
+          },
+        },
+      ],
+    },
+    {
+      name: 'props that a function component element type does not accept are reported',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.FC<React.HTMLAttributes<HTMLDivElement>>;
+        slot.always({ ...props }, { elementType: Custom });
+      `,
+      errors: [
+        {
+          messageId: 'customComponentProps',
+          data: { names: '`appearance`, `size`', tags: 'Custom', verb: 'are', pronoun: 'them' },
+        },
+      ],
+    },
+    {
+      name: 'props that a class component element type does not accept are reported',
+      filename,
+      code: `${prelude}
+        declare class Custom extends React.Component<React.HTMLAttributes<HTMLDivElement>> {}
+        slot.always({ ...props }, { elementType: Custom });
+      `,
+      errors: [
+        {
+          messageId: 'customComponentProps',
+          data: { names: '`appearance`, `size`', tags: 'Custom', verb: 'are', pronoun: 'them' },
+        },
+      ],
+    },
+    {
+      name: 'a prop valid on neither the tag nor the component of an element type union is reported',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.FC<{ size?: string }>;
+        declare const rest: { size?: string; appearance?: string; title?: string };
+        declare const elementType: 'span' | typeof Custom;
+        slot.always({ ...rest }, { elementType });
+      `,
+      errors: [{ messageId: 'customComponentProps' }],
+    },
+    {
+      name: 'a tag "as" does not replace a component element type',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.FC<React.HTMLAttributes<HTMLElement>>;
+        declare const rest: React.HTMLAttributes<HTMLElement> & { href?: string };
+        slot.always({ ...rest, as: 'a' as const }, { elementType: Custom });
+      `,
+      errors: [
+        { messageId: 'customComponentProps', data: { names: '`href`', tags: 'Custom', verb: 'is', pronoun: 'it' } },
+      ],
+    },
+    {
+      name: 'an object rest binding is checked like a spread',
+      filename,
+      code: `${prelude}
+        const { size, ...rest } = props;
+        slot.always(rest, { elementType: 'div' });
+      `,
+      errors: [{ messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } }],
+    },
+    {
+      name: 'an object rest parameter is checked like a spread',
+      filename,
+      code: `${prelude}
+        function useCustom({ size, ...rest }: Props) {
+          return slot.always(rest, { elementType: 'div' });
+        }
+      `,
+      errors: [{ messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } }],
+    },
     {
       name: 'an optional iterator may leave the value a props object',
       filename,
