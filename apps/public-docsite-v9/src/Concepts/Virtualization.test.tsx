@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { FluentProvider, webLightTheme } from '@fluentui/react-components';
 import { VirtualizedList } from '../../../../packages/react-components/react-list/stories/src/List/VirtualizedList.stories';
 import { VirtualizedListWithActionableItems } from '../../../../packages/react-components/react-list/stories/src/List/VirtualizedListWithActionableItems.stories';
@@ -28,7 +29,7 @@ describe('react-window v2 examples', () => {
     const alert = jest.spyOn(globalThis, 'alert').mockImplementation(() => undefined);
     try {
       const { getAllByRole } = render(<VirtualizedListWithActionableItems />, { wrapper });
-      fireEvent.click(getAllByRole('listitem')[0]);
+      userEvent.click(getAllByRole('listitem')[0]);
       expect(alert).toHaveBeenCalledWith('Afghanistan');
     } finally {
       alert.mockRestore();
@@ -57,10 +58,10 @@ describe('react-window v2 examples', () => {
       const { getByRole } = render(<VirtualizedTree />, { wrapper });
       const first = getByRole('treeitem', { name: 'Level 1, item 1' });
       first.focus();
-      fireEvent.keyDown(first, { key: 'ArrowRight' });
+      userEvent.keyboard('{ArrowRight}');
       expect(first).toHaveAttribute('aria-expanded', 'true');
 
-      fireEvent.keyDown(first, { key: 'End' });
+      userEvent.keyboard('{End}');
       await waitFor(() => expect(getByRole('treeitem', { name: 'Level 1, item 2' })).toHaveFocus());
     } finally {
       if (originalScrollTo) {
