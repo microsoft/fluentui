@@ -18,7 +18,7 @@ export type AutoSize = 'height' | 'height-always' | 'width' | 'width-always' | '
 // @public @deprecated (undocumented)
 export type Boundary = PositioningBoundary;
 
-// @internal
+// @internal (undocumented)
 export type ComputePositionResult = Coords & {
     placement: PositioningPlacement;
     arrow?: Partial<Coords>;
@@ -103,7 +103,7 @@ export type OffsetShorthand = number;
 // @public (undocumented)
 export type Position = 'above' | 'below' | 'before' | 'after';
 
-// @internal
+// @internal (undocumented)
 export const POSITIONING_END_EVENT = "fui-positioningend";
 
 // @internal
@@ -208,7 +208,7 @@ export type PositioningVirtualElement = {
     contextElement?: Element;
 };
 
-// @internal
+// @internal (undocumented)
 export interface PositionManagerOptions {
     arrow: HTMLElement | null;
     container: HTMLElement;
@@ -236,7 +236,7 @@ export function useCallbackRef<T>(initialValue: T | null, callback: (newValue: T
 // @internal (undocumented)
 export function usePositioning(options: PositioningProps & PositioningOptions): UsePositioningReturn;
 
-// @internal
+// @internal (undocumented)
 export const usePositioningConfiguration: () => PositioningConfigurationFn;
 
 // @internal

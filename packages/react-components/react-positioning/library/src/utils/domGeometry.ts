@@ -117,12 +117,7 @@ export const findAncestor = (
   return null;
 };
 
-/**
- * The ancestors that can clip the element, the closest first. Follows slot assignments and shadow roots, skips boxless
- * ancestors and the ancestors that a positioned element escapes.
- *
- * @internal
- */
+/** The ancestors that can clip the element, the closest first @internal */
 export const getScrollAncestors = (element: Element): HTMLElement[] => {
   const ancestors: HTMLElement[] = [];
   // The position of an out-of-flow box, which escapes the overflow of the ancestors inside its containing block
@@ -295,11 +290,7 @@ export const getReferenceRect = (
   );
 };
 
-/**
- * The visible area of the element within the boundary, in viewport pixels of `floatingWindow`
- *
- * @internal
- */
+/** The visible area of the element within the boundary, in viewport pixels of `floatingWindow` @internal */
 export const getClippingRect = (
   element: Element,
   boundary: ClippingBoundary,

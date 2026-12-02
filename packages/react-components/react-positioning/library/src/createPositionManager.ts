@@ -21,11 +21,7 @@ import {
 } from './constants';
 import { createResizeObserver } from './utils/createResizeObserver';
 
-/**
- * The options of `createPositionManager()`
- *
- * @internal
- */
+/** @internal */
 export interface PositionManagerOptions {
   /**
    * The positioned element
@@ -51,10 +47,7 @@ export interface PositionManagerOptions {
    * [Floating UI placement](https://floating-ui.com/docs/computePosition#placement)
    */
   placement?: PositioningPlacement;
-  /**
-   * Measures the placement and the visibility of a container that is positioned otherwise (e.g. with CSS anchor
-   * positioning), instead of computing and writing its position. `null` skips the update (e.g. of a hidden container).
-   */
+  /** Measures a container that is positioned otherwise (e.g. by CSS) instead of positioning it, `null` skips the update */
   measure?: () => ComputePositionResult | null;
 }
 
@@ -82,8 +75,7 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
     : createResizeObserver(targetWindow, entries => {
         // If content rect dimensions to go 0 -> very likely that `display: none` is being used to hide the element
         // In this case don't update and let users update imperatively
-        // A measured container was measured before the observer started: its first notification isn't a change. A
-        // measurement handles elements that stop rendering (e.g. a target that is hidden).
+        // A measured container is measured before the first notification, and measures hidden elements too
         if (
           observed &&
           (measure || entries.every(entry => entry.contentRect.width > 0 && entry.contentRect.height > 0))
@@ -105,9 +97,9 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
 
   // When the container is first resolved, set position `fixed` to avoid scroll jumps.
   // Without this scroll jumps can occur when the element is rendered initially and receives focus
-  if (!measure) {
-    Object.assign(container.style, { position: 'fixed', left: 0, top: 0, margin: 0 });
-  }
+  // A measured container isn't written
+  const style = measure ? ({} as CSSStyleDeclaration) : container.style;
+  Object.assign(style, { position: 'fixed', left: 0, top: 0, margin: 0 });
 
   const forceUpdate = () => {
     // debounced update can still occur afterwards
@@ -125,9 +117,7 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
       isFirstUpdate = false;
     }
 
-    if (!measure) {
-      container.style.position = strategy;
-    }
+    style.position = strategy;
     (measure
       ? Promise.resolve(measure())
       : computePosition(target, container, { ...managerOptions, stopped: () => isDestroyed })
@@ -155,18 +145,16 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
         const devicePixelRatio = targetWindow.devicePixelRatio || 1;
         const left = px(Math.round(x * devicePixelRatio) / devicePixelRatio);
         const top = px(Math.round(y * devicePixelRatio) / devicePixelRatio);
-        if (!measure) {
-          Object.assign(
-            container.style,
-            useTransform
-              ? {
-                  // Layer acceleration can disable subpixel rendering which causes slightly
-                  // blurry text on low PPI displays, so we want to use 2D transforms instead
-                  transform: devicePixelRatio <= 1 ? `translate(${left}, ${top})` : `translate3d(${left}, ${top}, 0)`,
-                }
-              : { left, top },
-          );
-        }
+        Object.assign(
+          style,
+          useTransform
+            ? {
+                // Layer acceleration can disable subpixel rendering which causes slightly
+                // blurry text on low PPI displays, so we want to use 2D transforms instead
+                transform: devicePixelRatio <= 1 ? `translate(${left}, ${top})` : `translate3d(${left}, ${top}, 0)`,
+              }
+            : { left, top },
+        );
 
         container.dispatchEvent(
           new CustomEvent<OnPositioningEndEventDetail>(POSITIONING_END_EVENT, {

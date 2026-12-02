@@ -8,11 +8,7 @@ export const DATA_POSITIONING_ESCAPED = 'data-popper-escaped';
 export const DATA_POSITIONING_HIDDEN = 'data-popper-reference-hidden';
 /** @internal */
 export const DATA_POSITIONING_PLACEMENT = 'data-popper-placement';
-/**
- * The event that a position manager dispatches on the container once it positioned it
- *
- * @internal
- */
+/** @internal */
 export const POSITIONING_END_EVENT = 'fui-positioningend';
 
 /**
@@ -24,9 +20,8 @@ export const POSITIONING_SLIDE_DIRECTION_VAR_X = '--fui-positioning-slide-direct
 export const POSITIONING_SLIDE_DIRECTION_VAR_Y = '--fui-positioning-slide-direction-y';
 
 /**
- * The options passed to the positioning configuration. Callbacks and refs are intentionally absent so that rerenders
- * that only change them do not recreate the position manager.
- *
+ * Options passed to the configuration function. Callbacks and refs are intentionally absent so that
+ * rerenders that only change them do not recreate the position manager.
  * @internal
  */
 export const POSITIONING_OPTION_KEYS = (

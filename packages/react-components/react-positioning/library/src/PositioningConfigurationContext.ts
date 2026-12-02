@@ -20,11 +20,7 @@ const PositioningConfigurationContext = React.createContext<PositioningConfigura
  */
 export const PositioningConfigurationProvider = PositioningConfigurationContext.Provider;
 
-/**
- * Returns the positioning configuration function of the closest `PositioningConfigurationProvider`.
- *
- * @internal
- */
+/** @internal */
 export const usePositioningConfiguration = (): PositioningConfigurationFn => {
   return React.useContext(PositioningConfigurationContext) || DEFAULT_CONFIGURATION;
 };

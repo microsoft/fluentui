@@ -34,16 +34,12 @@ type Options = {
   options?: PositioningOptions;
   isRtl?: boolean;
   arrow?: HTMLElement | null;
-  /** Whether the update was stopped (e.g. its position manager was disposed), then it doesn't write anymore */
+  /** Stops writing once it returns true (e.g. after the position manager is disposed) */
   stopped?: () => boolean;
 };
 type Axis = 'x' | 'y';
 type Coords = Record<Axis, number>;
-/**
- * The position of the floating element, its placement and visibility
- *
- * @internal
- */
+/** @internal */
 export type ComputePositionResult = Coords & {
   placement: PositioningPlacement;
   /** Arrow offset along the alignment axis, `undefined` without an arrow */
@@ -148,7 +144,6 @@ export async function computePosition(
   // event), move it first ("measures an auto-sized list after observers..." regressions). A run started within the
   // wait measures the auto-size styles of the previous one, like Floating UI. Later measurements are synchronous.
   await await await 0;
-  // A stopped update must not write over what replaced it, the result is discarded
   if (stopped?.()) {
     return {} as ComputePositionResult;
   }
@@ -367,8 +362,7 @@ export async function computePosition(
     ? overflow({ ...floating, ...coords }, visibilityClip)
     : intersectionOverflow;
   const { clientWidth, clientHeight } = getRoot(container);
-  // Visibility can't be determined without a layout viewport (e.g. in jsdom). Nothing is visible in an empty clip
-  // (e.g. a zero height clipping ancestor, or clipping ancestors that don't intersect), as for CSS anchor positioning.
+  // Visibility can't be determined without a layout viewport (e.g. in jsdom), nothing is visible in an empty clip
   const isHidden = (values: SideObject, box: PositioningRect) =>
     !!(clientWidth || clientHeight) &&
     (visibilityClip.width <= 0 ||
