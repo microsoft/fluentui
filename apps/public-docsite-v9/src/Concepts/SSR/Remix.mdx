@@ -4,6 +4,10 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # React Router 7/Remix setup
 
+The entry-point and streaming examples below are version-sensitive; they are not a compatibility guarantee
+for every React Router/Remix, React, Vite, and Fluent UI combination. The build optimization requirements below
+do not establish hydration, streaming, or React Server Component support for a particular framework configuration.
+
 ## Installation
 
 1. Create a new React Router 7/Remix project or skip this step if you already have one:
@@ -21,9 +25,20 @@ npx create-react-router@latest fluentui-react-router
 # Install Fluent UI core packages
 npm i @fluentui/react-components @fluentui/react-icons
 
-# Install required Vite plugins
-npm i vite-plugin-cjs-interop @griffel/vite-plugin -D
+# Install CJS interop only if needed for your package versions
+npm i vite-plugin-cjs-interop -D
+
+# Optional production build optimization (see version requirements below)
+npm i @griffel/vite-plugin@1.0.1 -D
 ```
+
+`@griffel/vite-plugin@1.0.1` requires Vite `^8.0.0`; Griffel's
+[Vite guide](https://griffel.js.org/react/build-optimization/with-vite/) also requires `@griffel/react` 1.7.7 or above.
+Check the versions actually resolved in your lockfile, including the Griffel version used by Fluent UI.
+For example, `@fluentui/react-components@9.75.3` declares `@griffel/react` `^1.5.32`, which permits versions
+below 1.7.7 and does not by itself satisfy the plugin's requirement. If your framework uses an incompatible
+Vite version, omit the optional Griffel plugin rather than installing it unconditionally: remove both its
+import and its entry in the `plugins` array below.
 
 ## Configuration
 
@@ -32,26 +47,33 @@ npm i vite-plugin-cjs-interop @griffel/vite-plugin -D
 ```ts
 // Import Vite plugins
 import { cjsInterop } from 'vite-plugin-cjs-interop';
-import griffel from '@griffel/vite-plugin';
+import { griffel } from '@griffel/vite-plugin';
 
 export default defineConfig(({ command }) => ({
   plugins: [
     reactRouter(), // or remix(),
     tsconfigPaths(),
 
-    // Add CJS interop plugin for Fluent UI packages until they are ESM compatible
+    // Keep only if your resolved package versions require CJS interop
     cjsInterop({
       dependencies: ['@fluentui/react-components'],
     }),
-    // Add Griffel plugin for production optimization
+    // Optional: requires compatible Vite and Griffel versions
     command === 'build' && griffel(),
   ],
-  // Required for Fluent UI icons in SSR
+  // Version-specific SSR workaround for Fluent UI icons
   ssr: {
     noExternal: ['@fluentui/react-icons'],
   },
 }));
 ```
+
+Fluent UI has ESM support: for example, `@fluentui/react-components@9.75.3` publishes separate ESM `import`
+and CommonJS `require` exports. CJS interop is therefore not a universal Fluent UI requirement. The
+`cjsInterop` and icons `ssr.noExternal` settings above are retained as version-specific workarounds;
+whether they are needed depends on your resolved packages and SSR bundler configuration. If CJS interop is
+not needed, omit its installation, import, and plugin entry. ESM packaging
+alone does not establish framework or RSC compatibility.
 
 2. Modify `app/root.tsx` to add Fluent UI providers:
 
@@ -212,7 +234,7 @@ Fix: Check style injection in `entry.server.tsx`.
 Error: No "exports" main defined in node_modules/@fluentui/react-icons/package.json
 ```
 
-Fix: Add to `vite.config.ts`:
+For affected icon versions and SSR bundler configurations, the version-specific workaround is:
 
 ```ts
 ssr: {
@@ -226,7 +248,8 @@ ssr: {
 Cannot use import statement outside a module
 ```
 
-Fix: Add to `vite.config.ts`:
+Check the resolved package version and whether your SSR bundler selects its ESM or CommonJS entry.
+For versions that require CJS interop, the workaround is:
 
 ```ts
 cjsInterop({
@@ -246,4 +269,8 @@ This warning occurs in development due to [React's StrictMode double rendering](
 
 ### Production Build Optimization
 
-For production builds, install and configure [`@griffel/vite-plugin`](https://griffel.js.org/react/ahead-of-time-compilation/with-vite) to enable build time pre-computing and transforming styles.
+For compatible production builds, [`@griffel/vite-plugin`](https://griffel.js.org/react/build-optimization/with-vite/)
+combines AOT compilation with CSS extraction. Use the named `griffel` export and satisfy the version requirements
+in the installation section. The plugin extracts CSS only from ES modules; development mode and non-ESM files
+retain runtime styling. Ensure that the application loads the generated CSS assets, and keep the provider/theme
+setup and any SSR handling needed for runtime styles. Extraction alone does not guarantee correct hydration or streaming.
