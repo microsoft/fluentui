@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { mount as mountBase } from '@fluentui/scripts-cypress';
-import { polyfillBodyAndObserve } from '@microsoft/focusgroup-polyfill';
+import { polyfillBodyAndObserve, supportsFocusGroup } from '@microsoft/focusgroup-polyfill';
 import { createTableColumn } from '@fluentui/react-table';
 import type { JSXElement } from '@fluentui/react-utilities';
 
@@ -18,7 +18,14 @@ import { ToolbarButton } from '../Toolbar/ToolbarButton';
 
 polyfillBodyAndObserve();
 
-const mount = (element: JSXElement) => mountBase(<Provider>{element}</Provider>);
+const mount = (element: JSXElement) => {
+  mountBase(<Provider>{element}</Provider>);
+  // The focusgroup polyfill sets up the focusgroups of the grids in an animation frame after they mount.
+  // Native focusgroup support makes the polyfill a no-op, so there are no polyfill markers to wait for.
+  if (!supportsFocusGroup()) {
+    cy.get('[role="grid"]').each(grid => cy.wrap(grid).find('[data-fg-item]').should('exist'));
+  }
+};
 
 interface Item {
   name: string;
@@ -327,7 +334,13 @@ describe('DataGrid', () => {
         </>
       );
     };
-    mount(<ShadowRootGrid />);
+    // Home and End do not rely on the focusgroup, which the polyfill does not set up in the shadow root
+    // because its observer only watches the document, not shadow trees
+    mountBase(
+      <Provider>
+        <ShadowRootGrid />
+      </Provider>,
+    );
 
     cy.get('[data-testid="shadow-host"]')
       .shadow()
