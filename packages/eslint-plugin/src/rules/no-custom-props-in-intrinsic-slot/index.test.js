@@ -845,6 +845,54 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
       ],
     },
     {
+      name: 'the object rest of a union of a React portal and an object without type or props does not set them',
+      filename,
+      code: `${prelude}
+        type Source = (React.ReactPortal & { $$typeof: symbol; appearance?: string }) | { $$typeof: symbol; id: string };
+        declare const source: Source;
+        const { $$typeof, ...rest } = source;
+        slot.always({ ...rest }, { elementType: 'span' });
+      `,
+      errors: [
+        {
+          messageId: 'customProps',
+          data: { names: '`appearance`', tags: 'span', verb: 'is', pronoun: 'it' },
+        },
+      ],
+    },
+    {
+      name: 'the object rest of a union of a React portal and an object that declares props sets them',
+      filename,
+      code: `${prelude}
+        type Source = React.ReactPortal | { $$typeof: symbol; id: string; props: object };
+        declare const source: Source;
+        const { $$typeof, ...rest } = source;
+        slot.always({ ...rest }, { elementType: 'span' });
+      `,
+      errors: [
+        {
+          messageId: 'customProps',
+          data: { names: '`props`', tags: 'span', verb: 'is', pronoun: 'it' },
+        },
+      ],
+    },
+    {
+      name: 'the object rest of a union of a React portal and an object that declares type sets it',
+      filename,
+      code: `${prelude}
+        type Source = React.ReactPortal | { $$typeof: symbol; id: string; type: string };
+        declare const source: Source;
+        const { $$typeof, ...rest } = source;
+        slot.always({ ...rest }, { elementType: 'span' });
+      `,
+      errors: [
+        {
+          messageId: 'customProps',
+          data: { names: '`type`', tags: 'span', verb: 'is', pronoun: 'it' },
+        },
+      ],
+    },
+    {
       name: 'a spread memo component is not a React element, so its props are checked',
       filename,
       code: `${prelude}

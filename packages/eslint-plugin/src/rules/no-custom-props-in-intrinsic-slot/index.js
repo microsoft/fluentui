@@ -1133,13 +1133,10 @@ module.exports = createRule({
     }
 
     /**
-     * `ReactPortal` inherits `type` and `props` from `ReactElement`, but `createPortal` never sets them, so a spread
-     * portal (or the object rest of one, even one that destructures `$$typeof`) does not copy them.
      * @param {ts.Symbol} prop
-     * @param {ts.Type} constituent the spread type constituent that has `prop`
-     * @param {TSESTree.Expression} [argument] the spread argument
+     * @returns {boolean} whether `prop` is `type` or `props` declared only by `ReactElement`
      */
-    function isPortalPhantomField(prop, constituent, argument) {
+    function isReactElementPhantomCandidate(prop) {
       const declarations = prop.declarations ?? [];
       return (
         (prop.name === 'type' || prop.name === 'props') &&
@@ -1147,10 +1144,53 @@ module.exports = createRule({
         declarations.every(
           declaration =>
             ts.isInterfaceDeclaration(declaration.parent) && declaration.parent.name.text === 'ReactElement',
-        ) &&
-        (isReactPortalType(constituent) ||
-          (argument?.type === AST_NODE_TYPES.Identifier &&
-            isRestFromKind(argument, constituents => constituents.every(isReactPortalType))))
+        )
+      );
+    }
+
+    /**
+     * `ReactPortal` inherits `type` and `props` from `ReactElement`, but `createPortal` never sets them, so a spread
+     * portal (or the object rest of one, even one that destructures `$$typeof`) does not copy them. For an object rest
+     * of a union, the field is skipped only when every source constituent that may supply it is a portal that inherits
+     * it from `ReactElement`.
+     * @param {ts.Symbol} prop
+     * @param {ts.Type} constituent the spread type constituent that has `prop`
+     * @param {TSESTree.Expression} [argument] the spread argument
+     */
+    function isPortalPhantomField(prop, constituent, argument) {
+      if (!isReactElementPhantomCandidate(prop)) {
+        return false;
+      }
+      if (isReactPortalType(constituent)) {
+        return true;
+      }
+      if (argument?.type !== AST_NODE_TYPES.Identifier) {
+        return false;
+      }
+      const patterns = getRestPatterns(argument);
+      return (
+        patterns.length > 0 &&
+        patterns.every(pattern => {
+          const sourceType = getType(pattern);
+          if (sourceType === undefined || isUnknownType(sourceType)) {
+            return false;
+          }
+          let suppliedByPortal = false;
+          for (const source of getConstituents(sourceType)) {
+            if (isPrimitive(source)) {
+              continue;
+            }
+            const sourceProp = typeChecker.getPropertyOfType(typeChecker.getApparentType(source), prop.name);
+            if (!sourceProp || !isSpreadable(sourceProp)) {
+              continue;
+            }
+            if (!isReactPortalType(source) || !isReactElementPhantomCandidate(sourceProp)) {
+              return false;
+            }
+            suppliedByPortal = true;
+          }
+          return suppliedByPortal;
+        })
       );
     }
 
@@ -1281,14 +1321,6 @@ module.exports = createRule({
           ),
       );
     }
-
-    /**
-     * Whether an object rest binding comes from a source of the kind, whether or not it keeps the source's `$$typeof`.
-     * @param {TSESTree.Identifier} identifier an object rest binding
-     * @param {(constituents: ts.Type[]) => boolean} test whether the constituents of a source type are of the kind
-     */
-    const isRestFromKind = (identifier, test) =>
-      getRestPatterns(identifier).some(pattern => isPatternOfKind(pattern, test));
 
     /**
      * @param {TSESTree.ObjectPattern} pattern
