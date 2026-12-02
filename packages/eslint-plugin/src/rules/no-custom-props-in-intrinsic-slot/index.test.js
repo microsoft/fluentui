@@ -651,6 +651,16 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
       `,
     },
     {
+      name: 'the object rest of an alias of React.ReactElement keeps its $$typeof, so the value is a children shorthand',
+      filename,
+      code: `${prelude}
+        type JSXElement = React.ReactElement<any, any>;
+        declare const element: JSXElement;
+        const { key, ...rest } = element;
+        slot.always(rest, { elementType: 'div' });
+      `,
+    },
+    {
       name: 'a spread object rest of a JSX element keeps its $$typeof, so the value is a children shorthand',
       filename,
       code: `${prelude}
@@ -767,6 +777,23 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
           messageId: 'customProps',
           data: { names: '`appearance`, `size`', tags: 'div', verb: 'are', pronoun: 'them' },
         },
+      ],
+    },
+    {
+      name: 'a spread React portal is not a valid element, so the props spread after it are checked',
+      filename,
+      code: `${prelude}
+        declare const portal: React.ReactPortal;
+        const { size, ...rest } = props;
+        const { key, ...restOfPortal } = portal;
+        slot.always({ ...portal, ...rest }, { elementType: 'div' });
+        slot.always({ ...restOfPortal, ...rest }, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
+        { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
+        { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
       ],
     },
     {

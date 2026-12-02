@@ -187,6 +187,39 @@ function isKeyOfType(name, keyType) {
   return undefined;
 }
 
+/**
+ * Values of TypeScript's internal `TypeMapKind` enum, which is not part of its public declarations. They are looked up
+ * by name at runtime, as their values differ between TypeScript versions; a kind that is missing never matches, so
+ * its mappers are treated as not resolvable.
+ * @type {{ Simple?: number, Array?: number, Composite?: number, Merged?: number }}
+ */
+const TYPE_MAP_KIND = (() => {
+  const kinds = /** @type {{ TypeMapKind?: Record<string, unknown> }} */ (/** @type {unknown} */ (ts)).TypeMapKind;
+  /** @param {string} name */
+  const get = name => (typeof kinds?.[name] === 'number' ? /** @type {number} */ (kinds[name]) : undefined);
+  return { Simple: get('Simple'), Array: get('Array'), Composite: get('Composite'), Merged: get('Merged') };
+})();
+
+/**
+ * Whether a node is in an ambient context: a declaration file, or within a `declare` declaration (such as a
+ * `declare class`, `declare namespace` or `declare global`).
+ * @param {ts.Node} node
+ */
+function isInAmbientContext(node) {
+  if (node.getSourceFile().isDeclarationFile) {
+    return true;
+  }
+  for (let current = node.parent; current; current = current.parent) {
+    if (
+      ts.canHaveModifiers(current) &&
+      (ts.getModifiers(current) ?? []).some(modifier => modifier.kind === ts.SyntaxKind.DeclareKeyword)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** @param {ts.Symbol} symbol */
 function isOptional(symbol) {
   // eslint-disable-next-line no-bitwise
@@ -358,28 +391,29 @@ module.exports = createRule({
       if (!mapper) {
         return type;
       }
-      switch (mapper.kind) {
-        case ts.TypeMapKind.Simple:
-          return type === mapper.source ? mapper.target : type;
-        case ts.TypeMapKind.Array: {
-          const index = mapper.sources?.indexOf(type) ?? -1;
-          return index < 0 ? type : mapper.targets?.[index];
-        }
-        case ts.TypeMapKind.Composite:
-        case ts.TypeMapKind.Merged: {
-          const mapped = mapTypeParameter(type, mapper.mapper1);
-          if (!mapped) {
-            return undefined;
-          }
-          // A composite mapper instantiates the result of its first mapper with its second one.
-          if (mapped === type || mapper.kind === ts.TypeMapKind.Merged || mapped.isTypeParameter()) {
-            return mapTypeParameter(mapped, mapper.mapper2);
-          }
-          return containsTypeVariables(mapped) ? undefined : mapped;
-        }
-        default:
-          return undefined;
+      const { kind } = mapper;
+      if (typeof kind !== 'number') {
+        return undefined;
       }
+      if (kind === TYPE_MAP_KIND.Simple) {
+        return type === mapper.source ? mapper.target : type;
+      }
+      if (kind === TYPE_MAP_KIND.Array) {
+        const index = mapper.sources?.indexOf(type) ?? -1;
+        return index < 0 ? type : mapper.targets?.[index];
+      }
+      if (kind === TYPE_MAP_KIND.Composite || kind === TYPE_MAP_KIND.Merged) {
+        const mapped = mapTypeParameter(type, mapper.mapper1);
+        if (!mapped) {
+          return undefined;
+        }
+        // A composite mapper instantiates the result of its first mapper with its second one.
+        if (mapped === type || kind === TYPE_MAP_KIND.Merged || mapped.isTypeParameter()) {
+          return mapTypeParameter(mapped, mapper.mapper2);
+        }
+        return containsTypeVariables(mapped) ? undefined : mapped;
+      }
+      return undefined;
     }
 
     /**
@@ -487,9 +521,9 @@ module.exports = createRule({
      */
 
     /**
-     * Internal shape of TypeScript's `TypeMapper`.
+     * Internal shape of TypeScript's `TypeMapper`; `kind` is a member of the internal `TypeMapKind` enum.
      * @typedef {{
-     *   kind: ts.TypeMapKind,
+     *   kind: number,
      *   source?: ts.Type,
      *   target?: ts.Type,
      *   sources?: readonly ts.Type[],
@@ -761,8 +795,7 @@ module.exports = createRule({
       }
       return (
         !declaration.initializer &&
-        // eslint-disable-next-line no-bitwise
-        (declaration.flags & ts.NodeFlags.Ambient) === 0 &&
+        !isInAmbientContext(declaration) &&
         !modifiers.some(modifier => modifier.kind === ts.SyntaxKind.AbstractKeyword) &&
         !getUseDefineForClassFields()
       );
@@ -1004,19 +1037,61 @@ module.exports = createRule({
     }
 
     /**
-     * Whether `type` is `React.ReactElement` (or extends it, like `JSX.Element`), or an intersection with one.
+     * Whether `type` is `React.ReactElement` (or an alias of it, like Fluent's `JSXElement`, or an interface extending
+     * it, like `JSX.Element`), or an intersection with one. `ReactPortal` is declared to extend `ReactElement`, but a
+     * portal's `$$typeof` is not a valid element's, so `resolveShorthand` does not normalize it and it is not one.
      * @param {ts.Type} type
      * @returns {boolean}
      */
     function isReactElementType(type) {
-      if (type.isIntersection()) {
-        return type.types.some(isReactElementType);
+      return getReactElementKind(type, new Set()) === 'element';
+    }
+
+    /**
+     * @param {(ElementKind | undefined)[]} kinds
+     * @returns {ElementKind | undefined} a portal when any kind is one, as it is never a valid element
+     */
+    const combineElementKinds = kinds =>
+      kinds.includes('portal') ? 'portal' : kinds.includes('element') ? 'element' : undefined;
+
+    /**
+     * Whether `type` is (or extends, or intersects) `React.ReactPortal` or else `React.ReactElement`. Both the alias
+     * symbol and the underlying symbol are inspected, since an alias of an instantiated `ReactElement` may carry the
+     * alias's own name, and the base types of an instantiated generic interface are those of its target.
+     * @typedef {'element' | 'portal'} ElementKind
+     * @param {ts.Type} type
+     * @param {Set<ts.Type>} visiting the types on the current path, to stop at recursive base types
+     * @returns {ElementKind | undefined}
+     */
+    function getReactElementKind(type, visiting) {
+      if (visiting.has(type)) {
+        return undefined;
       }
-      const symbol = type.aliasSymbol ?? type.getSymbol();
-      if (symbol?.name === 'ReactElement') {
-        return true;
+      visiting.add(type);
+      try {
+        if (type.isIntersection()) {
+          return combineElementKinds(type.types.map(constituent => getReactElementKind(constituent, visiting)));
+        }
+        const names = [type.aliasSymbol?.name, type.getSymbol()?.name];
+        if (names.includes('ReactPortal')) {
+          return 'portal';
+        }
+        if (names.includes('ReactElement')) {
+          return 'element';
+        }
+        const { objectFlags = 0 } = /** @type {Partial<ts.ObjectType>} */ (type);
+        // eslint-disable-next-line no-bitwise
+        const isReference = isTypeFlagSet(type, ts.TypeFlags.Object) && (objectFlags & ts.ObjectFlags.Reference) !== 0;
+        const declared = isReference ? /** @type {ts.TypeReference} */ (type).target : type;
+        if (!declared.isClassOrInterface()) {
+          return undefined;
+        }
+        return combineElementKinds(
+          (typeChecker.getBaseTypes(declared) ?? []).map(base => getReactElementKind(base, visiting)),
+        );
+      } finally {
+        visiting.delete(type);
       }
-      return type.isClassOrInterface() && (typeChecker.getBaseTypes(type) ?? []).some(isReactElementType);
     }
 
     /**
