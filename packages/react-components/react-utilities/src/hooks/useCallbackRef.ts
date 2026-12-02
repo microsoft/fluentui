@@ -15,12 +15,10 @@ import * as React from 'react';
  *
  * @example
  * ```ts
- * const ref = useCallbackRef(0, (newValue, oldValue) => console.log(oldValue, '->', newValue);
+ * const ref = useCallbackRef(0, (newValue, oldValue) => console.log(oldValue, '->', newValue));
  * ref.current = 1;
  * // prints 0 -> 1
  * ```
- *
- * @internal
  */
 export function useCallbackRef<T>(
   initialValue: T | null,
