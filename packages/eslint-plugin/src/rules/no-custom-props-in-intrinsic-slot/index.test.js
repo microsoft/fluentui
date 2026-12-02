@@ -809,6 +809,58 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
       errors: [{ messageId: 'customProps', data: { names: '`kind`', tags: 'span', verb: 'is', pronoun: 'it' } }],
     },
     {
+      name: 'the object rest of a generic discriminated union narrowed to its React portal branch does not set type or props',
+      filename,
+      code: `${prelude}
+        type Tagged<K extends string> = { kind: K };
+        type Source = (React.ReactPortal & Tagged<'portal'>) | (React.ReactElement & Tagged<'element'>);
+        declare const source: Source;
+        const { children, ...rest } = source;
+        if (rest.kind === 'portal') {
+          slot.always({ ...rest }, { elementType: 'span' });
+        }
+      `,
+      errors: [{ messageId: 'customProps', data: { names: '`kind`', tags: 'span', verb: 'is', pronoun: 'it' } }],
+    },
+    {
+      name: 'the object rest of a generic discriminated union narrowed to its non-portal branch sets type and props',
+      filename,
+      code: `${prelude}
+        type Tagged<K extends string> = { kind: K };
+        type Source = (React.ReactPortal & Tagged<'portal'>) | (React.ReactElement & Tagged<'element'>);
+        declare const source: Source;
+        const { children, ...rest } = source;
+        if (rest.kind === 'element') {
+          slot.always({ ...rest }, { elementType: 'span' });
+        }
+      `,
+      errors: [
+        {
+          messageId: 'customProps',
+          data: { names: '`kind`, `props`, `type`', tags: 'span', verb: 'are', pronoun: 'them' },
+        },
+      ],
+    },
+    {
+      name: 'the object rest of a generic discriminated union with compatible shared tags keeps both branches',
+      filename,
+      code: `${prelude}
+        type Tagged<K extends string> = { kind: K };
+        type Source = (React.ReactPortal & Tagged<'node'>) | (React.ReactElement & Tagged<string>);
+        declare const source: Source;
+        const { children, ...rest } = source;
+        if (rest.kind === 'node') {
+          slot.always({ ...rest }, { elementType: 'span' });
+        }
+      `,
+      errors: [
+        {
+          messageId: 'customProps',
+          data: { names: '`kind`, `props`, `type`', tags: 'span', verb: 'are', pronoun: 'them' },
+        },
+      ],
+    },
+    {
       name: 'a component template literal index signature does not accept props that do not match it',
       filename,
       code: `${prelude}

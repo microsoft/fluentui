@@ -1186,9 +1186,41 @@ module.exports = createRule({
         const apparent = typeChecker.getApparentType(source);
         return restProps.every(restProp => {
           const sourceProp = typeChecker.getPropertyOfType(apparent, restProp.name);
-          return sourceProp !== undefined && maySharePropertyDeclarations(restProp, sourceProp);
+          return (
+            sourceProp !== undefined &&
+            maySharePropertyDeclarations(restProp, sourceProp) &&
+            mayHaveSamePropertyType(restProp, sourceProp)
+          );
         });
       });
+    }
+
+    /**
+     * Properties of different instantiations of a generic type (like `kind` of `Tagged<'portal'>` and
+     * `Tagged<'element'>`) share their declarations, so their instantiated types are compared too: a rest property
+     * whose type is incompatible with the source property's type in both directions cannot have been copied from it.
+     * Types that involve type variables are not compared, so a source is never excluded on account of them.
+     * @param {ts.Symbol} restProp
+     * @param {ts.Symbol} sourceProp
+     */
+    function mayHaveSamePropertyType(restProp, sourceProp) {
+      if (restProp === sourceProp) {
+        return true;
+      }
+      const restType = typeChecker.getTypeOfSymbol(restProp);
+      const sourcePropType = typeChecker.getTypeOfSymbol(sourceProp);
+      if (
+        isUnknownType(restType) ||
+        isUnknownType(sourcePropType) ||
+        containsTypeVariables(restType) ||
+        containsTypeVariables(sourcePropType)
+      ) {
+        return true;
+      }
+      return (
+        typeChecker.isTypeAssignableTo(restType, sourcePropType) ||
+        typeChecker.isTypeAssignableTo(sourcePropType, restType)
+      );
     }
 
     /**
