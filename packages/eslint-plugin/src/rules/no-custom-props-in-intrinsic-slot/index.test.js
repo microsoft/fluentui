@@ -748,6 +748,17 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         slot.always({ ...element, ...other }, { elementType: 'div' });
       `,
     },
+    {
+      name: 'a spread React element after a spread React portal or its object rest restores the children shorthand',
+      filename,
+      code: `${prelude}
+        declare const element: React.JSX.Element;
+        declare const portal: React.ReactPortal;
+        const { key, ...restOfPortal } = portal;
+        slot.always({ ...portal, ...element, ...props }, { elementType: 'div' });
+        slot.always({ ...restOfPortal, ...element, ...props }, { elementType: 'div' });
+      `,
+    },
   ],
   invalid: [
     {
@@ -780,7 +791,7 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
       ],
     },
     {
-      name: 'a spread React portal is not a valid element, so the props spread after it are checked',
+      name: 'a spread React portal is not a valid element and does not set its inherited type or props, so custom props are checked',
       filename,
       code: `${prelude}
         declare const portal: React.ReactPortal;
@@ -788,6 +799,25 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         const { key, ...restOfPortal } = portal;
         slot.always({ ...portal, ...rest }, { elementType: 'div' });
         slot.always({ ...restOfPortal, ...rest }, { elementType: 'div' });
+        declare const customPortal: React.ReactPortal & { appearance: 'filled' };
+        slot.always({ ...customPortal }, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
+        { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
+        { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
+      ],
+    },
+    {
+      name: 'a spread React portal or its object rest replaces the $$typeof of an earlier spread React element',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement<{ appearance: 'filled' }, 'span'>;
+        declare const portal: React.ReactPortal;
+        const { size, ...rest } = props;
+        const { key, ...restOfPortal } = portal;
+        slot.always({ ...element, ...portal, ...rest }, { elementType: 'div' });
+        slot.always({ ...element, ...restOfPortal, ...rest }, { elementType: 'div' });
       `,
       errors: [
         { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },

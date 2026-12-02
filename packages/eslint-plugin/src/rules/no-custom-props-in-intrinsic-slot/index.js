@@ -305,7 +305,7 @@ module.exports = createRule({
         if (property.type === AST_NODE_TYPES.Property) {
           return getPropertyKey(property) === name;
         }
-        const later = getSpreadValues(getType(property.argument), name, location);
+        const later = getSpreadValues(getType(property.argument), name, location, property.argument);
         return later !== undefined && !later.keepsEarlier;
       });
     }
@@ -830,12 +830,13 @@ module.exports = createRule({
      * @param {ts.Type | undefined} type
      * @param {string} name
      * @param {ts.Node} location
+     * @param {TSESTree.Expression} [argument] the spread argument, to recognize the object rest of a React portal
      * @returns {{ types: ts.Type[], keepsEarlier: boolean } | undefined} the possible types the spread gives `name`,
      * and whether it may leave the earlier value in place (a primitive, or a missing, optional or index signature
      * property); undefined when the spread type is unknown, or an index signature whose key type this rule cannot
      * decide may set `name`
      */
-    function getSpreadValues(type, name, location) {
+    function getSpreadValues(type, name, location, argument) {
       if (!type || isUnknownType(type)) {
         return undefined;
       }
@@ -850,7 +851,10 @@ module.exports = createRule({
         const apparent = typeChecker.getApparentType(constituent);
         const property = typeChecker.getPropertyOfType(apparent, name);
         // A prototype member is not copied, so the key stays unset unless an index signature may set it.
-        const prop = property && isSpreadable(property) ? property : undefined;
+        const prop =
+          property && isSpreadable(property) && !isPortalPhantomField(property, constituent, argument)
+            ? property
+            : undefined;
         const propType = prop ? getSpreadPropertyType(prop, location) : getIndexType(apparent, name);
         if (propType === null) {
           return undefined;
@@ -1103,7 +1107,50 @@ module.exports = createRule({
       const spreadType = getType(argument);
       return (
         (spreadType !== undefined && getConstituents(spreadType).every(isReactElementType)) ||
-        (argument.type === AST_NODE_TYPES.Identifier && isRestOfReactElement(argument))
+        (argument.type === AST_NODE_TYPES.Identifier &&
+          isRestOfKind(argument, constituents => constituents.every(isReactElementType)))
+      );
+    }
+
+    /**
+     * @param {ts.Type} type
+     * @returns {boolean} whether `type` is (or extends, or intersects) `React.ReactPortal`
+     */
+    const isReactPortalType = type => getReactElementKind(type, new Set()) === 'portal';
+
+    /**
+     * Whether a spread argument may be a React portal, or the object rest of one, so it may copy a portal's
+     * `$$typeof`, which `ReactPortal` does not declare.
+     * @param {TSESTree.Expression} argument
+     */
+    function mayBeReactPortalSpread(argument) {
+      const spreadType = getType(argument);
+      return (
+        (spreadType !== undefined && getConstituents(spreadType).some(isReactPortalType)) ||
+        (argument.type === AST_NODE_TYPES.Identifier &&
+          isRestOfKind(argument, constituents => constituents.some(isReactPortalType)))
+      );
+    }
+
+    /**
+     * `ReactPortal` inherits `type` and `props` from `ReactElement`, but `createPortal` never sets them, so a spread
+     * portal (or the object rest of one) does not copy them.
+     * @param {ts.Symbol} prop
+     * @param {ts.Type} constituent the spread type constituent that has `prop`
+     * @param {TSESTree.Expression} [argument] the spread argument
+     */
+    function isPortalPhantomField(prop, constituent, argument) {
+      const declarations = prop.declarations ?? [];
+      return (
+        (prop.name === 'type' || prop.name === 'props') &&
+        declarations.length > 0 &&
+        declarations.every(
+          declaration =>
+            ts.isInterfaceDeclaration(declaration.parent) && declaration.parent.name.text === 'ReactElement',
+        ) &&
+        (isReactPortalType(constituent) ||
+          (argument?.type === AST_NODE_TYPES.Identifier &&
+            isRestOfKind(argument, constituents => constituents.every(isReactPortalType))))
       );
     }
 
@@ -1138,7 +1185,8 @@ module.exports = createRule({
 
     /**
      * Whether an entry may replace the `$$typeof` of a React element, so the merged value is no longer one. Spreads of
-     * another React element keep it one, and spreads of unknown types are assumed not to replace it. Any other entry
+     * another React element keep it one, and spreads of unknown types are assumed not to replace it. A spread portal
+     * (or the object rest of one) copies its own `$$typeof` though `ReactPortal` does not declare it. Any other entry
      * that sets `$$typeof`, even to a symbol, may set a marker that is not a React element's (such as `memo`'s).
      * @param {TSESTree.ObjectLiteralElement} property
      * @param {ts.Node} location
@@ -1149,6 +1197,9 @@ module.exports = createRule({
       }
       if (isReactElementSpread(property.argument)) {
         return false;
+      }
+      if (mayBeReactPortalSpread(property.argument)) {
+        return true;
       }
       const spread = getSpreadValues(getType(property.argument), '$$typeof', location);
       return spread !== undefined && spread.types.length > 0;
@@ -1216,17 +1267,18 @@ module.exports = createRule({
     const isObjectRestBinding = identifier => getRestPatterns(identifier).length > 0;
 
     /**
-     * Object rest copies `$$typeof` from a React element even though `ReactElement` does not declare it, so the rest
-     * of a React element is still normalized to children unless the pattern definitely destructures `$$typeof`.
+     * Object rest copies `$$typeof` from a React element or portal even though neither type declares it, so the rest
+     * keeps the source's marker unless the pattern definitely destructures `$$typeof`.
      * @param {TSESTree.Identifier} identifier an object rest binding
+     * @param {(constituents: ts.Type[]) => boolean} test whether the constituents of a source type are of the kind
      */
-    function isRestOfReactElement(identifier) {
+    function isRestOfKind(identifier, test) {
       return getRestPatterns(identifier).some(pattern => {
         const sourceType = getType(pattern);
         return (
           sourceType !== undefined &&
           !isUnknownType(sourceType) &&
-          getConstituents(sourceType).every(isReactElementType) &&
+          test(getConstituents(sourceType)) &&
           !pattern.properties.some(
             property => property.type === AST_NODE_TYPES.Property && getPropertyKey(property) === '$$typeof',
           )
@@ -1354,6 +1406,7 @@ module.exports = createRule({
                 invalid.has(name) ||
                 isSymbolKeyed(prop) ||
                 !isSpreadable(prop) ||
+                isPortalPhantomField(prop, constituent, spread.argument) ||
                 (resolvedSlot && isFunctionComponentStatic(prop)) ||
                 isAlwaysAllowed(name) ||
                 isValidOnSomeRoot(name) ||
