@@ -22,5 +22,11 @@ export const useField = (props: FieldProps, ref: React.Ref<HTMLDivElement>): Fie
     state.validationMessageIcon['aria-hidden'] ??= true;
   }
 
+  if (state.label) {
+    // Headless renders a plain <label>, which has no `required` attribute. The root carries data-required.
+    // eslint-disable-next-line react-hooks/immutability
+    state.label.required = undefined;
+  }
+
   return state;
 };
