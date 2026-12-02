@@ -1242,10 +1242,8 @@ module.exports = createRule({
           keys.add(`bigint:${negative && base10Value !== '0' ? '-' : ''}${base10Value}`);
         } else if (isTypeFlagSet(constituent, ts.TypeFlags.BooleanLiteral)) {
           keys.add(`boolean:${typeChecker.typeToString(constituent)}`);
-        } else if (
-          isTypeFlagSet(constituent, ts.TypeFlags.Undefined) ||
-          isTypeFlagSet(constituent, ts.TypeFlags.Void)
-        ) {
+        } else if (isTypeFlagSet(constituent, ts.TypeFlags.Undefined)) {
+          // only `undefined` itself: `void` is not enumerable, as a `() => void` may return any value
           keys.add('undefined');
         } else if (isTypeFlagSet(constituent, ts.TypeFlags.Null)) {
           keys.add('null');

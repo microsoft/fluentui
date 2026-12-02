@@ -881,6 +881,27 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
       ],
     },
     {
+      name: 'the object rest of a generic union narrowed to a tag keeps a branch whose tag is void',
+      filename,
+      code: `${prelude}
+        type Tagged<K> = { kind: K };
+        const getElementKind: () => void = () => 'portal';
+        type Source = (React.ReactPortal & Tagged<'portal'>) | (React.ReactElement & Tagged<ReturnType<typeof getElementKind>>);
+        declare const source: Source;
+        const { children, ...rest } = source;
+        declare function isPortal(value: unknown): value is Tagged<'portal'>;
+        if (isPortal(rest)) {
+          slot.always({ ...rest }, { elementType: 'span' });
+        }
+      `,
+      errors: [
+        {
+          messageId: 'customProps',
+          data: { names: '`kind`, `props`, `type`', tags: 'span', verb: 'are', pronoun: 'them' },
+        },
+      ],
+    },
+    {
       name: 'a component template literal index signature does not accept props that do not match it',
       filename,
       code: `${prelude}
