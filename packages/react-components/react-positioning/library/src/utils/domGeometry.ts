@@ -117,7 +117,7 @@ export const findAncestor = (
   return null;
 };
 
-/** The ancestors that can clip the element, the closest first @internal */
+/** The ancestors that can clip the element, the closest first */
 export const getScrollAncestors = (element: Element): HTMLElement[] => {
   const ancestors: HTMLElement[] = [];
   // The position of an out-of-flow box, which escapes the overflow of the ancestors inside its containing block

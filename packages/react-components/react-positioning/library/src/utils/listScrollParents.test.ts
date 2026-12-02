@@ -47,6 +47,8 @@ describe('listScrollParents', () => {
     const hidden = document.body.appendChild(document.createElement('div'));
     hidden.style.overflow = 'hidden';
     const child = hidden.appendChild(document.createElement('div'));
-    expect(listScrollParents(child)).toEqual([hidden, document.body]);
+    expect(listScrollParents(child, true)).toEqual([hidden, document.body]);
+    // Without `includeHidden` (e.g. for the `scrollParent` boundary), as before
+    expect(listScrollParents(child)).toEqual([document.body]);
   });
 });

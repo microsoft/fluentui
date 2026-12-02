@@ -1131,6 +1131,87 @@ describe('usePositioning with options that need JavaScript', () => {
     container.remove();
   });
 
+  it('resets the user agent insets of top layer elements in JavaScript, and restores them', async () => {
+    const result = mountHook({ autoSize: true });
+    const target = document.createElement('div');
+    const container = document.createElement('div');
+    // As the user agent styles of `[popover]` and `<dialog>`
+    container.style.cssText = 'right: 0px; bottom: 0px';
+    document.body.append(target, container);
+    mockRect(target, { left: 450, top: 300, width: 100, height: 40 });
+    mockRect(container, { left: 450, top: 340, width: 100, height: 100 });
+    act(() => {
+      result.current.targetRef.current = target;
+      result.current.containerRef.current = container;
+    });
+    await flushPositioning();
+    expect(container.style.right).toBe('auto');
+    expect(container.style.bottom).toBe('auto');
+
+    result.rerender({ autoSize: true, enabled: false });
+
+    expect(container.style.right).toBe('0px');
+    expect(container.style.bottom).toBe('0px');
+    target.remove();
+    container.remove();
+  });
+
+  it('keeps a consumer style changed after CSS positioning when an update completes before it is disabled', async () => {
+    const positioningRef = React.createRef<{ updatePosition: () => void }>();
+    const ref = positioningRef as UsePositioningOptions['positioningRef'];
+    const result = mountHook({ position: 'below', positioningRef: ref });
+    const target = document.createElement('div');
+    const container = document.createElement('div');
+    document.body.append(target, container);
+    mockRect(target, { left: 450, top: 300, width: 100, height: 40 });
+    mockRect(container, { left: 450, top: 340, width: 60, height: 100 });
+    const listener = jest.fn();
+    container.addEventListener('fui-positioningend', listener);
+    act(() => {
+      result.current.targetRef.current = target;
+      result.current.containerRef.current = container;
+    });
+    container.style.marginTop = '7px';
+    act(() => positioningRef.current?.updatePosition());
+    await flushPositioning();
+    expect(listener).toHaveBeenCalled();
+
+    result.rerender({ position: 'below', positioningRef: ref, enabled: false });
+
+    expect(container.style.marginTop).toBe('7px');
+    target.remove();
+    container.remove();
+  });
+
+  it('keeps a consumer style changed while JavaScript has no target when it is disabled', () => {
+    const result = mountHook({ autoSize: true });
+    const container = document.createElement('div');
+    act(() => {
+      result.current.containerRef.current = container;
+    });
+    container.style.top = '5px';
+
+    result.rerender({ autoSize: true, enabled: false });
+
+    expect(container.style.top).toBe('5px');
+  });
+
+  it('keeps a style that a consumer removed after CSS positioning when it is disabled', () => {
+    const result = mountHook({ position: 'below' });
+    const target = document.createElement('div');
+    const container = document.createElement('div');
+    container.style.top = '5px';
+    act(() => {
+      result.current.targetRef.current = target;
+      result.current.containerRef.current = container;
+    });
+    container.style.removeProperty('top');
+
+    result.rerender({ position: 'below', enabled: false });
+
+    expect(container.style.top).toBe('');
+  });
+
   it('positions in JavaScript when there is an arrow', () => {
     const { result, target, container } = mountWithTargets({ position: 'below' });
     expect(container).toHaveStyle({ positionArea: 'block-end' });

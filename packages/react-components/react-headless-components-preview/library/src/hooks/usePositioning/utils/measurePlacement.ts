@@ -35,13 +35,15 @@ const isClipped = (rect: DOMRect, clip: PositioningRect): boolean =>
 /**
  * The placement of the container next to the target from their rects, `undefined` when they overlap. Its side is
  * physical, and its alignment is logical on the inline axis, as the placements of `@fluentui/react-positioning`. An
- * edge that is moved by the cross axis offset is aligned too.
+ * edge that is moved by the cross axis offset is aligned too. When both edges are aligned (e.g. with
+ * `matchTargetSize`), every alignment fits: the alignment is the configured one, as in JavaScript.
  */
 const detectPlacement = (
   target: Element,
   container: Element,
   crossAxis: number,
   rtl: boolean,
+  configured: FloatingPlacement,
 ): FloatingPlacement | undefined => {
   const r = target.getBoundingClientRect();
   const f = container.getBoundingClientRect();
@@ -62,6 +64,13 @@ const detectPlacement = (
   const startDelta = Math.abs(block ? f.left - r.left : f.top - r.top);
   const endDelta = Math.abs(block ? f.right - r.right : f.bottom - r.bottom);
   const isOffset = (delta: number) => Math.abs(delta - Math.abs(crossAxis)) <= TOLERANCE;
+  if (startDelta <= TOLERANCE && endDelta <= TOLERANCE) {
+    const [configuredSide, alignment] = configured.split('-');
+    // The configured alignment is of the other axis when the side flipped to it
+    return alignment && (configuredSide === 'top' || configuredSide === 'bottom') === block
+      ? `${side}-${alignment as 'start'}`
+      : side;
+  }
   const start =
     startDelta <= TOLERANCE ? true : endDelta <= TOLERANCE ? false : isOffset(startDelta) || (!isOffset(endDelta) && 0);
   // `0` is centered, the physical start of `above` and `below` is the logical end in RTL
@@ -90,9 +99,10 @@ export function createPlacementMeasure(
     }
     const rtl = win.getComputedStyle(container).direction === 'rtl';
     const targetHidden = !isRendered(target);
+    const configured = toPhysicalPlacement(align, position, rtl)!;
     const placement =
-      (targetHidden ? last : !coverTarget && detectPlacement(target, container, crossAxis, rtl)) ||
-      toPhysicalPlacement(align, position, rtl)!;
+      (targetHidden ? last : !coverTarget && detectPlacement(target, container, crossAxis, rtl, configured)) ||
+      configured;
     if (!targetHidden) {
       last = placement;
     }

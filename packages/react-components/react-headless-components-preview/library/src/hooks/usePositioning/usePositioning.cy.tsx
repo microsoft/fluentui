@@ -416,6 +416,48 @@ describe('usePositioning', () => {
     });
   });
 
+  (['ltr', 'rtl'] as const).forEach(dir => {
+    it(`positions a top layer popover with its user agent insets in JavaScript in ${dir}`, () => {
+      // The containing block of the top layer is the viewport, it has the direction of the root element
+      document.documentElement.dir = dir;
+      const TopLayer = () => {
+        const { targetRef, containerRef } = usePositioning({ position: 'below', align: 'start', offset: () => 0 });
+        const popoverRef = React.useRef<HTMLDivElement | null>(null);
+        React.useEffect(() => {
+          popoverRef.current?.showPopover();
+        }, []);
+        const ref = React.useCallback(
+          (node: HTMLDivElement | null) => {
+            containerRef.current = node;
+            popoverRef.current = node;
+          },
+          [containerRef],
+        );
+        return (
+          <div dir={dir}>
+            <div ref={targetRef} data-testid="anchor" style={{ position: 'fixed', ...ANCHOR }} />
+            <div ref={ref} popover="manual" data-testid="popup" style={{ padding: 0, border: 0 }}>
+              <div style={{ width: 200, height: 100 }} />
+            </div>
+          </div>
+        );
+      };
+      mount(
+        <Provider value={{ dir, targetDocument: document }}>
+          <TopLayer />
+        </Provider>,
+      );
+      cy.get('[data-testid="popup"]').should($popup => {
+        const rect = $popup[0].getBoundingClientRect();
+        // Not stretched by `inset: 0` of the user agent styles
+        expect(rect.width).to.equal(200);
+        expect(rect.top).to.be.closeTo(ANCHOR.top + ANCHOR.height, 0.5);
+        expect(rect.left).to.be.closeTo(dir === 'ltr' ? ANCHOR.left : ANCHOR.left + ANCHOR.width - 200, 0.5);
+      });
+      cy.then(() => document.documentElement.removeAttribute('dir'));
+    });
+  });
+
   it('hands target width from CSS to JavaScript and back at runtime', function () {
     cy.window().then(win => {
       if (!win.CSS.supports('(anchor-name: --a) and (position-area: top)')) {

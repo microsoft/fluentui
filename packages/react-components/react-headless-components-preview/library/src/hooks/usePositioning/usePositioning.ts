@@ -44,7 +44,10 @@ const DEFAULT_FLIP = 'flip-block, flip-inline, flip-block flip-inline';
 
 // Space-separated lists keep the minified output compact
 const MARGINS = 'margin-top margin-right margin-bottom margin-left';
-/** Written as longhands: restoring the `inset` shorthand would also remove a side that a consumer changed since */
+/**
+ * Reset by both engines, the user agent styles of `[popover]` and `<dialog>` set `inset: 0`. Written as longhands:
+ * restoring the `inset` shorthand would also remove a side that a consumer changed since.
+ */
 const INSETS = 'top right bottom left';
 
 /** The longhands that CSS anchor positioning writes, restored when it stops positioning the container */
@@ -61,7 +64,7 @@ const getJavaScriptStyles = ({ autoSize, matchTargetSize, useTransform }: Positi
   // Only the axes that `autoSize` sizes
   const dimensions = getAutoSizeDimensions(autoSize);
   return (
-    `position left top ${MARGINS}` +
+    `position ${INSETS} ${MARGINS}` +
     (useTransform === false ? '' : ' transform') +
     (dimensions.length ? ' box-sizing' : '') +
     dimensions
@@ -215,34 +218,37 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
     const javascript =
       !win.CSS?.supports?.('(anchor-name: --a) and (position-area: top)') ||
       needsJavaScript(resolved, target, arrowEl, container);
-    const snapshots = [
-      snapshot(
-        container,
-        javascript
-          ? getJavaScriptStyles(resolved)
-          : matchTargetSize === 'width'
-          ? [...CSS_STYLES, 'width']
-          : CSS_STYLES,
-        ATTRIBUTES,
-      ),
-    ];
+    // The styles that the engine writes, and the attributes that each update writes. The JavaScript engine writes
+    // its styles with each update too, and clears sizing before it measures.
+    const styles = snapshot(
+      container,
+      javascript ? getJavaScriptStyles(resolved) : matchTargetSize === 'width' ? [...CSS_STYLES, 'width'] : CSS_STYLES,
+      [],
+      javascript,
+    );
+    const attributes = snapshot(container, [], ATTRIBUTES);
+    const snapshots = [styles, attributes];
     // The JavaScript engine positions the arrow too
     if (arrowEl) {
-      snapshots.push(snapshot(arrowEl, ['left', 'top'], []));
+      snapshots.push(snapshot(arrowEl, ['left', 'top'], [], true));
     }
     const record = () => snapshots.forEach(([recordWrites]) => recordWrites());
     const stops: (() => void)[] = [];
+    const set = (property: string, value: string | null) =>
+      value === null ? container.style.removeProperty(property) : container.style.setProperty(property, value);
 
     const onEnd = (event: Event) => {
       const positioningEnd = event as PositioningEndEvent;
       const rtl = win.getComputedStyle(container).direction === 'rtl';
       container.setAttribute(DATA_PLACEMENT, fromFloatingPlacement(positioningEnd.detail.placement, rtl));
-      // What the engine wrote is restored once it stops positioning, unless it was changed since
-      record();
+      // What the engine wrote is restored once it stops positioning, unless it was changed since. CSS only writes its
+      // styles once, a consumer may change them afterwards.
+      (javascript ? record : attributes[0])();
       onPositioningEndRef.current?.(positioningEnd);
     };
     container.addEventListener(POSITIONING_END_EVENT, onEnd);
     container.setAttribute(DATA_PLACEMENT, getPlacementString(position, align));
+    INSETS.split(' ').forEach(side => set(side, 'auto'));
 
     // Measures what CSS positions instead of positioning it in JavaScript
     let measure: (() => ComputePositionResult | null) | undefined;
@@ -251,8 +257,6 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
       const mainAxis = typeof offset === 'number' ? offset : (typeof offset === 'object' && offset?.mainAxis) || 0;
       const crossAxis = (typeof offset === 'object' && offset?.crossAxis) || 0;
       const blockPosition = position === ABOVE || position === BELOW;
-      const set = (property: string, value: string | null) =>
-        value === null ? container.style.removeProperty(property) : container.style.setProperty(property, value);
       const setAxisMargin = (axis: 'block' | 'inline', px: number) => {
         if (px) {
           set(`margin-${axis}-start`, `${px}px`);
@@ -261,7 +265,6 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
       };
 
       set('position', strategy);
-      INSETS.split(' ').forEach(side => set(side, 'auto'));
       set('margin', '0');
       setAxisMargin(blockPosition ? 'block' : 'inline', mainAxis);
       setAxisMargin(blockPosition ? 'inline' : 'block', crossAxis);
@@ -289,8 +292,6 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
             : DEFAULT_FLIP,
         );
       }
-
-      record();
 
       if (target && 'nodeType' in target) {
         measure = createPlacementMeasure(container, target, {
@@ -321,6 +322,8 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
       updateRef.current = manager.updatePosition;
       stops.push(manager.dispose);
     }
+    // Including the writes of the position manager when it is created
+    record();
 
     return () => {
       stops.forEach(stop => stop());

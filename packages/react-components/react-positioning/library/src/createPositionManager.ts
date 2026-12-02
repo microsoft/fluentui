@@ -110,7 +110,7 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
 
     if (isFirstUpdate) {
       elements.forEach(element => {
-        listScrollParents(element).forEach(listenToScroll);
+        listScrollParents(element, true).forEach(listenToScroll);
         resizeObserver && resizeObserver.observe(element);
       });
 

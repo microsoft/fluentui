@@ -95,7 +95,7 @@ describe('createPlacementMeasure', () => {
   it('reports the target as hidden with the last placement when only the target stops rendering', () => {
     const update = measure();
     mockRect(target, 450, 300, 100, 40);
-    mockRect(container, 450, 340, 100, 40);
+    mockRect(container, 450, 340, 60, 40);
     expect(update()).toMatchObject({ placement: 'bottom-start', referenceHidden: false });
 
     setRendered(target, false);
@@ -132,6 +132,15 @@ describe('createPlacementMeasure', () => {
       ['above a 0x0 point anchor', [100, 200, 0, 0], [75, 150, 50, 40], 'top'],
     ])('detects a container %s', (_, targetRect, containerRect, placement) => {
       expect(place(targetRect, containerRect)).toBe(placement);
+    });
+
+    it.each([
+      [{}, 'bottom'],
+      [{ position: 'below', align: 'end' }, 'bottom-end'],
+      // The configured alignment of `after` aligns vertically, not the measured `bottom`
+      [{ position: 'after', align: 'bottom' }, 'bottom'],
+    ] as const)('keeps the configured alignment %j of a container as wide as the target', (options, placement) => {
+      expect(place([100, 100, 100, 40], [100, 150, 100, 50], options)).toBe(placement);
     });
 
     it('aligns an edge that the cross axis offset moves', () => {

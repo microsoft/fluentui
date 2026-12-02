@@ -63,9 +63,6 @@ export const getAutoSizeDimensions: (autoSize?: PositioningOptions["autoSize"]) 
 export const getClippingRect: (element: Element, boundary: ClippingBoundary, floatingWindow?: Window, strategy?: Strategy) => PositioningRect;
 
 // @internal
-export const getScrollAncestors: (element: Element) => HTMLElement[];
-
-// @internal
 export function mergeArrowOffset(userOffset: Offset | undefined | null, arrowHeight: number): Offset;
 
 // @public (undocumented)

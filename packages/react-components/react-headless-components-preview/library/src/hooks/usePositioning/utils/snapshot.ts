@@ -9,6 +9,7 @@ export function snapshot(
   element: HTMLElement,
   properties: string[],
   attributes: string[],
+  restoreEmpty?: boolean,
 ): [record: () => void, restore: () => void] {
   const { style } = element;
   // A declaration is `<value>!<priority>`, `!` without one
@@ -26,8 +27,9 @@ export function snapshot(
     () => {
       const current = read();
       original.forEach((value, index) => {
-        // An empty declaration may be a reset of an update that is still measuring (e.g. of `autoSize`)
-        if (written && current[index] !== written[index] && current[index] !== '!') {
+        // With `restoreEmpty`, an empty declaration may be a reset of an update that is still measuring (e.g. of
+        // `autoSize`), and it is restored too
+        if (written && current[index] !== written[index] && !(restoreEmpty && current[index] === '!')) {
           return;
         }
         if (index < properties.length) {

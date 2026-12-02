@@ -21,7 +21,7 @@ export { usePositioning } from './usePositioning';
 export { createPositionManager } from './createPositionManager';
 export type { PositionManagerOptions } from './createPositionManager';
 export type { ComputePositionResult } from './utils/computePosition';
-export { getClippingRect, getScrollAncestors } from './utils/domGeometry';
+export { getClippingRect } from './utils/domGeometry';
 export { fromPhysicalPlacement } from './utils/fromPhysicalPlacement';
 export { getAutoSizeDimensions } from './utils/normalizeAutoSize';
 export { toPhysicalPlacement } from './utils/toPhysicalPlacement';
