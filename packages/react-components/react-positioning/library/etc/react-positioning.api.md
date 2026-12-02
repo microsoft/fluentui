@@ -230,9 +230,6 @@ export type SetVirtualMouseTarget = (event: React_2.MouseEvent | MouseEvent | un
 // @internal
 export const toPhysicalPlacement: (align?: Alignment, position?: Position, rtl?: boolean) => PositioningPlacement | undefined;
 
-// @internal
-export function useCallbackRef<T>(initialValue: T | null, callback: (newValue: T | null, lastValue: T | null) => void): React_2.MutableRefObject<T | null>;
-
 // @internal (undocumented)
 export function usePositioning(options: PositioningProps & PositioningOptions): UsePositioningReturn;
 

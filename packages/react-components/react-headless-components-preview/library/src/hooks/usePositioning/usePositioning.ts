@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
+import { useCallbackRef, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import {
   createPositionManager,
@@ -12,7 +12,6 @@ import {
   POSITIONING_END_EVENT,
   POSITIONING_OPTION_KEYS as OPTION_KEYS,
   toPhysicalPlacement,
-  useCallbackRef,
   usePositioningConfiguration,
 } from '@fluentui/react-positioning';
 import type {

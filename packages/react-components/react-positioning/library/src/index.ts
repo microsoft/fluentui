@@ -24,7 +24,6 @@ export type { ComputePositionResult } from './utils/computePosition';
 export { getClippingRect, getScrollAncestors } from './utils/domGeometry';
 export { fromPhysicalPlacement } from './utils/fromPhysicalPlacement';
 export { toPhysicalPlacement } from './utils/toPhysicalPlacement';
-export { useCallbackRef } from './utils/useCallbackRef';
 export { usePositioningMouseTarget } from './usePositioningMouseTarget';
 export { useSafeZoneArea } from './hooks/useSafeZoneArea/useSafeZoneArea';
 export type { UseSafeZoneOptions } from './hooks/useSafeZoneArea/useSafeZoneArea';

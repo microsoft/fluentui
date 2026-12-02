@@ -361,6 +361,9 @@ export function useAnimationFrame(): readonly [(fn: FrameRequestCallback) => num
 export function useApplyScrollbarWidth<T extends HTMLElement>(options?: UseApplyScrollbarWidthOptions): React_2.RefCallback<T>;
 
 // @internal
+export function useCallbackRef<T>(initialValue: T | null, callback: (newValue: T | null, lastValue: T | null) => void): React_2.MutableRefObject<T | null>;
+
+// @internal
 export const useControllableState: <State>(options: UseControllableStateOptions<State>) => [State, React_2.Dispatch<React_2.SetStateAction<State>>];
 
 // @internal (undocumented)
