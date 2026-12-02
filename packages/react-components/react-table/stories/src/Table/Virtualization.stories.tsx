@@ -1,6 +1,6 @@
 import * as React from 'react';
-import type { ListChildComponentProps } from 'react-window';
-import { FixedSizeList as List } from 'react-window';
+import type { RowComponentProps } from 'react-window';
+import { List as VirtualList } from 'react-window';
 
 import type { JSXElement, PresenceBadgeStatus, TableRowData as RowStateBase } from '@fluentui/react-components';
 import {
@@ -54,9 +54,7 @@ interface TableRowData extends RowStateBase<Item> {
   appearance: 'brand' | 'none';
 }
 
-interface ReactWindowRenderFnProps extends ListChildComponentProps {
-  data: TableRowData[];
-}
+type ReactWindowRenderFnProps = RowComponentProps<{ rows: TableRowData[] }>;
 
 const baseItems: Item[] = [
   {
@@ -114,8 +112,8 @@ const columns = [
   }),
 ];
 
-const RenderRow = ({ index, style, data }: ReactWindowRenderFnProps) => {
-  const { item, selected, appearance, onClick, onKeyDown } = data[index];
+const RenderRow = ({ index, style, rows }: ReactWindowRenderFnProps) => {
+  const { item, selected, appearance, onClick, onKeyDown } = rows[index];
   return (
     <TableRow
       aria-rowindex={index + 2}
@@ -217,9 +215,14 @@ export const Virtualization = (): JSXElement => {
         </TableRow>
       </TableHeader>
       <TableBody>
-        <List height={400} itemCount={items.length} itemSize={45} width="100%" itemData={rows}>
-          {RenderRow}
-        </List>
+        <VirtualList
+          role="presentation"
+          rowComponent={RenderRow}
+          rowCount={rows.length}
+          rowHeight={45}
+          rowProps={{ rows }}
+          style={{ height: 400, width: '100%' }}
+        />
       </TableBody>
     </Table>
   );
@@ -238,6 +241,11 @@ Virtualization.parameters = {
         'hook like `useTableFeatures`',
         'means that features can persist between the mounting/unmounting that happens during virtualization.',
         'The below example uses the [react-window](https://www.npmjs.com/package/react-window) library.',
+        'It targets `react-window@^2.3.0` with React 18 or 19. For older React versions, use',
+        '`react-window@1`, `@types/react-window@1`, and the',
+        '[v1 `FixedSizeList` API](https://react-window-v1.vercel.app/#/api/FixedSizeList).',
+        '',
+        'The virtualizer has `role="presentation"` so its default list role does not interrupt the table structure.',
       ].join('\n'),
     },
   },
