@@ -64,7 +64,7 @@ const getJavaScriptStyles = ({ autoSize, matchTargetSize, useTransform }: Positi
   // Only the axes that `autoSize` sizes
   const dimensions = getAutoSizeDimensions(autoSize);
   return (
-    `position ${INSETS} ${MARGINS}` +
+    `position left top ${MARGINS}` +
     (useTransform === false ? '' : ' transform') +
     (dimensions.length ? ' box-sizing' : '') +
     dimensions
@@ -218,21 +218,24 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
     const javascript =
       !win.CSS?.supports?.('(anchor-name: --a) and (position-area: top)') ||
       needsJavaScript(resolved, target, arrowEl, container);
-    // The styles that the engine writes, and the attributes that each update writes. The JavaScript engine writes
-    // its styles with each update too, and clears sizing before it measures.
+    // What is restored once the engine stops positioning, unless it was changed since it was recorded: the styles that
+    // this hook writes once (of CSS anchor positioning, or the insets that the JavaScript engine doesn't write), and
+    // the attributes that each update writes
     const styles = snapshot(
       container,
-      javascript ? getJavaScriptStyles(resolved) : matchTargetSize === 'width' ? [...CSS_STYLES, 'width'] : CSS_STYLES,
+      javascript ? ['right', 'bottom'] : matchTargetSize === 'width' ? [...CSS_STYLES, 'width'] : CSS_STYLES,
       [],
-      javascript,
     );
     const attributes = snapshot(container, [], ATTRIBUTES);
-    const snapshots = [styles, attributes];
-    // The JavaScript engine positions the arrow too
-    if (arrowEl) {
-      snapshots.push(snapshot(arrowEl, ['left', 'top'], [], true));
-    }
-    const record = () => snapshots.forEach(([recordWrites]) => recordWrites());
+    // The styles that the JavaScript engine writes with each update, of the container and of the arrow. Everything is
+    // restored until an update completes (e.g. its first strategy write), and what it clears to measure too.
+    const updates =
+      javascript && target
+        ? [snapshot(container, getJavaScriptStyles(resolved), [], true)].concat(
+            arrowEl ? [snapshot(arrowEl, ['left', 'top'], [], true)] : [],
+          )
+        : [];
+    const snapshots = [styles, attributes, ...updates];
     const stops: (() => void)[] = [];
     const set = (property: string, value: string | null) =>
       value === null ? container.style.removeProperty(property) : container.style.setProperty(property, value);
@@ -241,9 +244,7 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
       const positioningEnd = event as PositioningEndEvent;
       const rtl = win.getComputedStyle(container).direction === 'rtl';
       container.setAttribute(DATA_PLACEMENT, fromFloatingPlacement(positioningEnd.detail.placement, rtl));
-      // What the engine wrote is restored once it stops positioning, unless it was changed since. CSS only writes its
-      // styles once, a consumer may change them afterwards.
-      (javascript ? record : attributes[0])();
+      [attributes, ...updates].forEach(([record]) => record());
       onPositioningEndRef.current?.(positioningEnd);
     };
     container.addEventListener(POSITIONING_END_EVENT, onEnd);
@@ -322,11 +323,12 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
       updateRef.current = manager.updatePosition;
       stops.push(manager.dispose);
     }
-    // Including the writes of the position manager when it is created
-    record();
+    styles[0]();
+    attributes[0]();
 
     return () => {
       stops.forEach(stop => stop());
+      updateRef.current = undefined;
       container.removeEventListener(POSITIONING_END_EVENT, onEnd);
       snapshots.forEach(([, restore]) => restore());
     };

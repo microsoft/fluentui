@@ -143,6 +143,12 @@ describe('createPlacementMeasure', () => {
       expect(place([100, 100, 100, 40], [100, 150, 100, 50], options)).toBe(placement);
     });
 
+    it('keeps the configured alignment of a container as wide as the target and moved by the cross axis offset', () => {
+      expect(place([100, 100, 100, 40], [104, 150, 100, 50], { position: 'below', align: 'end', crossAxis: 4 })).toBe(
+        'bottom-end',
+      );
+    });
+
     it('aligns an edge that the cross axis offset moves', () => {
       expect(place([100, 100, 100, 40], [104, 150, 60, 50], { crossAxis: 4 })).toBe('bottom-start');
       expect(place([100, 100, 100, 40], [104, 150, 60, 50])).toBe('bottom');

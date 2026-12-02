@@ -36,7 +36,8 @@ const isClipped = (rect: DOMRect, clip: PositioningRect): boolean =>
  * The placement of the container next to the target from their rects, `undefined` when they overlap. Its side is
  * physical, and its alignment is logical on the inline axis, as the placements of `@fluentui/react-positioning`. An
  * edge that is moved by the cross axis offset is aligned too. When both edges are aligned (e.g. with
- * `matchTargetSize`), every alignment fits: the alignment is the configured one, as in JavaScript.
+ * `matchTargetSize`, with or without a cross axis offset), every alignment fits: the alignment is the configured one,
+ * as in JavaScript.
  */
 const detectPlacement = (
   target: Element,
@@ -64,7 +65,7 @@ const detectPlacement = (
   const startDelta = Math.abs(block ? f.left - r.left : f.top - r.top);
   const endDelta = Math.abs(block ? f.right - r.right : f.bottom - r.bottom);
   const isOffset = (delta: number) => Math.abs(delta - Math.abs(crossAxis)) <= TOLERANCE;
-  if (startDelta <= TOLERANCE && endDelta <= TOLERANCE) {
+  if ((startDelta <= TOLERANCE || isOffset(startDelta)) && (endDelta <= TOLERANCE || isOffset(endDelta))) {
     const [configuredSide, alignment] = configured.split('-');
     // The configured alignment is of the other axis when the side flipped to it
     return alignment && (configuredSide === 'top' || configuredSide === 'bottom') === block

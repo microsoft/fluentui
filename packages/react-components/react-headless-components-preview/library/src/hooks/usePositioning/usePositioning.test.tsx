@@ -1212,6 +1212,65 @@ describe('usePositioning with options that need JavaScript', () => {
     expect(container.style.top).toBe('');
   });
 
+  it('keeps a consumer inset changed after a JavaScript update when it is disabled', async () => {
+    const positioningRef = React.createRef<{ updatePosition: () => void }>();
+    const ref = positioningRef as UsePositioningOptions['positioningRef'];
+    const result = mountHook({ autoSize: true, positioningRef: ref });
+    const target = document.createElement('div');
+    const container = document.createElement('div');
+    document.body.append(target, container);
+    mockRect(target, { left: 450, top: 300, width: 100, height: 40 });
+    mockRect(container, { left: 450, top: 340, width: 100, height: 100 });
+    act(() => {
+      result.current.targetRef.current = target;
+      result.current.containerRef.current = container;
+    });
+    container.style.right = '4px';
+    act(() => positioningRef.current?.updatePosition());
+    await flushPositioning();
+
+    result.rerender({ autoSize: true, positioningRef: ref, enabled: false });
+
+    expect(container.style.right).toBe('4px');
+    target.remove();
+    container.remove();
+  });
+
+  it('keeps an inset that a consumer removed while JavaScript has no target when it is disabled', () => {
+    const result = mountHook({ autoSize: true });
+    const container = document.createElement('div');
+    container.style.right = '5px';
+    act(() => {
+      result.current.containerRef.current = container;
+    });
+    container.style.removeProperty('right');
+
+    result.rerender({ autoSize: true, enabled: false });
+
+    expect(container.style.right).toBe('');
+  });
+
+  it('restores the position when JavaScript with an absolute strategy is disabled before its first update completes', async () => {
+    const result = mountHook({ autoSize: true, strategy: 'absolute' });
+    const target = document.createElement('div');
+    const container = document.createElement('div');
+    document.body.append(target, container);
+    act(() => {
+      result.current.targetRef.current = target;
+      result.current.containerRef.current = container;
+    });
+    // The first update writes the strategy before it measures
+    await Promise.resolve();
+    expect(container.style.position).toBe('absolute');
+
+    result.rerender({ autoSize: true, strategy: 'absolute', enabled: false });
+    await flushPositioning();
+
+    expect(container.style.position).toBe('');
+    target.remove();
+    container.remove();
+  });
+
   it('positions in JavaScript when there is an arrow', () => {
     const { result, target, container } = mountWithTargets({ position: 'below' });
     expect(container).toHaveStyle({ positionArea: 'block-end' });
