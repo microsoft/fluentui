@@ -115,7 +115,7 @@ describe('MenuList', () => {
       ).not.toThrow();
     });
 
-    it('does not throw in production', () => {
+    it('does not throw in production (parity: useValidateNesting already skips validation in production)', () => {
       const nodeEnv = process.env.NODE_ENV;
       process.env.NODE_ENV = 'production';
       try {

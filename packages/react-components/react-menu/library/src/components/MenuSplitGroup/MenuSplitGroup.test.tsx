@@ -4,6 +4,9 @@ import { MenuSplitGroup } from './MenuSplitGroup';
 import { isConformant } from '../../testing/isConformant';
 import { MenuList } from '../MenuList/MenuList';
 import { MenuItem } from '../MenuItem/MenuItem';
+import { Menu } from '../Menu/Menu';
+import { MenuTrigger } from '../MenuTrigger/MenuTrigger';
+import { MenuPopover } from '../MenuPopover/MenuPopover';
 import { MenuItemCheckbox } from '../MenuItemCheckbox/MenuItemCheckbox';
 import { MenuItemRadio } from '../MenuItemRadio/MenuItemRadio';
 import { MenuItemSwitch } from '../MenuItemSwitch/MenuItemSwitch';
@@ -87,31 +90,42 @@ describe('MenuSplitGroup', () => {
       expect(getByTestId('group').hasAttribute(menuSplitGroupMultilineAttr)).toBe(false);
     });
 
-    it('clears the multiline attribute when a multiline item is replaced by an item built from the base hook', () => {
-      const { getByTestId, rerender } = renderInSplitGroup(<MenuItem subText="Sub text" />);
-      const group = getByTestId('group');
-      expect(group.hasAttribute(menuSplitGroupMultilineAttr)).toBe(true);
-
-      rerender(inSplitGroup(<BaseMenuItem />));
-
-      expect(group.hasAttribute(menuSplitGroupMultilineAttr)).toBe(false);
-    });
-
-    it('clears the multiline attribute when a multiline item unmounts', () => {
-      const { getByTestId, rerender } = renderInSplitGroup(<MenuItem subText="Sub text" />);
-      const group = getByTestId('group');
-
-      rerender(inSplitGroup(null));
-
-      expect(group.hasAttribute(menuSplitGroupMultilineAttr)).toBe(false);
-    });
-
     it('keeps the multiline attribute when a multiline item is replaced by another multiline item', () => {
       const { getByTestId, rerender } = renderInSplitGroup(<MenuItem key="a" subText="Sub text" />);
       const group = getByTestId('group');
 
       rerender(inSplitGroup(<MenuItemCheckbox key="b" name="n" value="v" subText="Sub text" />));
 
+      expect(group.hasAttribute(menuSplitGroupMultilineAttr)).toBe(true);
+    });
+
+    it('keeps the multiline attribute after a submenu with multiline items opens and closes', () => {
+      const SplitWithSubmenu = ({ open }: { open: boolean }) => (
+        <MenuList>
+          <MenuSplitGroup data-testid="group">
+            <MenuItem subText="main">Main</MenuItem>
+            <Menu open={open}>
+              <MenuTrigger disableButtonEnhancement>
+                <MenuItem aria-label="Open submenu" />
+              </MenuTrigger>
+              <MenuPopover>
+                <MenuList>
+                  <MenuItem subText="sub">Sub</MenuItem>
+                </MenuList>
+              </MenuPopover>
+            </Menu>
+          </MenuSplitGroup>
+        </MenuList>
+      );
+
+      const { getByTestId, rerender } = render(<SplitWithSubmenu open={false} />);
+      const group = getByTestId('group');
+      expect(group.hasAttribute(menuSplitGroupMultilineAttr)).toBe(true);
+
+      rerender(<SplitWithSubmenu open />);
+      expect(group.hasAttribute(menuSplitGroupMultilineAttr)).toBe(true);
+
+      rerender(<SplitWithSubmenu open={false} />);
       expect(group.hasAttribute(menuSplitGroupMultilineAttr)).toBe(true);
     });
   });

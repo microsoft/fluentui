@@ -44,14 +44,9 @@ const useNotifySplitItemMultiline = (options: { hasSubmenu: boolean; multiline: 
   const { setMultiline } = useMenuSplitGroupContext_unstable();
 
   useIsomorphicLayoutEffect(() => {
-    if (isSplitItemTrigger) {
-      return undefined;
+    if (!isSplitItemTrigger) {
+      setMultiline(multiline);
     }
-
-    setMultiline(multiline);
-    // Reset on unmount: an item replacing this one may not notify the group (e.g. one built from a base hook).
-    // Cleanups of removed items run before layout effects of newly mounted ones, so a new multiline item still wins.
-    return () => setMultiline(false);
   }, [setMultiline, multiline, isSplitItemTrigger]);
 };
 
