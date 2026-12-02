@@ -50,18 +50,6 @@ export function createSlideStyles(mainAxis: number): GriffelStyle;
 // @public
 export function createVirtualElementFromClick(nativeEvent: MouseEvent): PositioningVirtualElement;
 
-// @internal (undocumented)
-export const DATA_POSITIONING_ESCAPED = "data-popper-escaped";
-
-// @internal (undocumented)
-export const DATA_POSITIONING_HIDDEN = "data-popper-reference-hidden";
-
-// @internal (undocumented)
-export const DATA_POSITIONING_INTERSECTING = "data-popper-is-intersecting";
-
-// @internal (undocumented)
-export const DATA_POSITIONING_PLACEMENT = "data-popper-placement";
-
 // @internal
 export const fromPhysicalPlacement: (side: Side, alignment?: "start" | "end") => {
     position: Position;
@@ -106,8 +94,20 @@ export type Position = 'above' | 'below' | 'before' | 'after';
 // @internal (undocumented)
 export const POSITIONING_END_EVENT = "fui-positioningend";
 
+// @internal (undocumented)
+export const POSITIONING_ESCAPED_ATTRIBUTE = "data-popper-escaped";
+
+// @internal (undocumented)
+export const POSITIONING_HIDDEN_ATTRIBUTE = "data-popper-reference-hidden";
+
+// @internal (undocumented)
+export const POSITIONING_INTERSECTING_ATTRIBUTE = "data-popper-is-intersecting";
+
 // @internal
 export const POSITIONING_OPTION_KEYS: (keyof PositioningOptions)[];
+
+// @internal (undocumented)
+export const POSITIONING_PLACEMENT_ATTRIBUTE = "data-popper-placement";
 
 // @public
 export const POSITIONING_SLIDE_DIRECTION_VAR_X = "--fui-positioning-slide-direction-x";
