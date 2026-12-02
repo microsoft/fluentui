@@ -59,7 +59,10 @@ function getWorkspacePackages(filename) {
         ]);
         for (const entry of entries) {
           const workspaceManifest = path.resolve(directory, entry);
-          const stat = fs.lstatSync(workspaceManifest);
+          const stat = fs.lstatSync(workspaceManifest, { throwIfNoEntry: false });
+          if (!stat) {
+            continue;
+          }
           const relativeManifest = path.relative(directory, workspaceManifest).split(path.sep).join('/');
           const isManifest =
             !stat.isDirectory() && included.some(pattern => minimatch(relativeManifest, `${pattern}/package.json`));

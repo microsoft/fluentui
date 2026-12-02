@@ -227,6 +227,22 @@ test('discovers workspaces from the string glob results supported by Node 22.0',
   expect(glob).toHaveBeenCalledWith(expect.any(Array), { cwd: root });
 });
 
+test('ignores temporary build files removed between glob discovery and file-type checks', () => {
+  const archive = path.join(root, 'packages/dependency/library/package.tgz');
+  fs.writeFileSync(archive, '');
+  const glob = fs.globSync;
+  jest.spyOn(fs, 'globSync').mockImplementation((...args) => {
+    const entries = glob(...args);
+    expect(entries).toContain(path.relative(root, archive));
+    fs.unlinkSync(archive);
+    return entries;
+  });
+  writeJson(path.join(root, 'package.json'), { workspaces: ['packages/*/library', 'packages/*/library/*'] });
+  const messages = verify("import '@fixture/dependency';");
+  expect(messages).toHaveLength(1);
+  expect(messages[0].message).toContain("'@fixture/dependency' should be listed");
+});
+
 test('shared core configuration installs the wrapper and keeps development-file exemptions', () => {
   const core = require('../configs/core');
   const configs = core.map(config => ({
