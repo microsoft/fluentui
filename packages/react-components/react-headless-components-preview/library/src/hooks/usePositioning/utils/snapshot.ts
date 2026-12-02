@@ -26,7 +26,8 @@ export function snapshot(
     () => {
       const current = read();
       original.forEach((value, index) => {
-        if (written && current[index] !== written[index]) {
+        // An empty declaration may be a reset of an update that is still measuring (e.g. of `autoSize`)
+        if (written && current[index] !== written[index] && current[index] !== '!') {
           return;
         }
         if (index < properties.length) {

@@ -5,6 +5,7 @@ import { useCallbackRef, useIsomorphicLayoutEffect } from '@fluentui/react-utili
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import {
   createPositionManager,
+  getAutoSizeDimensions,
   POSITIONING_ESCAPED_ATTRIBUTE,
   POSITIONING_HIDDEN_ATTRIBUTE,
   POSITIONING_INTERSECTING_ATTRIBUTE,
@@ -43,10 +44,12 @@ const DEFAULT_FLIP = 'flip-block, flip-inline, flip-block flip-inline';
 
 // Space-separated lists keep the minified output compact
 const MARGINS = 'margin-top margin-right margin-bottom margin-left';
+/** Written as longhands: restoring the `inset` shorthand would also remove a side that a consumer changed since */
+const INSETS = 'top right bottom left';
 
 /** The longhands that CSS anchor positioning writes, restored when it stops positioning the container */
 const CSS_STYLES = (
-  `position inset top right bottom left ${MARGINS} margin-block-start margin-block-end margin-inline-start ` +
+  `position ${INSETS} ${MARGINS} margin-block-start margin-block-end margin-inline-start ` +
   'margin-inline-end position-anchor position-area position-try-fallbacks align-self justify-self'
 ).split(' ');
 
@@ -54,13 +57,19 @@ const CSS_STYLES = (
  * The longhands that `@fluentui/react-positioning` writes with the options, restored when it stops positioning the
  * container. Only these: a consumer may change the others (e.g. its height without `autoSize`) while it positions.
  */
-const getJavaScriptStyles = ({ autoSize, matchTargetSize, useTransform }: PositioningConfigurationFnOptions) =>
-  (
+const getJavaScriptStyles = ({ autoSize, matchTargetSize, useTransform }: PositioningConfigurationFnOptions) => {
+  // Only the axes that `autoSize` sizes
+  const dimensions = getAutoSizeDimensions(autoSize);
+  return (
     `position left top ${MARGINS}` +
     (useTransform === false ? '' : ' transform') +
-    (autoSize ? ' box-sizing width height max-width max-height overflow-x overflow-y' : '') +
+    (dimensions.length ? ' box-sizing' : '') +
+    dimensions
+      .map(dimension => ` ${dimension} max-${dimension} overflow-${dimension === 'width' ? 'x' : 'y'}`)
+      .join('') +
     (matchTargetSize ? ' width --fui-match-target-size' : '')
   ).split(' ');
+};
 
 /** The physical placement of the container, in the format of the `position` and `align` options */
 const DATA_PLACEMENT = 'data-placement';
@@ -206,11 +215,22 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
     const javascript =
       !win.CSS?.supports?.('(anchor-name: --a) and (position-area: top)') ||
       needsJavaScript(resolved, target, arrowEl, container);
-    const [record, restore] = snapshot(
-      container,
-      javascript ? getJavaScriptStyles(resolved) : matchTargetSize === 'width' ? [...CSS_STYLES, 'width'] : CSS_STYLES,
-      ATTRIBUTES,
-    );
+    const snapshots = [
+      snapshot(
+        container,
+        javascript
+          ? getJavaScriptStyles(resolved)
+          : matchTargetSize === 'width'
+          ? [...CSS_STYLES, 'width']
+          : CSS_STYLES,
+        ATTRIBUTES,
+      ),
+    ];
+    // The JavaScript engine positions the arrow too
+    if (arrowEl) {
+      snapshots.push(snapshot(arrowEl, ['left', 'top'], []));
+    }
+    const record = () => snapshots.forEach(([recordWrites]) => recordWrites());
     const stops: (() => void)[] = [];
 
     const onEnd = (event: Event) => {
@@ -241,7 +261,7 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
       };
 
       set('position', strategy);
-      set('inset', 'auto');
+      INSETS.split(' ').forEach(side => set(side, 'auto'));
       set('margin', '0');
       setAxisMargin(blockPosition ? 'block' : 'inline', mainAxis);
       setAxisMargin(blockPosition ? 'inline' : 'block', crossAxis);
@@ -305,7 +325,7 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
     return () => {
       stops.forEach(stop => stop());
       container.removeEventListener(POSITIONING_END_EVENT, onEnd);
-      restore();
+      snapshots.forEach(([, restore]) => restore());
     };
     // `requestedValues` has a fixed length, so the dependencies are still the individual option values
     // eslint-disable-next-line react-hooks/exhaustive-deps

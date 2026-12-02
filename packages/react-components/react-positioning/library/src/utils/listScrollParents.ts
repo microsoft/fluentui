@@ -6,7 +6,7 @@ export const listScrollParents = (node: HTMLElement): HTMLElement[] => {
   const scrollParents: HTMLElement[] = [];
 
   findAncestor(node, (parent, { overflow, overflowX, overflowY }) => {
-    if (parent !== body && /auto|scroll|overlay/.test(overflow + overflowY + overflowX)) {
+    if (parent !== body && /auto|scroll|overlay|hidden/.test(overflow + overflowY + overflowX)) {
       scrollParents.push(parent as HTMLElement);
     }
   });

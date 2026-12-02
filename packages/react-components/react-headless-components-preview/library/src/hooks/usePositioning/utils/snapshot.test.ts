@@ -38,4 +38,20 @@ describe('snapshot', () => {
     expect(element.style.position).toBe('');
     expect(element.getAttribute('data-placement')).toBe('consumer');
   });
+
+  it('restores what an update cleared after the writes were recorded', () => {
+    const element = document.createElement('div');
+    element.style.height = '600px';
+    const [record, restore] = snapshot(element, ['height', 'max-height'], []);
+
+    element.style.height = '';
+    element.style.maxHeight = '300px';
+    record();
+    // The next update clears the sizing before it measures, and stops positioning meanwhile
+    element.style.maxHeight = '';
+    restore();
+
+    expect(element.style.height).toBe('600px');
+    expect(element.style.maxHeight).toBe('');
+  });
 });

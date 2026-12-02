@@ -220,7 +220,14 @@ describe('usePositioning', () => {
       result.current.containerRef.current = node;
     });
 
-    expect(node).toHaveStyle({ position: 'fixed', inset: 'auto', margin: '0px' });
+    expect(node).toHaveStyle({
+      position: 'fixed',
+      top: 'auto',
+      right: 'auto',
+      bottom: 'auto',
+      left: 'auto',
+      margin: '0px',
+    });
   });
 
   it('containerRef honors strategy: "absolute"', () => {
@@ -1055,6 +1062,75 @@ describe('usePositioning with options that need JavaScript', () => {
     expect(lastManagerOptions()).toMatchObject({ position, align: expected, strategy: 'fixed' });
   });
 
+  it('keeps a consumer side changed after CSS positioning when it is disabled', () => {
+    const result = mountHook({ position: 'below' });
+    const target = document.createElement('div');
+    const container = document.createElement('div');
+    container.style.top = '5px';
+    act(() => {
+      result.current.targetRef.current = target;
+      result.current.containerRef.current = container;
+    });
+    expect(container.style.top).toBe('auto');
+    container.style.top = '9px';
+
+    result.rerender({ position: 'below', enabled: false });
+
+    expect(container.style.top).toBe('9px');
+    expect(container.style.left).toBe('');
+  });
+
+  it('keeps a consumer width changed after a completed autoSize: "height" update', async () => {
+    const positioningRef = React.createRef<{ updatePosition: () => void }>();
+    const ref = positioningRef as UsePositioningOptions['positioningRef'];
+    const result = mountHook({ autoSize: 'height', positioningRef: ref });
+    const target = document.createElement('div');
+    const container = document.createElement('div');
+    container.style.width = '100px';
+    document.body.append(target, container);
+    mockRect(target, { left: 450, top: 300, width: 100, height: 40 });
+    mockRect(container, { left: 450, top: 340, width: 100, height: 600 });
+    act(() => {
+      result.current.targetRef.current = target;
+      result.current.containerRef.current = container;
+    });
+    await flushPositioning();
+    container.style.width = '200px';
+    act(() => positioningRef.current?.updatePosition());
+    await flushPositioning();
+
+    result.rerender({ autoSize: 'height', positioningRef: ref, enabled: false });
+
+    expect(container.style.width).toBe('200px');
+    target.remove();
+    container.remove();
+  });
+
+  it('restores the offsets of the arrow when JavaScript stops positioning', async () => {
+    const result = mountHook({ position: 'below' });
+    const target = document.createElement('div');
+    const container = document.createElement('div');
+    const arrow = container.appendChild(document.createElement('div'));
+    arrow.style.left = '3px';
+    document.body.append(target, container);
+    mockRect(target, { left: 450, top: 300, width: 100, height: 40 });
+    mockRect(container, { left: 450, top: 340, width: 100, height: 100 });
+    act(() => {
+      result.current.targetRef.current = target;
+      result.current.containerRef.current = container;
+      result.current.arrowRef.current = arrow;
+    });
+    await flushPositioning();
+    expect(arrow.style.left).not.toBe('3px');
+
+    result.rerender({ position: 'below', enabled: false });
+
+    expect(arrow.style.left).toBe('3px');
+    expect(arrow.style.top).toBe('');
+    target.remove();
+    container.remove();
+  });
+
   it('positions in JavaScript when there is an arrow', () => {
     const { result, target, container } = mountWithTargets({ position: 'below' });
     expect(container).toHaveStyle({ positionArea: 'block-end' });
@@ -1104,7 +1180,7 @@ describe('usePositioning with options that need JavaScript', () => {
     expect(lastManagerInstance().dispose).toHaveBeenCalled();
     expect(container).not.toHaveAttribute('data-popper-placement');
     expect(container.style.getPropertyValue('transform')).toBe('');
-    expect(container).toHaveStyle({ position: 'fixed', inset: 'auto', positionArea: 'block-end' });
+    expect(container).toHaveStyle({ position: 'fixed', top: 'auto', left: 'auto', positionArea: 'block-end' });
     expect(target.style.getPropertyValue('anchor-name')).toMatch(/^--popover-anchor-/);
 
     target.remove();
