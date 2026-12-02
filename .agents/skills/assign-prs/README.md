@@ -91,7 +91,8 @@ membership, and reports drift and uncovered PRs before anyone approves a review 
    eligibility, while its open review load is balanced across the selected repositories.
 4. Validate and run a read-only `--repo` plan. Confirm representative PR paths, requested teams,
    permission to request reviews, and the effective reviewer pool with the repository maintainers
-   before approving any requests. New or changed plans require a fresh approval.
+   before approving any requests. New or changed plans require a fresh approval. Keep a new
+   repository out of scheduled `--apply` runs until one manually approved run has confirmed its profile.
 
 The initial icons, contrib and monosize profiles intentionally keep eligibility narrow pending
 maintainer confirmation. In particular, assets and native platforms in icons and independently
