@@ -699,8 +699,162 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         }
       `,
     },
+    {
+      name: 'a component template literal index signature accepts matching props',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.FC<{ [key: \`on\${string}\`]: unknown; [key: \`item-\${number}\`]: string }>;
+        declare const rest: { onOpen: () => void; on: string; 'item-1': string; 'item-1.5': string };
+        slot.always({ ...rest }, { elementType: Custom });
+      `,
+    },
+    {
+      name: 'a component index signature with a key type that cannot be decided accepts props it may match',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.FC<{ [key: Uppercase<string>]: unknown }>;
+        declare const Other: React.FC<{ [key: \`\${Uppercase<string>}-x\`]: unknown }>;
+        declare const rest: { 'A-x': string; 'a-x': string; calendar: object };
+        slot.always({ ...rest }, { elementType: Custom });
+        const { calendar, ...restOfRest } = rest;
+        slot.always({ ...restOfRest }, { elementType: Other });
+      `,
+    },
+    {
+      name: 'a computed key of a template literal type that may be "as" is not checked',
+      filename,
+      code: `${prelude}
+        declare const k: \`a\${string}\`;
+        declare const rest: { href: string };
+        slot.always({ ...rest, [k]: 'a' }, { elementType: 'div' });
+      `,
+    },
+    {
+      name: 'a spread React element after a spread React element keeps the value a children shorthand',
+      filename,
+      code: `${prelude}
+        declare const element: React.JSX.Element;
+        declare const other: React.ReactElement<{ appearance: 'filled' }>;
+        slot.always({ ...element, ...other }, { elementType: 'div' });
+      `,
+    },
   ],
   invalid: [
+    {
+      name: 'a component template literal index signature does not accept props that do not match it',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.FC<{ [key: \`on\${string}\`]: unknown; [key: \`item-\${number}\`]: string }>;
+        declare const rest: { onOpen: () => void; open: boolean; 'item-1': string; 'item-x': string };
+        slot.always({ ...rest }, { elementType: Custom });
+      `,
+      errors: [
+        {
+          messageId: 'customComponentProps',
+          data: { names: '`item-x`, `open`', tags: 'Custom', verb: 'are', pronoun: 'them' },
+        },
+      ],
+    },
+    {
+      name: 'a computed key of a template literal type that cannot be "as" is ignored',
+      filename,
+      code: `${prelude}
+        declare const k: \`x\${string}\`;
+        slot.always({ ...props, [k]: 'a' }, { elementType: 'div' });
+      `,
+      errors: [
+        {
+          messageId: 'customProps',
+          data: { names: '`appearance`, `size`', tags: 'div', verb: 'are', pronoun: 'them' },
+        },
+      ],
+    },
+    {
+      name: 'a spread memo component is not a React element, so its props are checked',
+      filename,
+      code: `${prelude}
+        declare const Memo: React.MemoExoticComponent<React.FC<Props>>;
+        slot.always({ ...Memo }, { elementType: 'div' });
+      `,
+      errors: [{ messageId: 'customProps' }],
+    },
+    {
+      name: 'a spread forwardRef component is not a React element, so its props are checked',
+      filename,
+      code: `${prelude}
+        declare const Custom: React.ForwardRefExoticComponent<Props>;
+        slot.always({ ...Custom }, { elementType: 'div' });
+      `,
+      errors: [{ messageId: 'customProps' }],
+    },
+    {
+      name: 'the object rest of a memo or forwardRef component spread with rest props is checked',
+      filename,
+      code: `${prelude}
+        declare const Memo: React.MemoExoticComponent<React.FC<Props>>;
+        declare const Custom: React.ForwardRefExoticComponent<Props>;
+        const { type, ...restOfMemo } = Memo;
+        const { displayName, ...restOfCustom } = Custom;
+        const { size, ...restProps } = props;
+        slot.always({ ...restOfMemo, ...restProps }, { elementType: 'div' });
+        slot.always({ ...restOfCustom, ...restProps }, { elementType: 'div' });
+      `,
+      errors: [
+        {
+          messageId: 'customProps',
+          data: { names: '`$$typeof`, `displayName`', tags: 'div', verb: 'are', pronoun: 'them' },
+        },
+        { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
+        {
+          messageId: 'customProps',
+          data: { names: '`$$typeof`, `propTypes`', tags: 'div', verb: 'are', pronoun: 'them' },
+        },
+        { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
+      ],
+    },
+    {
+      name: 'an object rest with a symbol $$typeof that is not a React element is a props object',
+      filename,
+      code: `${prelude}
+        type DatePickerProps = Props & { $$typeof: symbol; calendar?: object; onOpenChange?: () => void };
+        declare const datePickerProps: DatePickerProps;
+        const { onOpenChange, ...restOfProps } = datePickerProps;
+        slot.always(restOfProps, { elementType: 'div' });
+      `,
+      errors: [
+        {
+          messageId: 'customProps',
+          data: {
+            names: '`$$typeof`, `appearance`, `calendar`, `size`',
+            tags: 'div',
+            verb: 'are',
+            pronoun: 'them',
+          },
+        },
+      ],
+    },
+    {
+      name: 'a later memo spread replaces the $$typeof of a spread React element',
+      filename,
+      code: `${prelude}
+        declare const element: React.JSX.Element;
+        declare const Memo: React.MemoExoticComponent<React.FC<Props>>;
+        slot.always({ ...element, ...Memo }, { elementType: 'div' });
+      `,
+      errors: [{ messageId: 'customProps' }, { messageId: 'customProps' }],
+    },
+    {
+      name: 'a later explicit symbol $$typeof may replace the $$typeof of a spread React element',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement<{ appearance: 'filled' }>;
+        declare const marker: symbol;
+        slot.always({ ...element, $$typeof: marker }, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
+      ],
+    },
     {
       name: 'props that a concrete key-remapped mapped props type does not accept are reported',
       filename,

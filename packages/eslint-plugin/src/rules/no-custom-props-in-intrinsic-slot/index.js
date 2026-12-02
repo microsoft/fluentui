@@ -70,6 +70,123 @@ const isSymbolKeyed = prop => {
  */
 const isNumericName = name => name !== '' && String(Number(name)) === name;
 
+/**
+ * Whether a template literal placeholder type accepts a matched string. Mirrors TypeScript's
+ * `isValidTypeForTemplateLiteralPlaceholder` for string sources.
+ * @param {string} text
+ * @param {ts.Type} type
+ * @returns {boolean | undefined} undefined when the placeholder type is not one this rule can decide
+ */
+function matchesPlaceholder(text, type) {
+  if (type.isUnion()) {
+    return someMatch(type.types.map(constituent => matchesPlaceholder(text, constituent)));
+  }
+  if (isTypeFlagSet(type, ts.TypeFlags.Any) || isTypeFlagSet(type, ts.TypeFlags.String)) {
+    return true;
+  }
+  if (isTypeFlagSet(type, ts.TypeFlags.Never)) {
+    return false;
+  }
+  if (isTypeFlagSet(type, ts.TypeFlags.Number)) {
+    // TypeScript's `isValidNumberString`
+    return text !== '' && Number.isFinite(Number(text));
+  }
+  if (type.isStringLiteral()) {
+    return text === type.value;
+  }
+  if (isTypeFlagSet(type, ts.TypeFlags.TemplateLiteral)) {
+    return matchesTemplate(text, /** @type {ts.TemplateLiteralType} */ (type));
+  }
+  return undefined;
+}
+
+/**
+ * Whether a string matches a template literal type such as `` `data-${string}` ``. Mirrors TypeScript's
+ * `inferTypesFromTemplateLiteralType` for a string literal source: each placeholder takes the shortest match up to
+ * the next text, or a single character before an adjacent placeholder.
+ * @param {string} text
+ * @param {ts.TemplateLiteralType} type
+ * @returns {boolean | undefined}
+ */
+function matchesTemplate(text, type) {
+  const { texts, types } = type;
+  const last = texts.length - 1;
+  const prefix = texts[0];
+  const suffix = texts[last];
+  if (text.length < prefix.length + suffix.length || !text.startsWith(prefix) || !text.endsWith(suffix)) {
+    return false;
+  }
+  const end = text.length - suffix.length;
+  /** @type {string[]} */
+  const matches = [];
+  let pos = prefix.length;
+  for (let i = 1; i < last; i++) {
+    const delimiter = texts[i];
+    let next;
+    if (delimiter.length > 0) {
+      next = text.slice(0, end).indexOf(delimiter, pos);
+      if (next < 0) {
+        return false;
+      }
+    } else if (pos < end) {
+      next = pos + 1;
+    } else {
+      return false;
+    }
+    matches.push(text.slice(pos, next));
+    pos = next + delimiter.length;
+  }
+  matches.push(text.slice(pos, end));
+  /** @type {(boolean | undefined)[]} */
+  const results = matches.map((match, i) => matchesPlaceholder(match, types[i]));
+  return results.includes(false) ? false : results.includes(undefined) ? undefined : true;
+}
+
+/**
+ * @param {(boolean | undefined)[]} results
+ * @returns {boolean | undefined} true when any result is true, undefined when any may be, false otherwise
+ */
+function someMatch(results) {
+  return results.includes(true) ? true : results.includes(undefined) ? undefined : false;
+}
+
+/**
+ * Whether the property name `name` is a key of `keyType`, as TypeScript decides it for index signatures and
+ * computed keys: `string` and matching pattern types (template literals) accept it, and `number` accepts canonical
+ * numeric names (`'0'`, `'1.5'`). This avoids `TypeChecker.getStringLiteralType`, which TypeScript 5.0 does not have.
+ * @param {string} name
+ * @param {ts.Type} keyType
+ * @returns {boolean | undefined} undefined when the key type is not one this rule can decide, such as `any` or
+ * `Uppercase<string>`
+ */
+function isKeyOfType(name, keyType) {
+  if (keyType.isUnion()) {
+    return someMatch(keyType.types.map(constituent => isKeyOfType(name, constituent)));
+  }
+  if (isTypeFlagSet(keyType, ts.TypeFlags.String)) {
+    return true;
+  }
+  if (isTypeFlagSet(keyType, ts.TypeFlags.Number)) {
+    return isNumericName(name);
+  }
+  if (keyType.isStringLiteral() || keyType.isNumberLiteral()) {
+    return String(keyType.value) === name;
+  }
+  if (isTypeFlagSet(keyType, ts.TypeFlags.TemplateLiteral)) {
+    return matchesTemplate(name, /** @type {ts.TemplateLiteralType} */ (keyType));
+  }
+  if (
+    isTypeFlagSet(keyType, ts.TypeFlags.ESSymbolLike) ||
+    isTypeFlagSet(keyType, ts.TypeFlags.Never) ||
+    isTypeFlagSet(keyType, ts.TypeFlags.BooleanLike) ||
+    isTypeFlagSet(keyType, ts.TypeFlags.VoidLike) ||
+    isTypeFlagSet(keyType, ts.TypeFlags.Null)
+  ) {
+    return false;
+  }
+  return undefined;
+}
+
 /** @param {ts.Symbol} symbol */
 function isOptional(symbol) {
   // eslint-disable-next-line no-bitwise
@@ -138,7 +255,7 @@ module.exports = createRule({
         return key === name;
       }
       const type = getType(property.key);
-      return type && !typeChecker.isTypeAssignableTo(typeChecker.getStringLiteralType(name), type) ? false : undefined;
+      return type && isKeyOfType(name, type) === false ? false : undefined;
     }
 
     /**
@@ -176,20 +293,6 @@ module.exports = createRule({
     }
 
     /**
-     * Whether an index signature with `keyType` applies to the property `name`, as TypeScript decides it: a string
-     * literal key matches string and pattern index signatures, and a canonical numeric name (`'0'`, `'1.5'`) also
-     * matches number index signatures.
-     * @param {string} name
-     * @param {ts.Type} keyType
-     */
-    function isIndexKeyFor(name, keyType) {
-      return (
-        typeChecker.isTypeAssignableTo(typeChecker.getStringLiteralType(name), keyType) ||
-        (isNumericName(name) && typeChecker.isTypeAssignableTo(typeChecker.getNumberLiteralType(Number(name)), keyType))
-      );
-    }
-
-    /**
      * @param {ts.Type} propsType the props type of a component
      * @returns {((name: string) => boolean) | undefined} whether the component accepts a prop name, or undefined when
      * the props type is unknown (`any`, `unknown`) or its keys depend on unresolved type parameters
@@ -213,7 +316,8 @@ module.exports = createRule({
         typeChecker.getPropertiesOfType(apparent).forEach(prop => names.add(prop.name));
         typeChecker.getIndexInfosOfType(apparent).forEach(info => indexKeyTypes.push(info.keyType));
       }
-      return name => names.has(name) || indexKeyTypes.some(keyType => isIndexKeyFor(name, keyType));
+      // An index signature whose key type this rule cannot decide may accept the prop.
+      return name => names.has(name) || indexKeyTypes.some(keyType => isKeyOfType(name, keyType) !== false);
     }
 
     /**
@@ -673,10 +777,19 @@ module.exports = createRule({
     /**
      * @param {ts.Type} type an apparent object type
      * @param {string} name
-     * @returns {ts.Type | undefined} the value type of an index signature that applies to the key `name`
+     * @returns {ts.Type | null | undefined} the value type of an index signature that applies to the key `name`,
+     * undefined when none does, or null when an index signature whose key type this rule cannot decide may apply
      */
     function getIndexType(type, name) {
-      return typeChecker.getIndexInfosOfType(type).find(info => isIndexKeyFor(name, info.keyType))?.type;
+      const matches = typeChecker.getIndexInfosOfType(type).map(info => ({
+        info,
+        match: isKeyOfType(name, info.keyType),
+      }));
+      const found = matches.find(({ match }) => match === true);
+      if (found) {
+        return found.info.type;
+      }
+      return matches.some(({ match }) => match === undefined) ? null : undefined;
     }
 
     /**
@@ -686,7 +799,8 @@ module.exports = createRule({
      * @param {ts.Node} location
      * @returns {{ types: ts.Type[], keepsEarlier: boolean } | undefined} the possible types the spread gives `name`,
      * and whether it may leave the earlier value in place (a primitive, or a missing, optional or index signature
-     * property); undefined when the spread type is unknown
+     * property); undefined when the spread type is unknown, or an index signature whose key type this rule cannot
+     * decide may set `name`
      */
     function getSpreadValues(type, name, location) {
       if (!type || isUnknownType(type)) {
@@ -705,6 +819,9 @@ module.exports = createRule({
         // A prototype member is not copied, so the key stays unset unless an index signature may set it.
         const prop = property && isSpreadable(property) ? property : undefined;
         const propType = prop ? getSpreadPropertyType(prop, location) : getIndexType(apparent, name);
+        if (propType === null) {
+          return undefined;
+        }
         if (propType) {
           types.push(propType);
         }
@@ -903,10 +1020,24 @@ module.exports = createRule({
     }
 
     /**
+     * Whether a spread argument is a React element, or the object rest of one, so it copies a React element's
+     * `$$typeof`.
+     * @param {TSESTree.Expression} argument
+     */
+    function isReactElementSpread(argument) {
+      const spreadType = getType(argument);
+      return (
+        (spreadType !== undefined && getConstituents(spreadType).every(isReactElementType)) ||
+        (argument.type === AST_NODE_TYPES.Identifier && isRestOfReactElement(argument))
+      );
+    }
+
+    /**
      * `resolveShorthand` wraps iterable values and React elements as `{ children: value }`, so their own fields are
      * not rendered as attributes. Object spread copies `Symbol.iterator` and `$$typeof`, so a value is normalized when
-     * its type always has an iterator or a `$$typeof` symbol, or it spreads a React element (or the object rest of
-     * one) whose `$$typeof` no later entry may replace.
+     * its type always has an iterator, or it spreads a React element (or the object rest of one) whose `$$typeof` no
+     * later entry may replace. Other objects with a symbol `$$typeof`, such as `memo` and `forwardRef` components, are
+     * not valid elements, so only React element types are evidence of one.
      * @param {TSESTree.ObjectExpression} value
      * @param {ts.Type | undefined} type the type of the slot value argument
      * @param {ts.Node} location
@@ -917,51 +1048,35 @@ module.exports = createRule({
         getConstituents(type).every(constituent =>
           typeChecker
             .getPropertiesOfType(typeChecker.getApparentType(constituent))
-            .some(
-              prop =>
-                !isOptional(prop) &&
-                (String(prop.escapedName).startsWith('__@iterator@') ||
-                  (prop.name === '$$typeof' && isSymbolType(getSpreadPropertyType(prop, location)))),
-            ),
+            .some(prop => !isOptional(prop) && String(prop.escapedName).startsWith('__@iterator@')),
         );
       return (
         iterable ||
-        value.properties.some((property, index) => {
-          if (property.type !== AST_NODE_TYPES.SpreadElement) {
-            return false;
-          }
-          const { argument } = property;
-          const spreadType = getType(argument);
-          const isElement =
-            (spreadType !== undefined && getConstituents(spreadType).every(isReactElementType)) ||
-            (argument.type === AST_NODE_TYPES.Identifier && isRestOfReactElement(argument));
-          return (
-            isElement && !value.properties.slice(index + 1).some(later => mayReplaceElementMarker(later, location))
-          );
-        })
+        value.properties.some(
+          (property, index) =>
+            property.type === AST_NODE_TYPES.SpreadElement &&
+            isReactElementSpread(property.argument) &&
+            !value.properties.slice(index + 1).some(later => mayReplaceElementMarker(later, location)),
+        )
       );
     }
 
-    /** @param {ts.Type} type */
-    const isSymbolType = type => getConstituents(type).every(t => isTypeFlagSet(t, ts.TypeFlags.ESSymbolLike));
-
     /**
-     * Whether an entry may set `$$typeof` to something other than a symbol, so the merged value is no longer a React
-     * element. Entries that set a symbol, or spread another React element, keep it one; spreads of unknown types are
-     * assumed not to replace it.
+     * Whether an entry may replace the `$$typeof` of a React element, so the merged value is no longer one. Spreads of
+     * another React element keep it one, and spreads of unknown types are assumed not to replace it. Any other entry
+     * that sets `$$typeof`, even to a symbol, may set a marker that is not a React element's (such as `memo`'s).
      * @param {TSESTree.ObjectLiteralElement} property
      * @param {ts.Node} location
      */
     function mayReplaceElementMarker(property, location) {
       if (property.type === AST_NODE_TYPES.Property) {
-        if (!isKey(property, '$$typeof')) {
-          return false;
-        }
-        const type = property.kind === 'init' ? getType(property.value) : undefined;
-        return !type || !isSymbolType(type);
+        return isKey(property, '$$typeof') === true;
+      }
+      if (isReactElementSpread(property.argument)) {
+        return false;
       }
       const spread = getSpreadValues(getType(property.argument), '$$typeof', location);
-      return spread !== undefined && !spread.types.every(isSymbolType);
+      return spread !== undefined && spread.types.length > 0;
     }
 
     /** @param {ts.Type} type */
@@ -1056,15 +1171,14 @@ module.exports = createRule({
     /**
      * `SlotComponentType` (the type of a resolved slot) extends React's `FunctionComponent`, but slots are plain props
      * objects at runtime, so the statics it declares (such as `displayName`) are never set on them. Ordinary
-     * components can have them set (`Component.displayName = 'Widget'`), so only resolved slots are exempt.
-     * @param {ts.Type} type an apparent object type
+     * components can have them set (`Component.displayName = 'Widget'`), so only resolved slots are exempt: callers
+     * check `isResolvedSlotType` once per spread type before checking its props with this.
      * @param {ts.Symbol} prop
      */
-    function isFunctionComponentStatic(type, prop) {
+    function isFunctionComponentStatic(prop) {
       const declarations = prop.declarations ?? [];
       return (
         declarations.length > 0 &&
-        isResolvedSlotType(type) &&
         declarations.every(
           declaration =>
             ts.isInterfaceDeclaration(declaration.parent) && declaration.parent.name.text === 'FunctionComponent',
@@ -1158,13 +1272,14 @@ module.exports = createRule({
           const invalid = new Set();
           for (const constituent of getSpreadConstituents(spreadType)) {
             const apparent = typeChecker.getApparentType(constituent);
+            const resolvedSlot = isResolvedSlotType(apparent);
             for (const prop of typeChecker.getPropertiesOfType(apparent)) {
               const { name } = prop;
               if (
                 invalid.has(name) ||
                 isSymbolKeyed(prop) ||
                 !isSpreadable(prop) ||
-                isFunctionComponentStatic(apparent, prop) ||
+                (resolvedSlot && isFunctionComponentStatic(prop)) ||
                 isAlwaysAllowed(name) ||
                 isValidOnSomeRoot(name) ||
                 isNeverSet(prop, location) ||
