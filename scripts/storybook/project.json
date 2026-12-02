@@ -3,5 +3,16 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "scripts/storybook/src",
   "projectType": "library",
+  "targets": {
+    "test": {
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/jest.preset.js",
+        "{workspaceRoot}/.yarn/patches/storybook-*.patch",
+        { "externalDependencies": ["storybook"] }
+      ]
+    }
+  },
   "tags": ["tools"]
 }

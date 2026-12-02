@@ -303,7 +303,7 @@
     "schema-utils": "3.1.1",
     "semver": "^6.2.0",
     "source-map-loader": "4.0.0",
-    "storybook": "9.1.21",
+    "storybook": "patch:storybook@npm%3A9.1.21#~/.yarn/patches/storybook-npm-9.1.21-7732c1fde7.patch",
     "storywright": "patch:storywright@npm%3A0.0.27-storybook7.14#~/.yarn/patches/storywright-npm-0.0.27-storybook7.14-bfcc4eb382.patch",
     "strip-ansi": "6.0.0",
     "style-loader": "2.0.0",

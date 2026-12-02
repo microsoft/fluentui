@@ -1,0 +1,72 @@
+diff --git a/dist/channels/index.cjs b/dist/channels/index.cjs
+index eadcdd7636937350780e0d9b18fb77a90e3b6727..5e184330ed36ab77f87566c21f7253764921cb14 100644
+--- a/dist/channels/index.cjs
++++ b/dist/channels/index.cjs
+@@ -2018,6 +2018,13 @@ var { document: L, location: C } = E.global, be = "storybook-channel", ps = { ma
+     ).flatMap((r) => r.contentWindow ? [r.contentWindow] : []) : E.global && E.global.parent ? [E.global.parent] : [];
+   }
+   isAllowedSender(e) {
++    if (E.global.CONFIG_TYPE === "PRODUCTION" && this.config.page === "preview") {
++      const allowed = e.source === E.global.parent && e.origin !== "null" &&
++        (e.origin === E.global.location?.origin || e.origin === "https://react.fluentui.dev");
++      if (!allowed)
++        this.warnOnceAboutRejectedSender(e, "Ignored Storybook channel message from an unauthorized preview controller.");
++      return allowed;
++    }
+     return this.insecureIframeMessaging ? !0 : this.config.page === "manager" ? this.isAllowedToContactManager(e) : this.config.page === "pr\
+ eview" ? this.isAllowedToContactPreview(e) : !1;
+   }
+diff --git a/dist/channels/index.js b/dist/channels/index.js
+index cd1135a17ab949e8f1ea081d9d88595a97b7a588..4bade7d32db54b6bf38facec9c020902b7786307 100644
+--- a/dist/channels/index.js
++++ b/dist/channels/index.js
+@@ -1933,6 +1933,13 @@ e", this.handleEvent.bind(this), !1), e.page !== "manager" && e.page !== "previe
+     ).flatMap((t) => t.contentWindow ? [t.contentWindow] : []) : b && b.parent ? [b.parent] : [];
+   }
+   isAllowedSender(e) {
++    if (b.CONFIG_TYPE === "PRODUCTION" && this.config.page === "preview") {
++      const allowed = e.source === b.parent && e.origin !== "null" &&
++        (e.origin === b.location?.origin || e.origin === "https://react.fluentui.dev");
++      if (!allowed)
++        this.warnOnceAboutRejectedSender(e, "Ignored Storybook channel message from an unauthorized preview controller.");
++      return allowed;
++    }
+     return this.insecureIframeMessaging ? !0 : this.config.page === "manager" ? this.isAllowedToContactManager(e) : this.config.page === "pr\
+ eview" ? this.isAllowedToContactPreview(e) : !1;
+   }
+diff --git a/dist/manager/globals-runtime.js b/dist/manager/globals-runtime.js
+index 2c73b3e174e19b715930e5a5963a4123d8a66fb2..fac91fece8ad5112f00e5bfdc4ff97296d160143 100644
+--- a/dist/manager/globals-runtime.js
++++ b/dist/manager/globals-runtime.js
+@@ -37512,6 +37512,13 @@ e", this.handleEvent.bind(this), !1), t.page !== "manager" && t.page !== "previe
+     ).flatMap((r) => r.contentWindow ? [r.contentWindow] : []) : J && J.parent ? [J.parent] : [];
+   }
+   isAllowedSender(t) {
++    if (J.CONFIG_TYPE === "PRODUCTION" && this.config.page === "preview") {
++      const allowed = t.source === J.parent && t.origin !== "null" &&
++        (t.origin === J.location?.origin || t.origin === "https://react.fluentui.dev");
++      if (!allowed)
++        this.warnOnceAboutRejectedSender(t, "Ignored Storybook channel message from an unauthorized preview controller.");
++      return allowed;
++    }
+     return this.insecureIframeMessaging ? !0 : this.config.page === "manager" ? this.isAllowedToContactManager(t) : this.config.page === "pr\
+ eview" ? this.isAllowedToContactPreview(t) : !1;
+   }
+diff --git a/dist/preview/runtime.js b/dist/preview/runtime.js
+index a04bca7481394131f63b77b3038e365d6322d22d..1b31fe3fabbd1f8f03c4e6a36cf7e36c05fdfaa1 100644
+--- a/dist/preview/runtime.js
++++ b/dist/preview/runtime.js
+@@ -20653,6 +20653,13 @@ e", this.handleEvent.bind(this), !1), t.page !== "manager" && t.page !== "previe
+     ).flatMap((r) => r.contentWindow ? [r.contentWindow] : []) : k && k.parent ? [k.parent] : [];
+   }
+   isAllowedSender(t) {
++    if (k.CONFIG_TYPE === "PRODUCTION" && this.config.page === "preview") {
++      const allowed = t.source === k.parent && t.origin !== "null" &&
++        (t.origin === k.location?.origin || t.origin === "https://react.fluentui.dev");
++      if (!allowed)
++        this.warnOnceAboutRejectedSender(t, "Ignored Storybook channel message from an unauthorized preview controller.");
++      return allowed;
++    }
+     return this.insecureIframeMessaging ? !0 : this.config.page === "manager" ? this.isAllowedToContactManager(t) : this.config.page === "pr\
+ eview" ? this.isAllowedToContactPreview(t) : !1;
+   }
