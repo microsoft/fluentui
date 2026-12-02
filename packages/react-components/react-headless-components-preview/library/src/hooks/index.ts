@@ -12,10 +12,10 @@ export type {
   PositioningImperativeRef,
   PositioningProps,
   PositioningRect,
-  PositioningReturn,
+  UsePositioningReturn,
   PositioningShorthand,
   PositioningShorthandValue,
   PositioningVirtualElement,
-  UsePositioningOptions,
+  PositioningOptions,
 } from './usePositioning';
 export { POSITIONS, ALIGNMENTS, getPlacementString, resolvePositioningShorthand } from './usePositioning';

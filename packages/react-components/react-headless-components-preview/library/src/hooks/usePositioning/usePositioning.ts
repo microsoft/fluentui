@@ -1,176 +1,86 @@
 'use client';
 
 import * as React from 'react';
-import { useEventCallback, useId, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
+import { useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import {
-  claimPositioningContainer,
-  usePositioning as useFloatingPositioning,
+  createPositionManager,
+  DATA_POSITIONING_ESCAPED,
+  DATA_POSITIONING_HIDDEN,
+  DATA_POSITIONING_INTERSECTING,
+  DATA_POSITIONING_PLACEMENT,
+  POSITIONING_END_EVENT,
+  POSITIONING_OPTION_KEYS as OPTION_KEYS,
+  toPhysicalPlacement,
+  useCallbackRef,
   usePositioningConfiguration,
 } from '@fluentui/react-positioning';
 import type {
-  PositioningConfigurationFn,
+  ComputePositionResult,
   PositioningConfigurationFnOptions,
   PositioningImperativeRef,
-  PositioningShorthandValue,
+  PositioningOptions,
+  PositioningProps,
   PositioningVirtualElement,
+  UsePositioningReturn,
 } from '@fluentui/react-positioning';
-import type { PositioningReturn, PositioningTarget, UsePositioningOptions } from './types';
+import type { PositioningTarget } from './types';
 import { ABOVE, BEFORE, BELOW, CENTER, END, START } from './constants';
-import { fromFloatingPlacement, getPlacementString, normalizeAlign, normalizeFloatingAlign } from './utils/placement';
+import { fromFloatingPlacement, normalizeAlign, normalizeFloatingAlign } from './utils/placement';
 import {
+  createPlacementMeasure,
+  getPlacementString,
   getPositionArea,
-  restoreAttribute,
-  restoreStyles,
   shorthandToPositionArea,
-  writeAttribute,
-  writeStyles,
+  snapshot,
 } from './utils';
-import { usePlacementObserver } from './usePlacementObserver';
 
 export type TargetElement = HTMLElement | PositioningVirtualElement;
 
-type PositioningEndEvent = Parameters<NonNullable<UsePositioningOptions['onPositioningEnd']>>[0];
-
-/** The updates of the hooks that position each container, to reposition the others when one releases it */
-const updatesByContainer = new WeakMap<HTMLElement, Set<() => void>>();
-
-const EMPTY_FALLBACK_POSITIONS: PositioningShorthandValue[] = [];
+type PositioningEndEvent = Parameters<NonNullable<PositioningOptions['onPositioningEnd']>>[0];
 
 /** The `position-try-fallbacks` used when no `fallbackPositions` are passed */
 const DEFAULT_FLIP = 'flip-block, flip-inline, flip-block flip-inline';
 
-/** Written for CSS anchor positioning, removed when `@fluentui/react-positioning` positions the container */
-const ANCHOR_STYLES = [
-  'position-anchor',
-  'position-area',
-  'position-try-fallbacks',
-  'place-self',
-  'align-self',
-  'justify-self',
-  'margin-block-start',
-  'margin-block-end',
-  'margin-inline-start',
-  'margin-inline-end',
+// Space-separated lists keep the minified output compact
+const MARGINS = 'margin-top margin-right margin-bottom margin-left';
+
+/** The longhands that CSS anchor positioning writes, restored when it stops positioning the container */
+const CSS_STYLES = (
+  `position inset top right bottom left ${MARGINS} margin-block-start margin-block-end margin-inline-start ` +
+  'margin-inline-end position-anchor position-area position-try-fallbacks align-self justify-self'
+).split(' ');
+
+/**
+ * The longhands that `@fluentui/react-positioning` writes with the options, restored when it stops positioning the
+ * container. Only these: a consumer may change the others (e.g. its height without `autoSize`) while it positions.
+ */
+const getJavaScriptStyles = ({ autoSize, matchTargetSize, useTransform }: PositioningConfigurationFnOptions) =>
+  (
+    `position left top ${MARGINS}` +
+    (useTransform === false ? '' : ' transform') +
+    (autoSize ? ' box-sizing width height max-width max-height overflow-x overflow-y' : '') +
+    (matchTargetSize ? ' width --fui-match-target-size' : '')
+  ).split(' ');
+
+/** The physical placement of the container, in the format of the `position` and `align` options */
+const DATA_PLACEMENT = 'data-placement';
+
+/** The attributes that either engine writes, restored when it stops positioning the container */
+const ATTRIBUTES = [
+  DATA_PLACEMENT,
+  DATA_POSITIONING_PLACEMENT,
+  DATA_POSITIONING_INTERSECTING,
+  DATA_POSITIONING_ESCAPED,
+  DATA_POSITIONING_HIDDEN,
 ];
 
-/** Written for CSS anchor positioning, restored when it stops positioning the container */
-const CSS_STYLES = [
-  'position',
-  'inset',
-  'top',
-  'right',
-  'bottom',
-  'left',
-  'margin',
-  'margin-top',
-  'margin-right',
-  'margin-bottom',
-  'margin-left',
-  ...ANCHOR_STYLES,
-];
-
-/** The options that `@fluentui/react-positioning` passes to the positioning configuration */
-const OPTION_KEYS = [
-  'align',
-  'arrowPadding',
-  'autoSize',
-  'coverTarget',
-  'disableUpdateOnResize',
-  'fallbackPositions',
-  'flipBoundary',
-  'flipBoundaryPadding',
-  'matchTargetSize',
-  'offset',
-  'overflowBoundary',
-  'overflowBoundaryPadding',
-  'pinned',
-  'position',
-  'shiftToCoverTarget',
-  'strategy',
-  'useTransform',
-] as const;
-
-/** The delegated hook receives options that are resolved already, it must not apply the configuration again */
-const RESOLVED_CONFIGURATION: PositioningConfigurationFn = ({ options }) => options;
-
 /**
- * The positioning configuration applied to the committed elements, and the engine that it selects. Both engines only
- * position the elements of the resolution, never elements that were committed since.
+ * The prefix of the anchor names of this copy of the module: its token keeps the names of separately bundled copies
+ * (e.g. of two apps on one page) apart, each instance appends its count
  */
-type Resolution = {
-  container: HTMLElement;
-  target: PositioningTarget | null;
-  arrow: HTMLElement | null;
-  options: PositioningConfigurationFnOptions;
-  javascript: boolean;
-};
-
-type AnyFunction = (...args: unknown[]) => unknown;
-
-const RECT_KEYS = ['x', 'y', 'width', 'height'] as const;
-
-/** Boundaries can be rectangles of any kind (e.g. `DOMRect`, whose values are getters), only these values are read */
-const isRect = (value: object): value is Record<(typeof RECT_KEYS)[number], number> =>
-  RECT_KEYS.every(key => typeof (value as Record<string, unknown>)[key] === 'number');
-
-/**
- * Options are often literals that are new on every render: e.g. `fallbackPositions` arrays, `offset` and padding
- * objects, boundary rectangles and arrays of elements. Elements (and functions) are compared by identity.
- */
-const isSameValue = (a: unknown, b: unknown, depth = 0): boolean => {
-  if (Object.is(a, b)) {
-    return true;
-  }
-  if (depth > 2 || !a || !b || typeof a !== 'object' || typeof b !== 'object' || 'nodeType' in a || 'nodeType' in b) {
-    return false;
-  }
-  if (Array.isArray(a) || Array.isArray(b)) {
-    return (
-      Array.isArray(a) &&
-      Array.isArray(b) &&
-      a.length === b.length &&
-      a.every((item, index) => isSameValue(item, b[index], depth + 1))
-    );
-  }
-  if (isRect(a) || isRect(b)) {
-    return isRect(a) && isRect(b) && RECT_KEYS.every(key => a[key] === b[key]);
-  }
-  const keys = Object.keys(a);
-  return (
-    Object.getPrototypeOf(a) === Object.getPrototypeOf(b) &&
-    keys.length === Object.keys(b).length &&
-    keys.every(
-      key =>
-        Object.prototype.hasOwnProperty.call(b, key) &&
-        isSameValue((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key], depth + 1),
-    )
-  );
-};
-
-const isSameOptions = (a: PositioningConfigurationFnOptions, b: PositioningConfigurationFnOptions): boolean => {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  return [...keys].every(key =>
-    isSameValue(a[key as keyof PositioningConfigurationFnOptions], b[key as keyof PositioningConfigurationFnOptions]),
-  );
-};
-
-const isSameResolution = (a: Resolution | null, b: Resolution | null): boolean =>
-  a === b ||
-  (!!a &&
-    !!b &&
-    a.container === b.container &&
-    a.target === b.target &&
-    a.arrow === b.arrow &&
-    a.javascript === b.javascript &&
-    isSameOptions(a.options, b.options));
-
-/**
- * A dashed ident from an ID. Every character that can't be in an ident unescaped, and `_` (the escape character), is
- * replaced with `_<code unit in hex>_`, so that distinct IDs (e.g. of the prefixes of `IdPrefixProvider`) stay distinct.
- */
-const toDashedIdent = (id: string): string =>
-  `--${id.replace(/[^A-Za-z0-9-]/g, char => `_${char.charCodeAt(0).toString(16)}_`)}`;
+const ANCHOR_NAME_PREFIX = `--popover-anchor-${Math.random().toString(36).slice(2, 8)}-`;
+let anchorCount = 0;
 
 /**
  * Whether the options need JavaScript: CSS anchor positioning can't express them.
@@ -192,35 +102,56 @@ const needsJavaScript = (
   !!options.unstable_disableTether ||
   typeof options.offset === 'function' ||
   (typeof options.flipBoundaryPadding === 'object'
-    ? Object.values(options.flipBoundaryPadding).some(padding => !!padding)
+    ? Object.values(options.flipBoundaryPadding).some(Boolean)
     : !!options.flipBoundaryPadding) ||
   !!(options.flipBoundary || options.overflowBoundary || options.overflowBoundaryPadding);
 
 /**
- * Positions an element next to a target with CSS anchor positioning. Falls back to `usePositioning()` from
+ * Appends a name to the `anchor-name` list of the target, so that several positioned containers can share a target
+ * (e.g. a Tooltip on hover and a Menu on click attached to the same button). Returns a function that removes only this
+ * name, keeping the others that are still in use.
+ */
+const addAnchorName = (target: HTMLElement, name: string) => {
+  const { style } = target;
+  const previous = style.getPropertyValue('anchor-name');
+  style.setProperty('anchor-name', previous ? `${previous}, ${name}` : name);
+
+  return () => {
+    const remaining = style
+      .getPropertyValue('anchor-name')
+      .split(/\s*,\s*/)
+      .filter(value => value && value !== name)
+      .join(', ');
+    if (remaining) {
+      style.setProperty('anchor-name', remaining);
+    } else {
+      style.removeProperty('anchor-name');
+    }
+  };
+};
+
+/**
+ * Positions an element next to a target with CSS anchor positioning. Falls back to the position manager of
  * `@fluentui/react-positioning` when the browser doesn't support anchor positioning, or when an option can't be
  * expressed with CSS: `autoSize`, `shiftToCoverTarget`, `unstable_disableTether`, function offsets, boundaries, nonzero
  * `flipBoundaryPadding`, arrows, virtual element targets and targets in another tree (e.g. shadow root) than the
  * container.
- * Both paths dispatch `fui-positioningend` on the container and deliver `onPositioningEnd` through its listener.
- * CSS option updates schedule completion after the new styles have been applied.
- * Engine handoffs, disabling and unmounting restore the inline styles and attributes that each engine wrote, unless
- * they were changed since (a change to the value that was written can't be detected). While another hook positions
- * the same container, the styles and attributes that it wrote last are kept instead.
- * A `PositioningConfigurationProvider` is applied once per change of the options or the elements, after they are
- * committed, with the options in the format of `@fluentui/react-positioning`. Its result selects the engine and is what
- * the selected engine positions with: e.g. a configured `autoSize` positions in JavaScript. Neither engine positions
- * the container before the configuration is applied to it.
+ * Both engines dispatch `fui-positioningend` on the container and deliver `onPositioningEnd` through its listener.
+ * A `PositioningConfigurationProvider` is applied to the committed elements, with the options in the format of
+ * `@fluentui/react-positioning`. Its result selects the engine and is what the selected engine positions with: e.g. a
+ * configured `autoSize` positions in JavaScript.
+ * Each change of the options or the elements positions again. Engine changes, disabling and unmounting restore the
+ * inline styles and attributes that the engine writes to what the container had before, unless they were changed since
+ * the engine completed its writes (e.g. by a consumer `style` that changes in the same commit).
  */
-export function usePositioning(options: UsePositioningOptions): PositioningReturn {
+export function usePositioning(options: PositioningProps & PositioningOptions): UsePositioningReturn {
   const { target: customTarget = null, positioningRef, onPositioningEnd, enabled = true } = options;
 
   // The options in the format of `@fluentui/react-positioning`: the defaults are different, and it centers `before` and
-  // `after` with `top` and `bottom`. The strategy stays literal, the delegated hook resolves any strategy to `fixed`.
+  // `after` with `top` and `bottom`.
   const requestedPosition = options.position ?? ABOVE;
   const requestedAlign = normalizeAlign(options.align ?? CENTER);
-  const requestedStrategy = options.strategy ?? 'fixed';
-  const requestedOptions: PositioningConfigurationFnOptions = {
+  const requestedOptions: PositioningOptions = {
     ...options,
     align:
       requestedPosition === ABOVE || requestedPosition === BELOW || requestedAlign === CENTER
@@ -229,384 +160,181 @@ export function usePositioning(options: UsePositioningOptions): PositioningRetur
         ? ('top' as const)
         : ('bottom' as const),
     position: requestedPosition,
-    strategy: requestedStrategy,
+    strategy: options.strategy ?? 'fixed',
   };
-  // The options object is new on every render, the configuration is applied again when one of these changes
+  // The options object is new on every render, the container is positioned again when one of these changes
   const requestedValues = OPTION_KEYS.map(key => requestedOptions[key]);
 
-  const { targetDocument } = useFluent();
-  // The result doesn't change during the lifetime of the component
-  const [supportsAnchors] = React.useState(
-    () => !!targetDocument?.defaultView?.CSS?.supports?.('(anchor-name: --a) and (position-area: top)'),
-  );
+  const { dir } = useFluent();
 
   const [triggerEl, setTriggerEl] = React.useState<HTMLElement | null>(null);
   const [containerEl, setContainerEl] = React.useState<HTMLElement | null>(null);
   const [arrowEl, setArrowEl] = React.useState<HTMLElement | null>(null);
   const [imperativeTarget, setImperativeTarget] = React.useState<PositioningTarget | null>(null);
-  const overrideTarget = imperativeTarget ?? customTarget;
-  const effectiveTarget: PositioningTarget | null = overrideTarget ?? triggerEl;
+  const target: PositioningTarget | null = imperativeTarget ?? customTarget ?? triggerEl;
 
   const configure = usePositioningConfiguration();
-  const [resolution, setResolution] = React.useState<Resolution | null>(null);
-  const configuredRef = React.useRef<{ inputs: unknown[]; options: PositioningConfigurationFnOptions } | null>(null);
-  // Function options (e.g. `offset`) are new on every render. The resolution holds stable delegates to the latest ones,
-  // so that it only changes (and renders again) when the other options do.
-  const delegatesRef = React.useRef(new Map<string, AnyFunction>());
-  // The configuration can read the committed elements (e.g. their attributes), so it is applied after the commit. The
-  // update renders again before the browser paints.
+  // Only written in layout effects, never rendered, so it doesn't need to match between the server and the client
+  const [anchorName] = React.useState(() => ANCHOR_NAME_PREFIX + ++anchorCount);
+  // Updates the position with the engine that positions the container, a disposed manager doesn't update anymore
+  const updateRef = React.useRef<(() => void) | undefined>(undefined);
+  // The latest callback, the listener of the container calls it
+  const onPositioningEndRef = React.useRef(onPositioningEnd);
   useIsomorphicLayoutEffect(() => {
-    let next: Resolution | null = null;
-    if (containerEl && enabled) {
-      const inputs = [configure, containerEl, arrowEl, ...requestedValues];
-      const configured = configuredRef.current;
-      // A change of the target only selects the engine again
-      let resolvedOptions: PositioningConfigurationFnOptions;
-      if (configured && inputs.every((input, index) => Object.is(input, configured.inputs[index]))) {
-        resolvedOptions = configured.options;
-      } else {
-        const result = configure({
-          container: containerEl,
-          arrow: arrowEl,
-          options: Object.fromEntries(OPTION_KEYS.map((key, index) => [key, requestedValues[index]])),
-        });
-        // A configuration may return options without a position, both engines must then use the same default
-        resolvedOptions = { ...result, position: result.position ?? ABOVE };
-      }
-      configuredRef.current = { inputs, options: resolvedOptions };
-      const delegates = delegatesRef.current;
-      const stableOptions = Object.fromEntries(
-        Object.entries(resolvedOptions).map(([key, value]) => {
-          if (typeof value !== 'function') {
-            return [key, value];
-          }
-          if (!delegates.has(key)) {
-            delegates.set(key, (...args: unknown[]) =>
-              (configuredRef.current?.options[key as keyof PositioningConfigurationFnOptions] as AnyFunction)(...args),
-            );
-          }
-          return [key, delegates.get(key)];
-        }),
-      ) as PositioningConfigurationFnOptions;
-      next = {
-        container: containerEl,
-        target: effectiveTarget,
-        arrow: arrowEl,
-        options: stableOptions,
-        javascript: !supportsAnchors || needsJavaScript(resolvedOptions, effectiveTarget, arrowEl, containerEl),
-      };
-    } else if (configuredRef.current) {
-      // Applied again when it is enabled, the delegates keep calling the latest functions until then
-      configuredRef.current.inputs = [];
-    }
-    setResolution(previous => {
-      if (isSameResolution(previous, next)) {
-        return previous;
-      }
-      // Equal options keep their identity (e.g. when only the target changes), so the delegated hook keeps its manager
-      return previous && next && isSameOptions(previous.options, next.options)
-        ? { ...next, options: previous.options }
-        : next;
-    });
-    // `requestedValues` has a fixed length, so the dependencies are still the individual option values
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [configure, containerEl, arrowEl, enabled, effectiveTarget, supportsAnchors, ...requestedValues]);
+    onPositioningEndRef.current = onPositioningEnd;
+  });
 
-  // Nothing is positioned until the configuration is applied to the current container
-  const active = enabled && containerEl && resolution?.container === containerEl ? resolution : null;
-  const jsMode = !!active?.javascript;
-  const cssMode = !!active && !active.javascript;
-  const resolvedOptions = active?.options ?? requestedOptions;
-
-  const {
-    pinned,
-    align: alignInput = CENTER,
-    position = ABOVE,
-    fallbackPositions = EMPTY_FALLBACK_POSITIONS,
-    offset,
-    coverTarget = false,
-    matchTargetSize,
-  } = resolvedOptions;
-  // Literal, as a configuration may leave it out: then it is `absolute`, as for `@fluentui/react-positioning`
-  const strategy = resolvedOptions.strategy === 'fixed' ? 'fixed' : 'absolute';
-  // As the JavaScript engine does, e.g. a configuration that changes only `above` with `start` to `before` centers it
-  const align = normalizeFloatingAlign(position, alignInput);
-
-  // The function form can't be expressed with CSS, `@fluentui/react-positioning` handles it
-  const mainAxis = typeof offset === 'number' ? offset : (typeof offset === 'object' && offset?.mainAxis) || 0;
-  const crossAxis = (typeof offset === 'object' && offset?.crossAxis) || 0;
-  const blockPosition = position === ABOVE || position === BELOW;
-
-  // The element that CSS anchors to, there is none when the container is positioned in JavaScript
-  const anchorTarget = active?.target;
-  const anchorEl = cssMode && anchorTarget && 'nodeType' in anchorTarget ? anchorTarget : null;
-
-  // `IdPrefixProvider` keeps separately bundled copies from sharing names
-  const anchorName = toDashedIdent(useId('popover-anchor-'));
-  const positionArea = getPositionArea(position, align);
-  const placement = getPlacementString(position, align);
-  const fallbackAreas = React.useMemo(
-    () => (fallbackPositions.length > 0 ? fallbackPositions.map(shorthandToPositionArea).join(', ') : DEFAULT_FLIP),
-    [fallbackPositions],
-  );
-
-  // Other hooks may position the same container: releasing this hook's styles and attributes keeps theirs
-  const [{ widthOwner, styleOwner, attributeOwner, claimant }] = React.useState(() => ({
-    widthOwner: {},
-    styleOwner: {},
-    attributeOwner: {},
-    claimant: {},
-  }));
-
-  // These effects precede the delegated hook: release CSS's width before JS measures it, and release what the position
-  // manager wrote on handoff, disable and unmount.
+  // The configuration can read the committed elements (e.g. their attributes), so it is applied after the commit
   useIsomorphicLayoutEffect(() => {
-    if (!containerEl || !cssMode || matchTargetSize !== 'width') {
+    const container = containerEl;
+    const win = container?.ownerDocument.defaultView;
+    if (!enabled || !container || !win) {
       return;
     }
-    writeStyles(containerEl, ['width'], widthOwner, () => containerEl.style.setProperty('width', 'anchor-size(width)'));
-    return () => restoreStyles(containerEl, widthOwner);
-  }, [containerEl, cssMode, matchTargetSize, widthOwner]);
 
-  useIsomorphicLayoutEffect(() => {
-    if (containerEl && jsMode) {
-      // The manager is disposed in the same commit, the release of the claim also stops its in-flight updates from
-      // writing. What other hooks or position managers of the container write is kept.
-      return claimPositioningContainer(containerEl, claimant);
-    }
-  }, [claimant, containerEl, jsMode]);
+    const configured = configure({
+      container,
+      arrow: arrowEl,
+      options: Object.fromEntries(OPTION_KEYS.map((key, index) => [key, requestedValues[index]])),
+    });
+    // A configuration may return options without a position, both engines must then use the same default
+    const resolved = { ...configured, position: configured.position ?? ABOVE };
+    const { position, offset, coverTarget, matchTargetSize } = resolved;
+    // Literal, as a configuration may leave it out: then it is `absolute`, as for `@fluentui/react-positioning`
+    const strategy = resolved.strategy === 'fixed' ? 'fixed' : 'absolute';
+    // As the JavaScript engine does, e.g. a configuration that changes only `above` with `start` to `before` centers it
+    const align = normalizeFloatingAlign(position, resolved.align ?? CENTER);
+    const javascript =
+      !win.CSS?.supports?.('(anchor-name: --a) and (position-area: top)') ||
+      needsJavaScript(resolved, target, arrowEl, container);
+    const [record, restore] = snapshot(
+      container,
+      javascript ? getJavaScriptStyles(resolved) : matchTargetSize === 'width' ? [...CSS_STYLES, 'width'] : CSS_STYLES,
+      ATTRIBUTES,
+    );
+    const stops: (() => void)[] = [];
 
-  const floatingPositioningRef = React.useRef<PositioningImperativeRef>(null);
-  const onFloatingPositioningEnd = useEventCallback((event: PositioningEndEvent) => {
-    const win = containerEl?.ownerDocument.defaultView;
-    if (jsMode && containerEl && win) {
-      // The geometry doesn't reflect offsets, the resolved placement of the engine does
-      const rtl = win.getComputedStyle(containerEl).direction === 'rtl';
-      writeAttribute(containerEl, 'data-placement', fromFloatingPlacement(event.detail.placement, rtl), attributeOwner);
-    }
-    onPositioningEnd?.(event);
-  });
-  const { containerRef: floatingContainerRef, arrowRef: floatingArrowRef } = useFloatingPositioning(
-    {
-      ...resolvedOptions,
-      // It positions with `fixed` for any strategy, and with `absolute` without one
-      strategy: strategy === 'fixed' ? strategy : undefined,
-      target: active?.javascript ? active.target : null,
-      positioningRef: floatingPositioningRef,
-      // Only once the configuration is applied to the container, so that it doesn't write for options that it changes
-      enabled: jsMode,
-      onPositioningEnd: onFloatingPositioningEnd,
-    },
-    RESOLVED_CONFIGURATION,
-    claimant,
-  );
-
-  // The delegated hook positions as soon as it gets its elements. It only gets the elements that the configuration is
-  // applied to: with the options of replaced elements it would write styles that nothing releases, or overwrite the
-  // styles that a consumer changed in the same commit.
-  const delegatedContainer = active ? containerEl : null;
-  const delegatedArrow = active ? active.arrow : null;
-  useIsomorphicLayoutEffect(() => {
-    floatingArrowRef.current = delegatedArrow;
-    floatingContainerRef.current = delegatedContainer;
-    return () => {
-      floatingContainerRef.current = null;
-      floatingArrowRef.current = null;
+    const onEnd = (event: Event) => {
+      const positioningEnd = event as PositioningEndEvent;
+      const rtl = win.getComputedStyle(container).direction === 'rtl';
+      container.setAttribute(DATA_PLACEMENT, fromFloatingPlacement(positioningEnd.detail.placement, rtl));
+      // What the engine wrote is restored once it stops positioning, unless it was changed since
+      record();
+      onPositioningEndRef.current?.(positioningEnd);
     };
-  }, [delegatedArrow, delegatedContainer, floatingArrowRef, floatingContainerRef]);
+    container.addEventListener(POSITIONING_END_EVENT, onEnd);
+    container.setAttribute(DATA_PLACEMENT, getPlacementString(position, align));
 
-  // The delegates keep the position manager when a function option changes, it has to compute the position again
-  const functionOptionsRef = React.useRef<unknown[]>([]);
-  useIsomorphicLayoutEffect(() => {
-    const configuredOptions = configuredRef.current?.options;
-    const functionOptions = configuredOptions
-      ? [...delegatesRef.current.keys()].map(key => configuredOptions[key as keyof PositioningConfigurationFnOptions])
-      : [];
-    const changed =
-      functionOptions.length !== functionOptionsRef.current.length ||
-      functionOptions.some((value, index) => !Object.is(value, functionOptionsRef.current[index]));
-    functionOptionsRef.current = functionOptions;
-    if (changed && jsMode) {
-      floatingPositioningRef.current?.updatePosition();
+    // Measures what CSS positions instead of positioning it in JavaScript
+    let measure: (() => ComputePositionResult | null) | undefined;
+    if (!javascript) {
+      // The function form of the offset positions in JavaScript
+      const mainAxis = typeof offset === 'number' ? offset : (typeof offset === 'object' && offset?.mainAxis) || 0;
+      const crossAxis = (typeof offset === 'object' && offset?.crossAxis) || 0;
+      const blockPosition = position === ABOVE || position === BELOW;
+      const set = (property: string, value: string | null) =>
+        value === null ? container.style.removeProperty(property) : container.style.setProperty(property, value);
+      const setAxisMargin = (axis: 'block' | 'inline', px: number) => {
+        if (px) {
+          set(`margin-${axis}-start`, `${px}px`);
+          set(`margin-${axis}-end`, `${px}px`);
+        }
+      };
+
+      set('position', strategy);
+      set('inset', 'auto');
+      set('margin', '0');
+      setAxisMargin(blockPosition ? 'block' : 'inline', mainAxis);
+      setAxisMargin(blockPosition ? 'inline' : 'block', crossAxis);
+      set('position-anchor', anchorName);
+      if (matchTargetSize === 'width') {
+        set('width', 'anchor-size(width)');
+      }
+
+      if (coverTarget) {
+        set('position-area', 'center');
+        set('align-self', blockPosition ? (position === ABOVE ? END : START) : align);
+        set('justify-self', blockPosition ? align : position === BEFORE ? END : START);
+        set('position-try-fallbacks', null);
+      } else {
+        set('position-area', getPositionArea(position, align));
+        // Workaround for https://crbug.com/438334710: Chromium (<=130-ish) doesn't apply the implicit `anchor-center`
+        // self-alignment that the spec defines for single-keyword `position-area` values or `span-all`.
+        set('place-self', align === CENTER ? 'anchor-center' : null);
+        set(
+          'position-try-fallbacks',
+          resolved.pinned
+            ? null
+            : resolved.fallbackPositions?.length
+            ? resolved.fallbackPositions.map(shorthandToPositionArea).join(', ')
+            : DEFAULT_FLIP,
+        );
+      }
+
+      record();
+
+      if (target && 'nodeType' in target) {
+        measure = createPlacementMeasure(container, target, {
+          position,
+          align: resolved.align,
+          coverTarget,
+          crossAxis,
+          strategy,
+        });
+        stops.push(addAnchorName(target, anchorName));
+      }
     }
-  });
 
-  const requestPlacementUpdate = usePlacementObserver(
-    anchorEl && containerEl,
-    anchorEl,
-    {
-      ...resolvedOptions,
-      position,
-      align,
-      strategy,
-    },
-    attributeOwner,
-  );
+    // The position manager updates both engines: on scroll, resize and `updatePosition()`, and it writes the
+    // visibility attributes and dispatches the completion
+    if (target && (javascript || measure)) {
+      const isRtl = dir === 'rtl';
+      const manager = createPositionManager({
+        container,
+        target,
+        arrow: arrowEl,
+        strategy,
+        isRtl,
+        options: resolved,
+        placement: toPhysicalPlacement(resolved.align, position, isRtl),
+        measure,
+      });
+      updateRef.current = manager.updatePosition;
+      stops.push(manager.dispose);
+    }
+
+    return () => {
+      stops.forEach(stop => stop());
+      container.removeEventListener(POSITIONING_END_EVENT, onEnd);
+      restore();
+    };
+    // `requestedValues` has a fixed length, so the dependencies are still the individual option values
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, containerEl, arrowEl, target, configure, dir, anchorName, ...requestedValues]);
 
   React.useImperativeHandle<PositioningImperativeRef, PositioningImperativeRef>(
     positioningRef,
     () => ({
       setTarget: setImperativeTarget,
-      updatePosition: () => (jsMode ? floatingPositioningRef.current?.updatePosition() : requestPlacementUpdate()),
+      updatePosition: () => {
+        updateRef.current?.();
+      },
     }),
-    [jsMode, requestPlacementUpdate],
+    [],
   );
 
-  // Releasing the container restores what another hook that positions it wrote last, which may be the position of a
-  // previous update (e.g. for another target, or measured while this hook positioned the container): it updates once
-  // this hook's position manager is disposed in the same commit.
-  const updateSurvivor = useEventCallback(() =>
-    jsMode ? floatingPositioningRef.current?.updatePosition() : requestPlacementUpdate(),
-  );
-  const positioned = !!containerEl && (cssMode || jsMode);
-  useIsomorphicLayoutEffect(() => {
-    if (!containerEl || !positioned) {
-      return;
+  // Refs that are objects, as the refs of `usePositioning()` from `@fluentui/react-positioning`, whose `current` setter
+  // promotes the element to state. Closed overlays don't promote their trigger until a container exists.
+  const targetRef = useCallbackRef<HTMLElement>(null, node => {
+    if (containerRef.current || node === null) {
+      setTriggerEl(node);
     }
-    let updates = updatesByContainer.get(containerEl);
-    if (!updates) {
-      updates = new Set();
-      updatesByContainer.set(containerEl, updates);
-    }
-    const survivors = updates;
-    survivors.add(updateSurvivor);
-    return () => {
-      survivors.delete(updateSurvivor);
-      const remaining = [...survivors];
-      Promise.resolve().then(() => remaining.forEach(update => survivors.has(update) && update()));
-    };
-  }, [containerEl, positioned, cssMode, updateSurvivor]);
-
-  useIsomorphicLayoutEffect(() => {
-    if (!anchorEl) {
-      return;
-    }
-
-    // `anchor-name` is a comma-separated list. Append this instance's name
-    // instead of overwriting so that multiple positioned popovers can share a
-    // single trigger (e.g. a Tooltip on hover and a Menu on click attached to
-    // the same button) without clobbering each other's anchor. On cleanup we
-    // remove only our own name, preserving any others still in use.
-    const previous = anchorEl.style.getPropertyValue('anchor-name');
-    anchorEl.style.setProperty('anchor-name', previous ? `${previous}, ${anchorName}` : anchorName);
-
-    return () => {
-      const remaining = anchorEl.style
-        .getPropertyValue('anchor-name')
-        .split(',')
-        .map(name => name.trim())
-        .filter(name => name && name !== anchorName)
-        .join(', ');
-      if (remaining) {
-        anchorEl.style.setProperty('anchor-name', remaining);
-      } else {
-        anchorEl.style.removeProperty('anchor-name');
-      }
-    };
-  }, [anchorEl, anchorName]);
-
-  useIsomorphicLayoutEffect(() => {
-    const node = containerEl;
-
-    if (!node || (!cssMode && !jsMode)) {
-      return;
-    }
-
-    // Disabling, the other engine and unmounting release the container: restore what this effect wrote
-    const set = (property: string, value: string | null) =>
-      value === null ? node.style.removeProperty(property) : node.style.setProperty(property, value);
-    const setAxisMargin = (axis: 'block' | 'inline', px: number) => {
-      if (px) {
-        set(`margin-${axis}-start`, `${px}px`);
-        set(`margin-${axis}-end`, `${px}px`);
-      }
-    };
-
-    writeAttribute(node, 'data-placement', placement, attributeOwner);
-
-    writeStyles(node, jsMode ? ANCHOR_STYLES : CSS_STYLES, styleOwner, () => {
-      if (jsMode) {
-        // Positioned by `@fluentui/react-positioning`, it writes the position and the offsets
-        ANCHOR_STYLES.forEach(property => set(property, null));
-      } else {
-        Object.assign(node.style, { position: strategy, inset: 'auto', margin: '0' });
-        setAxisMargin(blockPosition ? 'block' : 'inline', mainAxis);
-        setAxisMargin(blockPosition ? 'inline' : 'block', crossAxis);
-        set('position-anchor', anchorName);
-
-        if (coverTarget) {
-          set('position-area', 'center');
-          set('align-self', blockPosition ? (position === ABOVE ? END : START) : align);
-          set('justify-self', blockPosition ? align : position === BEFORE ? END : START);
-          set('position-try-fallbacks', null);
-        } else {
-          set('position-area', positionArea);
-
-          /*
-           * Workaround for https://crbug.com/438334710: Chromium (<=130-ish) doesn't
-           * apply the implicit `anchor-center` self-alignment that the spec defines
-           * for single-keyword `position-area` values (`block-start`, `block-end`,
-           * `inline-start`, `inline-end`) or `span-all`.
-           */
-          if (align === CENTER) {
-            set('place-self', 'anchor-center');
-          } else {
-            set('place-self', null);
-            set('align-self', null);
-            set('justify-self', null);
-          }
-
-          set('position-try-fallbacks', pinned ? null : fallbackAreas);
-        }
-      }
-    });
-
-    return () => {
-      restoreStyles(node, styleOwner);
-      restoreAttribute(node, 'data-placement', attributeOwner);
-    };
-  }, [
-    containerEl,
-    cssMode,
-    jsMode,
-    anchorName,
-    positionArea,
-    placement,
-    fallbackAreas,
-    pinned,
-    position,
-    align,
-    mainAxis,
-    crossAxis,
-    coverTarget,
-    blockPosition,
-    strategy,
-    matchTargetSize,
-    styleOwner,
-    attributeOwner,
-  ]);
-
-  // Closed overlays don't promote their trigger to state until a container exists.
-  const triggerNodeRef = React.useRef<HTMLElement | null>(null);
-  const containerNodeRef = React.useRef<HTMLElement | null>(null);
-  const targetRef = React.useCallback(
-    (node: HTMLElement | null) => {
-      triggerNodeRef.current = node;
-      if (containerNodeRef.current || node === null) {
-        setTriggerEl(node);
-      }
-    },
-    [setTriggerEl],
-  );
-  const containerRef = React.useCallback(
-    (node: HTMLElement | null) => {
-      containerNodeRef.current = node;
-      setContainerEl(node);
-      setTriggerEl(node ? triggerNodeRef.current : null);
-    },
-    [setContainerEl, setTriggerEl],
-  );
-  const arrowRef = React.useCallback((node: HTMLElement | null) => setArrowEl(node), [setArrowEl]);
+  });
+  const containerRef = useCallbackRef<HTMLElement>(null, node => {
+    setContainerEl(node);
+    setTriggerEl(node ? targetRef.current : null);
+  });
+  const arrowRef = useCallbackRef<HTMLElement>(null, setArrowEl);
 
   return { targetRef, containerRef, arrowRef };
 }

@@ -1,11 +1,9 @@
 import { computePosition } from './utils/computePosition';
 import { createPositionManager } from './createPositionManager';
 import { POSITIONING_END_EVENT } from './constants';
-import { createElementWriter } from './utils/elementWrites';
 import type { OnPositioningEndEvent, PositioningPlacement } from './types';
 
 jest.mock('./utils/computePosition', () => ({
-  ...jest.requireActual('./utils/computePosition'),
   computePosition: jest.fn(),
 }));
 
@@ -257,115 +255,42 @@ describe('createPositionManager', () => {
 
     expect(listener).not.toHaveBeenCalled();
   });
-
-  it.each([
-    [{ useTransform: false }, ['', '', 'scale(1)']],
-    [{ matchTargetSize: 'width' as const }, ['var(--fui-match-target-size)', '', 'translate(1px, 2px)']],
-  ])(
-    'measures without what a replaced manager wrote for options that it does not have: %j',
-    async (options, expected) => {
-      const { container, target } = createTestElements();
-      container.style.transform = 'scale(1)';
-      const previous = createElementWriter(container);
-      previous.setStyle('--fui-match-target-size', '100px');
-      previous.setStyle('width', 'var(--fui-match-target-size)');
-      previous.setStyle('max-height', '50px');
-      previous.setStyle('transform', 'translate(1px, 2px)');
-      previous.stop();
-      let measured: string[] = [];
-      computePositionMock.mockImplementation(async () => {
-        const { style } = container;
-        measured = [style.width, style.maxHeight, style.transform];
-        return { x: 0, y: 0, placement: 'bottom', ...mockVisibility };
-      });
-
-      createPositionManager({
-        container,
-        target,
-        arrow: null,
-        strategy: 'absolute',
-        options: { ...options, disableUpdateOnResize: true },
-      });
-      await flushMicrotasks();
-
-      expect(measured).toEqual(expected);
-    },
-  );
-
-  it('measures without what a manager that was disposed before writing kept of a replaced one', async () => {
+  it('measures instead of computing and writing a position', async () => {
     const { container, target } = createTestElements();
-    container.style.transform = 'scale(1)';
-    const previous = createElementWriter(container);
-    previous.setStyle('--fui-match-target-size', '100px');
-    previous.setStyle('width', 'var(--fui-match-target-size)');
-    previous.setStyle('transform', 'translate(1px, 2px)');
-    previous.stop();
-    computePositionMock.mockImplementationOnce(
-      () =>
-        new Promise(() => {
-          // Never resolves
-        }),
+    container.style.cssText = 'position: absolute; top: 5px';
+    const listener = jest.fn();
+    container.addEventListener(POSITIONING_END_EVENT, listener);
+    const measure = jest.fn(() => ({
+      x: 0,
+      y: 0,
+      placement: 'top-start' as PositioningPlacement,
+      escaped: true,
+      referenceHidden: false,
+      intersecting: false,
+    }));
+
+    createPositionManager({ container, target, arrow: null, strategy: 'fixed', measure });
+    await flushMicrotasks();
+
+    expect(computePositionMock).not.toHaveBeenCalled();
+    expect(measure).toHaveBeenCalledTimes(1);
+    expect(container.style.cssText).toBe('position: absolute; top: 5px;');
+    expect(container.getAttribute('data-popper-placement')).toBe('top-start');
+    expect(container.hasAttribute('data-popper-escaped')).toBe(true);
+    expect(listener).toHaveBeenCalledWith(
+      expect.objectContaining({ detail: { placement: 'top-start', escaped: true, referenceHidden: false } }),
     );
-    let measured: string[] = [];
-    computePositionMock.mockImplementation(async () => {
-      measured = [container.style.width, container.style.transform];
-      return { x: 0, y: 0, placement: 'bottom', ...mockVisibility };
-    });
-    const managerOptions = { container, target, arrow: null, strategy: 'absolute' as const };
-
-    const disposed = createPositionManager({
-      ...managerOptions,
-      options: { matchTargetSize: 'width', disableUpdateOnResize: true },
-    });
-    await flushMicrotasks();
-    expect(container.style.transform).toBe('translate(1px, 2px)');
-    disposed.dispose();
-    createPositionManager({ ...managerOptions, options: { useTransform: false, disableUpdateOnResize: true } });
-    await flushMicrotasks();
-
-    expect(measured).toEqual(['', 'scale(1)']);
   });
 
-  it('does not write over the next manager with an in-flight update after dispose', async () => {
-    let write!: () => void;
-    computePositionMock.mockImplementationOnce(
-      (_target, _container, { writer }) =>
-        new Promise(resolve => {
-          write = () => {
-            writer!.setStyle('max-height', '10px');
-            resolve({ x: 0, y: 0, placement: 'bottom', ...mockVisibility });
-          };
-        }),
-    );
-    computePositionMock.mockResolvedValue({ x: 0, y: 0, placement: 'bottom', ...mockVisibility });
+  it('skips an update that is not measured', async () => {
     const { container, target } = createTestElements();
-    const managerOptions = { container, target, arrow: null, strategy: 'absolute' as const };
-    const manager = createPositionManager(managerOptions);
+    const listener = jest.fn();
+    container.addEventListener(POSITIONING_END_EVENT, listener);
+
+    createPositionManager({ container, target, arrow: null, strategy: 'fixed', measure: () => null });
     await flushMicrotasks();
 
-    manager.dispose();
-    createPositionManager({ ...managerOptions, options: { disableUpdateOnResize: true } });
-    await flushMicrotasks();
-    write();
-    await flushMicrotasks();
-
-    expect(container.style.maxHeight).toBe('');
-  });
-
-  it('keeps what another manager of the container wrote', async () => {
-    computePositionMock.mockResolvedValue({ x: 0, y: 0, placement: 'bottom', ...mockVisibility });
-    const { container, target } = createTestElements();
-    container.style.margin = '3px';
-    const managerOptions = { container, target, arrow: null, strategy: 'absolute' as const };
-    createPositionManager({ ...managerOptions, options: { disableUpdateOnResize: true } });
-    const other = createPositionManager({ ...managerOptions, options: { disableUpdateOnResize: true } });
-    await flushMicrotasks();
-
-    expect([container.style.margin, container.style.left, container.style.top]).toEqual(['0px', '0px', '0px']);
-
-    other.dispose();
-    await flushMicrotasks();
-
-    expect([container.style.margin, container.style.left, container.style.top]).toEqual(['0px', '0px', '0px']);
+    expect(listener).not.toHaveBeenCalled();
+    expect(container.hasAttribute('data-popper-placement')).toBe(false);
   });
 });

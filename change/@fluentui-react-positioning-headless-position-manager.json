@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat: export PositioningOptions and UsePositioningReturn types; report elements in an empty clip as hidden; stop in-flight updates of a disposed position manager; add internal exports for headless positioning",
+  "packageName": "@fluentui/react-positioning",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}

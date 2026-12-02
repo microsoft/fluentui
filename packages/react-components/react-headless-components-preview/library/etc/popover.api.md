@@ -17,6 +17,7 @@ import { PositioningShorthand } from '@fluentui/react-positioning';
 import type * as React_2 from 'react';
 import type { Slot } from '@fluentui/react-utilities';
 import type { TriggerProps } from '@fluentui/react-utilities';
+import { UsePositioningReturn } from '@fluentui/react-positioning';
 
 // @public
 export type OnOpenChangeData = EventData<string, React_2.SyntheticEvent | Event> & {
@@ -31,10 +32,7 @@ export const Popover: ComponentWithoutRef<PopoverProps>;
 
 // @public
 export type PopoverContextValue = Pick<PopoverState, 'open' | 'setOpen' | 'toggleOpen' | 'triggerRef' | 'contentRef' | 'arrowRef' | 'openOnHover' | 'openOnContext' | 'withArrow' | 'surfaceId' | 'inertTrapFocus'> & {
-    positioning: {
-        targetRef: React_2.RefCallback<HTMLElement>;
-        containerRef: React_2.RefCallback<HTMLElement>;
-    };
+    positioning: Pick<UsePositioningReturn, 'targetRef' | 'containerRef'>;
 };
 
 // @public
@@ -74,7 +72,7 @@ export type PopoverState = Required<Pick<PopoverProps, 'open' | 'inertTrapFocus'
         x: number;
         y: number;
     } | undefined) => void;
-    positioning: PositioningReturn;
+    positioning: UsePositioningReturn;
     surfaceId: string;
     shouldRenderSurface: boolean;
 };

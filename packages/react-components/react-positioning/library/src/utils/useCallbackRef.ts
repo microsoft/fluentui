@@ -14,9 +14,13 @@ import * as React from 'react';
  * @param callback - a callback to run when value changes
  *
  * @example
+ * ```ts
  * const ref = useCallbackRef(0, (newValue, oldValue) => console.log(oldValue, '->', newValue);
  * ref.current = 1;
  * // prints 0 -> 1
+ * ```
+ *
+ * @internal
  */
 export function useCallbackRef<T>(
   initialValue: T | null,

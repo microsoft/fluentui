@@ -7,7 +7,8 @@ import type {
   Strategy,
   TargetElement,
 } from './types';
-import { computePosition, MATCH_TARGET_SIZE_PROPERTY } from './utils/computePosition';
+import { computePosition } from './utils/computePosition';
+import type { ComputePositionResult } from './utils/computePosition';
 import { getWindow, px } from './utils/domGeometry';
 import { debounce } from './utils';
 import { listScrollParents } from './utils/listScrollParents';
@@ -19,9 +20,13 @@ import {
   POSITIONING_END_EVENT,
 } from './constants';
 import { createResizeObserver } from './utils/createResizeObserver';
-import { createElementWriter } from './utils/elementWrites';
 
-interface PositionManagerOptions {
+/**
+ * The options of `createPositionManager()`
+ *
+ * @internal
+ */
+export interface PositionManagerOptions {
   /**
    * The positioned element
    */
@@ -46,8 +51,11 @@ interface PositionManagerOptions {
    * [Floating UI placement](https://floating-ui.com/docs/computePosition#placement)
    */
   placement?: PositioningPlacement;
-  /** Releasing the claim of the claimant on the container releases what this manager wrote, see `usePositioning()` */
-  claimant?: object;
+  /**
+   * Measures the placement and the visibility of a container that is positioned otherwise (e.g. with CSS anchor
+   * positioning), instead of computing and writing its position. `null` skips the update (e.g. of a hidden container).
+   */
+  measure?: () => ComputePositionResult | null;
 }
 
 /**
@@ -56,9 +64,9 @@ interface PositionManagerOptions {
  */
 export function createPositionManager(managerOptions: PositionManagerOptions): PositionManager {
   let isDestroyed = false;
-  const { container, target, arrow, strategy, options = {}, claimant } = managerOptions;
+  const { container, target, arrow, strategy, options = {}, measure } = managerOptions;
   // Modifies whether the container is positioned using transform
-  const { useTransform = true, disableUpdateOnResize, matchTargetSize } = options;
+  const { useTransform = true, disableUpdateOnResize } = options;
   const targetWindow = getWindow(container) as (Window & typeof globalThis) | null;
   // Containers of documents without a window (e.g. `DOMParser`) can't be positioned
   if (!targetWindow) {
@@ -66,6 +74,7 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
     return { updatePosition: noop, dispose: noop };
   }
 
+  let observed = !measure;
   // When the dimensions of the target or the container change - trigger a position update,
   // unless disabled by the `disableUpdateOnResize` option
   const resizeObserver = disableUpdateOnResize
@@ -73,9 +82,15 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
     : createResizeObserver(targetWindow, entries => {
         // If content rect dimensions to go 0 -> very likely that `display: none` is being used to hide the element
         // In this case don't update and let users update imperatively
-        if (entries.every(entry => entry.contentRect.width > 0 && entry.contentRect.height > 0)) {
+        // A measured container was measured before the observer started: its first notification isn't a change. A
+        // measurement handles elements that stop rendering (e.g. a target that is hidden).
+        if (
+          observed &&
+          (measure || entries.every(entry => entry.contentRect.width > 0 && entry.contentRect.height > 0))
+        ) {
           updatePosition();
         }
+        observed = true;
       });
 
   let isFirstUpdate = true;
@@ -88,27 +103,11 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
     scrollTarget.addEventListener('scroll', updatePosition, { passive: true });
   };
 
-  const writer = createElementWriter(container, claimant);
-  const setStyles = (styles: Record<string, string>) =>
-    Object.entries(styles).forEach(([property, value]) => writer.setStyle(property, value));
-
   // When the container is first resolved, set position `fixed` to avoid scroll jumps.
   // Without this scroll jumps can occur when the element is rendered initially and receives focus
-  setStyles({ position: 'fixed', left: '0px', top: '0px', margin: '0px' });
-
-  // What every update rewrites after measuring, writes of a previous manager of the container for anything else (e.g.
-  // the size of options that this one doesn't have) are released before measuring. Only a width that matches the
-  // target is rewritten, another one (e.g. of `autoSize`) would be measured as the size of the container.
-  const rewritten: Parameters<typeof writer.releasePrevious>[0] = [
-    DATA_POSITIONING_PLACEMENT,
-    DATA_POSITIONING_INTERSECTING,
-    DATA_POSITIONING_ESCAPED,
-    DATA_POSITIONING_HIDDEN,
-    ...(useTransform ? ['transform'] : []),
-    ...(matchTargetSize
-      ? [MATCH_TARGET_SIZE_PROPERTY, ['width', `var(${MATCH_TARGET_SIZE_PROPERTY})`] as [string, string]]
-      : []),
-  ];
+  if (!measure) {
+    Object.assign(container.style, { position: 'fixed', left: 0, top: 0, margin: 0 });
+  }
 
   const forceUpdate = () => {
     // debounced update can still occur afterwards
@@ -126,23 +125,28 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
       isFirstUpdate = false;
     }
 
-    writer.setStyle('position', strategy);
-    writer.releasePrevious(rewritten);
-    computePosition(target, container, { ...managerOptions, writer })
-      .then(({ x, y, placement, arrow: arrowCoordinates, intersecting, escaped, referenceHidden }) => {
+    if (!measure) {
+      container.style.position = strategy;
+    }
+    (measure
+      ? Promise.resolve(measure())
+      : computePosition(target, container, { ...managerOptions, stopped: () => isDestroyed })
+    )
+      .then(result => {
         // Promise can still resolve after destruction
         // early return to avoid applying outdated position
-        if (isDestroyed) {
+        if (isDestroyed || !result) {
           return;
         }
+        const { x, y, placement, arrow: arrowCoordinates, intersecting, escaped, referenceHidden } = result;
 
         if (arrow && arrowCoordinates) {
           Object.assign(arrow.style, { left: px(arrowCoordinates.x), top: px(arrowCoordinates.y) });
         }
-        writer.setAttribute(DATA_POSITIONING_PLACEMENT, placement);
-        writer.setAttribute(DATA_POSITIONING_INTERSECTING, intersecting ? '' : null);
-        writer.setAttribute(DATA_POSITIONING_ESCAPED, escaped ? '' : null);
-        writer.setAttribute(DATA_POSITIONING_HIDDEN, referenceHidden ? '' : null);
+        container.setAttribute(DATA_POSITIONING_PLACEMENT, placement);
+        container.toggleAttribute(DATA_POSITIONING_INTERSECTING, intersecting);
+        container.toggleAttribute(DATA_POSITIONING_ESCAPED, escaped);
+        container.toggleAttribute(DATA_POSITIONING_HIDDEN, referenceHidden);
 
         // Round so that the coordinates land on device pixels.
         // This prevents blurriness in cases where the browser doesn't apply pixel snapping, such as when other
@@ -151,15 +155,19 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
         const devicePixelRatio = targetWindow.devicePixelRatio || 1;
         const left = px(Math.round(x * devicePixelRatio) / devicePixelRatio);
         const top = px(Math.round(y * devicePixelRatio) / devicePixelRatio);
-        setStyles(
-          useTransform
-            ? {
-                // Layer acceleration can disable subpixel rendering which causes slightly
-                // blurry text on low PPI displays, so we want to use 2D transforms instead
-                transform: devicePixelRatio <= 1 ? `translate(${left}, ${top})` : `translate3d(${left}, ${top}, 0)`,
-              }
-            : { left, top },
-        );
+        if (!measure) {
+          Object.assign(
+            container.style,
+            useTransform
+              ? {
+                  // Layer acceleration can disable subpixel rendering which causes slightly
+                  // blurry text on low PPI displays, so we want to use 2D transforms instead
+                  transform: devicePixelRatio <= 1 ? `translate(${left}, ${top})` : `translate3d(${left}, ${top}, 0)`,
+                }
+              : { left, top },
+          );
+        }
+
         container.dispatchEvent(
           new CustomEvent<OnPositioningEndEventDetail>(POSITIONING_END_EVENT, {
             detail: {
@@ -189,8 +197,6 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
 
   const dispose = () => {
     isDestroyed = true;
-    // An in-flight update must not write over the next manager of the container
-    writer.stop();
 
     targetWindow.removeEventListener('resize', updatePosition);
     scrollTargets.forEach(scrollTarget => {

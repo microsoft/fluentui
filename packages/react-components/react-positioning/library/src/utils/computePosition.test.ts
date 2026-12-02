@@ -18,6 +18,32 @@ describe('computePosition', () => {
     expect(result).toMatchObject({ escaped: false, referenceHidden: false });
   });
 
+  it('does not write once it is stopped while it waits to measure', async () => {
+    const target = document.createElement('button');
+    const container = document.createElement('div');
+    container.style.height = '600px';
+    document.body.append(target, container);
+    jest.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(100);
+    jest.spyOn(container, 'getBoundingClientRect').mockReturnValue({ height: 600, width: 10 } as DOMRect);
+    let stopped = false;
+
+    const result = computePosition(target, container, {
+      placement: 'bottom',
+      strategy: 'fixed',
+      options: { autoSize: 'height' },
+      stopped: () => stopped,
+    });
+    // The reset of the sizing is written synchronously, the sizing after measuring
+    expect(container.style.height).toBe('');
+    stopped = true;
+    container.style.height = '600px';
+    await result;
+
+    expect(container.style.height).toBe('600px');
+    expect(container.style.maxHeight).toBe('');
+    expect(container.style.boxSizing).toBe('');
+  });
+
   it('reports hidden elements outside of the layout viewport', async () => {
     const target = document.createElement('button');
     const container = document.createElement('div');

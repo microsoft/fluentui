@@ -19,7 +19,13 @@ export type AutoSize = 'height' | 'height-always' | 'width' | 'width-always' | '
 export type Boundary = PositioningBoundary;
 
 // @internal
-export function claimPositioningContainer(element: HTMLElement, claimant: object): () => void;
+export type ComputePositionResult = Coords & {
+    placement: PositioningPlacement;
+    arrow?: Partial<Coords>;
+    escaped: boolean;
+    referenceHidden: boolean;
+    intersecting: boolean;
+};
 
 // @internal
 export function createArrowHeightStyles(arrowHeight: number): GriffelStyle;
@@ -35,11 +41,35 @@ export type CreateArrowStylesOptions = {
     borderColor?: GriffelStyle['borderBottomColor'];
 };
 
+// @internal (undocumented)
+export function createPositionManager(managerOptions: PositionManagerOptions): PositionManager;
+
 // @public @deprecated
 export function createSlideStyles(mainAxis: number): GriffelStyle;
 
 // @public
 export function createVirtualElementFromClick(nativeEvent: MouseEvent): PositioningVirtualElement;
+
+// @internal (undocumented)
+export const DATA_POSITIONING_ESCAPED = "data-popper-escaped";
+
+// @internal (undocumented)
+export const DATA_POSITIONING_HIDDEN = "data-popper-reference-hidden";
+
+// @internal (undocumented)
+export const DATA_POSITIONING_INTERSECTING = "data-popper-is-intersecting";
+
+// @internal (undocumented)
+export const DATA_POSITIONING_PLACEMENT = "data-popper-placement";
+
+// @internal
+export const fromPhysicalPlacement: (side: Side, alignment?: "start" | "end") => {
+    position: Position;
+    alignment?: Alignment;
+};
+
+// @internal
+export const getClippingRect: (element: Element, boundary: ClippingBoundary, floatingWindow?: Window, strategy?: Strategy) => PositioningRect;
 
 // @internal
 export const getScrollAncestors: (element: Element) => HTMLElement[];
@@ -73,6 +103,12 @@ export type OffsetShorthand = number;
 // @public (undocumented)
 export type Position = 'above' | 'below' | 'before' | 'after';
 
+// @internal
+export const POSITIONING_END_EVENT = "fui-positioningend";
+
+// @internal
+export const POSITIONING_OPTION_KEYS: (keyof PositioningOptions)[];
+
 // @public
 export const POSITIONING_SLIDE_DIRECTION_VAR_X = "--fui-positioning-slide-direction-x";
 
@@ -100,6 +136,42 @@ export type PositioningImperativeRef = {
     updatePosition: () => void;
     setTarget: (target: TargetElement | null) => void;
 };
+
+// @public
+export interface PositioningOptions {
+    align?: Alignment;
+    arrowPadding?: number;
+    autoSize?: AutoSize;
+    coverTarget?: boolean;
+    disableUpdateOnResize?: boolean;
+    enabled?: boolean;
+    fallbackPositions?: PositioningShorthandValue[];
+    flipBoundary?: PositioningBoundary | null;
+    flipBoundaryPadding?: number | Partial<{
+        top: number;
+        end: number;
+        bottom: number;
+        start: number;
+    }>;
+    matchTargetSize?: 'width';
+    offset?: Offset;
+    onPositioningEnd?: (e: OnPositioningEndEvent) => void;
+    overflowBoundary?: PositioningBoundary | null;
+    overflowBoundaryPadding?: number | Partial<{
+        top: number;
+        end: number;
+        bottom: number;
+        start: number;
+    }>;
+    pinned?: boolean;
+    position?: Position;
+    // @deprecated
+    positionFixed?: boolean;
+    shiftToCoverTarget?: boolean;
+    strategy?: 'absolute' | 'fixed';
+    unstable_disableTether?: boolean | 'all';
+    useTransform?: boolean;
+}
 
 // @public
 export interface PositioningProps extends Pick<PositioningOptions, 'align' | 'arrowPadding' | 'autoSize' | 'coverTarget' | 'fallbackPositions' | 'flipBoundary' | 'flipBoundaryPadding' | 'offset' | 'overflowBoundary' | 'overflowBoundaryPadding' | 'pinned' | 'position' | 'strategy' | 'useTransform' | 'matchTargetSize' | 'onPositioningEnd' | 'disableUpdateOnResize' | 'shiftToCoverTarget'> {
@@ -137,7 +209,17 @@ export type PositioningVirtualElement = {
 };
 
 // @internal
-export function releaseContainerWrites(element: HTMLElement, owner: object, name?: string): void;
+export interface PositionManagerOptions {
+    arrow: HTMLElement | null;
+    container: HTMLElement;
+    // (undocumented)
+    isRtl?: boolean;
+    measure?: () => ComputePositionResult | null;
+    options?: PositioningOptions;
+    placement?: PositioningPlacement;
+    strategy: Strategy;
+    target: TargetElement;
+}
 
 // @public (undocumented)
 export function resolvePositioningShorthand(shorthand: PositioningShorthand | undefined | null): Readonly<PositioningProps>;
@@ -145,14 +227,30 @@ export function resolvePositioningShorthand(shorthand: PositioningShorthand | un
 // @public (undocumented)
 export type SetVirtualMouseTarget = (event: React_2.MouseEvent | MouseEvent | undefined | null) => void;
 
+// @internal
+export const toPhysicalPlacement: (align?: Alignment, position?: Position, rtl?: boolean) => PositioningPlacement | undefined;
+
+// @internal
+export function useCallbackRef<T>(initialValue: T | null, callback: (newValue: T | null, lastValue: T | null) => void): React_2.MutableRefObject<T | null>;
+
 // @internal (undocumented)
-export function usePositioning(options: PositioningProps & PositioningOptions, configure?: PositioningConfigurationFn, claimant?: object): UsePositioningReturn;
+export function usePositioning(options: PositioningProps & PositioningOptions): UsePositioningReturn;
 
 // @internal
 export const usePositioningConfiguration: () => PositioningConfigurationFn;
 
 // @internal
 export const usePositioningMouseTarget: (initialState?: PositioningVirtualElement | (() => PositioningVirtualElement)) => readonly [PositioningVirtualElement | undefined, SetVirtualMouseTarget];
+
+// @public (undocumented)
+export interface UsePositioningReturn {
+    // (undocumented)
+    arrowRef: React_2.MutableRefObject<any>;
+    // (undocumented)
+    containerRef: React_2.MutableRefObject<any>;
+    // (undocumented)
+    targetRef: React_2.MutableRefObject<any>;
+}
 
 // @public
 export function usePositioningSlideDirection(options: UsePositioningSlideDirectionOptions): NonNullable<PositioningProps['onPositioningEnd']>;
@@ -174,12 +272,6 @@ export type UseSafeZoneOptions = {
     onSafeZoneLeave?: (e: React_2.MouseEvent) => void;
     onSafeZoneTimeout?: () => void;
 };
-
-// @internal
-export function writeContainerAttribute(element: HTMLElement, owner: object, name: string, value: string | null): void;
-
-// @internal
-export function writeContainerStyles(element: HTMLElement, owner: object, properties: string[], write: () => void): void;
 
 // (No @packageDocumentation comment for this package)
 

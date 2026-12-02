@@ -14,12 +14,13 @@ import { OffsetShorthand } from '@fluentui/react-positioning';
 import { Position } from '@fluentui/react-positioning';
 import { PositioningBoundary } from '@fluentui/react-positioning';
 import { PositioningImperativeRef } from '@fluentui/react-positioning';
+import { PositioningOptions } from '@fluentui/react-positioning';
 import { PositioningProps } from '@fluentui/react-positioning';
 import { PositioningRect } from '@fluentui/react-positioning';
 import { PositioningShorthand } from '@fluentui/react-positioning';
 import { PositioningShorthandValue } from '@fluentui/react-positioning';
 import { PositioningVirtualElement } from '@fluentui/react-positioning';
-import type * as React_2 from 'react';
+import { UsePositioningReturn } from '@fluentui/react-positioning';
 
 export { Alignment }
 
@@ -51,16 +52,11 @@ export { PositioningBoundary }
 
 export { PositioningImperativeRef }
 
+export { PositioningOptions }
+
 export { PositioningProps }
 
 export { PositioningRect }
-
-// @public (undocumented)
-export type PositioningReturn = {
-    targetRef: React_2.RefCallback<HTMLElement>;
-    containerRef: React_2.RefCallback<HTMLElement>;
-    arrowRef: React_2.RefCallback<HTMLElement>;
-};
 
 export { PositioningShorthand }
 
@@ -80,12 +76,9 @@ export const POSITIONS: {
 export const resolvePositioningShorthand: ResolvePositioningShorthand;
 
 // @public
-export function usePositioning(options: UsePositioningOptions): PositioningReturn;
+export function usePositioning(options: PositioningProps & PositioningOptions): UsePositioningReturn;
 
-// @public
-export type UsePositioningOptions = PositioningProps & {
-    enabled?: boolean;
-};
+export { UsePositioningReturn }
 
 // (No @packageDocumentation comment for this package)
 

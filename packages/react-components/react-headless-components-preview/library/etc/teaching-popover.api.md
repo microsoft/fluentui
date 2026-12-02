@@ -51,6 +51,7 @@ import { TeachingPopoverTitleBaseProps as TeachingPopoverTitleProps } from '@flu
 import { TeachingPopoverTitleSlots } from '@fluentui/react-teaching-popover';
 import { TeachingPopoverTitleBaseState as TeachingPopoverTitleState } from '@fluentui/react-teaching-popover';
 import type { TriggerProps } from '@fluentui/react-utilities';
+import { UsePositioningReturn } from '@fluentui/react-positioning';
 import { useTeachingPopoverBody_unstable as useTeachingPopoverBody } from '@fluentui/react-teaching-popover';
 import { useTeachingPopoverCarouselBase_unstable as useTeachingPopoverCarousel } from '@fluentui/react-teaching-popover';
 import { useTeachingPopoverCarouselCard_unstable as useTeachingPopoverCarouselCard } from '@fluentui/react-teaching-popover';
@@ -257,7 +258,7 @@ export type TeachingPopoverState = Required<Pick<TeachingPopoverProps, 'open' | 
         x: number;
         y: number;
     } | undefined) => void;
-    positioning: PositioningReturn;
+    positioning: UsePositioningReturn;
     surfaceId: string;
     shouldRenderSurface: boolean;
 };

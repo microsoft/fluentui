@@ -15,9 +15,9 @@ export type {
   PositioningImperativeRef,
   PositioningProps,
   PositioningRect,
-  PositioningReturn,
+  UsePositioningReturn,
   PositioningShorthand,
   PositioningShorthandValue,
   PositioningVirtualElement,
-  UsePositioningOptions,
+  PositioningOptions,
 } from './types';

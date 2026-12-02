@@ -295,7 +295,11 @@ export const getReferenceRect = (
   );
 };
 
-/** The visible area of the element within the boundary, in viewport pixels of `floatingWindow` */
+/**
+ * The visible area of the element within the boundary, in viewport pixels of `floatingWindow`
+ *
+ * @internal
+ */
 export const getClippingRect = (
   element: Element,
   boundary: ClippingBoundary,

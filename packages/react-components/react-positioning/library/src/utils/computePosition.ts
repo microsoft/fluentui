@@ -14,8 +14,6 @@ import { getBoundary } from './getBoundary';
 import { toPhysicalPlacement } from './toPhysicalPlacement';
 import { fromPhysicalPlacement } from './fromPhysicalPlacement';
 import { getAutoSizeDimensions } from './normalizeAutoSize';
-import type { ElementWriter } from './elementWrites';
-import { createElementWriter } from './elementWrites';
 import {
   getClippingRect,
   getCoordinateSpace,
@@ -36,11 +34,16 @@ type Options = {
   options?: PositioningOptions;
   isRtl?: boolean;
   arrow?: HTMLElement | null;
-  /** Writes the styles of the container */
-  writer?: ElementWriter;
+  /** Whether the update was stopped (e.g. its position manager was disposed), then it doesn't write anymore */
+  stopped?: () => boolean;
 };
 type Axis = 'x' | 'y';
 type Coords = Record<Axis, number>;
+/**
+ * The position of the floating element, its placement and visibility
+ *
+ * @internal
+ */
 export type ComputePositionResult = Coords & {
   placement: PositioningPlacement;
   /** Arrow offset along the alignment axis, `undefined` without an arrow */
@@ -52,9 +55,6 @@ export type ComputePositionResult = Coords & {
   /** The floating element crosses the top or bottom clipping edge */
   intersecting: boolean;
 };
-
-/** The custom property that holds the width of the target with `matchTargetSize` */
-export const MATCH_TARGET_SIZE_PROPERTY = '--fui-match-target-size';
 
 const TOP = 'top';
 const RIGHT = 'right';
@@ -116,14 +116,7 @@ const shiftOverflow = (coords: Coords, axis: Axis, overflow: SideObject) =>
 export async function computePosition(
   target: TargetElement,
   container: HTMLElement,
-  {
-    placement: initial = BOTTOM,
-    strategy,
-    options = {},
-    isRtl,
-    arrow,
-    writer = createElementWriter(container),
-  }: Options,
+  { placement: initial = BOTTOM, strategy, options = {}, isRtl, arrow, stopped }: Options,
 ): Promise<ComputePositionResult> {
   const {
     autoSize: rawAutoSize,
@@ -142,7 +135,7 @@ export async function computePosition(
   } = options;
   const css = container.style;
   // An empty value removes the property
-  const setStyle = (property: string, value = '') => writer.setStyle(property, value);
+  const setStyle = (property: string, value = '') => css.setProperty(property, value);
   const autoSize = getAutoSizeDimensions(rawAutoSize);
   for (const dimension of autoSize) {
     setStyle('box-sizing');
@@ -155,6 +148,10 @@ export async function computePosition(
   // event), move it first ("measures an auto-sized list after observers..." regressions). A run started within the
   // wait measures the auto-size styles of the previous one, like Floating UI. Later measurements are synchronous.
   await await await 0;
+  // A stopped update must not write over what replaced it, the result is discarded
+  if (stopped?.()) {
+    return {} as ComputePositionResult;
+  }
   const rtl = getStyle(container).direction === 'rtl';
   const referenceElement = 'nodeType' in target ? target : target.contextElement || getRoot(container);
   const clip = (element: Element, boundary?: PositioningBoundary | null) =>
@@ -249,13 +246,14 @@ export async function computePosition(
       }
     }
     preserveCoordinates = false;
-    const matchProperty = MATCH_TARGET_SIZE_PROPERTY;
-    // Rewriting the size that is already matched keeps it, e.g. when a new position manager takes over
-    if (matchWidth && (r.width !== f.width || css.getPropertyValue(matchProperty))) {
-      setStyle(matchProperty, px(r.width));
-      writer.setDefaultStyle('width', `var(${matchProperty})`);
+    if (matchWidth && r.width !== f.width) {
+      const property = '--fui-match-target-size';
+      setStyle(property, px(r.width));
+      if (!css.width) {
+        css.width = `var(${property})`;
+      }
       matchWidth = undefined;
-      if (resetsLeft && r.width !== f.width) {
+      if (resetsLeft) {
         rects = measure();
         continue;
       }
@@ -330,7 +328,9 @@ export async function computePosition(
         if (f[dimension] > size) {
           setStyle(dimension, px(size));
           const property = `overflow-${axis}`;
-          writer.setDefaultStyle(property, 'auto');
+          if (!css.getPropertyValue(property)) {
+            setStyle(property, 'auto');
+          }
         }
       }
       const dimensions = getDimensions(container);
