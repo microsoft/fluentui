@@ -149,6 +149,10 @@ describe('createPlacementMeasure', () => {
       );
     });
 
+    it('aligns a narrower container with one edge flush, even if the other edge differs by the cross axis offset', () => {
+      expect(place([100, 100, 100, 40], [100, 150, 80, 50], { position: 'below', crossAxis: 20 })).toBe('bottom-start');
+    });
+
     it('aligns an edge that the cross axis offset moves', () => {
       expect(place([100, 100, 100, 40], [104, 150, 60, 50], { crossAxis: 4 })).toBe('bottom-start');
       expect(place([100, 100, 100, 40], [104, 150, 60, 50])).toBe('bottom');

@@ -65,7 +65,8 @@ const detectPlacement = (
   const startDelta = Math.abs(block ? f.left - r.left : f.top - r.top);
   const endDelta = Math.abs(block ? f.right - r.right : f.bottom - r.bottom);
   const isOffset = (delta: number) => Math.abs(delta - Math.abs(crossAxis)) <= TOLERANCE;
-  if ((startDelta <= TOLERANCE || isOffset(startDelta)) && (endDelta <= TOLERANCE || isOffset(endDelta))) {
+  // Equal extents, as both deltas are equal, aligned or moved by the cross axis offset
+  if (Math.abs(startDelta - endDelta) <= TOLERANCE && (startDelta <= TOLERANCE || isOffset(startDelta))) {
     const [configuredSide, alignment] = configured.split('-');
     // The configured alignment is of the other axis when the side flipped to it
     return alignment && (configuredSide === 'top' || configuredSide === 'bottom') === block

@@ -1271,6 +1271,70 @@ describe('usePositioning with options that need JavaScript', () => {
     container.remove();
   });
 
+  it('keeps a consumer margin changed before the first JavaScript update completes when it is disabled', () => {
+    const result = mountHook({ autoSize: true });
+    const target = document.createElement('div');
+    const container = document.createElement('div');
+    act(() => {
+      result.current.targetRef.current = target;
+      result.current.containerRef.current = container;
+    });
+    expect(container.style.marginTop).toBe('0px');
+    container.style.marginTop = '7px';
+
+    result.rerender({ autoSize: true, enabled: false });
+
+    expect(container.style.marginTop).toBe('7px');
+  });
+
+  it.each([
+    ['changes', '7px'],
+    ['removes', ''],
+  ] as const)(
+    'keeps a margin that a consumer %s between JavaScript updates when it is disabled',
+    async (_, consumerMargin) => {
+      const positioningRef = React.createRef<{ updatePosition: () => void }>();
+      const ref = positioningRef as UsePositioningOptions['positioningRef'];
+      const result = mountHook({ autoSize: true, positioningRef: ref });
+      const target = document.createElement('div');
+      const container = document.createElement('div');
+      container.style.marginTop = '3px';
+      document.body.append(target, container);
+      mockRect(target, { left: 450, top: 300, width: 100, height: 40 });
+      mockRect(container, { left: 450, top: 340, width: 100, height: 100 });
+      act(() => {
+        result.current.targetRef.current = target;
+        result.current.containerRef.current = container;
+      });
+      await flushPositioning();
+      container.style.marginTop = consumerMargin;
+      act(() => positioningRef.current?.updatePosition());
+      await flushPositioning();
+
+      result.rerender({ autoSize: true, positioningRef: ref, enabled: false });
+
+      expect(container.style.marginTop).toBe(consumerMargin);
+      target.remove();
+      container.remove();
+    },
+  );
+
+  it('does not write the insets while JavaScript has no target', () => {
+    const result = mountHook({ autoSize: true });
+    const container = document.createElement('div');
+    container.style.top = '12px';
+    act(() => {
+      result.current.containerRef.current = container;
+    });
+    expect(container.style.top).toBe('12px');
+    expect(container.style.left).toBe('');
+
+    result.rerender({ autoSize: true, enabled: false });
+
+    expect(container.style.top).toBe('12px');
+    expect(container.style.left).toBe('');
+  });
+
   it('positions in JavaScript when there is an arrow', () => {
     const { result, target, container } = mountWithTargets({ position: 'below' });
     expect(container).toHaveStyle({ positionArea: 'block-end' });

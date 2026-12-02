@@ -58,20 +58,20 @@ const CSS_STYLES = (
 
 /**
  * The longhands that `@fluentui/react-positioning` writes with the options, restored when it stops positioning the
- * container. Only these: a consumer may change the others (e.g. its height without `autoSize`) while it positions.
+ * container: once when its position manager is created (and the insets of this hook), with each update, and the sizing
+ * that each update clears before it measures. Only these: a consumer may change the others (e.g. its height without
+ * `autoSize`) while it positions.
  */
 const getJavaScriptStyles = ({ autoSize, matchTargetSize, useTransform }: PositioningConfigurationFnOptions) => {
-  // Only the axes that `autoSize` sizes
   const dimensions = getAutoSizeDimensions(autoSize);
-  return (
-    `position left top ${MARGINS}` +
-    (useTransform === false ? '' : ' transform') +
-    (dimensions.length ? ' box-sizing' : '') +
-    dimensions
-      .map(dimension => ` ${dimension} max-${dimension} overflow-${dimension === 'width' ? 'x' : 'y'}`)
-      .join('') +
-    (matchTargetSize ? ' width --fui-match-target-size' : '')
-  ).split(' ');
+  const transform = useTransform !== false;
+  return [
+    `right bottom ${MARGINS}${transform ? ' left top' : ''}`,
+    `position ${transform ? 'transform' : 'left top'}` +
+      dimensions.map(dimension => ` overflow-${dimension === 'width' ? 'x' : 'y'}`).join('') +
+      (matchTargetSize ? ' --fui-match-target-size' + (dimensions.includes('width') ? '' : ' width') : ''),
+    (dimensions.length ? 'box-sizing' : '') + dimensions.map(dimension => ` ${dimension} max-${dimension}`).join(''),
+  ].map(list => list.split(' ').filter(Boolean));
 };
 
 /** The physical placement of the container, in the format of the `position` and `align` options */
@@ -219,20 +219,22 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
       !win.CSS?.supports?.('(anchor-name: --a) and (position-area: top)') ||
       needsJavaScript(resolved, target, arrowEl, container);
     // What is restored once the engine stops positioning, unless it was changed since it was recorded: the styles that
-    // this hook writes once (of CSS anchor positioning, or the insets that the JavaScript engine doesn't write), and
-    // the attributes that each update writes
+    // are written once (of CSS anchor positioning, or when the JavaScript engine starts), recorded after they are
+    // written, and the attributes, recorded after each update too. The JavaScript engine only writes with a target.
+    const [writtenOnce, writtenByUpdates, clearedByUpdates] = getJavaScriptStyles(resolved);
     const styles = snapshot(
       container,
-      javascript ? ['right', 'bottom'] : matchTargetSize === 'width' ? [...CSS_STYLES, 'width'] : CSS_STYLES,
+      !javascript ? (matchTargetSize === 'width' ? [...CSS_STYLES, 'width'] : CSS_STYLES) : target ? writtenOnce : [],
       [],
     );
     const attributes = snapshot(container, [], ATTRIBUTES);
-    // The styles that the JavaScript engine writes with each update, of the container and of the arrow. Everything is
-    // restored until an update completes (e.g. its first strategy write), and what it clears to measure too.
+    // The styles that the JavaScript engine writes with each update, of the container and of the arrow, recorded when
+    // an update completes: until then everything is restored (e.g. the strategy of the first update). What an update
+    // clears before it measures is restored too.
     const updates =
       javascript && target
-        ? [snapshot(container, getJavaScriptStyles(resolved), [], true)].concat(
-            arrowEl ? [snapshot(arrowEl, ['left', 'top'], [], true)] : [],
+        ? [snapshot(container, writtenByUpdates, []), snapshot(container, clearedByUpdates, [], true)].concat(
+            arrowEl ? [snapshot(arrowEl, ['left', 'top'], [])] : [],
           )
         : [];
     const snapshots = [styles, attributes, ...updates];
@@ -249,7 +251,9 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
     };
     container.addEventListener(POSITIONING_END_EVENT, onEnd);
     container.setAttribute(DATA_PLACEMENT, getPlacementString(position, align));
-    INSETS.split(' ').forEach(side => set(side, 'auto'));
+    if (!javascript || target) {
+      INSETS.split(' ').forEach(side => set(side, 'auto'));
+    }
 
     // Measures what CSS positions instead of positioning it in JavaScript
     let measure: (() => ComputePositionResult | null) | undefined;
