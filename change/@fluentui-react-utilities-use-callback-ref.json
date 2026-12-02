@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "feat: add internal useCallbackRef() hook, moved from @fluentui/react-positioning",
+  "comment": "feat: add useCallbackRef hook, moved from @fluentui/react-positioning",
   "packageName": "@fluentui/react-utilities",
   "email": "dmytrokirpa@microsoft.com",
   "dependentChangeType": "patch"
