@@ -861,6 +861,26 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
       ],
     },
     {
+      name: 'the object rest of a generic union narrowed to a partially overlapping tag keeps the branch that may share it',
+      filename,
+      code: `${prelude}
+        type Tagged<K extends string> = { kind: K };
+        type Source = (React.ReactPortal & Tagged<'portal' | 'both'>) | (React.ReactElement & Tagged<'both' | 'element'>);
+        declare const source: Source;
+        const { children, ...rest } = source;
+        declare function isPortalish(value: unknown): value is Tagged<'portal' | 'both'>;
+        if (isPortalish(rest)) {
+          slot.always({ ...rest }, { elementType: 'span' });
+        }
+      `,
+      errors: [
+        {
+          messageId: 'customProps',
+          data: { names: '`kind`, `props`, `type`', tags: 'span', verb: 'are', pronoun: 'them' },
+        },
+      ],
+    },
+    {
       name: 'a component template literal index signature does not accept props that do not match it',
       filename,
       code: `${prelude}

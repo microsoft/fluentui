@@ -1198,29 +1198,62 @@ module.exports = createRule({
     /**
      * Properties of different instantiations of a generic type (like `kind` of `Tagged<'portal'>` and
      * `Tagged<'element'>`) share their declarations, so their instantiated types are compared too: a rest property
-     * whose type is incompatible with the source property's type in both directions cannot have been copied from it.
-     * Types that involve type variables are not compared, so a source is never excluded on account of them.
+     * cannot have been copied from a source property only when their types provably share no value. That is only
+     * decided for finite unions of literal (unit) types; any other type, including one that involves type variables,
+     * may overlap, so a source is never excluded on account of it. Assignability is not enough: `'portal' | 'both'`
+     * and `'both' | 'element'` are assignable in neither direction, yet both may be `'both'`.
      * @param {ts.Symbol} restProp
      * @param {ts.Symbol} sourceProp
      */
     function mayHaveSamePropertyType(restProp, sourceProp) {
-      if (restProp === sourceProp) {
+      // both may be missing, whatever their declared types
+      if (restProp === sourceProp || (isOptional(restProp) && isOptional(sourceProp))) {
         return true;
       }
-      const restType = typeChecker.getTypeOfSymbol(restProp);
-      const sourcePropType = typeChecker.getTypeOfSymbol(sourceProp);
-      if (
-        isUnknownType(restType) ||
-        isUnknownType(sourcePropType) ||
-        containsTypeVariables(restType) ||
-        containsTypeVariables(sourcePropType)
-      ) {
+      const restValues = getUnitValueKeys(typeChecker.getTypeOfSymbol(restProp));
+      const sourceValues = getUnitValueKeys(typeChecker.getTypeOfSymbol(sourceProp));
+      if (restValues === undefined || sourceValues === undefined) {
         return true;
       }
-      return (
-        typeChecker.isTypeAssignableTo(restType, sourcePropType) ||
-        typeChecker.isTypeAssignableTo(sourcePropType, restType)
-      );
+      for (const value of restValues) {
+        if (sourceValues.has(value)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    /**
+     * @param {ts.Type} type
+     * @returns {Set<string> | undefined} a key for each value of a finite union of literal types, or undefined when
+     * the type is not one (so its values cannot be enumerated). Enum members are keyed by their value, so members of
+     * different enums with the same value are treated as possibly equal.
+     */
+    function getUnitValueKeys(type) {
+      /** @type {Set<string>} */
+      const keys = new Set();
+      for (const constituent of type.isUnion() ? type.types : [type]) {
+        if (constituent.isStringLiteral()) {
+          keys.add(`string:${constituent.value}`);
+        } else if (constituent.isNumberLiteral()) {
+          keys.add(`number:${constituent.value}`);
+        } else if (isTypeFlagSet(constituent, ts.TypeFlags.BigIntLiteral)) {
+          const { negative, base10Value } = /** @type {ts.BigIntLiteralType} */ (constituent).value;
+          keys.add(`bigint:${negative && base10Value !== '0' ? '-' : ''}${base10Value}`);
+        } else if (isTypeFlagSet(constituent, ts.TypeFlags.BooleanLiteral)) {
+          keys.add(`boolean:${typeChecker.typeToString(constituent)}`);
+        } else if (
+          isTypeFlagSet(constituent, ts.TypeFlags.Undefined) ||
+          isTypeFlagSet(constituent, ts.TypeFlags.Void)
+        ) {
+          keys.add('undefined');
+        } else if (isTypeFlagSet(constituent, ts.TypeFlags.Null)) {
+          keys.add('null');
+        } else {
+          return undefined;
+        }
+      }
+      return keys;
     }
 
     /**
