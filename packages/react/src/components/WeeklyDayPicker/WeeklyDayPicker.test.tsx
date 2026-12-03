@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { WeeklyDayPicker } from './WeeklyDayPicker';
 import { resetIds } from '@fluentui/utilities';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { DayOfWeek } from '@fluentui/date-time-utilities';
 import { defaultWeeklyDayPickerStrings } from './defaults';
 import { isConformant } from '../../common/isConformant';
@@ -33,6 +33,25 @@ describe('WeeklyDayPicker', () => {
       />,
     );
     expect(container.firstChild).toMatchSnapshot();
+  });
+
+  it('updates collapsed week numbers during next and previous navigation across a month and year', () => {
+    const { getAllByRole, getByRole } = render(
+      <WeeklyDayPicker strings={defaultWeeklyDayPickerStrings} today={new Date(2026, 11, 23)} showWeekNumbers />,
+    );
+    const expectWeekNumber = (expected: string) => {
+      expect(getAllByRole('rowheader').map(header => header.textContent)).toEqual([expected]);
+    };
+
+    expectWeekNumber('52');
+    fireEvent.click(getByRole('button', { name: /^Next week/ }));
+    expectWeekNumber('1');
+    fireEvent.click(getByRole('button', { name: /^Next week/ }));
+    expectWeekNumber('2');
+    fireEvent.click(getByRole('button', { name: /^Previous week/ }));
+    expectWeekNumber('1');
+    fireEvent.click(getByRole('button', { name: /^Previous week/ }));
+    expectWeekNumber('52');
   });
 
   isConformant({
