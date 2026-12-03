@@ -122,6 +122,7 @@ describe('createPositionManager', () => {
       computePositionMock.mockClear();
       const add = jest.spyOn(document, 'addEventListener');
       const getComputedStyle = jest.spyOn(window, 'getComputedStyle');
+      const getRootNode = jest.spyOn(Node.prototype, 'getRootNode');
 
       scroller.style.overflow = 'auto';
       manager.updatePosition();
@@ -131,6 +132,44 @@ describe('createPositionManager', () => {
       expect(computePositionMock).toHaveBeenCalledTimes(2);
       expect(add).not.toHaveBeenCalled();
       expect(getComputedStyle).not.toHaveBeenCalled();
+      expect(getRootNode.mock.calls.length).toBeLessThanOrEqual(8);
+    });
+
+    it('bounds root lookups independently of ancestor depth', async () => {
+      const { target, manager } = await startManager();
+      let parent = document.body;
+      for (let depth = 0; depth < 64; depth++) {
+        parent = parent.appendChild(document.createElement('div'));
+      }
+      parent.appendChild(target);
+      const getRootNode = jest.spyOn(Node.prototype, 'getRootNode');
+
+      manager.updatePosition();
+
+      expect(getRootNode.mock.calls.length).toBeLessThanOrEqual(4);
+    });
+
+    it.each([false, true])('subscribes inside a top-layer shadow tree with a slotted target: %s', async slotted => {
+      const { target, manager } = await startManager();
+      const host = createScroller();
+      const root = host.attachShadow({ mode: slotted ? 'open' : 'closed' });
+      const wrapper = createScroller(root);
+      const dialog = wrapper.appendChild(document.createElement('dialog'));
+      const scroller = createScroller(dialog);
+      if (slotted) {
+        scroller.appendChild(document.createElement('slot'));
+        host.appendChild(target);
+      } else {
+        scroller.appendChild(target);
+      }
+      jest.spyOn(dialog, 'matches').mockReturnValue(true);
+      manager.updatePosition();
+      await flushMicrotasks();
+      computePositionMock.mockClear();
+
+      await scroll(scroller);
+
+      expect(computePositionMock).toHaveBeenCalledTimes(1);
     });
 
     it('follows a new light-DOM ancestor and ignores the old ancestor and unrelated scrollers', async () => {
@@ -176,8 +215,11 @@ describe('createPositionManager', () => {
       const secondScroller = createScroller(secondRoot);
       const removeFirst = jest.spyOn(firstRoot, 'removeEventListener');
       const removeSecond = jest.spyOn(secondRoot, 'removeEventListener');
+      const addFirst = jest.spyOn(firstRoot, 'addEventListener');
       firstScroller.appendChild(target);
       manager.updatePosition();
+      expect(addFirst).toHaveBeenCalledWith('scroll', expect.any(Function), { capture: true, passive: true });
+      firstScroller.dispatchEvent(new Event('scroll'));
       await flushMicrotasks();
       secondScroller.appendChild(target);
       manager.updatePosition();

@@ -100,13 +100,22 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
   };
   const updateScrollRoots = () => {
     const nextRoots = new Set<Document | ShadowRoot>();
+    const addShadowRoot = (root: Node | null) => {
+      if (root?.nodeType === 11 && 'host' in root) {
+        nextRoots.add(root as ShadowRoot);
+      }
+    };
     getScrollElements().forEach(element => {
       nextRoots.add(element.ownerDocument);
-      for (let node: Element | null = element; node; node = getPhysicalParent(node)) {
-        const root = node.getRootNode();
-        if (root.nodeType === 11 && 'host' in root) {
-          nextRoots.add(root as ShadowRoot);
+      addShadowRoot(element.getRootNode());
+      for (let node: Element | null = element; node; ) {
+        const parent = getPhysicalParent(node);
+        addShadowRoot(node.parentNode);
+        if (!parent) {
+          // A top-layer ancestor can stop the physical walk before its shadow boundary.
+          addShadowRoot(node.getRootNode());
         }
+        node = parent;
       }
     });
     scrollRoots.forEach(root => {
