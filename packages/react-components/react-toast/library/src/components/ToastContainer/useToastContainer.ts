@@ -2,11 +2,11 @@
 
 import * as React from 'react';
 import type { ExtractSlotProps, Slot } from '@fluentui/react-utilities';
-import { getIntrinsicElementProps, useMergedRefs, useEventCallback, useId, slot } from '@fluentui/react-utilities';
+import { useMergedRefs, useEventCallback, useId, slot } from '@fluentui/react-utilities';
 import { useFluent_unstable } from '@fluentui/react-shared-contexts';
 import { Delete, Tab } from '@fluentui/keyboard-keys';
 import { useFocusableGroup, useFocusFinders } from '@fluentui/react-tabster';
-import type { ToastStatus } from '../../state';
+import type { ToasterOptions, ToastStatus } from '../../state';
 import type { ToastContainerProps, ToastContainerState } from './ToastContainer.types';
 import type { TimerProps } from '../Timer/Timer';
 import { Timer } from '../Timer/Timer';
@@ -47,8 +47,18 @@ export const useToastContainer_unstable = (
     imperativeRef,
     tryRestoreFocus,
     content: _content, // `content` is a slot and it's type clashes with the HTMLElement `content` attribute
+    onStatusChange: onStatusChangeProp,
+    toastId: _toastId,
+    toasterId: _toasterId,
+    position: _position,
+    priority: _priority,
+    order: _order,
+    timer: _timer,
+    // Toaster options are copied onto every toast by `createToaster`
+    limit: _limit,
+    shortcuts: _shortcuts,
     ...rest
-  } = props;
+  } = props as ToastContainerProps & Pick<ToasterOptions, 'limit' | 'shortcuts'>;
   const titleId = useId('toast-title');
   const bodyId = useId('toast-body');
   const toastRef = React.useRef<HTMLDivElement | null>(null);
@@ -71,7 +81,7 @@ export const useToastContainer_unstable = (
 
     closeProp();
   });
-  const onStatusChange = useEventCallback((status: ToastStatus) => props.onStatusChange?.(null, { status, ...props }));
+  const onStatusChange = useEventCallback((status: ToastStatus) => onStatusChangeProp?.(null, { status, ...props }));
   const pause = useEventCallback(() => setRunning(false));
   const play = useEventCallback(() => {
     if (imperativePauseRef.current) {
@@ -197,7 +207,7 @@ export const useToastContainer_unstable = (
     },
     timer: slot.always<TimerProps>({ onTimeout: close, running, timeout: timerTimeout ?? -1 }, { elementType: Timer }),
     root: slot.always(
-      getIntrinsicElementProps('div', {
+      {
         // FIXME:
         // `ref` is wrongly assigned to be `HTMLElement` instead of `HTMLDivElement`
         // but since it would be a breaking change to fix it, we are casting ref to it's proper type
@@ -213,7 +223,7 @@ export const useToastContainer_unstable = (
         onMouseEnter,
         onMouseLeave,
         onKeyDown,
-      }),
+      },
       { elementType: 'div' },
     ),
     timerTimeout,

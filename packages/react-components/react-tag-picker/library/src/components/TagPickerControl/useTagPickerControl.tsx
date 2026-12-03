@@ -2,14 +2,7 @@
 
 import * as React from 'react';
 import type { ExtractSlotProps, Slot } from '@fluentui/react-utilities';
-import {
-  elementContains,
-  getIntrinsicElementProps,
-  slot,
-  useEventCallback,
-  useId,
-  useMergedRefs,
-} from '@fluentui/react-utilities';
+import { elementContains, slot, useEventCallback, useId, useMergedRefs } from '@fluentui/react-utilities';
 import { useFluent_unstable } from '@fluentui/react-shared-contexts';
 import { useFieldContext_unstable } from '@fluentui/react-field';
 import { ChevronDownRegular } from '@fluentui/react-icons';
@@ -35,7 +28,7 @@ export const useTagPickerControlBase_unstable = (
   props: TagPickerControlBaseProps,
   ref: React.Ref<HTMLDivElement>,
 ): TagPickerControlBaseState => {
-  const { toggleOn = 'mousedown' } = props;
+  const { toggleOn = 'mousedown', expandIcon: expandIconProp, secondaryAction: secondaryActionProp, ...rest } = props;
   const pendingOpen = React.useRef<boolean | undefined>(undefined);
   const targetRef = useTagPickerContext_unstable(ctx => ctx.targetRef);
   const triggerRef = useTagPickerContext_unstable(ctx => ctx.triggerRef);
@@ -54,7 +47,7 @@ export const useTagPickerControlBase_unstable = (
   const expandIconRef = React.useRef<HTMLSpanElement>(null);
   const asideRef = React.useRef<HTMLSpanElement>(null);
 
-  const secondaryAction = slot.optional(props.secondaryAction, {
+  const secondaryAction = slot.optional(secondaryActionProp, {
     elementType: 'span',
   });
   const secondaryActionRef = useMergedRefs(secondaryInnerActionRef, secondaryAction?.ref);
@@ -62,7 +55,7 @@ export const useTagPickerControlBase_unstable = (
     secondaryAction.ref = secondaryActionRef;
   }
 
-  const expandIcon = slot.optional(props.expandIcon, {
+  const expandIcon = slot.optional(expandIconProp, {
     defaultProps: {
       'aria-expanded': open,
       'aria-disabled': disabled ? 'true' : undefined,
@@ -147,10 +140,10 @@ export const useTagPickerControlBase_unstable = (
       aside: 'span',
     },
     root: slot.always(
-      getIntrinsicElementProps('div', {
+      {
         ref: useMergedRefs(ref, targetRef, innerRef),
         'aria-owns': open && !noPopover ? popoverId : undefined,
-        ...props,
+        ...rest,
         onMouseDown: handleMouseDown,
         ...(toggleOn === 'click' && {
           onMouseDownCapture: handleMouseDownCapture,
@@ -159,7 +152,7 @@ export const useTagPickerControlBase_unstable = (
           onMouseLeave: handleMouseLeave,
           onPointerCancel: handlePointerCancel,
         }),
-      }),
+      },
       { elementType: 'div' },
     ),
     aside,
