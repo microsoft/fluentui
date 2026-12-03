@@ -41,11 +41,17 @@ export type NavCategoryItemState = ComponentState<NavCategoryItemSlots> &
      */
     selected: boolean;
     root: {
+      /**
+       * Data attribute set when the category item is disabled (`disabled` or `aria-disabled`).
+       */
       'data-disabled'?: string;
       /**
        * Data attribute set when the category is open.
        */
       'data-open'?: string;
+      /**
+       * Data attribute set when the category item is selected.
+       */
       'data-selected'?: string;
     };
   };
