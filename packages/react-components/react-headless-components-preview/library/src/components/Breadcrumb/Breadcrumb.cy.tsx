@@ -31,6 +31,10 @@ describe('Breadcrumb', () => {
       </>,
     );
 
+    // Wait for the focusgroup polyfill to initialize before sending keyboard events.
+    cy.get('#first').should('have.attr', 'tabindex', '0');
+    cy.get('#second').should('have.attr', 'tabindex', '-1');
+    cy.get('#third').should('have.attr', 'tabindex', '-1');
     cy.get('#first').focus();
     cy.realPress('ArrowRight');
     cy.get('#second').should('be.focused');
