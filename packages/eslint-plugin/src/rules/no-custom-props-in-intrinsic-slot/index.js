@@ -52,6 +52,15 @@ const getSpreadConstituents = type => getConstituents(type).filter(t => !isPrimi
 /** @param {ts.Type} type */
 const isUnknownType = type => isTypeFlagSet(type, ts.TypeFlags.Any) || isTypeFlagSet(type, ts.TypeFlags.Unknown);
 
+/** Statements that may run their body again, so a write later in the body may reach an earlier read. */
+const LOOP_TYPES = new Set([
+  AST_NODE_TYPES.DoWhileStatement,
+  AST_NODE_TYPES.ForInStatement,
+  AST_NODE_TYPES.ForOfStatement,
+  AST_NODE_TYPES.ForStatement,
+  AST_NODE_TYPES.WhileStatement,
+]);
+
 /**
  * Symbol-keyed properties (`__@name@id`) and private names (`__#id@name`) are never rendered as DOM attributes:
  * React only copies string keys into props. String keys starting with `__` are escaped with an extra `_`, so they
@@ -1260,6 +1269,8 @@ module.exports = createRule({
      * of a union, each constituent of the rest binding's actual (possibly narrowed) type is matched to the source
      * branches it may be the rest of, and the field is skipped only when every matching branch that sets it is a portal
      * that inherits it from `ReactElement`. A branch whose field is always `never`, `undefined` or `null` sets nothing.
+     * A matching branch of a source that is itself an object rest binding (`const { tracking, ...second } = first`) is
+     * matched in turn to the branches of that binding's source, so narrowing the last rest narrows the whole chain.
      * @param {ts.Symbol} prop
      * @param {ts.Type} constituent the spread type constituent that has `prop`
      * @param {ts.Node} location
@@ -1272,31 +1283,61 @@ module.exports = createRule({
       if (isReactPortalType(constituent)) {
         return true;
       }
-      if (argument?.type !== AST_NODE_TYPES.Identifier) {
+      return (
+        argument?.type === AST_NODE_TYPES.Identifier &&
+        isRestPortalPhantomField(prop, constituent, argument, location, new Set())
+      );
+    }
+
+    /**
+     * @param {ts.Symbol} prop
+     * @param {ts.Type} constituent a constituent the object rest binding may hold at the use, that has `prop`
+     * @param {TSESTree.Identifier} use a reference to an object rest binding
+     * @param {ts.Node} location
+     * @param {Set<TSESLint.Scope.Variable>} visiting the bindings being followed, to stop at a cycle
+     * @returns {boolean} whether every source branch the constituent may be the rest of, and that sets `prop`, is a
+     * portal (or the object rest of one) that inherits it from `ReactElement`
+     */
+    function isRestPortalPhantomField(prop, constituent, use, location, visiting) {
+      const variable = findVariable(use);
+      if (variable === null || visiting.has(variable) || mayBeWrittenBefore(variable, use, true)) {
         return false;
       }
-      const patterns = getUnassignedRestPatterns(argument);
-      return (
-        patterns.length > 0 &&
-        patterns.every(pattern => {
-          const sources = getRestSources(constituent, pattern);
-          if (sources === undefined) {
-            return false;
-          }
-          let suppliedByPortal = false;
-          for (const source of sources) {
-            const sourceProp = typeChecker.getPropertyOfType(typeChecker.getApparentType(source), prop.name);
-            if (!sourceProp || !isSpreadable(sourceProp) || isNeverSet(sourceProp, location)) {
-              continue;
-            }
-            if (!isReactPortalType(source) || !isReactElementPhantomCandidate(sourceProp)) {
+      const patterns = getVariableRestPatterns(variable);
+      visiting.add(variable);
+      try {
+        return (
+          patterns.length > 0 &&
+          patterns.every(pattern => {
+            const sources = getRestSources(constituent, pattern);
+            if (sources === undefined) {
               return false;
             }
-            suppliedByPortal = true;
-          }
-          return suppliedByPortal;
-        })
-      );
+            const sourceBinding = getRestSourceBinding(pattern);
+            let suppliedByPortal = false;
+            for (const source of sources) {
+              const sourceProp = typeChecker.getPropertyOfType(typeChecker.getApparentType(source), prop.name);
+              if (!sourceProp || !isSpreadable(sourceProp) || isNeverSet(sourceProp, location)) {
+                continue;
+              }
+              if (!isReactElementPhantomCandidate(sourceProp)) {
+                return false;
+              }
+              if (
+                !isReactPortalType(source) &&
+                (sourceBinding === undefined ||
+                  !isRestPortalPhantomField(sourceProp, source, sourceBinding, location, visiting))
+              ) {
+                return false;
+              }
+              suppliedByPortal = true;
+            }
+            return suppliedByPortal;
+          })
+        );
+      } finally {
+        visiting.delete(variable);
+      }
     }
 
     /**
@@ -1400,21 +1441,46 @@ module.exports = createRule({
     const findVariable = identifier => ASTUtils.findVariable(sourceCode.getScope(identifier), identifier);
 
     /**
-     * @param {TSESLint.Scope.Variable | null} variable
-     * @returns {boolean} whether the variable is written anywhere other than its declarations' initializers, so a
-     * value it holds may not come from them
+     * Whether the variable may be written, other than by its declarations' initializers, before the use reads it, so
+     * the value it reads may not come from them. Writes are not followed through control flow: a write is ignored only
+     * when it comes after the use in straight-line code of the function that declares the variable. A write in
+     * another function (such as a callback) or in a loop around the use may run before it, so it counts when the
+     * value must definitely come from the initializers. When the value only possibly does, a write counts only when it
+     * comes before the use, as the value from the initializer may still reach the use otherwise.
+     * @param {TSESLint.Scope.Variable} variable
+     * @param {TSESTree.Identifier} use a reference to the variable
+     * @param {boolean} definite whether the value must definitely come from the initializers, rather than possibly
      */
-    const isReassigned = variable =>
-      variable === null || variable.references.some(reference => reference.isWrite() && !reference.init);
+    const mayBeWrittenBefore = (variable, use, definite) =>
+      variable.references.some(
+        reference =>
+          reference.isWrite() &&
+          !reference.init &&
+          (definite ? !isStraightLineAfter(reference, use, variable) : reference.identifier.range[0] < use.range[0]),
+      );
 
     /**
-     * @param {TSESTree.Identifier} identifier
-     * @returns {TSESTree.ObjectPattern[]} like `getRestPatterns`, but empty when the binding may be reassigned, so its
-     * value may not be the rest of their sources
+     * @param {TSESLint.Scope.Reference} write
+     * @param {TSESTree.Identifier} use
+     * @param {TSESLint.Scope.Variable} variable
+     * @returns {boolean} whether the write comes after the use in the same run of the function that declares the
+     * variable, and no loop in that function repeats both
      */
-    function getUnassignedRestPatterns(identifier) {
-      const variable = findVariable(identifier);
-      return isReassigned(variable) ? [] : getVariableRestPatterns(variable);
+    function isStraightLineAfter(write, use, variable) {
+      const functionScope = variable.scope.variableScope;
+      if (
+        write.identifier.range[0] < use.range[1] ||
+        write.from.variableScope !== functionScope ||
+        sourceCode.getScope(use).variableScope !== functionScope
+      ) {
+        return false;
+      }
+      for (let node = use.parent; node !== undefined && node !== functionScope.block; node = node.parent) {
+        if (LOOP_TYPES.has(node.type) && node.range[1] >= write.identifier.range[1]) {
+          return false;
+        }
+      }
+      return true;
     }
 
     /**
@@ -1447,15 +1513,18 @@ module.exports = createRule({
      * destructured key provably differs from `$$typeof` (a computed key such as `[field]` may be it), and may keep it
      * unless some destructured key definitely is `$$typeof`. The rest of another such rest binding
      * (`const { tracking, ...second } = first`) keeps the marker its source keeps, so a source binding is followed back
-     * to its own source. A binding that may be reassigned may not hold the rest of its source, so it is of no kind.
-     * @param {TSESTree.Identifier} identifier an object rest binding
+     * to its own source, keeping only the source branches the narrowed rest may come from. A binding that may be
+     * written before the use may not hold the rest of its source there, so it is of no kind.
+     * @param {TSESTree.Identifier} use a reference to an object rest binding
      * @param {(constituents: ts.Type[]) => boolean} test whether the reachable source constituents are of the kind
      * @param {boolean} definite whether the rest must definitely be of the kind, rather than possibly
+     * @param {ts.Type[]} [constituents] the constituents the binding may hold at the use, when narrower than its type
+     * there (the source branches a later rest in a chain may come from)
      * @param {Set<TSESLint.Scope.Variable>} [visiting] the bindings being followed, to stop at a cycle
      */
-    function isRestOfKind(identifier, test, definite, visiting = new Set()) {
-      const variable = findVariable(identifier);
-      if (variable === null || visiting.has(variable) || isReassigned(variable)) {
+    function isRestOfKind(use, test, definite, constituents, visiting = new Set()) {
+      const variable = findVariable(use);
+      if (variable === null || visiting.has(variable) || mayBeWrittenBefore(variable, use, definite)) {
         return false;
       }
       /** @param {TSESTree.ObjectPattern} pattern */
@@ -1466,12 +1535,12 @@ module.exports = createRule({
         if (definite ? !removesMarker.every(match => match === false) : removesMarker.includes(true)) {
           return false;
         }
-        const sources = getReachableRestSources(identifier, pattern);
+        const sources = getReachableRestSources(pattern, constituents ?? getRestConstituents(use));
         if (sources !== undefined && test(sources)) {
           return true;
         }
         const source = getRestSourceBinding(pattern);
-        return source !== undefined && isRestOfKind(source, test, definite, visiting);
+        return source !== undefined && isRestOfKind(source, test, definite, sources, visiting);
       };
       visiting.add(variable);
       try {
@@ -1498,21 +1567,28 @@ module.exports = createRule({
     }
 
     /**
-     * The source constituents the object rest binding may be the rest of where it is used: a rest narrowed to some
+     * @param {TSESTree.Identifier} use a reference to an object rest binding
+     * @returns {ts.Type[]} the constituents of the binding's (possibly narrowed) type at the use
+     */
+    function getRestConstituents(use) {
+      const restType = getType(use);
+      return restType === undefined || isUnknownType(restType) ? [] : getSpreadConstituents(restType);
+    }
+
+    /**
+     * The source constituents an object rest binding may be the rest of where it is used: a rest narrowed to some
      * branches of a union source keeps only their markers. A rest constituent that matches no source branch may be
      * the rest of any of them.
-     * @param {TSESTree.Identifier} identifier an object rest binding
      * @param {TSESTree.ObjectPattern} pattern the object pattern whose rest element binds it
+     * @param {ts.Type[]} restConstituents the constituents the binding may hold at the use
      * @returns {ts.Type[] | undefined} the reachable source constituents, or undefined when the source type is unknown
      */
-    function getReachableRestSources(identifier, pattern) {
+    function getReachableRestSources(pattern, restConstituents) {
       const sourceType = getType(pattern);
       if (sourceType === undefined || isUnknownType(sourceType)) {
         return undefined;
       }
       const all = getConstituents(sourceType);
-      const restType = getType(identifier);
-      const restConstituents = restType === undefined || isUnknownType(restType) ? [] : getSpreadConstituents(restType);
       if (restConstituents.length === 0) {
         return all;
       }

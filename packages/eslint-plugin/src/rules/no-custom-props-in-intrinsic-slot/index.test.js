@@ -815,6 +815,30 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         }
       `,
     },
+    {
+      name: 'the object rest of an object rest of a generic discriminated union narrowed to its React element branch keeps its $$typeof',
+      filename,
+      code: `${prelude}
+        type Tagged<K extends string> = { kind: K };
+        type Source = (React.ReactPortal & Tagged<'portal'>) | (React.ReactElement & Tagged<'element'>);
+        declare const source: Source;
+        const { children, ...first } = source;
+        const { key, ...second } = first;
+        if (second.kind === 'element') {
+          slot.always({ ...second }, { elementType: 'span' });
+        }
+      `,
+    },
+    {
+      name: 'an object rest of a React element used before it is reassigned keeps its $$typeof there',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement;
+        let { key, ...rest } = element;
+        slot.always({ ...rest, children: 'text' }, { elementType: 'span' });
+        rest = { type: 'div', props: {} };
+      `,
+    },
   ],
   invalid: [
     {
@@ -886,6 +910,53 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
       errors: [
         { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'span', verb: 'are', pronoun: 'them' } },
       ],
+    },
+    {
+      name: 'an object rest of a React element reassigned later in a loop may no longer have its $$typeof',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement;
+        declare const items: string[];
+        let { key, ...rest } = element;
+        for (const item of items) {
+          slot.always({ ...rest, children: item }, { elementType: 'span' });
+          rest = { type: 'div', props: {} };
+        }
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'span', verb: 'are', pronoun: 'them' } },
+      ],
+    },
+    {
+      name: 'an object rest of a React portal used before it is reassigned replaces the $$typeof of an earlier spread React element',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement<{ appearance: 'filled' }, 'span'>;
+        declare const portal: React.ReactPortal;
+        const { size, ...rest } = props;
+        let { key, ...restOfPortal } = portal;
+        slot.always({ ...element, ...restOfPortal, ...rest }, { elementType: 'div' });
+        restOfPortal = { ...restOfPortal };
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
+        { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
+      ],
+    },
+    {
+      name: 'the object rest of an object rest of a generic discriminated union narrowed to its React portal branch does not set type or props',
+      filename,
+      code: `${prelude}
+        type Tagged<K extends string> = { kind: K };
+        type Source = (React.ReactPortal & Tagged<'portal'>) | (React.ReactElement & Tagged<'element'>);
+        declare const source: Source;
+        const { children, ...first } = source;
+        const { key, ...second } = first;
+        if (second.kind === 'portal') {
+          slot.always({ ...second }, { elementType: 'span' });
+        }
+      `,
+      errors: [{ messageId: 'customProps', data: { names: '`kind`', tags: 'span', verb: 'is', pronoun: 'it' } }],
     },
     {
       name: 'the object rest of a reassigned object rest of a React element may not have its $$typeof',
