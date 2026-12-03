@@ -852,8 +852,36 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         slot.always({ ...element, ...restOfPortal, ...rest }, { elementType: 'div' });
       `,
     },
+    {
+      name: 'an object rest of a React portal reassigned before its use to a copy with an explicit $$typeof does not replace the $$typeof of an earlier spread React element',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement<{ appearance: 'filled' }, 'span'>;
+        declare const portal: React.ReactPortal;
+        const { size, appearance, ...rest } = props;
+        let { key, ...restOfPortal } = portal;
+        restOfPortal = { ...restOfPortal, $$typeof: undefined };
+        slot.always({ ...element, ...restOfPortal, ...rest }, { elementType: 'div' });
+      `,
+    },
   ],
   invalid: [
+    {
+      name: 'an object rest of a React portal reassigned before its use to a copy of itself may still replace the $$typeof of an earlier spread React element',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement<{ appearance: 'filled' }, 'span'>;
+        declare const portal: React.ReactPortal;
+        const { size, ...rest } = props;
+        let { key, ...restOfPortal } = portal;
+        restOfPortal = { ...restOfPortal, children: 'text' };
+        slot.always({ ...element, ...restOfPortal, ...rest }, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
+        { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
+      ],
+    },
     {
       name: 'an object rest of a React portal conditionally reassigned before its use may still replace the $$typeof of an earlier spread React element',
       filename,

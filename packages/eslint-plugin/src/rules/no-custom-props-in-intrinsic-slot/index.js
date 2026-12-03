@@ -1458,7 +1458,7 @@ module.exports = createRule({
      * another function (such as a callback) or in a loop around the use may run before it, so it counts when the
      * value must definitely come from the initializers. When the value only possibly does, a write counts only when it
      * always runs before the use (see `isStraightLineBefore`), as the value from the initializer may still reach the
-     * use otherwise.
+     * use otherwise, and does not keep the marker of the value it replaces (see `keepsOwnMarker`).
      * @param {TSESLint.Scope.Variable} variable
      * @param {TSESTree.Identifier} use a reference to the variable
      * @param {boolean} definite whether the value must definitely come from the initializers, rather than possibly
@@ -1468,8 +1468,38 @@ module.exports = createRule({
         reference =>
           reference.isWrite() &&
           !reference.init &&
-          (definite ? !isStraightLineAfter(reference, use, variable) : isStraightLineBefore(reference, use)),
+          (definite
+            ? !isStraightLineAfter(reference, use, variable)
+            : isStraightLineBefore(reference, use) && !keepsOwnMarker(reference, variable)),
       );
+
+    /**
+     * @param {TSESLint.Scope.Reference} write
+     * @param {TSESLint.Scope.Variable} variable
+     * @returns {boolean} whether the write assigns an object that spreads the variable itself
+     * (`rest = { ...rest, children }`), with no later entry that always replaces `$$typeof`, so the value it writes
+     * keeps the `$$typeof` of the value it replaces
+     */
+    function keepsOwnMarker(write, variable) {
+      const assignment = write.identifier.parent;
+      if (
+        assignment?.type !== AST_NODE_TYPES.AssignmentExpression ||
+        assignment.operator !== '=' ||
+        assignment.left !== write.identifier ||
+        assignment.right.type !== AST_NODE_TYPES.ObjectExpression
+      ) {
+        return false;
+      }
+      const object = assignment.right;
+      const location = esTreeNodeToTSNodeMap.get(object);
+      return object.properties.some(
+        property =>
+          property.type === AST_NODE_TYPES.SpreadElement &&
+          property.argument.type === AST_NODE_TYPES.Identifier &&
+          findVariable(property.argument) === variable &&
+          !isOverriddenAfter(object, property, '$$typeof', location),
+      );
+    }
 
     /**
      * @param {TSESLint.Scope.Reference} write
