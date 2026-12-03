@@ -669,6 +669,29 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
       `,
     },
     {
+      name: 'the object rest of the object rest of a React element keeps its $$typeof, so the value is a children shorthand',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement & { meta?: string; tracking?: string };
+        const { meta, ...first } = element;
+        const { tracking, ...second } = first;
+        const { key, ...third } = second;
+        slot.always(second, { elementType: 'div' });
+        slot.always({ ...third, children: 'text' }, { elementType: 'span' });
+      `,
+    },
+    {
+      name: 'cyclic object rest bindings are not followed forever',
+      filename,
+      code: `${prelude}
+        // @ts-ignore
+        var { a, ...x } = y;
+        // @ts-ignore
+        var { b, ...y } = x;
+        slot.always(x, { elementType: 'div' });
+      `,
+    },
+    {
       name: 'props that an instantiated generic key-remapped mapped props type accepts are allowed',
       filename,
       code: `${prelude}
@@ -849,6 +872,60 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
           messageId: 'customProps',
           data: { names: '`meta`, `props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' },
         },
+      ],
+    },
+    {
+      name: 'a reassigned object rest of a React element may no longer have its $$typeof',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement;
+        let { key, ...rest } = element;
+        rest = { type: 'div', props: {} };
+        slot.always({ ...rest, children: 'text' }, { elementType: 'span' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'span', verb: 'are', pronoun: 'them' } },
+      ],
+    },
+    {
+      name: 'the object rest of a reassigned object rest of a React element may not have its $$typeof',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement & { meta?: string };
+        let { key, ...first } = element;
+        first = { type: 'div', props: {}, meta: 'a' };
+        const { meta, ...second } = first;
+        slot.always(second, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
+      ],
+    },
+    {
+      name: 'a chained object rest that destructures $$typeof at any link is a props object',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement & { $$typeof: symbol; meta?: string };
+        const { meta, ...first } = element;
+        const { $$typeof, ...second } = first;
+        slot.always(second, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
+      ],
+    },
+    {
+      name: 'a chained object rest whose source is not a rest binding is checked',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement & { meta?: string };
+        const { key, ...first } = element;
+        const copy = first;
+        const { meta, ...second } = copy;
+        slot.always(second, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
       ],
     },
     {

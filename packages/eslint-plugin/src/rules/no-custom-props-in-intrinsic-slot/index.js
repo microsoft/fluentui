@@ -7,7 +7,7 @@ const createRule = require('../../utils/createRule');
 const { getTypeServices } = require('../../utils/type-services');
 
 /**
- * @import { TSESTree } from '@typescript-eslint/utils'
+ * @import { TSESLint, TSESTree } from '@typescript-eslint/utils'
  */
 
 /**
@@ -1275,7 +1275,7 @@ module.exports = createRule({
       if (argument?.type !== AST_NODE_TYPES.Identifier) {
         return false;
       }
-      const patterns = getRestPatterns(argument);
+      const patterns = getUnassignedRestPatterns(argument);
       return (
         patterns.length > 0 &&
         patterns.every(pattern => {
@@ -1393,7 +1393,36 @@ module.exports = createRule({
      * array when some definition is not an object rest binding
      */
     function getRestPatterns(identifier) {
-      const definitions = ASTUtils.findVariable(sourceCode.getScope(identifier), identifier)?.defs ?? [];
+      return getVariableRestPatterns(findVariable(identifier));
+    }
+
+    /** @param {TSESTree.Identifier} identifier */
+    const findVariable = identifier => ASTUtils.findVariable(sourceCode.getScope(identifier), identifier);
+
+    /**
+     * @param {TSESLint.Scope.Variable | null} variable
+     * @returns {boolean} whether the variable is written anywhere other than its declarations' initializers, so a
+     * value it holds may not come from them
+     */
+    const isReassigned = variable =>
+      variable === null || variable.references.some(reference => reference.isWrite() && !reference.init);
+
+    /**
+     * @param {TSESTree.Identifier} identifier
+     * @returns {TSESTree.ObjectPattern[]} like `getRestPatterns`, but empty when the binding may be reassigned, so its
+     * value may not be the rest of their sources
+     */
+    function getUnassignedRestPatterns(identifier) {
+      const variable = findVariable(identifier);
+      return isReassigned(variable) ? [] : getVariableRestPatterns(variable);
+    }
+
+    /**
+     * @param {TSESLint.Scope.Variable | null} variable
+     * @returns {TSESTree.ObjectPattern[]}
+     */
+    function getVariableRestPatterns(variable) {
+      const definitions = variable?.defs ?? [];
       /** @type {TSESTree.ObjectPattern[]} */
       const patterns = [];
       for (const definition of definitions) {
@@ -1416,25 +1445,56 @@ module.exports = createRule({
      * Object rest copies `$$typeof` from a React element or portal even though neither type declares it, so the rest
      * keeps the source's marker unless the pattern destructures `$$typeof`. A rest definitely keeps it only when every
      * destructured key provably differs from `$$typeof` (a computed key such as `[field]` may be it), and may keep it
-     * unless some destructured key definitely is `$$typeof`.
+     * unless some destructured key definitely is `$$typeof`. The rest of another such rest binding
+     * (`const { tracking, ...second } = first`) keeps the marker its source keeps, so a source binding is followed back
+     * to its own source. A binding that may be reassigned may not hold the rest of its source, so it is of no kind.
      * @param {TSESTree.Identifier} identifier an object rest binding
      * @param {(constituents: ts.Type[]) => boolean} test whether the reachable source constituents are of the kind
      * @param {boolean} definite whether the rest must definitely be of the kind, rather than possibly
+     * @param {Set<TSESLint.Scope.Variable>} [visiting] the bindings being followed, to stop at a cycle
      */
-    function isRestOfKind(identifier, test, definite) {
+    function isRestOfKind(identifier, test, definite, visiting = new Set()) {
+      const variable = findVariable(identifier);
+      if (variable === null || visiting.has(variable) || isReassigned(variable)) {
+        return false;
+      }
       /** @param {TSESTree.ObjectPattern} pattern */
       const isOfKind = pattern => {
-        const sources = getReachableRestSources(identifier, pattern);
-        if (sources === undefined || !test(sources)) {
-          return false;
-        }
         const removesMarker = pattern.properties.map(property =>
           property.type === AST_NODE_TYPES.Property ? isKey(property, '$$typeof') : false,
         );
-        return definite ? removesMarker.every(match => match === false) : !removesMarker.includes(true);
+        if (definite ? !removesMarker.every(match => match === false) : removesMarker.includes(true)) {
+          return false;
+        }
+        const sources = getReachableRestSources(identifier, pattern);
+        if (sources !== undefined && test(sources)) {
+          return true;
+        }
+        const source = getRestSourceBinding(pattern);
+        return source !== undefined && isRestOfKind(source, test, definite, visiting);
       };
-      const patterns = getRestPatterns(identifier);
-      return definite ? patterns.length > 0 && patterns.every(isOfKind) : patterns.some(isOfKind);
+      visiting.add(variable);
+      try {
+        const patterns = getVariableRestPatterns(variable);
+        return definite ? patterns.length > 0 && patterns.every(isOfKind) : patterns.some(isOfKind);
+      } finally {
+        visiting.delete(variable);
+      }
+    }
+
+    /**
+     * @param {TSESTree.ObjectPattern} pattern
+     * @returns {TSESTree.Identifier | undefined} the identifier a variable declaration destructures with the pattern
+     * (`const { a, ...rest } = source`), when it is an object rest binding itself
+     */
+    function getRestSourceBinding(pattern) {
+      const declarator = pattern.parent;
+      return declarator?.type === AST_NODE_TYPES.VariableDeclarator &&
+        declarator.id === pattern &&
+        declarator.init?.type === AST_NODE_TYPES.Identifier &&
+        isObjectRestBinding(declarator.init)
+        ? declarator.init
+        : undefined;
     }
 
     /**
