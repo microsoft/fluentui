@@ -779,6 +779,19 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         slot.always({ ...element, ...extras, [key]: undefined, ...element }, { elementType: 'div' });
       `,
     },
+    {
+      name: 'the object rest of a generic discriminated union narrowed to its React element branch keeps its $$typeof, so the value is a children shorthand',
+      filename,
+      code: `${prelude}
+        type Tagged<K extends string> = { kind: K };
+        type Source = (React.ReactPortal & Tagged<'portal'>) | (React.ReactElement & Tagged<'element'>);
+        declare const source: Source;
+        const { children, ...rest } = source;
+        if (rest.kind === 'element') {
+          slot.always({ ...rest }, { elementType: 'span' });
+        }
+      `,
+    },
   ],
   invalid: [
     {
@@ -823,21 +836,18 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
       errors: [{ messageId: 'customProps', data: { names: '`kind`', tags: 'span', verb: 'is', pronoun: 'it' } }],
     },
     {
-      name: 'the object rest of a generic discriminated union narrowed to its non-portal branch sets type and props',
+      name: 'a computed destructured key that may be $$typeof may remove the marker of the object rest of a React element',
       filename,
       code: `${prelude}
-        type Tagged<K extends string> = { kind: K };
-        type Source = (React.ReactPortal & Tagged<'portal'>) | (React.ReactElement & Tagged<'element'>);
-        declare const source: Source;
-        const { children, ...rest } = source;
-        if (rest.kind === 'element') {
-          slot.always({ ...rest }, { elementType: 'span' });
-        }
+        declare const element: React.ReactElement<{ appearance: 'filled' }, 'span'> & { $$typeof: symbol; meta?: string };
+        declare const field: '$$typeof' | 'key';
+        const { [field]: ignored, ...rest } = element;
+        slot.always({ ...rest }, { elementType: 'div' });
       `,
       errors: [
         {
           messageId: 'customProps',
-          data: { names: '`kind`, `props`, `type`', tags: 'span', verb: 'are', pronoun: 'them' },
+          data: { names: '`meta`, `props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' },
         },
       ],
     },
@@ -962,6 +972,22 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
       errors: [
         { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
         { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
+        { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
+      ],
+    },
+    {
+      name: 'the object rest of a React portal with a computed destructured key that may be $$typeof may still replace the $$typeof of an earlier spread React element',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement<{ appearance: 'filled' }, 'span'>;
+        declare const portal: React.ReactPortal & { $$typeof: symbol };
+        declare const field: '$$typeof' | 'key';
+        const { size, ...rest } = props;
+        const { [field]: ignored, ...restOfPortal } = portal;
+        slot.always({ ...element, ...restOfPortal, ...rest }, { elementType: 'div' });
+      `,
+      errors: [
         { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
         { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
       ],

@@ -1108,7 +1108,7 @@ module.exports = createRule({
       return (
         (spreadType !== undefined && getConstituents(spreadType).every(isReactElementType)) ||
         (argument.type === AST_NODE_TYPES.Identifier &&
-          isRestOfKind(argument, constituents => constituents.every(isReactElementType)))
+          isRestOfKind(argument, constituents => constituents.every(isReactElementType), true))
       );
     }
 
@@ -1128,7 +1128,7 @@ module.exports = createRule({
       return (
         (spreadType !== undefined && getConstituents(spreadType).some(isReactPortalType)) ||
         (argument.type === AST_NODE_TYPES.Identifier &&
-          isRestOfKind(argument, constituents => constituents.some(isReactPortalType)))
+          isRestOfKind(argument, constituents => constituents.some(isReactPortalType), false))
       );
     }
 
@@ -1414,27 +1414,58 @@ module.exports = createRule({
 
     /**
      * Object rest copies `$$typeof` from a React element or portal even though neither type declares it, so the rest
-     * keeps the source's marker unless the pattern definitely destructures `$$typeof`.
+     * keeps the source's marker unless the pattern destructures `$$typeof`. A rest definitely keeps it only when every
+     * destructured key provably differs from `$$typeof` (a computed key such as `[field]` may be it), and may keep it
+     * unless some destructured key definitely is `$$typeof`.
      * @param {TSESTree.Identifier} identifier an object rest binding
-     * @param {(constituents: ts.Type[]) => boolean} test whether the constituents of a source type are of the kind
+     * @param {(constituents: ts.Type[]) => boolean} test whether the reachable source constituents are of the kind
+     * @param {boolean} definite whether the rest must definitely be of the kind, rather than possibly
      */
-    function isRestOfKind(identifier, test) {
-      return getRestPatterns(identifier).some(
-        pattern =>
-          isPatternOfKind(pattern, test) &&
-          !pattern.properties.some(
-            property => property.type === AST_NODE_TYPES.Property && getPropertyKey(property) === '$$typeof',
-          ),
-      );
+    function isRestOfKind(identifier, test, definite) {
+      /** @param {TSESTree.ObjectPattern} pattern */
+      const isOfKind = pattern => {
+        const sources = getReachableRestSources(identifier, pattern);
+        if (sources === undefined || !test(sources)) {
+          return false;
+        }
+        const removesMarker = pattern.properties.map(property =>
+          property.type === AST_NODE_TYPES.Property ? isKey(property, '$$typeof') : false,
+        );
+        return definite ? removesMarker.every(match => match === false) : !removesMarker.includes(true);
+      };
+      const patterns = getRestPatterns(identifier);
+      return definite ? patterns.length > 0 && patterns.every(isOfKind) : patterns.some(isOfKind);
     }
 
     /**
-     * @param {TSESTree.ObjectPattern} pattern
-     * @param {(constituents: ts.Type[]) => boolean} test
+     * The source constituents the object rest binding may be the rest of where it is used: a rest narrowed to some
+     * branches of a union source keeps only their markers. A rest constituent that matches no source branch may be
+     * the rest of any of them.
+     * @param {TSESTree.Identifier} identifier an object rest binding
+     * @param {TSESTree.ObjectPattern} pattern the object pattern whose rest element binds it
+     * @returns {ts.Type[] | undefined} the reachable source constituents, or undefined when the source type is unknown
      */
-    function isPatternOfKind(pattern, test) {
+    function getReachableRestSources(identifier, pattern) {
       const sourceType = getType(pattern);
-      return sourceType !== undefined && !isUnknownType(sourceType) && test(getConstituents(sourceType));
+      if (sourceType === undefined || isUnknownType(sourceType)) {
+        return undefined;
+      }
+      const all = getConstituents(sourceType);
+      const restType = getType(identifier);
+      const restConstituents = restType === undefined || isUnknownType(restType) ? [] : getSpreadConstituents(restType);
+      if (restConstituents.length === 0) {
+        return all;
+      }
+      /** @type {Set<ts.Type>} */
+      const reachable = new Set();
+      for (const constituent of restConstituents) {
+        const sources = getRestSources(constituent, pattern);
+        if (sources === undefined || sources.length === 0) {
+          return all;
+        }
+        sources.forEach(source => reachable.add(source));
+      }
+      return [...reachable];
     }
 
     /**
