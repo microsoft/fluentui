@@ -1,5 +1,5 @@
 {
   "type": "patch",
-  "comment": "fix: sanitize Markdown HTML URL attributes and clarify trusted-content requirements",
+  "comment": "fix: sanitize Markdown HTML URL attributes, preserve DisplayToggle props, and clarify trusted-content requirements",
   "packageName": "@fluentui/react-docsite-components"
 }

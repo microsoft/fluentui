@@ -11,6 +11,7 @@ import { MarkdownParagraph } from './MarkdownParagraph';
 import { IMarkdownProps, IMarkdownSubComponentStyles, IMarkdownStyleProps, IMarkdownStyles } from './Markdown.types';
 import { MarkdownLink } from './MarkdownLink';
 import { MarkdownPre } from './MarkdownPre';
+import { preserveDisplayToggleProps } from './preserveDisplayToggleProps';
 
 const getStyles: IStyleFunction<IMarkdownStyleProps, IMarkdownStyles> = () => {
   const imageStyles: Partial<IImageStyles> = {
@@ -31,6 +32,7 @@ const getClassNames = classNamesFunction<IMarkdownStyleProps, IMarkdownStyles>()
 const MarkdownBase: React.FunctionComponent<React.PropsWithChildren<IMarkdownProps>> = props => {
   const { styles, theme, children } = props;
   const classNames = getClassNames(styles, { theme: theme! });
+  const markdown = preserveDisplayToggleProps(children as string);
 
   return (
     <div className={classNames.root}>
@@ -39,9 +41,10 @@ const MarkdownBase: React.FunctionComponent<React.PropsWithChildren<IMarkdownPro
           // Preserve embedded documentation HTML and its component overrides.
           tagfilter: false,
           overrides: getOverrides(classNames.subComponentStyles, props),
+          createElement: markdown.createElement,
         }}
       >
-        {children as string}
+        {markdown.children}
       </MarkdownComponent>
     </div>
   );

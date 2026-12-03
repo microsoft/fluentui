@@ -55,6 +55,12 @@ describe('Markdown renderhtml code blocks', () => {
 });
 
 describe('Markdown HTML attributes', () => {
+  it.each([undefined, null])('preserves empty Markdown rendering for %s children', children => {
+    const { container } = render(<Markdown>{children}</Markdown>);
+
+    expect(container.textContent).toBe('');
+  });
+
   it.each(['formaction', 'formAction', 'FORMACTION'])('rejects script URLs in button %s props', attribute => {
     const button = jest.fn((_props: React.ButtonHTMLAttributes<HTMLButtonElement>) => null);
 
@@ -149,13 +155,79 @@ describe('Markdown HTML attributes', () => {
   });
 
   it('preserves embedded documentation components', () => {
-    const { getByRole } = render(
-      <Markdown>{'<DisplayToggle label="Theme" onText="Dark" offText="Light">Preview</DisplayToggle>'}</Markdown>,
+    const { getByRole, getByText } = render(
+      <Markdown>
+        {'<DisplayToggle label="Theme" onText="Dark" offText="Light" onClass="dark" offClass="light">' +
+          '<span class="dark">Dark preview</span><span class="light">Light preview</span></DisplayToggle>'}
+      </Markdown>,
     );
 
     const toggle = getByRole('switch');
     expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(getByText('Light')).toBeTruthy();
+    expect(getComputedStyle(getByText('Dark preview')).display).toBe('none');
+    expect(getComputedStyle(getByText('Light preview')).display).not.toBe('none');
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(getByText('Dark')).toBeTruthy();
+    expect(getComputedStyle(getByText('Dark preview')).display).not.toBe('none');
+    expect(getComputedStyle(getByText('Light preview')).display).toBe('none');
+  });
+
+  it('preserves only the non-event DisplayToggle props without weakening URL sanitization', () => {
+    const displayToggle = jest.fn((_props: Record<string, unknown>) => null);
+
+    render(
+      <Markdown overrides={{ DisplayToggle: displayToggle }}>
+        {'<DisplayToggle label="Theme > preview"\n onText=\'Dark\' onClass="dark" ' +
+          'onclick="ignored()" formaction="javascript:void(0)" />'}
+      </Markdown>,
+    );
+
+    expect(displayToggle).toHaveBeenCalled();
+    expect(displayToggle.mock.calls[0][0]).toMatchObject({
+      label: 'Theme > preview',
+      onText: 'Dark',
+      onClass: 'dark',
+    });
+    expect(displayToggle.mock.calls[0][0].onclick).toBeUndefined();
+    expect(displayToggle.mock.calls[0][0].formAction).toBeUndefined();
+  });
+
+  it.each(['`%s`', '```html\n%s\n```', '    %s'])('keeps literal DisplayToggle code unchanged: %s', format => {
+    const source = '<DisplayToggle onText="Dark" onClass="dark">Preview</DisplayToggle>';
+    const { container } = render(<Markdown>{format.replace('%s', source)}</Markdown>);
+
+    expect(container.querySelector('code')?.textContent).toBe(source);
+  });
+
+  it('does not interpret other attribute values or existing data attributes as DisplayToggle props', () => {
+    const displayToggle = jest.fn((_props: Record<string, unknown>) => null);
+
+    render(
+      <Markdown overrides={{ DisplayToggle: displayToggle }}>
+        {'<DisplayToggle label="Example onText=\'Example\'" onText="Dark" ' +
+          'data-fluent-markdown-ontext="Unchanged" />'}
+      </Markdown>,
+    );
+
+    expect(displayToggle.mock.calls[0][0]).toMatchObject({
+      label: "Example onText='Example'",
+      onText: 'Dark',
+      'data-fluent-markdown-ontext': 'Unchanged',
+    });
+  });
+
+  it('does not preserve on-prefixed attributes on other components', () => {
+    const button = jest.fn((_props: Record<string, unknown>) => null);
+
+    render(
+      <Markdown overrides={{ button }}>
+        {'<button onText="Dark" onClass="dark">Preview</button><DisplayToggle onText="Dark" />'}
+      </Markdown>,
+    );
+
+    expect(button.mock.calls[0][0].onText).toBeUndefined();
+    expect(button.mock.calls[0][0].onClass).toBeUndefined();
   });
 });
