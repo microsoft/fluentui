@@ -118,7 +118,7 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
     if (isFirstUpdate) {
       elements.forEach(element => {
         listScrollParents(element, true).forEach(listenToScroll);
-        resizeObserver && resizeObserver.observe(element);
+        resizeObserver && resizeObserver.observe(element, measure ? { box: 'border-box' } : undefined);
       });
 
       isFirstUpdate = false;
@@ -133,6 +133,8 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
         // Promise can still resolve after destruction
         // early return to avoid applying outdated position
         if (isDestroyed || !result) {
+          // A container that isn't measured yet (e.g. hidden) is updated by the first notification
+          observed = true;
           return;
         }
         const { x, y, placement, arrow: arrowCoordinates, intersecting, escaped, referenceHidden } = result;
