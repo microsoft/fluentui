@@ -1,7 +1,6 @@
 import * as React from 'react';
-import type MarkdownComponentType from 'markdown-to-jsx';
+import MarkdownComponent from 'markdown-to-jsx';
 import type { MarkdownToJSX } from 'markdown-to-jsx';
-import * as MarkdownModule from 'markdown-to-jsx';
 import { Image, IImageStyles, classNamesFunction, IStyleFunction, styled } from '@fluentui/react';
 import { DefaultButton } from '@fluentui/react/lib/Button';
 import { DisplayToggle } from '../DisplayToggle/index';
@@ -12,13 +11,6 @@ import { MarkdownParagraph } from './MarkdownParagraph';
 import { IMarkdownProps, IMarkdownSubComponentStyles, IMarkdownStyleProps, IMarkdownStyles } from './Markdown.types';
 import { MarkdownLink } from './MarkdownLink';
 import { MarkdownPre } from './MarkdownPre';
-
-// This is to work around inconsistency between the way markdown-to-jsx declares its types
-// (as having a default export) and the way it actually builds its files (for its cjs `main` file,
-// assigning to module.exports and not setting a default export)
-const MarkdownComponent: typeof MarkdownComponentType =
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (MarkdownModule as any).default || (MarkdownModule as any);
 
 const getStyles: IStyleFunction<IMarkdownStyleProps, IMarkdownStyles> = () => {
   const imageStyles: Partial<IImageStyles> = {
@@ -42,7 +34,13 @@ const MarkdownBase: React.FunctionComponent<React.PropsWithChildren<IMarkdownPro
 
   return (
     <div className={classNames.root}>
-      <MarkdownComponent options={{ overrides: getOverrides(classNames.subComponentStyles, props) }}>
+      <MarkdownComponent
+        options={{
+          // Preserve embedded documentation HTML and its component overrides.
+          tagfilter: false,
+          overrides: getOverrides(classNames.subComponentStyles, props),
+        }}
+      >
         {children as string}
       </MarkdownComponent>
     </div>

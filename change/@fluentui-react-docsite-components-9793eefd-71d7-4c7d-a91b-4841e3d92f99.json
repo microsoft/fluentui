@@ -1,0 +1,5 @@
+{
+  "type": "patch",
+  "comment": "fix: sanitize Markdown HTML URL attributes and clarify trusted-content requirements",
+  "packageName": "@fluentui/react-docsite-components"
+}
