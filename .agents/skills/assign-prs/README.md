@@ -98,6 +98,11 @@ and new `ReviewRequestRemovedEvent` entries. Only a missing, unreviewed request 
 new removal event by the pinned account at or after the addition stops the whole run. Other
 disappearances are reported as information. Restoration and permission changes are never attempted.
 
+The time boundary comes from GitHub's HTTP `Date` header on the final pre-mutation timeline
+page, not the runner's clock. This keeps timestamp comparisons on GitHub's clock while the
+baseline event IDs exclude previously observed removals. Missing or invalid server time stops
+the run before requesting a review. Tests cover runner clocks ahead of and behind GitHub.
+
 Exit codes are 0 for a verified pending addition, 1 for a failed addition whose preservation was
 checked, and 2 for a confirmed removal or incomplete verification. Step 6 must stop the entire
 run on code 2 or any unexpected failure. The helper does not replace the skill's approval,

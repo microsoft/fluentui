@@ -366,6 +366,11 @@ Before **every** addition, the helper paginates all `reviewRequests`, recording 
 node ID and login and each team's node ID and organization/slug (or enterprise combined slug).
 It also records the existing removal-event IDs and the request time, then re-reads **all** requests
 afterward, even if the mutation failed. It compares node IDs, not user logins against team slugs.
+`requestedAt` uses GitHub's HTTP `Date` header from the final pre-mutation timeline page, obtained
+with `gh api graphql --include`. Never compare event timestamps with the runner's local clock:
+clock skew could hide this run's own removal. The server-time boundary and baseline event IDs
+together exclude older events, including second-precision ties. Missing or invalid server time
+stops the run before the mutation rather than falling back to local time.
 For each missing request it reads all submitted reviews and removal events. A team has reviewed
 only when a submitted review names that team in `onBehalfOf`; a member's unrelated review is not
 a review by the team. Pending reviews do not count; submitted reviews still count after dismissal.

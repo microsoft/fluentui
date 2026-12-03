@@ -45,6 +45,8 @@ function fixture({
   tokenValue = testToken,
   tokenError,
   switchAccountBeforeMutation = false,
+  serverDate = 'Thu, 03 Dec 2026 14:00:00 GMT',
+  headerNewline = '\r\n',
 } = {}) {
   const calls = [];
   const records = [];
@@ -69,10 +71,11 @@ function fixture({
       assert.deepEqual(args.slice(3), ['user']);
       return JSON.stringify({ login: identity() });
     }
-    assert.deepEqual(args.slice(3), ['graphql', '--input', '-']);
     const { query, variables } = JSON.parse(input);
+    const mutation = /^\s*mutation\b/.test(query);
+    assert.deepEqual(args.slice(3), ['graphql', '--input', '-', ...(mutation ? [] : ['--include'])]);
     calls.push({ query, variables });
-    if (/^\s*mutation\b/.test(query)) {
+    if (mutation) {
       assert.deepEqual(variables, { input: { pullRequestId: 'pr:42', userLogins: ['added'], union: true } });
       assert.deepEqual(
         records[0].before.map(reviewer => reviewer.id),
@@ -109,7 +112,7 @@ function fixture({
         : reviews;
     const offset = Number(variables.endCursor ?? 0);
     const nodes = all.slice(offset, offset + 100);
-    return JSON.stringify({
+    const body = JSON.stringify({
       data: {
         viewer: { login: identity() },
         repository: {
@@ -123,6 +126,14 @@ function fixture({
         },
       },
     });
+    const date = typeof serverDate === 'function' ? serverDate(field, variables.endCursor, attempted) : serverDate;
+    return [
+      'HTTP/2.0 200 OK',
+      ...(date === undefined ? [] : [`Date: ${date}`]),
+      'Content-Type: application/json',
+      '',
+      body,
+    ].join(headerNewline);
   };
   return {
     calls,
@@ -132,10 +143,7 @@ function fixture({
     mutationAccounts,
     activeAccount: () => activeAccount,
     run: (overrides = {}) =>
-      requestReview(
-        { ...options, ...overrides },
-        { gh, environment, now: () => new Date('2026-12-03T14:00:00.500Z'), record: value => records.push(value) },
-      ),
+      requestReview({ ...options, ...overrides }, { gh, environment, record: value => records.push(value) }),
   };
 }
 
@@ -334,6 +342,53 @@ test('ignores historical removals, including events in the same second recorded 
   }).run();
   assert.equal(result.exitCode, 0);
   assert.equal(result.disappearances[0].reason, 'unattributed');
+});
+
+test('confirms user and team removals with the runner clock ahead of or behind GitHub', context => {
+  context.mock.timers.enable({ apis: ['Date'], now: Date.parse(timestamp) });
+  for (const skew of [-5000, 5000]) {
+    context.mock.timers.setTime(Date.parse(timestamp) + skew);
+    for (const missing of [existing, queue]) {
+      const api = fixture({
+        after: [added],
+        events: [removal(missing)],
+        headerNewline: skew < 0 ? '\n' : '\r\n',
+      });
+      const result = api.run();
+      assert.equal(result.requestedAt, '2026-12-03T14:00:00.000Z');
+      assert.equal(api.records[0].requestedAt, result.requestedAt);
+      assert.equal(result.exitCode, 2);
+      assert.equal(result.disappearances.find(item => item.id === missing.id).reason, 'removed-by-run');
+    }
+  }
+});
+
+test('uses the final baseline page server time, not an earlier read or the mutation response', () => {
+  const priorEvents = Array.from({ length: 101 }, (_, index) =>
+    removal(user(`other-${index}`), { id: `prior:${index}` }),
+  );
+  const result = fixture({
+    priorEvents,
+    after: [queue, added],
+    serverDate: (field, cursor, attempted) =>
+      attempted
+        ? 'Thu, 03 Dec 2026 14:00:10 GMT'
+        : field === 'timelineItems' && cursor
+        ? 'Thu, 03 Dec 2026 14:00:00 GMT'
+        : 'Thu, 03 Dec 2026 13:59:50 GMT',
+    events: [removal(existing)],
+  }).run();
+  assert.equal(result.requestedAt, '2026-12-03T14:00:00.000Z');
+  assert.equal(result.exitCode, 2);
+  assert.equal(result.disappearances[0].reason, 'removed-by-run');
+});
+
+test('stops before mutation if the final pre-request server Date is missing or invalid', () => {
+  for (const date of [undefined, 'not-a-date']) {
+    const api = fixture({ serverDate: field => (field === 'timelineItems' ? date : 'Thu, 03 Dec 2026 14:00:00 GMT') });
+    assert.throws(() => api.run(), /Missing or invalid GitHub server Date/);
+    assert.deepEqual(api.mutationAccounts, []);
+  }
 });
 
 test('paginates submitted reviews and removal events before attributing a disappearance', () => {

@@ -22,12 +22,7 @@ function runGh(args, input, env) {
 // This is a single approved addition, not an approval or eligibility check.
 export function requestReview(
   { repo, number, login, account },
-  {
-    gh = runGh,
-    environment = process.env,
-    now = () => new Date(),
-    record = value => process.stdout.write(`${JSON.stringify(value)}\n`),
-  } = {},
+  { gh = runGh, environment = process.env, record = value => process.stdout.write(`${JSON.stringify(value)}\n`) } = {},
 ) {
   if (
     !/^[\w.-]+\/[\w.-]+$/.test(repo ?? '') ||
@@ -69,8 +64,23 @@ export function requestReview(
   if (authenticatedAccount.toLowerCase() !== account.toLowerCase()) {
     throw new Error(`Authenticated gh account ${authenticatedAccount} does not match --account ${account}`);
   }
+  let serverTime;
   const graphql = (query, variables, checkAccount = true) => {
-    const response = JSON.parse(api(['graphql', '--input', '-'], JSON.stringify({ query, variables })));
+    let output = api(
+      ['graphql', '--input', '-', ...(checkAccount ? ['--include'] : [])],
+      JSON.stringify({ query, variables }),
+    );
+    if (checkAccount) {
+      const separator = /\r?\n\r?\n/.exec(output);
+      const headers = separator ? output.slice(0, separator.index) : '';
+      const date = /^date:\s*([^\r\n]+)/im.exec(headers)?.[1];
+      if (!date || !Number.isFinite(Date.parse(date))) {
+        throw new Error(`Missing or invalid GitHub server Date for ${pr}; stop the entire run`);
+      }
+      serverTime = new Date(date).toISOString();
+      output = output.slice(separator.index + separator[0].length);
+    }
+    const response = JSON.parse(output);
     if (response.errors?.length) {
       throw new Error(redact(response.errors.map(error => error.message).join('; ')));
     }
@@ -138,7 +148,8 @@ export function requestReview(
   const before = readRequests();
   // Exclude older events even when GitHub's second-precision timestamps tie.
   const priorRemovals = new Set(readRemovals().map(event => event.id));
-  const requestedAt = new Date(Math.floor(now().getTime() / 1000) * 1000).toISOString();
+  // Use GitHub's clock at the final pre-mutation read, not the runner's clock.
+  const requestedAt = serverTime;
   record({ pr, login, account, requestedAt, before, priorRemovalIds: [...priorRemovals] });
   let requestError;
   try {
