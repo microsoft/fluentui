@@ -11,7 +11,7 @@ export type DataGridHeaderCellFocusMode = 'cell' | 'none';
 
 export type DataGridHeaderCellProps = Omit<DataGridHeaderCellBaseProps, 'focusMode'> & {
   /**
-   * @default cell
+   * @default `none` for sortable columns, whose sort button is focusable, `cell` otherwise
    */
   focusMode?: DataGridHeaderCellFocusMode;
 };

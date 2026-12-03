@@ -3,6 +3,9 @@ import { fireEvent, render } from '@testing-library/react';
 import { axe } from 'jest-axe';
 import { createTableColumn } from '@fluentui/react-table';
 import { DataGridBody } from './DataGridBody/DataGridBody';
+import { renderDataGridBody } from './DataGridBody/renderDataGridBody';
+import { useDataGridBody } from './DataGridBody/useDataGridBody';
+import type { DataGridBodyProps } from './DataGridBody/DataGridBody.types';
 import { DataGridCell } from './DataGridCell/DataGridCell';
 import { DataGridHeader } from './DataGridHeader/DataGridHeader';
 import { DataGridHeaderCell } from './DataGridHeaderCell/DataGridHeaderCell';
@@ -199,15 +202,51 @@ describe('DataGrid family', () => {
       expect(document.activeElement).toBe(getAllByRole('gridcell', { name: '25' })[0]);
     });
 
-    it('leaves Home and End to other controls in the cells', () => {
+    it('moves to the edges of the row with Home and End on action buttons in the cells', () => {
+      const { getAllByRole } = renderGrid();
+      const cells = getAllByRole('gridcell');
+      const doc = cells[0].ownerDocument;
+      const roleButton = doc.createElement('div');
+      roleButton.setAttribute('role', 'button');
+      roleButton.tabIndex = 0;
+      const actions = [
+        doc.createElement('button'),
+        ...['button', 'submit', 'reset'].map(type => Object.assign(doc.createElement('input'), { type })),
+        roleButton,
+      ];
+
+      for (const action of actions) {
+        cells[0].appendChild(action);
+        action.focus();
+        expect(fireEvent.keyDown(action, { key: 'End' })).toBe(false);
+        expect(document.activeElement).toBe(cells[1]);
+        action.remove();
+      }
+    });
+
+    it('leaves Home and End to other widgets, nested focusgroups and opted-out buttons in the cells', () => {
       const { getAllByRole } = renderGrid();
       const cell = getAllByRole('gridcell')[0];
-      const button = cell.ownerDocument.createElement('button');
-      cell.appendChild(button);
+      const slider = cell.ownerDocument.createElement('div');
+      slider.setAttribute('role', 'slider');
+      slider.tabIndex = 0;
+      const tab = cell.ownerDocument.createElement('button');
+      tab.setAttribute('role', 'tab');
+      const combobox = cell.ownerDocument.createElement('button');
+      combobox.setAttribute('role', 'combobox');
+      const optedOutButton = cell.ownerDocument.createElement('button');
+      optedOutButton.setAttribute('focusgroup', 'none');
+      const toolbar = cell.ownerDocument.createElement('div');
+      toolbar.setAttribute('focusgroup', 'toolbar');
+      const toolbarButton = cell.ownerDocument.createElement('button');
+      toolbar.appendChild(toolbarButton);
+      cell.append(slider, tab, combobox, optedOutButton, toolbar);
 
-      button.focus();
-      expect(fireEvent.keyDown(button, { key: 'End' })).toBe(true);
-      expect(document.activeElement).toBe(button);
+      for (const control of [slider, tab, combobox, optedOutButton, toolbarButton]) {
+        control.focus();
+        expect(fireEvent.keyDown(control, { key: 'End' })).toBe(true);
+        expect(document.activeElement).toBe(control);
+      }
     });
 
     it('leaves the horizontal arrow keys to the focusgroup', () => {
@@ -341,6 +380,28 @@ describe('DataGrid family', () => {
 
     expect(bodyRef.current).toHaveAttribute('role', 'rowgroup');
     expect(rowRef.current).toHaveAttribute('role', 'row');
+  });
+
+  // Also a type test: the hook used to accept only the props of a body of unknown items
+  it('accepts the typed props of a custom body in the body hook', () => {
+    const CustomBody = React.forwardRef<HTMLElement, DataGridBodyProps<Item>>((props, ref) =>
+      renderDataGridBody(useDataGridBody(props, ref)),
+    );
+    const typedBodyProps: DataGridBodyProps<Item> = {
+      children: ({ item, rowId }) => (
+        <DataGridRow<Item> key={rowId}>
+          {({ columnId }) => <DataGridCell>{columnId === 'name' ? item.name.toUpperCase() : item.age}</DataGridCell>}
+        </DataGridRow>
+      ),
+    };
+
+    const { getAllByRole } = render(
+      <DataGrid items={items.slice(0, 1)} columns={columns} aria-label="People">
+        <CustomBody {...typedBodyProps} />
+      </DataGrid>,
+    );
+
+    expect(getAllByRole('gridcell').map(cell => cell.textContent)).toEqual(['CHARLIE', '30']);
   });
 
   describe('sorting', () => {

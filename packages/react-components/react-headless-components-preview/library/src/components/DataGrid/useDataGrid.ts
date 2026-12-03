@@ -18,7 +18,7 @@ import { toDataAttributeValue } from '../../utils';
  * Arrow key navigation uses the `focusgroup` attribute. Browsers without native support need a polyfill.
  * The keys that `focusgroup` does not cover (up and down in the `cell` focus mode, `Home`, `End`, `Ctrl+Home`
  * and `Ctrl+End`) are handled by the base hook with plain DOM queries. Horizontal navigation stops at row edges, and
- * `Home` and `End` on the built-in sort button and selection indicator stay within the row as well.
+ * `Home` and `End` on the built-in sort button, the selection indicator and action buttons stay within the row as well.
  */
 export const useDataGrid = (props: DataGridProps, ref: React.Ref<HTMLElement>): DataGridState => {
   const state: DataGridState = useDataGridBase_unstable(props, ref) as DataGridState;
@@ -51,7 +51,7 @@ export const useDataGrid = (props: DataGridProps, ref: React.Ref<HTMLElement>): 
 
       onKeyDownCapture?.(event);
       if (state.focusMode === 'cell') {
-        moveToRowEdgeFromBuiltInControl(event);
+        moveToRowEdgeFromControl(event);
         stopAtRowEdge(event);
       }
     };
@@ -85,10 +85,20 @@ export const useDataGridContextValues = useDataGridContextValues_unstable as (
 const GRID_SELECTOR = '[role="grid"], [role="treegrid"]';
 const ROW_SELECTOR = '[role="row"]';
 const CELL_SELECTOR = '[role="gridcell"], [role="columnheader"], [role="rowheader"]';
-// The sort button of a sortable header cell, which is always its first child and has no role when it is a native button,
-// and the indicator of a selection cell
-const BUILT_IN_CONTROL_SELECTOR =
-  '[role="columnheader"][data-sortable] > :first-child, [data-selection-type] > input[type="checkbox"], [data-selection-type] > input[type="radio"]';
+// The controls from which `Home` and `End` move to the edges of the row: the sort button of a sortable header cell,
+// which is always its first child and has no role when it is a native button, the indicator of a selection cell, and
+// action buttons, which have no use for these keys. Other widgets, such as sliders, keep them, including native buttons
+// whose role is overridden, such as the trigger of a dropdown or a tab.
+const ROW_EDGE_CONTROL_SELECTOR = [
+  '[role="columnheader"][data-sortable] > :first-child',
+  '[data-selection-type] > input[type="checkbox"]',
+  '[data-selection-type] > input[type="radio"]',
+  'button:not([role])',
+  'input[type="button"]:not([role])',
+  'input[type="submit"]:not([role])',
+  'input[type="reset"]:not([role])',
+  '[role="button"]',
+].join(',');
 const FOCUSABLE_SELECTOR = [
   'a[href]',
   'button',
@@ -100,8 +110,13 @@ const FOCUSABLE_SELECTOR = [
   '[contenteditable]',
   '[tabindex]',
 ].join(',');
-const TEXT_ENTRY_SELECTOR =
-  'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]), textarea, select, [contenteditable=""], [contenteditable="true"]';
+const TEXT_ENTRY_SELECTOR = [
+  'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"])',
+  'textarea',
+  'select',
+  '[contenteditable=""]',
+  '[contenteditable="true"]',
+].join(',');
 
 const isFocusable = (element: HTMLElement): boolean => {
   if (
@@ -197,11 +212,12 @@ const stopAtRowEdge = (event: React.KeyboardEvent<HTMLElement>): void => {
 };
 
 /**
- * `Home` and `End` on the built-in sort button or selection indicator move to the first and last cell of the row,
- * before the focusgroup moves to the first or last item of the whole grid. The base hook only handles these keys when
- * the cell itself has focus, which leaves the keys of the other controls in the cells to them.
+ * `Home` and `End` on the built-in sort button, the selection indicator or an action button in a cell move to the first
+ * and last cell of the row, before the focusgroup moves to the first or last item of the whole grid. The base hook only
+ * handles these keys when the cell itself has focus. Other widgets, editable elements, the items of nested focusgroups,
+ * elements that opt out with `focusgroup="none"` and events that a capture handler already handled keep the keys.
  */
-const moveToRowEdgeFromBuiltInControl = (event: React.KeyboardEvent<HTMLElement>): void => {
+const moveToRowEdgeFromControl = (event: React.KeyboardEvent<HTMLElement>): void => {
   if (
     event.defaultPrevented ||
     event.altKey ||
@@ -217,7 +233,7 @@ const moveToRowEdgeFromBuiltInControl = (event: React.KeyboardEvent<HTMLElement>
   const grid = event.currentTarget;
   if (
     !isHTMLElement(target) ||
-    !target.matches(BUILT_IN_CONTROL_SELECTOR) ||
+    !target.matches(ROW_EDGE_CONTROL_SELECTOR) ||
     isEditable(target) ||
     !isOwnedByGrid(target, grid)
   ) {

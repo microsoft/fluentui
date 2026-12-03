@@ -219,7 +219,7 @@ export { TableRowId }
 export const useDataGrid: (props: DataGridProps, ref: React_2.Ref<HTMLElement>) => DataGridState;
 
 // @public
-export const useDataGridBody: (props: DataGridBodyProps, ref: React_2.Ref<HTMLElement>) => DataGridBodyState;
+export const useDataGridBody: <TItem = unknown>(props: DataGridBodyProps<TItem>, ref: React_2.Ref<HTMLElement>) => DataGridBodyState;
 
 // @public
 export const useDataGridCell: (props: DataGridCellProps, ref: React_2.Ref<HTMLElement>) => DataGridCellState;

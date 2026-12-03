@@ -9,7 +9,7 @@ Sortable.parameters = {
   docs: {
     description: {
       story:
-        'Sortable columns render their header content inside a button. The sorted header cell exposes `data-sort-direction` and `aria-sort`. The last column has no `compare` function, so it is not sortable.',
+        'Sortable columns render their header content inside a button. The sorted header cell exposes `data-sort-direction` and `aria-sort`. Every column has a `compare` function, so every column is sortable; a column without one is not.',
     },
   },
 };

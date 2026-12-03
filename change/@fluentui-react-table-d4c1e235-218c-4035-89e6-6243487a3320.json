@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix(react-table): focus cells in shadow roots and move between rows from submit and reset inputs during DataGrid keyboard navigation, keep the props of getTableHeaderCellProps forwarded by DataGrid header rows current while resizing, opt the unstyled column resize handle out of focusgroups, and accept typed props in useDataGridBody_unstable",
+  "packageName": "@fluentui/react-table",
+  "email": "dmytrokirpa@microsoft.com"
+}

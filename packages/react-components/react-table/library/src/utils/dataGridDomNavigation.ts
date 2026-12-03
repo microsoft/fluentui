@@ -19,8 +19,13 @@ const ROW_SELECTOR = '[role="row"]';
 
 const CELL_SELECTOR = '[role="gridcell"], [role="columnheader"], [role="rowheader"], [role="cell"]';
 
-const TEXT_ENTRY_SELECTOR =
-  'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]), textarea, select, [contenteditable=""], [contenteditable="true"]';
+const TEXT_ENTRY_SELECTOR = [
+  'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"])',
+  'textarea',
+  'select',
+  '[contenteditable=""]',
+  '[contenteditable="true"]',
+].join(',');
 
 /**
  * An element is rendered: neither it nor one of its ancestors has `display: none`, and it is not `visibility: hidden`.
@@ -78,11 +83,12 @@ const getFocusableElements = (container: HTMLElement): HTMLElement[] => {
 };
 
 /**
- * Focuses the element and reports whether it actually received focus.
+ * Focuses the element and reports whether it actually received focus. The active element is read from the
+ * element's own root, because a document reports only the shadow host of an element focused in a shadow root.
  */
 const tryFocus = (element: HTMLElement): boolean => {
   element.focus();
-  return element.ownerDocument.activeElement === element;
+  return (element.getRootNode() as Document | ShadowRoot).activeElement === element;
 };
 
 /**

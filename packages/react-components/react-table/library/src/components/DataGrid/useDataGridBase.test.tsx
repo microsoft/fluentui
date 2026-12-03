@@ -61,12 +61,10 @@ const Header = ({ children }: { children?: React.ReactNode }) =>
   renderTableHeader_unstable(useTableHeader_unstable({ as: 'div', children }, React.createRef()));
 const Body = () =>
   renderDataGridBody_unstable(
-    useDataGridBody_unstable(
+    useDataGridBody_unstable<Item>(
       {
         children: ({ item, rowId }) => (
-          <Row key={rowId}>
-            {({ columnId }) => <Cell key={columnId}>{String((item as Item)[columnId as keyof Item])}</Cell>}
-          </Row>
+          <Row key={rowId}>{({ columnId }) => <Cell key={columnId}>{String(item[columnId as keyof Item])}</Cell>}</Row>
         ),
       },
       React.createRef(),
@@ -542,6 +540,28 @@ describe('DataGrid base keyboard navigation', () => {
     expect(fireEvent.keyDown(input, { key: 'ArrowUp' })).toBe(true);
     expect(fireEvent.keyDown(input, { key: 'Home' })).toBe(true);
     expect(document.activeElement).toBe(input);
+  });
+
+  it.each(['button', 'submit', 'reset'])('moves between rows from action inputs of type %s', type => {
+    const { container, getAllByRole } = render(
+      <DataGrid aria-label="People">
+        <Header>
+          <Row>{({ columnId }) => <HeaderCell key={columnId}>{columnId}</HeaderCell>}</Row>
+        </Header>
+        <Row>
+          {({ columnId }) => (
+            <Cell key={columnId}>
+              <input type={type} aria-label={String(columnId)} />
+            </Cell>
+          )}
+        </Row>
+      </DataGrid>,
+    );
+    const input = container.querySelectorAll('input')[1];
+
+    input.focus();
+    expect(fireEvent.keyDown(input, { key: 'ArrowUp' })).toBe(false);
+    expect(document.activeElement).toBe(getAllByRole('columnheader')[1]);
   });
 
   it('calls the consumer onKeyDown first and respects its preventDefault', () => {

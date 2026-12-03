@@ -99,6 +99,9 @@ function useDataGridRowBehavior(props: DataGridRowBaseProps | DataGridRowProps, 
 
   const tabbable = focusMode === 'row_unstable' || focusMode === 'composite';
   const toggleRow = useDataGridContext_unstable(ctx => ctx.selection.toggleRow);
+  // The render function of the header row can forward `columnSizing_unstable.getTableHeaderCellProps`, whose width,
+  // resize handle and keyboard mode change while resizing, so the header row re-renders with them
+  useDataGridContext_unstable(ctx => (isHeader ? ctx.columnSizing_unstable.getTableHeaderCellProps : undefined));
 
   const onClick = useEventCallback((e: React.MouseEvent<HTMLTableRowElement>) => {
     if (selectable && !isHeader) {
