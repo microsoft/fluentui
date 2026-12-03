@@ -327,23 +327,89 @@ Immediately before applying, rerun the **same** plan command with the same optio
 
 For each approved `(repo, number, login)` tuple, re-read the PR and its reviews. Confirm it is open, non-draft, still in a configured queue and not stale or Dependabot; confirm the author, requests, submitted reviews, area, eligibility, shortfall and active `gh` account still match the approved snapshot. If anything differs, skip that PR and report it. Never reuse a PR number under another repo or retry with another reviewer without asking; with `--apply`, skip and report instead.
 
-Only then request the approved reviewer:
+Only then request the approved reviewer with the skill-local helper:
 
 ```bash
-gh pr edit "$PR" --repo "$REPO" --add-reviewer "$LOGIN"
+if node ./.agents/skills/assign-prs/scripts/request-review.mjs \
+  --repo "$REPO" --number "$PR" --login "$LOGIN" --account "$ACCOUNT"; then
+  : # Addition verified; continue to the next approved tuple's preflight.
+else
+  status=$?
+  if [ "$status" -ne 1 ]; then
+    exit "$status" # Stop the ENTIRE run, not just this PR or repository.
+  fi
+  # A rejected or absent addition was verified; report it and continue.
+fi
 ```
 
-Pass `--repo "$REPO"` on every call, using the same value discovery ran under. A mutation aimed at a different repository than the queue was read from will still succeed whenever that number happens to exist there, and it will act on an unrelated PR. Act on approved items only, one PR at a time, printing a one-line result for each. If the request is rejected for a missing permission or because the login cannot be requested on that PR, report it and move on. Never retry by substituting a different reviewer without saying so.
+The helper is not an approval or eligibility check: all preflight checks above still apply to **each**
+tuple. Pass `--repo "$REPO"` on every call, using the same value discovery ran under. A mutation
+aimed at a different repository can otherwise act on an unrelated PR with the same number. Act on
+approved items only, one at a time, preserving the helper's JSON output in the run log.
+
+The helper uses `gh api graphql` with `requestReviewsByLogin(input: {pullRequestId, userLogins:
+[LOGIN], union: true})`. GitHub's `RequestReviewsByLoginInput.union` field is documented as
+**"Add users to the set rather than replace."** This explicitly additive operation sends only the
+new login, not a reconstructed list of existing requests. Never use `gh pr edit --add-reviewer`:
+its replacement mutation can drop existing requests, including reviewers GitHub no longer accepts.
+
+Before **every** addition, the helper paginates all `reviewRequests`, recording each individual's
+node ID and login and each team's node ID and organization/slug (or enterprise combined slug).
+It also records the existing removal-event IDs and the request time, then re-reads **all** requests
+afterward, even if the mutation failed. It compares node IDs, not user logins against team slugs.
+For each missing request it reads all submitted reviews and removal events. A team has reviewed
+only when a submitted review names that team in `onBehalfOf`; a member's unrelated review is not
+a review by the team. Pending reviews do not count; submitted reviews still count after dismissal.
+
+Count a request as **removed by this run** only when all three conditions hold:
+
+- It was recorded before this addition and is missing afterward.
+- The individual or team has not submitted a review.
+- A matching `ReviewRequestRemovedEvent` names that reviewer's node ID, was created at or after
+  the addition, and names the pinned authenticated account as actor. Events recorded before the
+  addition are excluded, including timestamp ties at GitHub's one-second precision.
+
+On a confirmed removal, the helper returns exit code **2** and identifies the PR and missing
+request in `disappearances` with reason `removed-by-run`. **Stop all further requests across
+every repository in this run.** Never attempt restoration, permission changes, or corrective
+removals after this stop. Report the evidence and leave it for a person.
+
+Other disappearances are information, not a reason to stop: report `submitted-review`,
+`removed-by-other`, and `unattributed` with their evidence and continue. Do not attribute a
+before/after difference to this run without the matching event and absent review.
+
+Exit code **0** means the addition is pending and no removal by this run was found. Exit code
+**1** means the addition failed or is not pending, but preservation was checked; report the
+specific error and continue. Exit code **2** (or any unexpected failure) also stops the entire
+run when identity, reads, pagination, or verification cannot be completed. An unverified
+addition is not a confirmed removal, and must be reported separately. Never retry by substituting
+another reviewer, restoring a missing request, or changing permissions.
 
 ## Step 7 - Report
 
 Print assigned, skipped and failed counts, each failure with its specific reason, plus already-covered PRs and any genuinely under-covered PRs still needing a human. Restate the Dependabot and stale counts excluded from assignment for every repo. Name the next action for anything left unresolved.
 
+Include the helper's preservation results: each affected PR, missing individual or team, submitted
+review or removal-event evidence, and whether the disappearance was confirmed as this run's.
+Distinguish informational disappearances from a confirmed removal and from incomplete verification.
+If the run stopped, say why and list the approved requests not attempted; never report them as
+assigned. Keep the before/after records in the run log.
+
 An `--apply` run posts this report, together with the plan it applied, where the run was requested: the job log, or a comment on the issue that requested it. Never post it on a pull request.
 
-Verify rather than trusting exit codes: re-read the affected PRs and confirm the state actually changed — every assigned PR should sit at exactly `REVIEWERS` eligible reviewers who serve its area. A command that returns zero has not necessarily produced the state you intended.
+Verify rather than trusting exit codes: Step 6 checks preservation immediately after every addition.
+Also re-read the affected PRs and confirm coverage actually changed — every assigned PR should sit
+at exactly `REVIEWERS` eligible reviewers who serve its area. Account for reviews submitted and
+other concurrent changes in the report; do not remove an existing request to force this total.
+A command that returns zero has not necessarily produced the state you intended.
 
-If a correction is needed, remove a request with `gh pr edit "$PR" --repo "$REPO" --remove-reviewer "$LOGIN"`, but guard each removal: skip when that person has already submitted a review, when the request is already gone, or when removing would drop coverage to zero. Only ever remove requests this run created — a reviewer who predates the run is not yours to unassign. An `--apply` run never removes a reviewer; it reports the correction for a person to make.
+For an unrelated correction to a request this run created, use the targeted
+`gh api --method DELETE "repos/${REPO}/pulls/${PR}/requested_reviewers" -f "reviewers[]=${LOGIN}"`,
+but guard each removal: skip when that person has already submitted a review, when the request
+is already gone, or when removing would drop coverage to zero. Only ever remove requests this run
+created — a reviewer who predates the run is not yours to unassign. An `--apply` run never removes
+a reviewer; it reports the correction for a person to make. This correction path never applies
+to a preservation failure: after a Step 6 stop, report only, with no further review mutations.
 
 A run almost always leaves something a human has to finish: a PR parked on another team's CODEOWNERS approval, an area with no eligible owner, a stale PR somebody has to decide about. Nothing persists between runs, so list each of these explicitly at the end of the report, with a link and the specific reason it needs a person — "no eligible reviewer serves `charting`, and the PR has sat 40 days" is actionable, "needs review" is not. Anything left only as an implication of a table is lost when the conversation ends.
 
@@ -364,3 +430,11 @@ A run almost always leaves something a human has to finish: a PR parked on anoth
 - Never request or print a GitHub token; use the existing `gh` authentication, such as `GH_TOKEN` in CI.
 - Runs may be scheduled or run inside a GitHub Actions workflow, but never create or edit a workflow file.
 - Never remove a reviewer this run did not add, and never remove any in an `--apply` run.
+- Add requests only through `scripts/request-review.mjs`, whose GraphQL mutation sets `union: true`.
+  Never replace the reviewer set or use `gh pr edit --add-reviewer`.
+- Record and re-read every individual and team request for each addition, including failed additions.
+  A disappearance alone does not establish a removal by this run: require no submitted review and
+  a matching new removal event by the authenticated account at or after the addition.
+- A confirmed removal stops requests for the entire run, across repositories. Report the PR,
+  missing request and evidence. Never restore requests or change permissions. Report other
+  disappearances and continue; stop separately on incomplete verification.
