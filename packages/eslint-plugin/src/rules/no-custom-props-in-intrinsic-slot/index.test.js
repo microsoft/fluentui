@@ -864,8 +864,49 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         slot.always({ ...element, ...restOfPortal, ...rest }, { elementType: 'div' });
       `,
     },
+    {
+      name: 'an object rest of a React portal reassigned to a copy of itself still does not set its inherited type or props',
+      filename,
+      code: `${prelude}
+        declare const portal: React.ReactPortal;
+        let { key, ...restOfPortal } = portal;
+        restOfPortal = { ...restOfPortal, children: 'text' };
+        slot.always({ ...restOfPortal }, { elementType: 'div' });
+      `,
+    },
   ],
   invalid: [
+    {
+      name: 'an object rest of a React portal reassigned to a copy of itself that sets type or props sets them',
+      filename,
+      code: `${prelude}
+        declare const portal: React.ReactPortal;
+        let { key, ...restOfPortal } = portal;
+        restOfPortal = { ...restOfPortal, props: {}, type: 'span' };
+        slot.always({ ...restOfPortal }, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
+      ],
+    },
+    {
+      name: 'an object rest of a React portal reassigned before its use to either itself or another value may still replace the $$typeof of an earlier spread React element',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement<{ appearance: 'filled' }, 'span'>;
+        declare const portal: React.ReactPortal;
+        declare const plain: Omit<React.ReactPortal, 'key'>;
+        declare const replace: boolean;
+        const { size, ...rest } = props;
+        let { key, ...restOfPortal } = portal;
+        restOfPortal = replace ? plain : restOfPortal;
+        slot.always({ ...element, ...restOfPortal, ...rest }, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
+        { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
+      ],
+    },
     {
       name: 'an object rest of a React portal reassigned before its use to a copy of itself may still replace the $$typeof of an earlier spread React element',
       filename,

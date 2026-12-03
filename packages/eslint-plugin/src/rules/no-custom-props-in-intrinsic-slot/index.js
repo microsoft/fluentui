@@ -1282,6 +1282,8 @@ module.exports = createRule({
      * that inherits it from `ReactElement`. A branch whose field is always `never`, `undefined` or `null` sets nothing.
      * A matching branch of a source that is itself an object rest binding (`const { tracking, ...second } = first`) is
      * matched in turn to the branches of that binding's source, so narrowing the last rest narrows the whole chain.
+     * A rest binding reassigned to a copy of itself that keeps its `$$typeof` and sets nothing else that may be the
+     * field (`rest = { ...rest, children }`) still lacks it.
      * @param {ts.Symbol} prop
      * @param {ts.Type} constituent the spread type constituent that has `prop`
      * @param {ts.Node} location
@@ -1311,7 +1313,7 @@ module.exports = createRule({
      */
     function isRestPortalPhantomField(prop, constituent, use, location, visiting) {
       const variable = findVariable(use);
-      if (variable === null || visiting.has(variable) || mayBeWrittenBefore(variable, use, true)) {
+      if (variable === null || visiting.has(variable) || mayBeWrittenBefore(variable, use, true, prop.name)) {
         return false;
       }
       const patterns = getVariableRestPatterns(variable);
@@ -1458,46 +1460,116 @@ module.exports = createRule({
      * another function (such as a callback) or in a loop around the use may run before it, so it counts when the
      * value must definitely come from the initializers. When the value only possibly does, a write counts only when it
      * always runs before the use (see `isStraightLineBefore`), as the value from the initializer may still reach the
-     * use otherwise, and does not keep the marker of the value it replaces (see `keepsOwnMarker`).
+     * use otherwise, and does not keep the marker of the value it replaces (see `keepsOwnMarker`). When the value
+     * must definitely lack a field the initializers lack, a write that always keeps that field unset counts neither
+     * (see `keepsFieldUnset`).
      * @param {TSESLint.Scope.Variable} variable
      * @param {TSESTree.Identifier} use a reference to the variable
      * @param {boolean} definite whether the value must definitely come from the initializers, rather than possibly
+     * @param {string} [unsetField] a field the value from the initializers lacks, that writes may keep unset
      */
-    const mayBeWrittenBefore = (variable, use, definite) =>
+    const mayBeWrittenBefore = (variable, use, definite, unsetField) =>
       variable.references.some(
         reference =>
           reference.isWrite() &&
           !reference.init &&
           (definite
-            ? !isStraightLineAfter(reference, use, variable)
+            ? !isStraightLineAfter(reference, use, variable) &&
+              (unsetField === undefined || !keepsFieldUnset(reference, variable, unsetField))
             : isStraightLineBefore(reference, use) && !keepsOwnMarker(reference, variable)),
       );
 
     /**
      * @param {TSESLint.Scope.Reference} write
-     * @param {TSESLint.Scope.Variable} variable
-     * @returns {boolean} whether the write assigns an object that spreads the variable itself
-     * (`rest = { ...rest, children }`), with no later entry that always replaces `$$typeof`, so the value it writes
-     * keeps the `$$typeof` of the value it replaces
+     * @returns {TSESTree.Expression | undefined} the value of a plain assignment to the written identifier itself
+     * (`rest = value`)
      */
-    function keepsOwnMarker(write, variable) {
+    function getAssignedValue(write) {
       const assignment = write.identifier.parent;
-      if (
-        assignment?.type !== AST_NODE_TYPES.AssignmentExpression ||
-        assignment.operator !== '=' ||
-        assignment.left !== write.identifier ||
-        assignment.right.type !== AST_NODE_TYPES.ObjectExpression
-      ) {
-        return false;
-      }
-      const object = assignment.right;
+      return assignment?.type === AST_NODE_TYPES.AssignmentExpression &&
+        assignment.operator === '=' &&
+        assignment.left === write.identifier
+        ? assignment.right
+        : undefined;
+    }
+
+    /**
+     * @param {TSESTree.ObjectExpression} object
+     * @param {TSESLint.Scope.Variable} variable
+     * @returns {TSESTree.SpreadElement[]} the spreads of the variable itself in the object (`{ ...rest, children }`)
+     * that no later entry always replaces `$$typeof` of, so the object keeps the `$$typeof` of the variable's value
+     */
+    function getMarkerKeepingSelfSpreads(object, variable) {
       const location = esTreeNodeToTSNodeMap.get(object);
-      return object.properties.some(
+      return object.properties.filter(
+        /** @returns {property is TSESTree.SpreadElement} */
         property =>
           property.type === AST_NODE_TYPES.SpreadElement &&
           property.argument.type === AST_NODE_TYPES.Identifier &&
           findVariable(property.argument) === variable &&
           !isOverriddenAfter(object, property, '$$typeof', location),
+      );
+    }
+
+    /**
+     * @param {TSESLint.Scope.Reference} write
+     * @param {TSESLint.Scope.Variable} variable
+     * @returns {boolean} whether the value the write assigns may keep the `$$typeof` of the value it replaces: the
+     * variable itself, or an object that spreads it (`rest = { ...rest, children }`) with no later entry that always
+     * replaces `$$typeof`, either directly or as a possible result of a conditional or logical expression
+     * (`rest = replace ? plain : rest`)
+     */
+    function keepsOwnMarker(write, variable) {
+      /** @param {TSESTree.Expression} value */
+      const mayKeep = value => {
+        switch (value.type) {
+          case AST_NODE_TYPES.Identifier:
+            return findVariable(value) === variable;
+          case AST_NODE_TYPES.ConditionalExpression:
+            return mayKeep(value.consequent) || mayKeep(value.alternate);
+          case AST_NODE_TYPES.LogicalExpression:
+            return mayKeep(value.left) || mayKeep(value.right);
+          case AST_NODE_TYPES.ObjectExpression:
+            return getMarkerKeepingSelfSpreads(value, variable).length > 0;
+          default:
+            return false;
+        }
+      };
+      const assigned = getAssignedValue(write);
+      return assigned !== undefined && mayKeep(assigned);
+    }
+
+    /**
+     * Whether the value the write assigns always lacks `field` when the variable's value does: the variable itself, or
+     * an object that spreads it, keeps its `$$typeof` (see `getMarkerKeepingSelfSpreads`), and has no other entry that
+     * may set `field` (`rest = { ...rest, children }`). The spread types of other entries are not followed back to
+     * their own sources, so a spread of an object rest whose type declares `field` may set it.
+     * @param {TSESLint.Scope.Reference} write
+     * @param {TSESLint.Scope.Variable} variable
+     * @param {string} field
+     */
+    function keepsFieldUnset(write, variable, field) {
+      const value = getAssignedValue(write);
+      if (value?.type === AST_NODE_TYPES.Identifier) {
+        return findVariable(value) === variable;
+      }
+      if (value?.type !== AST_NODE_TYPES.ObjectExpression) {
+        return false;
+      }
+      const selfSpreads = getMarkerKeepingSelfSpreads(value, variable);
+      const location = esTreeNodeToTSNodeMap.get(value);
+      return (
+        selfSpreads.length > 0 &&
+        value.properties.every(property => {
+          if (property.type === AST_NODE_TYPES.Property) {
+            return isKey(property, field) === false;
+          }
+          if (property.argument.type === AST_NODE_TYPES.Identifier && findVariable(property.argument) === variable) {
+            return true;
+          }
+          const spread = getSpreadValues(getType(property.argument), field, location);
+          return spread !== undefined && spread.types.length === 0;
+        })
       );
     }
 
