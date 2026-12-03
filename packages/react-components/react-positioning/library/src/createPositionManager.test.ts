@@ -282,6 +282,34 @@ describe('createPositionManager', () => {
     );
   });
 
+  it('writes the styles that it starts with and of an update through setStyle', async () => {
+    computePositionMock.mockResolvedValue({
+      x: 10,
+      y: 20,
+      placement: 'bottom',
+      ...mockVisibility,
+      arrow: { x: 3, y: 4 },
+    });
+    const { container, target } = createTestElements();
+    const arrow = container.appendChild(document.createElement('div'));
+    const setStyle = jest.fn();
+
+    createPositionManager({ container, target, arrow, strategy: 'absolute', setStyle });
+    await flushMicrotasks();
+
+    expect(setStyle.mock.calls).toEqual([
+      [container, 'position', 'fixed'],
+      [container, 'left', '0'],
+      [container, 'top', '0'],
+      [container, 'margin', '0'],
+      [container, 'position', 'absolute'],
+      [arrow, 'left', '3px'],
+      [arrow, 'top', '4px'],
+      [container, 'transform', expect.stringContaining('translate')],
+    ]);
+    expect(computePositionMock).toHaveBeenCalledWith(target, container, expect.objectContaining({ setStyle }));
+  });
+
   it('skips an update that is not measured', async () => {
     const { container, target } = createTestElements();
     const listener = jest.fn();

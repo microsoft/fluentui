@@ -1287,6 +1287,88 @@ describe('usePositioning with options that need JavaScript', () => {
     expect(container.style.marginTop).toBe('7px');
   });
 
+  it('keeps a consumer transform and arrow offset changed before the first JavaScript update completes when it is disabled', async () => {
+    const result = mountHook({ autoSize: true });
+    const target = document.createElement('div');
+    const container = document.createElement('div');
+    const arrow = container.appendChild(document.createElement('div'));
+    document.body.append(target, container);
+    mockRect(target, { left: 450, top: 300, width: 100, height: 40 });
+    mockRect(container, { left: 450, top: 340, width: 100, height: 100 });
+    act(() => {
+      result.current.targetRef.current = target;
+      result.current.containerRef.current = container;
+      result.current.arrowRef.current = arrow;
+    });
+    container.style.transform = 'scale(2)';
+    arrow.style.left = '5px';
+
+    result.rerender({ autoSize: true, enabled: false });
+    await flushPositioning();
+
+    expect(container.style.transform).toBe('scale(2)');
+    expect(arrow.style.left).toBe('5px');
+    target.remove();
+    container.remove();
+  });
+
+  it.each([
+    ['overflow-x', 'hidden', { autoSize: 'width' }],
+    ['width', '80px', { matchTargetSize: 'width', offset: () => 0 }],
+  ] as const)(
+    'keeps a consumer %s that a JavaScript update does not overwrite when it is disabled',
+    async (property, value, options) => {
+      const positioningRef = React.createRef<{ updatePosition: () => void }>();
+      const ref = positioningRef as UsePositioningOptions['positioningRef'];
+      const result = mountHook({ ...options, positioningRef: ref });
+      const target = document.createElement('div');
+      const container = document.createElement('div');
+      document.body.append(target, container);
+      mockRect(target, { left: 450, top: 300, width: 100, height: 40 });
+      // Wider than the viewport: the engine measures the layout width
+      Object.defineProperty(container, 'offsetWidth', { value: 2000 });
+      mockRect(container, { left: 0, top: 340, width: 2000, height: 100 });
+      act(() => {
+        result.current.targetRef.current = target;
+        result.current.containerRef.current = container;
+      });
+      await flushPositioning();
+      expect(container.style.getPropertyValue(property)).not.toBe('');
+      container.style.setProperty(property, value);
+      act(() => positioningRef.current?.updatePosition());
+      await flushPositioning();
+
+      result.rerender({ ...options, positioningRef: ref, enabled: false });
+
+      expect(container.style.getPropertyValue(property)).toBe(value);
+      target.remove();
+      container.remove();
+    },
+  );
+
+  it('keeps a max-width that a consumer removed after a completed autoSize update when it is disabled', async () => {
+    const result = mountHook({ autoSize: 'width' });
+    const target = document.createElement('div');
+    const container = document.createElement('div');
+    container.style.maxWidth = '300px';
+    document.body.append(target, container);
+    mockRect(target, { left: 450, top: 300, width: 100, height: 40 });
+    mockRect(container, { left: 0, top: 340, width: 2000, height: 100 });
+    act(() => {
+      result.current.targetRef.current = target;
+      result.current.containerRef.current = container;
+    });
+    await flushPositioning();
+    expect(container.style.maxWidth).not.toBe('300px');
+    container.style.removeProperty('max-width');
+
+    result.rerender({ autoSize: 'width', enabled: false });
+
+    expect(container.style.maxWidth).toBe('');
+    target.remove();
+    container.remove();
+  });
+
   it.each([
     ['changes', '7px'],
     ['removes', ''],

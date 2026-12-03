@@ -21,3 +21,6 @@ export const ALIGNMENTS = {
   center: CENTER,
   end: END,
 } as const;
+
+/** The physical sides, each next to its opposite */
+export const PHYSICAL_SIDES = ['top', 'bottom', 'left', 'right'];

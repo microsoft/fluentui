@@ -1,7 +1,15 @@
+/* eslint-disable no-bitwise -- the sides are indices, of which XOR 1 is the opposite one */
 import { fromPhysicalPlacement } from '@fluentui/react-positioning';
 import type { Alignment, Position, PositioningProps, PositioningShorthandValue } from '@fluentui/react-positioning';
 import type { LogicalAlignment } from '../types';
-import { ABOVE, AFTER, BEFORE, BELOW, CENTER, END, START } from '../constants';
+import { ABOVE, AFTER, BEFORE, BELOW, CENTER, END, PHYSICAL_SIDES, START } from '../constants';
+
+const OPPOSITES = [...PHYSICAL_SIDES, START, END];
+/** The opposite of a physical side or of an alignment (e.g. `bottom` of `top`, `end` of `start`) */
+export const opposite = (name: string): string => OPPOSITES[OPPOSITES.indexOf(name) ^ 1];
+
+/** Whether a position is on the block axis (`above` and `below`) */
+export const isBlockPosition = (position: string): boolean => position === ABOVE || position === BELOW;
 
 export function normalizeAlign(raw: string): LogicalAlignment {
   if (raw === START || raw === CENTER || raw === END) {
@@ -16,8 +24,8 @@ export function normalizeAlign(raw: string): LogicalAlignment {
  * than the position's: `start` and `end` only align `above` and `below`, `top` and `bottom` only `before` and `after`.
  */
 export function normalizeFloatingAlign(position: Position, align: Alignment): LogicalAlignment {
-  const block = position === ABOVE || position === BELOW;
-  const alignedVertically = align === 'top' || align === 'bottom';
+  const block = isBlockPosition(position);
+  const alignedVertically = /^[tb]/.test(align);
 
   return block === alignedVertically ? CENTER : normalizeAlign(align);
 }
@@ -48,10 +56,10 @@ export function shorthandToPositionArea(shorthand: PositioningShorthandValue): s
 }
 
 export function getPositionArea(position: Position, align: LogicalAlignment): string {
-  const block = position === ABOVE || position === BELOW;
+  const block = isBlockPosition(position);
   const area = `${block ? 'block' : 'inline'}-${position === ABOVE || position === BEFORE ? 'start' : 'end'}`;
 
-  return align === CENTER ? area : `${area} span-${block ? 'inline' : 'block'}-${align === START ? 'end' : 'start'}`;
+  return align === CENTER ? area : `${area} span-${block ? 'inline' : 'block'}-${opposite(align)}`;
 }
 
 type Side = 'top' | 'right' | 'bottom' | 'left';
@@ -63,8 +71,11 @@ type FloatingPlacement = Parameters<NonNullable<PositioningProps['onPositioningE
  */
 export function fromFloatingPlacement(placement: FloatingPlacement, rtl: boolean): PositioningShorthandValue {
   const [side, align] = placement.split('-') as [Side, 'start' | 'end' | undefined];
-  const swap = rtl && align && (side === 'top' || side === 'bottom');
-  const { position, alignment = CENTER } = fromPhysicalPlacement(side, swap ? (align === START ? END : START) : align);
+  const swap = rtl && align && /^[tb]/.test(side);
+  const { position, alignment = CENTER } = fromPhysicalPlacement(
+    side,
+    swap ? (opposite(align) as typeof align) : align,
+  );
 
   return getPlacementString(position, alignment);
 }

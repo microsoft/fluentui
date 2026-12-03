@@ -56,9 +56,6 @@ export const fromPhysicalPlacement: (side: Side, alignment?: "start" | "end") =>
     alignment?: Alignment;
 };
 
-// @internal (undocumented)
-export const getAutoSizeDimensions: (autoSize?: PositioningOptions["autoSize"]) => ("width" | "height")[];
-
 // @internal
 export const getClippingRect: (element: Element, boundary: ClippingBoundary, floatingWindow?: Window, strategy?: Strategy) => PositioningRect;
 
@@ -217,6 +214,7 @@ export interface PositionManagerOptions {
     measure?: () => ComputePositionResult | null;
     options?: PositioningOptions;
     placement?: PositioningPlacement;
+    setStyle?: (element: HTMLElement, property: string, value: string) => void;
     strategy: Strategy;
     target: TargetElement;
 }

@@ -702,6 +702,34 @@ describe('usePositioning', () => {
     });
   });
 
+  it('reports the left placement of a pinned container below the target in a vertical-rl containing block', function () {
+    skipWithoutAnchors(this);
+    const placements: string[] = [];
+    mount(
+      <Steps
+        steps={[
+          {
+            position: 'below',
+            align: 'start',
+            pinned: true,
+            strategy: 'absolute',
+            onPositioningEnd: event => placements.push(event.detail.placement),
+          },
+        ]}
+        wrapperStyle={{ position: 'relative', writingMode: 'vertical-rl', width: 1000, height: 600 }}
+      />,
+    );
+    cy.get('[data-testid="popup"]').should($popup => {
+      const popupRect = $popup[0].getBoundingClientRect();
+      const anchorRect = document.querySelector('[data-testid="anchor"]')!.getBoundingClientRect();
+      expect($popup[0].style.getPropertyValue('position-area')).to.match(/^block-end/);
+      // `block-end` is on the left, the inline-start (top) edges are aligned
+      expect([popupRect.right, popupRect.top]).to.deep.equal([anchorRect.left, anchorRect.top]);
+      expect(placements[placements.length - 1]).to.equal('left-start');
+      expect($popup[0].getAttribute('data-placement')).to.equal('before-top');
+    });
+  });
+
   it('restores the partial consumer margin and inset that CSS overwrote when it is disabled', function () {
     skipWithoutAnchors(this);
     const options: UsePositioningOptions = { position: 'below', align: 'start' };

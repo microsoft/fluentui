@@ -9,7 +9,7 @@ import type {
 } from './types';
 import { computePosition } from './utils/computePosition';
 import type { ComputePositionResult } from './utils/computePosition';
-import { getWindow, px } from './utils/domGeometry';
+import { getWindow, px, setInlineStyle } from './utils/domGeometry';
 import { debounce } from './utils';
 import { listScrollParents } from './utils/listScrollParents';
 import {
@@ -49,6 +49,11 @@ export interface PositionManagerOptions {
   placement?: PositioningPlacement;
   /** Measures a container that is positioned otherwise (e.g. by CSS) instead of positioning it, `null` skips the update */
   measure?: () => ComputePositionResult | null;
+  /**
+   * Writes an inline style of the container (also the styles that it starts with, e.g. the `margin` shorthand) or the
+   * arrow (e.g. to record what it writes)
+   */
+  setStyle?: (element: HTMLElement, property: string, value: string) => void;
 }
 
 /**
@@ -57,7 +62,7 @@ export interface PositionManagerOptions {
  */
 export function createPositionManager(managerOptions: PositionManagerOptions): PositionManager {
   let isDestroyed = false;
-  const { container, target, arrow, strategy, options = {}, measure } = managerOptions;
+  const { container, target, arrow, strategy, options = {}, measure, setStyle = setInlineStyle } = managerOptions;
   // Modifies whether the container is positioned using transform
   const { useTransform = true, disableUpdateOnResize } = options;
   const targetWindow = getWindow(container) as (Window & typeof globalThis) | null;
@@ -95,11 +100,13 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
     scrollTarget.addEventListener('scroll', updatePosition, { passive: true });
   };
 
+  // Writes the styles in their order, a measured container isn't written
+  const setStyles = (element: HTMLElement, styles: Record<string, string>) =>
+    (element === container && measure) ||
+    Object.entries(styles).forEach(([property, value]) => setStyle(element, property, value));
   // When the container is first resolved, set position `fixed` to avoid scroll jumps.
   // Without this scroll jumps can occur when the element is rendered initially and receives focus
-  // A measured container isn't written
-  const style = measure ? ({} as CSSStyleDeclaration) : container.style;
-  Object.assign(style, { position: 'fixed', left: 0, top: 0, margin: 0 });
+  setStyles(container, { position: 'fixed', left: '0', top: '0', margin: '0' });
 
   const forceUpdate = () => {
     // debounced update can still occur afterwards
@@ -117,10 +124,10 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
       isFirstUpdate = false;
     }
 
-    style.position = strategy;
+    setStyles(container, { position: strategy });
     (measure
       ? Promise.resolve(measure())
-      : computePosition(target, container, { ...managerOptions, stopped: () => isDestroyed })
+      : computePosition(target, container, { ...managerOptions, setStyle, stopped: () => isDestroyed })
     )
       .then(result => {
         // Promise can still resolve after destruction
@@ -131,7 +138,7 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
         const { x, y, placement, arrow: arrowCoordinates, intersecting, escaped, referenceHidden } = result;
 
         if (arrow && arrowCoordinates) {
-          Object.assign(arrow.style, { left: px(arrowCoordinates.x), top: px(arrowCoordinates.y) });
+          setStyles(arrow, { left: px(arrowCoordinates.x), top: px(arrowCoordinates.y) });
         }
         container.setAttribute(DATA_POSITIONING_PLACEMENT, placement);
         container.toggleAttribute(DATA_POSITIONING_INTERSECTING, intersecting);
@@ -145,8 +152,8 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
         const devicePixelRatio = targetWindow.devicePixelRatio || 1;
         const left = px(Math.round(x * devicePixelRatio) / devicePixelRatio);
         const top = px(Math.round(y * devicePixelRatio) / devicePixelRatio);
-        Object.assign(
-          style,
+        setStyles(
+          container,
           useTransform
             ? {
                 // Layer acceleration can disable subpixel rendering which causes slightly

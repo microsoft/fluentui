@@ -5,7 +5,6 @@ import { useCallbackRef, useIsomorphicLayoutEffect } from '@fluentui/react-utili
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import {
   createPositionManager,
-  getAutoSizeDimensions,
   POSITIONING_ESCAPED_ATTRIBUTE,
   POSITIONING_HIDDEN_ATTRIBUTE,
   POSITIONING_INTERSECTING_ATTRIBUTE,
@@ -17,6 +16,7 @@ import {
 } from '@fluentui/react-positioning';
 import type {
   ComputePositionResult,
+  OffsetObject,
   PositioningConfigurationFnOptions,
   PositioningImperativeRef,
   PositioningOptions,
@@ -25,14 +25,15 @@ import type {
   UsePositioningReturn,
 } from '@fluentui/react-positioning';
 import type { PositioningTarget } from './types';
-import { ABOVE, BEFORE, BELOW, CENTER, END, START } from './constants';
-import { fromFloatingPlacement, normalizeAlign, normalizeFloatingAlign } from './utils/placement';
+import { ABOVE, BEFORE, CENTER, END, PHYSICAL_SIDES, START } from './constants';
+import { fromFloatingPlacement, isBlockPosition, normalizeAlign, normalizeFloatingAlign } from './utils/placement';
 import {
   createPlacementMeasure,
   getPlacementString,
   getPositionArea,
   shorthandToPositionArea,
   snapshot,
+  writeStyle,
 } from './utils';
 
 export type TargetElement = HTMLElement | PositioningVirtualElement;
@@ -42,37 +43,8 @@ type PositioningEndEvent = Parameters<NonNullable<PositioningOptions['onPosition
 /** The `position-try-fallbacks` used when no `fallbackPositions` are passed */
 const DEFAULT_FLIP = 'flip-block, flip-inline, flip-block flip-inline';
 
-// Space-separated lists keep the minified output compact
-const MARGINS = 'margin-top margin-right margin-bottom margin-left';
-/**
- * Reset by both engines, the user agent styles of `[popover]` and `<dialog>` set `inset: 0`. Written as longhands:
- * restoring the `inset` shorthand would also remove a side that a consumer changed since.
- */
-const INSETS = 'top right bottom left';
-
-/** The longhands that CSS anchor positioning writes, restored when it stops positioning the container */
-const CSS_STYLES = (
-  `position ${INSETS} ${MARGINS} margin-block-start margin-block-end margin-inline-start ` +
-  'margin-inline-end position-anchor position-area position-try-fallbacks align-self justify-self'
-).split(' ');
-
-/**
- * The longhands that `@fluentui/react-positioning` writes with the options, restored when it stops positioning the
- * container: once when its position manager is created (and the insets of this hook), with each update, and the sizing
- * that each update clears before it measures. Only these: a consumer may change the others (e.g. its height without
- * `autoSize`) while it positions.
- */
-const getJavaScriptStyles = ({ autoSize, matchTargetSize, useTransform }: PositioningConfigurationFnOptions) => {
-  const dimensions = getAutoSizeDimensions(autoSize);
-  const transform = useTransform !== false;
-  return [
-    `right bottom ${MARGINS}${transform ? ' left top' : ''}`,
-    `position ${transform ? 'transform' : 'left top'}` +
-      dimensions.map(dimension => ` overflow-${dimension === 'width' ? 'x' : 'y'}`).join('') +
-      (matchTargetSize ? ' --fui-match-target-size' + (dimensions.includes('width') ? '' : ' width') : ''),
-    (dimensions.length ? 'box-sizing' : '') + dimensions.map(dimension => ` ${dimension} max-${dimension}`).join(''),
-  ].map(list => list.split(' ').filter(Boolean));
-};
+/** The physical longhands of the margin, written by its shorthand */
+const MARGINS = PHYSICAL_SIDES.map(side => `margin-${side}`);
 
 /** The physical placement of the container, in the format of the `position` and `align` options */
 const DATA_PLACEMENT = 'data-placement';
@@ -101,21 +73,26 @@ const needsJavaScript = (
   target: PositioningTarget | null,
   arrow: HTMLElement | null,
   container: HTMLElement,
+  padding = options.flipBoundaryPadding,
 ): boolean =>
   // CSS can only anchor to an element, whose anchor name is in the tree scope (document or shadow root) of the container
   (!!target &&
     (!('nodeType' in target) ||
       (target.isConnected && container.isConnected && target.getRootNode() !== container.getRootNode()))) ||
   // The arrow points to the center of the target
-  !!arrow ||
-  !!options.autoSize ||
-  !!options.shiftToCoverTarget ||
-  !!options.unstable_disableTether ||
+  !!(
+    arrow ||
+    options.autoSize ||
+    options.shiftToCoverTarget ||
+    options.unstable_disableTether ||
+    options.flipBoundary ||
+    options.overflowBoundary ||
+    options.overflowBoundaryPadding
+  ) ||
   typeof options.offset === 'function' ||
-  (typeof options.flipBoundaryPadding === 'object'
-    ? Object.values(options.flipBoundaryPadding).some(Boolean)
-    : !!options.flipBoundaryPadding) ||
-  !!(options.flipBoundary || options.overflowBoundary || options.overflowBoundaryPadding);
+  (typeof padding === 'object' ? Object.values(padding).some(Boolean) : !!padding);
+
+const ANCHOR_NAME = 'anchor-name';
 
 /**
  * Appends a name to the `anchor-name` list of the target, so that several positioned containers can share a target
@@ -124,20 +101,17 @@ const needsJavaScript = (
  */
 const addAnchorName = (target: HTMLElement, name: string) => {
   const { style } = target;
-  const previous = style.getPropertyValue('anchor-name');
-  style.setProperty('anchor-name', previous ? `${previous}, ${name}` : name);
+  const previous = style.getPropertyValue(ANCHOR_NAME);
+  style.setProperty(ANCHOR_NAME, previous ? `${previous}, ${name}` : name);
 
   return () => {
     const remaining = style
-      .getPropertyValue('anchor-name')
+      .getPropertyValue(ANCHOR_NAME)
       .split(/\s*,\s*/)
       .filter(value => value && value !== name)
       .join(', ');
-    if (remaining) {
-      style.setProperty('anchor-name', remaining);
-    } else {
-      style.removeProperty('anchor-name');
-    }
+    // An empty value removes the property
+    style.setProperty(ANCHOR_NAME, remaining);
   };
 };
 
@@ -152,8 +126,8 @@ const addAnchorName = (target: HTMLElement, name: string) => {
  * `@fluentui/react-positioning`. Its result selects the engine and is what the selected engine positions with: e.g. a
  * configured `autoSize` positions in JavaScript.
  * Each change of the options or the elements positions again. Engine changes, disabling and unmounting restore the
- * inline styles and attributes that the engine writes to what the container had before, unless they were changed since
- * the engine completed its writes (e.g. by a consumer `style` that changes in the same commit).
+ * inline styles and attributes that the engine wrote to what the container (and the arrow) had before, unless they were
+ * changed since the engine last wrote them (e.g. by a consumer `style` that changes in the same commit).
  */
 export function usePositioning(options: PositioningProps & PositioningOptions): UsePositioningReturn {
   const { target: customTarget = null, positioningRef, onPositioningEnd, enabled = true } = options;
@@ -165,7 +139,7 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
   const requestedOptions: PositioningOptions = {
     ...options,
     align:
-      requestedPosition === ABOVE || requestedPosition === BELOW || requestedAlign === CENTER
+      isBlockPosition(requestedPosition) || requestedAlign === CENTER
         ? requestedAlign
         : requestedAlign === START
         ? ('top' as const)
@@ -218,59 +192,48 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
     const javascript =
       !win.CSS?.supports?.('(anchor-name: --a) and (position-area: top)') ||
       needsJavaScript(resolved, target, arrowEl, container);
-    // What is restored once the engine stops positioning, unless it was changed since it was recorded: the styles that
-    // are written once (of CSS anchor positioning, or when the JavaScript engine starts), recorded after they are
-    // written, and the attributes, recorded after each update too. The JavaScript engine only writes with a target.
-    const [writtenOnce, writtenByUpdates, clearedByUpdates] = getJavaScriptStyles(resolved);
-    const styles = snapshot(
-      container,
-      !javascript ? (matchTargetSize === 'width' ? [...CSS_STYLES, 'width'] : CSS_STYLES) : target ? writtenOnce : [],
-      [],
-    );
-    const attributes = snapshot(container, [], ATTRIBUTES);
-    // The styles that the JavaScript engine writes with each update, of the container and of the arrow, recorded when
-    // an update completes: until then everything is restored (e.g. the strategy of the first update). What an update
-    // clears before it measures is restored too.
-    const updates =
-      javascript && target
-        ? [snapshot(container, writtenByUpdates, []), snapshot(container, clearedByUpdates, [], true)].concat(
-            arrowEl ? [snapshot(arrowEl, ['left', 'top'], [])] : [],
-          )
-        : [];
-    const snapshots = [styles, attributes, ...updates];
+    // What is restored once the engine stops positioning: the styles of the container and the arrow, recorded when
+    // either engine writes them (the JavaScript engine through `setStyle`, also while an update is still measuring), and
+    // the attributes, recorded after each update too
+    const [recordStyles, restoreStyles] = snapshot(container);
+    const [recordAttributes, restoreAttributes] = snapshot(container, true);
+    const arrowSnapshot = arrowEl && snapshot(arrowEl);
     const stops: (() => void)[] = [];
-    const set = (property: string, value: string | null) =>
-      value === null ? container.style.removeProperty(property) : container.style.setProperty(property, value);
+    // An empty value removes the property
+    const set = (property: string, value: string, longhands = [property]) =>
+      recordStyles(longhands, () => container.style.setProperty(property, value));
+    const setPlacement = (placement: string) =>
+      recordAttributes(ATTRIBUTES, () => container.setAttribute(DATA_PLACEMENT, placement));
 
-    const onEnd = (event: Event) => {
-      const positioningEnd = event as PositioningEndEvent;
-      const rtl = win.getComputedStyle(container).direction === 'rtl';
-      container.setAttribute(DATA_PLACEMENT, fromFloatingPlacement(positioningEnd.detail.placement, rtl));
-      [attributes, ...updates].forEach(([record]) => record());
-      onPositioningEndRef.current?.(positioningEnd);
+    const onEnd = (event: PositioningEndEvent) => {
+      setPlacement(fromFloatingPlacement(event.detail.placement, win.getComputedStyle(container).direction === 'rtl'));
+      onPositioningEndRef.current?.(event);
     };
-    container.addEventListener(POSITIONING_END_EVENT, onEnd);
-    container.setAttribute(DATA_PLACEMENT, getPlacementString(position, align));
+    container.addEventListener(POSITIONING_END_EVENT, onEnd as EventListener);
+    setPlacement(getPlacementString(position, align));
     if (!javascript || target) {
-      INSETS.split(' ').forEach(side => set(side, 'auto'));
+      // Reset by both engines, the user agent styles of `[popover]` and `<dialog>` set `inset: 0`. Written as longhands:
+      // restoring the `inset` shorthand would also remove a side that a consumer changed since.
+      PHYSICAL_SIDES.forEach(side => set(side, 'auto'));
     }
 
     // Measures what CSS positions instead of positioning it in JavaScript
     let measure: (() => ComputePositionResult | null) | undefined;
     if (!javascript) {
       // The function form of the offset positions in JavaScript
-      const mainAxis = typeof offset === 'number' ? offset : (typeof offset === 'object' && offset?.mainAxis) || 0;
-      const crossAxis = (typeof offset === 'object' && offset?.crossAxis) || 0;
-      const blockPosition = position === ABOVE || position === BELOW;
+      const mainAxis = typeof offset === 'number' ? offset : (offset as OffsetObject | undefined)?.mainAxis || 0;
+      const crossAxis = (offset as OffsetObject | undefined)?.crossAxis || 0;
+      const blockPosition = isBlockPosition(position);
+
+      set('position', strategy);
+      set('margin', '0', MARGINS);
+      // The offsets are of the logical axes, as `position-area` is
       const setAxisMargin = (axis: 'block' | 'inline', px: number) => {
         if (px) {
           set(`margin-${axis}-start`, `${px}px`);
           set(`margin-${axis}-end`, `${px}px`);
         }
       };
-
-      set('position', strategy);
-      set('margin', '0');
       setAxisMargin(blockPosition ? 'block' : 'inline', mainAxis);
       setAxisMargin(blockPosition ? 'inline' : 'block', crossAxis);
       set('position-anchor', anchorName);
@@ -282,30 +245,23 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
         set('position-area', 'center');
         set('align-self', blockPosition ? (position === ABOVE ? END : START) : align);
         set('justify-self', blockPosition ? align : position === BEFORE ? END : START);
-        set('position-try-fallbacks', null);
       } else {
         set('position-area', getPositionArea(position, align));
         // Workaround for https://crbug.com/438334710: Chromium (<=130-ish) doesn't apply the implicit `anchor-center`
         // self-alignment that the spec defines for single-keyword `position-area` values or `span-all`.
-        set('place-self', align === CENTER ? 'anchor-center' : null);
-        set(
-          'position-try-fallbacks',
-          resolved.pinned
-            ? null
-            : resolved.fallbackPositions?.length
-            ? resolved.fallbackPositions.map(shorthandToPositionArea).join(', ')
-            : DEFAULT_FLIP,
-        );
+        set('place-self', align === CENTER ? 'anchor-center' : '', ['align-self', 'justify-self']);
       }
+      set(
+        'position-try-fallbacks',
+        coverTarget || resolved.pinned
+          ? ''
+          : resolved.fallbackPositions?.length
+          ? resolved.fallbackPositions.map(shorthandToPositionArea).join(', ')
+          : DEFAULT_FLIP,
+      );
 
       if (target && 'nodeType' in target) {
-        measure = createPlacementMeasure(container, target, {
-          position,
-          align: resolved.align,
-          coverTarget,
-          crossAxis,
-          strategy,
-        });
+        measure = createPlacementMeasure(container, target, { ...resolved, mainAxis, crossAxis, strategy });
         stops.push(addAnchorName(target, anchorName));
       }
     }
@@ -323,18 +279,22 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
         options: resolved,
         placement: toPhysicalPlacement(resolved.align, position, isRtl),
         measure,
+        setStyle: (element, property, value) =>
+          element !== container
+            ? arrowSnapshot![0]([property], () => writeStyle(element.style, property, value))
+            : set(property, value, property === 'margin' ? MARGINS : [property]),
       });
       updateRef.current = manager.updatePosition;
       stops.push(manager.dispose);
     }
-    styles[0]();
-    attributes[0]();
 
     return () => {
       stops.forEach(stop => stop());
       updateRef.current = undefined;
-      container.removeEventListener(POSITIONING_END_EVENT, onEnd);
-      snapshots.forEach(([, restore]) => restore());
+      container.removeEventListener(POSITIONING_END_EVENT, onEnd as EventListener);
+      restoreStyles();
+      restoreAttributes();
+      arrowSnapshot?.[1]();
     };
     // `requestedValues` has a fixed length, so the dependencies are still the individual option values
     // eslint-disable-next-line react-hooks/exhaustive-deps

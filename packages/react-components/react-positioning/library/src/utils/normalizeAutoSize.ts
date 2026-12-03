@@ -15,7 +15,6 @@ export const normalizeAutoSize = (autoSize?: PositioningOptions['autoSize']): No
     : false;
 };
 
-/** @internal */
 export const getAutoSizeDimensions = (autoSize?: PositioningOptions['autoSize']): ('width' | 'height')[] => {
   // 'width-always' and 'height-always' are obsolete aliases of 'width' and 'height'
   const dimension = /^(width|height)(-always)?$/.exec(String(autoSize));
