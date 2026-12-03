@@ -839,8 +839,41 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         rest = { type: 'div', props: {} };
       `,
     },
+    {
+      name: 'an object rest of a React portal reassigned before its use does not replace the $$typeof of an earlier spread React element',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement<{ appearance: 'filled' }, 'span'>;
+        declare const portal: React.ReactPortal;
+        declare const plain: Omit<React.ReactPortal, 'key'>;
+        const { size, appearance, ...rest } = props;
+        let { key, ...restOfPortal } = portal;
+        restOfPortal = plain;
+        slot.always({ ...element, ...restOfPortal, ...rest }, { elementType: 'div' });
+      `,
+    },
   ],
   invalid: [
+    {
+      name: 'an object rest of a React portal conditionally reassigned before its use may still replace the $$typeof of an earlier spread React element',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement<{ appearance: 'filled' }, 'span'>;
+        declare const portal: React.ReactPortal;
+        declare const plain: Omit<React.ReactPortal, 'key'>;
+        declare const replace: boolean;
+        const { size, ...rest } = props;
+        let { key, ...restOfPortal } = portal;
+        if (replace) {
+          restOfPortal = plain;
+        }
+        slot.always({ ...element, ...restOfPortal, ...rest }, { elementType: 'div' });
+      `,
+      errors: [
+        { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
+        { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
+      ],
+    },
     {
       name: 'a computed key that may be $$typeof may replace the $$typeof of a spread React element',
       filename,

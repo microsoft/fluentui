@@ -61,6 +61,17 @@ const LOOP_TYPES = new Set([
   AST_NODE_TYPES.WhileStatement,
 ]);
 
+/** Destructuring targets an assigned identifier may be nested in. */
+const PATTERN_TYPES = new Set([AST_NODE_TYPES.ArrayPattern, AST_NODE_TYPES.ObjectPattern, AST_NODE_TYPES.RestElement]);
+
+/** Statement lists that run their statements in order, so an earlier statement always runs before a later one. */
+const BLOCK_TYPES = new Set([
+  AST_NODE_TYPES.BlockStatement,
+  AST_NODE_TYPES.Program,
+  AST_NODE_TYPES.StaticBlock,
+  AST_NODE_TYPES.SwitchCase,
+]);
+
 /**
  * Symbol-keyed properties (`__@name@id`) and private names (`__#id@name`) are never rendered as DOM attributes:
  * React only copies string keys into props. String keys starting with `__` are escaped with an extra `_`, so they
@@ -1446,7 +1457,8 @@ module.exports = createRule({
      * when it comes after the use in straight-line code of the function that declares the variable. A write in
      * another function (such as a callback) or in a loop around the use may run before it, so it counts when the
      * value must definitely come from the initializers. When the value only possibly does, a write counts only when it
-     * comes before the use, as the value from the initializer may still reach the use otherwise.
+     * always runs before the use (see `isStraightLineBefore`), as the value from the initializer may still reach the
+     * use otherwise.
      * @param {TSESLint.Scope.Variable} variable
      * @param {TSESTree.Identifier} use a reference to the variable
      * @param {boolean} definite whether the value must definitely come from the initializers, rather than possibly
@@ -1456,8 +1468,50 @@ module.exports = createRule({
         reference =>
           reference.isWrite() &&
           !reference.init &&
-          (definite ? !isStraightLineAfter(reference, use, variable) : reference.identifier.range[0] < use.range[0]),
+          (definite ? !isStraightLineAfter(reference, use, variable) : isStraightLineBefore(reference, use)),
       );
+
+    /**
+     * @param {TSESLint.Scope.Reference} write
+     * @param {TSESTree.Identifier} use
+     * @returns {boolean} whether the write is a plain assignment statement (`rest = value`, or a destructuring one) that
+     * comes before the statement holding the use in the same block of the same function, so it always runs before the
+     * use. A write nested in a condition, loop, or callback, or in a block the use is not in, may not run.
+     */
+    function isStraightLineBefore(write, use) {
+      /** @type {TSESTree.Node} */
+      let node = write.identifier;
+      while (
+        node.parent &&
+        (PATTERN_TYPES.has(node.parent.type) ||
+          (node.parent.type === AST_NODE_TYPES.Property && node.parent.value === node) ||
+          (node.parent.type === AST_NODE_TYPES.AssignmentPattern && node.parent.left === node))
+      ) {
+        node = node.parent;
+      }
+      const assignment = node.parent;
+      const statement = assignment?.parent;
+      if (
+        assignment?.type !== AST_NODE_TYPES.AssignmentExpression ||
+        assignment.operator !== '=' ||
+        assignment.left !== node ||
+        statement?.type !== AST_NODE_TYPES.ExpressionStatement ||
+        statement.range[1] > use.range[0] ||
+        write.from.variableScope !== sourceCode.getScope(use).variableScope
+      ) {
+        return false;
+      }
+      const block = statement.parent;
+      if (!block || !BLOCK_TYPES.has(block.type)) {
+        return false;
+      }
+      /** @type {TSESTree.Node | undefined} */
+      let ancestor = use;
+      while (ancestor?.parent && ancestor.parent !== block) {
+        ancestor = ancestor.parent;
+      }
+      return ancestor?.parent === block;
+    }
 
     /**
      * @param {TSESLint.Scope.Reference} write
