@@ -1512,70 +1512,88 @@ module.exports = createRule({
     }
 
     /**
+     * @param {TSESTree.Expression} value
+     * @param {TSESLint.Scope.Variable} variable
+     * @returns {TSESTree.Expression[]} the expressions the value may evaluate to through conditional and logical
+     * expressions. The variable's own value is an object, so always truthy and non-null: `rest ? a : b` evaluates to
+     * `a`, `rest && a` to `a`, and `rest || a` and `rest ?? a` to the variable itself.
+     */
+    function getPossibleResults(value, variable) {
+      /** @param {TSESTree.Node} node */
+      const isSelf = node => node.type === AST_NODE_TYPES.Identifier && findVariable(node) === variable;
+      switch (value.type) {
+        case AST_NODE_TYPES.ConditionalExpression:
+          return isSelf(value.test)
+            ? getPossibleResults(value.consequent, variable)
+            : [...getPossibleResults(value.consequent, variable), ...getPossibleResults(value.alternate, variable)];
+        case AST_NODE_TYPES.LogicalExpression:
+          if (isSelf(value.left)) {
+            return value.operator === '&&' ? getPossibleResults(value.right, variable) : [value.left];
+          }
+          return [...getPossibleResults(value.left, variable), ...getPossibleResults(value.right, variable)];
+        default:
+          return [value];
+      }
+    }
+
+    /**
      * @param {TSESLint.Scope.Reference} write
      * @param {TSESLint.Scope.Variable} variable
      * @returns {boolean} whether the value the write assigns may keep the `$$typeof` of the value it replaces: the
      * variable itself, or an object that spreads it (`rest = { ...rest, children }`) with no later entry that always
      * replaces `$$typeof`, either directly or as a possible result of a conditional or logical expression
-     * (`rest = replace ? plain : rest`, `rest = rest || plain`, but not `rest = rest && plain`)
+     * (`rest = replace ? plain : rest`, `rest = rest || plain`, but not `rest = rest && plain` or
+     * `rest = rest ? plain : rest`, see `getPossibleResults`)
      */
     function keepsOwnMarker(write, variable) {
-      /** @param {TSESTree.Expression} value */
-      const mayKeep = value => {
-        switch (value.type) {
-          case AST_NODE_TYPES.Identifier:
-            return findVariable(value) === variable;
-          case AST_NODE_TYPES.ConditionalExpression:
-            return mayKeep(value.consequent) || mayKeep(value.alternate);
-          case AST_NODE_TYPES.LogicalExpression:
-            // The variable's own value is an object, so always truthy and non-null: `rest && plain` returns the
-            // right side, and `rest || plain` and `rest ?? plain` return the variable itself
-            if (value.left.type === AST_NODE_TYPES.Identifier && findVariable(value.left) === variable) {
-              return value.operator === '&&' ? mayKeep(value.right) : true;
-            }
-            return mayKeep(value.left) || mayKeep(value.right);
-          case AST_NODE_TYPES.ObjectExpression:
-            return getMarkerKeepingSelfSpreads(value, variable).length > 0;
-          default:
-            return false;
-        }
-      };
       const assigned = getAssignedValue(write);
-      return assigned !== undefined && mayKeep(assigned);
+      return (
+        assigned !== undefined &&
+        getPossibleResults(assigned, variable).some(value =>
+          value.type === AST_NODE_TYPES.Identifier
+            ? findVariable(value) === variable
+            : value.type === AST_NODE_TYPES.ObjectExpression && getMarkerKeepingSelfSpreads(value, variable).length > 0,
+        )
+      );
     }
 
     /**
-     * Whether the value the write assigns always lacks `field` when the variable's value does: the variable itself, or
-     * an object that spreads it, keeps its `$$typeof` (see `getMarkerKeepingSelfSpreads`), and has no other entry that
-     * may set `field` (`rest = { ...rest, children }`). The spread types of other entries are not followed back to
-     * their own sources, so a spread of an object rest whose type declares `field` may set it.
+     * Whether the value the write assigns always lacks `field` when the variable's value does: every possible result
+     * of it (see `getPossibleResults`) is the variable itself, or an object that spreads it, keeps its `$$typeof` (see
+     * `getMarkerKeepingSelfSpreads`), and has no other entry that may set `field` (`rest = { ...rest, children }`,
+     * `rest = rest || plain`). The spread types of other entries are not followed back to their own sources, so a
+     * spread of an object rest whose type declares `field` may set it.
      * @param {TSESLint.Scope.Reference} write
      * @param {TSESLint.Scope.Variable} variable
      * @param {string} field
      */
     function keepsFieldUnset(write, variable, field) {
-      const value = getAssignedValue(write);
-      if (value?.type === AST_NODE_TYPES.Identifier) {
-        return findVariable(value) === variable;
-      }
-      if (value?.type !== AST_NODE_TYPES.ObjectExpression) {
-        return false;
-      }
-      const selfSpreads = getMarkerKeepingSelfSpreads(value, variable);
-      const location = esTreeNodeToTSNodeMap.get(value);
-      return (
-        selfSpreads.length > 0 &&
-        value.properties.every(property => {
-          if (property.type === AST_NODE_TYPES.Property) {
-            return isKey(property, field) === false;
-          }
-          if (property.argument.type === AST_NODE_TYPES.Identifier && findVariable(property.argument) === variable) {
-            return true;
-          }
-          const spread = getSpreadValues(getType(property.argument), field, location);
-          return spread !== undefined && spread.types.length === 0;
-        })
-      );
+      /** @param {TSESTree.Expression} value */
+      const lacksField = value => {
+        if (value.type === AST_NODE_TYPES.Identifier) {
+          return findVariable(value) === variable;
+        }
+        if (value.type !== AST_NODE_TYPES.ObjectExpression) {
+          return false;
+        }
+        const selfSpreads = getMarkerKeepingSelfSpreads(value, variable);
+        const location = esTreeNodeToTSNodeMap.get(value);
+        return (
+          selfSpreads.length > 0 &&
+          value.properties.every(property => {
+            if (property.type === AST_NODE_TYPES.Property) {
+              return isKey(property, field) === false;
+            }
+            if (property.argument.type === AST_NODE_TYPES.Identifier && findVariable(property.argument) === variable) {
+              return true;
+            }
+            const spread = getSpreadValues(getType(property.argument), field, location);
+            return spread !== undefined && spread.types.length === 0;
+          })
+        );
+      };
+      const assigned = getAssignedValue(write);
+      return assigned !== undefined && getPossibleResults(assigned, variable).every(lacksField);
     }
 
     /**

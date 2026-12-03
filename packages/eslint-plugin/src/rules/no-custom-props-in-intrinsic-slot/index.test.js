@@ -878,6 +878,19 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
       `,
     },
     {
+      name: 'an object rest of a React portal reassigned before its use to a conditional on itself that results in another value does not replace the $$typeof of an earlier spread React element',
+      filename,
+      code: `${prelude}
+        declare const element: React.ReactElement<{ appearance: 'filled' }, 'span'>;
+        declare const portal: React.ReactPortal;
+        declare const plain: Omit<React.ReactPortal, 'key'>;
+        const { size, appearance, ...rest } = props;
+        let { key, ...restOfPortal } = portal;
+        restOfPortal = restOfPortal ? plain : restOfPortal;
+        slot.always({ ...element, ...restOfPortal, ...rest }, { elementType: 'div' });
+      `,
+    },
+    {
       name: 'an object rest of a React portal reassigned to a copy of itself still does not set its inherited type or props',
       filename,
       code: `${prelude}
@@ -887,8 +900,36 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         slot.always({ ...restOfPortal }, { elementType: 'div' });
       `,
     },
+    ...['restOfPortal || plain', 'restOfPortal ?? plain', 'restOfPortal ? restOfPortal : plain'].map(value => ({
+      name: `an object rest of a React portal reassigned to \`${value}\` still does not set its inherited type or props`,
+      filename,
+      code: `${prelude}
+        declare const portal: React.ReactPortal;
+        declare const plain: Omit<React.ReactPortal, 'key'>;
+        let { key, ...restOfPortal } = portal;
+        restOfPortal = ${value};
+        slot.always({ ...restOfPortal }, { elementType: 'div' });
+      `,
+    })),
   ],
   invalid: [
+    ...['plain', 'restOfPortal && plain', 'restOfPortal ? plain : restOfPortal', 'replace ? plain : restOfPortal'].map(
+      value => ({
+        name: `an object rest of a React portal reassigned to \`${value}\` may set type or props`,
+        filename,
+        code: `${prelude}
+        declare const portal: React.ReactPortal;
+        declare const plain: Omit<React.ReactPortal, 'key'>;
+        declare const replace: boolean;
+        let { key, ...restOfPortal } = portal;
+        restOfPortal = ${value};
+        slot.always({ ...restOfPortal }, { elementType: 'div' });
+      `,
+        errors: [
+          { messageId: 'customProps', data: { names: '`props`, `type`', tags: 'div', verb: 'are', pronoun: 'them' } },
+        ],
+      }),
+    ),
     {
       name: 'an object rest of a React portal reassigned to a copy of itself that sets type or props sets them',
       filename,
@@ -920,7 +961,7 @@ ruleTester.run('no-custom-props-in-intrinsic-slot', rule, {
         { messageId: 'customProps', data: { names: '`appearance`', tags: 'div', verb: 'is', pronoun: 'it' } },
       ],
     },
-    ...['restOfPortal || plain', 'plain && restOfPortal'].map(value => ({
+    ...['restOfPortal || plain', 'plain && restOfPortal', 'restOfPortal ? restOfPortal : plain'].map(value => ({
       name: `an object rest of a React portal reassigned before its use to \`${value}\` may still replace the $$typeof of an earlier spread React element`,
       filename,
       code: `${prelude}
