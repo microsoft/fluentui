@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: DatePicker no longer renders its calendar, open, popupSurface and positioning props as attributes on the input element",
+  "packageName": "@fluentui/react-datepicker-compat",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
