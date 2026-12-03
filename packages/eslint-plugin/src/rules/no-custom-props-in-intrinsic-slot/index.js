@@ -1517,7 +1517,7 @@ module.exports = createRule({
      * @returns {boolean} whether the value the write assigns may keep the `$$typeof` of the value it replaces: the
      * variable itself, or an object that spreads it (`rest = { ...rest, children }`) with no later entry that always
      * replaces `$$typeof`, either directly or as a possible result of a conditional or logical expression
-     * (`rest = replace ? plain : rest`)
+     * (`rest = replace ? plain : rest`, `rest = rest || plain`, but not `rest = rest && plain`)
      */
     function keepsOwnMarker(write, variable) {
       /** @param {TSESTree.Expression} value */
@@ -1528,6 +1528,11 @@ module.exports = createRule({
           case AST_NODE_TYPES.ConditionalExpression:
             return mayKeep(value.consequent) || mayKeep(value.alternate);
           case AST_NODE_TYPES.LogicalExpression:
+            // The variable's own value is an object, so always truthy and non-null: `rest && plain` returns the
+            // right side, and `rest || plain` and `rest ?? plain` return the variable itself
+            if (value.left.type === AST_NODE_TYPES.Identifier && findVariable(value.left) === variable) {
+              return value.operator === '&&' ? mayKeep(value.right) : true;
+            }
             return mayKeep(value.left) || mayKeep(value.right);
           case AST_NODE_TYPES.ObjectExpression:
             return getMarkerKeepingSelfSpreads(value, variable).length > 0;
