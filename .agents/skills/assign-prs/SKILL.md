@@ -347,6 +347,15 @@ tuple. Pass `--repo "$REPO"` on every call, using the same value discovery ran u
 aimed at a different repository can otherwise act on an unrelated PR with the same number. Act on
 approved items only, one at a time, preserving the helper's JSON output in the run log.
 
+The helper captures the current `GH_TOKEN` or `GITHUB_TOKEN` (in that order), or privately reads
+the active github.com account's token once with `gh auth token --hostname github.com`. It verifies
+that token's login against `--account` through `gh api user` before reading the PR. It passes the
+same token in a process-local `GH_TOKEN` to **every** API read and mutation, explicitly targeting
+github.com. A concurrent `gh auth switch` cannot change the identity used for the addition or
+its evidence. A mismatched or unavailable credential stops the run before any mutation; the helper
+never switches accounts or changes shared login state. Credentials are not printed or passed in
+command arguments, and CLI debug output is disabled in this local context.
+
 The helper uses `gh api graphql` with `requestReviewsByLogin(input: {pullRequestId, userLogins:
 [LOGIN], union: true})`. GitHub's `RequestReviewsByLoginInput.union` field is documented as
 **"Add users to the set rather than replace."** This explicitly additive operation sends only the
@@ -427,7 +436,9 @@ A run almost always leaves something a human has to finish: a PR parked on anoth
 - Never request a review from a login absent from that repo's profile, or present but not `eligible`; report the omission by name instead.
 - Never fall back to an inline reviewer list when a profile is missing, malformed, or fails schema validation; stop and report the specific fault.
 - Never add review statistics, performance comparisons, or any other free-text assessment of a person to a profile; it is committed in a public repository. Report those figures in the run, and explain eligibility changes in the pull request that makes them.
-- Never request or print a GitHub token; use the existing `gh` authentication, such as `GH_TOKEN` in CI.
+- Never ask a user for or print a GitHub token; use the existing `gh` authentication, such as
+  `GH_TOKEN` in CI. The request helper privately captures and verifies that credential once, then
+  reuses its process-local authentication context for all reads and the additive mutation.
 - Runs may be scheduled or run inside a GitHub Actions workflow, but never create or edit a workflow file.
 - Never remove a reviewer this run did not add, and never remove any in an `--apply` run.
 - Add requests only through `scripts/request-review.mjs`, whose GraphQL mutation sets `union: true`.

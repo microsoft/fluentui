@@ -9,19 +9,25 @@ const reviewerFields = `__typename ... on Node { id }
   ... on EnterpriseTeam { combinedSlug }`;
 const removalFields = `id createdAt actor { login } requestedReviewer { ${reviewerFields} }`;
 
-function runGh(args, input) {
+function runGh(args, input, env) {
   return execFileSync('gh', args, {
     input,
     encoding: 'utf8',
+    stdio: 'pipe',
     maxBuffer: 20 * 1024 * 1024,
-    env: { ...process.env, GH_PAGER: 'cat', NO_COLOR: '1' },
+    env,
   });
 }
 
 // This is a single approved addition, not an approval or eligibility check.
 export function requestReview(
   { repo, number, login, account },
-  { gh = runGh, now = () => new Date(), record = value => process.stdout.write(`${JSON.stringify(value)}\n`) } = {},
+  {
+    gh = runGh,
+    environment = process.env,
+    now = () => new Date(),
+    record = value => process.stdout.write(`${JSON.stringify(value)}\n`),
+  } = {},
 ) {
   if (
     !/^[\w.-]+\/[\w.-]+$/.test(repo ?? '') ||
@@ -34,10 +40,39 @@ export function requestReview(
   }
   const [owner, name] = repo.split('/');
   const pr = `${repo}#${number}`;
+  const env = { ...environment, GH_HOST: 'github.com', GH_PAGER: 'cat', NO_COLOR: '1', GH_PROMPT_DISABLED: '1' };
+  delete env.GH_DEBUG;
+  delete env.DEBUG;
+  let token = env.GH_TOKEN || env.GITHUB_TOKEN;
+  if (!token) {
+    try {
+      token = gh(['auth', 'token', '--hostname', 'github.com'], undefined, env).trim();
+    } catch {
+      throw new Error('Cannot resolve GitHub credentials for the active account');
+    }
+  }
+  if (!token) {
+    throw new Error('No GitHub credentials for the active account');
+  }
+  // Freeze authentication in this process, not in gh's shared account configuration.
+  env.GH_TOKEN = token;
+  delete env.GITHUB_TOKEN;
+  const redact = message => message.replaceAll(token, '[REDACTED]');
+  const api = (args, input) => {
+    try {
+      return gh(['api', '--hostname', 'github.com', ...args], input, env);
+    } catch (error) {
+      throw new Error(redact(error.message));
+    }
+  };
+  const authenticatedAccount = JSON.parse(api(['user'])).login;
+  if (authenticatedAccount.toLowerCase() !== account.toLowerCase()) {
+    throw new Error(`Authenticated gh account ${authenticatedAccount} does not match --account ${account}`);
+  }
   const graphql = (query, variables, checkAccount = true) => {
-    const response = JSON.parse(gh(['api', 'graphql', '--input', '-'], JSON.stringify({ query, variables })));
+    const response = JSON.parse(api(['graphql', '--input', '-'], JSON.stringify({ query, variables })));
     if (response.errors?.length) {
-      throw new Error(response.errors.map(error => error.message).join('; '));
+      throw new Error(redact(response.errors.map(error => error.message).join('; ')));
     }
     if (checkAccount && response.data.viewer.login.toLowerCase() !== account.toLowerCase()) {
       throw new Error(`Active gh account ${response.data.viewer.login} does not match --account ${account}`);

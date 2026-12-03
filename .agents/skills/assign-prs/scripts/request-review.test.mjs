@@ -15,6 +15,7 @@ const existing = user('existing');
 const queue = team('queue');
 const added = user('added');
 const options = { repo: 'org/repo', number: 42, login: added.login, account: 'operator' };
+const testToken = 'test-account-credential';
 const timestamp = '2026-12-03T14:00:00Z';
 const removal = (reviewer, overrides = {}) => ({
   id: `removed:${reviewer.id}`,
@@ -40,12 +41,35 @@ function fixture({
   graphqlError,
   account = 'operator',
   failRead,
+  environment = {},
+  tokenValue = testToken,
+  tokenError,
+  switchAccountBeforeMutation = false,
 } = {}) {
   const calls = [];
   const records = [];
+  const authCalls = [];
+  const apiContexts = [];
+  const mutationAccounts = [];
+  let activeAccount = account;
   let attempted = false;
-  const gh = (args, input) => {
-    assert.deepEqual(args, ['api', 'graphql', '--input', '-']);
+  const gh = (args, input, env) => {
+    if (args[0] === 'auth') {
+      assert.deepEqual(args, ['auth', 'token', '--hostname', 'github.com']);
+      authCalls.push(args);
+      if (tokenError) {
+        throw new Error(tokenError);
+      }
+      return tokenValue;
+    }
+    assert.deepEqual(args.slice(0, 3), ['api', '--hostname', 'github.com']);
+    const identity = () => (env.GH_TOKEN ? (env.GH_TOKEN === testToken ? account : 'wrong') : activeAccount);
+    apiContexts.push({ args, env, account: identity() });
+    if (args[3] === 'user') {
+      assert.deepEqual(args.slice(3), ['user']);
+      return JSON.stringify({ login: identity() });
+    }
+    assert.deepEqual(args.slice(3), ['graphql', '--input', '-']);
     const { query, variables } = JSON.parse(input);
     calls.push({ query, variables });
     if (/^\s*mutation\b/.test(query)) {
@@ -55,6 +79,10 @@ function fixture({
         before.map(reviewer => reviewer.id),
       );
       attempted = true;
+      if (switchAccountBeforeMutation) {
+        activeAccount = 'someone-else';
+      }
+      mutationAccounts.push(identity());
       if (mutationError) {
         throw new Error(mutationError);
       }
@@ -83,7 +111,7 @@ function fixture({
     const nodes = all.slice(offset, offset + 100);
     return JSON.stringify({
       data: {
-        viewer: { login: account },
+        viewer: { login: identity() },
         repository: {
           pullRequest: {
             id: 'pr:42',
@@ -99,10 +127,14 @@ function fixture({
   return {
     calls,
     records,
+    authCalls,
+    apiContexts,
+    mutationAccounts,
+    activeAccount: () => activeAccount,
     run: (overrides = {}) =>
       requestReview(
         { ...options, ...overrides },
-        { gh, now: () => new Date('2026-12-03T14:00:00.500Z'), record: value => records.push(value) },
+        { gh, environment, now: () => new Date('2026-12-03T14:00:00.500Z'), record: value => records.push(value) },
       ),
   };
 }
@@ -124,6 +156,93 @@ test('adds only the approved user with union:true and preserves existing individ
   assert.equal(api.calls.filter(call => /^\s*mutation\b/.test(call.query)).length, 1);
   assert.equal(api.records.length, 2);
   assert.deepEqual(api.records[1].after, result.after);
+});
+
+test('pins the active account credential across a shared account switch immediately before mutation', () => {
+  const environment = { GH_HOST: 'other.example', GH_DEBUG: 'api', DEBUG: '1' };
+  const api = fixture({
+    environment,
+    switchAccountBeforeMutation: true,
+    after: [queue, added],
+    events: [removal(existing)],
+  });
+  const result = api.run();
+  assert.equal(api.activeAccount(), 'someone-else');
+  assert.deepEqual(api.mutationAccounts, ['operator']);
+  assert.equal(api.authCalls.length, 1);
+  assert.equal(api.apiContexts[0].args[3], 'user');
+  for (const context of api.apiContexts) {
+    assert.equal(context.env, api.apiContexts[0].env);
+    assert.equal(context.env.GH_TOKEN, testToken);
+    assert.equal(context.env.GH_HOST, 'github.com');
+    assert.equal(context.env.GH_DEBUG, undefined);
+    assert.equal(context.env.DEBUG, undefined);
+  }
+  assert.deepEqual(environment, { GH_HOST: 'other.example', GH_DEBUG: 'api', DEBUG: '1' });
+  assert.equal(result.exitCode, 2);
+  assert.equal(result.disappearances[0].reason, 'removed-by-run');
+  assert.equal(JSON.stringify({ records: api.records, result }).includes(testToken), false);
+});
+
+test('reuses environment credentials with gh precedence without reading or changing shared authentication', () => {
+  for (const environment of [
+    { GH_TOKEN: testToken },
+    { GITHUB_TOKEN: testToken },
+    { GH_TOKEN: testToken, GITHUB_TOKEN: 'lower-priority-credential' },
+    { GH_TOKEN: '', GITHUB_TOKEN: testToken },
+  ]) {
+    const original = { ...environment };
+    const api = fixture({ environment, switchAccountBeforeMutation: true });
+    assert.equal(api.run().exitCode, 0);
+    assert.equal(api.authCalls.length, 0);
+    assert.deepEqual(api.mutationAccounts, ['operator']);
+    assert.equal(
+      api.apiContexts.every(context => context.env.GH_TOKEN === testToken),
+      true,
+    );
+    assert.equal(
+      api.apiContexts.every(context => context.env.GITHUB_TOKEN === undefined),
+      true,
+    );
+    assert.deepEqual(environment, original);
+  }
+});
+
+test('rejects unavailable credentials or a mismatched credential before reading or mutating a PR', () => {
+  for (const setup of [
+    { tokenError: `credential resolution failed: ${testToken}` },
+    { tokenValue: ' \n' },
+    { tokenValue: 'wrong-account-credential' },
+    { environment: { GH_TOKEN: 'wrong-account-credential' } },
+    { environment: { GITHUB_TOKEN: 'wrong-account-credential' } },
+  ]) {
+    const api = fixture(setup);
+    assert.throws(
+      () => api.run(),
+      error => {
+        assert.match(error.message, /credentials|does not match/);
+        assert.equal(error.message.includes(testToken), false);
+        return true;
+      },
+    );
+    assert.equal(api.calls.length, 0);
+    assert.equal(api.records.length, 0);
+    assert.deepEqual(api.mutationAccounts, []);
+  }
+});
+
+test('redacts credentials from transport and GraphQL failures without losing preservation checks', () => {
+  for (const setup of [
+    { mutationError: `Request failed with ${testToken}` },
+    { graphqlError: `Request failed with ${testToken}` },
+  ]) {
+    const api = fixture(setup);
+    const result = api.run();
+    assert.equal(result.exitCode, 1);
+    assert.equal(result.requestError, 'Request failed with [REDACTED]');
+    assert.equal(JSON.stringify({ records: api.records, result }).includes(testToken), false);
+    assert.deepEqual(api.records[1].after, result.after);
+  }
 });
 
 test('records and re-reads all request pages, including bots, mannequins and enterprise teams', () => {

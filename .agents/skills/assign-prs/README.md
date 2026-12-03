@@ -86,6 +86,12 @@ addition using `gh api graphql` and `requestReviewsByLogin` with `union: true`. 
 as "Add users to the set rather than replace." Unlike `gh pr edit --add-reviewer`, it does not
 reconstruct or replace the existing requests.
 
+The helper captures existing environment credentials or the active github.com account's token
+once, verifies the login against `--account`, and pins it in a child-process `GH_TOKEN` for every
+API read and mutation. It never changes shared login state or logs credentials. Tests simulate
+an account switch immediately before the mutation and verify that the addition and its evidence
+still use the selected account. Missing credentials and mismatched identities stop before mutation.
+
 The helper records all individual and team requests before and after each addition. Missing
 requests are matched by node ID against submitted reviews (including reviews on behalf of teams)
 and new `ReviewRequestRemovedEvent` entries. Only a missing, unreviewed request with a matching
