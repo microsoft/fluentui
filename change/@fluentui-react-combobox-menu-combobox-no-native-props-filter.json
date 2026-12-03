@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "perf: drop native props allow-list from Listbox, Option and OptionGroup hooks",
+  "packageName": "@fluentui/react-combobox",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}
