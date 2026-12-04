@@ -137,6 +137,42 @@ function comments(client, number) {
   });
 }
 
+function eventState(event) {
+  assert(Number.isSafeInteger(event.id) && typeof event.event === 'string', 'Invalid issue event response');
+  const result = { id: event.id, event: event.event };
+  if (['labeled', 'unlabeled'].includes(event.event)) {
+    assert(typeof event.label?.name === 'string', 'Invalid issue label event');
+    result.label = event.label.name;
+  } else if (['assigned', 'unassigned'].includes(event.event)) {
+    assert(typeof event.assignee?.login === 'string', 'Invalid issue assignee event');
+    result.assignee = event.assignee.login;
+  }
+  return result;
+}
+
+function events(client, number) {
+  return client.pages(`repos/${repo}/issues/${number}/events`).map(eventState);
+}
+
+function historyCompatible(current, original, actions) {
+  const baseline = new Set(original.map(event => event.id));
+  assert(
+    original.every(event => current.some(now => now.id === event.id)),
+    'Issue event history is incomplete',
+  );
+  return current.every(
+    event =>
+      baseline.has(event.id) ||
+      (event.event !== 'reopened' &&
+        !actions.some(
+          action =>
+            (action.kind === 'add_label' && event.event === 'unlabeled' && event.label === action.value) ||
+            (action.kind === 'remove_label' && event.event === 'labeled' && event.label === action.value) ||
+            (action.kind === 'assign' && event.event === 'unassigned' && same(event.assignee, action.value)),
+        )),
+  );
+}
+
 export function snapshot(client, options) {
   const selected = [];
   let previous = -Infinity;
@@ -172,7 +208,11 @@ export function snapshot(client, options) {
     }
   }
   assert(selected.length >= 50 || exhausted, 'Queue pagination incomplete');
-  const issues = selected.slice(0, 50).map(issue => ({ ...issue, comments: comments(client, issue.number) }));
+  const issues = selected.slice(0, 50).map(issue => ({
+    ...issue,
+    comments: comments(client, issue.number),
+    events: events(client, issue.number),
+  }));
   return { repo, account: options.account, task: options.task ?? null, fetched_at: new Date().toISOString(), issues };
 }
 
@@ -200,6 +240,13 @@ function validatePlan(plan, options) {
     );
     assert(Array.isArray(issue.actions), 'Missing planned actions');
     assert(Array.isArray(issue.comments), 'Missing original comments');
+    assert(
+      Array.isArray(issue.events),
+      'Missing original issue events; an old plan needs maintainer review before replacement',
+    );
+    for (const event of issue.events) {
+      assert(Number.isSafeInteger(event.id) && typeof event.event === 'string', 'Invalid original issue events');
+    }
     assert(
       issue.validation &&
         ['not_selected', 'repros', 'does_not_repro', 'cannot_determine'].includes(issue.validation.result),
@@ -229,17 +276,21 @@ function compatible(current, original, actions, currentComments, account) {
   if (current.title !== original.title || current.body !== original.body || excluded(current, undefined)) {
     return false;
   }
-  const unchanged = (now, before, kind, removalKind) => {
+  const unchanged = (now, before, kind, removalKind, equal = (left, right) => left === right) => {
     const additions = actions.filter(action => action.kind === kind).map(action => action.value);
     const removals = actions.filter(action => removalKind && action.kind === removalKind).map(action => action.value);
     return (
-      now.every(value => before.includes(value) || additions.includes(value)) &&
-      before.every(value => now.includes(value) || removals.includes(value))
+      now.every(
+        value => before.some(previous => equal(value, previous)) || additions.some(added => equal(value, added)),
+      ) &&
+      before.every(
+        value => now.some(current => equal(value, current)) || removals.some(removed => equal(value, removed)),
+      )
     );
   };
   return (
     unchanged(current.labels, original.labels, 'add_label', 'remove_label') &&
-    unchanged(current.assignees, original.assignees, 'assign') &&
+    unchanged(current.assignees, original.assignees, 'assign', undefined, same) &&
     original.comments.every(before => currentComments.some(now => now.id === before.id && now.body === before.body)) &&
     currentComments.every(
       now =>
@@ -317,6 +368,10 @@ export function apply(client, options, plan, record = () => {}) {
   for (const original of plan.issues) {
     const result = { number: original.number, actions: [], followups: [...original.needs_human_followup] };
     const closesIssue = original.actions.some(action => action.kind === 'close');
+    const progressIntact = (issue, discussion) =>
+      result.actions
+        .filter(action => ['verified', 'already_applied'].includes(action.status))
+        .every(action => done(action, issue, discussion));
     let expectedState;
     results.push(result);
     if (
@@ -399,9 +454,15 @@ export function apply(client, options, plan, record = () => {}) {
       }
       let before;
       let beforeComments;
+      let beforeEvents;
       try {
         before = issueState(client.api(`repos/${repo}/issues/${original.number}`));
         beforeComments = comments(client, original.number);
+        beforeEvents = events(client, original.number);
+        assert(
+          historyCompatible(beforeEvents, original.events, original.actions),
+          'Issue was reopened or a planned edit was reversed after the snapshot; needs human review',
+        );
       } catch (error) {
         if (authorityFailure(error.message)) {
           record({ event: 'blocked', results });
@@ -413,6 +474,7 @@ export function apply(client, options, plan, record = () => {}) {
       if (
         before.labels.includes('needs-human-review') ||
         !compatible(before, original, original.actions, beforeComments, options.account) ||
+        !progressIntact(before, beforeComments) ||
         (expectedState !== undefined
           ? before.state !== expectedState
           : before.state !== original.state &&
@@ -452,6 +514,7 @@ export function apply(client, options, plan, record = () => {}) {
       try {
         const after = issueState(client.api(`repos/${repo}/issues/${original.number}`));
         const afterComments = comments(client, original.number);
+        const afterEvents = events(client, original.number);
         const verified = done(action, after, afterComments);
         const entry = {
           ...action,
@@ -459,6 +522,7 @@ export function apply(client, options, plan, record = () => {}) {
           ...(error ? { error } : {}),
           after,
           comments: afterComments,
+          events: afterEvents,
         };
         result.actions.push(entry);
         record({ event: 'action', number: original.number, ...entry });
@@ -471,6 +535,8 @@ export function apply(client, options, plan, record = () => {}) {
         }
         if (
           !compatible(after, original, original.actions, afterComments, options.account) ||
+          !progressIntact(after, afterComments) ||
+          !historyCompatible(afterEvents, original.events, original.actions) ||
           after.state !== (action.kind === 'close' && verified ? 'closed' : expectedState)
         ) {
           result.followups.push('Concurrent changes during write; remaining work skipped');

@@ -42,7 +42,8 @@ authorization. PR publication is not deployment or proof of a merged rollout.
 
 ## Session plan
 
-Run `snapshot` as shown in the skill. Retain its repository, account, task and original issue fields.
+Run `snapshot` as shown in the skill. Retain its repository, account, task and original issue fields,
+including the `events` baseline from GitHub's paginated issue history.
 Keep artifacts outside the checkout in a private job/session directory. Add these fields to each
 selected issue in `plan.json`:
 
@@ -115,12 +116,26 @@ and a final result. Preserve stdout **and stderr**, including failures. Exit cod
 | 2    | Run blocked: authorization, queue/plan/read errors or an unverified write |
 
 Use the saved plan for a bounded resume, not a freshly worded duplicate comment. Every action
-gets a fresh issue/comment read; equivalent comments and completed edits are skipped. A lost
+gets a fresh issue/comment/event read; equivalent comments and completed edits are skipped. A lost
 mutation response is not a failure if readback proves the desired state. Failed or ambiguous
 commands are never retried automatically. If state cannot be read, stop all mutations and report
 the outcome as unverified. When a later read establishes it, a resume can skip it or attempt an
 absent action once. Changes outside the original/desired state, including new human comments,
-stop that issue for a human review. Additive/targeted APIs preserve unrelated state; GitHub
+stop that issue for a human review. Every later read must still satisfy previously verified edits;
+an undone label or assignment stops the issue before triage removal. Assignee membership ignores
+login casing, while label names are compared exactly.
+
+The saved event IDs distinguish old history from later reopenings and reversals of planned
+label/assignee edits, including across processes and lost write responses. A later reopening
+stops that issue even when its current state again matches the original open snapshot; a resume
+must not close it again. Keep the original baseline unchanged on resume, not just the current
+open/closed state. Missing or incomplete history prevents mutation; unreadable history after a
+write makes its verification incomplete and stops the batch. Plans from before the event
+baseline was added cannot be resumed automatically. A maintainer must review their recorded
+effects and issue history before authorizing a replacement plan; do not generate a fresh snapshot
+to erase a later human decision.
+
+Additive/targeted APIs preserve unrelated state; GitHub
 does not provide an atomic transaction between the final read and write, so report concurrent
 changes rather than claim this eliminates every race.
 

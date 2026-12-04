@@ -34,6 +34,7 @@ function fakeGitHub(issues = [issue(1)]) {
   const state = {
     issues: structuredClone(issues),
     comments: new Map(issues.map(issue => [issue.number, []])),
+    events: new Map(issues.map(issue => [issue.number, []])),
     labels: [triageLabel, 'Type: Bug :bug:', 'Needs: Repro', 'Resolution: By Design', "Resolution: Can't Repro"],
     writes: [],
     calls: [],
@@ -84,7 +85,12 @@ function fakeGitHub(issues = [issue(1)]) {
       const item = state.issues.find(issue => issue.number === number);
       assert.ok(item, `Unexpected issue ${number}`);
       if (method === 'GET') {
-        response = parts[5] === 'comments' ? paginate(state.comments.get(number)) : item;
+        response =
+          parts[5] === 'comments'
+            ? paginate(state.comments.get(number))
+            : parts[5] === 'events'
+            ? paginate(state.events.get(number))
+            : item;
       } else {
         state.writes.push(call);
         if (parts[5] === 'comments') {
@@ -109,6 +115,21 @@ function fakeGitHub(issues = [issue(1)]) {
           response = item;
         } else {
           assert.fail(`Unexpected write ${JSON.stringify(call)}`);
+        }
+        const history = state.events.get(number);
+        const event = { id: Math.max(0, ...history.map(event => event.id)) + 1 };
+        if (parts[5] === 'labels' && method === 'POST') {
+          for (const name of call.body.labels) {
+            history.push({ ...event, event: 'labeled', label: { name } });
+          }
+        } else if (parts[5] === 'labels' && method === 'DELETE') {
+          history.push({ ...event, event: 'unlabeled', label: { name: decodeURIComponent(parts[6]) } });
+        } else if (parts[5] === 'assignees') {
+          for (const login of call.body.assignees) {
+            history.push({ ...event, event: 'assigned', assignee: { login } });
+          }
+        } else if (method === 'PATCH') {
+          history.push({ ...event, event: call.body.state === 'closed' ? 'closed' : 'reopened' });
         }
       }
     }
@@ -399,6 +420,188 @@ test('a concurrent reopening after verified closure retains triage and needs a h
   assert.equal(result.status, 'followup');
   assert.ok(fixture.state.issues[0].labels.some(label => label.name === triageLabel));
   assert.ok(!fixture.state.writes.some(call => call.method === 'DELETE'));
+});
+
+test('reversals of verified labels and assignees stop the issue before completing triage', () => {
+  for (const kind of ['add_label', 'remove_label', 'assign']) {
+    const fixture = fakeGitHub([issue(1, { labels: [{ name: triageLabel }, { name: 'Needs: Repro' }] })]);
+    const client = fixture.client();
+    const plan = planFrom(client, item => {
+      item.actions = [
+        action(kind, kind === 'assign' ? 'owner' : kind === 'add_label' ? 'Type: Bug :bug:' : 'Needs: Repro'),
+        action('remove_label', triageLabel),
+      ];
+    });
+    const result = apply(client, options, plan, entry => {
+      if (entry.event === 'action' && entry.kind === kind && entry.status === 'verified') {
+        const current = fixture.state.issues[0];
+        if (kind === 'assign') {
+          current.assignees = [];
+        } else if (kind === 'add_label') {
+          current.labels = current.labels.filter(label => label.name !== 'Type: Bug :bug:');
+        } else {
+          current.labels.push({ name: 'Needs: Repro' });
+        }
+      }
+    });
+    assert.equal(result.status, 'followup', kind);
+    assert.ok(
+      fixture.state.issues[0].labels.some(label => label.name === triageLabel),
+      kind,
+    );
+    assert.ok(
+      !fixture.state.writes.some(
+        call => call.method === 'DELETE' && call.path.endsWith(encodeURIComponent(triageLabel)),
+      ),
+    );
+  }
+});
+
+test('a resumed closure defers to a later reopening, including after a lost close response', () => {
+  for (const lostResponse of [false, true]) {
+    const fixture = fakeGitHub();
+    const client = fixture.client();
+    const plan = planFrom(client, item => {
+      item.classification = 'feature';
+      item.actions = [
+        action('comment', 'Use the documented composition.'),
+        action('add_label', 'Resolution: By Design'),
+        action('close'),
+        action('remove_label', triageLabel),
+      ];
+    });
+    fixture.state.hook = (phase, call) => {
+      if (lostResponse && phase === 'after' && call.method === 'PATCH') {
+        throw new Error('Close response lost after commit');
+      }
+      if (phase === 'before' && call.method === 'DELETE') {
+        throw new Error('422 triage removal rejected');
+      }
+    };
+    assert.equal(apply(client, options, plan).status, 'followup');
+    assert.equal(fixture.state.issues[0].state, 'closed');
+    fixture.state.hook = () => {};
+    fixture.state.issues[0].state = 'open';
+    fixture.state.events.get(1).push({ id: 101, event: 'reopened' });
+    const writes = fixture.state.writes.length;
+    const resumed = apply(fixture.client(), options, JSON.parse(JSON.stringify(plan)));
+    assert.equal(resumed.status, 'followup');
+    assert.equal(fixture.state.writes.length, writes);
+    assert.equal(fixture.state.issues[0].state, 'open');
+    assert.ok(fixture.state.issues[0].labels.some(label => label.name === triageLabel));
+    assert.equal(fixture.state.comments.get(1).length, 1);
+  }
+});
+
+test('a saved event baseline detects reversals on resume after edits succeeded but triage removal failed', () => {
+  for (const kind of ['add_label', 'remove_label', 'assign']) {
+    const fixture = fakeGitHub([issue(1, { labels: [{ name: triageLabel }, { name: 'Needs: Repro' }] })]);
+    const client = fixture.client();
+    const value = kind === 'assign' ? 'owner' : kind === 'add_label' ? 'Type: Bug :bug:' : 'Needs: Repro';
+    const plan = planFrom(client, item => {
+      item.actions = [action(kind, value), action('remove_label', triageLabel)];
+    });
+    fixture.state.hook = (phase, call) => {
+      if (phase === 'before' && call.method === 'DELETE' && call.path.endsWith(encodeURIComponent(triageLabel))) {
+        throw new Error('422 triage removal rejected');
+      }
+    };
+    assert.equal(apply(client, options, plan).status, 'followup');
+    fixture.state.hook = () => {};
+    const current = fixture.state.issues[0];
+    if (kind === 'assign') {
+      current.assignees = [];
+    } else if (kind === 'add_label') {
+      current.labels = current.labels.filter(label => label.name !== value);
+    } else {
+      current.labels.push({ name: value });
+    }
+    fixture.state.events.get(1).push({
+      id: 101,
+      event: kind === 'assign' ? 'unassigned' : kind === 'add_label' ? 'unlabeled' : 'labeled',
+      ...(kind === 'assign' ? { assignee: { login: 'Owner' } } : { label: { name: value } }),
+    });
+    const writes = fixture.state.writes.length;
+    const resumed = apply(fixture.client(), options, JSON.parse(JSON.stringify(plan)));
+    assert.equal(resumed.status, 'followup');
+    assert.equal(fixture.state.writes.length, writes);
+    assert.ok(current.labels.some(label => label.name === triageLabel));
+  }
+});
+
+test('event history pagination distinguishes old reopenings from new ones and fails closed on missing history', () => {
+  const fixture = fakeGitHub();
+  fixture.state.events.set(1, [
+    ...Array.from({ length: 100 }, (_, id) => ({ id: id + 1, event: 'subscribed' })),
+    { id: 101, event: 'reopened' },
+  ]);
+  const client = fixture.client();
+  const plan = planFrom(client);
+  assert.equal(plan.issues[0].events.length, 101);
+  const saved = JSON.parse(JSON.stringify(plan));
+  fixture.state.events.get(1).push({ id: 102, event: 'reopened' });
+  assert.equal(apply(client, options, saved).status, 'followup');
+  assert.equal(fixture.state.writes.length, 0);
+
+  fixture.state.events.get(1).pop();
+  assert.equal(apply(client, options, saved).status, 'complete', 'a pre-snapshot reopening is not a new veto');
+  const writes = fixture.state.writes.length;
+  fixture.state.events.set(1, []);
+  assert.equal(apply(client, options, saved).status, 'followup');
+  assert.equal(fixture.state.writes.length, writes);
+
+  delete saved.issues[0].events;
+  assert.throws(() => apply(client, options, saved), /Missing original issue events/);
+});
+
+test('event-read failures prevent writes and unverifiable post-write history blocks the batch', () => {
+  const fixture = fakeGitHub([issue(1), issue(2)]);
+  const client = fixture.client();
+  const plan = planFrom(client);
+  fixture.state.hook = (phase, call) => {
+    if (phase === 'before' && call.path.includes('/1/events?')) {
+      throw new Error('Event history unavailable');
+    }
+  };
+  assert.equal(apply(client, options, plan).status, 'followup');
+  assert.ok(fixture.state.writes.every(call => !call.path.includes('/issues/1/')));
+  const writes = fixture.state.writes.length;
+  fixture.state.hook = (phase, call) => {
+    if (phase === 'before' && call.path.includes('/1/events?') && fixture.state.writes.length > writes) {
+      throw new Error('Readback history unavailable');
+    }
+  };
+  const result = apply(client, options, plan);
+  assert.equal(result.status, 'blocked');
+  assert.equal(result.results[0].actions.at(-1).status, 'unverified');
+});
+
+test('assignee matching accepts GitHub canonical casing on assignment and resume without folding labels', () => {
+  const fixture = fakeGitHub([issue(1, { assignees: [{ login: 'ExistingOwner' }] })]);
+  const client = fixture.client();
+  const plan = planFrom(client, item => {
+    item.assignees = ['existingowner'];
+    item.actions.push(action('assign', 'existingowner'));
+  });
+  fixture.state.hook = (phase, call) => {
+    if (phase === 'after' && call.method === 'POST' && call.path.endsWith('/assignees')) {
+      fixture.state.issues[0].assignees = fixture.state.issues[0].assignees.map(user => ({
+        login: user.login === 'owner' ? 'Owner' : user.login,
+      }));
+    }
+  };
+  assert.equal(apply(client, options, plan).status, 'complete');
+  const writes = fixture.state.writes.length;
+  assert.equal(apply(fixture.client(), options, JSON.parse(JSON.stringify(plan))).status, 'complete');
+  assert.equal(fixture.state.writes.length, writes);
+  assert.equal(fixture.state.writes.filter(call => call.path.endsWith('/assignees')).length, 1);
+
+  const changedLabel = fakeGitHub();
+  const labelClient = changedLabel.client();
+  const labelPlan = planFrom(labelClient);
+  changedLabel.state.issues[0].labels[0].name = triageLabel.toLowerCase();
+  assert.equal(apply(labelClient, options, labelPlan).status, 'followup');
+  assert.equal(changedLabel.state.writes.length, 0);
 });
 
 test('assignee permission failures block all later mutations, unlike an ineligible owner', () => {
