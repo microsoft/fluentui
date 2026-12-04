@@ -1129,4 +1129,22 @@ describe('Carousel', () => {
     // @ts-expect-error A carousel needs aria-label or aria-labelledby.
     expect(() => render(<Carousel />)).not.toThrow();
   });
+
+  it('clamps autoplayInterval to its documented range', () => {
+    jest.useFakeTimers();
+    const first = render(example({ autoplay: true, circular: true, autoplayInterval: 0 }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    act(() => jest.advanceTimersByTime(999));
+    expect(selected()).toHaveAttribute('aria-label', 'Page 1 of 3');
+    act(() => jest.advanceTimersByTime(1));
+    expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
+    first.unmount();
+
+    render(example({ autoplay: true, circular: true, autoplayInterval: NaN }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    act(() => jest.advanceTimersByTime(3999));
+    expect(selected()).toHaveAttribute('aria-label', 'Page 1 of 3');
+    act(() => jest.advanceTimersByTime(1));
+    expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
+  });
 });

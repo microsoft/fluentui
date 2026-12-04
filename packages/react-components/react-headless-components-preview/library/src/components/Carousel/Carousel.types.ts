@@ -33,7 +33,10 @@ export type CarouselProps = ComponentProps<CarouselSlots> &
     onActiveIndexChange?: EventHandler<CarouselIndexChangeData>;
     /** Wrap sequential navigation and playback. Defaults to false. */
     circular?: boolean;
-    /** Integer milliseconds between settled groups, from 1000 to 2147483647. Defaults to 4000. */
+    /**
+     * Integer milliseconds between settled groups, from 1000 to 2147483647. Out-of-range values are clamped and
+     * non-finite values use the default. Defaults to 4000.
+     */
     autoplayInterval?: number;
     /** Localize a one-based group position. Defaults to "Page 1 of 3". */
     getPageLabel?: (position: number, total: number) => string;

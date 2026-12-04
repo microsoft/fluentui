@@ -13,6 +13,16 @@ import type { CarouselProps, CarouselSlots, CarouselState } from './Carousel.typ
 const pageLabel = (position: number, total: number) => `Page ${position} of ${total}`;
 const slideLabel = (position: number, total: number) => `Slide ${position} of ${total}`;
 
+const DEFAULT_AUTOPLAY_INTERVAL = 4000;
+const MIN_AUTOPLAY_INTERVAL = 1000;
+const MAX_AUTOPLAY_INTERVAL = 2147483647; // setTimeout's maximum delay
+
+/** Out-of-range intervals are clamped, since a `setTimeout` delay of ~0 would loop through the pages. */
+const normalizeAutoplayInterval = (value: number): number =>
+  Number.isFinite(value)
+    ? Math.min(MAX_AUTOPLAY_INTERVAL, Math.max(MIN_AUTOPLAY_INTERVAL, Math.round(value)))
+    : DEFAULT_AUTOPLAY_INTERVAL;
+
 /**
  * Create the state required to render Carousel.
  *
@@ -98,7 +108,7 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
   });
   const rotation = useCarouselRotation(
     autoplay,
-    autoplayInterval,
+    normalizeAutoplayInterval(autoplayInterval),
     view.index,
     view.busy,
     lastGroup,
