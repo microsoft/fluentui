@@ -41,6 +41,9 @@ export type CarouselAutoplayButtonState = ComponentState<CarouselAutoplayButtonS
 // @public
 export const CarouselCard: ForwardRefComponent<CarouselCardProps>;
 
+// @public
+export type CarouselCardContextValue = Pick<CarouselContextValue, 'getSlideLabel' | 'slideCount'>;
+
 // @public (undocumented)
 export type CarouselCardProps = ComponentProps<CarouselCardSlots>;
 
@@ -87,6 +90,7 @@ export type CarouselContextValue = {
 // @public (undocumented)
 export type CarouselContextValues = {
     carousel: CarouselContextValue;
+    card?: CarouselCardContextValue;
 };
 
 // @public (undocumented)

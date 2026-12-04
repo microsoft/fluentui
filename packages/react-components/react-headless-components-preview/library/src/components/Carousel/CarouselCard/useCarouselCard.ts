@@ -5,7 +5,7 @@ import { slot, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import {
   CarouselCardRegistrationContext,
   CarouselSlideCountContext,
-  useCarouselContext,
+  useCarouselCardContext,
   useCarouselItemIndex,
 } from '../carouselContext';
 import type { CarouselCardProps, CarouselCardState } from './CarouselCard.types';
@@ -16,7 +16,7 @@ import type { CarouselCardProps, CarouselCardState } from './CarouselCard.types'
  * The slide stays a focus stop for its position summary. Embedded actions keep their own tab order and keys.
  */
 export const useCarouselCard = (props: CarouselCardProps, ref: React.Ref<HTMLDivElement>): CarouselCardState => {
-  const { getSlideLabel, slideCount } = useCarouselContext();
+  const { getSlideLabel, slideCount } = useCarouselCardContext();
   const index = useCarouselItemIndex();
   // The viewport's render-time count is correct on the server, before the root learns it in a layout effect.
   const total = React.useContext(CarouselSlideCountContext) ?? slideCount;

@@ -85,10 +85,19 @@ const defaultCarouselContextValue: CarouselContextValue = {
   onNavKeyDown: noop,
 };
 
+/** The slice of `CarouselContextValue` that `CarouselCard` reads, so cards don't re-render on every page change. */
+export type CarouselCardContextValue = Pick<CarouselContextValue, 'getSlideLabel' | 'slideCount'>;
+
 export const CarouselContext = React.createContext<CarouselContextValue | undefined>(undefined);
 
 export const useCarouselContext = (): CarouselContextValue =>
   React.useContext(CarouselContext) ?? defaultCarouselContextValue;
+
+export const CarouselCardContext = React.createContext<CarouselCardContextValue | undefined>(undefined);
+
+/** Reads the narrow card context, falling back to the defaults when there is no provider. */
+export const useCarouselCardContext = (): CarouselCardContextValue =>
+  React.useContext(CarouselCardContext) ?? defaultCarouselContextValue;
 
 /** Zero-based position of a generated item (a slide inside the viewport, or a button inside `CarouselNav`). */
 export const CarouselItemIndexContext = React.createContext<number | undefined>(undefined);

@@ -17,6 +17,7 @@ import { CarouselAutoplayButton } from './CarouselAutoplayButton';
 import type { CarouselAutoplayButtonProps } from './CarouselAutoplayButton';
 import { useCarouselContext } from './carouselContext';
 import { Provider } from '../Provider';
+import { focusCarouselPage } from './focusCarouselPage';
 
 const items = ['A', 'B', 'C', 'D', 'E'];
 const selected = () => screen.getByRole('tab', { selected: true });
@@ -1128,5 +1129,39 @@ describe('Carousel', () => {
     expect(screen.getByRole('region', { name: 'Field notes' })).toHaveAttribute('aria-roledescription', 'carousel');
     // @ts-expect-error A carousel needs aria-label or aria-labelledby.
     expect(() => render(<Carousel />)).not.toThrow();
+  });
+
+  it('clamps autoplayInterval to its documented range', () => {
+    jest.useFakeTimers();
+    const first = render(example({ autoplay: true, circular: true, autoplayInterval: 0 }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    act(() => jest.advanceTimersByTime(999));
+    expect(selected()).toHaveAttribute('aria-label', 'Page 1 of 3');
+    act(() => jest.advanceTimersByTime(1));
+    expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
+    first.unmount();
+
+    render(example({ autoplay: true, circular: true, autoplayInterval: NaN }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    act(() => jest.advanceTimersByTime(3999));
+    expect(selected()).toHaveAttribute('aria-label', 'Page 1 of 3');
+    act(() => jest.advanceTimersByTime(1));
+    expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
+  });
+});
+
+describe('focusCarouselPage', () => {
+  it('removes its temporary tabindex when focus fails', () => {
+    const container = document.createElement('div');
+    container.setAttribute('inert', '');
+    const page = document.createElement('div');
+    container.appendChild(page);
+    document.body.appendChild(container);
+    try {
+      focusCarouselPage(page);
+      expect(page).not.toHaveAttribute('tabindex');
+    } finally {
+      container.remove();
+    }
   });
 });

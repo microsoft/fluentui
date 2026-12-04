@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import type { ComponentProps, ComponentState, EventData, EventHandler, Slot } from '@fluentui/react-utilities';
-import type { CarouselContextValue } from './carouselContext';
+import type { CarouselCardContextValue, CarouselContextValue } from './carouselContext';
 
 export type CarouselSlots = {
   /** The labeled `role="region"` container. */
@@ -33,7 +33,10 @@ export type CarouselProps = ComponentProps<CarouselSlots> &
     onActiveIndexChange?: EventHandler<CarouselIndexChangeData>;
     /** Wrap sequential navigation and playback. Defaults to false. */
     circular?: boolean;
-    /** Integer milliseconds between settled groups, from 1000 to 2147483647. Defaults to 4000. */
+    /**
+     * Integer milliseconds between settled groups, from 1000 to 2147483647. Out-of-range values are clamped and
+     * non-finite values use the default. Defaults to 4000.
+     */
     autoplayInterval?: number;
     /** Localize a one-based group position. Defaults to "Page 1 of 3". */
     getPageLabel?: (position: number, total: number) => string;
@@ -55,4 +58,6 @@ export type CarouselState = ComponentState<CarouselSlots> &
 
 export type CarouselContextValues = {
   carousel: CarouselContextValue;
+  /** Narrow slice for `CarouselCard`, so cards skip page-change renders. Falls back to `carousel` when omitted. */
+  card?: CarouselCardContextValue;
 };
