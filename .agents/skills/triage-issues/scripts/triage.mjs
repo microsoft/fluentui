@@ -1,0 +1,533 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+
+export const repo = 'microsoft/fluentui';
+export const triageLabel = 'Needs: Triage :mag:';
+const loginPattern = /^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i;
+const classifications = ['bug', 'feature', 'question', 'a11y', 'needs-repro', 'duplicate', 'not-an-issue'];
+const authorityFailure = message => /\b(?:401|403)\b|bad credentials|resource not accessible/i.test(message);
+
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(message);
+  }
+}
+
+function runGh(args, input, env) {
+  return execFileSync('gh', args, {
+    input,
+    env,
+    encoding: 'utf8',
+    stdio: 'pipe',
+    timeout: 30_000,
+    maxBuffer: 20 * 1024 * 1024,
+  });
+}
+
+// Keep one credential for the entire snapshot/apply process, including failure readback.
+export function connect(options, { gh = runGh, environment = process.env } = {}) {
+  assert(options.repo === repo, `Only --repo ${repo} is supported`);
+  assert(loginPattern.test(options.account ?? ''), 'An explicit --account LOGIN is required');
+  assert(
+    options.task === undefined || (Number.isSafeInteger(options.task) && options.task > 0),
+    '--task must be a positive issue number',
+  );
+  assert(!options.requester || loginPattern.test(options.requester), 'Invalid --requester login');
+  const env = { ...environment, GH_HOST: 'github.com', GH_PROMPT_DISABLED: '1', GH_PAGER: 'cat' };
+  delete env.GH_DEBUG;
+  delete env.DEBUG;
+  let token = env.GH_TOKEN || env.GITHUB_TOKEN;
+  if (!token) {
+    try {
+      token = gh(['auth', 'token', '--hostname', 'github.com'], undefined, env).trim();
+    } catch {
+      throw new Error('Cannot resolve GitHub credentials; no writes attempted');
+    }
+  }
+  assert(token, 'No GitHub credentials; no writes attempted');
+  env.GH_TOKEN = token;
+  delete env.GITHUB_TOKEN;
+  const api = (path, method = 'GET', body) => {
+    try {
+      const output = gh(
+        ['api', '--hostname', 'github.com', '--method', method, path, ...(body ? ['--input', '-'] : [])],
+        body ? JSON.stringify(body) : undefined,
+        env,
+      );
+      const result = output.trim() ? JSON.parse(output) : null;
+      assert(!result?.errors, 'GitHub returned GraphQL errors');
+      return result;
+    } catch (error) {
+      throw new Error(error.message.replaceAll(token, '[REDACTED]'));
+    }
+  };
+  const verify = () => {
+    const user = api('user');
+    assert(user.type === 'User' && user.login?.toLowerCase() === options.account.toLowerCase(), 'Wrong acting account');
+    const repository = api(`repos/${repo}`);
+    assert(repository.full_name === repo, 'Wrong repository returned by GitHub');
+    assert(
+      repository.permissions?.triage || repository.permissions?.push,
+      'Acting account needs triage or write access',
+    );
+    if (options.requester) {
+      const permission = api(`repos/${repo}/collaborators/${options.requester}/permission`).permission;
+      assert(['write', 'maintain', 'admin'].includes(permission), 'Requester needs write, maintain or admin access');
+    }
+  };
+  verify();
+  const pages = path => {
+    const values = [];
+    for (let page = 1; page <= 100; page++) {
+      const items = api(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`);
+      assert(Array.isArray(items), `Invalid paginated response: ${path}`);
+      values.push(...items);
+      if (items.length < 100) {
+        return values;
+      }
+    }
+    throw new Error(`Pagination exceeded 100 pages: ${path}; result is incomplete`);
+  };
+  return { api, pages, verify };
+}
+
+function issueState(issue) {
+  assert(
+    Number.isSafeInteger(issue?.number) &&
+      issue.number > 0 &&
+      typeof issue.title === 'string' &&
+      (typeof issue.body === 'string' || issue.body === null) &&
+      ['open', 'closed'].includes(issue.state) &&
+      Number.isFinite(Date.parse(issue.created_at)) &&
+      Array.isArray(issue.labels) &&
+      issue.labels.every(label => typeof label.name === 'string') &&
+      Array.isArray(issue.assignees) &&
+      issue.assignees.every(user => typeof user.login === 'string'),
+    'Invalid issue response; queue/readback is not verified',
+  );
+  return {
+    number: issue.number,
+    title: issue.title,
+    body: issue.body,
+    state: issue.state,
+    created_at: issue.created_at,
+    labels: issue.labels.map(label => label.name),
+    assignees: issue.assignees.map(user => user.login),
+  };
+}
+
+function excluded(issue, task) {
+  return (
+    issue.number === task ||
+    /shield[\s:-]+triage/i.test(issue.title) ||
+    issue.labels.some(label => label.toLowerCase() === 'teg-ready' || label.toLowerCase().startsWith('teg:'))
+  );
+}
+
+function comments(client, number) {
+  return client.pages(`repos/${repo}/issues/${number}/comments`).map(comment => {
+    assert(
+      Number.isSafeInteger(comment.id) && typeof comment.body === 'string' && typeof comment.user?.login === 'string',
+      'Invalid comment response',
+    );
+    return { id: comment.id, body: comment.body, author: comment.user.login };
+  });
+}
+
+export function snapshot(client, options) {
+  const selected = [];
+  let previous = -Infinity;
+  let exhausted = false;
+  // REST sorts the entire queue before pagination; do not limit a newest-first search.
+  for (let page = 1; page <= 100; page++) {
+    const items = client.api(
+      `repos/${repo}/issues?state=open&labels=${encodeURIComponent(
+        triageLabel,
+      )}&sort=created&direction=asc&per_page=100&page=${page}`,
+    );
+    assert(Array.isArray(items), 'Invalid queue response; not an empty queue');
+    for (const raw of items) {
+      const issue = issueState(raw);
+      const created = Date.parse(issue.created_at);
+      assert(created >= previous, 'Queue is not oldest first');
+      previous = created;
+      if (
+        !raw.pull_request &&
+        issue.state === 'open' &&
+        issue.labels.includes(triageLabel) &&
+        !excluded(issue, options.task) &&
+        !selected.some(item => item.number === issue.number)
+      ) {
+        selected.push(issue);
+      }
+    }
+    if (items.length < 100) {
+      exhausted = true;
+    }
+    if (selected.length >= 50 || exhausted) {
+      break;
+    }
+  }
+  assert(selected.length >= 50 || exhausted, 'Queue pagination incomplete');
+  const issues = selected.slice(0, 50).map(issue => ({ ...issue, comments: comments(client, issue.number) }));
+  return { repo, account: options.account, task: options.task ?? null, fetched_at: new Date().toISOString(), issues };
+}
+
+const same = (left, right) => left.toLowerCase() === right.toLowerCase();
+const equivalent = (left, right) => left.replace(/\r\n/g, '\n').trim() === right.replace(/\r\n/g, '\n').trim();
+
+function validatePlan(plan, options) {
+  assert(
+    plan.repo === repo && same(plan.account ?? '', options.account) && plan.task === (options.task ?? null),
+    'Plan repository, account or requesting task does not match',
+  );
+  assert(Array.isArray(plan.issues) && plan.issues.length <= 50, 'Plan exceeds the normal 50-issue limit');
+  const numbers = new Set();
+  for (const issue of plan.issues) {
+    assert(
+      !numbers.has(issue.number) && !excluded(issue, options.task) && issue.labels?.includes(triageLabel),
+      'Plan contains duplicate or excluded issues',
+    );
+    numbers.add(issue.number);
+    assert(classifications.includes(issue.classification), 'Missing issue classification');
+    assert(
+      Array.isArray(issue.needs_human_followup) &&
+        issue.needs_human_followup.every(reason => typeof reason === 'string' && reason.trim()),
+      'needs_human_followup must be a list of reasons',
+    );
+    assert(Array.isArray(issue.actions), 'Missing planned actions');
+    assert(Array.isArray(issue.comments), 'Missing original comments');
+    assert(
+      issue.validation &&
+        ['not_selected', 'repros', 'does_not_repro', 'cannot_determine'].includes(issue.validation.result),
+      'Missing validation result',
+    );
+    assert(
+      typeof issue.validation.reason === 'string' && issue.validation.reason.trim(),
+      'Missing validation evidence',
+    );
+    for (const action of issue.actions) {
+      assert(
+        ['add_label', 'remove_label', 'assign', 'comment', 'close', 'convert'].includes(action.kind) &&
+          typeof action.evidence === 'string' &&
+          action.evidence.trim() &&
+          typeof action.independent === 'boolean',
+        'Every action needs a supported kind, evidence and independent flag',
+      );
+      assert(
+        action.kind === 'close' || (typeof action.value === 'string' && action.value.trim()),
+        'Missing action value',
+      );
+    }
+  }
+}
+
+function compatible(current, original, actions, currentComments, account) {
+  if (current.title !== original.title || current.body !== original.body || excluded(current, undefined)) {
+    return false;
+  }
+  const unchanged = (now, before, kind, removalKind) => {
+    const additions = actions.filter(action => action.kind === kind).map(action => action.value);
+    const removals = actions.filter(action => removalKind && action.kind === removalKind).map(action => action.value);
+    return (
+      now.every(value => before.includes(value) || additions.includes(value)) &&
+      before.every(value => now.includes(value) || removals.includes(value))
+    );
+  };
+  return (
+    unchanged(current.labels, original.labels, 'add_label', 'remove_label') &&
+    unchanged(current.assignees, original.assignees, 'assign') &&
+    original.comments.every(before => currentComments.some(now => now.id === before.id && now.body === before.body)) &&
+    currentComments.every(
+      now =>
+        original.comments.some(before => before.id === now.id && before.body === now.body) ||
+        (same(now.author, account) &&
+          actions.some(action => action.kind === 'comment' && equivalent(now.body, action.value))),
+    )
+  );
+}
+
+function done(action, issue, discussion) {
+  switch (action.kind) {
+    case 'add_label':
+      return issue.labels.includes(action.value);
+    case 'remove_label':
+      return !issue.labels.includes(action.value);
+    case 'assign':
+      return issue.assignees.some(login => same(login, action.value));
+    case 'comment':
+      return discussion.some(comment => equivalent(comment.body, action.value));
+    case 'close':
+      return issue.state === 'closed';
+    default:
+      return false;
+  }
+}
+
+function closureReady(actions, issue, discussion) {
+  const resolution = actions.find(action => action.kind === 'add_label' && action.value.startsWith('Resolution:'));
+  const explanation = actions.find(action => action.kind === 'comment');
+  return resolution && done(resolution, issue, discussion) && explanation && done(explanation, issue, discussion);
+}
+
+function mutate(client, number, action) {
+  const path = `repos/${repo}/issues/${number}`;
+  switch (action.kind) {
+    case 'add_label':
+      return client.api(`${path}/labels`, 'POST', { labels: [action.value] });
+    case 'remove_label':
+      return client.api(`${path}/labels/${encodeURIComponent(action.value)}`, 'DELETE');
+    case 'assign':
+      return client.api(`${path}/assignees`, 'POST', { assignees: [action.value] });
+    case 'comment':
+      return client.api(`${path}/comments`, 'POST', { body: action.value });
+    case 'close':
+      return client.api(path, 'PATCH', { state: 'closed', state_reason: 'not_planned' });
+    default:
+      throw new Error('No supported Discussion conversion API; do not close instead');
+  }
+}
+
+export function apply(client, options, plan, record = () => {}) {
+  assert(options.apply === true || options.approved === true, 'Approval required; no writes attempted');
+  validatePlan(plan, options);
+  record({ event: 'plan', plan });
+  const labels = new Set(
+    client.pages(`repos/${repo}/labels`).map(label => {
+      assert(typeof label.name === 'string', 'Invalid repository labels');
+      return label.name;
+    }),
+  );
+  const results = [];
+  const finish = (status, reason) => ({
+    status,
+    ...(reason ? { reason } : {}),
+    results,
+    not_attempted: plan.issues.flatMap(issue => {
+      const completed = results.find(result => result.number === issue.number)?.actions ?? [];
+      const actions = issue.actions.filter(
+        action => !completed.some(entry => entry.kind === action.kind && entry.value === action.value),
+      );
+      return actions.length ? [{ number: issue.number, actions }] : [];
+    }),
+  });
+  for (const original of plan.issues) {
+    const result = { number: original.number, actions: [], followups: [...original.needs_human_followup] };
+    const closesIssue = original.actions.some(action => action.kind === 'close');
+    let expectedState;
+    results.push(result);
+    if (
+      original.validation.result === 'cannot_determine' ||
+      (original.validation.result === 'does_not_repro' && !options.approved)
+    ) {
+      result.followups.push(`Validation ${original.validation.result}: ${original.validation.reason}`);
+    }
+    const supported = [];
+    for (const action of original.actions) {
+      let reason;
+      if (action.kind === 'convert') {
+        reason = 'Discussion conversion is unavailable through this helper; a maintainer must convert it';
+      } else if (action.kind === 'add_label' && action.value === "Resolution: Can't Repro" && !options.approved) {
+        reason = "Headless non-reproduction needs a human decision; do not apply Resolution: Can't Repro";
+      } else if (
+        action.kind === 'add_label' &&
+        action.value.startsWith('Resolution:') &&
+        !original.actions.some(candidate => candidate.kind === 'close')
+      ) {
+        reason = 'Resolution labels require a supported closure';
+      } else if (['add_label', 'remove_label'].includes(action.kind) && !labels.has(action.value)) {
+        reason = `Unknown repository label: ${action.value}`;
+      } else if (action.kind === 'assign') {
+        if (!loginPattern.test(action.value)) {
+          reason = `Not an individual login: ${action.value}`;
+        } else {
+          try {
+            const user = client.api(`users/${action.value}`);
+            assert(user.type === 'User' && same(user.login, action.value), 'Not an individual account');
+            client.api(`repos/${repo}/assignees/${action.value}`);
+          } catch (error) {
+            if (authorityFailure(error.message)) {
+              record({ event: 'blocked', results });
+              return finish(
+                'blocked',
+                `Assignee verification rejected authentication or permissions: ${error.message}`,
+              );
+            }
+            reason = `Cannot verify assignee ${action.value}: ${error.message}`;
+          }
+        }
+      }
+      if (reason) {
+        result.followups.push(reason);
+        result.actions.push({ ...action, status: 'skipped', reason });
+      } else {
+        supported.push(action);
+      }
+    }
+    if (original.classification === 'question') {
+      result.followups.push('Question needs Discussion conversion; do not substitute a closure');
+    }
+    // Comment and labels must be verified before closing; remove triage only after everything else.
+    const rank = action =>
+      action.kind === 'remove_label' && action.value === triageLabel
+        ? 4
+        : action.kind === 'close'
+        ? 3
+        : action.value?.startsWith('Resolution:')
+        ? 2
+        : action.kind === 'comment'
+        ? 0
+        : 1;
+    supported.sort((left, right) => rank(left) - rank(right));
+    for (const action of supported) {
+      const finishing =
+        action.kind === 'close' ||
+        (action.kind === 'remove_label' && action.value === triageLabel) ||
+        action.value?.startsWith('Resolution:');
+      if (result.followups.length && (!action.independent || finishing)) {
+        result.actions.push({ ...action, status: 'skipped', reason: 'Requires human follow-up; retain triage' });
+        continue;
+      }
+      try {
+        client.verify();
+      } catch (error) {
+        record({ event: 'blocked', results });
+        return finish('blocked', `Authorization no longer verified: ${error.message}`);
+      }
+      let before;
+      let beforeComments;
+      try {
+        before = issueState(client.api(`repos/${repo}/issues/${original.number}`));
+        beforeComments = comments(client, original.number);
+      } catch (error) {
+        if (authorityFailure(error.message)) {
+          record({ event: 'blocked', results });
+          return finish('blocked', `Issue read rejected authentication or permissions: ${error.message}`);
+        }
+        result.followups.push(`Pre-write state unavailable: ${error.message}`);
+        break;
+      }
+      if (
+        before.labels.includes('needs-human-review') ||
+        !compatible(before, original, original.actions, beforeComments, options.account) ||
+        (expectedState !== undefined
+          ? before.state !== expectedState
+          : before.state !== original.state &&
+            !(before.state === 'closed' && closesIssue && closureReady(original.actions, before, beforeComments)))
+      ) {
+        result.followups.push('Issue changed or has a human-review hold; remaining work skipped');
+        break;
+      }
+      expectedState = before.state;
+      if (done(action, before, beforeComments)) {
+        result.actions.push({ ...action, status: 'already_applied' });
+        continue;
+      }
+      if (
+        before.state === 'closed' &&
+        !(
+          action.kind === 'remove_label' &&
+          action.value === triageLabel &&
+          closesIssue &&
+          closureReady(original.actions, before, beforeComments)
+        )
+      ) {
+        result.followups.push('Issue is already closed; remaining changes skipped');
+        break;
+      }
+      if (action.kind === 'close' && !closureReady(original.actions, before, beforeComments)) {
+        result.followups.push('Closure needs a verified resolution label and explanation');
+        continue;
+      }
+      let error;
+      try {
+        mutate(client, original.number, action);
+      } catch (failure) {
+        error = failure.message;
+      }
+      // A failed command may still have committed on GitHub. Never retry a comment blindly.
+      try {
+        const after = issueState(client.api(`repos/${repo}/issues/${original.number}`));
+        const afterComments = comments(client, original.number);
+        const verified = done(action, after, afterComments);
+        const entry = {
+          ...action,
+          status: verified ? 'verified' : 'failed',
+          ...(error ? { error } : {}),
+          after,
+          comments: afterComments,
+        };
+        result.actions.push(entry);
+        record({ event: 'action', number: original.number, ...entry });
+        if (!verified) {
+          result.followups.push(`Write not applied: ${action.kind}${error ? `: ${error}` : ''}; no automatic retry`);
+        }
+        if (error && authorityFailure(error)) {
+          record({ event: 'blocked', results });
+          return finish('blocked', 'Write rejected authentication or permissions; outcome read back');
+        }
+        if (
+          !compatible(after, original, original.actions, afterComments, options.account) ||
+          after.state !== (action.kind === 'close' && verified ? 'closed' : expectedState)
+        ) {
+          result.followups.push('Concurrent changes during write; remaining work skipped');
+          break;
+        }
+        expectedState = after.state;
+      } catch (failure) {
+        result.actions.push({ ...action, status: 'unverified', ...(error ? { error } : {}), reason: failure.message });
+        record({ event: 'blocked', results });
+        return finish('blocked', 'Write outcome cannot be established; stop all mutations');
+      }
+    }
+    record({ event: 'issue', ...result });
+  }
+  return finish(results.some(result => result.followups.length) ? 'followup' : 'complete');
+}
+
+export function main(args = process.argv.slice(2)) {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      repo: { type: 'string' },
+      account: { type: 'string' },
+      requester: { type: 'string' },
+      task: { type: 'string' },
+      plan: { type: 'string' },
+      apply: { type: 'boolean' },
+      approved: { type: 'boolean' },
+    },
+  });
+  const [command] = positionals;
+  assert(positionals.length === 1 && ['snapshot', 'apply'].includes(command), 'Use snapshot or apply');
+  assert(!(values.apply && values.approved), 'Choose unattended --apply or interactive --approved, not both');
+  assert(command === 'apply' || (!values.apply && !values.approved && !values.plan), 'Snapshot is read-only');
+  const options = { ...values, ...(values.task === undefined ? {} : { task: Number(values.task) }) };
+  assert(command !== 'apply' || values.plan, 'Apply requires --plan FILE');
+  assert(command !== 'apply' || values.apply || values.approved, 'Approval required; no writes attempted');
+  const client = connect(options);
+  const record = value => process.stdout.write(`${JSON.stringify(value)}\n`);
+  const result =
+    command === 'snapshot'
+      ? snapshot(client, options)
+      : apply(client, options, JSON.parse(readFileSync(values.plan, 'utf8')), record);
+  record({ event: 'result', ...result });
+  if (result.status === 'blocked') {
+    process.exitCode = 2;
+  } else if (result.status === 'followup') {
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    main();
+  } catch (error) {
+    process.stderr.write(`${error.message}\n`);
+    process.exitCode = 2;
+  }
+}
