@@ -30,20 +30,23 @@ export function focusCarouselPage(page: HTMLElement): void {
       return;
     }
   }
-  if (!page.hasAttribute('tabindex')) {
-    page.setAttribute('tabindex', '-1');
-    page.addEventListener(
-      'blur',
-      () => {
-        // The group may have become a persistent focus stop in the meantime.
-        if (page.getAttribute('tabindex') === '-1') {
-          page.removeAttribute('tabindex');
-        }
-      },
-      { once: true },
-    );
+  if (page.hasAttribute('tabindex')) {
+    tryFocus(page);
+    return;
   }
-  tryFocus(page);
+  page.setAttribute('tabindex', '-1');
+  const onBlur = () => {
+    // The group may have become a persistent focus stop in the meantime.
+    if (page.getAttribute('tabindex') === '-1') {
+      page.removeAttribute('tabindex');
+    }
+  };
+  page.addEventListener('blur', onBlur, { once: true });
+  if (!tryFocus(page)) {
+    // No blur will follow (e.g. an inert ancestor), so undo the temporary focus stop now.
+    page.removeEventListener('blur', onBlur);
+    onBlur();
+  }
 }
 
 /** Focus the selected group, clamped to the groups that are still rendered. */
