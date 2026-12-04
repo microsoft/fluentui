@@ -1,4 +1,5 @@
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { fireEvent, render } from '@testing-library/react';
 import { isConformant } from '../../testing/isConformant';
 import { Card } from './Card';
@@ -62,6 +63,72 @@ describe('Card', () => {
       fireEvent.click(getByText('Text'));
       expect(onSelectionChange).toHaveBeenCalledTimes(1);
       expect(onSelectionChange).toHaveBeenCalledWith(expect.anything(), { selected: true });
+    });
+
+    it.each([
+      ['a label wrapping an input', <label key="l">Inner</label>],
+      [
+        'a contenteditable descendant',
+        <div key="c" contentEditable suppressContentEditableWarning>
+          <b>Inner</b>
+        </div>,
+      ],
+    ])('does not toggle selection when %s is clicked', (_, control) => {
+      const onSelectionChange = jest.fn();
+      const { getByText } = render(
+        <Card selected={false} onSelectionChange={onSelectionChange}>
+          {control}
+        </Card>,
+      );
+      fireEvent.click(getByText('Inner'));
+      expect(onSelectionChange).not.toHaveBeenCalled();
+    });
+
+    it('does not toggle selection when portaled content is clicked', () => {
+      const onSelectionChange = jest.fn();
+      const Portaled = () => ReactDOM.createPortal(<span>Portaled</span>, document.body);
+      const { getByText } = render(
+        <Card selected={false} onSelectionChange={onSelectionChange}>
+          <Portaled />
+        </Card>,
+      );
+      fireEvent.click(getByText('Portaled'));
+      expect(onSelectionChange).not.toHaveBeenCalled();
+    });
+
+    it('does not toggle selection when a control inside a shadow root is clicked', () => {
+      const onSelectionChange = jest.fn();
+      const { container } = render(
+        <Card selected={false} onSelectionChange={onSelectionChange}>
+          <span data-host />
+        </Card>,
+      );
+      const button = document.createElement('button');
+      container.querySelector('[data-host]')!.attachShadow({ mode: 'open' }).appendChild(button);
+      button.click();
+      expect(onSelectionChange).not.toHaveBeenCalled();
+    });
+
+    it('uses the default restriction when shouldRestrictTriggerAction is undefined', () => {
+      const onSelectionChange = jest.fn();
+      const { getByText } = render(
+        <Card selected={false} onSelectionChange={onSelectionChange} shouldRestrictTriggerAction={undefined}>
+          <button>Inner</button>
+        </Card>,
+      );
+      fireEvent.click(getByText('Inner'));
+      expect(onSelectionChange).not.toHaveBeenCalled();
+    });
+
+    it('lets a consumer shouldRestrictTriggerAction override the default', () => {
+      const onSelectionChange = jest.fn();
+      const { getByText } = render(
+        <Card selected={false} onSelectionChange={onSelectionChange} shouldRestrictTriggerAction={() => false}>
+          <button>Inner</button>
+        </Card>,
+      );
+      fireEvent.click(getByText('Inner'));
+      expect(onSelectionChange).toHaveBeenCalledTimes(1);
     });
 
     it('is focusable when interactive', () => {
