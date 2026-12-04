@@ -85,7 +85,7 @@ const defaultCarouselContextValue: CarouselContextValue = {
   onNavKeyDown: noop,
 };
 
-/** Internal. The slice `CarouselCard` reads, so the N cards don't re-render on every page change. */
+/** The slice of `CarouselContextValue` that `CarouselCard` reads, so cards don't re-render on every page change. */
 export type CarouselCardContextValue = Pick<CarouselContextValue, 'getSlideLabel' | 'slideCount'>;
 
 export const CarouselContext = React.createContext<CarouselContextValue | undefined>(undefined);

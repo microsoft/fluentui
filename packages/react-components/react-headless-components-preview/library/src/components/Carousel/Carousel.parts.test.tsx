@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { fireEvent, render, screen, act } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { isConformant } from '../../testing/isConformant';
 import {
   Carousel,
@@ -10,7 +10,11 @@ import {
   CarouselNext,
   CarouselPrevious,
   CarouselViewport,
+  renderCarousel,
+  useCarousel,
+  useCarouselContextValues,
 } from './index';
+import type { CarouselContextValues, CarouselProps } from './index';
 
 const parts = {
   CarouselAutoplayButton,
@@ -77,8 +81,29 @@ describe('render fan-out', () => {
     );
     const before = [...cardRenders];
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
-    act(() => undefined);
     expect(screen.getAllByRole('tab', { selected: true })[0]).toHaveAttribute('aria-label', 'Page 2 of 5');
     expect(cardRenders).toEqual(before);
+  });
+
+  it('gives cards the carousel values when custom context values omit card', () => {
+    // A recomposed Carousel that builds its context values the way it did before `card` existed.
+    const LegacyCarousel = React.forwardRef<HTMLDivElement, CarouselProps>((props, ref) => {
+      const state = useCarousel(props, ref);
+      const { carousel } = useCarouselContextValues(state);
+      return renderCarousel(state, { carousel } as CarouselContextValues);
+    });
+    render(
+      <LegacyCarousel aria-label="Notes" getSlideLabel={(position, total) => `Item ${position} / ${total}`}>
+        <CarouselViewport>
+          <CarouselCard>A</CarouselCard>
+          <CarouselCard>B</CarouselCard>
+        </CarouselViewport>
+      </LegacyCarousel>,
+    );
+    const cards = Array.from(document.querySelectorAll('[data-carousel-card]'));
+    expect(cards.map(card => card.getAttribute('aria-label'))).toEqual([
+      'Item 1 / 2',
+      'Item 2 / 2',
+    ]);
   });
 });
