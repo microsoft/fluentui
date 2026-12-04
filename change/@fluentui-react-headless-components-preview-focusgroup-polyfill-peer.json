@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "chore: declare @microsoft/focusgroup-polyfill as an optional peer dependency",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "vgenaev@gmail.com",
+  "dependentChangeType": "patch"
+}
