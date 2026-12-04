@@ -75,6 +75,11 @@
         "entryPoint": "./compound-button",
         "name": "@fluentui/react-headless-components-preview/compound-button"
       },
+      "DataGrid.fixture.js": {
+        "kind": "entryPoint",
+        "entryPoint": "./data-grid",
+        "name": "@fluentui/react-headless-components-preview/data-grid"
+      },
       "DatePicker.fixture.js": {
         "kind": "entryPoint",
         "entryPoint": "./date-picker",
@@ -254,6 +259,11 @@
         "kind": "entryPoint",
         "entryPoint": "./switch",
         "name": "@fluentui/react-headless-components-preview/switch"
+      },
+      "Table.fixture.js": {
+        "kind": "entryPoint",
+        "entryPoint": "./table",
+        "name": "@fluentui/react-headless-components-preview/table"
       },
       "TabList.fixture.js": {
         "kind": "entryPoint",
