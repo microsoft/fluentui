@@ -226,28 +226,42 @@ function useTagPickerControlAsideWidth(
   asideRef: React.Ref<HTMLSpanElement> | undefined,
 ): React.Ref<HTMLSpanElement> {
   const { targetDocument } = useFluent_unstable();
-  const rafIdRef = React.useRef<number | null>(null);
+  const pendingFrameRef = React.useRef<{ id: number; targetWindow: Window } | null>(null);
+  const cancelPendingFrame = React.useCallback(() => {
+    const frame = pendingFrameRef.current;
+    if (frame !== null) {
+      frame.targetWindow.cancelAnimationFrame(frame.id);
+      pendingFrameRef.current = null;
+    }
+  }, []);
+  const cancelOnDetach = React.useCallback(
+    (element: HTMLSpanElement | null) => {
+      if (element === null) {
+        cancelPendingFrame();
+      }
+    },
+    [cancelPendingFrame],
+  );
 
   const observerRef = useResizeObserverRef<HTMLSpanElement>(([entry]) => {
     const targetWindow = targetDocument?.defaultView;
 
     if (targetWindow) {
-      rafIdRef.current = targetWindow.requestAnimationFrame(() => {
-        rootRef.current?.style.setProperty(tagPickerControlAsideWidthToken, `${entry.contentRect.width}px`);
-      });
+      cancelPendingFrame();
+      const frame = {
+        targetWindow,
+        id: targetWindow.requestAnimationFrame(() => {
+          if (pendingFrameRef.current === frame) {
+            pendingFrameRef.current = null;
+            rootRef.current?.style.setProperty(tagPickerControlAsideWidthToken, `${entry.contentRect.width}px`);
+          }
+        }),
+      };
+      pendingFrameRef.current = frame;
     }
   });
-  const mergedAsideRef = useMergedRefs(observerRef, asideRef);
-
-  React.useEffect(() => {
-    const targetWindow = targetDocument?.defaultView;
-
-    return () => {
-      if (rafIdRef.current && targetWindow) {
-        targetWindow.cancelAnimationFrame(rafIdRef.current);
-      }
-    };
-  }, [targetDocument]);
+  // Ref detach tracks DOM removal without cancelling the initial measurement during effect replay.
+  const mergedAsideRef = useMergedRefs(observerRef, asideRef, cancelOnDetach);
 
   return mergedAsideRef;
 }
