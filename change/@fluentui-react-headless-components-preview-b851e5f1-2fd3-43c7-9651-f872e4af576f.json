@@ -1,5 +1,5 @@
 {
-  "type": "minor",
+  "type": "patch",
   "comment": "feat: add Table and DataGrid with focusgroup-based keyboard navigation, column resizing and row selection",
   "packageName": "@fluentui/react-headless-components-preview",
   "email": "noreply@anthropic.com"
