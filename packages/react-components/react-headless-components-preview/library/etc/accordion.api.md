@@ -24,7 +24,7 @@ import { AccordionBaseProps as AccordionProps } from '@fluentui/react-accordion'
 import { AccordionSlots } from '@fluentui/react-accordion';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
-import type * as React_2 from 'react';
+import * as React_2 from 'react';
 import { renderAccordion_unstable as renderAccordion } from '@fluentui/react-accordion';
 import { renderAccordionHeader_unstable as renderAccordionHeader } from '@fluentui/react-accordion';
 import { renderAccordionItem_unstable as renderAccordionItem } from '@fluentui/react-accordion';
