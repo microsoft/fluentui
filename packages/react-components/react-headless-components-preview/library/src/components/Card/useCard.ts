@@ -1,7 +1,8 @@
 'use client';
 
-import type * as React from 'react';
+import * as React from 'react';
 import { useCardBase_unstable } from '@fluentui/react-card';
+import { useEventCallback, useMergedRefs } from '@fluentui/react-utilities';
 
 import type { CardContextValue, CardOnSelectionChangeEvent, CardProps, CardState } from './Card.types';
 import { toDataAttributeValue } from '../../utils/toDataAttributeValue';
@@ -37,10 +38,32 @@ const shouldRestrictTriggerAction = (event: CardOnSelectionChangeEvent): boolean
  * The returned state can be modified with hooks before being passed to `renderCard`.
  */
 export const useCard = (props: CardProps, ref: React.Ref<HTMLDivElement>): CardState => {
-  const state: CardState = useCardBase_unstable(
-    { ...props, shouldRestrictTriggerAction: props.shouldRestrictTriggerAction ?? shouldRestrictTriggerAction },
-    ref,
-  );
+  const restrictTriggerAction = props.shouldRestrictTriggerAction ?? shouldRestrictTriggerAction;
+  const state: CardState = useCardBase_unstable({ ...props, shouldRestrictTriggerAction: restrictTriggerAction }, ref);
+
+  const checkboxRef = React.useRef<HTMLInputElement>(null);
+  const mergedCheckboxRef = useMergedRefs(state.checkbox?.ref, checkboxRef);
+
+  // The base handler cancels Enter before it checks the restriction, which would stop an inner button or link from
+  // activating (and a textarea from getting a newline). Skip it for restricted targets; the card's own checkbox and
+  // the card itself still toggle on Enter.
+  const baseOnKeyDown = state.root.onKeyDown;
+  const onKeyDown = useEventCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Enter' && event.target !== checkboxRef.current && restrictTriggerAction(event)) {
+      props.onKeyDown?.(event);
+      return;
+    }
+    baseOnKeyDown?.(event);
+  });
+
+  /* eslint-disable react-hooks/immutability */
+  if (state.selectable) {
+    if (state.checkbox) {
+      state.checkbox.ref = mergedCheckboxRef;
+    }
+    state.root.onKeyDown = onKeyDown;
+  }
+  /* eslint-enable react-hooks/immutability */
 
   if (state.interactive && !state.selectable) {
     state.root.tabIndex ??= 0;

@@ -48,7 +48,36 @@ describe('Card', () => {
         </Card>,
       );
       fireEvent.click(getByText('Inner'));
+      // `fireEvent` returns false when the event was default-prevented, which would stop the button activating.
+      expect(fireEvent.keyDown(getByText('Inner'), { key: 'Enter' })).toBe(true);
+      expect(onSelectionChange).not.toHaveBeenCalled();
+    });
+
+    it('still toggles on Enter on the card and calls a consumer onKeyDown for inner controls', () => {
+      const onSelectionChange = jest.fn();
+      const onKeyDown = jest.fn();
+      const { getByRole, getByText } = render(
+        <Card selected={false} onSelectionChange={onSelectionChange} onKeyDown={onKeyDown}>
+          <button>Inner</button>
+        </Card>,
+      );
       fireEvent.keyDown(getByText('Inner'), { key: 'Enter' });
+      expect(onKeyDown).toHaveBeenCalledTimes(1);
+      expect(onSelectionChange).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(getByRole('group'), { key: 'Enter' });
+      expect(onKeyDown).toHaveBeenCalledTimes(2);
+      expect(onSelectionChange).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not toggle selection when a native control with tabIndex -1 is clicked', () => {
+      const onSelectionChange = jest.fn();
+      const { getByText } = render(
+        <Card selected={false} onSelectionChange={onSelectionChange}>
+          <button tabIndex={-1}>Inner</button>
+        </Card>,
+      );
+      fireEvent.click(getByText('Inner'));
       expect(onSelectionChange).not.toHaveBeenCalled();
     });
 
