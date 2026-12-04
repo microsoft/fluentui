@@ -14,6 +14,10 @@ export const getStyle = (element: Element): CSSStyleDeclaration => getWindow(ele
 /** A CSS pixel value, an empty string removes the inline style */
 export const px = (value: number | undefined): string => (value === undefined ? '' : `${value}px`);
 
+/** Writes an inline style, an empty value removes it */
+export const setInlineStyle = (element: HTMLElement, property: string, value: string): void =>
+  element.style.setProperty(property, value);
+
 // Properties that are not supported are empty strings (i.e. in jsdom)
 const isSet = (value: string | undefined): boolean => !!value && value !== 'none';
 
@@ -290,7 +294,7 @@ export const getReferenceRect = (
   );
 };
 
-/** The visible area of the element within the boundary, in viewport pixels of `floatingWindow` */
+/** The visible area of the element within the boundary, in viewport pixels of `floatingWindow` @internal */
 export const getClippingRect = (
   element: Element,
   boundary: ClippingBoundary,
