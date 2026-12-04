@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { useComboboxFilter } from './useComboboxFilter';
 
 describe('useComboboxFilter', () => {
@@ -21,5 +21,17 @@ describe('useComboboxFilter', () => {
     const bob = getByTestId('option-bob');
     expect(bob.hasAttribute('employeeid')).toBe(false);
     expect(bob.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('forwards event handlers from option records with the default renderer', () => {
+    const onPointerDownCapture = jest.fn();
+    const options = [{ children: 'Alice', value: 'alice', onPointerDownCapture, 'data-testid': 'option-alice' }];
+
+    const Example = () => <>{useComboboxFilter('', options, {})}</>;
+    const { getByTestId } = render(<Example />);
+
+    fireEvent.pointerDown(getByTestId('option-alice'));
+
+    expect(onPointerDownCapture).toHaveBeenCalledTimes(1);
   });
 });

@@ -35,6 +35,19 @@ function defaultToString(option: string | { value: string }) {
   return typeof option === 'string' ? option : option.value;
 }
 
+// Preserves event handlers that are not in the native allow-list (e.g. capture variants like onPointerDownCapture)
+const getEventHandlerProps = (props: object): Record<string, unknown> => {
+  const handlers: Record<string, unknown> = {};
+
+  for (const [key, value] of Object.entries(props)) {
+    if (/^on[A-Z]/.test(key) && typeof value === 'function') {
+      handlers[key] = value;
+    }
+  }
+
+  return handlers;
+};
+
 /**
  * @internal
  */
@@ -56,9 +69,11 @@ export function useComboboxFilter<T extends { children: React.ReactNode; value: 
 
       const optionProps = option as unknown as OptionProps;
 
-      // Options may be arbitrary data records, so only native DOM props and Option-specific props are forwarded
+      // Options may be arbitrary data records, so only native DOM props, event handlers and Option-specific props
+      // are forwarded
       return (
         <Option
+          {...getEventHandlerProps(optionProps)}
           {...getIntrinsicElementProps('div', optionProps)}
           checkIcon={optionProps.checkIcon}
           disabled={optionProps.disabled}

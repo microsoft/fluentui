@@ -1,7 +1,8 @@
 import * as React from 'react';
 
-import { Icon, divProperties, getNativeProps } from '@fluentui/react';
+import { Icon } from '@fluentui/react';
 import type { IContextualMenuItem, IContextualMenuProps } from '@fluentui/react';
+import { getIntrinsicElementProps } from '@fluentui/react-components';
 import type { MenuItemProps, MenuGroupHeaderProps, MenuItemCheckboxProps, MenuProps } from '@fluentui/react-components';
 
 export const shimMenuProps = (props: IContextualMenuProps): Partial<MenuProps> => {
@@ -16,8 +17,12 @@ export const shimMenuItemProps = (props: IContextualMenuItem): MenuItemProps => 
   const icon = props.iconProps ? <Icon {...props.iconProps} /> : undefined;
 
   return {
-    // Only forward native DOM props; v8-only item fields (e.g. `text`, `data`, `key`) must not reach the DOM
-    ...getNativeProps<React.HTMLAttributes<HTMLDivElement>>(props, divProperties),
+    // Only forward native DOM props; v8-only item fields (e.g. `text`, `data`, `key`) must not reach the DOM.
+    // `name` and `itemType` are v8 item model fields that collide with native attribute names.
+    ...getIntrinsicElementProps('div', props as React.HTMLAttributes<HTMLDivElement> & IContextualMenuItem, [
+      'name',
+      'itemType',
+    ]),
     disabled: props.disabled,
     'aria-label': props.ariaLabel,
     children: props.text,
