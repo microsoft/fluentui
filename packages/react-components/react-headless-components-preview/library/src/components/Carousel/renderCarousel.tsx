@@ -10,7 +10,8 @@ export const renderCarousel = (state: CarouselState, contextValues: CarouselCont
   assertSlots<CarouselSlots>(state);
   return (
     <CarouselContext.Provider value={contextValues.carousel}>
-      <CarouselCardContext.Provider value={contextValues.card}>
+      {/* Context values built without `card` (from before it existed) fall back to the full carousel value. */}
+      <CarouselCardContext.Provider value={contextValues.card ?? contextValues.carousel}>
         <state.root />
       </CarouselCardContext.Provider>
     </CarouselContext.Provider>
