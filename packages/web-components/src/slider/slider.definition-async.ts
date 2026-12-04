@@ -13,5 +13,11 @@ import { tagName } from './slider.options.js';
 export const declarativeDefinition: PartialFASTElementDefinition = {
   name: tagName,
   registry: FluentDesignSystem.registry,
+  shadowOptions: {
+    delegatesFocus: true,
+  },
   template: declarativeTemplate(),
 };
+
+// The SSR template generator resolves shadow options from the `definition` export.
+export { declarativeDefinition as definition };

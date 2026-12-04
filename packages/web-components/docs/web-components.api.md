@@ -3590,22 +3590,25 @@ export const shadow8Brand = "var(--shadow8Brand)";
 
 // @public
 export class Slider extends FASTElement implements SliderConfiguration {
-    constructor();
-    // @internal
-    calculateNewValue(rawValue: number): number;
     checkValidity(): boolean;
+    // @internal (undocumented)
+    clickHandler(): boolean;
     // (undocumented)
     connectedCallback(): void;
-    decrement(): void;
     // @internal (undocumented)
-    direction: Direction;
-    // (undocumented)
-    directionChanged(): void;
+    control: HTMLInputElement;
+    // @internal (undocumented)
+    controlChangeHandler(event: Event): boolean;
+    // @internal
+    controlDisabled: boolean;
+    // @internal
+    controlInputHandler(event: Event): boolean;
+    decrement(): void;
     disabled: boolean;
     // (undocumented)
     protected disabledChanged(): void;
-    // @internal (undocumented)
-    disconnectedCallback(): void;
+    // @internal
+    static readonly elementIdentity = "slider";
     // @internal
     elementInternals: ElementInternals;
     static formAssociated: boolean;
@@ -3613,21 +3616,14 @@ export class Slider extends FASTElement implements SliderConfiguration {
     formDisabledCallback(disabled: boolean): void;
     // @internal
     formResetCallback(): void;
-    // (undocumented)
+    // @internal (undocumented)
     handleChange(_: any, propertyName: string): void;
-    // (undocumented)
-    handleKeydown(event: KeyboardEvent): boolean;
-    // (undocumented)
-    handlePointerDown: (event: PointerEvent | null) => boolean;
-    handleThumbPointerDown: (event: PointerEvent | null) => boolean;
     increment(): void;
     initialValue: string;
     // @internal
     protected initialValueChanged(_: string, next: string): void;
     // @internal
     protected get isDisabled(): boolean;
-    // @internal (undocumented)
-    isDragging: boolean;
     get labels(): ReadonlyArray<Node>;
     max: string;
     // (undocumented)
@@ -3637,10 +3633,6 @@ export class Slider extends FASTElement implements SliderConfiguration {
     protected minChanged(): void;
     mode: SliderMode;
     orientation?: Orientation;
-    // (undocumented)
-    protected orientationChanged(prev: Orientation | undefined, next: Orientation | undefined): void;
-    // @internal (undocumented)
-    position: string;
     reportValidity(): boolean;
     setCustomValidity(message: string): void;
     // @internal
@@ -3651,21 +3643,9 @@ export class Slider extends FASTElement implements SliderConfiguration {
     // (undocumented)
     protected stepChanged(): void;
     // @internal (undocumented)
-    stepMultiplier: number;
-    // @internal (undocumented)
     thumb: HTMLDivElement;
     // @internal (undocumented)
     track: HTMLDivElement;
-    // @internal (undocumented)
-    trackHeight: number;
-    // @internal (undocumented)
-    trackLeft: number;
-    // @internal (undocumented)
-    trackMinHeight: number;
-    // @internal (undocumented)
-    trackMinWidth: number;
-    // @internal (undocumented)
-    trackWidth: number;
     get validationMessage(): string;
     get validity(): ValidityState;
     get value(): string;
@@ -3680,8 +3660,6 @@ export class Slider extends FASTElement implements SliderConfiguration {
 
 // @public (undocumented)
 export interface SliderConfiguration {
-    // (undocumented)
-    direction?: Direction;
     // (undocumented)
     disabled?: boolean;
     // (undocumented)
