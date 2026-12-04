@@ -81,10 +81,24 @@ const useLegacyElementFactory: UseElementFactory = options => {
   return targetElement;
 };
 
+const pendingMounts = new WeakMap<HTMLElement | ShadowRoot, Set<() => void>>();
+
 const initializeElementFactory = () => {
   let currentElement: HTMLDivElement | undefined = undefined;
   let mountAnchor: Comment | undefined = undefined;
+  let pendingMountsForRoot: Set<() => void> | undefined;
   let hasMounted = false;
+
+  function connect() {
+    hasMounted = true;
+    const anchor = mountAnchor;
+    mountAnchor = undefined;
+    pendingMountsForRoot?.delete(connect);
+    pendingMountsForRoot = undefined;
+    if (currentElement) {
+      anchor?.parentNode?.replaceChild(currentElement, anchor);
+    }
+  }
 
   function get(targetRoot: HTMLElement | ShadowRoot, forceCreation: boolean): HTMLDivElement | undefined {
     if (currentElement) {
@@ -98,6 +112,12 @@ const initializeElementFactory = () => {
       } else {
         // Reserve render order even when nested portals commit child-first.
         mountAnchor = targetRoot.ownerDocument.createComment('');
+        pendingMountsForRoot = pendingMounts.get(targetRoot);
+        if (!pendingMountsForRoot) {
+          pendingMountsForRoot = new Set();
+          pendingMounts.set(targetRoot, pendingMountsForRoot);
+        }
+        pendingMountsForRoot.add(connect);
         targetRoot.appendChild(mountAnchor);
       }
     }
@@ -105,15 +125,24 @@ const initializeElementFactory = () => {
     return currentElement;
   }
 
+  function prepareForInsertion(targetRoot: HTMLElement | ShadowRoot) {
+    // Connection callbacks must see real sibling mounts, including later portals.
+    const pending = pendingMounts.get(targetRoot);
+    if (pending) {
+      for (const connectSibling of pending) {
+        if (connectSibling !== connect) {
+          connectSibling();
+        }
+      }
+    }
+  }
+
   function mount(targetRoot: HTMLElement | ShadowRoot) {
     if (!currentElement) {
       hasMounted = true;
       get(targetRoot, true);
     } else if (!hasMounted) {
-      hasMounted = true;
-      const anchor = mountAnchor;
-      mountAnchor = undefined;
-      anchor?.parentNode?.replaceChild(currentElement, anchor);
+      connect();
     }
   }
 
@@ -124,6 +153,8 @@ const initializeElementFactory = () => {
   }
 
   function dispose() {
+    pendingMountsForRoot?.delete(connect);
+    pendingMountsForRoot = undefined;
     mountAnchor?.remove();
     mountAnchor = undefined;
     if (currentElement) {
@@ -135,6 +166,7 @@ const initializeElementFactory = () => {
   return {
     get,
     mount,
+    prepareForInsertion,
     getRootNode,
     dispose,
   };
@@ -200,6 +232,7 @@ const useModernElementFactory: UseElementFactory = options => {
         if (targetElement && property === 'appendChild') {
           const appendChild = targetElement.appendChild.bind(targetElement);
           return <T extends Node>(child: T) => {
+            elementFactory.prepareForInsertion(targetNode);
             const result = appendChild(child);
             elementFactory.mount(targetNode);
             return result;
@@ -209,6 +242,7 @@ const useModernElementFactory: UseElementFactory = options => {
         if (targetElement && property === 'insertBefore') {
           const insertBefore = targetElement.insertBefore.bind(targetElement);
           return <T extends Node>(child: T, reference: Node | null) => {
+            elementFactory.prepareForInsertion(targetNode);
             const result = insertBefore(child, reference);
             elementFactory.mount(targetNode);
             return result;

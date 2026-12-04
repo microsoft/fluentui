@@ -171,6 +171,44 @@ describe('usePortalMountNode', () => {
     }
   });
 
+  modernIt('batches first subtrees independently across mount roots', () => {
+    const outerRoot = document.createElement('div');
+    const innerRoot = document.createElement('div');
+    document.body.append(outerRoot, innerRoot);
+    const observer = new MutationObserver(() => undefined);
+    observer.observe(outerRoot, { childList: true, subtree: true });
+    observer.observe(innerRoot, { childList: true, subtree: true });
+    const view = render(
+      <PortalMountNodeProvider value={outerRoot}>
+        <TestPortal>
+          <section data-testid="outer-subtree">
+            <PortalMountNodeProvider value={innerRoot}>
+              <TestPortal>
+                <section data-testid="inner-subtree" />
+              </TestPortal>
+            </PortalMountNodeProvider>
+          </section>
+        </TestPortal>
+      </PortalMountNodeProvider>,
+    );
+
+    try {
+      const subtrees = [view.getByTestId('outer-subtree'), view.getByTestId('inner-subtree')];
+      const addedNodes = observer.takeRecords().flatMap(record => Array.from(record.addedNodes));
+      subtrees.forEach(subtree => expect(addedNodes).not.toContain(subtree));
+      expect(subtrees[0].parentNode?.parentNode).toBe(outerRoot);
+      expect(subtrees[1].parentNode?.parentNode).toBe(innerRoot);
+      view.unmount();
+      expect(outerRoot.childNodes).toHaveLength(0);
+      expect(innerRoot.childNodes).toHaveLength(0);
+    } finally {
+      observer.disconnect();
+      view.unmount();
+      outerRoot.remove();
+      innerRoot.remove();
+    }
+  });
+
   it('preserves reentrant child ordering during a custom element connection', () => {
     const tagName = 'portal-reentrant-connection';
     if (!customElements.get(tagName)) {

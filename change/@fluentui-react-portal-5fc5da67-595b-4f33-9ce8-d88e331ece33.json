@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "Reduce repeated descendant maintenance during initial portal mounting while preserving mount order and resource roots",
+  "comment": "Reduce repeated descendant maintenance during initial portal mounting while preserving connection-time sibling topology, mount order and resource roots",
   "packageName": "@fluentui/react-portal",
   "email": "paulmardling@microsoft.com"
 }

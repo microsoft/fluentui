@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
 import { FluentProvider } from '@fluentui/react-provider';
 import { getParent } from '@fluentui/react-utilities';
+import { PortalMountNodeProvider } from '@fluentui/react-shared-contexts';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
@@ -109,6 +110,53 @@ describe('Portal', () => {
       expectMountOrder(expectedOrder);
     } finally {
       view.unmount();
+    }
+  });
+
+  it.each([false, true])('preserves connection-time mount topology with StrictMode=%s', strictMode => {
+    const tagName = `portal-nested-topology-${strictMode ? 'strict' : 'default'}`;
+    class ConnectionProbe extends HTMLElement {
+      public connectedNodes: Node[] = [];
+
+      public connectedCallback() {
+        this.connectedNodes = Array.from(this.parentNode!.parentNode!.childNodes);
+      }
+    }
+    if (!customElements.get(tagName)) {
+      customElements.define(tagName, ConnectionProbe);
+    }
+
+    const target = document.createElement('div');
+    document.body.appendChild(target);
+    const children = (
+      <PortalMountNodeProvider value={target}>
+        <Portal>
+          <div data-testid="outer-content">
+            <Portal>
+              <div data-testid="middle-content">
+                <Portal>{React.createElement(tagName, { 'data-testid': 'connection-probe' })}</Portal>
+              </div>
+            </Portal>
+          </div>
+        </Portal>
+        <Portal>
+          <span data-testid="following-content" />
+        </Portal>
+      </PortalMountNodeProvider>
+    );
+    const view = render(strictMode ? <React.StrictMode>{children}</React.StrictMode> : children);
+
+    try {
+      const probe = view.getByTestId('connection-probe') as ConnectionProbe;
+      const mounts = ['outer-content', 'middle-content', 'connection-probe', 'following-content'].map(
+        testId => view.getByTestId(testId).parentElement!,
+      );
+      expect(probe.connectedNodes).toEqual(expect.arrayContaining(mounts));
+      expect(probe.connectedNodes.every(node => node.nodeType === Node.ELEMENT_NODE)).toBe(true);
+      expectMountOrder(mounts);
+    } finally {
+      view.unmount();
+      target.remove();
     }
   });
 
