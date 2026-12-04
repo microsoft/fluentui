@@ -90,7 +90,7 @@ export type CarouselContextValue = {
 // @public (undocumented)
 export type CarouselContextValues = {
     carousel: CarouselContextValue;
-    card: CarouselCardContextValue;
+    card?: CarouselCardContextValue;
 };
 
 // @public (undocumented)
