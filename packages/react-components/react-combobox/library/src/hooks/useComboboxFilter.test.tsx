@@ -23,9 +23,13 @@ describe('useComboboxFilter', () => {
     expect(bob.getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('forwards event handlers from option records with the default renderer', () => {
+  it('forwards capture event handlers but not app callbacks from option records with the default renderer', () => {
+    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const onPointerDownCapture = jest.fn();
-    const options = [{ children: 'Alice', value: 'alice', onPointerDownCapture, 'data-testid': 'option-alice' }];
+    const onArchive = jest.fn();
+    const options = [
+      { children: 'Alice', value: 'alice', onPointerDownCapture, onArchive, 'data-testid': 'option-alice' },
+    ];
 
     const Example = () => <>{useComboboxFilter('', options, {})}</>;
     const { getByTestId } = render(<Example />);
@@ -33,5 +37,9 @@ describe('useComboboxFilter', () => {
     fireEvent.pointerDown(getByTestId('option-alice'));
 
     expect(onPointerDownCapture).toHaveBeenCalledTimes(1);
+    // React warns about unknown event handler properties such as `onArchive` reaching the DOM
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+
+    consoleErrorSpy.mockRestore();
   });
 });

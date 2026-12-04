@@ -35,17 +35,22 @@ function defaultToString(option: string | { value: string }) {
   return typeof option === 'string' ? option : option.value;
 }
 
-// Preserves event handlers that are not in the native allow-list (e.g. capture variants like onPointerDownCapture)
-const getEventHandlerProps = (props: object): Record<string, unknown> => {
-  const handlers: Record<string, unknown> = {};
+// v9's native props allow-list only contains bubble-phase event handlers, so capture variants
+// (e.g. `onPointerDownCapture`) are forwarded when their base handler would be.
+const getDivProps = (props: object): Record<string, unknown> => {
+  const result: Record<string, unknown> = getIntrinsicElementProps('div', props);
 
   for (const [key, value] of Object.entries(props)) {
-    if (/^on[A-Z]/.test(key) && typeof value === 'function') {
-      handlers[key] = value;
+    if (key.endsWith('Capture') && !(key in result)) {
+      const baseName = key.slice(0, -'Capture'.length);
+
+      if (baseName in getIntrinsicElementProps('div', { [baseName]: value })) {
+        result[key] = value;
+      }
     }
   }
 
-  return handlers;
+  return result;
 };
 
 /**
@@ -69,12 +74,11 @@ export function useComboboxFilter<T extends { children: React.ReactNode; value: 
 
       const optionProps = option as unknown as OptionProps;
 
-      // Options may be arbitrary data records, so only native DOM props, event handlers and Option-specific props
+      // Options may be arbitrary data records, so only native DOM props (including capture event handlers) and Option-specific props
       // are forwarded
       return (
         <Option
-          {...getEventHandlerProps(optionProps)}
-          {...getIntrinsicElementProps('div', optionProps)}
+          {...getDivProps(optionProps)}
           checkIcon={optionProps.checkIcon}
           disabled={optionProps.disabled}
           key={optionToReactKey(option)}
