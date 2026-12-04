@@ -39,4 +39,10 @@ describe('Persona', () => {
     rerender(<Persona name="User" secondaryText="Role" tertiaryText="Team" />);
     expect(container.firstElementChild).toHaveAttribute('data-text-lines', '3');
   });
+
+  it('does not leak the avatar prop onto the root element', () => {
+    const { container } = render(<Persona name="John Doe" avatar={{ 'aria-label': 'x' }} />);
+
+    expect(container.firstElementChild).not.toHaveAttribute('avatar');
+  });
 });
