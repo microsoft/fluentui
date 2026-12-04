@@ -8,7 +8,8 @@ import type {
   TargetElement,
 } from './types';
 import { computePosition } from './utils/computePosition';
-import { getPhysicalParent, getWindow, px } from './utils/domGeometry';
+import type { ComputePositionResult } from './utils/computePosition';
+import { getPhysicalParent, getWindow, px, setInlineStyle } from './utils/domGeometry';
 import { debounce } from './utils';
 import {
   DATA_POSITIONING_ESCAPED,
@@ -19,7 +20,8 @@ import {
 } from './constants';
 import { createResizeObserver } from './utils/createResizeObserver';
 
-interface PositionManagerOptions {
+/** @internal */
+export interface PositionManagerOptions {
   /**
    * The positioned element
    */
@@ -44,6 +46,13 @@ interface PositionManagerOptions {
    * [Floating UI placement](https://floating-ui.com/docs/computePosition#placement)
    */
   placement?: PositioningPlacement;
+  /** Measures a container that is positioned otherwise (e.g. by CSS) instead of positioning it, `null` skips the update */
+  measure?: () => ComputePositionResult | null;
+  /**
+   * Writes an inline style of the container (also the styles that it starts with, e.g. the `margin` shorthand) or the
+   * arrow (e.g. to record what it writes)
+   */
+  setStyle?: (element: HTMLElement, property: string, value: string) => void;
 }
 
 /**
@@ -52,7 +61,7 @@ interface PositionManagerOptions {
  */
 export function createPositionManager(managerOptions: PositionManagerOptions): PositionManager {
   let isDestroyed = false;
-  const { container, target, arrow, strategy, options = {} } = managerOptions;
+  const { container, target, arrow, strategy, options = {}, measure, setStyle = setInlineStyle } = managerOptions;
   // Modifies whether the container is positioned using transform
   const { useTransform = true, disableUpdateOnResize } = options;
   const targetWindow = getWindow(container) as (Window & typeof globalThis) | null;
@@ -62,6 +71,7 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
     return { updatePosition: noop, dispose: noop };
   }
 
+  let observed = !measure;
   // When the dimensions of the target or the container change - trigger a position update,
   // unless disabled by the `disableUpdateOnResize` option
   const resizeObserver = disableUpdateOnResize
@@ -69,9 +79,14 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
     : createResizeObserver(targetWindow, entries => {
         // If content rect dimensions to go 0 -> very likely that `display: none` is being used to hide the element
         // In this case don't update and let users update imperatively
-        if (entries.every(entry => entry.contentRect.width > 0 && entry.contentRect.height > 0)) {
+        // A measured container is measured before the first notification, and measures hidden elements too
+        if (
+          observed &&
+          (measure || entries.every(entry => entry.contentRect.width > 0 && entry.contentRect.height > 0))
+        ) {
           updatePosition();
         }
+        observed = true;
       });
 
   let isFirstUpdate = true;
@@ -135,9 +150,13 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
   // so only the latest one may write the position.
   let latestComputation = 0;
 
+  // Writes the styles in their order, a measured container isn't written
+  const setStyles = (element: HTMLElement, styles: Record<string, string>) =>
+    (element === container && measure) ||
+    Object.entries(styles).forEach(([property, value]) => setStyle(element, property, value));
   // When the container is first resolved, set position `fixed` to avoid scroll jumps.
   // Without this scroll jumps can occur when the element is rendered initially and receives focus
-  Object.assign(container.style, { position: 'fixed', left: 0, top: 0, margin: 0 });
+  setStyles(container, { position: 'fixed', left: '0', top: '0', margin: '0' });
 
   const forceUpdate = () => {
     // debounced update can still occur afterwards
@@ -148,25 +167,37 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
 
     if (isFirstUpdate) {
       elements.forEach(element => {
-        resizeObserver && resizeObserver.observe(element);
+        resizeObserver && resizeObserver.observe(element, measure ? { box: 'border-box' } : undefined);
       });
 
       isFirstUpdate = false;
     }
 
-    container.style.position = strategy;
+    setStyles(container, { position: strategy });
     latestComputation += 1;
     const computation = latestComputation;
-    computePosition(target, container, managerOptions)
-      .then(({ x, y, placement, arrow: arrowCoordinates, intersecting, escaped, referenceHidden }) => {
-        // Promise can still resolve after destruction or after a newer computation started
-        // early return to avoid applying outdated position
+    (measure
+      ? Promise.resolve(measure())
+      : computePosition(target, container, {
+          ...managerOptions,
+          setStyle,
+          stopped: () => isDestroyed || computation !== latestComputation,
+        })
+    )
+      .then(result => {
+        // Promise can still resolve after destruction or after a newer computation started.
         if (isDestroyed || computation !== latestComputation) {
           return;
         }
+        if (!result) {
+          // A container that isn't measured yet (e.g. hidden) is updated by the first notification
+          observed = true;
+          return;
+        }
+        const { x, y, placement, arrow: arrowCoordinates, intersecting, escaped, referenceHidden } = result;
 
         if (arrow && arrowCoordinates) {
-          Object.assign(arrow.style, { left: px(arrowCoordinates.x), top: px(arrowCoordinates.y) });
+          setStyles(arrow, { left: px(arrowCoordinates.x), top: px(arrowCoordinates.y) });
         }
         container.setAttribute(DATA_POSITIONING_PLACEMENT, placement);
         container.toggleAttribute(DATA_POSITIONING_INTERSECTING, intersecting);
@@ -180,8 +211,8 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
         const devicePixelRatio = targetWindow.devicePixelRatio || 1;
         const left = px(Math.round(x * devicePixelRatio) / devicePixelRatio);
         const top = px(Math.round(y * devicePixelRatio) / devicePixelRatio);
-        Object.assign(
-          container.style,
+        setStyles(
+          container,
           useTransform
             ? {
                 // Layer acceleration can disable subpixel rendering which causes slightly
