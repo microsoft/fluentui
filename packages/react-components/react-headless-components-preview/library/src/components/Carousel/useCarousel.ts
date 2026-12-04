@@ -35,7 +35,7 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
   const {
     groupSize = 1,
     circular = false,
-    autoplayInterval = 4000,
+    autoplayInterval = DEFAULT_AUTOPLAY_INTERVAL,
     activeIndex,
     defaultActiveIndex,
     onActiveIndexChange,
