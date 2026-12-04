@@ -17,6 +17,7 @@ import { CarouselAutoplayButton } from './CarouselAutoplayButton';
 import type { CarouselAutoplayButtonProps } from './CarouselAutoplayButton';
 import { useCarouselContext } from './carouselContext';
 import { Provider } from '../Provider';
+import { focusCarouselPage } from './focusCarouselPage';
 
 const items = ['A', 'B', 'C', 'D', 'E'];
 const selected = () => screen.getByRole('tab', { selected: true });
@@ -1146,5 +1147,21 @@ describe('Carousel', () => {
     expect(selected()).toHaveAttribute('aria-label', 'Page 1 of 3');
     act(() => jest.advanceTimersByTime(1));
     expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
+  });
+});
+
+describe('focusCarouselPage', () => {
+  it('removes its temporary tabindex when focus fails', () => {
+    const container = document.createElement('div');
+    container.setAttribute('inert', '');
+    const page = document.createElement('div');
+    container.appendChild(page);
+    document.body.appendChild(container);
+    try {
+      focusCarouselPage(page);
+      expect(page).not.toHaveAttribute('tabindex');
+    } finally {
+      container.remove();
+    }
   });
 });
