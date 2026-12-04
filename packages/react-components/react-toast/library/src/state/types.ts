@@ -48,8 +48,9 @@ export interface ToastOptions<TData = object> {
    */
   toasterId: ToasterId | undefined;
   /**
-   * Higher priority toasts will be rendered before lower priority toasts.
-   * Lower numeric values take precedence (e.g. priority 1 renders before priority 2).
+   * Determines which queued toast becomes visible next when the toaster limit is reached.
+   * Lower numeric values take precedence (e.g. priority 1 becomes visible before priority 2).
+   * Toasts with equal priority become visible in dispatch order (FIFO).
    * @default 0
    */
   priority: number;

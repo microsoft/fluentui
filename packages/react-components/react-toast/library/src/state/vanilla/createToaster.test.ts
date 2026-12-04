@@ -200,4 +200,23 @@ describe('createToaster', () => {
 
     expect(toaster.visibleToasts.has('low-priority')).toBe(true);
   });
+
+  it.each([undefined, 5])('should dequeue equal priorities in dispatch order (priority: %s)', priority => {
+    const toaster = createToaster({ limit: 1 });
+    const toastIds = ['first', 'second', 'third', 'fourth'];
+
+    toastIds.forEach(toastId => {
+      toaster.buildToast({ content: 'foo', toastId, priority }, () => null);
+    });
+
+    toastIds.forEach(toastId => {
+      expect(Array.from(toaster.visibleToasts)).toEqual([toastId]);
+      const toast = toaster.toasts.get(toastId);
+      assertToast(toast);
+      toast.close();
+      toast.remove();
+    });
+
+    expect(toaster.visibleToasts.size).toBe(0);
+  });
 });
