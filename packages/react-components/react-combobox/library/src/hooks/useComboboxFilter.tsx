@@ -41,7 +41,7 @@ const getDivProps = (props: object): Record<string, unknown> => {
   const result: Record<string, unknown> = getIntrinsicElementProps('div', props);
 
   for (const [key, value] of Object.entries(props)) {
-    if (key.endsWith('Capture') && !(key in result)) {
+    if (/^on[A-Z]\w*Capture$/.test(key) && !(key in result)) {
       const baseName = key.slice(0, -'Capture'.length);
 
       if (baseName in getIntrinsicElementProps('div', { [baseName]: value })) {

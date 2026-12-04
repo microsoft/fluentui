@@ -28,7 +28,14 @@ describe('useComboboxFilter', () => {
     const onPointerDownCapture = jest.fn();
     const onArchive = jest.fn();
     const options = [
-      { children: 'Alice', value: 'alice', onPointerDownCapture, onArchive, 'data-testid': 'option-alice' },
+      {
+        children: 'Alice',
+        value: 'alice',
+        onPointerDownCapture,
+        onArchive,
+        titleCapture: 'Not an event',
+        'data-testid': 'option-alice',
+      },
     ];
 
     const Example = () => <>{useComboboxFilter('', options, {})}</>;
@@ -37,6 +44,7 @@ describe('useComboboxFilter', () => {
     fireEvent.pointerDown(getByTestId('option-alice'));
 
     expect(onPointerDownCapture).toHaveBeenCalledTimes(1);
+    expect(getByTestId('option-alice').hasAttribute('titlecapture')).toBe(false);
     // React warns about unknown event handler properties such as `onArchive` reaching the DOM
     expect(consoleErrorSpy).not.toHaveBeenCalled();
 

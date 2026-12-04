@@ -4,6 +4,7 @@ import { fireEvent, render } from '@testing-library/react';
 import { MenuList } from '@fluentui/react-components';
 import type { IContextualMenuItem } from '@fluentui/react';
 import { MenuItemShim } from './MenuShim';
+import { shimMenuItemProps } from './shimMenuProps';
 
 describe('MenuItemShim', () => {
   it('renders the v8 item text without leaking v8-only item fields to the DOM', () => {
@@ -58,6 +59,8 @@ describe('MenuItemShim', () => {
       text: 'New file',
       onPointerDownCapture,
       onRenderIcon,
+      titleCapture: 'Not an event',
+      data: { id: 42 },
       'data-testid': 'menu-item',
     } as IContextualMenuItem;
 
@@ -70,7 +73,14 @@ describe('MenuItemShim', () => {
     fireEvent.pointerDown(root);
 
     expect(onPointerDownCapture).toHaveBeenCalledTimes(1);
-    expect(root.hasAttribute('onrendericon')).toBe(false);
+    expect(root.hasAttribute('titlecapture')).toBe(false);
     expect(onRenderIcon).not.toHaveBeenCalled();
+
+    const shimProps = shimMenuItemProps(item);
+    expect(shimProps).toHaveProperty('onPointerDownCapture', onPointerDownCapture);
+    expect(Object.prototype.hasOwnProperty.call(shimProps, 'onRenderIcon')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(shimProps, 'text')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(shimProps, 'data')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(shimProps, 'titleCapture')).toBe(false);
   });
 });
