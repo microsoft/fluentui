@@ -28,6 +28,9 @@ const mount = (element: JSXElement) => {
   }
 };
 
+// A transparent pixel
+const IMAGE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
 interface Item {
   name: string;
   age: number;
@@ -103,6 +106,32 @@ const GridWithCustomLastCell = (props: { lastCell: (item: Item) => React.ReactNo
               <DataGridCell>{renderCell(item)}</DataGridCell>
             )
           }
+        </DataGridRow>
+      )}
+    </DataGridBody>
+  </DataGrid>
+);
+
+const rowStyleItems: Item[] = [
+  { name: 'Alice', age: 25 },
+  { name: 'Carol', age: 45 },
+  { name: 'Bob', age: 35 },
+  { name: 'Dave', age: 55 },
+];
+
+// Bob's row has no box but visible cells, and the rows of Carol and Dave are hidden
+const rowStyles: Record<string, React.CSSProperties> = {
+  Bob: { display: 'contents' },
+  Carol: { display: 'none' },
+  Dave: { display: 'none' },
+};
+
+const GridWithRowStyles = () => (
+  <DataGrid items={rowStyleItems} columns={columns} aria-label="People">
+    <DataGridBody<Item>>
+      {({ item, rowId }) => (
+        <DataGridRow<Item> key={rowId} style={rowStyles[item.name]}>
+          {({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}
         </DataGridRow>
       )}
     </DataGridBody>
@@ -219,6 +248,18 @@ describe('DataGrid', () => {
 
     cy.contains('[role="gridcell"]', '25').focus().realPress('ArrowDown');
     cy.contains('[role="gridcell"]', '35').should('be.focused');
+  });
+
+  it('moves to the visible cells of rows without a box and skips hidden rows', () => {
+    mount(<GridWithRowStyles />);
+
+    cy.contains('[role="gridcell"]', '25').focus().realPress('ArrowDown');
+    cy.contains('[role="gridcell"]', '35').should('be.focused').realPress('ArrowUp');
+    cy.contains('[role="gridcell"]', '25').should('be.focused');
+
+    cy.contains('[role="gridcell"]', 'Alice').focus().realPress(['Control', 'End']);
+    cy.contains('[role="gridcell"]', '35').should('be.focused').realPress(['Control', 'Home']);
+    cy.contains('[role="gridcell"]', 'Alice').should('be.focused');
   });
 
   it('keeps Home and End on the sort buttons and selection checkboxes within the row', () => {
@@ -431,6 +472,753 @@ describe('DataGrid', () => {
     shadow().contains('[role="gridcell"]', '35').should('have.focus');
     shadow().contains('[role="gridcell"]', 'Alice').focus().realPress(['Control', 'Home']);
     shadow().find('input[aria-label="Select all"]').should('have.focus');
+  });
+
+  // The values of `contenteditable` are case-insensitive, and editing hosts are in the tab order without a `tabindex`
+  for (const contentEditable of [
+    'plaintext-only',
+    'PLAINTEXT-ONLY',
+  ] as React.HTMLAttributes<HTMLElement>['contentEditable'][]) {
+    it(`moves to contenteditable="${contentEditable}" elements with Ctrl+End in a shadow root`, () => {
+      mountInShadowRoot(
+        <GridWithCustomLastCell
+          lastCell={item => (
+            <>
+              {item.age}
+              <span contentEditable={contentEditable} suppressContentEditableWarning>
+                Note {item.name}
+              </span>
+              <span contentEditable={false} suppressContentEditableWarning>
+                Locked {item.name}
+              </span>
+            </>
+          )}
+        />,
+      );
+      const shadow = () => cy.get('[data-testid="shadow-host"]').shadow();
+      // focusing a span that is not editable fails, so a spy proves that it is not a destination at all
+      shadow()
+        .contains('span', 'Locked Bob')
+        .then(locked => cy.spy(locked[0], 'focus').as('focusLocked'));
+
+      shadow().contains('[role="gridcell"]', 'Alice').focus().realPress(['Control', 'End']);
+      shadow().contains('[contenteditable]', 'Note Bob').should('have.focus');
+      cy.get('@focusLocked').should('not.have.been.called');
+    });
+  }
+
+  it('moves to non-editable elements with a tabindex from the author with Ctrl+End in a shadow root', () => {
+    mountInShadowRoot(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}
+            <span contentEditable="plaintext-only" suppressContentEditableWarning>
+              Note {item.name}
+            </span>
+            <span contentEditable={false} suppressContentEditableWarning tabIndex={0}>
+              Locked {item.name}
+            </span>
+          </>
+        )}
+      />,
+    );
+    const shadow = () => cy.get('[data-testid="shadow-host"]').shadow();
+
+    shadow().contains('[role="gridcell"]', 'Alice').focus().realPress(['Control', 'End']);
+    shadow().contains('[contenteditable]', 'Locked Bob').should('have.focus');
+  });
+
+  for (const media of ['audio', 'video'] as const) {
+    it(`moves to ${media} elements with controls with Ctrl+End`, () => {
+      const Media = media;
+      mount(
+        <GridWithCustomLastCell
+          lastCell={item => (
+            <>
+              {item.age}
+              <Media controls aria-label={`Recording of ${item.name}`} />
+            </>
+          )}
+        />,
+      );
+      // the focusgroup polyfill gives the media elements a `tabindex` of its own
+      if (!supportsFocusGroup()) {
+        cy.get(`${media}[aria-label="Recording of Bob"][data-fg-ati="none"]`).should('exist');
+      }
+
+      cy.contains('[role="gridcell"]', 'Alice').focus().realPress(['Control', 'End']);
+      cy.get(`${media}[aria-label="Recording of Bob"]`).should('have.focus');
+    });
+
+    it(`leaves the arrow keys to ${media} elements with controls`, () => {
+      const Media = media;
+      mount(
+        <GridWithCustomLastCell
+          lastCell={item => (
+            <>
+              {item.age}
+              <Media controls aria-label={`Recording of ${item.name}`} />
+            </>
+          )}
+        />,
+      );
+
+      // The players use the arrow keys to seek and to change the volume, so the grid neither prevents them nor moves
+      const prevented: boolean[] = [];
+      const record = (event: KeyboardEvent) => prevented.push(event.defaultPrevented);
+      cy.document().then(doc => doc.addEventListener('keydown', record));
+      for (const key of ['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'] as const) {
+        // Cypress does not focus media elements without a `tabindex`, which the browser focuses
+        cy.get(`${media}[aria-label="Recording of Alice"]`).then(element => element[0].focus());
+        cy.realPress(key);
+        cy.get(`${media}[aria-label="Recording of Alice"]`).should('have.focus');
+      }
+      cy.document().then(doc => {
+        doc.removeEventListener('keydown', record);
+        expect(prevented).to.deep.equal([false, false, false, false]);
+      });
+    });
+  }
+
+  it('moves to frames with Ctrl+End', () => {
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}
+            <iframe title={`Preview of ${item.name}`} srcDoc="<p>Preview</p>" />
+          </>
+        )}
+      />,
+    );
+    // the focusgroup polyfill gives the frames a `tabindex` of its own
+    if (!supportsFocusGroup()) {
+      cy.get('iframe[title="Preview of Bob"][data-fg-ati="none"]').should('exist');
+    }
+
+    cy.contains('[role="gridcell"]', 'Alice').focus().realPress(['Control', 'End']);
+    cy.get('iframe[title="Preview of Bob"]').then(frame =>
+      cy.document().its('activeElement').should('equal', frame[0]),
+    );
+  });
+
+  it('moves to the areas of rendered image maps with ArrowRight and Ctrl+End', function () {
+    // The focusgroup polyfill gives areas a negative `tabindex`, with which some browsers, such as Chromium 130, do not
+    // focus them
+    cy.document()
+      .then(
+        doc =>
+          new Cypress.Promise<boolean>(resolve => {
+            const image = doc.createElement('img');
+            image.width = 40;
+            image.height = 20;
+            image.useMap = '#map-probe';
+            image.alt = 'Map of probe';
+            const map = doc.createElement('map');
+            map.name = 'map-probe';
+            const area = doc.createElement('area');
+            area.shape = 'rect';
+            area.coords = '0,0,40,20';
+            area.href = '#';
+            area.alt = 'Area of probe';
+            if (!supportsFocusGroup()) {
+              area.tabIndex = -1;
+            }
+            map.append(area);
+            image.onload = () => {
+              area.focus();
+              const canFocusArea = doc.activeElement === area;
+              image.remove();
+              map.remove();
+              resolve(canFocusArea);
+            };
+            image.src = IMAGE;
+            doc.body.append(image, map);
+          }),
+      )
+      .then(canFocusArea => {
+        // Skipped outside of the callback of the image, so that Cypress does not wait for it
+        if (!canFocusArea) {
+          this.skip();
+        }
+      });
+
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}
+            <img src={IMAGE} width={40} height={20} useMap={`#map-${item.name}`} alt={`Map of ${item.name}`} />
+            <map name={`map-${item.name}`}>
+              <area shape="rect" coords="0,0,40,20" href="#" alt={`Area of ${item.name}`} />
+            </map>
+          </>
+        )}
+      />,
+    );
+
+    // the areas of a map are focusable once its image is loaded
+    cy.get('img[alt="Map of Bob"]').should(image => expect((image[0] as HTMLImageElement).naturalWidth).to.equal(1));
+    // areas have no box of their own
+    cy.contains('[role="gridcell"]', '35').focus().realPress('ArrowRight');
+    cy.get('area[alt="Area of Bob"]').then(area => cy.document().its('activeElement').should('equal', area[0]));
+    cy.contains('[role="gridcell"]', 'Alice').focus().realPress(['Control', 'End']);
+    cy.get('area[alt="Area of Bob"]').then(area => cy.document().its('activeElement').should('equal', area[0]));
+
+    // the areas of an image that is not rendered are skipped
+    cy.get('img[alt="Map of Bob"]').invoke('css', 'display', 'none');
+    cy.contains('[role="gridcell"]', 'Alice').focus().realPress(['Control', 'End']);
+    cy.contains('[role="gridcell"]', '35').should('be.focused');
+  });
+
+  it('moves to scroll containers whose text overflows with Ctrl+End', function () {
+    // Browsers such as Chrome before version 132 do not make scroll containers without a `tabindex` focusable
+    const probe = document.createElement('div');
+    probe.style.cssText = 'width: 40px; height: 20px; overflow: auto';
+    probe.textContent = 'Text that is too long to fit in the scroll container';
+    document.body.append(probe);
+    probe.focus();
+    const canFocusScroller = document.activeElement === probe;
+    probe.remove();
+    if (!canFocusScroller) {
+      this.skip();
+    }
+
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}
+            <div data-testid={`notes-${item.name}`} style={{ width: 40, height: 20, overflow: 'auto' }}>
+              Notes about {item.name} that are too long to fit in the cell
+              <input type="hidden" name={`notes-${item.name}`} />
+              <a>Unavailable</a>
+            </div>
+            <div data-testid={`summary-${item.name}`} style={{ overflow: 'auto' }}>
+              Short
+            </div>
+          </>
+        )}
+      />,
+    );
+    // a scroll container whose content fits is not focusable, so a spy proves that it is not a destination at all
+    cy.get('[data-testid="summary-Bob"]').then(summary => cy.spy(summary[0], 'focus').as('focusSummary'));
+
+    // the hidden input and the link without an `href` are not focusable, so they do not make the scroll container
+    // unfocusable
+    cy.contains('[role="gridcell"]', 'Alice').focus().realPress(['Control', 'End']);
+    cy.get('[data-testid="notes-Bob"]').should('be.focused');
+    cy.get('@focusSummary').should('not.have.been.called');
+  });
+
+  it('moves to scroll containers whose text overflows with ArrowRight', () => {
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}
+            <div data-testid={`notes-${item.name}`} style={{ width: 40, height: 20, overflow: 'auto' }}>
+              {/* out of the sequential focus order, so the scroll container is still focusable */}
+              <span tabIndex={-1}>Note</span> about {item.name} that is too long to fit in the cell
+            </div>
+          </>
+        )}
+      />,
+    );
+
+    if (supportsFocusGroup()) {
+      // the browser makes the scroll container an item of the focusgroup
+      cy.contains('[role="gridcell"]', '25').focus().realPress('ArrowRight');
+      cy.get('[data-testid="notes-Alice"]').should('be.focused');
+    } else {
+      // the polyfill does not make the scroll container an item, so the focus stays in the row
+      cy.contains('[role="gridcell"]', '25').focus().realPress('ArrowRight');
+      cy.contains('[role="gridcell"]', '25').should('be.focused');
+    }
+  });
+
+  it('moves to the focusable descendants of nested scroll containers with Ctrl+End, checking each once', () => {
+    const depth = 12;
+    const renderScroller = (level: number): React.ReactNode =>
+      level === depth ? (
+        <button>Open notes</button>
+      ) : (
+        <div data-scroller style={{ width: 40, height: 20, overflow: 'auto' }}>
+          Notes that are too long to fit in the cell
+          {renderScroller(level + 1)}
+        </div>
+      );
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}
+            {renderScroller(0)}
+          </>
+        )}
+      />,
+    );
+    // each scroll container is focusable only without focusable descendants, which it does not check again for the
+    // scroll containers nested in it
+    cy.window().then(win => cy.spy(win, 'getComputedStyle').as('getComputedStyle'));
+
+    cy.contains('[role="gridcell"]', 'Alice').focus().realPress(['Control', 'End']);
+    cy.get('button').last().should('be.focused');
+    cy.get('@getComputedStyle').should(spy => {
+      const scrollerCalls = (spy as unknown as sinon.SinonSpy)
+        .getCalls()
+        .filter(call => (call.args[0] as Element).hasAttribute?.('data-scroller'));
+      expect(scrollerCalls.length).to.be.within(1, depth);
+    });
+  });
+
+  it('stops at the edge of the row before scroll containers with focusable descendants in shadow roots with ArrowRight', () => {
+    const attachShadowButton = (host: HTMLElement | null) => {
+      if (host && !host.shadowRoot) {
+        host.attachShadow({ mode: 'open' }).innerHTML = '<button>Share</button>';
+      }
+    };
+
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}
+            <div data-testid={`notes-${item.name}`} style={{ width: 40, height: 20, overflow: 'auto' }}>
+              Notes about {item.name} that are too long to fit in the cell
+              <div ref={attachShadowButton} {...{ focusgroup: 'none' }} />
+            </div>
+          </>
+        )}
+      />,
+    );
+
+    cy.contains('[role="gridcell"]', '25').focus().realPress('ArrowRight');
+    cy.contains('[role="gridcell"]', '25').should('be.focused');
+  });
+
+  it('stops at the edge of the row before scroll containers with SVG links in shadow roots with ArrowRight', () => {
+    const attachShadowLink = (host: HTMLElement | null) => {
+      if (host && !host.shadowRoot) {
+        host.attachShadow({ mode: 'open' }).innerHTML =
+          '<svg width="20" height="10"><a href="#share"><rect width="20" height="10" /></a></svg>';
+      }
+    };
+
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}
+            <div style={{ width: 40, height: 20, overflow: 'auto' }}>
+              Notes about {item.name} that are too long to fit in the cell
+              <div ref={attachShadowLink} {...{ focusgroup: 'none' }} />
+            </div>
+          </>
+        )}
+      />,
+    );
+
+    cy.contains('[role="gridcell"]', '25').focus().realPress('ArrowRight');
+    cy.contains('[role="gridcell"]', '25').should('be.focused');
+  });
+
+  it('moves through elements assigned to slots in the order of the slots with ArrowRight', () => {
+    const attachReversedSlots = (host: HTMLElement | null) => {
+      if (host && !host.shadowRoot) {
+        host.attachShadow({ mode: 'open' }).innerHTML = '<slot name="second"></slot><slot name="first"></slot>';
+      }
+    };
+
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}
+            <div ref={attachReversedSlots}>
+              <button slot="first">First {item.name}</button>
+              <button slot="second">Second {item.name}</button>
+            </div>
+          </>
+        )}
+      />,
+    );
+
+    // the slots render the first button last
+    cy.contains('button', 'Second Alice').focus().realPress('ArrowRight');
+    cy.contains('button', 'First Alice').should('be.focused');
+
+    cy.contains('button', 'First Alice').focus().realPress('ArrowRight');
+    cy.contains('button', 'First Alice').should('be.focused');
+
+    cy.contains('[role="gridcell"]', 'Alice').focus().realPress(['Control', 'End']);
+    cy.contains('button', 'First Bob').should('be.focused');
+  });
+
+  // Assigns the children of the host to slots that render them in reverse order
+  const reverseChildrenWithSlots = (host: HTMLElement | null) => {
+    if (host && !host.shadowRoot) {
+      const children = Array.from(host.children);
+      children.forEach((child, index) => child.setAttribute('slot', `slot-${index}`));
+      host.attachShadow({ mode: 'open' }).innerHTML = children
+        .map((_, index) => `<slot name="slot-${index}"></slot>`)
+        .reverse()
+        .join('');
+    }
+  };
+
+  it('moves through rows assigned to slots in the order of the slots', () => {
+    // the rows declare Alice before Bob, but the slots render Bob first
+
+    mount(
+      <DataGrid items={items} columns={columns} aria-label="People">
+        <DataGridBody<Item> ref={reverseChildrenWithSlots}>
+          {({ item, rowId }) => (
+            <DataGridRow<Item> key={rowId}>
+              {({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}
+            </DataGridRow>
+          )}
+        </DataGridBody>
+      </DataGrid>,
+    );
+
+    cy.contains('[role="gridcell"]', 'Bob').focus().realPress('ArrowDown');
+    cy.contains('[role="gridcell"]', 'Alice').should('be.focused');
+
+    cy.contains('[role="gridcell"]', 'Bob').focus().realPress(['Control', 'End']);
+    cy.contains('[role="gridcell"]', '25').should('be.focused');
+  });
+
+  it('moves through cells assigned to slots in the order of the slots', () => {
+    // the cells declare the name before the age, but the slots render the age first
+
+    mount(
+      <DataGrid items={items} columns={columns} aria-label="People">
+        <DataGridBody<Item>>
+          {({ item, rowId }) => (
+            <DataGridRow<Item> key={rowId} ref={reverseChildrenWithSlots}>
+              {({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}
+            </DataGridRow>
+          )}
+        </DataGridBody>
+      </DataGrid>,
+    );
+
+    cy.contains('[role="gridcell"]', '25').focus().realPress('End');
+    cy.contains('[role="gridcell"]', 'Alice').should('be.focused');
+    cy.realPress('Home');
+    cy.contains('[role="gridcell"]', '25').should('be.focused');
+
+    cy.contains('[role="gridcell"]', '25').focus().realPress(['Control', 'End']);
+    cy.contains('[role="gridcell"]', 'Bob').should('be.focused');
+  });
+
+  it('moves to SVG links with Ctrl+End', () => {
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}
+            <svg width="40" height="20">
+              <a href="#details" aria-label={`Details of ${item.name}`}>
+                <rect width="40" height="20" />
+              </a>
+            </svg>
+          </>
+        )}
+      />,
+    );
+
+    cy.contains('[role="gridcell"]', 'Alice').focus().realPress(['Control', 'End']);
+    cy.get('a[aria-label="Details of Bob"]').should('be.focused');
+
+    // the keys of the grid also move from SVG links
+    cy.realPress('ArrowUp');
+    cy.contains('[role="gridcell"]', '25').should('be.focused');
+
+    cy.get('a[aria-label="Details of Bob"]').focus().realPress(['Control', 'Home']);
+    cy.contains('[role="gridcell"]', 'Alice').should('be.focused');
+  });
+
+  it('moves between cells in open shadow roots with ArrowRight', () => {
+    // The shadow root is filled before the host is added, so the focusgroup polyfill sees its cells when it is added
+    const appendShadowRow = (rowgroup: HTMLElement | null) => {
+      if (rowgroup && !rowgroup.firstChild) {
+        const host = rowgroup.ownerDocument.createElement('div');
+        host.setAttribute('data-testid', 'shadow-row');
+        host.attachShadow({ mode: 'open' }).innerHTML =
+          '<div role="row"><div role="gridcell" tabindex="0">First</div><div role="gridcell" tabindex="0">Second</div></div>';
+        rowgroup.appendChild(host);
+      }
+    };
+    const getFocusedInShadowRoot = () =>
+      cy.get('[data-testid="shadow-row"]').then(host => host[0].shadowRoot?.activeElement?.textContent ?? null);
+
+    // only the shadow root has items, so the grid has no items in its light DOM
+    mountBase(
+      <Provider>
+        <DataGrid items={items} columns={columns} aria-label="People">
+          <div role="rowgroup" ref={appendShadowRow} />
+        </DataGrid>
+      </Provider>,
+    );
+    if (!supportsFocusGroup()) {
+      cy.get('[data-testid="shadow-row"]').should(host => {
+        expect(host[0].shadowRoot?.querySelectorAll('[data-fg-item]').length).to.equal(2);
+      });
+    }
+
+    cy.get('[data-testid="shadow-row"]').then(host =>
+      host[0].shadowRoot!.querySelector<HTMLElement>('[role="gridcell"]')!.focus(),
+    );
+    cy.realPress('ArrowRight');
+    getFocusedInShadowRoot().should('equal', 'Second');
+    cy.realPress('ArrowRight');
+    getFocusedInShadowRoot().should('equal', 'Second');
+  });
+
+  it('moves to the fallback content of slots in open shadow roots with ArrowRight', () => {
+    const attachSlotWithFallback = (host: HTMLElement | null) => {
+      if (host && !host.shadowRoot) {
+        host.attachShadow({ mode: 'open' }).innerHTML = '<slot><button>Fallback</button></slot>';
+      }
+    };
+    const getFocusedInShadowRoot = (name: string) =>
+      cy.get(`[data-testid="fallback-${name}"]`).then(host => host[0].shadowRoot?.activeElement?.textContent ?? null);
+
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}
+            <div data-testid={`fallback-${item.name}`} ref={attachSlotWithFallback} />
+          </>
+        )}
+      />,
+    );
+
+    cy.contains('[role="gridcell"]', '25').focus().realPress('ArrowRight');
+    getFocusedInShadowRoot('Alice').should('equal', 'Fallback');
+    cy.realPress('ArrowRight');
+    getFocusedInShadowRoot('Alice').should('equal', 'Fallback');
+
+    // the button is a row-local control, so Home moves to the first cell of its row
+    cy.realPress('Home');
+    cy.contains('[role="gridcell"]', 'Alice').should('be.focused');
+
+    cy.contains('[role="gridcell"]', 'Alice').focus().realPress(['Control', 'End']);
+    getFocusedInShadowRoot('Bob').should('equal', 'Fallback');
+  });
+
+  it('leaves Ctrl+End to editors in open shadow roots', () => {
+    const attachEditor = (host: HTMLElement | null) => {
+      if (host && !host.shadowRoot) {
+        host.attachShadow({ mode: 'open' }).innerHTML = '<textarea>Notes</textarea>';
+      }
+    };
+    const prevented: boolean[] = [];
+
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}
+            <div data-testid={`editor-${item.name}`} ref={attachEditor} />
+          </>
+        )}
+      />,
+    );
+
+    cy.window().then(win => win.addEventListener('keydown', event => prevented.push(event.defaultPrevented)));
+    cy.get('[data-testid="editor-Alice"]').then(host => host[0].shadowRoot!.querySelector('textarea')!.focus());
+    cy.realPress(['Control', 'End']);
+    cy.get('[data-testid="editor-Alice"]')
+      .then(host => host[0].shadowRoot?.activeElement?.tagName ?? null)
+      .should('equal', 'TEXTAREA');
+    cy.wrap(prevented).should('deep.equal', [false, false]);
+  });
+
+  it('stops at the edge of the row from links with content with ArrowRight', () => {
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}{' '}
+            <a href={`#details-${item.name}`}>
+              <span>Details</span>
+            </a>
+          </>
+        )}
+      />,
+    );
+
+    cy.contains('[role="gridcell"]', '25').focus().realPress('ArrowRight');
+    cy.get('a[href="#details-Alice"]').should('be.focused').realPress('ArrowRight');
+    cy.get('a[href="#details-Alice"]').should('be.focused');
+  });
+
+  it('stops at the edge of the row before elements slotted into focusgroups that opt out with ArrowRight', () => {
+    const attachOptOutSlot = (host: HTMLElement | null) => {
+      if (host && !host.shadowRoot) {
+        host.attachShadow({ mode: 'open' }).innerHTML = '<div focusgroup="none"><slot></slot></div>';
+      }
+    };
+
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}
+            <div ref={attachOptOutSlot}>
+              <button>Share {item.name}</button>
+            </div>
+          </>
+        )}
+      />,
+    );
+
+    cy.contains('[role="gridcell"]', '25').focus().realPress('ArrowRight');
+    cy.contains('[role="gridcell"]', '25').should('be.focused');
+  });
+
+  it('stops at the edge of the row before elements slotted into inert subtrees with ArrowRight', () => {
+    const attachInertSlot = (host: HTMLElement | null) => {
+      if (host && !host.shadowRoot) {
+        host.attachShadow({ mode: 'open' }).innerHTML = '<div inert><slot></slot></div>';
+      }
+    };
+
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}
+            <div ref={attachInertSlot}>
+              <button>Share {item.name}</button>
+            </div>
+          </>
+        )}
+      />,
+    );
+
+    cy.contains('[role="gridcell"]', '25').focus().realPress('ArrowRight');
+    cy.contains('[role="gridcell"]', '25').should('be.focused');
+  });
+
+  it('moves to scroll containers with text assigned to a slot instead of its fallback content with ArrowRight', () => {
+    const attachSlotWithFallback = (host: HTMLElement | null) => {
+      if (host && !host.shadowRoot) {
+        host.attachShadow({ mode: 'open' }).innerHTML = '<slot><button>Fallback</button></slot>';
+      }
+    };
+
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}
+            <div data-testid={`notes-${item.name}`} style={{ width: 40, height: 20, overflow: 'auto' }}>
+              <div ref={attachSlotWithFallback}>Notes about {item.name} that are too long to fit in the cell</div>
+            </div>
+          </>
+        )}
+      />,
+    );
+
+    cy.contains('[role="gridcell"]', '25').focus().realPress('ArrowRight');
+    if (supportsFocusGroup()) {
+      // the text replaces the fallback button, so the browser makes the scroll container an item of the focusgroup
+      cy.get('[data-testid="notes-Alice"]').should('be.focused');
+    } else {
+      // the polyfill does not make the scroll container an item, so the focus stays in the row
+      cy.contains('[role="gridcell"]', '25').should('be.focused');
+    }
+  });
+
+  it('moves to the focusable fallback content of scroll containers instead of them with ArrowRight', () => {
+    const attachSlotWithFallback = (host: HTMLElement | null) => {
+      if (host && !host.shadowRoot) {
+        host.attachShadow({ mode: 'open' }).innerHTML = '<slot><button>Fallback</button></slot>';
+      }
+    };
+
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}
+            <div data-testid={`notes-${item.name}`} style={{ width: 40, height: 20, overflow: 'auto' }}>
+              Notes about {item.name} that are too long to fit in the cell
+              <div data-testid={`fallback-${item.name}`} ref={attachSlotWithFallback} />
+            </div>
+          </>
+        )}
+      />,
+    );
+
+    cy.contains('[role="gridcell"]', '25').focus().realPress('ArrowRight');
+    cy.get('[data-testid="fallback-Alice"]')
+      .then(host => host[0].shadowRoot?.activeElement?.textContent ?? null)
+      .should('equal', 'Fallback');
+  });
+
+  it('stops at the edge of the row before links without an href with ArrowRight', () => {
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age} <a>Unavailable</a>
+          </>
+        )}
+      />,
+    );
+
+    cy.contains('[role="gridcell"]', '25').focus().realPress('ArrowRight');
+    cy.contains('[role="gridcell"]', '25').should('be.focused');
+  });
+
+  it('stops at the edge of the row before links without an href but with a tabindex with ArrowRight', () => {
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age} <a tabIndex={0}>Unavailable</a>
+          </>
+        )}
+      />,
+    );
+
+    cy.contains('[role="gridcell"]', '25').focus().realPress('ArrowRight');
+    if (supportsFocusGroup()) {
+      // the browser makes the link an item of the focusgroup
+      cy.contains('[role="row"]', 'Alice').find('a').should('be.focused');
+    } else {
+      // the polyfill excludes the link from the focusgroup
+      cy.contains('[role="gridcell"]', '25').should('be.focused');
+    }
+  });
+
+  it('moves to the editing host rather than its editable descendants with Ctrl+End', () => {
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            {item.age}
+            <div contentEditable="plaintext-only" suppressContentEditableWarning data-testid={`editor-${item.name}`}>
+              Note <span>{item.name}</span>
+            </div>
+          </>
+        )}
+      />,
+    );
+    // the focusgroup polyfill also makes the editable descendants of the editing host items with a `tabindex`
+    if (!supportsFocusGroup()) {
+      cy.get('[data-testid="editor-Bob"] span[tabindex][data-fg-item]').should('exist');
+    }
+
+    cy.contains('[role="gridcell"]', 'Alice').focus().realPress(['Control', 'End']);
+    cy.get('[data-testid="editor-Bob"]').should('have.focus');
   });
 
   it('keeps Home and End on action buttons in the cells within the row', () => {

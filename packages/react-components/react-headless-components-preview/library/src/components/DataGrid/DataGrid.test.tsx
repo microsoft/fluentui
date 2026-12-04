@@ -249,6 +249,86 @@ describe('DataGrid family', () => {
       }
     });
 
+    it('moves between rows with the vertical arrow keys on action buttons in the cells', () => {
+      const { getAllByRole } = renderGrid();
+      const cells = getAllByRole('gridcell');
+      const headers = getAllByRole('columnheader');
+
+      for (const type of ['button', 'submit', 'reset']) {
+        const action = Object.assign(cells[0].ownerDocument.createElement('input'), { type });
+        cells[0].appendChild(action);
+        action.focus();
+        expect(fireEvent.keyDown(action, { key: 'ArrowUp' })).toBe(false);
+        expect(document.activeElement).toBe(headers[0]);
+        action.remove();
+      }
+    });
+
+    it('moves focus once with the arrow keys and Home and End in a shadow root', () => {
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      const shadowRoot = host.attachShadow({ mode: 'open' });
+      const container = document.createElement('div');
+      shadowRoot.appendChild(container);
+      const { getAllByRole, unmount } = render(
+        <DataGrid items={items} columns={columns} aria-label="People">
+          <DataGridBody<Item>>
+            {({ item, rowId }) => (
+              <DataGridRow<Item> key={rowId}>
+                {({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}
+              </DataGridRow>
+            )}
+          </DataGridBody>
+        </DataGrid>,
+        { container },
+      );
+      const cells = getAllByRole('gridcell');
+      const focusedCell = () => shadowRoot.activeElement;
+
+      cells[1].focus();
+      expect(fireEvent.keyDown(cells[1], { key: 'ArrowDown' })).toBe(false);
+      expect(focusedCell()).toBe(cells[3]);
+      expect(fireEvent.keyDown(cells[3], { key: 'Home' })).toBe(false);
+      expect(focusedCell()).toBe(cells[2]);
+      expect(fireEvent.keyDown(cells[2], { key: 'End' })).toBe(false);
+      expect(focusedCell()).toBe(cells[3]);
+      expect(fireEvent.keyDown(cells[3], { key: 'End', ctrlKey: true })).toBe(false);
+      expect(focusedCell()).toBe(cells[5]);
+      expect(fireEvent.keyDown(cells[5], { key: 'Home', ctrlKey: true })).toBe(false);
+      expect(focusedCell()).toBe(cells[0]);
+
+      unmount();
+      host.remove();
+    });
+
+    it('opts the generated resize handles out of the focusgroup, also when the header row forwards their props', () => {
+      const { container } = render(
+        <DataGrid items={items} columns={columns} aria-label="People" resizableColumns>
+          <DataGridHeader>
+            <DataGridRow>
+              {({ renderHeaderCell, columnId }, dataGrid) => (
+                <DataGridHeaderCell {...dataGrid.columnSizing_unstable.getTableHeaderCellProps(columnId)}>
+                  {renderHeaderCell()}
+                </DataGridHeaderCell>
+              )}
+            </DataGridRow>
+          </DataGridHeader>
+          <DataGridBody<Item>>
+            {({ item, rowId }) => (
+              <DataGridRow<Item> key={rowId}>
+                {({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}
+              </DataGridRow>
+            )}
+          </DataGridBody>
+        </DataGrid>,
+      );
+
+      const handles = container.querySelectorAll('[role="columnheader"] [role="separator"]');
+      // the last column fits the grid and has no handle
+      expect(handles).toHaveLength(columns.length - 1);
+      handles.forEach(handle => expect(handle).toHaveAttribute('focusgroup', 'none'));
+    });
+
     it('leaves the horizontal arrow keys to the focusgroup', () => {
       const { getAllByRole } = renderGrid();
       const cells = getAllByRole('gridcell');

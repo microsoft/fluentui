@@ -3,6 +3,8 @@
 import type * as React from 'react';
 import { useDataGridBody_unstable } from '@fluentui/react-table';
 
+import type { RowRenderFunction } from '@fluentui/react-table';
+
 import type { DataGridBodyProps, DataGridBodyState } from './DataGridBody.types';
 
 /**
@@ -12,4 +14,6 @@ import type { DataGridBodyProps, DataGridBodyState } from './DataGridBody.types'
 export const useDataGridBody = <TItem = unknown>(
   props: DataGridBodyProps<TItem>,
   ref: React.Ref<HTMLElement>,
-): DataGridBodyState => useDataGridBody_unstable(props, ref);
+): DataGridBodyState =>
+  // The base hook renders the rows of the items of the grid, which are of the item type of the body
+  useDataGridBody_unstable({ ...props, children: props.children as RowRenderFunction }, ref);

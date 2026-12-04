@@ -33,7 +33,7 @@ import { DataGridSlots } from '@fluentui/react-table';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
 import type { InferredElementRefType } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
-import type * as React_2 from 'react';
+import * as React_2 from 'react';
 import type { RefAttributes } from '@fluentui/react-utilities';
 import { renderDataGridBody_unstable as renderDataGridBody } from '@fluentui/react-table';
 import { renderDataGridCell_unstable as renderDataGridCell } from '@fluentui/react-table';

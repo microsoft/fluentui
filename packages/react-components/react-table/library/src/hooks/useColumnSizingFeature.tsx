@@ -31,13 +31,6 @@ const TableResizeHandleBase: ForwardRefComponent<TableResizeHandleProps> = React
 TableResizeHandleBase.displayName = 'TableResizeHandleBase';
 
 /**
- * The resize handle resizes the column with the horizontal arrow keys in the keyboard mode, so it opts out of any
- * `focusgroup` around it. The handle carries the attribute itself, so it also opts out when it is forwarded from
- * `getTableHeaderCellProps` or wrapped by the author.
- */
-const baseResizeHandleProps = { focusgroup: 'none' };
-
-/**
  * Column sizing plugin for `useTableFeatures`, free of Tabster and of styles. The resize handle is rendered without
  * styles and the focus is moved with plain DOM queries when the keyboard resizing mode ends.
  */
@@ -55,11 +48,7 @@ function useTableColumnSizingBaseState<TItem>(
 ): TableFeaturesState<TItem> {
   const columnResize = useColumnResize(tableState, params);
   // Creates the keyboard handler for resizing columns
-  const keyboardResizing = useKeyboardResizingBase(
-    columnResize.columnResizeState,
-    findPrevFocusable,
-    baseResizeHandleProps,
-  );
+  const keyboardResizing = useKeyboardResizingBase(columnResize.columnResizeState, findPrevFocusable);
 
   return useColumnSizingFeature(tableState, params, columnResize, keyboardResizing, TableResizeHandleBase);
 }

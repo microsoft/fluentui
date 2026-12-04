@@ -679,7 +679,7 @@ export const useDataGrid_unstable: (props: DataGridProps, ref: React_2.Ref<HTMLE
 export const useDataGridBase_unstable: (props: DataGridBaseProps, ref: React_2.Ref<HTMLElement>) => DataGridBaseState;
 
 // @public
-export const useDataGridBody_unstable: <TItem = unknown>(props: DataGridBodyProps<TItem>, ref: React_2.Ref<HTMLElement>) => DataGridBodyState;
+export const useDataGridBody_unstable: (props: DataGridBodyProps, ref: React_2.Ref<HTMLElement>) => DataGridBodyState;
 
 // @public
 export const useDataGridBodyStyles_unstable: (state: DataGridBodyState) => DataGridBodyState;
