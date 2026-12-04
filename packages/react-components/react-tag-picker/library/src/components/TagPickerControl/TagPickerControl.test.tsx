@@ -3,6 +3,14 @@ import { render } from '@testing-library/react';
 import { isConformant } from '../../testing/isConformant';
 import { TagPickerControl } from './TagPickerControl';
 import { tagPickerControlAsideWidthToken } from './useTagPickerControlStyles.styles';
+import type { ForwardRefComponent } from '@fluentui/react-utilities';
+import type { TagPickerControlBaseProps } from './TagPickerControl.types';
+import { useTagPickerControlBase_unstable } from './useTagPickerControl';
+import { renderTagPickerControl_unstable } from './renderTagPickerControl';
+
+const BaseControl: ForwardRefComponent<TagPickerControlBaseProps> = React.forwardRef((props, ref) =>
+  renderTagPickerControl_unstable(useTagPickerControlBase_unstable(props, ref)),
+);
 
 /**
  * Collects animation frames instead of running them and makes ResizeObserver report a size as soon as an element is
@@ -12,6 +20,9 @@ const mockAsideMeasurement = (width: number, firstFrameId = 1) => {
   const frames = new Map<number, FrameRequestCallback>();
   let nextFrameId = firstFrameId;
   let measure: (nextWidth: number) => void;
+  const construct = jest.fn();
+  const observe = jest.fn();
+  const disconnect = jest.fn();
   const originalResizeObserver = window.ResizeObserver;
 
   jest.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
@@ -22,8 +33,11 @@ const mockAsideMeasurement = (width: number, firstFrameId = 1) => {
     frames.delete(id);
   });
   window.ResizeObserver = class {
-    constructor(private callback: ResizeObserverCallback) {}
-    public observe() {
+    constructor(private callback: ResizeObserverCallback) {
+      construct();
+    }
+    public observe(target: Element) {
+      observe(target);
       measure = nextWidth => {
         this.callback(
           [{ contentRect: { width: nextWidth } } as ResizeObserverEntry],
@@ -36,7 +50,7 @@ const mockAsideMeasurement = (width: number, firstFrameId = 1) => {
       /* noop */
     }
     public disconnect() {
-      /* noop */
+      disconnect();
     }
   } as unknown as typeof ResizeObserver;
 
@@ -50,6 +64,9 @@ const mockAsideMeasurement = (width: number, firstFrameId = 1) => {
         callback(0);
       });
     },
+    construct,
+    observe,
+    disconnect,
     restore: () => {
       window.ResizeObserver = originalResizeObserver;
       jest.restoreAllMocks();
@@ -72,15 +89,43 @@ describe('TagPickerControl', () => {
   });
 
   it('applies an aside width measured before effects run', () => {
-    const { flush, restore } = mockAsideMeasurement(24);
+    const { flush, construct, observe, disconnect, restore } = mockAsideMeasurement(24);
 
     try {
-      const { container } = render(<TagPickerControl secondaryAction="secondary action" />);
+      const { container, getByText, unmount } = render(<TagPickerControl secondaryAction="secondary action" />);
+      expect(construct).toHaveBeenCalledTimes(1);
+      expect(observe).toHaveBeenCalledWith(getByText('secondary action').parentElement);
       flush();
 
       expect((container.firstChild as HTMLElement).style.getPropertyValue(tagPickerControlAsideWidthToken)).toBe(
         '24px',
       );
+      unmount();
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    } finally {
+      restore();
+    }
+  });
+
+  it('does not observe or write an aside width when rendering the base hook with attached refs', () => {
+    const { frames, construct, observe, restore } = mockAsideMeasurement(24);
+    const setProperty = jest.spyOn(CSSStyleDeclaration.prototype, 'setProperty');
+    const rootRef = React.createRef<HTMLDivElement>();
+
+    try {
+      const { container, getByText, unmount } = render(
+        <BaseControl ref={rootRef} secondaryAction="secondary action" />,
+      );
+      expect(rootRef.current).toBe(container.firstChild);
+      expect(getByText('secondary action').parentElement?.parentElement).toBe(rootRef.current);
+      frames.forEach(callback => callback(0));
+
+      expect(construct).not.toHaveBeenCalled();
+      expect(observe).not.toHaveBeenCalled();
+      expect(frames.size).toBe(0);
+      expect(setProperty).not.toHaveBeenCalledWith(tagPickerControlAsideWidthToken, expect.anything());
+      expect(rootRef.current?.style.getPropertyValue(tagPickerControlAsideWidthToken)).toBe('');
+      unmount();
     } finally {
       restore();
     }
