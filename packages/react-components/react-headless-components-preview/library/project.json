@@ -55,6 +55,11 @@
         "entryPoint": "./card",
         "name": "@fluentui/react-headless-components-preview/card"
       },
+      "Carousel.fixture.js": {
+        "kind": "entryPoint",
+        "entryPoint": "./carousel",
+        "name": "@fluentui/react-headless-components-preview/carousel"
+      },
       "Checkbox.fixture.js": {
         "kind": "entryPoint",
         "entryPoint": "./checkbox",
@@ -284,6 +289,11 @@
         "kind": "entryPoint",
         "entryPoint": "./textarea",
         "name": "@fluentui/react-headless-components-preview/textarea"
+      },
+      "TimePicker.fixture.js": {
+        "kind": "entryPoint",
+        "entryPoint": "./time-picker",
+        "name": "@fluentui/react-headless-components-preview/time-picker"
       },
       "Toast.fixture.js": {
         "kind": "entryPoint",
