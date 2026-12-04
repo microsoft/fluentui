@@ -202,5 +202,6 @@
         "packages/react-file-type-icons/**"
       ]
     }
-  ]
+  ],
+  "analytics": false
 }

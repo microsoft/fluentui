@@ -18,6 +18,32 @@ describe('computePosition', () => {
     expect(result).toMatchObject({ escaped: false, referenceHidden: false });
   });
 
+  it('does not write once it is stopped while it waits to measure', async () => {
+    const target = document.createElement('button');
+    const container = document.createElement('div');
+    container.style.height = '600px';
+    document.body.append(target, container);
+    jest.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(100);
+    jest.spyOn(container, 'getBoundingClientRect').mockReturnValue({ height: 600, width: 10 } as DOMRect);
+    let stopped = false;
+
+    const result = computePosition(target, container, {
+      placement: 'bottom',
+      strategy: 'fixed',
+      options: { autoSize: 'height' },
+      stopped: () => stopped,
+    });
+    // The reset of the sizing is written synchronously, the sizing after measuring
+    expect(container.style.height).toBe('');
+    stopped = true;
+    container.style.height = '600px';
+    await result;
+
+    expect(container.style.height).toBe('600px');
+    expect(container.style.maxHeight).toBe('');
+    expect(container.style.boxSizing).toBe('');
+  });
+
   it('reports hidden elements outside of the layout viewport', async () => {
     const target = document.createElement('button');
     const container = document.createElement('div');
@@ -38,6 +64,56 @@ describe('computePosition', () => {
     const result = await computePosition(target, container, { placement: 'bottom', strategy: 'absolute' });
 
     expect(result).toMatchObject({ escaped: true, referenceHidden: true });
+  });
+
+  it.each([
+    { name: 'a clipping ancestor that contains them', hidden: false, clips: [{ x: 0, y: 0, width: 100, height: 100 }] },
+    // A clipping ancestor of zero height that spans the target
+    { name: 'an empty clipping ancestor', hidden: true, clips: [{ x: 0, y: 50, width: 100, height: 0 }] },
+    // The target spans both clipping ancestors, which don't intersect
+    {
+      name: 'clipping ancestors that do not intersect',
+      hidden: true,
+      clips: [
+        { x: 0, y: 0, width: 50, height: 100 },
+        { x: 60, y: 0, width: 40, height: 100 },
+      ],
+    },
+  ])('reports whether elements are hidden in $name', async ({ clips, hidden }) => {
+    jest.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(100);
+    jest.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(100);
+    let parent: HTMLElement = document.body;
+    clips.forEach(({ x, y, width, height }) => {
+      const ancestor = document.createElement('div');
+      ancestor.style.overflow = 'hidden';
+      jest
+        .spyOn(ancestor, 'getBoundingClientRect')
+        .mockReturnValue({ x, y, left: x, top: y, right: x + width, bottom: y + height, width, height } as DOMRect);
+      jest.spyOn(ancestor, 'clientWidth', 'get').mockReturnValue(width);
+      jest.spyOn(ancestor, 'clientHeight', 'get').mockReturnValue(height);
+      jest.spyOn(ancestor, 'offsetWidth', 'get').mockReturnValue(width);
+      jest.spyOn(ancestor, 'offsetHeight', 'get').mockReturnValue(height);
+      parent.append(ancestor);
+      parent = ancestor;
+    });
+    const target = document.createElement('button');
+    const container = document.createElement('div');
+    parent.append(target);
+    document.body.append(container);
+    jest.spyOn(target, 'getBoundingClientRect').mockReturnValue({
+      x: 40,
+      y: 40,
+      left: 40,
+      top: 40,
+      right: 70,
+      bottom: 60,
+      width: 30,
+      height: 20,
+    } as DOMRect);
+
+    const result = await computePosition(target, container, { placement: 'bottom', strategy: 'absolute' });
+
+    expect(result).toMatchObject({ escaped: hidden, referenceHidden: hidden });
   });
 
   it.each([
