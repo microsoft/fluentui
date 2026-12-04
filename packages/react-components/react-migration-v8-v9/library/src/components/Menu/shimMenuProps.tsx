@@ -1,6 +1,6 @@
 import * as React from 'react';
 
-import { Icon } from '@fluentui/react';
+import { Icon, divProperties, getNativeProps } from '@fluentui/react';
 import type { IContextualMenuItem, IContextualMenuProps } from '@fluentui/react';
 import type { MenuItemProps, MenuGroupHeaderProps, MenuItemCheckboxProps, MenuProps } from '@fluentui/react-components';
 
@@ -16,7 +16,9 @@ export const shimMenuItemProps = (props: IContextualMenuItem): MenuItemProps => 
   const icon = props.iconProps ? <Icon {...props.iconProps} /> : undefined;
 
   return {
-    ...props,
+    // Only forward native DOM props; v8-only item fields (e.g. `text`, `data`, `key`) must not reach the DOM
+    ...getNativeProps<React.HTMLAttributes<HTMLDivElement>>(props, divProperties),
+    disabled: props.disabled,
     'aria-label': props.ariaLabel,
     children: props.text,
     icon,

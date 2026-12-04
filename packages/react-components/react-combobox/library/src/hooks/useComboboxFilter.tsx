@@ -2,7 +2,9 @@
 
 import * as React from 'react';
 import { Option } from '../Option';
+import { getIntrinsicElementProps } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
+import type { OptionProps } from '../Option';
 
 type UseComboboxFilterConfig<T extends { children: React.ReactNode; value: string } | string> = {
   /** Provides a custom filter for the option. */
@@ -52,8 +54,18 @@ export function useComboboxFilter<T extends { children: React.ReactNode; value: 
         return <Option key={option}>{option}</Option>;
       }
 
+      const optionProps = option as unknown as OptionProps;
+
+      // Options may be arbitrary data records, so only native DOM props and Option-specific props are forwarded
       return (
-        <Option {...option} key={optionToReactKey(option)} text={optionToText(option)} value={option.value}>
+        <Option
+          {...getIntrinsicElementProps('div', optionProps)}
+          checkIcon={optionProps.checkIcon}
+          disabled={optionProps.disabled}
+          key={optionToReactKey(option)}
+          text={optionToText(option)}
+          value={option.value}
+        >
           {option.children}
         </Option>
       );
