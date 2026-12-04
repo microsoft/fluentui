@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -212,6 +213,7 @@ export function snapshot(client, options) {
     ...issue,
     comments: comments(client, issue.number),
     events: events(client, issue.number),
+    comment_progress: [],
   }));
   return { repo, account: options.account, task: options.task ?? null, fetched_at: new Date().toISOString(), issues };
 }
@@ -240,6 +242,24 @@ function validatePlan(plan, options) {
     );
     assert(Array.isArray(issue.actions), 'Missing planned actions');
     assert(Array.isArray(issue.comments), 'Missing original comments');
+    assert(
+      Array.isArray(issue.comment_progress),
+      'Missing saved comment progress; an old plan needs maintainer review before replacement',
+    );
+    const recordedComments = new Set();
+    for (const progress of issue.comment_progress) {
+      assert(
+        typeof progress.body === 'string' &&
+          !recordedComments.has(progress.body) &&
+          issue.actions.some(action => action.kind === 'comment' && action.value === progress.body) &&
+          ['pending', 'verified', 'rejected'].includes(progress.status) &&
+          (progress.status === 'verified'
+            ? Number.isSafeInteger(progress.id) && progress.id > 0
+            : progress.id === undefined),
+        'Invalid saved comment progress',
+      );
+      recordedComments.add(progress.body);
+    }
     assert(
       Array.isArray(issue.events),
       'Missing original issue events; an old plan needs maintainer review before replacement',
@@ -342,7 +362,7 @@ function mutate(client, number, action) {
   }
 }
 
-export function apply(client, options, plan, record = () => {}) {
+export function apply(client, options, plan, record = () => {}, savePlan = () => {}) {
   assert(options.apply === true || options.approved === true, 'Approval required; no writes attempted');
   validatePlan(plan, options);
   record({ event: 'plan', plan });
@@ -373,6 +393,36 @@ export function apply(client, options, plan, record = () => {}) {
         .filter(action => ['verified', 'already_applied'].includes(action.status))
         .every(action => done(action, issue, discussion));
     let expectedState;
+    const rememberComment = (body, status, id) => {
+      const progress = { body, status, ...(id === undefined ? {} : { id }) };
+      const index = original.comment_progress.findIndex(entry => entry.body === body);
+      if (index < 0) {
+        original.comment_progress.push(progress);
+      } else {
+        original.comment_progress[index] = progress;
+      }
+      savePlan(plan);
+    };
+    const checkComments = discussion => {
+      for (const progress of original.comment_progress) {
+        if (progress.status === 'rejected') {
+          continue;
+        }
+        const found = discussion.find(
+          comment =>
+            equivalent(comment.body, progress.body) &&
+            (progress.status === 'verified' ? comment.id === progress.id : same(comment.author, options.account)),
+        );
+        if (!found) {
+          return progress.status === 'verified'
+            ? `Previously verified comment ${progress.id} disappeared or changed; needs human review`
+            : 'Pending comment outcome cannot be established; needs human review before retry';
+        }
+        if (progress.status === 'pending') {
+          rememberComment(progress.body, 'verified', found.id);
+        }
+      }
+    };
     results.push(result);
     if (
       original.validation.result === 'cannot_determine' ||
@@ -471,6 +521,16 @@ export function apply(client, options, plan, record = () => {}) {
         result.followups.push(`Pre-write state unavailable: ${error.message}`);
         break;
       }
+      let commentConflict;
+      try {
+        commentConflict = checkComments(beforeComments);
+      } catch (error) {
+        return finish('blocked', `Cannot persist comment progress: ${error.message}`);
+      }
+      if (commentConflict) {
+        result.followups.push(commentConflict);
+        break;
+      }
       if (
         before.labels.includes('needs-human-review') ||
         !compatible(before, original, original.actions, beforeComments, options.account) ||
@@ -485,6 +545,17 @@ export function apply(client, options, plan, record = () => {}) {
       }
       expectedState = before.state;
       if (done(action, before, beforeComments)) {
+        if (
+          action.kind === 'comment' &&
+          !original.comment_progress.some(progress => progress.body === action.value && progress.status === 'verified')
+        ) {
+          try {
+            const found = beforeComments.find(comment => equivalent(comment.body, action.value));
+            rememberComment(action.value, 'verified', found.id);
+          } catch (error) {
+            return finish('blocked', `Cannot persist verified comment progress: ${error.message}`);
+          }
+        }
         result.actions.push({ ...action, status: 'already_applied' });
         continue;
       }
@@ -504,6 +575,13 @@ export function apply(client, options, plan, record = () => {}) {
         result.followups.push('Closure needs a verified resolution label and explanation');
         continue;
       }
+      if (action.kind === 'comment') {
+        try {
+          rememberComment(action.value, 'pending');
+        } catch (error) {
+          return finish('blocked', `Cannot persist comment intent; no comment sent: ${error.message}`);
+        }
+      }
       let error;
       try {
         mutate(client, original.number, action);
@@ -516,6 +594,14 @@ export function apply(client, options, plan, record = () => {}) {
         const afterComments = comments(client, original.number);
         const afterEvents = events(client, original.number);
         const verified = done(action, after, afterComments);
+        if (action.kind === 'comment') {
+          if (verified) {
+            const found = afterComments.find(comment => equivalent(comment.body, action.value));
+            rememberComment(action.value, 'verified', found.id);
+          } else if (error && /\b422\b/.test(error)) {
+            rememberComment(action.value, 'rejected');
+          }
+        }
         const entry = {
           ...action,
           status: verified ? 'verified' : 'failed',
@@ -532,6 +618,11 @@ export function apply(client, options, plan, record = () => {}) {
         if (error && authorityFailure(error)) {
           record({ event: 'blocked', results });
           return finish('blocked', 'Write rejected authentication or permissions; outcome read back');
+        }
+        commentConflict = checkComments(afterComments);
+        if (commentConflict) {
+          result.followups.push(commentConflict);
+          break;
         }
         if (
           !compatible(after, original, original.actions, afterComments, options.account) ||
@@ -577,10 +668,29 @@ export function main(args = process.argv.slice(2)) {
   assert(command !== 'apply' || values.apply || values.approved, 'Approval required; no writes attempted');
   const client = connect(options);
   const record = value => process.stdout.write(`${JSON.stringify(value)}\n`);
-  const result =
-    command === 'snapshot'
-      ? snapshot(client, options)
-      : apply(client, options, JSON.parse(readFileSync(values.plan, 'utf8')), record);
+  let result;
+  if (command === 'snapshot') {
+    result = snapshot(client, options);
+  } else {
+    const path = resolve(values.plan);
+    const lockPath = `${path}.lock`;
+    const lock = openSync(lockPath, 'wx', 0o600);
+    try {
+      const savePlan = plan => {
+        const temporary = `${path}.${randomUUID()}.tmp`;
+        try {
+          writeFileSync(temporary, `${JSON.stringify(plan, null, 2)}\n`, { flag: 'wx', mode: 0o600, flush: true });
+          renameSync(temporary, path);
+        } finally {
+          rmSync(temporary, { force: true });
+        }
+      };
+      result = apply(client, options, JSON.parse(readFileSync(path, 'utf8')), record, savePlan);
+    } finally {
+      closeSync(lock);
+      unlinkSync(lockPath);
+    }
+  }
   record({ event: 'result', ...result });
   if (result.status === 'blocked') {
     process.exitCode = 2;

@@ -44,6 +44,8 @@ authorization. PR publication is not deployment or proof of a merged rollout.
 
 Run `snapshot` as shown in the skill. Retain its repository, account, task and original issue fields,
 including the `events` baseline from GitHub's paginated issue history.
+The snapshot also initializes `comment_progress: []` for each issue. Leave this helper-managed
+field in the working plan; the apply command updates it as comments are attempted and verified.
 Keep artifacts outside the checkout in a private job/session directory. Add these fields to each
 selected issue in `plan.json`:
 
@@ -106,6 +108,29 @@ job-artifact link when available. Never imply local screenshots were attached to
 `apply --plan FILE --repo microsoft/fluentui --account LOGIN --apply` uses advance authority;
 `--approved` instead of `--apply` records that a human approved the final displayed plan.
 Pass the same `--task` and `--requester` options used for the snapshot.
+The plan file must be writable: the CLI atomically saves helper-managed `comment_progress`
+into that same file. It records pending intent before sending a comment and the verified
+comment ID afterward, including comments already present. A later run reloads these records;
+a deleted, edited or replaced verified comment stops that issue for human review, even when
+an equivalent comment with a different ID exists. A pending attempt is reconciled only when
+readback finds the matching comment from the acting account. If it is absent, its outcome is
+uncertain and it is not replayed. A proven `422` rejection with absent readback may be retried
+on a later resume.
+
+Always resume the latest working plan, not an earlier copy from before apply. Keep its saved
+comment IDs/statuses as well as the original snapshot and event baseline. Do not clear progress
+or regenerate a plan to bypass a human deletion. Old plans without `comment_progress` need
+maintainer review of the existing action log and issue history before replacement; do not
+silently initialize them as a new run. Direct JavaScript callers of `apply` must pass a durable
+`savePlan` callback as its fifth argument and reload that saved plan for another invocation.
+The default in-memory callback is only for single-process controlled tests.
+
+The CLI holds an exclusive `PLAN_FILE.lock` during apply so concurrent processes cannot
+overwrite progress or post the same pending comment. An existing lock stops the run. After an
+interrupted process, the environment owner must confirm that process is no longer running
+before removing its exact lock file. Persistence failures block further writes; permission to
+edit GitHub does not grant permission to bypass this check.
+
 The helper emits newline-delimited JSON: the exact plan, verified action readbacks, issue results
 and a final result. Preserve stdout **and stderr**, including failures. Exit codes:
 
@@ -115,7 +140,7 @@ and a final result. Preserve stdout **and stderr**, including failures. Exit cod
 | 1    | Partial result: issue-specific failures, skipped work or human follow-ups |
 | 2    | Run blocked: authorization, queue/plan/read errors or an unverified write |
 
-Use the saved plan for a bounded resume, not a freshly worded duplicate comment. Every action
+Use the updated saved plan for a bounded resume, not a freshly worded duplicate comment. Every action
 gets a fresh issue/comment/event read; equivalent comments and completed edits are skipped. A lost
 mutation response is not a failure if readback proves the desired state. Failed or ambiguous
 commands are never retried automatically. If state cannot be read, stop all mutations and report

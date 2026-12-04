@@ -637,6 +637,129 @@ test('a succeeded comment with a lost response is verified, not retried or dupli
   assert.equal(fixture.state.comments.get(1).length, 1);
 });
 
+test('resume reloads verified comment IDs and defers deleted, edited or replaced comments to human review', () => {
+  for (const change of ['deleted', 'edited', 'replaced']) {
+    const directory = mkdtempSync(join(tmpdir(), 'triage-progress-'));
+    try {
+      const fixture = fakeGitHub();
+      const client = fixture.client();
+      const plan = planFrom(client);
+      const file = join(directory, 'plan.json');
+      const save = updated => writeFileSync(file, JSON.stringify(updated));
+      save(plan);
+      fixture.state.hook = (phase, call) => {
+        if (phase === 'before' && call.method === 'DELETE') {
+          throw new Error('422 triage removal rejected');
+        }
+      };
+      assert.equal(apply(client, options, plan, () => {}, save).status, 'followup');
+      assert.equal(fixture.state.comments.get(1).length, 1);
+      const comment = fixture.state.comments.get(1)[0];
+      assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).issues[0].comment_progress, [
+        { body: comment.body, status: 'verified', id: comment.id },
+      ]);
+      fixture.state.comments.set(
+        1,
+        change === 'deleted'
+          ? []
+          : [{ ...comment, ...(change === 'edited' ? { body: 'Maintainer edited this comment.' } : { id: 1001 }) }],
+      );
+      fixture.state.hook = () => {};
+      const writes = fixture.state.writes.length;
+      const resumed = apply(fixture.client(), options, JSON.parse(readFileSync(file, 'utf8')), () => {}, save);
+      assert.equal(resumed.status, 'followup', change);
+      assert.equal(fixture.state.writes.length, writes, change);
+      assert.ok(fixture.state.issues[0].labels.some(label => label.name === triageLabel));
+      assert.match(resumed.results[0].followups.join(' '), /comment.*human review/i);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+});
+
+test('persisted pending comment intent reconciles a lost response but never replays an absent comment', () => {
+  for (const deleted of [false, true]) {
+    const directory = mkdtempSync(join(tmpdir(), 'triage-progress-'));
+    try {
+      const fixture = fakeGitHub();
+      const client = fixture.client();
+      const plan = planFrom(client);
+      const file = join(directory, 'plan.json');
+      const save = updated => writeFileSync(file, JSON.stringify(updated));
+      let posted = false;
+      fixture.state.hook = (phase, call) => {
+        if (phase === 'after' && call.method === 'POST' && call.path.endsWith('/comments')) {
+          posted = true;
+          throw new Error('Connection reset after commit');
+        }
+        if (posted && phase === 'before' && call.method === 'GET' && call.path.includes('/issues/1')) {
+          throw new Error('Readback unavailable');
+        }
+      };
+      assert.equal(apply(client, options, plan, () => {}, save).status, 'blocked');
+      const persisted = JSON.parse(readFileSync(file, 'utf8'));
+      assert.equal(persisted.issues[0].comment_progress[0].status, 'pending');
+      if (deleted) {
+        fixture.state.comments.set(1, []);
+      }
+      fixture.state.hook = () => {};
+      const resumed = apply(fixture.client(), options, persisted, () => {}, save);
+      assert.equal(resumed.status, deleted ? 'followup' : 'complete');
+      assert.equal(
+        fixture.state.writes.filter(call => call.method === 'POST' && call.path.endsWith('/comments')).length,
+        1,
+      );
+      assert.equal(
+        fixture.state.issues[0].labels.some(label => label.name === triageLabel),
+        deleted,
+      );
+      assert.equal(
+        JSON.parse(readFileSync(file, 'utf8')).issues[0].comment_progress[0].status,
+        deleted ? 'pending' : 'verified',
+      );
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+});
+
+test('comment progress persistence failures block writes before intent or after incomplete verification', () => {
+  for (const failedStatus of ['pending', 'verified']) {
+    const fixture = fakeGitHub();
+    const client = fixture.client();
+    const plan = planFrom(client);
+    const result = apply(
+      client,
+      options,
+      plan,
+      () => {},
+      updated => {
+        if (updated.issues[0].comment_progress.some(progress => progress.status === failedStatus)) {
+          throw new Error('Disk full');
+        }
+      },
+    );
+    assert.equal(result.status, 'blocked');
+    assert.equal(fixture.state.writes.length, failedStatus === 'pending' ? 0 : 1);
+    assert.ok(fixture.state.issues[0].labels.some(label => label.name === triageLabel));
+  }
+});
+
+test('old or invalid comment progress cannot silently enable resumed writes', () => {
+  const fixture = fakeGitHub();
+  const client = fixture.client();
+  const plan = planFrom(client);
+  for (const progress of [
+    undefined,
+    [{ status: 'verified', body: 'Not an approved comment', id: 1 }],
+    [{ status: 'verified', body: normalActions()[3].value }],
+  ]) {
+    plan.issues[0].comment_progress = progress;
+    assert.throws(() => apply(client, options, plan), /comment progress/);
+  }
+  assert.equal(fixture.state.writes.length, 0);
+});
+
 test('failed edits retain triage; unrelated safe work continues; a resumed attempt is read before retry', () => {
   const fixture = fakeGitHub([issue(1), issue(2)]);
   const client = fixture.client();
