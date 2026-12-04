@@ -3,7 +3,13 @@ import * as React from 'react';
 import { Icon } from '@fluentui/react';
 import type { IContextualMenuItem, IContextualMenuProps } from '@fluentui/react';
 import { getIntrinsicElementProps } from '@fluentui/react-components';
-import type { MenuItemProps, MenuGroupHeaderProps, MenuItemCheckboxProps, MenuProps } from '@fluentui/react-components';
+import type {
+  MenuItemProps,
+  MenuGroupHeaderProps,
+  MenuItemCheckboxProps,
+  MenuDividerProps,
+  MenuProps,
+} from '@fluentui/react-components';
 
 // v9's native props allow-list only contains bubble-phase event handlers, so capture variants
 // (e.g. `onPointerDownCapture`) are forwarded when their base handler would be.
@@ -56,6 +62,15 @@ export const shimMenuItemCheckboxProps = (props: IContextualMenuItem): MenuItemC
     name: props.text || 'name',
     value: props.value || 'value',
   };
+};
+
+export const shimMenuDividerProps = (props: IContextualMenuItem): MenuDividerProps => {
+  // Dividers render a plain div, so menu item slots (`icon`, `secondaryContent`) and `disabled` don't apply.
+  return {
+    ...getDivProps(props),
+    'aria-label': props.ariaLabel,
+    children: props.text,
+  } as MenuDividerProps;
 };
 
 export const shimMenuHeaderProps = (props: IContextualMenuItem): MenuGroupHeaderProps => {
