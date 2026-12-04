@@ -58,6 +58,6 @@ export type CarouselState = ComponentState<CarouselSlots> &
 
 export type CarouselContextValues = {
   carousel: CarouselContextValue;
-  /** Narrow slice for `CarouselCard`, so cards skip page-change renders. */
-  card: CarouselCardContextValue;
+  /** Narrow slice for `CarouselCard`, so cards skip page-change renders. Falls back to `carousel` when omitted. */
+  card?: CarouselCardContextValue;
 };
