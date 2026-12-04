@@ -4,7 +4,6 @@ export { getReactFiberFromNode } from './getReactFiberFromNode';
 export { mergeArrowOffset } from './mergeArrowOffset';
 export { toPhysicalPlacement } from './toPhysicalPlacement';
 export { resolvePositioningShorthand } from './resolvePositioningShorthand';
-export { useCallbackRef } from './useCallbackRef';
 export { debounce } from './debounce';
 export { hasAutofocusFilter } from './hasAutoFocusFilter';
 export { normalizeAutoSize } from './normalizeAutoSize';
