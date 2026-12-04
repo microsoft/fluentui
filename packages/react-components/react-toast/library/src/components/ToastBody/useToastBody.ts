@@ -16,7 +16,12 @@ export const useToastBodyBase_unstable = (
   props: ToastBodyBaseProps,
   ref: React.Ref<HTMLElement>,
 ): ToastBodyBaseState => {
-  const { subtitle, ...rest } = props;
+  const {
+    subtitle,
+    // the root always renders its own children
+    dangerouslySetInnerHTML: _dangerouslySetInnerHTML,
+    ...rest
+  } = props;
   const { bodyId } = useToastContainerContext();
   return {
     components: {

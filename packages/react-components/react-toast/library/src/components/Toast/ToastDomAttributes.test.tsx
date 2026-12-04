@@ -82,4 +82,23 @@ describe('Toast DOM attributes', () => {
     expect(attributeNames(getByTestId('body'))).toEqual(['class', 'data-testid', 'id']);
     expect(attributeNames(getByTestId('footer'))).toEqual(['class', 'data-testid']);
   });
+
+  it.each([
+    ['Toast', Toast],
+    ['ToastTitle', ToastTitle],
+    ['ToastBody', ToastBody],
+    ['ToastFooter', ToastFooter],
+  ] as const)('does not forward dangerouslySetInnerHTML to the %s root', (_, Component) => {
+    const innerHTML: Pick<React.HTMLAttributes<HTMLElement>, 'dangerouslySetInnerHTML'> = {
+      dangerouslySetInnerHTML: { __html: '<b>injected</b>' },
+    };
+    const { getByTestId } = render(
+      <Component data-testid="root" {...innerHTML}>
+        Content
+      </Component>,
+    );
+
+    expect(getByTestId('root').textContent).toBe('Content');
+    expect(getByTestId('root').querySelector('b')).toBeNull();
+  });
 });

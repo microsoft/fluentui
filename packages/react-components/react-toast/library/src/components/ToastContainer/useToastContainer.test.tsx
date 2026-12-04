@@ -48,4 +48,35 @@ describe('useToastContainer_unstable root props', () => {
       'tabIndex',
     ]);
   });
+
+  it('does not forward the dangerouslySetInnerHTML prop to the root slot', () => {
+    // `createToaster` copies Toaster props, such as `dangerouslySetInnerHTML`, onto the toast object
+    const props: ToastContainerProps & Pick<React.HTMLAttributes<HTMLDivElement>, 'dangerouslySetInnerHTML'> = {
+      announce: () => null,
+      close: () => null,
+      content: 'content',
+      data: {},
+      imperativeRef: { current: null },
+      intent: 'info',
+      onStatusChange: jest.fn(),
+      order: 0,
+      pauseOnHover: false,
+      pauseOnWindowBlur: false,
+      politeness: 'polite',
+      position: 'bottom-end',
+      priority: 0,
+      remove: () => null,
+      timeout: -1,
+      timer: { onTimeout: () => null, running: false, timeout: -1 },
+      toastId: 'toast',
+      toasterId: 'toaster',
+      tryRestoreFocus: () => null,
+      updateId: 0,
+      visible: true,
+      dangerouslySetInnerHTML: { __html: '<b>injected</b>' },
+    };
+    const { result } = renderHook(() => useToastContainer_unstable(props, React.createRef<HTMLElement>()));
+
+    expect(result.current.root).not.toHaveProperty('dangerouslySetInnerHTML');
+  });
 });

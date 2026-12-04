@@ -28,7 +28,14 @@ export const useTagPickerControlBase_unstable = (
   props: TagPickerControlBaseProps,
   ref: React.Ref<HTMLDivElement>,
 ): TagPickerControlBaseState => {
-  const { toggleOn = 'mousedown', expandIcon: expandIconProp, secondaryAction: secondaryActionProp, ...rest } = props;
+  const {
+    toggleOn = 'mousedown',
+    expandIcon: expandIconProp,
+    secondaryAction: secondaryActionProp,
+    // the root always renders its own children
+    dangerouslySetInnerHTML: _dangerouslySetInnerHTML,
+    ...rest
+  } = props;
   const pendingOpen = React.useRef<boolean | undefined>(undefined);
   const targetRef = useTagPickerContext_unstable(ctx => ctx.targetRef);
   const triggerRef = useTagPickerContext_unstable(ctx => ctx.triggerRef);

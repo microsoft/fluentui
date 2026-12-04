@@ -12,6 +12,12 @@ import type { ToastFooterProps, ToastFooterState } from './ToastFooter.types';
  * @param ref - reference to root HTMLElement of ToastFooter
  */
 export const useToastFooter_unstable = (props: ToastFooterProps, ref: React.Ref<HTMLElement>): ToastFooterState => {
+  const {
+    // the root always renders its own children
+    dangerouslySetInnerHTML: _dangerouslySetInnerHTML,
+    ...rest
+  } = props;
+
   return {
     components: {
       root: 'div',
@@ -22,7 +28,7 @@ export const useToastFooter_unstable = (props: ToastFooterProps, ref: React.Ref<
         // `ref` is wrongly assigned to be `HTMLElement` instead of `HTMLDivElement`
         // but since it would be a breaking change to fix it, we are casting ref to it's proper type
         ref: ref as React.Ref<HTMLDivElement>,
-        ...props,
+        ...rest,
       },
       { elementType: 'div' },
     ),

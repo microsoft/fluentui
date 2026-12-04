@@ -19,7 +19,13 @@ export const useToastTitleBase_unstable = (
   props: ToastTitleBaseProps,
   ref: React.Ref<HTMLElement>,
 ): ToastTitleBaseState => {
-  const { action, media, ...rest } = props;
+  const {
+    action,
+    media,
+    // the root always renders its own children
+    dangerouslySetInnerHTML: _dangerouslySetInnerHTML,
+    ...rest
+  } = props;
   const { intent, titleId } = useToastContainerContext();
 
   return {

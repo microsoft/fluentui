@@ -34,7 +34,12 @@ export const useTagPickerInputBase_unstable = (
 ): TagPickerInputBaseState => {
   // NOTE: `supportsSize` is intentionally not used here. `TagPickerInput` has no `size` prop, its size comes from
   // `TagPickerContext` and uses a different scale (`'medium' | 'large' | 'extra-large'`) than `Field` size.
-  const { clearable: _clearable, ...fieldProps } = useFieldControlProps_unstable(props, {
+  const {
+    clearable: _clearable,
+    // `input` is a void element and cannot have inner HTML
+    dangerouslySetInnerHTML: _dangerouslySetInnerHTML,
+    ...fieldProps
+  } = useFieldControlProps_unstable(props, {
     supportsLabelFor: true,
     supportsRequired: true,
   });

@@ -53,4 +53,46 @@ describe('TagPicker DOM attributes', () => {
       'value',
     ]);
   });
+
+  it('does not forward dangerouslySetInnerHTML to the control root', () => {
+    const { getByTestId, queryByTestId } = render(
+      <TagPicker>
+        <TagPickerControl
+          data-testid="control"
+          {...({
+            dangerouslySetInnerHTML: { __html: '<b data-testid="injected">injected</b>' },
+          } as Pick<React.HTMLAttributes<HTMLDivElement>, 'dangerouslySetInnerHTML'>)}
+        >
+          <TagPickerInput aria-label="Pick" data-testid="input" />
+        </TagPickerControl>
+        <TagPickerList>
+          <TagPickerOption value="apple">Apple</TagPickerOption>
+        </TagPickerList>
+      </TagPicker>,
+    );
+
+    expect(getByTestId('control').contains(getByTestId('input'))).toBe(true);
+    expect(queryByTestId('injected')).toBeNull();
+  });
+
+  it('does not forward dangerouslySetInnerHTML to the input', () => {
+    const { getByTestId } = render(
+      <TagPicker>
+        <TagPickerControl>
+          <TagPickerInput
+            aria-label="Pick"
+            data-testid="input"
+            {...({
+              dangerouslySetInnerHTML: { __html: 'injected' },
+            } as Pick<React.InputHTMLAttributes<HTMLInputElement>, 'dangerouslySetInnerHTML'>)}
+          />
+        </TagPickerControl>
+        <TagPickerList>
+          <TagPickerOption value="apple">Apple</TagPickerOption>
+        </TagPickerList>
+      </TagPicker>,
+    );
+
+    expect(getByTestId('input').innerHTML).toBe('');
+  });
 });
