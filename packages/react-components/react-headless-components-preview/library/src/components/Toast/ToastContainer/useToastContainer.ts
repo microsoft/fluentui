@@ -11,6 +11,7 @@ import {
 } from '@fluentui/react-utilities';
 import { useFluent_unstable } from '@fluentui/react-shared-contexts';
 import { Delete } from '@fluentui/keyboard-keys';
+import { reportToastStatus_unstable } from '@fluentui/react-toast';
 import type { ToastPoliteness, ToastStatus, ToasterOptions } from '@fluentui/react-toast';
 import type { ToastContainerProps, ToastContainerState } from './ToastContainer.types';
 import { usePausableTimer } from './usePausableTimer';
@@ -28,11 +29,12 @@ const intentPolitenessMap: Record<NonNullable<ToastContainerProps['intent']>, To
 export const useToastContainer = (props: ToastContainerProps, ref: React.Ref<HTMLElement>): ToastContainerState => {
   const {
     visible,
+    queued,
     children,
     close: closeProp,
     remove,
     updateId,
-    onStatusChange,
+    onStatusChange: _onStatusChange,
     data,
     timeout = -1,
     intent = 'info',
@@ -64,6 +66,7 @@ export const useToastContainer = (props: ToastContainerProps, ref: React.Ref<HTM
   const hoverPauseRef = React.useRef(false);
   const windowBlurPauseRef = React.useRef(false);
   const focusedToastBeforeClose = React.useRef(false);
+  const hasBeenVisibleRef = React.useRef(false);
 
   const close = useEventCallback(() => {
     const activeElement = targetDocument?.activeElement;
@@ -74,7 +77,7 @@ export const useToastContainer = (props: ToastContainerProps, ref: React.Ref<HTM
     closeProp();
   });
 
-  const reportStatus = useEventCallback((status: ToastStatus) => onStatusChange?.(null, { status, ...props }));
+  const reportStatus = useEventCallback((status: ToastStatus) => reportToastStatus_unstable(props, status));
   const pause = useEventCallback(() => setRunning(false));
   const play = useEventCallback(() => {
     if (imperativePauseRef.current || hoverPauseRef.current || windowBlurPauseRef.current) {
@@ -117,8 +120,32 @@ export const useToastContainer = (props: ToastContainerProps, ref: React.Ref<HTM
   });
 
   React.useEffect(() => {
-    return () => reportStatus('unmounted');
-  }, [reportStatus]);
+    if (visible) {
+      hasBeenVisibleRef.current = true;
+    }
+  }, [visible]);
+
+  const cancelPendingUnmountRef = React.useRef<(() => void) | null>(null);
+  React.useEffect(() => {
+    cancelPendingUnmountRef.current?.();
+    cancelPendingUnmountRef.current = null;
+    return () => {
+      if (!queued || hasBeenVisibleRef.current) {
+        reportStatus('unmounted');
+        return;
+      }
+
+      let cancelled = false;
+      cancelPendingUnmountRef.current = () => {
+        cancelled = true;
+      };
+      queueMicrotask(() => {
+        if (!cancelled) {
+          reportStatus('unmounted');
+        }
+      });
+    };
+  }, [queued, reportStatus]);
 
   React.useEffect(() => {
     if (!targetDocument || !pauseOnWindowBlur) {
@@ -168,7 +195,7 @@ export const useToastContainer = (props: ToastContainerProps, ref: React.Ref<HTM
       stack.removeEventListener('focusin', onFocusIn);
       stack.removeEventListener('focusout', onFocusOut);
     };
-  }, [pause, targetDocument]);
+  }, [pause, targetDocument, visible]);
 
   React.useEffect(() => {
     if (!visible) {
@@ -179,14 +206,24 @@ export const useToastContainer = (props: ToastContainerProps, ref: React.Ref<HTM
     reportStatus('visible');
   }, [visible, play, reportStatus, updateId]);
 
-  usePausableTimer({ timeout, running, onTimeout: close, resetKey: updateId });
+  // Queued toasts must not count down before they are shown.
+  usePausableTimer({ timeout, running: running && visible, onTimeout: close, resetKey: updateId });
 
+  const removedToastRef = React.useRef<{ toastId: string; order: number } | null>(null);
   React.useEffect(() => {
-    if (!visible) {
-      reportStatus('dismissed');
+    if (visible) {
+      removedToastRef.current = null;
+    } else if (
+      !queued &&
+      (!removedToastRef.current ||
+        removedToastRef.current.toastId !== props.toastId ||
+        removedToastRef.current.order !== props.order)
+    ) {
+      removedToastRef.current = { toastId: props.toastId, order: props.order };
       remove();
+      reportStatus('dismissed');
     }
-  }, [visible, remove, reportStatus]);
+  }, [visible, queued, props.toastId, props.order, remove, reportStatus]);
 
   React.useEffect(() => {
     return () => {
