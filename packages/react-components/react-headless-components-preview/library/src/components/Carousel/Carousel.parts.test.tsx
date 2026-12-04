@@ -101,9 +101,6 @@ describe('render fan-out', () => {
       </LegacyCarousel>,
     );
     const cards = Array.from(document.querySelectorAll('[data-carousel-card]'));
-    expect(cards.map(card => card.getAttribute('aria-label'))).toEqual([
-      'Item 1 / 2',
-      'Item 2 / 2',
-    ]);
+    expect(cards.map(card => card.getAttribute('aria-label'))).toEqual(['Item 1 / 2', 'Item 2 / 2']);
   });
 });
