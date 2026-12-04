@@ -42,4 +42,13 @@ describe('listScrollParents', () => {
     expect(scrollParents).toContain(scrollParent2);
     expect(scrollParents).toContain(document.body);
   });
+
+  it('includes ancestors that hide their overflow, which scripts can scroll', () => {
+    const hidden = document.body.appendChild(document.createElement('div'));
+    hidden.style.overflow = 'hidden';
+    const child = hidden.appendChild(document.createElement('div'));
+    expect(listScrollParents(child, true)).toEqual([hidden, document.body]);
+    // Without `includeHidden` (e.g. for the `scrollParent` boundary), as before
+    expect(listScrollParents(child)).toEqual([document.body]);
+  });
 });

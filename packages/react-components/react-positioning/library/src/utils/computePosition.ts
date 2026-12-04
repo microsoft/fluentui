@@ -26,6 +26,7 @@ import {
   NO_OFFSET,
   px,
   rect,
+  setInlineStyle,
 } from './domGeometry';
 
 type Options = {
@@ -34,9 +35,14 @@ type Options = {
   options?: PositioningOptions;
   isRtl?: boolean;
   arrow?: HTMLElement | null;
+  /** Writes an inline style of the container */
+  setStyle?: (element: HTMLElement, property: string, value: string) => void;
+  /** Stops writing once it returns true (e.g. after the position manager is disposed) */
+  stopped?: () => boolean;
 };
 type Axis = 'x' | 'y';
 type Coords = Record<Axis, number>;
+/** @internal */
 export type ComputePositionResult = Coords & {
   placement: PositioningPlacement;
   /** Arrow offset along the alignment axis, `undefined` without an arrow */
@@ -109,7 +115,15 @@ const shiftOverflow = (coords: Coords, axis: Axis, overflow: SideObject) =>
 export async function computePosition(
   target: TargetElement,
   container: HTMLElement,
-  { placement: initial = BOTTOM, strategy, options = {}, isRtl, arrow }: Options,
+  {
+    placement: initial = BOTTOM,
+    strategy,
+    options = {},
+    isRtl,
+    arrow,
+    stopped,
+    setStyle: write = setInlineStyle,
+  }: Options,
 ): Promise<ComputePositionResult> {
   const {
     autoSize: rawAutoSize,
@@ -128,7 +142,7 @@ export async function computePosition(
   } = options;
   const css = container.style;
   // An empty value removes the property
-  const setStyle = (property: string, value = '') => css.setProperty(property, value);
+  const setStyle = (property: string, value = '') => write(container, property, value);
   const autoSize = getAutoSizeDimensions(rawAutoSize);
   for (const dimension of autoSize) {
     setStyle('box-sizing');
@@ -141,6 +155,9 @@ export async function computePosition(
   // event), move it first ("measures an auto-sized list after observers..." regressions). A run started within the
   // wait measures the auto-size styles of the previous one, like Floating UI. Later measurements are synchronous.
   await await await 0;
+  if (stopped?.()) {
+    return {} as ComputePositionResult;
+  }
   const rtl = getStyle(container).direction === 'rtl';
   const referenceElement = 'nodeType' in target ? target : target.contextElement || getRoot(container);
   const clip = (element: Element, boundary?: PositioningBoundary | null) =>
@@ -239,7 +256,7 @@ export async function computePosition(
       const property = '--fui-match-target-size';
       setStyle(property, px(r.width));
       if (!css.width) {
-        css.width = `var(${property})`;
+        setStyle('width', `var(${property})`);
       }
       matchWidth = undefined;
       if (resetsLeft) {
@@ -356,9 +373,12 @@ export async function computePosition(
     ? overflow({ ...floating, ...coords }, visibilityClip)
     : intersectionOverflow;
   const { clientWidth, clientHeight } = getRoot(container);
-  // Visibility can't be determined without a layout viewport (e.g. in jsdom)
+  // Visibility can't be determined without a layout viewport (e.g. in jsdom), nothing is visible in an empty clip
   const isHidden = (values: SideObject, box: PositioningRect) =>
-    !!(clientWidth || clientHeight) && SIDES.some((side, index) => values[side] >= box[index % 2 ? 'width' : 'height']);
+    !!(clientWidth || clientHeight) &&
+    (visibilityClip.width <= 0 ||
+      visibilityClip.height <= 0 ||
+      SIDES.some((side, index) => values[side] >= box[index % 2 ? 'width' : 'height']));
   return {
     ...coords,
     placement,
