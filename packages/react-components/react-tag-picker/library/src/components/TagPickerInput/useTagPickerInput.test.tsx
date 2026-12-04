@@ -2,10 +2,20 @@ import { renderHook, act } from '@testing-library/react-hooks';
 import { ArrowLeft, Backspace, Enter, Space } from '@fluentui/keyboard-keys';
 import { Field } from '@fluentui/react-field';
 import * as React from 'react';
+import { fireEvent, render } from '@testing-library/react';
+import type { ForwardRefComponent } from '@fluentui/react-utilities';
 
 import { TagPickerContextProvider } from '../../contexts/TagPickerContext';
 import type { TagPickerContextValue } from '../../contexts/TagPickerContext';
-import { useTagPickerInput_unstable } from './useTagPickerInput';
+import { useTagPickerInputBase_unstable, useTagPickerInput_unstable } from './useTagPickerInput';
+import type { TagPickerInputBaseProps } from './TagPickerInput.types';
+import { renderTagPickerInput_unstable } from './renderTagPickerInput';
+import { TagPickerInput } from './TagPickerInput';
+import { tagPickerInputCSSRules } from '../../utils/tokens';
+
+const BaseInput: ForwardRefComponent<TagPickerInputBaseProps> = React.forwardRef((props, ref) =>
+  renderTagPickerInput_unstable(useTagPickerInputBase_unstable(props, ref)),
+);
 
 const findLastFocusable = jest.fn();
 jest.mock('@fluentui/react-tabster', () => ({
@@ -43,6 +53,105 @@ const wrap = (overrides: Partial<TagPickerContextValue> = {}): React.FC<{ childr
   );
   return Wrapper;
 };
+
+describe('input stretch measurements', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it.each([
+    [100, ''],
+    [101, ''],
+    [102, '100%'],
+  ])('sets the styled width on mount for scrollWidth %s and offsetWidth 100', (scrollWidth, expectedWidth) => {
+    jest.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(scrollWidth);
+    jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+    const { getByRole } = render(<TagPickerInput />, { wrapper: wrap() });
+
+    expect(getByRole('combobox').style.getPropertyValue(tagPickerInputCSSRules.width)).toBe(expectedWidth);
+  });
+
+  it('updates the styled width on native input events and removes the listener on unmount', () => {
+    const scrollWidth = jest.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(100);
+    const offsetWidth = jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+    const { getByRole, unmount } = render(<TagPickerInput />, { wrapper: wrap() });
+    const input = getByRole('combobox');
+
+    scrollWidth.mockReturnValue(120);
+    fireEvent.input(input);
+    expect(input.style.getPropertyValue(tagPickerInputCSSRules.width)).toBe('100%');
+
+    scrollWidth.mockReturnValue(101);
+    fireEvent.input(input);
+    expect(input.style.getPropertyValue(tagPickerInputCSSRules.width)).toBe('');
+
+    unmount();
+    scrollWidth.mockClear();
+    offsetWidth.mockClear();
+    fireEvent.input(input);
+    expect(scrollWidth).not.toHaveBeenCalled();
+    expect(offsetWidth).not.toHaveBeenCalled();
+  });
+
+  it('remeasures the styled width when selectedOptions changes with a stable triggerRef', () => {
+    const scrollWidth = jest.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(100);
+    jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+    const context = makeContext();
+    const { getByRole, rerender } = render(
+      <TagPickerContextProvider value={context}>
+        <TagPickerInput />
+      </TagPickerContextProvider>,
+    );
+    const input = getByRole('combobox');
+    expect(input.style.getPropertyValue(tagPickerInputCSSRules.width)).toBe('');
+
+    scrollWidth.mockReturnValue(120);
+    rerender(
+      <TagPickerContextProvider value={{ ...context, selectedOptions: ['tag'] }}>
+        <TagPickerInput />
+      </TagPickerContextProvider>,
+    );
+    expect(input.style.getPropertyValue(tagPickerInputCSSRules.width)).toBe('100%');
+
+    scrollWidth.mockReturnValue(100);
+    rerender(
+      <TagPickerContextProvider value={{ ...context, selectedOptions: [] }}>
+        <TagPickerInput />
+      </TagPickerContextProvider>,
+    );
+    expect(input.style.getPropertyValue(tagPickerInputCSSRules.width)).toBe('');
+  });
+
+  it('does not measure or write stretch styles for the base input on mount, input or selection changes', () => {
+    const scrollWidth = jest.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(120);
+    const offsetWidth = jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+    const setProperty = jest.spyOn(CSSStyleDeclaration.prototype, 'setProperty');
+    const removeProperty = jest.spyOn(CSSStyleDeclaration.prototype, 'removeProperty');
+    const context = makeContext();
+    const inputRef = React.createRef<HTMLInputElement>();
+    const { getByRole, rerender, unmount } = render(
+      <TagPickerContextProvider value={context}>
+        <BaseInput ref={inputRef} />
+      </TagPickerContextProvider>,
+    );
+    const input = getByRole('combobox');
+    expect(inputRef.current).toBe(input);
+    expect(context.triggerRef.current).toBe(input);
+    fireEvent.input(input);
+    rerender(
+      <TagPickerContextProvider value={{ ...context, selectedOptions: ['tag'] }}>
+        <BaseInput ref={inputRef} />
+      </TagPickerContextProvider>,
+    );
+    expect(input.style.getPropertyValue(tagPickerInputCSSRules.width)).toBe('');
+    unmount();
+
+    expect(scrollWidth).not.toHaveBeenCalled();
+    expect(offsetWidth).not.toHaveBeenCalled();
+    expect(setProperty).not.toHaveBeenCalledWith(tagPickerInputCSSRules.width, expect.anything());
+    expect(removeProperty).not.toHaveBeenCalledWith(tagPickerInputCSSRules.width);
+  });
+});
 
 describe('useTagPickerInput_unstable', () => {
   it('renders the input with type="text"', () => {
