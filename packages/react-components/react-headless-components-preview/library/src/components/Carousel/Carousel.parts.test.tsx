@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { fireEvent, render, screen, act } from '@testing-library/react';
 import { isConformant } from '../../testing/isConformant';
 import {
   Carousel,
@@ -51,5 +52,33 @@ Object.entries(parts).forEach(([name, Component]) => {
       requiredProps: { 'data-testid': 'part', ...(name === 'CarouselViewport' && { children: ['First', 'Second'] }) },
       disabledTests: ['has-top-level-file-extra'],
     });
+  });
+});
+
+describe('render fan-out', () => {
+  it('does not re-render cards on a page change', () => {
+    // A card calls getSlideLabel once per render, so the calls count the card renders.
+    const cardRenders: number[] = [0, 0, 0, 0, 0];
+    const getSlideLabel = (position: number, total: number) => {
+      cardRenders[position - 1]++;
+      return `Slide ${position} of ${total}`;
+    };
+    render(
+      <Carousel aria-label="Notes" getSlideLabel={getSlideLabel}>
+        <CarouselPrevious />
+        <CarouselViewport>
+          {[0, 1, 2, 3, 4].map(i => (
+            <CarouselCard key={i}>{`Slide ${i}`}</CarouselCard>
+          ))}
+        </CarouselViewport>
+        <CarouselNext />
+        <CarouselNav>{() => <CarouselNavButton />}</CarouselNav>
+      </Carousel>,
+    );
+    const before = [...cardRenders];
+    fireEvent.click(screen.getByRole('button', { name: /next/i }));
+    act(() => undefined);
+    expect(screen.getAllByRole('tab', { selected: true })[0]).toHaveAttribute('aria-label', 'Page 2 of 5');
+    expect(cardRenders).toEqual(before);
   });
 });

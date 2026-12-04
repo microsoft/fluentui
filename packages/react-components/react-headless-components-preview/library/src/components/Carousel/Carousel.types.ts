@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import type { ComponentProps, ComponentState, EventData, EventHandler, Slot } from '@fluentui/react-utilities';
-import type { CarouselContextValue } from './carouselContext';
+import type { CarouselCardContextValue, CarouselContextValue } from './carouselContext';
 
 export type CarouselSlots = {
   /** The labeled `role="region"` container. */
@@ -55,4 +55,6 @@ export type CarouselState = ComponentState<CarouselSlots> &
 
 export type CarouselContextValues = {
   carousel: CarouselContextValue;
+  /** Narrow slice for `CarouselCard`, so cards skip page-change renders. */
+  card: CarouselCardContextValue;
 };

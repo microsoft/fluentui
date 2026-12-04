@@ -10,7 +10,7 @@ export type {
 export { renderCarousel } from './renderCarousel';
 export { useCarousel } from './useCarousel';
 export { useCarouselContextValues } from './useCarouselContextValues';
-export type { CarouselContextValue, CarouselPart } from './carouselContext';
+export type { CarouselCardContextValue, CarouselContextValue, CarouselPart } from './carouselContext';
 export { useCarouselContext } from './carouselContext';
 
 export { CarouselViewport, renderCarouselViewport, useCarouselViewport } from './CarouselViewport';
