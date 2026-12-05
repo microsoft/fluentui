@@ -40,24 +40,40 @@ export const PRESENCE_MOTION_DEFINITION = Symbol('PRESENCE_MOTION_DEFINITION');
 export const PRESENCE_COMPONENT_OPTIONS = Symbol('PRESENCE_COMPONENT_OPTIONS');
 
 /**
- * Collects keys that are required in at least one union branch of `MotionParams`.
+ * Selects explicitly declared property keys of a branch, excluding index signatures
+ * (`string`, `number`, `symbol`, and template-literal index patterns) whose broad keys
+ * can absorb required literal keys in `keyof`.
  */
-type RequiredInSomeBranch<MotionParams> = MotionParams extends unknown
-  ? { [Key in keyof MotionParams]-?: {} extends Pick<MotionParams, Key> ? never : Key }[keyof MotionParams]
+type ExplicitKeys<Branch> = Branch extends unknown
+  ? keyof { [Key in keyof Branch as {} extends Record<Key, 1> ? never : Key]: 1 }
   : never;
 
 /**
- * Selects keys common to and optional in every union branch of `MotionParams`.
- * Directional `.In` and `.Out` components omit opposite and `in` pose props at runtime,
- * so only props that are optional in every branch can safely be mapped in `poseProps` or stripped.
+ * Collects keys that are required in at least one union branch of `MotionParams`.
  */
-type OptionalMotionParamKeys<MotionParams> = Exclude<keyof MotionParams, RequiredInSomeBranch<MotionParams>>;
+type RequiredInSomeBranch<MotionParams> = MotionParams extends unknown
+  ? { [Key in keyof MotionParams]-?: {} extends Pick<MotionParams, Key> ? never : Key }[ExplicitKeys<MotionParams>]
+  : never;
+
+/**
+ * Selects explicitly declared keys common to and optional in every union branch of `MotionParams`.
+ * Directional `.In` and `.Out` components omit opposite and `in` pose props at runtime,
+ * so only explicitly declared props that are optional in every branch can safely be mapped in `poseProps` or stripped.
+ */
+type OptionalMotionParamKeys<MotionParams> = Exclude<
+  Extract<ExplicitKeys<MotionParams>, keyof MotionParams>,
+  RequiredInSomeBranch<MotionParams>
+>;
 
 /**
  * Selects optional motion parameter keys eligible for `poseProps` mappings, excluding timing keys
- * (`BasePresenceParams`) so coupled neutral fills cannot collide with `.Out` timing precedence.
+ * (`BasePresenceParams`) so coupled neutral fills cannot collide with `.Out` timing precedence,
+ * and excluding `'__proto__'` so neutral assignment cannot invoke `Object.prototype.__proto__`.
  */
-type PoseCandidateKeys<MotionParams> = Exclude<OptionalMotionParamKeys<MotionParams>, keyof BasePresenceParams>;
+type PoseCandidateKeys<MotionParams> = Exclude<
+  OptionalMotionParamKeys<MotionParams>,
+  keyof BasePresenceParams | '__proto__'
+>;
 
 /**
  * Evaluates to `true` if `Anchor` and `Key` have non-identical defined value types in any union branch.
@@ -263,9 +279,7 @@ type DirectionalMotionParams<MotionParams extends Record<string, MotionParam>, O
   OmitKeys,
 ] extends [never]
   ? MotionParams
-  : MotionParams extends unknown
-  ? { [Key in keyof MotionParams as Key extends OmitKeys ? never : Key]: MotionParams[Key] }
-  : never;
+  : { [Key in keyof MotionParams as Key extends OmitKeys ? never : Key]: MotionParams[Key] };
 
 export type PresenceComponent<
   MotionParams extends Record<string, MotionParam> = {},
