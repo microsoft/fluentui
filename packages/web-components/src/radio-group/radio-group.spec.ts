@@ -247,7 +247,7 @@ test.describe('RadioGroup', () => {
         setValidity(...args);
       };
 
-      node.checkRadio(1);
+      node.checkRadio(1, true);
       return calls;
     });
 
@@ -606,6 +606,38 @@ test.describe('RadioGroup', () => {
     await page.keyboard.press('Tab');
     await page.keyboard.press('ArrowRight');
     await expect(wasChanged).resolves.toBeTruthy();
+  });
+
+  test('should commit form state before emitting `change` from keyboard selection', async ({ fastPage, page }) => {
+    const element = page.locator(tagName);
+    const radios = element.locator(RadioTagName);
+    const before = page.getByTestId('before');
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <button data-testid="before" type="button">before</button>
+        <${tagName} name="radio">
+          <${RadioTagName} value="foo"></${RadioTagName}>
+          <${RadioTagName} value="bar"></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    const selectedValue = element.evaluate((node: RadioGroup) => {
+      const form = node.closest('form')!;
+      return new Promise(resolve => {
+        node.addEventListener('change', () => resolve(new FormData(form).get('radio')), { once: true });
+      });
+    });
+
+    await before.focus();
+    await page.keyboard.press('Tab');
+    await expect(radios.nth(0)).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+
+    await expect(selectedValue).resolves.toBe('bar');
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('bar');
   });
 
   test('should set a child radio with a matching `value` to `checked` when value changes', async ({ fastPage }) => {
