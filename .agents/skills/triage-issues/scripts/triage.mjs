@@ -17,6 +17,59 @@ function assert(condition, message) {
   }
 }
 
+function parseOptions(args, invocation = false) {
+  const parsed = parseArgs({
+    args,
+    allowPositionals: !invocation,
+    tokens: true,
+    options: {
+      repo: { type: 'string' },
+      account: { type: 'string' },
+      task: { type: 'string' },
+      apply: { type: 'boolean' },
+      ...(invocation ? {} : { plan: { type: 'string' }, approved: { type: 'boolean' } }),
+    },
+  });
+  const seen = new Set();
+  for (const token of parsed.tokens.filter(token => token.kind === 'option')) {
+    assert(!seen.has(token.name), `Conflicting or repeated --${token.name}`);
+    seen.add(token.name);
+  }
+  if (parsed.values.task !== undefined) {
+    assert(/^[1-9]\d*$/.test(parsed.values.task), '--task must be a positive issue number');
+    parsed.values.task = Number(parsed.values.task);
+  }
+  return parsed;
+}
+
+function checkOptions(options) {
+  assert(options.repo === repo, `Only explicit --repo ${repo} is supported`);
+  assert(loginPattern.test(options.account ?? ''), 'An explicit --account LOGIN is required');
+  assert(
+    options.task === undefined || (Number.isSafeInteger(options.task) && options.task > 0),
+    '--task must be a positive issue number',
+  );
+  assert(!(options.apply && options.approved), 'Choose unattended --apply or interactive --approved, not both');
+  assert(!options.apply || options.task !== undefined, 'Unattended --apply requires --task');
+  assert(!options.approved || options.task === undefined, 'Task-issue runs require --apply, not --approved');
+}
+
+export function taskInvocation(body, task) {
+  assert(typeof body === 'string', 'Task issue body is missing');
+  const matches = [...body.matchAll(/\/triage-issues\b([^\r\n`]*)/g)];
+  assert(matches.length === 1, 'Task issue must contain exactly one /triage-issues invocation');
+  let options;
+  try {
+    options = parseOptions(matches[0][1].trim().split(/\s+/).filter(Boolean), true).values;
+    checkOptions(options);
+  } catch (error) {
+    throw new Error(`Task issue invocation: ${error.message}`);
+  }
+  assert(options.apply === true, 'Task issue invocation requires --apply');
+  assert(options.task === task, 'Task issue invocation --task must match the host-provided task issue');
+  return options;
+}
+
 function runGh(args, input, env) {
   return execFileSync('gh', args, {
     input,
@@ -30,13 +83,7 @@ function runGh(args, input, env) {
 
 // Keep one credential for the entire snapshot/apply process, including failure readback.
 export function connect(options, { gh = runGh, environment = process.env } = {}) {
-  assert(options.repo === repo, `Only --repo ${repo} is supported`);
-  assert(loginPattern.test(options.account ?? ''), 'An explicit --account LOGIN is required');
-  assert(
-    options.task === undefined || (Number.isSafeInteger(options.task) && options.task > 0),
-    '--task must be a positive issue number',
-  );
-  assert(!options.requester || loginPattern.test(options.requester), 'Invalid --requester login');
+  checkOptions(options);
   const env = { ...environment, GH_HOST: 'github.com', GH_PROMPT_DISABLED: '1', GH_PAGER: 'cat' };
   delete env.GH_DEBUG;
   delete env.DEBUG;
@@ -65,7 +112,12 @@ export function connect(options, { gh = runGh, environment = process.env } = {})
       throw new Error(error.message.replaceAll(token, '[REDACTED]'));
     }
   };
-  const verify = () => {
+  const verify = (context = options) => {
+    checkOptions(context);
+    assert(
+      context.repo === options.repo && same(context.account, options.account) && context.task === options.task,
+      'Authorization repository, account or requesting task does not match the pinned connection',
+    );
     const user = api('user');
     assert(user.type === 'User' && user.login?.toLowerCase() === options.account.toLowerCase(), 'Wrong acting account');
     const repository = api(`repos/${repo}`);
@@ -74,9 +126,64 @@ export function connect(options, { gh = runGh, environment = process.env } = {})
       repository.permissions?.triage || repository.permissions?.push,
       'Acting account needs triage or write access',
     );
-    if (options.requester) {
-      const permission = api(`repos/${repo}/collaborators/${options.requester}/permission`).permission;
-      assert(['write', 'maintain', 'admin'].includes(permission), 'Requester needs write, maintain or admin access');
+    if (context.apply) {
+      const task = api('graphql', 'POST', {
+        query: `query($number: Int!) {
+          repository(owner: "microsoft", name: "fluentui") {
+            issueOrPullRequest(number: $number) {
+              __typename
+              ... on Issue {
+                number state body lastEditedAt
+                repository { nameWithOwner }
+                author { login }
+                editor { login }
+                assignees(first: 100) { nodes { login } pageInfo { hasNextPage } }
+                labels(first: 100) { nodes { name } pageInfo { hasNextPage } }
+              }
+            }
+          }
+        }`,
+        variables: { number: options.task },
+      })?.data?.repository?.issueOrPullRequest;
+      assert(task, 'Requesting task issue not found in microsoft/fluentui');
+      assert(task.__typename === 'Issue', 'Requesting task must be an issue, not a pull request');
+      assert(
+        task.repository?.nameWithOwner === repo && task.number === options.task,
+        'Requesting task repository or number does not match',
+      );
+      assert(task.state === 'OPEN', 'Requesting task issue must be open');
+      assert(
+        typeof task.author?.login === 'string' && same(task.author.login, options.account),
+        'Task issue author must match --account',
+      );
+      assert(
+        task.assignees?.pageInfo?.hasNextPage === false && Array.isArray(task.assignees.nodes),
+        'Task issue assignees could not be fully verified',
+      );
+      assert(
+        task.assignees.nodes.some(user => typeof user.login === 'string' && same(user.login, options.account)),
+        'Task issue must be assigned to --account',
+      );
+      assert(
+        task.lastEditedAt === null ||
+          (Number.isFinite(Date.parse(task.lastEditedAt)) &&
+            typeof task.editor?.login === 'string' &&
+            same(task.editor.login, options.account)),
+        'Task issue last body editor must match --account',
+      );
+      assert(
+        task.labels?.pageInfo?.hasNextPage === false && Array.isArray(task.labels.nodes),
+        'Task issue labels could not be fully verified',
+      );
+      assert(
+        !task.labels.nodes.some(label => label.name === 'needs-human-review'),
+        'Task issue has a needs-human-review hold',
+      );
+      const invocation = taskInvocation(task.body, options.task);
+      assert(
+        same(invocation.account, options.account),
+        'Task issue invocation --account does not match pinned account',
+      );
     }
   };
   verify();
@@ -175,6 +282,7 @@ function historyCompatible(current, original, actions) {
 }
 
 export function snapshot(client, options) {
+  client.verify(options);
   const selected = [];
   let previous = -Infinity;
   let exhausted = false;
@@ -363,15 +471,10 @@ function mutate(client, number, action) {
 }
 
 export function apply(client, options, plan, record = () => {}, savePlan = () => {}) {
+  checkOptions(options);
   assert(options.apply === true || options.approved === true, 'Approval required; no writes attempted');
   validatePlan(plan, options);
   record({ event: 'plan', plan });
-  const labels = new Set(
-    client.pages(`repos/${repo}/labels`).map(label => {
-      assert(typeof label.name === 'string', 'Invalid repository labels');
-      return label.name;
-    }),
-  );
   const results = [];
   const finish = (status, reason) => ({
     status,
@@ -385,6 +488,18 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
       return actions.length ? [{ number: issue.number, actions }] : [];
     }),
   });
+  try {
+    client.verify(options);
+  } catch (error) {
+    record({ event: 'blocked', results });
+    return finish('blocked', `Authorization no longer verified: ${error.message}`);
+  }
+  const labels = new Set(
+    client.pages(`repos/${repo}/labels`).map(label => {
+      assert(typeof label.name === 'string', 'Invalid repository labels');
+      return label.name;
+    }),
+  );
   for (const original of plan.issues) {
     const result = { number: original.number, actions: [], followups: [...original.needs_human_followup] };
     const closesIssue = original.actions.some(action => action.kind === 'close');
@@ -497,7 +612,7 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         continue;
       }
       try {
-        client.verify();
+        client.verify(options);
       } catch (error) {
         record({ event: 'blocked', results });
         return finish('blocked', `Authorization no longer verified: ${error.message}`);
@@ -645,31 +760,27 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
   return finish(results.some(result => result.followups.length) ? 'followup' : 'complete');
 }
 
-export function main(args = process.argv.slice(2)) {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: {
-      repo: { type: 'string' },
-      account: { type: 'string' },
-      requester: { type: 'string' },
-      task: { type: 'string' },
-      plan: { type: 'string' },
-      apply: { type: 'boolean' },
-      approved: { type: 'boolean' },
-    },
-  });
+export function main(
+  args = process.argv.slice(2),
+  { gh = runGh, environment = process.env, record = value => process.stdout.write(`${JSON.stringify(value)}\n`) } = {},
+) {
+  const { values, positionals } = parseOptions(args);
   const [command] = positionals;
-  assert(positionals.length === 1 && ['snapshot', 'apply'].includes(command), 'Use snapshot or apply');
+  assert(
+    positionals.length === 1 && ['snapshot', 'authorize', 'apply'].includes(command),
+    'Use snapshot, authorize or apply',
+  );
   assert(!(values.apply && values.approved), 'Choose unattended --apply or interactive --approved, not both');
-  assert(command === 'apply' || (!values.apply && !values.approved && !values.plan), 'Snapshot is read-only');
-  const options = { ...values, ...(values.task === undefined ? {} : { task: Number(values.task) }) };
+  assert(command === 'apply' || (!values.approved && !values.plan), 'Only apply accepts --approved or --plan');
+  assert(command !== 'authorize' || values.apply, 'Authorize requires unattended --apply');
+  const options = { ...values };
   assert(command !== 'apply' || values.plan, 'Apply requires --plan FILE');
   assert(command !== 'apply' || values.apply || values.approved, 'Approval required; no writes attempted');
-  const client = connect(options);
-  const record = value => process.stdout.write(`${JSON.stringify(value)}\n`);
+  const client = connect(options, { gh, environment });
   let result;
-  if (command === 'snapshot') {
+  if (command === 'authorize') {
+    result = { status: 'authorized', repo, account: options.account, task: options.task };
+  } else if (command === 'snapshot') {
     result = snapshot(client, options);
   } else {
     const path = resolve(values.plan);
