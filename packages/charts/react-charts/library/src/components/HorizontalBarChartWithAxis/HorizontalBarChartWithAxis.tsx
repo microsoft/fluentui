@@ -6,6 +6,7 @@ import type { ScaleLinear as D3ScaleLinear } from 'd3-scale';
 import { scaleLinear as d3ScaleLinear, scaleBand as d3ScaleBand } from 'd3-scale';
 import type { Legend } from '../../components/Legends/Legends.types';
 import { Legends } from '../../components/Legends/Legends';
+import { useArrowNavigationGroup } from '@fluentui/react-tabster';
 import { useId } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
 import type {
@@ -77,6 +78,9 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
   let _yAxisPadding: number = props.yAxisPadding ?? 0.5;
   const { cartesianChartRef, legendsRef: _legendsRef } = useImageExport(props.componentRef, props.hideLegend);
   const styles = useHorizontalBarChartWithAxisStyles(props);
+  // The bars are one below the other, so Up and Down move between them. The mover follows the document order,
+  // and _getGraphData puts the bar groups into the document in their order on the screen.
+  const _arrowNavigationAttributes = useArrowNavigationGroup({ axis: 'vertical', circular: true });
   const X_ORIGIN: number = 0;
 
   const [color, setColor] = React.useState<string>('');
@@ -184,7 +188,11 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
     let allBars: JSXElement[] = [];
     // when the chart mounts, the xRange[1] is sometimes seen to be < 0 (like -40) while xRange[0] > 0.
     if (xRange[0] < xRange[1]) {
-      allBars = stackedChartData.map((singleBarData, groupIndex) => {
+      // From the top bar group to the bottom one, whatever the category order or the y values.
+      const groupsTopToBottom = [...stackedChartData].sort(
+        (groupA, groupB) => yBarScale(groupA[0].y) - yBarScale(groupB[0].y),
+      );
+      allBars = groupsTopToBottom.map((singleBarData, groupIndex) => {
         const groupBars =
           _yAxisType === YAxisType.NumericAxis
             ? _createNumericBars(
@@ -299,48 +307,6 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
         }
       });
     }
-  }
-
-  /**
-   * The bars are stacked from the top of the chart to the bottom, so the up and down arrow keys move the focus to
-   * the nearest bar above or below the focused one, and go around at the ends like the left and right arrow keys.
-   * The left and right arrow keys stay with the arrow navigation group of the chart.
-   */
-  function _onBarKeyDown(event: React.KeyboardEvent<SVGRectElement>): void {
-    const isUp = event.key === 'ArrowUp';
-    if ((!isUp && event.key !== 'ArrowDown') || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) {
-      return;
-    }
-    const focused = event.currentTarget;
-    // The middle of a bar comes from its own x, y, width and height attributes. All bars of the chart share one
-    // coordinate system, and the bars of one row have the same y and the same height, so their middles are equal
-    // numbers. The layout box is not used, because a browser can round it, and the rows of a numeric y axis can
-    // be less than a pixel apart.
-    const middleOf = (bar: Element) => {
-      const [x, y, width, height] = ['x', 'y', 'width', 'height'].map(name => Number(bar.getAttribute(name)));
-      return { x: x + width / 2, y: y + height / 2 };
-    };
-    const from = middleOf(focused);
-    // Every other bar that can take the focus and is in another row: how far below it is, and how far to the side.
-    // Rows are compared without a tolerance.
-    const others = Array.from(
-      focused.ownerSVGElement?.querySelectorAll<SVGRectElement>('rect[role="option"][tabindex="0"]') ?? [],
-    )
-      .filter(bar => bar !== focused)
-      .map(bar => ({ bar, below: middleOf(bar).y - from.y, aside: Math.abs(middleOf(bar).x - from.x) }))
-      .filter(other => other.below !== 0);
-    if (others.length === 0) {
-      return;
-    }
-    // The nearest row in the direction of the key. From the last row, the row at the other end of the chart.
-    const ahead = others.filter(other => (isUp ? other.below < 0 : other.below > 0));
-    const distances = (ahead.length > 0 ? ahead : others).map(other => Math.abs(other.below));
-    const rowDistance = ahead.length > 0 ? Math.min(...distances) : Math.max(...distances);
-    const next = (ahead.length > 0 ? ahead : others)
-      .filter(other => Math.abs(other.below) === rowDistance)
-      .reduce((nearest, other) => (other.aside < nearest.aside ? other : nearest));
-    event.preventDefault();
-    next.bar.focus();
   }
 
   function _getScales(
@@ -527,7 +493,6 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
             onMouseLeave={_onBarLeave}
             onFocus={event => _onBarFocus(event, point, index, startColor)}
             onBlur={_onBarLeave}
-            onKeyDown={_onBarKeyDown}
             fill={startColor}
             opacity={shouldHighlight ? 1 : 0.1}
             tabIndex={shouldHighlight ? 0 : undefined}
@@ -706,7 +671,6 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
             onMouseOver={(event: React.MouseEvent<SVGElement, MouseEvent>) => _onBarHover(point, startColor, event)}
             onMouseLeave={_onBarLeave}
             onBlur={_onBarLeave}
-            onKeyDown={_onBarKeyDown}
             opacity={shouldHighlight ? 1 : 0.1}
             onFocus={event => _onBarFocus(event, point, index, startColor)}
             fill={startColor}
@@ -976,7 +940,7 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
         children={(props: ChildProps) => {
           return (
             <>
-              <g>{_bars}</g>
+              <g {..._arrowNavigationAttributes}>{_bars}</g>
             </>
           );
         }}
