@@ -1,5 +1,5 @@
 import { attr, FASTElement, Observable, observable, Updates } from '@microsoft/fast-element';
-import type { Radio } from '../radio/radio.js';
+import { type Radio, setCheckedFromGroup, setDisabledFromGroup } from '../radio/radio.js';
 import { RadioGroupOrientation } from './radio-group.options.js';
 
 /**
@@ -20,6 +20,8 @@ export class BaseRadioGroup extends FASTElement {
   static readonly elementIdentity = 'radio-group';
 
   private isNavigating = false;
+  private isCheckingRadio = false;
+  private isUpdatingDisabled = false;
 
   /**
    * The index of the checked radio, scoped to the enabled radios.
@@ -68,10 +70,18 @@ export class BaseRadioGroup extends FASTElement {
    */
   protected disabledChanged(prev?: boolean, next?: boolean): void {
     if (this.radios) {
-      this.checkedIndex = -1;
-      this.radios?.forEach(radio => {
-        radio.disabled = !!radio.disabledAttribute || !!this.disabled;
-      });
+      this.isUpdatingDisabled = true;
+      try {
+        this.radios.forEach(radio => {
+          setDisabledFromGroup(radio, !!radio.disabledAttribute || !!this.disabled);
+        });
+        this.checkedIndex = this.enabledRadios.findIndex(radio => radio.checked);
+      } finally {
+        this.isUpdatingDisabled = false;
+      }
+
+      this.setFormValue(this.value);
+      this.setValidity();
     }
   }
 
@@ -178,9 +188,9 @@ export class BaseRadioGroup extends FASTElement {
       radio.ariaSetSize = `${setSize}`;
 
       if (this.initialValue && !this.dirtyState) {
-        radio.checked = radio.value === this.initialValue;
+        setCheckedFromGroup(radio, radio.value === this.initialValue);
       } else {
-        radio.checked = index === checkedIndex;
+        setCheckedFromGroup(radio, index === checkedIndex);
       }
 
       radio.name = this.name ?? radio.name;
@@ -205,6 +215,8 @@ export class BaseRadioGroup extends FASTElement {
     if (radioIds) {
       this.setAttribute('aria-owns', radioIds);
     }
+
+    this.setValidity();
   }
 
   /**
@@ -243,9 +255,17 @@ export class BaseRadioGroup extends FASTElement {
    */
   slottedRadiosChanged(prev: Radio[] | undefined, next: Radio[]): void {
     Updates.enqueue(() => {
-      this.radios = [...this.querySelectorAll('*')].filter(
+      const radios = [...this.querySelectorAll('*')].filter(
         (x): x is Radio => 'elementIdentity' in x.constructor && x.constructor.elementIdentity === 'radio',
       );
+
+      this.radios
+        ?.filter(radio => !radios.includes(radio))
+        .forEach(radio => {
+          radio.setValidity({ valueMissing: false });
+        });
+
+      this.radios = radios;
     });
   }
 
@@ -293,10 +313,6 @@ export class BaseRadioGroup extends FASTElement {
   public get validationMessage(): string {
     if (this.elementInternals.validationMessage) {
       return this.elementInternals.validationMessage;
-    }
-
-    if (this.enabledRadios?.[0]?.validationMessage) {
-      return this.enabledRadios[0].validationMessage;
     }
 
     if (!this._validationFallbackMessage) {
@@ -355,12 +371,16 @@ export class BaseRadioGroup extends FASTElement {
     }
 
     this.dirtyState = true;
-    const radioIndex = this.enabledRadios.indexOf(e.target as Radio);
-    this.checkRadio(radioIndex);
+    const enabledRadios = this.enabledRadios;
+    const radioIndex = enabledRadios.indexOf(e.target as Radio);
+    const checkedStateMatches = enabledRadios.every((radio, index) => radio.checked === (index === radioIndex));
+    if (this.checkedIndex !== radioIndex || !checkedStateMatches) {
+      this.checkRadio(radioIndex);
+    }
     this.radios
       ?.filter(x => x.disabled)
       ?.forEach(item => {
-        item.checked = false;
+        setCheckedFromGroup(item, false);
       });
     return true;
   }
@@ -372,22 +392,38 @@ export class BaseRadioGroup extends FASTElement {
    * @internal
    */
   public checkRadio(index: number = this.checkedIndex, shouldEmit: boolean = false): void {
-    let checkedIndex = this.checkedIndex;
+    if (this.isCheckingRadio) {
+      return;
+    }
 
-    this.enabledRadios.forEach((item, i) => {
-      const shouldCheck = i === index;
-      item.checked = shouldCheck;
-      if (shouldCheck) {
-        checkedIndex = i;
-        if (shouldEmit) {
-          item.$emit('change');
+    this.isCheckingRadio = true;
+    let radioToEmit: Radio | undefined;
+    try {
+      let checkedIndex = -1;
+
+      this.enabledRadios.forEach((item, i) => {
+        const shouldCheck = i === index;
+        if (item.checked !== shouldCheck) {
+          setCheckedFromGroup(item, shouldCheck);
         }
-      }
-    });
+        if (shouldCheck) {
+          checkedIndex = i;
+          if (shouldEmit) {
+            radioToEmit = item;
+          }
+        }
+      });
 
-    this.checkedIndex = checkedIndex;
-    this.setFormValue(this.value);
-    this.setValidity();
+      this.checkedIndex = checkedIndex;
+      this.setFormValue(this.value);
+      if (!this.isUpdatingDisabled) {
+        this.setValidity();
+      }
+    } finally {
+      this.isCheckingRadio = false;
+    }
+
+    radioToEmit?.$emit('change');
   }
 
   /**
@@ -449,7 +485,7 @@ export class BaseRadioGroup extends FASTElement {
       // Uncheck the checked disabled radio, if any.
       this.radios?.forEach(radio => {
         if (radio.disabled && radio.checked) {
-          radio.checked = false;
+          setCheckedFromGroup(radio, false);
         }
       });
 
@@ -492,9 +528,14 @@ export class BaseRadioGroup extends FASTElement {
    * @param e - the disabled event
    */
   disabledRadioHandler(e: CustomEvent): void {
-    if (e.detail === true && (e.target as Radio).checked) {
-      this.checkedIndex = -1;
+    if (this.isUpdatingDisabled) {
+      return;
     }
+
+    this.checkedIndex = this.enabledRadios.findIndex(radio => radio.checked);
+
+    this.setFormValue(this.value);
+    this.setValidity();
   }
 
   /**
@@ -538,7 +579,8 @@ export class BaseRadioGroup extends FASTElement {
    * - Other Radios are kept valid since selecting any of them would satisfy the requirement
    *
    * When the group becomes valid (user selects any Radio):
-   * - All Radios are cleared back to valid state
+   * - The group's `valueMissing` validity is cleared from all Radios
+   * - Individual custom validity messages are preserved
    * - This allows form submission to proceed
    */
   public setValidity(flags?: Partial<ValidityState>, message?: string, anchor?: HTMLElement): void {
@@ -547,9 +589,9 @@ export class BaseRadioGroup extends FASTElement {
       const isInvalid = this.required && !this.value && !this.disabled;
 
       if (!isInvalid) {
-        // Clear validity on all radios when group is valid
-        this.enabledRadios?.forEach(radio => {
-          radio.elementInternals.setValidity({});
+        // Clear the group's valueMissing validity without clearing individual custom validity.
+        this.radios?.forEach(radio => {
+          radio.setValidity({ valueMissing: false });
         });
         return;
       }
@@ -558,13 +600,15 @@ export class BaseRadioGroup extends FASTElement {
       const validationFlags = { valueMissing: true, ...flags };
       const validationMessage = message ?? this.validationMessage;
 
-      this.enabledRadios?.forEach((radio, index) => {
-        if (index === 0) {
+      const firstEnabledRadio = this.enabledRadios[0];
+
+      this.radios?.forEach(radio => {
+        if (radio === firstEnabledRadio) {
           // Only the first radio shows the validation error for screen reader announcement
-          radio.elementInternals.setValidity(validationFlags, validationMessage, radio);
+          radio.setValidity(validationFlags, validationMessage, radio);
         } else {
-          // Other radios are valid (they're just not selected yet)
-          radio.elementInternals.setValidity({});
+          // Other radios retain only their individual custom validity.
+          radio.setValidity({ valueMissing: false });
         }
       });
     }

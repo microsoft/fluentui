@@ -118,6 +118,32 @@ test.describe('Radio', () => {
     await expect(element).toHaveJSProperty('value', 'foo');
   });
 
+  test('should clear custom validity', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate();
+
+    await element.evaluate((node: Radio) => {
+      node.setCustomValidity('Custom error');
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', true);
+    await expect(element).toHaveJSProperty('validity.valid', false);
+
+    await element.evaluate((node: Radio) => {
+      node.checked = true;
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', true);
+
+    await element.evaluate((node: Radio) => {
+      node.setCustomValidity('');
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', false);
+    await expect(element).toHaveJSProperty('validity.valid', true);
+  });
+
   test('should fire an event when spacebar is pressed', async ({ fastPage }) => {
     const { element } = fastPage;
 

@@ -1,4 +1,36 @@
 import { BaseCheckbox } from '../checkbox/checkbox.base.js';
+import type { BaseRadioGroup } from '../radio-group/radio-group.base.js';
+
+const groupCheckedUpdates = new WeakSet<Radio>();
+const groupDisabledUpdates = new WeakSet<Radio>();
+
+/**
+ * Updates a radio's checked state as part of a group-owned transaction.
+ *
+ * @internal
+ */
+export function setCheckedFromGroup(radio: Radio, checked: boolean): void {
+  groupCheckedUpdates.add(radio);
+  try {
+    radio.checked = checked;
+  } finally {
+    groupCheckedUpdates.delete(radio);
+  }
+}
+
+/**
+ * Updates a radio's disabled state as part of a group-owned transaction.
+ *
+ * @internal
+ */
+export function setDisabledFromGroup(radio: Radio, disabled: boolean): void {
+  groupDisabledUpdates.add(radio);
+  try {
+    radio.disabled = disabled;
+  } finally {
+    groupDisabledUpdates.delete(radio);
+  }
+}
 
 /**
  * A Radio Custom HTML Element.
@@ -64,16 +96,47 @@ export class Radio extends BaseCheckbox {
     return;
   }
 
+  private getRadioGroup(): BaseRadioGroup | undefined {
+    for (let parent = this.parentElement; parent; parent = parent.parentElement) {
+      const constructor = parent.constructor as { elementIdentity?: string };
+      if (constructor.elementIdentity === 'radio-group') {
+        return parent as BaseRadioGroup;
+      }
+    }
+
+    return undefined;
+  }
+
   /**
    * Sets the validity of the control.
    *
    * @internal
    * @override
    * @remarks
-   * The radio component does not have a `required` attribute, so this method always sets the validity to `true`.
+   * The radio component does not own `valueMissing`; its value is controlled by the `RadioGroup` component.
    */
-  public setValidity(): void {
-    this.elementInternals.setValidity({});
+  public setValidity(flags?: Partial<ValidityState>, message?: string, anchor?: HTMLElement): void {
+    if (groupCheckedUpdates.has(this) || groupDisabledUpdates.has(this)) {
+      return;
+    }
+
+    const radioGroup = this.getRadioGroup();
+    if (
+      flags === undefined &&
+      message === undefined &&
+      anchor === undefined &&
+      radioGroup?.isConnected &&
+      radioGroup.radios?.includes(this)
+    ) {
+      const enabledIndex = radioGroup.enabledRadios.indexOf(this);
+      const checkedIndex =
+        enabledIndex >= 0 && this.checked ? enabledIndex : radioGroup.enabledRadios.findIndex(radio => radio.checked);
+      radioGroup.checkRadio(checkedIndex);
+      return;
+    }
+
+    const valueMissing = this.elementInternals.validity.valueMissing;
+    super.setValidity({ valueMissing, ...flags }, message, anchor ?? (valueMissing ? this : undefined));
   }
 
   /**

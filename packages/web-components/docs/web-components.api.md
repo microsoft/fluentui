@@ -1013,6 +1013,8 @@ export class BaseTextInput extends FASTElement {
     dirname?: string;
     disabled?: boolean;
     // @internal
+    protected disabledChanged(): void;
+    // @internal
     elementInternals: ElementInternals;
     get form(): HTMLFormElement | null;
     static readonly formAssociated = true;
@@ -3459,7 +3461,7 @@ export class Radio extends BaseCheckbox {
     // @internal @override
     setFormValue(): void;
     // @internal @override
-    setValidity(): void;
+    setValidity(flags?: Partial<ValidityState>, message?: string, anchor?: HTMLElement): void;
     // @override
     toggleChecked(force?: boolean): void;
 }

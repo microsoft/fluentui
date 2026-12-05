@@ -55,6 +55,7 @@ export class BaseCheckbox extends FASTElement {
     }
     this.elementInternals.ariaDisabled = this.disabled ? 'true' : 'false';
     toggleState(this.elementInternals, 'disabled', this.disabled);
+    this.setValidity();
   }
 
   /**
@@ -231,6 +232,20 @@ export class BaseCheckbox extends FASTElement {
    * @internal
    */
   private _validationFallbackMessage: string = '';
+  private customValidityMessage: string = '';
+
+  private getValidationFallbackMessage(): string {
+    if (!this._validationFallbackMessage) {
+      const validationMessageFallbackControl = document.createElement('input');
+      validationMessageFallbackControl.type = 'checkbox';
+      validationMessageFallbackControl.required = true;
+      validationMessageFallbackControl.checked = false;
+
+      this._validationFallbackMessage = validationMessageFallbackControl.validationMessage;
+    }
+
+    return this._validationFallbackMessage;
+  }
 
   /**
    * The validation message. Uses the browser's default validation message for native checkboxes if not otherwise
@@ -245,16 +260,7 @@ export class BaseCheckbox extends FASTElement {
       return this.elementInternals.validationMessage;
     }
 
-    if (!this._validationFallbackMessage) {
-      const validationMessageFallbackControl = document.createElement('input');
-      validationMessageFallbackControl.type = 'checkbox';
-      validationMessageFallbackControl.required = true;
-      validationMessageFallbackControl.checked = false;
-
-      this._validationFallbackMessage = validationMessageFallbackControl.validationMessage;
-    }
-
-    return this._validationFallbackMessage;
+    return this.getValidationFallbackMessage();
   }
 
   /**
@@ -445,7 +451,7 @@ export class BaseCheckbox extends FASTElement {
    * @public
    */
   public setCustomValidity(message: string): void {
-    this.elementInternals.setValidity({ customError: true }, message);
+    this.customValidityMessage = message;
     this.setValidity();
   }
 
@@ -460,14 +466,25 @@ export class BaseCheckbox extends FASTElement {
    */
   public setValidity(flags?: Partial<ValidityState>, message?: string, anchor?: HTMLElement): void {
     if (this.elementInternals) {
-      if (this.disabled || !this.required) {
+      if (this.disabled) {
+        this.elementInternals.setValidity({});
+        return;
+      }
+
+      const validityFlags = {
+        valueMissing: !!this.required && !this.checked,
+        ...flags,
+        customError: !!this.customValidityMessage,
+      };
+
+      if (!Object.values(validityFlags).some(Boolean)) {
         this.elementInternals.setValidity({});
         return;
       }
 
       this.elementInternals.setValidity(
-        { valueMissing: !!this.required && !this.checked, ...flags },
-        message ?? this.validationMessage,
+        validityFlags,
+        this.customValidityMessage || message || this.getValidationFallbackMessage(),
         anchor,
       );
     }

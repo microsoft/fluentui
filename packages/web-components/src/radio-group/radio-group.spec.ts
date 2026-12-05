@@ -111,6 +111,399 @@ test.describe('RadioGroup', () => {
     await expect(element).toHaveJSProperty('elementInternals.ariaOrientation', 'horizontal');
   });
 
+  test('should preserve group validity when radio custom validity is cleared', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radio = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} required>
+          <${RadioTagName}></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+    const nativeValidationMessage = await radio.evaluate((node: Radio) => node.validationMessage);
+
+    await radio.evaluate((node: Radio) => {
+      node.setCustomValidity('Custom error');
+    });
+
+    await expect(radio).toHaveJSProperty('validity.customError', true);
+    await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+
+    await element.evaluate((node: RadioGroup) => {
+      node.disabled = true;
+    });
+
+    await expect(radio).toHaveJSProperty('validity.valid', true);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(true);
+
+    await element.evaluate((node: RadioGroup) => {
+      node.disabled = false;
+    });
+
+    await expect(radio).toHaveJSProperty('validity.customError', true);
+    await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(false);
+
+    await element.evaluate((node: RadioGroup) => {
+      node.setValidity();
+    });
+
+    await expect(radio).toHaveJSProperty('validity.customError', true);
+    await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+
+    await radio.evaluate((node: Radio) => {
+      node.setCustomValidity('');
+    });
+
+    await expect(radio).toHaveJSProperty('validity.customError', false);
+    await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+    await expect(radio).toHaveJSProperty('validationMessage', nativeValidationMessage);
+  });
+
+  test('should restore the submitted value after the group is re-enabled', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} name="radio">
+          <${RadioTagName} value="foo"></${RadioTagName}>
+          <${RadioTagName} value="bar"></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await radios.nth(1).click();
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('bar');
+
+    await element.evaluate((node: RadioGroup) => {
+      node.disabled = true;
+    });
+
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe(null);
+
+    await element.evaluate((node: RadioGroup) => {
+      node.disabled = false;
+    });
+
+    await expect(element).toHaveJSProperty('checkedIndex', 1);
+    await expect(radios.nth(1)).toHaveJSProperty('checked', true);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('bar');
+  });
+
+  test('should restore the submitted value after a selected radio is re-enabled', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} name="radio">
+          <${RadioTagName} value="foo"></${RadioTagName}>
+          <${RadioTagName} value="bar"></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await radios.nth(1).click();
+
+    await radios.nth(1).evaluate((node: Radio) => {
+      node.disabled = true;
+    });
+
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe(null);
+
+    await radios.nth(1).evaluate((node: Radio) => {
+      node.disabled = false;
+    });
+
+    await expect(element).toHaveJSProperty('checkedIndex', 1);
+    await expect(radios.nth(1)).toHaveJSProperty('checked', true);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('bar');
+  });
+
+  test('should clear group validity from disabled radios after a valid selection', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} required>
+          <${RadioTagName}></${RadioTagName}>
+          <${RadioTagName}></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await expect(radios.first()).toHaveJSProperty('validity.valueMissing', true);
+
+    await radios.first().evaluate((node: Radio) => {
+      node.disabled = true;
+    });
+    await radios.nth(1).click();
+
+    await expect(radios.first()).toHaveJSProperty('validity.valueMissing', false);
+
+    await radios.first().evaluate((node: Radio) => {
+      node.disabled = false;
+    });
+
+    await expect(radios.first()).toHaveJSProperty('validity.valueMissing', false);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(true);
+  });
+
+  test('should recalculate group validity when a radio is checked programmatically', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radio = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} required>
+          <${RadioTagName}></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+
+    await radio.evaluate((node: Radio) => {
+      node.setCustomValidity('Custom error');
+      node.checked = true;
+    });
+
+    await expect(radio).toHaveJSProperty('validity.customError', true);
+    await expect(radio).toHaveJSProperty('validity.valueMissing', false);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(false);
+
+    await radio.evaluate((node: Radio) => {
+      node.setCustomValidity('');
+    });
+
+    await expect(radio).toHaveJSProperty('validity.valid', true);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(true);
+  });
+
+  test('should reconcile and submit direct checked assignments', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} name="radio">
+          <${RadioTagName} value="foo"></${RadioTagName}>
+          <${RadioTagName} value="bar"></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await radios.first().evaluate((node: Radio) => {
+      node.checked = true;
+    });
+
+    await expect(element).toHaveJSProperty('checkedIndex', 0);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('foo');
+
+    await radios.nth(1).evaluate((node: Radio) => {
+      node.checked = true;
+    });
+
+    await expect(radios.first()).toHaveJSProperty('checked', false);
+    await expect(radios.nth(1)).toHaveJSProperty('checked', true);
+    await expect(element).toHaveJSProperty('checkedIndex', 1);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('bar');
+  });
+
+  test('should preserve the enabled checked radio when a disabled radio clears custom validity', async ({
+    fastPage,
+    page,
+  }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} name="radio">
+          <${RadioTagName} value="foo"></${RadioTagName}>
+          <${RadioTagName} value="bar"></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await radios.first().click();
+    await radios.first().evaluate((node: Radio) => {
+      node.disabled = true;
+    });
+    await radios.nth(1).evaluate((node: Radio) => {
+      node.checked = true;
+      node.setCustomValidity('Enabled error');
+    });
+
+    await radios.first().evaluate((node: Radio) => {
+      node.setCustomValidity('Disabled error');
+      node.setCustomValidity('');
+    });
+
+    await expect(radios.first()).toHaveJSProperty('checked', true);
+    await expect(radios.nth(1)).toHaveJSProperty('checked', true);
+    await expect(radios.first()).toHaveJSProperty('validity.customError', false);
+    await expect(radios.nth(1)).toHaveJSProperty('validity.customError', true);
+    await expect(element).toHaveJSProperty('checkedIndex', 0);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('bar');
+  });
+
+  test('should revalidate once for group-owned checked updates', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate({
+      innerHTML: /* html */ `
+        <${RadioTagName}></${RadioTagName}>
+        <${RadioTagName}></${RadioTagName}>
+        <${RadioTagName}></${RadioTagName}>
+      `,
+    });
+
+    const validityUpdates = await element.evaluate((node: RadioGroup) => {
+      const setValidity = node.setValidity.bind(node);
+      let calls = 0;
+      node.setValidity = (...args) => {
+        calls++;
+        setValidity(...args);
+      };
+
+      node.checkRadio(1, true);
+      return calls;
+    });
+
+    expect(validityUpdates).toBe(1);
+  });
+
+  test('should revalidate once for group-owned disabled updates', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate({
+      innerHTML: /* html */ `
+        <${RadioTagName}></${RadioTagName}>
+        <${RadioTagName}></${RadioTagName}>
+        <${RadioTagName}></${RadioTagName}>
+      `,
+    });
+
+    const validityUpdates = await element.evaluate((node: RadioGroup) => {
+      const setValidity = node.setValidity.bind(node);
+      let calls = 0;
+      node.setValidity = (...args) => {
+        calls++;
+        setValidity(...args);
+      };
+
+      node.disabled = true;
+      const disabledCalls = calls;
+      calls = 0;
+      node.disabled = false;
+
+      return { disabledCalls, enabledCalls: calls };
+    });
+
+    expect(validityUpdates).toEqual({ disabledCalls: 1, enabledCalls: 1 });
+  });
+
+  test('should clear custom validity while the group is detached', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const radio = element.locator(RadioTagName);
+
+    await fastPage.setTemplate({
+      attributes: { required: true },
+      innerHTML: /* html */ `<${RadioTagName}></${RadioTagName}>`,
+    });
+
+    await radio.evaluate((node: Radio) => {
+      node.setCustomValidity('Custom error');
+    });
+
+    const detachedValidity = await element.evaluate((node: RadioGroup) => {
+      const child = node.radios[0];
+      node.remove();
+      child.setCustomValidity('');
+      return {
+        customError: child.validity.customError,
+        message: child.validationMessage,
+      };
+    });
+
+    expect(detachedValidity.customError).toBe(false);
+    expect(detachedValidity.message).not.toBe('Custom error');
+  });
+
+  test('should transfer group validity when the first unchecked radio leaves the group', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} required>
+          <${RadioTagName}></${RadioTagName}>
+          <${RadioTagName}></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await expect(radios.first()).toHaveJSProperty('validity.valueMissing', true);
+
+    await radios.first().evaluate((node: Radio) => {
+      node.closest('form')?.append(node);
+    });
+
+    await expect(radios).toHaveCount(1);
+    await expect(radios).toHaveJSProperty('validity.valueMissing', true);
+    await expect(form.locator(RadioTagName).nth(1)).toHaveJSProperty('validity.valueMissing', false);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(false);
+  });
+
+  test('should clear group validity when a radio leaves the group', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radio = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} required>
+          <${RadioTagName}></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await radio.evaluate((node: Radio) => {
+      node.setCustomValidity('Custom error');
+    });
+
+    await radio.evaluate((node: Radio) => {
+      node.closest('form')?.append(node);
+    });
+
+    const movedRadio = form.locator(RadioTagName);
+
+    await expect(movedRadio).toHaveJSProperty('validity.customError', true);
+    await expect(movedRadio).toHaveJSProperty('validity.valueMissing', false);
+
+    await movedRadio.evaluate((node: Radio) => {
+      node.setCustomValidity('');
+    });
+
+    await expect(movedRadio).toHaveJSProperty('validity.valid', true);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(true);
+  });
+
   test('should set the `aria-orientation` attribute to `horizontal` when the `orientation` attribute is set to `horizontal`', async ({
     fastPage,
   }) => {
@@ -376,6 +769,98 @@ test.describe('RadioGroup', () => {
     await page.keyboard.press('Tab');
     await page.keyboard.press('ArrowRight');
     await expect(wasChanged).resolves.toBeTruthy();
+  });
+
+  test('should commit form state before emitting `change` from keyboard selection', async ({ fastPage, page }) => {
+    const element = page.locator(tagName);
+    const radios = element.locator(RadioTagName);
+    const before = page.getByTestId('before');
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <button data-testid="before" type="button">before</button>
+        <${tagName} name="radio">
+          <${RadioTagName} value="foo"></${RadioTagName}>
+          <${RadioTagName} value="bar"></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    const selectedValue = element.evaluate((node: RadioGroup) => {
+      const form = node.closest('form')!;
+      return new Promise(resolve => {
+        node.addEventListener('change', () => resolve(new FormData(form).get('radio')), { once: true });
+      });
+    });
+
+    await before.focus();
+    await page.keyboard.press('Tab');
+    await expect(radios.nth(0)).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+
+    await expect(selectedValue).resolves.toBe('bar');
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('bar');
+  });
+
+  test('should reconcile member state before skipping a radio change transaction', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} name="radio">
+          <${RadioTagName} value="foo"></${RadioTagName}>
+          <${RadioTagName} value="bar"></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await radios.first().click();
+    await radios.first().evaluate((node: Radio) => {
+      node.checked = false;
+    });
+    await radios.nth(1).evaluate((node: Radio) => {
+      node.checked = true;
+    });
+
+    await radios.first().click();
+
+    await expect(radios.first()).toHaveJSProperty('checked', true);
+    await expect(radios.nth(1)).toHaveJSProperty('checked', false);
+    await expect(element).toHaveJSProperty('checkedIndex', 0);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('foo');
+  });
+
+  test('should clear the checked index when all radios are unchecked', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} name="radio">
+          <${RadioTagName} value="foo"></${RadioTagName}>
+          <${RadioTagName} value="bar"></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await radios.first().click();
+    await element.evaluate((node: RadioGroup) => {
+      node.checkRadio(-1);
+    });
+
+    await expect(radios.first()).toHaveJSProperty('checked', false);
+    await expect(radios.nth(1)).toHaveJSProperty('checked', false);
+    await expect(element).toHaveJSProperty('checkedIndex', -1);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe(null);
+
+    await radios.first().click();
+
+    await expect(element).toHaveJSProperty('checkedIndex', 0);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('foo');
   });
 
   test('should set a child radio with a matching `value` to `checked` when value changes', async ({ fastPage }) => {
