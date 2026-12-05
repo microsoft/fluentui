@@ -185,25 +185,30 @@ those checks before any writes and before each action. Use the same task and acc
 For interactive runs, omit `--task` and use `--approved` instead of `--apply`, only after the
 operator approves the final displayed plan in that same session.
 The plan file must be writable: the CLI atomically saves helper-managed `comment_progress`
-into that same file. It records pending intent before sending a comment and the verified
-comment ID afterward, including comments already present. A later run reloads these records;
-a deleted, edited or replaced verified comment stops that issue for human review, even when
-an equivalent comment with a different ID exists. A pending attempt is reconciled only when
-readback finds the matching comment from the acting account. If it is absent, its outcome is
+into that same file. It records pending intent before sending a comment, then saves the draft,
+verified comment ID and exact read-back body in `verified_body`, including comments already
+present. A later run compares the saved ID and body exactly. Any edit, including removal of the
+automation footer or whitespace changes, stops that issue for human review, as does a deletion
+or replacement with another ID. Draft equivalence remains valid for initial duplicate detection
+and pending reconciliation, not for checking an already verified comment. A pending attempt is
+reconciled only when readback finds the matching comment from the acting account. If it is absent, its outcome is
 uncertain and it is not replayed. A proven `422` rejection with absent readback may be retried
 on a later resume.
 
 Always resume the latest working plan, not an earlier copy from before apply. Keep its saved
 comment IDs/statuses as well as the original snapshot and event baseline. Do not clear progress
 or regenerate a plan to bypass a human deletion. Old plans without `comment_progress` need
-maintainer review of the existing action log and issue history before replacement; do not
-silently initialize them as a new run. Direct JavaScript callers of `apply` must pass a durable
-`savePlan` callback as its fifth argument and reload that saved plan for another invocation.
+maintainer review of the existing action log and issue history before replacement. The same
+applies to verified records missing `verified_body`: do not infer a new baseline from the current
+comment, which may have been edited. Do not silently initialize old records as a new run.
+Direct JavaScript callers of `apply` must pass a durable `savePlan` callback as its fifth argument
+and reload that saved plan for another invocation.
 The default in-memory callback is only for single-process controlled tests.
 Embedded calls keep the connection's repository, account and task pinned; switching from
 read-only recommendations to `--apply` still requires fresh task verification.
-The connection copies its options; later changes to the caller's object cannot change that scope
-or turn a task run into interactive approval.
+The connection and each apply invocation copy and freeze their options before validation or
+callbacks. Later changes to the caller's object, including from `record` or `savePlan`, cannot
+change that scope, turn a task run into interactive approval or disable task checks.
 
 The CLI holds an exclusive `PLAN_FILE.lock` during apply so concurrent processes cannot
 overwrite progress or post the same pending comment. An existing lock stops the run. After an

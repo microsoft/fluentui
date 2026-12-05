@@ -757,6 +757,44 @@ test('mutating original options cannot downgrade a task run to interactive appro
   assert.throws(() => client.verify(), /must be open/);
 });
 
+test('record and persistence callbacks cannot disable task verification during apply', () => {
+  for (const stage of ['plan', 'action', 'save']) {
+    const fixture = fakeGitHub();
+    const client = fixture.client();
+    const plan = planFrom(client);
+    const mutableOptions = { ...options };
+    let changed = false;
+    const changeOptions = () => {
+      changed = true;
+      mutableOptions.apply = false;
+      fixture.state.task.state = 'CLOSED';
+    };
+    const result = apply(
+      client,
+      mutableOptions,
+      plan,
+      entry => {
+        if (entry.event === stage) {
+          changeOptions();
+        }
+      },
+      saved => {
+        if (stage === 'save' && saved.issues[0].comment_progress.some(progress => progress.status === 'verified')) {
+          changeOptions();
+        }
+      },
+    );
+    assert.ok(changed, stage);
+    assert.equal(result.status, 'blocked', stage);
+    assert.match(result.reason, /must be open/, stage);
+    assert.equal(fixture.state.writes.length, stage === 'plan' ? 0 : 1, stage);
+    assert.ok(
+      fixture.state.issues[0].labels.some(label => label.name === triageLabel),
+      stage,
+    );
+  }
+});
+
 test('unreadable task authority blocks before validation or writes; queue prose cannot replace it', () => {
   for (const failure of ['network failure', '403 Forbidden', 'GraphQL errors', 'missing task']) {
     const fixture = fakeGitHub([issue(1, { body: invocation })]);
@@ -1202,23 +1240,27 @@ test('a succeeded comment with a lost response is verified, not retried or dupli
   assert.equal(fixture.state.comments.get(1).length, 1);
 });
 
-test('saved plain drafts reconcile legacy and footered comments without reposting on resume', () => {
-  for (const status of ['pending', 'verified']) {
+test('plain drafts reconcile existing, pending and verified legacy or footered comments without reposting', () => {
+  for (const status of ['untracked', 'pending', 'verified']) {
     for (const footer of [false, true]) {
       const fixture = fakeGitHub();
       const client = fixture.client();
       const draft = normalActions()[3].value;
+      const actualBody = footer ? publishedComment(draft).replace(/\n/g, '\r\n') : `\n${draft} \n`;
       const plan = planFrom(client, item => {
         item.actions = [action('comment', draft), action('remove_label', triageLabel)];
-        item.comment_progress = [{ body: draft, status, ...(status === 'verified' ? { id: 101 } : {}) }];
+        item.comment_progress =
+          status === 'untracked'
+            ? []
+            : [{ body: draft, status, ...(status === 'verified' ? { id: 101, verified_body: actualBody } : {}) }];
       });
-      fixture.state.comments.set(1, [
-        { id: 101, body: footer ? publishedComment(draft) : draft, user: { login: options.account } },
-      ]);
+      fixture.state.comments.set(1, [{ id: 101, body: actualBody, user: { login: options.account } }]);
       const result = apply(client, options, plan);
       assert.equal(result.status, 'complete', `${status}, footer=${footer}`);
       assert.equal(result.results[0].actions[0].status, 'already_applied');
-      assert.deepEqual(plan.issues[0].comment_progress, [{ body: draft, status: 'verified', id: 101 }]);
+      assert.deepEqual(plan.issues[0].comment_progress, [
+        { body: draft, status: 'verified', id: 101, verified_body: actualBody },
+      ]);
       assert.equal(fixture.state.writes.filter(call => call.path.endsWith('/comments')).length, 0);
       const writes = fixture.state.writes.length;
       assert.equal(apply(fixture.client(), options, JSON.parse(JSON.stringify(plan))).status, 'complete');
@@ -1227,8 +1269,8 @@ test('saved plain drafts reconcile legacy and footered comments without repostin
   }
 });
 
-test('resume reloads verified comment IDs and defers deleted, edited or replaced comments to human review', () => {
-  for (const change of ['deleted', 'edited', 'replaced']) {
+test('resume reloads verified comments and defers any body edit, deletion or replacement to human review', () => {
+  for (const change of ['deleted', 'edited', 'replaced', 'footer-removed', 'whitespace']) {
     const directory = mkdtempSync(join(tmpdir(), 'triage-progress-'));
     try {
       const fixture = fakeGitHub();
@@ -1246,14 +1288,15 @@ test('resume reloads verified comment IDs and defers deleted, edited or replaced
       assert.equal(fixture.state.comments.get(1).length, 1);
       const comment = fixture.state.comments.get(1)[0];
       assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).issues[0].comment_progress, [
-        { body: normalActions()[3].value, status: 'verified', id: comment.id },
+        { body: normalActions()[3].value, status: 'verified', id: comment.id, verified_body: comment.body },
       ]);
-      fixture.state.comments.set(
-        1,
-        change === 'deleted'
-          ? []
-          : [{ ...comment, ...(change === 'edited' ? { body: 'Maintainer edited this comment.' } : { id: 1001 }) }],
-      );
+      const edits = {
+        edited: { body: 'Maintainer edited this comment.' },
+        replaced: { id: 1001 },
+        'footer-removed': { body: normalActions()[3].value },
+        whitespace: { body: `${comment.body}\n` },
+      };
+      fixture.state.comments.set(1, change === 'deleted' ? [] : [{ ...comment, ...edits[change] }]);
       fixture.state.hook = () => {};
       const writes = fixture.state.writes.length;
       const resumed = apply(fixture.client(), options, JSON.parse(readFileSync(file, 'utf8')), () => {}, save);
@@ -1265,6 +1308,21 @@ test('resume reloads verified comment IDs and defers deleted, edited or replaced
       rmSync(directory, { recursive: true, force: true });
     }
   }
+});
+
+test('removing a verified comment footer during apply stops later edits and retains triage', () => {
+  const fixture = fakeGitHub();
+  const client = fixture.client();
+  const plan = planFrom(client);
+  const result = apply(client, options, plan, entry => {
+    if (entry.event === 'action' && entry.kind === 'comment') {
+      fixture.state.comments.get(1)[0].body = normalActions()[3].value;
+    }
+  });
+  assert.equal(result.status, 'followup');
+  assert.equal(fixture.state.writes.length, 1);
+  assert.match(result.results[0].followups.join(' '), /comment.*human review/i);
+  assert.ok(fixture.state.issues[0].labels.some(label => label.name === triageLabel));
 });
 
 test('persisted pending comment intent reconciles a lost response but never replays an absent comment', () => {
@@ -1341,13 +1399,28 @@ test('old or invalid comment progress cannot silently enable resumed writes', ()
   const plan = planFrom(client);
   for (const progress of [
     undefined,
-    [{ status: 'verified', body: 'Not an approved comment', id: 1 }],
-    [{ status: 'verified', body: normalActions()[3].value }],
+    [{ status: 'verified', body: 'Not an approved comment', id: 1, verified_body: 'Not an approved comment' }],
+    [{ status: 'verified', body: normalActions()[3].value, verified_body: normalActions()[3].value }],
+    [{ status: 'verified', body: normalActions()[3].value, id: 101, verified_body: 'Not the approved draft' }],
+    [{ status: 'pending', body: normalActions()[3].value, verified_body: normalActions()[3].value }],
   ]) {
     plan.issues[0].comment_progress = progress;
     assert.throws(() => apply(client, options, plan), /comment progress/);
   }
   assert.equal(fixture.state.writes.length, 0);
+});
+
+test('old verified records without the actual body require maintainer review, not a new inferred baseline', () => {
+  const fixture = fakeGitHub();
+  const client = fixture.client();
+  const draft = normalActions()[3].value;
+  const plan = planFrom(client, item => {
+    item.comment_progress = [{ status: 'verified', body: draft, id: 101 }];
+  });
+  fixture.state.comments.set(1, [{ id: 101, body: draft, user: { login: options.account } }]);
+  assert.throws(() => apply(client, options, plan), /Missing verified comment body.*maintainer review/);
+  assert.equal(fixture.state.writes.length, 0);
+  assert.equal(plan.issues[0].comment_progress[0].verified_body, undefined);
 });
 
 test('failed edits retain triage; unrelated safe work continues; a resumed attempt is read before retry', () => {

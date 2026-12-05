@@ -434,13 +434,19 @@ function validatePlan(plan, options) {
     const recordedComments = new Set();
     for (const progress of issue.comment_progress) {
       assert(
+        progress.status !== 'verified' || typeof progress.verified_body === 'string',
+        'Missing verified comment body; an old plan needs maintainer review before replacement',
+      );
+      assert(
         typeof progress.body === 'string' &&
           !recordedComments.has(progress.body) &&
           issue.actions.some(action => action.kind === 'comment' && action.value === progress.body) &&
           ['pending', 'verified', 'rejected'].includes(progress.status) &&
           (progress.status === 'verified'
-            ? Number.isSafeInteger(progress.id) && progress.id > 0
-            : progress.id === undefined),
+            ? Number.isSafeInteger(progress.id) &&
+              progress.id > 0 &&
+              matchesDraft(progress.verified_body, progress.body)
+            : progress.id === undefined && progress.verified_body === undefined),
         'Invalid saved comment progress',
       );
       recordedComments.add(progress.body);
@@ -548,6 +554,7 @@ function mutate(client, number, action) {
 }
 
 export function apply(client, options, plan, record = () => {}, savePlan = () => {}) {
+  options = Object.freeze({ ...options });
   checkOptions(options);
   assert(options.apply === true || options.approved === true, 'Approval required; no writes attempted');
   validatePlan(plan, options);
@@ -585,8 +592,12 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         .filter(action => ['verified', 'already_applied'].includes(action.status))
         .every(action => done(action, issue, discussion));
     let expectedState;
-    const rememberComment = (body, status, id) => {
-      const progress = { body, status, ...(id === undefined ? {} : { id }) };
+    const rememberComment = (body, status, comment) => {
+      const progress = {
+        body,
+        status,
+        ...(comment === undefined ? {} : { id: comment.id, verified_body: comment.body }),
+      };
       const index = original.comment_progress.findIndex(entry => entry.body === body);
       if (index < 0) {
         original.comment_progress.push(progress);
@@ -600,10 +611,10 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         if (progress.status === 'rejected') {
           continue;
         }
-        const found = discussion.find(
-          comment =>
-            matchesDraft(comment.body, progress.body) &&
-            (progress.status === 'verified' ? comment.id === progress.id : same(comment.author, options.account)),
+        const found = discussion.find(comment =>
+          progress.status === 'verified'
+            ? comment.id === progress.id && comment.body === progress.verified_body
+            : matchesDraft(comment.body, progress.body) && same(comment.author, options.account),
         );
         if (!found) {
           return progress.status === 'verified'
@@ -611,7 +622,7 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
             : 'Pending comment outcome cannot be established; needs human review before retry';
         }
         if (progress.status === 'pending') {
-          rememberComment(progress.body, 'verified', found.id);
+          rememberComment(progress.body, 'verified', found);
         }
       }
     };
@@ -743,7 +754,7 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         ) {
           try {
             const found = beforeComments.find(comment => matchesDraft(comment.body, action.value));
-            rememberComment(action.value, 'verified', found.id);
+            rememberComment(action.value, 'verified', found);
           } catch (error) {
             return finish('blocked', `Cannot persist verified comment progress: ${error.message}`);
           }
@@ -789,7 +800,7 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         if (action.kind === 'comment') {
           if (verified) {
             const found = afterComments.find(comment => matchesDraft(comment.body, action.value));
-            rememberComment(action.value, 'verified', found.id);
+            rememberComment(action.value, 'verified', found);
           } else if (error && /\b422\b/.test(error)) {
             rememberComment(action.value, 'rejected');
           }
