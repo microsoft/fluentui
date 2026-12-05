@@ -88,7 +88,7 @@ export const DirectionalSlideIn = React.forwardRef<HTMLElement, DirectionalSlide
   const childWithRef = useChildWithMergedRef(children, ref);
 
   /*
-   * `Slide.In` bakes `outY` into its atoms at mount and `replayKey` only replays them, so a
+   * `Slide.In` bakes `fromX`/`fromY` into its atoms at mount and `replayKey` only replays them, so a
    * direction flip needs a remount. Same-direction navigations keep the key and reuse the DOM.
    */
   const directionKey = animateBackwards ? 'back' : 'fwd';
@@ -98,8 +98,8 @@ export const DirectionalSlideIn = React.forwardRef<HTMLElement, DirectionalSlide
       key={directionKey}
       duration={duration}
       easing={easing}
-      outX={outX}
-      outY={outY}
+      fromX={outX}
+      fromY={outY}
       replayKey={replayKey}
       {...motionProps}
     >
@@ -112,7 +112,7 @@ DirectionalSlideIn.displayName = 'DirectionalSlideIn';
 
 /*
  * One-way "out" motion for the day grid's transition (filler) rows. It fades and slides the row
- * out in the navigation direction (the top row slides up, the bottom row slides down). The row is
+ * out in the navigation direction (the top row slides up & out, the bottom row slides down & out). The row is
  * `position: absolute` and `opacity: 0` at rest, so the motion's forwards fill leaves it back at its
  * hidden resting state once it finishes. Composed from Fluent's `fadeOut` + `slideOut` so it stays
  * consistent with the rest of the motion system; there is no size animation, because the row is

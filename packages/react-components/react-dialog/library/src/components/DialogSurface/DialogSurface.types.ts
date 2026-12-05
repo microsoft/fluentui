@@ -19,6 +19,13 @@ export type DialogBackdropSlotProps = ExtractSlotProps<
   }
 >;
 
+export type DialogBackdropMotionParams = FadeParams & {
+  /**
+   * @deprecated Use `fromOpacity` (and optionally `toOpacity` for asymmetric exit) instead.
+   */
+  outOpacity?: number;
+};
+
 export type DialogSurfaceSlots = {
   /**
    * Dimmed background of dialog.
@@ -41,7 +48,7 @@ export type DialogSurfaceSlots = {
    * For more information refer to the [Motion docs page](https://react.fluentui.dev/?path=/docs/motion-motion-slot--docs).
    *
    */
-  backdropMotion: Slot<PresenceMotionSlotProps<FadeParams>>;
+  backdropMotion: Slot<PresenceMotionSlotProps<DialogBackdropMotionParams>>;
 };
 
 /**

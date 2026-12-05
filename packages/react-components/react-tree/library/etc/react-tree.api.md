@@ -161,6 +161,11 @@ export type TreeCheckedChangeEvent = TreeCheckedChangeData['event'];
 export const treeClassNames: SlotClassNames<Omit<TreeSlots, 'collapseMotion'>>;
 
 // @public (undocumented)
+export type TreeCollapseMotionParams = CollapseParams & {
+    outSize?: string;
+};
+
+// @public (undocumented)
 export type TreeContextValue = {
     contextType?: 'root';
     level: number;
@@ -447,7 +452,7 @@ export type TreeSelectionValue = MultiSelectValue | SingleSelectValue;
 // @public (undocumented)
 export type TreeSlots = {
     root: Slot<'div'>;
-    collapseMotion?: Slot<PresenceMotionSlotProps<CollapseParams>>;
+    collapseMotion?: Slot<PresenceMotionSlotProps<TreeCollapseMotionParams>>;
 };
 
 // @public

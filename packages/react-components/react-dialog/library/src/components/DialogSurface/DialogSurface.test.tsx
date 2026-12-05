@@ -55,3 +55,72 @@ describe('DialogSurface DOM attributes', () => {
     ]);
   });
 });
+
+describe('DialogSurface backdropMotion compatibility', () => {
+  let originalAnimate: typeof HTMLElement.prototype.animate;
+  let animateSpy: jest.SpyInstance;
+
+  beforeAll(() => {
+    originalAnimate = HTMLElement.prototype.animate;
+    HTMLElement.prototype.animate = () =>
+      ({
+        cancel: jest.fn(),
+        finish: jest.fn(),
+        persist: jest.fn(),
+        onfinish: null,
+        oncancel: null,
+      } as unknown as Animation);
+  });
+
+  beforeEach(() => {
+    resetIdsForTests();
+    mockUseDialogContext({ open: true });
+    animateSpy = jest.spyOn(HTMLElement.prototype, 'animate');
+  });
+
+  afterEach(() => {
+    animateSpy.mockRestore();
+  });
+
+  afterAll(() => {
+    HTMLElement.prototype.animate = originalAnimate;
+  });
+
+  it('maps deprecated outOpacity to enter and exit opacity keyframes and respects fromOpacity/toOpacity precedence', () => {
+    const { rerender } = render(
+      <DialogSurface backdropMotion={{ outOpacity: 0.25, toOpacity: 0.1 }} mountNode={null}>
+        Surface
+      </DialogSurface>,
+    );
+
+    expect(animateSpy).toHaveBeenCalledWith([{ opacity: 0.25 }, { opacity: 1 }], expect.any(Object));
+
+    animateSpy.mockClear();
+    mockUseDialogContext({ open: false });
+    rerender(
+      <DialogSurface backdropMotion={{ outOpacity: 0.25, toOpacity: 0.1 }} mountNode={null}>
+        Surface
+      </DialogSurface>,
+    );
+
+    expect(animateSpy).toHaveBeenCalledWith([{ opacity: 1 }, { opacity: 0.1 }], expect.any(Object));
+  });
+
+  it('supports deprecated outOpacity through a backdropMotion render function', () => {
+    render(
+      <DialogSurface
+        backdropMotion={{
+          children: (Component, motionProps) => (
+            // eslint-disable-next-line @typescript-eslint/no-deprecated
+            <Component {...motionProps} outOpacity={0.3} />
+          ),
+        }}
+        mountNode={null}
+      >
+        Surface
+      </DialogSurface>,
+    );
+
+    expect(animateSpy).toHaveBeenCalledWith([{ opacity: 0.3 }, { opacity: 1 }], expect.any(Object));
+  });
+});

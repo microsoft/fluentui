@@ -4,6 +4,7 @@ export type {
   DialogSlots,
   DialogProps,
   DialogState,
+  DialogSurfaceMotionParams,
   DialogModalType,
   DialogOpenChangeData,
   DialogOpenChangeEvent,
@@ -59,6 +60,7 @@ export {
   renderDialogSurface_unstable,
 } from './DialogSurface';
 export type {
+  DialogBackdropMotionParams,
   DialogBackdropSlotProps,
   DialogSurfaceProps,
   DialogSurfaceSlots,

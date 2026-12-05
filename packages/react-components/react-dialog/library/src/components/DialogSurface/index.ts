@@ -1,5 +1,6 @@
 export { DialogSurface } from './DialogSurface';
 export type {
+  DialogBackdropMotionParams,
   DialogBackdropSlotProps,
   DialogSurfaceContextValues,
   DialogSurfaceElement,
