@@ -71,7 +71,7 @@ const Slide = createPresenceComponent(slideMotion, {
 
 ## Timing and Replay
 
-Function-based directional components accept their motion function's timing props. On `.Out`, explicit ordinary timing (`duration`, `easing`, `delay`) is copied to its exit-prefixed counterpart (`exitDuration`, `exitEasing`, `exitDelay`) before variant defaults are merged, whether or not `poseProps` is supplied. An explicit `exitDuration`, `exitEasing`, or `exitDelay` takes precedence over its ordinary counterpart on `.Out`. Variants created with `createPresenceComponentVariant` retain the `poseProps` mapping and directional prop contracts.
+Function-based directional components accept their motion function's timing props. When `options.poseProps` is provided (including `{ poseProps: [] }` as a timing-only opt-in, which preserves `.In`'s full prop surface), `.Out` copies explicit ordinary timing (`duration`, `easing`, `delay`) to its omitted exit-prefixed counterpart (`exitDuration`, `exitEasing`, `exitDelay`) before variant defaults are merged. An explicit `exitDuration`, `exitEasing`, or `exitDelay` takes precedence over its ordinary counterpart on `.Out`. Presence components created without `poseProps` keep their existing `.Out` timing behavior unchanged. Variants created with `createPresenceComponentVariant` retain the `poseProps` mapping, directional prop contracts, and `.Out` timing forwarding.
 
 Change `replayKey` to replay a one-way motion without remounting the child:
 

@@ -25,7 +25,7 @@ export type PresenceMotion = Record<PresenceDirection, AtomMotion | AtomMotion[]
  * Common duration parameters for presence motion components.
  */
 export type PresenceDuration = {
-  /** Time (ms) for the enter transition, or for playback on `.In`/`.Out`. */
+  /** Time (ms) for the enter transition, or for playback on `.In` (and `.Out` when `poseProps` is configured). */
   duration?: number;
 
   /** Time (ms) for the exit transition. The motion definition determines the default. */
@@ -36,7 +36,7 @@ export type PresenceDuration = {
  * Common easing parameters for presence motion components.
  */
 export type PresenceEasing = {
-  /** Easing curve for the enter transition, or for playback on `.In`/`.Out`. */
+  /** Easing curve for the enter transition, or for playback on `.In` (and `.Out` when `poseProps` is configured). */
   easing?: string;
 
   /** Easing curve for the exit transition. The motion definition determines the default. */
@@ -47,7 +47,7 @@ export type PresenceEasing = {
  * Common delay parameters for presence motion components.
  */
 export type PresenceDelay = {
-  /** Time (ms) to delay the enter transition, or playback on `.In`/`.Out`. */
+  /** Time (ms) to delay the enter transition, or playback on `.In` (and `.Out` when `poseProps` is configured). */
   delay?: EffectTiming['delay'];
 
   /** Time (ms) to delay the exit transition. The motion definition determines the default. */

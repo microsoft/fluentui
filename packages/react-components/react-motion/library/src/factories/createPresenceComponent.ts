@@ -38,17 +38,37 @@ export const PRESENCE_MOTION_DEFINITION = Symbol('PRESENCE_MOTION_DEFINITION');
 export const PRESENCE_COMPONENT_OPTIONS = Symbol('PRESENCE_COMPONENT_OPTIONS');
 
 /**
- * Selects optional keys of `MotionParams` (props that callers may omit).
- * Directional `.In` and `.Out` components omit opposite and `in` pose props at runtime,
- * so only optional props can safely be mapped in `poseProps` or stripped from directional props.
+ * Collects keys that are required in at least one union branch of `MotionParams`.
  */
-type OptionalMotionParamKeys<MotionParams> = {
-  [Key in keyof MotionParams]-?: {} extends Pick<MotionParams, Key> ? Key : never;
-}[keyof MotionParams];
+type RequiredInSomeBranch<MotionParams> = MotionParams extends unknown
+  ? { [Key in keyof MotionParams]-?: {} extends Pick<MotionParams, Key> ? never : Key }[keyof MotionParams]
+  : never;
+
+/**
+ * Selects keys common to and optional in every union branch of `MotionParams`.
+ * Directional `.In` and `.Out` components omit opposite and `in` pose props at runtime,
+ * so only props that are optional in every branch can safely be mapped in `poseProps` or stripped.
+ */
+type OptionalMotionParamKeys<MotionParams> = Exclude<keyof MotionParams, RequiredInSomeBranch<MotionParams>>;
+
+/**
+ * Evaluates to `true` if `Anchor` and `Key` have non-identical defined value types in any union branch.
+ */
+type IncompatibleInSomeBranch<
+  MotionParams,
+  Anchor extends keyof MotionParams,
+  Key extends keyof MotionParams,
+> = MotionParams extends unknown
+  ? [NonNullable<MotionParams[Anchor]>] extends [NonNullable<MotionParams[Key]>]
+    ? [NonNullable<MotionParams[Key]>] extends [NonNullable<MotionParams[Anchor]>]
+      ? never
+      : true
+    : true
+  : never;
 
 /**
  * Selects optional props (other than the anchor prop itself) whose defined value types are assignable
- * in both directions with the anchor prop.
+ * in both directions with the anchor prop in every union branch.
  * Each prop maps to its key or never; the final indexed access collects the compatible keys into a union.
  *
  * @example
@@ -67,18 +87,24 @@ type OptionalMotionParamKeys<MotionParams> = {
  */
 type CompatiblePoseKeys<MotionParams, Anchor extends OptionalMotionParamKeys<MotionParams>> = Exclude<
   {
-    // NonNullable ignores absent values; tuple wrappers compare whole types, including union-valued props.
-    [Key in OptionalMotionParamKeys<MotionParams>]: [NonNullable<MotionParams[Key]>] extends [
-      NonNullable<MotionParams[Anchor]>,
+    [Key in OptionalMotionParamKeys<MotionParams>]: [IncompatibleInSomeBranch<MotionParams, Anchor, Key>] extends [
+      never,
     ]
-      ? // Check the reverse assignment too: a narrower type such as 0 | 1 must not match number.
-        [NonNullable<MotionParams[Anchor]>] extends [NonNullable<MotionParams[Key]>]
-        ? Key
-        : never
+      ? Key
       : never;
   }[OptionalMotionParamKeys<MotionParams>],
   Anchor
 >;
+
+/**
+ * Intersects defined property value types across union branches so a coupled `neutral` value
+ * written at runtime is assignable in every branch.
+ */
+type SharedNeutral<MotionParams, Key extends keyof MotionParams> = (
+  MotionParams extends unknown ? (value: NonNullable<MotionParams[Key]>) => void : never
+) extends (value: infer Value) => void
+  ? Value & MotionParams[Key]
+  : never;
 
 type PosePropMapping<MotionParams extends Record<string, MotionParam>, AllowNeutral extends boolean> = {
   [From in OptionalMotionParamKeys<MotionParams>]: {
@@ -89,7 +115,7 @@ type PosePropMapping<MotionParams extends Record<string, MotionParam>, AllowNeut
     } & (AllowNeutral extends true
       ? {
           /** Value for omitted sibling axes when any axis in this pose group is authored. */
-          neutral?: MotionParams[From];
+          neutral?: SharedNeutral<MotionParams, From>;
         }
       : { neutral?: never });
   }[CompatiblePoseKeys<MotionParams, From>];
@@ -223,7 +249,9 @@ type DirectionalMotionParams<MotionParams extends Record<string, MotionParam>, O
   OmitKeys,
 ] extends [never]
   ? MotionParams
-  : Omit<MotionParams, OmitKeys>;
+  : MotionParams extends unknown
+  ? Omit<MotionParams, OmitKeys>
+  : never;
 
 export type PresenceComponent<
   MotionParams extends Record<string, MotionParam> = {},
@@ -264,7 +292,7 @@ export function createPresenceComponent<
   InKeys extends keyof MotionParams = never,
 >(
   value: PresenceMotion | PresenceMotionFn<MotionParams>,
-  options?: PresenceComponentOptions<NoInfer<MotionParams>, FromKeys, ToKeys, InKeys>,
+  options?: PresenceComponentOptions<MotionParams, FromKeys, ToKeys, InKeys>,
 ): PresenceComponent<
   MotionParams,
   PresenceInOmit<MotionParams, FromKeys, ToKeys, InKeys>,
@@ -486,20 +514,23 @@ export function createPresenceComponent<
       Out: createMotionComponent<
         DirectionalMotionParams<MotionParams, PresenceOutOmit<MotionParams, FromKeys, InKeys>>
       >(
-        // If we have a motion function, forward explicit ordinary timing props to `exit*` before variant defaults
-        // are merged (preserving any explicit `exit*` value) and pick `exit`.
+        // For function-based components configured with `poseProps`, forward explicit ordinary timing props to `exit*`
+        // before variant defaults are merged (preserving any explicit `exit*` value) and pick `exit`.
+        // Components created without `poseProps` pass runtime params through unchanged for backwards compatibility.
         typeof value === 'function'
-          ? params => {
-              const next = { ...params } as Record<string, MotionParam>;
-              for (const key of ['Duration', 'Easing', 'Delay'] as readonly ExitTimingSuffix[]) {
-                const src = key.toLowerCase();
-                const dst = `exit${key}`;
-                if (next[dst] === undefined && next[src] !== undefined) {
-                  next[dst] = next[src];
+          ? options?.poseProps !== undefined
+            ? params => {
+                const next = { ...params } as Record<string, MotionParam>;
+                for (const key of ['Duration', 'Easing', 'Delay'] as readonly ExitTimingSuffix[]) {
+                  const src = key.toLowerCase();
+                  const dst = `exit${key}`;
+                  if (next[dst] === undefined && next[src] !== undefined) {
+                    next[dst] = next[src];
+                  }
                 }
+                return presenceFn(next as { element: HTMLElement } & MotionParams).exit;
               }
-              return presenceFn(next as { element: HTMLElement } & MotionParams).exit;
-            }
+            : params => presenceFn(params as { element: HTMLElement } & MotionParams).exit
           : value.exit,
       ),
     },

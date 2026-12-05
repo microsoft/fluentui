@@ -108,18 +108,57 @@ describe('createPresenceComponent', () => {
       poseProps: [{ from: 'from', in: 'present', to: 'to' }],
     });
 
-    it.each([undefined, { poseProps: [] }])('normalizes exit timing independently of pose mappings', configuration => {
-      const Plain = createPresenceComponent(posedMotion, configuration);
+    it('preserves legacy .Out exit timing defaults when poseProps is omitted', () => {
+      const Plain = createPresenceComponent(posedMotion);
       const Variant = createPresenceComponentVariant(Plain, {
         exitDuration: 150,
         exitEasing: 'ease-out',
         exitDelay: 7,
       });
       const { animateMock, ElementMock } = createElementMock();
-      render(
+      const { unmount } = render(
         <Variant.Out duration={123} easing="linear" delay={25}>
           <ElementMock />
         </Variant.Out>,
+      );
+      expect(animateMock).toHaveBeenLastCalledWith(
+        exitKeyframes,
+        expect.objectContaining({ duration: 150, easing: 'ease-out', delay: 7 }),
+      );
+      unmount();
+
+      const halfExitMotion: PresenceMotionFn<{ duration?: number; exitDuration?: number }> = ({
+        duration = 300,
+        exitDuration = duration / 2,
+      }) => ({
+        enter: { ...options, keyframes: enterKeyframes, duration },
+        exit: { ...options, keyframes: exitKeyframes, duration: exitDuration },
+      });
+      const HalfExit = createPresenceComponent(halfExitMotion);
+      render(
+        <HalfExit.Out duration={400}>
+          <ElementMock />
+        </HalfExit.Out>,
+      );
+      expect(animateMock).toHaveBeenLastCalledWith(exitKeyframes, expect.objectContaining({ duration: 200 }));
+    });
+
+    it('forwards explicit ordinary .Out timing ahead of variant defaults when poseProps is provided', () => {
+      const TimingOnly = createPresenceComponent(posedMotion, { poseProps: [] });
+      const TimingOnlyVariant = createPresenceComponentVariant(TimingOnly, {
+        exitDuration: 150,
+        exitEasing: 'ease-out',
+        exitDelay: 7,
+      });
+      const child = <div />;
+      // Empty poseProps opts into .Out timing forwarding without narrowing .In props.
+      <TimingOnlyVariant.In exitDuration={150}>{child}</TimingOnlyVariant.In>;
+
+      const { animateMock, ElementMock } = createElementMock();
+      render(
+        <TimingOnlyVariant.Out duration={123} easing="linear" delay={25}>
+          <ElementMock />
+        </TimingOnlyVariant.Out>,
       );
       expect(animateMock).toHaveBeenLastCalledWith(
         exitKeyframes,
@@ -127,13 +166,12 @@ describe('createPresenceComponent', () => {
       );
     });
 
-    it('preserves explicit exit timing without pose mappings', () => {
-      const Plain = createPresenceComponent(posedMotion);
+    it('preserves explicit exit timing (including 0) when poseProps is provided', () => {
       const { animateMock, ElementMock } = createElementMock();
       render(
-        <Plain.Out duration={123} easing="linear" delay={25} exitDuration={0} exitEasing="ease-in" exitDelay={0}>
+        <TestPresence.Out duration={123} easing="linear" delay={25} exitDuration={0} exitEasing="ease-in" exitDelay={0}>
           <ElementMock />
-        </Plain.Out>,
+        </TestPresence.Out>,
       );
       expect(animateMock).toHaveBeenLastCalledWith(
         exitKeyframes,
@@ -141,11 +179,10 @@ describe('createPresenceComponent', () => {
       );
     });
 
-    it('does not mutate timing parameters without pose mappings', () => {
-      const Plain = createPresenceComponent(posedMotion);
+    it('does not mutate caller timing parameters when forwarding .Out timing', () => {
       const { container } = render(<div />);
       const params = Object.freeze({ element: container, duration: 123, easing: 'linear', delay: 25 });
-      expect(Plain.Out[MOTION_DEFINITION](params)).toEqual(
+      expect(TestPresence.Out[MOTION_DEFINITION](params)).toEqual(
         expect.objectContaining({ duration: 123, easing: 'linear', delay: 25 }),
       );
       expect(params).not.toHaveProperty('exitDuration');
@@ -282,6 +319,171 @@ describe('createPresenceComponent', () => {
       <RequiredExitTiming.In from={0.2} exitDuration={150} exitEasing="linear">
         {child}
       </RequiredExitTiming.In>;
+    });
+
+    it('enforces union-safe poseProps validation and preserves discriminated-union correlation on .In and .Out', () => {
+      const child = <div />;
+
+      // 1. Key optional in one union branch and required in another must be rejected.
+      type MixedRequiredUnion =
+        | { kind: 'simple'; from?: string; present?: string; to?: string; extra?: string }
+        | { kind: 'custom'; from?: string; present: string; to?: string };
+      const mixedRequiredFn: PresenceMotionFn<MixedRequiredUnion> = () => ({
+        enter: { ...options, keyframes: enterKeyframes },
+        exit: { ...options, keyframes: exitKeyframes },
+      });
+      createPresenceComponent(mixedRequiredFn, {
+        poseProps: [
+          // @ts-expect-error present is required in the 'custom' branch
+          { from: 'from', in: 'present', to: 'to' },
+        ],
+      });
+      createPresenceComponent(mixedRequiredFn, {
+        poseProps: [
+          // @ts-expect-error extra is absent from the 'custom' branch
+          { from: 'from', in: 'extra', to: 'to' },
+        ],
+      });
+      // Control: mapping only universally optional common keys succeeds.
+      const ValidUnionPose = createPresenceComponent(mixedRequiredFn, {
+        poseProps: [{ from: 'from', to: 'to' }],
+      });
+      <ValidUnionPose.In kind="custom" present="1" from="0">
+        {child}
+      </ValidUnionPose.In>;
+      // @ts-expect-error present stays required in the 'custom' branch
+      <ValidUnionPose.In kind="custom" from="0">
+        {child}
+      </ValidUnionPose.In>;
+
+      // 2. Mixed-required exitDuration stays required in the branch that requires it on .In.
+      type MixedExitUnion = { from?: number; present?: number; to?: number } & (
+        | { kind: 'auto'; exitDuration?: number }
+        | { kind: 'manual'; exitDuration: number }
+      );
+      const mixedExitFn: PresenceMotionFn<MixedExitUnion> = () => ({
+        enter: { ...options, keyframes: enterKeyframes },
+        exit: { ...options, keyframes: exitKeyframes },
+      });
+      const MixedExit = createPresenceComponent(mixedExitFn, {
+        poseProps: [{ from: 'from', in: 'present', to: 'to' }],
+      });
+      <MixedExit.In kind="auto" from={0}>
+        {child}
+      </MixedExit.In>;
+      <MixedExit.In kind="manual" exitDuration={150} from={0}>
+        {child}
+      </MixedExit.In>;
+      // @ts-expect-error exitDuration is required in the 'manual' branch
+      <MixedExit.In kind="manual" from={0}>
+        {child}
+      </MixedExit.In>;
+
+      // 3. Per-branch value-type compatibility rejects swapped types across union branches.
+      type SwappedUnion = { kind: 'a'; from?: number; to?: string } | { kind: 'b'; from?: string; to?: number };
+      const swappedFn: PresenceMotionFn<SwappedUnion> = () => ({
+        enter: { ...options, keyframes: enterKeyframes },
+        exit: { ...options, keyframes: exitKeyframes },
+      });
+      createPresenceComponent(swappedFn, {
+        poseProps: [
+          // @ts-expect-error from and to do not share a value type within each branch
+          { from: 'from', to: 'to' },
+        ],
+      });
+
+      // 4. Coupled multi-axis neutral must be assignable in every union branch.
+      type MultiTypeAxes =
+        | { kind: 'num'; fromX?: number; toX?: number; fromY?: number; toY?: number }
+        | { kind: 'str'; fromX?: string; toX?: string; fromY?: string; toY?: string };
+      const multiTypeFn: PresenceMotionFn<MultiTypeAxes> = () => ({
+        enter: { ...options, keyframes: enterKeyframes },
+        exit: { ...options, keyframes: exitKeyframes },
+      });
+      createPresenceComponent(multiTypeFn, {
+        poseProps: [
+          [
+            // @ts-expect-error 0 is not assignable to string in the 'str' branch
+            { from: 'fromX', to: 'toX', neutral: 0 },
+          ],
+        ],
+      });
+
+      type OverlappingAxes =
+        | { kind: 'left'; fromX?: 'x' | 'y'; toX?: 'x' | 'y'; fromY?: 'x' | 'y'; toY?: 'x' | 'y' }
+        | { kind: 'right'; fromX?: 'y' | 'z'; toX?: 'y' | 'z'; fromY?: 'y' | 'z'; toY?: 'y' | 'z' };
+      const overlappingFn: PresenceMotionFn<OverlappingAxes> = () => ({
+        enter: { ...options, keyframes: enterKeyframes },
+        exit: { ...options, keyframes: exitKeyframes },
+      });
+      createPresenceComponent(overlappingFn, {
+        poseProps: [
+          [
+            { from: 'fromX', to: 'toX', neutral: 'y' },
+            { from: 'fromY', to: 'toY', neutral: 'y' },
+          ],
+        ],
+      });
+      createPresenceComponent(overlappingFn, {
+        poseProps: [
+          [
+            // @ts-expect-error 'x' is not assignable to 'y' | 'z' in the 'right' branch
+            { from: 'fromX', to: 'toX', neutral: 'x' },
+          ],
+        ],
+      });
+
+      // 5. Discriminated-union correlation and branch-only props survive on .In, .Out, and variants.
+      type DiscriminatedParams = { from?: number; present?: number; to?: number } & (
+        | { kind: 'numeric'; value: number; step?: number }
+        | { kind: 'text'; value: string; uppercase?: boolean }
+      );
+      const discriminatedFn: PresenceMotionFn<DiscriminatedParams> = () => ({
+        enter: { ...options, keyframes: enterKeyframes },
+        exit: { ...options, keyframes: exitKeyframes },
+      });
+      const Discriminated = createPresenceComponent(discriminatedFn, {
+        poseProps: [{ from: 'from', in: 'present', to: 'to' }],
+      });
+      const DiscriminatedVariant = createPresenceComponentVariant(Discriminated, { present: 1 });
+
+      <Discriminated.In kind="numeric" value={42} step={2} from={0}>
+        {child}
+      </Discriminated.In>;
+      <Discriminated.Out kind="text" value="ok" uppercase to={0}>
+        {child}
+      </Discriminated.Out>;
+      <DiscriminatedVariant.In kind="text" value="ok" uppercase from={0}>
+        {child}
+      </DiscriminatedVariant.In>;
+      <DiscriminatedVariant.Out kind="numeric" value={42} step={2} to={0}>
+        {child}
+      </DiscriminatedVariant.Out>;
+
+      // @ts-expect-error value must be number when kind="numeric" on .In
+      <Discriminated.In kind="numeric" value="not a number">
+        {child}
+      </Discriminated.In>;
+      // @ts-expect-error value must be string when kind="text" on .Out
+      <Discriminated.Out kind="text" value={123}>
+        {child}
+      </Discriminated.Out>;
+      // @ts-expect-error variant .In preserves discriminated-union correlation
+      <DiscriminatedVariant.In kind="numeric" value="not a number">
+        {child}
+      </DiscriminatedVariant.In>;
+      // @ts-expect-error variant .Out preserves discriminated-union correlation
+      <DiscriminatedVariant.Out kind="text" value={123}>
+        {child}
+      </DiscriminatedVariant.Out>;
+      // @ts-expect-error mapped pose props remain omitted on discriminated union .In
+      <Discriminated.In kind="numeric" value={42} to={0}>
+        {child}
+      </Discriminated.In>;
+      // @ts-expect-error mapped pose props remain omitted on discriminated union .Out
+      <Discriminated.Out kind="text" value="ok" from={0}>
+        {child}
+      </Discriminated.Out>;
     });
 
     it('infers poseProps keys when motion parameters are annotated on the motion function', () => {
