@@ -1,5 +1,5 @@
 import { attr, FASTElement, Observable, observable, Updates } from '@microsoft/fast-element';
-import { type Radio, setCheckedFromGroup } from '../radio/radio.js';
+import { type Radio, setCheckedFromGroup, setDisabledFromGroup } from '../radio/radio.js';
 import { RadioGroupOrientation } from './radio-group.options.js';
 
 /**
@@ -21,6 +21,7 @@ export class BaseRadioGroup extends FASTElement {
 
   private isNavigating = false;
   private isCheckingRadio = false;
+  private isUpdatingDisabled = false;
 
   /**
    * The index of the checked radio, scoped to the enabled radios.
@@ -69,10 +70,16 @@ export class BaseRadioGroup extends FASTElement {
    */
   protected disabledChanged(prev?: boolean, next?: boolean): void {
     if (this.radios) {
-      this.checkedIndex = -1;
-      this.radios?.forEach(radio => {
-        radio.disabled = !!radio.disabledAttribute || !!this.disabled;
-      });
+      this.isUpdatingDisabled = true;
+      try {
+        this.checkedIndex = -1;
+        this.radios.forEach(radio => {
+          setDisabledFromGroup(radio, !!radio.disabledAttribute || !!this.disabled);
+        });
+      } finally {
+        this.isUpdatingDisabled = false;
+      }
+
       this.setValidity();
     }
   }
@@ -406,7 +413,9 @@ export class BaseRadioGroup extends FASTElement {
 
       this.checkedIndex = checkedIndex;
       this.setFormValue(this.value);
-      this.setValidity();
+      if (!this.isUpdatingDisabled) {
+        this.setValidity();
+      }
     } finally {
       this.isCheckingRadio = false;
     }
@@ -516,6 +525,10 @@ export class BaseRadioGroup extends FASTElement {
    * @param e - the disabled event
    */
   disabledRadioHandler(e: CustomEvent): void {
+    if (this.isUpdatingDisabled) {
+      return;
+    }
+
     if (e.detail === true && (e.target as Radio).checked) {
       this.checkedIndex = -1;
     }

@@ -2,6 +2,7 @@ import { BaseCheckbox } from '../checkbox/checkbox.base.js';
 import type { BaseRadioGroup } from '../radio-group/radio-group.base.js';
 
 const groupCheckedUpdates = new WeakSet<Radio>();
+const groupDisabledUpdates = new WeakSet<Radio>();
 
 /**
  * Updates a radio's checked state as part of a group-owned transaction.
@@ -14,6 +15,20 @@ export function setCheckedFromGroup(radio: Radio, checked: boolean): void {
     radio.checked = checked;
   } finally {
     groupCheckedUpdates.delete(radio);
+  }
+}
+
+/**
+ * Updates a radio's disabled state as part of a group-owned transaction.
+ *
+ * @internal
+ */
+export function setDisabledFromGroup(radio: Radio, disabled: boolean): void {
+  groupDisabledUpdates.add(radio);
+  try {
+    radio.disabled = disabled;
+  } finally {
+    groupDisabledUpdates.delete(radio);
   }
 }
 
@@ -101,7 +116,7 @@ export class Radio extends BaseCheckbox {
    * The radio component does not own `valueMissing`; its value is controlled by the `RadioGroup` component.
    */
   public setValidity(flags?: Partial<ValidityState>, message?: string, anchor?: HTMLElement): void {
-    if (groupCheckedUpdates.has(this)) {
+    if (groupCheckedUpdates.has(this) || groupDisabledUpdates.has(this)) {
       return;
     }
 

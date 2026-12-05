@@ -254,6 +254,36 @@ test.describe('RadioGroup', () => {
     expect(validityUpdates).toBe(1);
   });
 
+  test('should revalidate once for group-owned disabled updates', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate({
+      innerHTML: /* html */ `
+        <${RadioTagName}></${RadioTagName}>
+        <${RadioTagName}></${RadioTagName}>
+        <${RadioTagName}></${RadioTagName}>
+      `,
+    });
+
+    const validityUpdates = await element.evaluate((node: RadioGroup) => {
+      const setValidity = node.setValidity.bind(node);
+      let calls = 0;
+      node.setValidity = (...args) => {
+        calls++;
+        setValidity(...args);
+      };
+
+      node.disabled = true;
+      const disabledCalls = calls;
+      calls = 0;
+      node.disabled = false;
+
+      return { disabledCalls, enabledCalls: calls };
+    });
+
+    expect(validityUpdates).toEqual({ disabledCalls: 1, enabledCalls: 1 });
+  });
+
   test('should clear custom validity while the group is detached', async ({ fastPage }) => {
     const { element } = fastPage;
     const radio = element.locator(RadioTagName);
