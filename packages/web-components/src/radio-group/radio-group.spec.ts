@@ -194,6 +194,64 @@ test.describe('RadioGroup', () => {
     await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(true);
   });
 
+  test('should recalculate group validity when a radio is checked programmatically', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radio = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} required>
+          <${RadioTagName}></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+
+    await radio.evaluate((node: Radio) => {
+      node.setCustomValidity('Custom error');
+      node.checked = true;
+    });
+
+    await expect(radio).toHaveJSProperty('validity.customError', true);
+    await expect(radio).toHaveJSProperty('validity.valueMissing', false);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(false);
+
+    await radio.evaluate((node: Radio) => {
+      node.setCustomValidity('');
+    });
+
+    await expect(radio).toHaveJSProperty('validity.valid', true);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(true);
+  });
+
+  test('should transfer group validity when the first unchecked radio leaves the group', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} required>
+          <${RadioTagName}></${RadioTagName}>
+          <${RadioTagName}></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await expect(radios.first()).toHaveJSProperty('validity.valueMissing', true);
+
+    await radios.first().evaluate((node: Radio) => {
+      node.closest('form')?.append(node);
+    });
+
+    await expect(radios).toHaveCount(1);
+    await expect(radios).toHaveJSProperty('validity.valueMissing', true);
+    await expect(form.locator(RadioTagName).nth(1)).toHaveJSProperty('validity.valueMissing', false);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(false);
+  });
+
   test('should clear group validity when a radio leaves the group', async ({ fastPage, page }) => {
     const { element } = fastPage;
     const radio = element.locator(RadioTagName);

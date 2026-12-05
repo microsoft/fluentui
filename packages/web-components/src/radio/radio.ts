@@ -1,4 +1,5 @@
 import { BaseCheckbox } from '../checkbox/checkbox.base.js';
+import type { BaseRadioGroup } from '../radio-group/radio-group.base.js';
 
 /**
  * A Radio Custom HTML Element.
@@ -64,6 +65,17 @@ export class Radio extends BaseCheckbox {
     return;
   }
 
+  private getRadioGroup(): BaseRadioGroup | undefined {
+    for (let parent = this.parentElement; parent; parent = parent.parentElement) {
+      const constructor = parent.constructor as { elementIdentity?: string };
+      if (constructor.elementIdentity === 'radio-group') {
+        return parent as BaseRadioGroup;
+      }
+    }
+
+    return undefined;
+  }
+
   /**
    * Sets the validity of the control.
    *
@@ -73,6 +85,12 @@ export class Radio extends BaseCheckbox {
    * The radio component does not own `valueMissing`; its value is controlled by the `RadioGroup` component.
    */
   public setValidity(flags?: Partial<ValidityState>, message?: string, anchor?: HTMLElement): void {
+    const radioGroup = this.getRadioGroup();
+    if (flags === undefined && message === undefined && anchor === undefined && radioGroup?.radios?.includes(this)) {
+      radioGroup.setValidity();
+      return;
+    }
+
     const valueMissing = this.elementInternals.validity.valueMissing;
     super.setValidity({ valueMissing, ...flags }, message, anchor ?? (valueMissing ? this : undefined));
   }

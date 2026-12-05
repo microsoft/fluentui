@@ -206,6 +206,8 @@ export class BaseRadioGroup extends FASTElement {
     if (radioIds) {
       this.setAttribute('aria-owns', radioIds);
     }
+
+    this.setValidity();
   }
 
   /**
