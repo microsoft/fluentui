@@ -22,6 +22,8 @@ import type {
 import { useMotionBehaviourContext } from '../contexts/MotionBehaviourContext';
 import type { MotionComponent } from './createMotionComponent';
 import { createMotionComponent } from './createMotionComponent';
+import { applyCoupledPoseNeutrals, applyOutTimingDefaults, omitMotionParams } from './presenceParams';
+import type { CoupledPoseEntry } from './presenceParams';
 
 /**
  * A private symbol to store the motion definition on the component for variants.
@@ -38,8 +40,59 @@ export const PRESENCE_MOTION_DEFINITION = Symbol('PRESENCE_MOTION_DEFINITION');
 export const PRESENCE_COMPONENT_OPTIONS = Symbol('PRESENCE_COMPONENT_OPTIONS');
 
 /**
- * Selects props (other than the anchor prop itself) whose defined value types are assignable
- * in both directions with the anchor prop.
+ * Selects explicitly declared property keys of a branch, excluding index signatures
+ * (`string`, `number`, `symbol`, and template-literal index patterns) whose broad keys
+ * can absorb required literal keys in `keyof`.
+ */
+type ExplicitKeys<Branch> = Branch extends unknown
+  ? keyof { [Key in keyof Branch as {} extends Record<Key, 1> ? never : Key]: 1 }
+  : never;
+
+/**
+ * Collects keys that are required in at least one union branch of `MotionParams`.
+ */
+type RequiredInSomeBranch<MotionParams> = MotionParams extends unknown
+  ? { [Key in keyof MotionParams]-?: {} extends Pick<MotionParams, Key> ? never : Key }[ExplicitKeys<MotionParams>]
+  : never;
+
+/**
+ * Selects explicitly declared keys common to and optional in every union branch of `MotionParams`.
+ * Directional `.In` and `.Out` components omit opposite and `in` pose props at runtime,
+ * so only explicitly declared props that are optional in every branch can safely be mapped in `poseProps` or stripped.
+ */
+type OptionalMotionParamKeys<MotionParams> = Exclude<
+  Extract<ExplicitKeys<MotionParams>, keyof MotionParams>,
+  RequiredInSomeBranch<MotionParams>
+>;
+
+/**
+ * Selects optional motion parameter keys eligible for `poseProps` mappings, excluding timing keys
+ * (`BasePresenceParams`) so coupled neutral fills cannot collide with `.Out` timing precedence,
+ * and excluding `'__proto__'` so neutral assignment cannot invoke `Object.prototype.__proto__`.
+ */
+type PoseCandidateKeys<MotionParams> = Exclude<
+  OptionalMotionParamKeys<MotionParams>,
+  keyof BasePresenceParams | '__proto__'
+>;
+
+/**
+ * Evaluates to `true` if `Anchor` and `Key` have non-identical defined value types in any union branch.
+ */
+type IncompatibleInSomeBranch<
+  MotionParams,
+  Anchor extends keyof MotionParams,
+  Key extends keyof MotionParams,
+> = MotionParams extends unknown
+  ? [NonNullable<MotionParams[Anchor]>] extends [NonNullable<MotionParams[Key]>]
+    ? [NonNullable<MotionParams[Key]>] extends [NonNullable<MotionParams[Anchor]>]
+      ? never
+      : true
+    : true
+  : never;
+
+/**
+ * Selects optional non-timing props (other than the anchor prop itself) whose defined value types are assignable
+ * in both directions with the anchor prop in every union branch.
  * Each prop maps to its key or never; the final indexed access collects the compatible keys into a union.
  *
  * @example
@@ -56,22 +109,27 @@ export const PRESENCE_COMPONENT_OPTIONS = Symbol('PRESENCE_COMPONENT_OPTIONS');
  * // fromScale is excluded; fromX has a different value type; limitedScale cannot accept every number.
  * ```
  */
-type CompatiblePoseKeys<MotionParams, Anchor extends keyof MotionParams> = Exclude<
+type CompatiblePoseKeys<MotionParams, Anchor extends PoseCandidateKeys<MotionParams>> = Exclude<
   {
-    // -? prevents optional props from adding undefined to the resulting key union.
-    // NonNullable ignores absent values; tuple wrappers compare whole types, including union-valued props.
-    [Key in keyof MotionParams]-?: [NonNullable<MotionParams[Key]>] extends [NonNullable<MotionParams[Anchor]>]
-      ? // Check the reverse assignment too: a narrower type such as 0 | 1 must not match number.
-        [NonNullable<MotionParams[Anchor]>] extends [NonNullable<MotionParams[Key]>]
-        ? Key
-        : never
+    [Key in PoseCandidateKeys<MotionParams>]: [IncompatibleInSomeBranch<MotionParams, Anchor, Key>] extends [never]
+      ? Key
       : never;
-  }[keyof MotionParams],
+  }[PoseCandidateKeys<MotionParams>],
   Anchor
 >;
 
+/**
+ * Intersects defined property value types across union branches so a coupled `neutral` value
+ * written at runtime is assignable in every branch.
+ */
+type SharedNeutral<MotionParams, Key extends keyof MotionParams> = (
+  MotionParams extends unknown ? (value: NonNullable<MotionParams[Key]>) => void : never
+) extends (value: infer Value) => void
+  ? Value & MotionParams[Key]
+  : never;
+
 type PosePropMapping<MotionParams extends Record<string, MotionParam>, AllowNeutral extends boolean> = {
-  [From in keyof MotionParams]-?: {
+  [From in PoseCandidateKeys<MotionParams>]: {
     [To in CompatiblePoseKeys<MotionParams, From>]: {
       from: From;
       in?: Exclude<CompatiblePoseKeys<MotionParams, From>, To>;
@@ -79,11 +137,11 @@ type PosePropMapping<MotionParams extends Record<string, MotionParam>, AllowNeut
     } & (AllowNeutral extends true
       ? {
           /** Value for omitted sibling axes when any axis in this pose group is authored. */
-          neutral?: MotionParams[From];
+          neutral?: SharedNeutral<MotionParams, From>;
         }
       : { neutral?: never });
   }[CompatiblePoseKeys<MotionParams, From>];
-}[keyof MotionParams];
+}[PoseCandidateKeys<MotionParams>];
 
 type StoredPoseProp = { from: PropertyKey; in?: PropertyKey; to: PropertyKey; neutral?: MotionParam };
 
@@ -92,10 +150,18 @@ type StoredPoseProp = { from: PropertyKey; in?: PropertyKey; to: PropertyKey; ne
  *
  * Use a single mapping object for a scalar pose (such as opacity, scale, or DOM-measured size without an `in` prop),
  * or a nested array of mappings for coupled axes of one multi-axis pose (such as X and Y translation) where `neutral`
- * fills omitted sibling axes within that group only.
+ * fills omitted sibling axes within that group only. Authoring any axis of a coupled endpoint resets omitted sibling
+ * axes to `neutral` before variant defaults merge (so overriding `fromX` on a variant with a `fromY` default resets
+ * `fromY` to `neutral` rather than combining them diagonally). Coupled pose groups assume disjoint keys across groups
+ * and endpoint roles (`from`, `in`, `to`), and pose keys cannot use timing keys (`BasePresenceParams`).
  *
- * When `poseProps` is provided, `.In` accepts only `from*` pose props (omitting `in*`, `to*`, and exit timing),
- * and `.Out` accepts only `to*` pose props (omitting `in*` and `from*`).
+ * When non-empty `poseProps` is provided, `.In` accepts `from*` pose props and omits mapped `in*`/`to*` props plus
+ * exit timing keys (`exitDuration`, `exitEasing`, `exitDelay`) that are optional in every union branch (a branch-required
+ * `exit*` key remains required), and `.Out` accepts `to*` pose props while omitting mapped `in*` and `from*` props.
+ * Passing `{ poseProps: [] }` keeps `.In` and `.Out` at the full motion parameter surface while still opting `.Out`
+ * into ordinary-to-exit timing forwarding. When `poseProps` is provided, ordinary timing keys (`duration`, `easing`,
+ * `delay`) should have value types assignable to their `exit*` counterparts (for example by extending `BasePresenceParams`)
+ * because `.Out` copies defined ordinary timing values onto undefined `exit*` keys at runtime.
  *
  * @example
  * ```ts
@@ -147,13 +213,15 @@ type PresenceInOmit<
   FromKeys extends keyof MotionParams,
   ToKeys extends keyof MotionParams,
   InKeys extends keyof MotionParams,
-> = [FromKeys | ToKeys | InKeys] extends [never] ? never : InKeys | ToKeys | Extract<keyof MotionParams, ExitTimingKey>;
+> = [FromKeys | ToKeys | InKeys] extends [never]
+  ? never
+  : Extract<InKeys | ToKeys | ExitTimingKey, OptionalMotionParamKeys<MotionParams>>;
 
 type PresenceOutOmit<
   MotionParams extends Record<string, MotionParam>,
   FromKeys extends keyof MotionParams,
   InKeys extends keyof MotionParams,
-> = InKeys | FromKeys;
+> = Extract<InKeys | FromKeys, OptionalMotionParamKeys<MotionParams>>;
 
 export type PresenceComponentProps = {
   /**
@@ -211,7 +279,7 @@ type DirectionalMotionParams<MotionParams extends Record<string, MotionParam>, O
   OmitKeys,
 ] extends [never]
   ? MotionParams
-  : Omit<MotionParams, OmitKeys>;
+  : { [Key in keyof MotionParams as Key extends OmitKeys ? never : Key]: MotionParams[Key] };
 
 export type PresenceComponent<
   MotionParams extends Record<string, MotionParam> = {},
@@ -229,17 +297,14 @@ export type PresenceComponent<
 
 const INTERRUPTABLE_MOTION_SYMBOL = Symbol.for('interruptablePresence');
 
-const exitTimingProps = {
-  duration: 'exitDuration',
-  easing: 'exitEasing',
-  delay: 'exitDelay',
-} satisfies {
-  [Key in keyof BasePresenceParams as Key extends `exit${string}` ? never : Key]-?: Extract<
-    keyof BasePresenceParams,
-    `exit${Capitalize<Key>}`
-  >;
-};
-
+/**
+ * Creates a presence component with directional `.In` and `.Out` motion components.
+ *
+ * When passing `options.poseProps`, annotate `MotionParams` on `value` (for example with `PresenceMotionFn<Params>`
+ * or an inline parameter type) instead of supplying a single explicit `<Params>` type argument, so TypeScript can
+ * infer `FromKeys`, `ToKeys`, and `InKeys` from `options.poseProps`. Mapped pose props must be optional on
+ * `MotionParams` because `.In` and `.Out` omit opposite and `in` endpoints at runtime.
+ */
 export function createPresenceComponent<
   MotionParams extends Record<string, MotionParam> = {},
   FromKeys extends keyof MotionParams = never,
@@ -247,77 +312,38 @@ export function createPresenceComponent<
   InKeys extends keyof MotionParams = never,
 >(
   value: PresenceMotion | PresenceMotionFn<MotionParams>,
-  options?: PresenceComponentOptions<NoInfer<MotionParams>, FromKeys, ToKeys, InKeys>,
+  options?: PresenceComponentOptions<MotionParams, FromKeys, ToKeys, InKeys>,
 ): PresenceComponent<
   MotionParams,
   PresenceInOmit<MotionParams, FromKeys, ToKeys, InKeys>,
   PresenceOutOmit<MotionParams, FromKeys, InKeys>
 > {
-  type PoseEntry = {
-    from: keyof MotionParams;
-    in?: keyof MotionParams;
-    to: keyof MotionParams;
-    neutral?: MotionParams[keyof MotionParams];
-  };
-  const poseGroups: readonly (readonly PoseEntry[])[] =
-    options?.poseProps.map(entry => (Array.isArray(entry) ? (entry as readonly PoseEntry[]) : [entry as PoseEntry])) ??
-    [];
-  // Within each multi-axis pose group, an authored endpoint uses neutral values for omitted sibling axes.
-  // For example, fromX alone implies fromY = '0px' without affecting unrelated poses in other groups.
-  // Leave wholly omitted endpoints untouched so the motion function or variant can supply its defaults.
-  const completePoses = (params: MotionParams): MotionParams => {
-    // Normalize a copy: completing poses and copying exit timing must not mutate the caller's parameters.
-    const normalized = { ...params };
-    if (poseGroups.length === 0) {
-      return normalized;
-    }
-    for (const group of poseGroups) {
-      if (group.length <= 1) {
-        continue;
-      }
-      for (const endpoint of ['from', 'in', 'to'] as const) {
-        if (
-          group.some(pose => {
-            const key = pose[endpoint];
-            return key !== undefined && normalized[key] !== undefined;
-          })
-        ) {
-          for (const pose of group) {
-            const key = pose[endpoint];
-            if (key !== undefined && normalized[key] === undefined && pose.neutral !== undefined) {
-              normalized[key] = pose.neutral;
-            }
-          }
+  const coupledGroups = options?.poseProps?.filter(Array.isArray) as
+    | readonly (readonly CoupledPoseEntry[])[]
+    | undefined;
+  const inOmittedPoseKeys: PropertyKey[] = [];
+  const outOmittedPoseKeys: PropertyKey[] = [];
+  if (options?.poseProps) {
+    for (const entry of options.poseProps) {
+      const items: readonly StoredPoseProp[] = Array.isArray(entry) ? entry : [entry];
+      for (const item of items) {
+        if (item.in !== undefined) {
+          inOmittedPoseKeys.push(item.in);
+          outOmittedPoseKeys.push(item.in);
         }
+        inOmittedPoseKeys.push(item.to);
+        outOmittedPoseKeys.push(item.from);
       }
     }
-    return normalized;
-  };
-  // Apply the same axis completion to presence and directional playback, while retaining the animated element.
+  }
+  // Within each multi-axis pose group, an authored endpoint uses neutral values for omitted sibling axes
+  // (e.g. fromX alone implies fromY = '0px') without affecting other groups or wholly omitted endpoints.
   const presenceFn: PresenceMotionFn<MotionParams> =
     typeof value === 'function'
-      ? options
-        ? params => value({ ...completePoses(params), element: params.element })
+      ? coupledGroups?.length
+        ? params => value(applyCoupledPoseNeutrals(params, coupledGroups) as { element: HTMLElement } & MotionParams)
         : value
       : () => value;
-  const directionalMotion = <OmitKeys extends keyof MotionParams>(direction: PresenceDirection) =>
-    typeof value === 'function'
-      ? (params: { element: HTMLElement } & DirectionalMotionParams<MotionParams, OmitKeys>) => {
-          const normalized = completePoses(params as { element: HTMLElement } & MotionParams);
-          // Let .Out use ordinary timing props. Copy explicit values to exit* before variant defaults are merged,
-          // preserving an explicit exit-prefixed value when both forms are supplied.
-          if (direction === 'exit') {
-            for (const [ordinary, exit] of Object.entries(exitTimingProps)) {
-              const source = ordinary as keyof MotionParams;
-              const destination = exit as keyof MotionParams;
-              if (normalized[destination] === undefined && normalized[source] !== undefined) {
-                normalized[destination] = normalized[source];
-              }
-            }
-          }
-          return presenceFn({ ...normalized, element: params.element })[direction];
-        }
-      : value[direction];
 
   return Object.assign(
     (props: PresenceComponentProps & MotionParams) => {
@@ -493,18 +519,35 @@ export function createPresenceComponent<
       In: createMotionComponent<
         DirectionalMotionParams<MotionParams, PresenceInOmit<MotionParams, FromKeys, ToKeys, InKeys>>
       >(
-        // If we have a motion function, wrap it to forward the runtime params and pick `enter`.
+        // If we have a motion function, strip any omitted directional pose keys from caller params
+        // (before variant defaults merge) and pick `enter`.
         // Otherwise, pass the `enter` motion object directly.
-        directionalMotion<PresenceInOmit<MotionParams, FromKeys, ToKeys, InKeys>>('enter'),
+        typeof value === 'function'
+          ? inOmittedPoseKeys.length
+            ? params =>
+                presenceFn(omitMotionParams(params, inOmittedPoseKeys) as { element: HTMLElement } & MotionParams).enter
+            : params => presenceFn(params as { element: HTMLElement } & MotionParams).enter
+          : value.enter,
       ),
 
       // Wrap `exit` in its own motion component as a static method, e.g. <Fade.Out>
       Out: createMotionComponent<
         DirectionalMotionParams<MotionParams, PresenceOutOmit<MotionParams, FromKeys, InKeys>>
       >(
-        // If we have a motion function, wrap it to forward the runtime params and pick `exit`.
-        // Otherwise, pass the `exit` motion object directly.
-        directionalMotion<PresenceOutOmit<MotionParams, FromKeys, InKeys>>('exit'),
+        // For function-based components configured with `poseProps`, strip omitted directional pose keys,
+        // forward explicit ordinary timing props to `exit*` before variant defaults are merged
+        // (preserving any explicit `exit*` value), and pick `exit`.
+        // Components created without `poseProps` pass runtime params through unchanged for backwards compatibility.
+        typeof value === 'function'
+          ? options?.poseProps !== undefined
+            ? params =>
+                presenceFn(
+                  applyOutTimingDefaults(
+                    outOmittedPoseKeys.length ? omitMotionParams(params, outOmittedPoseKeys) : params,
+                  ) as { element: HTMLElement } & MotionParams,
+                ).exit
+            : params => presenceFn(params as { element: HTMLElement } & MotionParams).exit
+          : value.exit,
       ),
     },
   );
