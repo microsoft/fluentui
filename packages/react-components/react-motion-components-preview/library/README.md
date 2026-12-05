@@ -121,14 +121,14 @@ const CustomBlur = createPresenceComponent({
 General `fade`, `scale`, `slide`, `rotate`, and `blur` require explicit `from` and `to`
 endpoints (within a `slide` pose, an omitted `x` or `y` axis defaults to `'0px'`). All
 helpers require `duration`; `easing` defaults to linear and `delay` to `0`. Fade helpers
-use `fill: 'both'` so delayed entrances remain hidden; the other atoms do not add opacity
-or fill.
+use `fill: 'both'` so delayed fades hold their authored starting opacity; the other atoms
+do not add opacity or fill.
 
 Directional `*In` helpers arrive at the property's neutral value (opacity `1`, scale `1`,
-zero translation `0px`, `0` degrees around axis `'z'`, or blur `'0px'`) with `to`
-forbidden, and `*Out` helpers depart from that neutral value with `from` forbidden.
-`fadeIn`/`fadeOut` and `scaleIn`/`scaleOut` accept an optional outer endpoint that
-defaults to `0`; `slideIn`/`slideOut`, `rotateIn`/`rotateOut`, and `blurIn`/`blurOut`
+zero translation `0px`, `0` degrees around the selected axis—defaulting to `'z'`—or blur
+`'0px'`) with `to` forbidden, and `*Out` helpers depart from that neutral value with `from`
+forbidden. `fadeIn`/`fadeOut` and `scaleIn`/`scaleOut` accept an optional outer endpoint
+that defaults to `0`; `slideIn`/`slideOut`, `rotateIn`/`rotateOut`, and `blurIn`/`blurOut`
 require an authored outer endpoint because they have no universal displaced value.
 
 ## Choreography, Sequence & Stagger

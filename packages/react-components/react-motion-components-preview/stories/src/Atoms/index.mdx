@@ -119,9 +119,23 @@ All atoms accept these base parameters:
 | `easing`   | `string` | `curveLinear` | CSS easing function                    |
 | `delay`    | `number` | `0`           | Delay before animation starts          |
 
-General atoms (`fade`, `scale`, `slide`, `rotate`, `blur`) animate between explicit `from` and `to` endpoints — both endpoints are required (within a `slide` pose, an omitted `x` or `y` axis defaults to `'0px'`). Fade helpers set `fill: 'both'` so delayed fades stay hidden; the other atoms do not add a fade or set `fill`.
+General atoms (`fade`, `scale`, `slide`, `rotate`, `blur`) animate between explicit `from` and `to` endpoints — both endpoints are required (within a `slide` pose, an omitted `x` or `y` axis defaults to `'0px'`). Fade helpers set `fill: 'both'` so delayed fades hold their authored starting opacity; the other atoms do not add a fade or set `fill`.
 
-Directional `*In` and `*Out` helpers encode the neutral-value boundary (opacity `1`, scale `1`, zero translation `0px`, `0` degrees on axis `'z'`, or blur `'0px'`): `*In` arrives at neutral (`to` is forbidden), and `*Out` departs from neutral (`from` is forbidden). `fadeIn`/`fadeOut` and `scaleIn`/`scaleOut` accept an optional outer endpoint that defaults to `0`. `slideIn`/`slideOut`, `rotateIn`/`rotateOut`, and `blurIn`/`blurOut` require their outer endpoint because they have no universal displaced value. Neutral atom defaults differ from the presence components' Fluent entrance defaults. Use the general helper when authoring explicit `from` and `to` endpoints.
+Directional `*In` and `*Out` helpers encode the neutral-value boundary (opacity `1`, scale `1`, zero translation `0px`, `0` degrees around the selected axis—defaulting to `'z'`—or blur `'0px'`): `*In` arrives at neutral (`to` is forbidden), and `*Out` departs from neutral (`from` is forbidden). `fadeIn`/`fadeOut` and `scaleIn`/`scaleOut` accept an optional outer endpoint that defaults to `0`. `slideIn`/`slideOut`, `rotateIn`/`rotateOut`, and `blurIn`/`blurOut` require their outer endpoint because they have no universal displaced value. Neutral atom defaults differ from the presence components' Fluent entrance defaults. Use the general helper when authoring explicit `from` and `to` endpoints.
+
+### Migrating from `*Atom` Helpers
+
+If you previously called the direction-based `*Atom` helpers, note the endpoint default changes:
+
+| Previous helper                       | Previous default (`enter`; `exit` reversed) | Replacement preserving previous output                                                                                                               |
+| ------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fadeAtom({ direction, duration })`   | `0 -> 1` (`fill: 'both'`)                   | `fadeIn({ duration })` / `fadeOut({ duration })` (unchanged)                                                                                         |
+| `scaleAtom({ direction, duration })`  | `0.9 -> 1`                                  | `scaleIn({ from: 0.9, duration })` / `scaleOut({ to: 0.9, duration })` (omitting `from`/`to` now defaults to `0`; `<Scale>` still defaults to `0.9`) |
+| `slideAtom({ direction, duration })`  | `'0px 0px' -> '0px 0px'`                    | `slideIn({ from: { x: '0px' }, duration })` / `slideOut({ to: { x: '0px' }, duration })` (at least one axis is now required)                         |
+| `rotateAtom({ direction, duration })` | `-90deg -> 0deg` (axis `'z'`)               | `rotateIn({ from: -90, duration })` / `rotateOut({ to: -90, duration })` (endpoint is now required; axis still defaults to `'z'`)                    |
+| `blurAtom({ direction, duration })`   | `'10px' -> '0px'`                           | `blurIn({ from: '10px', duration })` / `blurOut({ to: '10px', duration })` (endpoint is now required)                                                |
+
+For custom non-neutral inner endpoints (`inOpacity`, `inScale`, `inX`/`inY`, `inAngle`, `inRadius`), use the base helper (`fade`, `scale`, `slide`, `rotate`, `blur`) with explicit `from` and `to`.
 
 ### Per-Atom Parameters
 

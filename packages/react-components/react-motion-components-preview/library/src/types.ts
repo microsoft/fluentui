@@ -78,8 +78,8 @@ export type AnimateOpacity = {
 export type MotionTiming = {
   /** The duration of the motion in milliseconds. */
   duration: number;
-  /** The easing curve for the motion. */
+  /** The easing curve for the motion. Defaults to `motionTokens.curveLinear`. */
   easing?: EffectTiming['easing'];
-  /** Time (ms) to delay the animation. */
+  /** Time (ms) to delay the animation. Defaults to `0`. */
   delay?: EffectTiming['delay'];
 };
