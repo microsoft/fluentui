@@ -25,6 +25,7 @@ export const Tooltip: ComponentWithoutRef<TooltipProps>;
 // @public
 export type TooltipProps = Omit<TooltipBaseProps, 'children' | 'mountNode' | 'positioning'> & TriggerProps<TooltipTriggerProps> & {
     positioning?: PositioningShorthand;
+    escapeScope?: (event: KeyboardEvent) => boolean;
 };
 
 export { TooltipSlots }
