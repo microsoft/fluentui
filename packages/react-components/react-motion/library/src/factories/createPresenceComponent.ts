@@ -22,6 +22,8 @@ import type {
 import { useMotionBehaviourContext } from '../contexts/MotionBehaviourContext';
 import type { MotionComponent } from './createMotionComponent';
 import { createMotionComponent } from './createMotionComponent';
+import { applyCoupledPoseNeutrals, applyOutTimingDefaults } from './presenceParams';
+import type { CoupledPoseEntry } from './presenceParams';
 
 /**
  * A private symbol to store the motion definition on the component for variants.
@@ -128,7 +130,10 @@ type StoredPoseProp = { from: PropertyKey; in?: PropertyKey; to: PropertyKey; ne
  *
  * Use a single mapping object for a scalar pose (such as opacity, scale, or DOM-measured size without an `in` prop),
  * or a nested array of mappings for coupled axes of one multi-axis pose (such as X and Y translation) where `neutral`
- * fills omitted sibling axes within that group only.
+ * fills omitted sibling axes within that group only. Authoring any axis of a coupled endpoint resets omitted sibling
+ * axes to `neutral` before variant defaults merge (so overriding `fromX` on a variant with a `fromY` default resets
+ * `fromY` to `neutral` rather than combining them diagonally). Coupled pose groups assume disjoint keys across groups
+ * and endpoint roles (`from`, `in`, `to`).
  *
  * When `poseProps` is provided, `.In` accepts only `from*` pose props (omitting `in*`, `to*`, and exit timing),
  * and `.Out` accepts only `to*` pose props (omitting `in*` and `from*`).
@@ -269,14 +274,6 @@ export type PresenceComponent<
 
 const INTERRUPTABLE_MOTION_SYMBOL = Symbol.for('interruptablePresence');
 
-type ExitTimingSuffix = {
-  [Key in keyof BasePresenceParams]-?: Key extends `exit${infer Suffix}`
-    ? Lowercase<Suffix> extends keyof BasePresenceParams
-      ? Suffix
-      : never
-    : never;
-}[keyof BasePresenceParams];
-
 /**
  * Creates a presence component with directional `.In` and `.Out` motion components.
  *
@@ -298,34 +295,15 @@ export function createPresenceComponent<
   PresenceInOmit<MotionParams, FromKeys, ToKeys, InKeys>,
   PresenceOutOmit<MotionParams, FromKeys, InKeys>
 > {
-  type PoseEntry = {
-    from: keyof MotionParams;
-    in?: keyof MotionParams;
-    to: keyof MotionParams;
-    neutral?: MotionParams[keyof MotionParams];
-  };
-  const coupledGroups = options?.poseProps.filter(Array.isArray) as readonly (readonly PoseEntry[])[] | undefined;
+  const coupledGroups = options?.poseProps.filter(Array.isArray) as
+    | readonly (readonly CoupledPoseEntry[])[]
+    | undefined;
   // Within each multi-axis pose group, an authored endpoint uses neutral values for omitted sibling axes
   // (e.g. fromX alone implies fromY = '0px') without affecting other groups or wholly omitted endpoints.
   const presenceFn: PresenceMotionFn<MotionParams> =
     typeof value === 'function'
       ? coupledGroups?.length
-        ? params => {
-            const next: Record<PropertyKey, unknown> = { ...params };
-            for (const group of coupledGroups) {
-              for (const ep of ['from', 'in', 'to'] as const) {
-                if (group.some(p => p[ep] !== undefined && next[p[ep]!] !== undefined)) {
-                  for (const p of group) {
-                    const k = p[ep];
-                    if (k !== undefined && next[k] === undefined && p.neutral !== undefined) {
-                      next[k] = p.neutral;
-                    }
-                  }
-                }
-              }
-            }
-            return value(next as { element: HTMLElement } & MotionParams);
-          }
+        ? params => value(applyCoupledPoseNeutrals(params, coupledGroups))
         : value
       : () => value;
 
@@ -519,17 +497,7 @@ export function createPresenceComponent<
         // Components created without `poseProps` pass runtime params through unchanged for backwards compatibility.
         typeof value === 'function'
           ? options?.poseProps !== undefined
-            ? params => {
-                const next = { ...params } as Record<string, MotionParam>;
-                for (const key of ['Duration', 'Easing', 'Delay'] as readonly ExitTimingSuffix[]) {
-                  const src = key.toLowerCase();
-                  const dst = `exit${key}`;
-                  if (next[dst] === undefined && next[src] !== undefined) {
-                    next[dst] = next[src];
-                  }
-                }
-                return presenceFn(next as { element: HTMLElement } & MotionParams).exit;
-              }
+            ? params => presenceFn(applyOutTimingDefaults(params) as { element: HTMLElement } & MotionParams).exit
             : params => presenceFn(params as { element: HTMLElement } & MotionParams).exit
           : value.exit,
       ),
