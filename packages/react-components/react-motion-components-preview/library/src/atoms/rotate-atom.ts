@@ -50,9 +50,9 @@ export const rotate = ({
 });
 
 /** Creates an absolute rotation from an authored angle to 0 degrees. */
-export const rotateIn = ({ from, axis, duration, easing, delay }: RotateInOptions): AtomMotion =>
+export const rotateIn = ({ from, axis = 'z', duration, easing, delay }: RotateInOptions): AtomMotion =>
   rotate({ from, to: 0, axis, duration, easing, delay });
 
 /** Creates an absolute rotation from 0 degrees to an authored angle. */
-export const rotateOut = ({ to, axis, duration, easing, delay }: RotateOutOptions): AtomMotion =>
+export const rotateOut = ({ to, axis = 'z', duration, easing, delay }: RotateOutOptions): AtomMotion =>
   rotate({ from: 0, to, axis, duration, easing, delay });
