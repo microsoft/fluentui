@@ -56,7 +56,7 @@ function checkOptions(options) {
 
 export function taskInvocation(body, task) {
   assert(typeof body === 'string', 'Task issue body is missing');
-  const matches = [...body.matchAll(/\/triage-issues\b([^\r\n`]*)/g)];
+  const matches = [...body.matchAll(/\/triage-issues(?=[\s`]|$)([^\r\n`]*)/g)];
   assert(matches.length === 1, 'Task issue must contain exactly one /triage-issues invocation');
   let options;
   try {
@@ -83,6 +83,7 @@ function runGh(args, input, env) {
 
 // Keep one credential for the entire snapshot/apply process, including failure readback.
 export function connect(options, { gh = runGh, environment = process.env } = {}) {
+  options = Object.freeze({ ...options });
   checkOptions(options);
   const env = { ...environment, GH_HOST: 'github.com', GH_PROMPT_DISABLED: '1', GH_PAGER: 'cat' };
   delete env.GH_DEBUG;

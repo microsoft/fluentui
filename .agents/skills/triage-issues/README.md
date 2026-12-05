@@ -150,6 +150,8 @@ silently initialize them as a new run. Direct JavaScript callers of `apply` must
 The default in-memory callback is only for single-process controlled tests.
 Embedded calls keep the connection's repository, account and task pinned; switching from
 read-only recommendations to `--apply` still requires fresh task verification.
+The connection copies its options; later changes to the caller's object cannot change that scope
+or turn a task run into interactive approval.
 
 The CLI holds an exclusive `PLAN_FILE.lock` during apply so concurrent processes cannot
 overwrite progress or post the same pending comment. An existing lock stops the run. After an
@@ -205,9 +207,14 @@ yarn nx exec -- node --test .agents/skills/triage-issues/scripts/triage.test.mjs
 yarn nx exec -- prettier --check '.agents/skills/triage-issues/**/*.{mjs,md}'
 ```
 
+If unscoped `nx exec` stops on the existing workspace dependency cycle, run both commands with
+`NX_DAEMON=false NX_TASK_TARGET_PROJECT=fluentui-repo` prefixed. This runs each check once from
+the repository root without changing the workspace graph or the checks.
+
 Tests run the GitHub transport and browser command adapters with controlled inputs, never the
 live queue. They cover batch application and empty reads, sorted pagination/limits/exclusions,
 task-issue authorization before validation and writes, reordered arguments and login casing,
+the complete daily task body (including the skill file path), mutable embedded-call options,
 interactive approval and hostile content, task/identity/permission failures, uncertain repros and
 human holds, unsupported conversion, readback failures, lost responses, concurrent changes and
 idempotent resumes. Real browser installation, real GitHub writes and discovery by a freshly
