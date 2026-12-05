@@ -214,9 +214,11 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
                 yBarScale,
               );
 
+        // Keyed by the y value of the row: when other rows are added or removed, the bars of this row keep
+        // their elements, and a focused bar keeps the focus.
         return (
           <g
-            key={`bar-group-${groupIndex}`}
+            key={`bar-group-${singleBarData[0].y}`}
             role="listbox"
             aria-label={_getBarGroupAriaLabel(singleBarData, groupIndex)}
           >

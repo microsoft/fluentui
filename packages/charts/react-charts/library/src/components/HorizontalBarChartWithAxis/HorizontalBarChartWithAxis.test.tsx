@@ -626,6 +626,41 @@ describe('HorizontalBarChartWithAxis - arrow keys', () => {
     await press('ArrowLeft');
     expect(document.activeElement).toBe(bars[1]);
   });
+
+  const addedRows: [string, HorizontalBarChartWithAxisDataPoint[], HorizontalBarChartWithAxisDataPoint][] = [
+    [
+      'a category at the end of the data',
+      [
+        { x: 1000, y: 'Mon', color: '#0078d4' },
+        { x: 2000, y: 'Tue', color: '#00bcf2' },
+      ],
+      { x: 3000, y: 'Wed', color: '#00188f' },
+    ],
+    [
+      'a row with a smaller y value',
+      [
+        { x: 1000, y: 1000, color: '#0078d4' },
+        { x: 2000, y: 5000, color: '#00bcf2' },
+      ],
+      { x: 3000, y: 500, color: '#00188f' },
+    ],
+  ];
+  it.each(addedRows)('keeps the focus on a bar when %s is added', (_, data, addedRow) => {
+    const { container, rerender } = render(<HorizontalBarChartWithAxis data={data} />);
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    // The bar of the first data point, which is the bottom bar
+    const bar = Array.from(container.querySelectorAll<SVGRectElement>('rect[role="option"]'))[1];
+    act(() => bar.focus());
+    expect(document.activeElement).toBe(bar);
+    rerender(<HorizontalBarChartWithAxis data={[...data, addedRow]} />);
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(container.querySelectorAll('rect[role="option"]').length).toBe(3);
+    expect(document.activeElement).toBe(bar);
+  });
 });
 
 describe.skip('Render calling with respective to props', () => {
