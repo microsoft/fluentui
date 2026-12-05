@@ -1,4 +1,5 @@
 export type {
+  AccordionPanelCollapseMotionParams,
   AccordionPanelProps,
   AccordionPanelSlots,
   AccordionPanelState,

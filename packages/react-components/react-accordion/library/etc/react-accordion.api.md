@@ -152,12 +152,17 @@ export type AccordionPanelBaseState = ComponentState<Omit<AccordionPanelSlots, '
 export const accordionPanelClassNames: SlotClassNames<Omit<AccordionPanelSlots, 'collapseMotion'>>;
 
 // @public (undocumented)
+export type AccordionPanelCollapseMotionParams = CollapseParams & {
+    outSize?: string;
+};
+
+// @public (undocumented)
 export type AccordionPanelProps = ComponentProps<AccordionPanelSlots>;
 
 // @public (undocumented)
 export type AccordionPanelSlots = {
     root: NonNullable<Slot<'div'>>;
-    collapseMotion?: Slot<PresenceMotionSlotProps<CollapseParams>>;
+    collapseMotion?: Slot<PresenceMotionSlotProps<AccordionPanelCollapseMotionParams>>;
 };
 
 // @public (undocumented)

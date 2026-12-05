@@ -4,8 +4,8 @@ import type * as React from 'react';
 import { slot } from '@fluentui/react-utilities';
 import { useTabsterAttributes } from '@fluentui/react-tabster';
 import { presenceMotionSlot } from '@fluentui/react-motion';
-import { Collapse } from '@fluentui/react-motion-components-preview';
 import { useAccordionContext_unstable } from '../../contexts/accordion';
+import { AccordionPanelCollapseMotion } from './AccordionPanelCollapseMotion';
 import type {
   AccordionPanelBaseProps,
   AccordionPanelBaseState,
@@ -33,14 +33,14 @@ export const useAccordionPanel_unstable = (
     components: {
       // eslint-disable-next-line @typescript-eslint/no-deprecated
       ...state.components,
-      collapseMotion: Collapse,
+      collapseMotion: AccordionPanelCollapseMotion,
     },
     root: {
       ...state.root,
       ...(navigation && focusableProps),
     },
     collapseMotion: presenceMotionSlot(props.collapseMotion, {
-      elementType: Collapse,
+      elementType: AccordionPanelCollapseMotion,
       defaultProps: {
         visible: state.open,
         unmountOnExit: true,

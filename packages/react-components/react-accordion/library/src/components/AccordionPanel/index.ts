@@ -1,5 +1,6 @@
 export { AccordionPanel } from './AccordionPanel';
 export type {
+  AccordionPanelCollapseMotionParams,
   AccordionPanelProps,
   AccordionPanelSlots,
   AccordionPanelState,

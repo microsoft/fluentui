@@ -33,6 +33,7 @@ import { AccordionItemState } from '@fluentui/react-accordion';
 import { AccordionItemValue } from '@fluentui/react-accordion';
 import { AccordionPanel } from '@fluentui/react-accordion';
 import { accordionPanelClassNames } from '@fluentui/react-accordion';
+import { AccordionPanelCollapseMotionParams } from '@fluentui/react-accordion';
 import { AccordionPanelProps } from '@fluentui/react-accordion';
 import { AccordionPanelSlots } from '@fluentui/react-accordion';
 import { AccordionPanelState } from '@fluentui/react-accordion';
@@ -343,6 +344,7 @@ import { DialogActionsProps } from '@fluentui/react-dialog';
 import { DialogActionsSlots } from '@fluentui/react-dialog';
 import { DialogActionsState } from '@fluentui/react-dialog';
 import { DialogBackdropContextValue } from '@fluentui/react-dialog';
+import { DialogBackdropMotionParams } from '@fluentui/react-dialog';
 import { DialogBody } from '@fluentui/react-dialog';
 import { dialogBodyClassNames } from '@fluentui/react-dialog';
 import { DialogBodyProps } from '@fluentui/react-dialog';
@@ -365,6 +367,7 @@ import { DialogSurface } from '@fluentui/react-dialog';
 import { dialogSurfaceClassNames } from '@fluentui/react-dialog';
 import { DialogSurfaceContextValue } from '@fluentui/react-dialog';
 import { DialogSurfaceContextValues } from '@fluentui/react-dialog';
+import { DialogSurfaceMotionParams } from '@fluentui/react-dialog';
 import { DialogSurfaceProps } from '@fluentui/react-dialog';
 import { DialogSurfaceSlots } from '@fluentui/react-dialog';
 import { DialogSurfaceState } from '@fluentui/react-dialog';
@@ -1497,6 +1500,7 @@ import { Tree } from '@fluentui/react-tree';
 import { TreeCheckedChangeData } from '@fluentui/react-tree';
 import { TreeCheckedChangeEvent } from '@fluentui/react-tree';
 import { treeClassNames } from '@fluentui/react-tree';
+import { TreeCollapseMotionParams } from '@fluentui/react-tree';
 import { TreeContextValue } from '@fluentui/react-tree';
 import { TreeContextValues } from '@fluentui/react-tree';
 import { TreeItem } from '@fluentui/react-tree';
@@ -2105,6 +2109,8 @@ export { AccordionItemValue }
 export { AccordionPanel }
 
 export { accordionPanelClassNames }
+
+export { AccordionPanelCollapseMotionParams }
 
 export { AccordionPanelProps }
 
@@ -2726,6 +2732,8 @@ export { DialogActionsState }
 
 export { DialogBackdropContextValue }
 
+export { DialogBackdropMotionParams }
+
 export { DialogBody }
 
 export { dialogBodyClassNames }
@@ -2769,6 +2777,8 @@ export { dialogSurfaceClassNames }
 export { DialogSurfaceContextValue }
 
 export { DialogSurfaceContextValues }
+
+export { DialogSurfaceMotionParams }
 
 export { DialogSurfaceProps }
 
@@ -5033,6 +5043,8 @@ export { TreeCheckedChangeData }
 export { TreeCheckedChangeEvent }
 
 export { treeClassNames }
+
+export { TreeCollapseMotionParams }
 
 export { TreeContextValue }
 

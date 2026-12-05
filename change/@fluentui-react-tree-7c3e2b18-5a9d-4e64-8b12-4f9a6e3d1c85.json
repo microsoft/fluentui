@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat(react-tree): preserve deprecated outSize on Tree and FlatTree collapseMotion slots and export TreeCollapseMotionParams",
+  "packageName": "@fluentui/react-tree",
+  "email": "robert@robertpenner.com",
+  "dependentChangeType": "patch"
+}

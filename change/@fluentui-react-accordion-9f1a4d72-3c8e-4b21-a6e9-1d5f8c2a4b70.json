@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat(react-accordion): preserve deprecated outSize on AccordionPanel collapseMotion slot and export AccordionPanelCollapseMotionParams",
+  "packageName": "@fluentui/react-accordion",
+  "email": "robert@robertpenner.com",
+  "dependentChangeType": "patch"
+}
