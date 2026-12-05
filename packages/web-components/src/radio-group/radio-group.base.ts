@@ -72,14 +72,15 @@ export class BaseRadioGroup extends FASTElement {
     if (this.radios) {
       this.isUpdatingDisabled = true;
       try {
-        this.checkedIndex = -1;
         this.radios.forEach(radio => {
           setDisabledFromGroup(radio, !!radio.disabledAttribute || !!this.disabled);
         });
+        this.checkedIndex = this.enabledRadios.findIndex(radio => radio.checked);
       } finally {
         this.isUpdatingDisabled = false;
       }
 
+      this.setFormValue(this.value);
       this.setValidity();
     }
   }
@@ -402,7 +403,9 @@ export class BaseRadioGroup extends FASTElement {
 
       this.enabledRadios.forEach((item, i) => {
         const shouldCheck = i === index;
-        setCheckedFromGroup(item, shouldCheck);
+        if (item.checked !== shouldCheck) {
+          setCheckedFromGroup(item, shouldCheck);
+        }
         if (shouldCheck) {
           checkedIndex = i;
           if (shouldEmit) {
@@ -529,10 +532,9 @@ export class BaseRadioGroup extends FASTElement {
       return;
     }
 
-    if (e.detail === true && (e.target as Radio).checked) {
-      this.checkedIndex = -1;
-    }
+    this.checkedIndex = this.enabledRadios.findIndex(radio => radio.checked);
 
+    this.setFormValue(this.value);
     this.setValidity();
   }
 

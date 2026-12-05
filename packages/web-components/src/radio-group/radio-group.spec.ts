@@ -165,6 +165,69 @@ test.describe('RadioGroup', () => {
     await expect(radio).toHaveJSProperty('validationMessage', nativeValidationMessage);
   });
 
+  test('should restore the submitted value after the group is re-enabled', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} name="radio">
+          <${RadioTagName} value="foo"></${RadioTagName}>
+          <${RadioTagName} value="bar"></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await radios.nth(1).click();
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('bar');
+
+    await element.evaluate((node: RadioGroup) => {
+      node.disabled = true;
+    });
+
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe(null);
+
+    await element.evaluate((node: RadioGroup) => {
+      node.disabled = false;
+    });
+
+    await expect(element).toHaveJSProperty('checkedIndex', 1);
+    await expect(radios.nth(1)).toHaveJSProperty('checked', true);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('bar');
+  });
+
+  test('should restore the submitted value after a selected radio is re-enabled', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} name="radio">
+          <${RadioTagName} value="foo"></${RadioTagName}>
+          <${RadioTagName} value="bar"></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await radios.nth(1).click();
+
+    await radios.nth(1).evaluate((node: Radio) => {
+      node.disabled = true;
+    });
+
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe(null);
+
+    await radios.nth(1).evaluate((node: Radio) => {
+      node.disabled = false;
+    });
+
+    await expect(element).toHaveJSProperty('checkedIndex', 1);
+    await expect(radios.nth(1)).toHaveJSProperty('checked', true);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('bar');
+  });
+
   test('should clear group validity from disabled radios after a valid selection', async ({ fastPage, page }) => {
     const { element } = fastPage;
     const radios = element.locator(RadioTagName);
@@ -226,6 +289,37 @@ test.describe('RadioGroup', () => {
 
     await expect(radio).toHaveJSProperty('validity.valid', true);
     await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(true);
+  });
+
+  test('should reconcile and submit direct checked assignments', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} name="radio">
+          <${RadioTagName} value="foo"></${RadioTagName}>
+          <${RadioTagName} value="bar"></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await radios.first().evaluate((node: Radio) => {
+      node.checked = true;
+    });
+
+    await expect(element).toHaveJSProperty('checkedIndex', 0);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('foo');
+
+    await radios.nth(1).evaluate((node: Radio) => {
+      node.checked = true;
+    });
+
+    await expect(radios.first()).toHaveJSProperty('checked', false);
+    await expect(radios.nth(1)).toHaveJSProperty('checked', true);
+    await expect(element).toHaveJSProperty('checkedIndex', 1);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('bar');
   });
 
   test('should revalidate once for group-owned checked updates', async ({ fastPage }) => {
