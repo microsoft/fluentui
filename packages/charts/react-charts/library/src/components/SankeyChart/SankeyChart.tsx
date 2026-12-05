@@ -565,7 +565,7 @@ export const SankeyChart: React.FunctionComponent<SankeyChartProps> = React.forw
   const _numColumns = React.useRef<number>(0);
   const _nodeBarId = useId('nodeBar');
   const _nodeGElementId = useId('nodeGElement');
-  const _arrowNavigationAttributes = useArrowNavigationGroup({ axis: 'vertical' });
+  const _arrowNavigationAttributes = useArrowNavigationGroup({ axis: 'both' });
   const _tooltip = React.useRef<HTMLDivElement>(null);
 
   const [containerHeight, setContainerHeight] = React.useState<number>(468);
@@ -1142,13 +1142,11 @@ export const SankeyChart: React.FunctionComponent<SankeyChartProps> = React.forw
     return (
       <div className={classes.root} ref={chartContainer} onMouseLeave={_onCloseCallout}>
         {/*
-        - Horizontal navigation has been disabled because the nodes and links are rendered vertically,
-        causing the left/right arrow keys to move focus up or down to the previous or next sibling element.
-        - Bidirectional navigation has been disabled because it causes the up/down arrow keys to move the focus
-        in a non-sequential and erratic manner within a 2D grid.
-        - Grid navigation is not used because it expects the elements row by row. The nodes and links are
-        rendered column by column, so with grid navigation the arrow keys skip nodes and links and can leave
-        some of them out of reach.
+        - The nodes and links are in the document column by column: the nodes of a column from top to bottom,
+        then the links that start at that column. With axis 'both', Down and Right move the focus to the next of
+        them and Up and Left to the previous one, so either pair of arrow keys reaches every node and link.
+        - Grid navigation is not used because it goes by position and expects the elements row by row. With the
+        column by column order, the arrow keys then skip nodes and links and can leave some of them out of reach.
         */}
         <div className={classes.chartWrapper} {..._arrowNavigationAttributes}>
           <svg

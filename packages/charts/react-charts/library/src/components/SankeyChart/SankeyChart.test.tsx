@@ -687,20 +687,20 @@ describe('SankeyChart - node ID prototype pollution hardening', () => {
 describe('SankeyChart - keyboard navigation', () => {
   beforeEach(sharedBeforeEach);
 
-  it('puts every node and link in a vertical arrow navigation group', () => {
+  it('puts every node and link in an arrow navigation group for both pairs of arrow keys', () => {
     // Grid navigation skips nodes and links here. See the comment above the chart wrapper in SankeyChart.tsx.
-    const VerticalGroup = () => <div data-testid="vertical-group" {...useArrowNavigationGroup({ axis: 'vertical' })} />;
+    const BothAxesGroup = () => <div data-testid="both-axes-group" {...useArrowNavigationGroup({ axis: 'both' })} />;
     const { nodes, links } = data().SankeyChartData!;
     const { container } = render(
       <>
         <SankeyChart data={data()} />
-        <VerticalGroup />
+        <BothAxesGroup />
       </>,
     );
     const chartWrapper = getByClass(container, /fui-sc__chartWrapper/)[0];
     expect(chartWrapper.querySelectorAll('[tabindex="0"]')).toHaveLength(nodes.length + links.length);
     expect(chartWrapper.getAttribute('data-tabster')).toBe(
-      screen.getByTestId('vertical-group').getAttribute('data-tabster'),
+      screen.getByTestId('both-axes-group').getAttribute('data-tabster'),
     );
   });
 });
