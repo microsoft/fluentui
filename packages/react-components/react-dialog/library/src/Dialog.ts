@@ -7,6 +7,7 @@ export type {
   DialogProps,
   DialogSlots,
   DialogState,
+  DialogSurfaceMotionParams,
   InternalDialogSlots,
 } from './components/Dialog/index';
 export {

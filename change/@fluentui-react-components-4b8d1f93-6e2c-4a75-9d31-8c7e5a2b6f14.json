@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat(react-components): re-export DialogSurfaceMotionParams, DialogBackdropMotionParams, AccordionPanelCollapseMotionParams, and TreeCollapseMotionParams",
+  "packageName": "@fluentui/react-components",
+  "email": "robert@robertpenner.com",
+  "dependentChangeType": "patch"
+}
