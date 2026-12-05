@@ -59,7 +59,7 @@ export const DirectionalSlideIn = React.forwardRef<HTMLElement, DirectionalSlide
   // `Slide.In`'s `useChildElement` will further merge its motion ref on top.
   const childWithRef = useChildWithMergedRef(children, ref);
 
-  // `Slide.In` bakes `outY` into its atoms at mount and `replayKey` only replays them, so a
+  // `Slide.In` bakes `fromX`/`fromY` into its atoms at mount and `replayKey` only replays them, so a
   // direction flip needs a remount. Same-direction navigations keep the key and reuse the DOM.
   const directionKey = animateBackwards ? 'back' : 'fwd';
 
