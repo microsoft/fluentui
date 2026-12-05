@@ -56,6 +56,10 @@ export type PresenceDelay = {
 
 /**
  * Base presence parameters combining duration, easing, and delay for motion components.
+ *
+ * When configuring `options.poseProps` on `createPresenceComponent`, extend this type (or keep ordinary
+ * `duration`/`easing`/`delay` assignable to their `exit*` counterparts in every union branch) because `.Out`
+ * copies defined ordinary timing values onto undefined `exit*` keys at runtime.
  */
 export type BasePresenceParams = PresenceDuration & PresenceEasing & PresenceDelay;
 

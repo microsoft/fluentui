@@ -29,9 +29,19 @@ const DEFAULT_KEYFRAMES = [{ transform: 'rotate(0)' }, { transform: 'rotate(180d
 const REDUCED_MOTION_KEYFRAMES = [{ opacity: 0 }, { opacity: 1 }];
 
 describe('useAnimateAtoms', () => {
+  const originalNodeEnv = process.env.NODE_ENV;
+
   beforeEach(() => {
     // We set production environment to avoid testing the mock implementation
     process.env.NODE_ENV = 'production';
+  });
+
+  afterEach(() => {
+    if (originalNodeEnv === undefined) {
+      delete process.env.NODE_ENV;
+    } else {
+      process.env.NODE_ENV = originalNodeEnv;
+    }
   });
 
   it('should return a function', () => {
@@ -212,19 +222,8 @@ describe('useAnimateAtoms', () => {
   });
 
   describe('test environment', () => {
-    let originalNodeEnv: string | undefined;
-
     beforeEach(() => {
-      originalNodeEnv = process.env.NODE_ENV;
       process.env.NODE_ENV = 'test';
-    });
-
-    afterEach(() => {
-      if (originalNodeEnv === undefined) {
-        delete process.env.NODE_ENV;
-      } else {
-        process.env.NODE_ENV = originalNodeEnv;
-      }
     });
 
     it('animates atom.target when root element lacks animate()', () => {

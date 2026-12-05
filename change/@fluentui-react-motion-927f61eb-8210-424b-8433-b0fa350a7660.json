@@ -1,6 +1,6 @@
 {
   "type": "minor",
-  "comment": "feat(react-motion): add Prism-strict poseProps directional narrowing (with opt-in .Out timing forwarding for poseProps components), shared presence timing types, and optional AtomMotion.target support",
+  "comment": "feat(react-motion): add Prism-strict poseProps directional narrowing (with opt-in .Out timing forwarding for poseProps components, including empty poseProps: [] for timing-only opt-in), shared presence timing types, and optional AtomMotion.target support",
   "packageName": "@fluentui/react-motion",
   "email": "robert@robertpenner.com"
 }

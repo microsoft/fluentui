@@ -840,7 +840,11 @@ describe('createPresenceComponent', () => {
     it('satisfies directional prop soundness ([DirectionalProps] extends [MotionParams]) across union and object shapes', () => {
       type MotionParamsOf<Component> = Component extends MotionComponent<infer Params> ? Params : never;
       type AssertTrue<T extends true> = T;
-      type IsSound<DirectionalParams, MotionParams> = [DirectionalParams] extends [MotionParams] ? true : false;
+      type IsSound<DirectionalParams, MotionParams> = [DirectionalParams] extends [never]
+        ? false
+        : [DirectionalParams] extends [MotionParams]
+        ? true
+        : false;
       const stubMotion = () => ({
         enter: { ...options, keyframes: enterKeyframes },
         exit: { ...options, keyframes: exitKeyframes },
@@ -979,6 +983,81 @@ describe('createPresenceComponent', () => {
         IsSound<MotionParamsOf<typeof BranchRequiredExit.Out>, BranchRequiredExitUnion>
       >;
 
+      // 9. Spread props carrying incompatible omitted pose keys are stripped at runtime before reaching presenceFn
+      // (while preserving variant defaults on those keys).
+      type StringPoseParams = { from?: string; present?: string; to?: string };
+      let receivedInSpread: Partial<StringPoseParams> | undefined;
+      let receivedOutSpread: Partial<StringPoseParams> | undefined;
+      const StringPose = createPresenceComponent(
+        ((params: { element: HTMLElement } & StringPoseParams) => {
+          receivedInSpread = params;
+          receivedOutSpread = params;
+          return {
+            enter: {
+              ...options,
+              keyframes: [{ opacity: params.present ? Number(params.present.trim().length > 0) : 1 }],
+            },
+            exit: { ...options, keyframes: [{ opacity: params.from ? Number(params.from.trim().length > 0) : 0 }] },
+          };
+        }) as PresenceMotionFn<StringPoseParams>,
+        { poseProps: [{ from: 'from', in: 'present', to: 'to' }] },
+      );
+      const StringPoseVariant = createPresenceComponentVariant(StringPose, {
+        from: 'variantFrom',
+        present: 'variantPresent',
+      });
+      const { ElementMock } = createElementMock();
+      const spreadIn = { from: '0px', present: 42, to: 99 };
+      const { unmount: unmountIn } = render(
+        <StringPoseVariant.In {...spreadIn}>
+          <ElementMock />
+        </StringPoseVariant.In>,
+      );
+      expect(receivedInSpread?.from).toBe('0px');
+      expect(receivedInSpread?.present).toBe('variantPresent');
+      expect(Object.prototype.hasOwnProperty.call(receivedInSpread, 'to')).toBe(false);
+      unmountIn();
+
+      const spreadOut = { to: '24px', from: 42, present: 99 };
+      const { unmount: unmountOut } = render(
+        <StringPoseVariant.Out {...spreadOut}>
+          <ElementMock />
+        </StringPoseVariant.Out>,
+      );
+      expect(receivedOutSpread?.to).toBe('24px');
+      expect(receivedOutSpread?.from).toBe('variantFrom');
+      expect(receivedOutSpread?.present).toBe('variantPresent');
+      unmountOut();
+
+      // 10. Index signature with an explicit required literal key preserves the required key on .In and .Out
+      type IndexedParams = { [i: number]: number; 0: number; from?: number; to?: number };
+      const Indexed = createPresenceComponent(stubMotion as PresenceMotionFn<IndexedParams>, {
+        poseProps: [{ from: 'from', to: 'to' }],
+      });
+      type IndexedInSound = AssertTrue<IsSound<MotionParamsOf<typeof Indexed.In>, IndexedParams>>;
+      type IndexedOutSound = AssertTrue<IsSound<MotionParamsOf<typeof Indexed.Out>, IndexedParams>>;
+      const validIndexedIn: MotionParamsOf<typeof Indexed.In> = { 0: 1, from: 2 };
+      expect(validIndexedIn[0]).toBe(1);
+      // @ts-expect-error required literal key 0 must not be dropped alongside a numeric index signature
+      const missingRequiredZero: MotionParamsOf<typeof Indexed.In> = { from: 2 };
+      expect(missingRequiredZero).toBeDefined();
+
+      // 11. Timing keys (BasePresenceParams) cannot be mapped in poseProps
+      createPresenceComponent(stubMotion as PresenceMotionFn<PlainParams>, {
+        poseProps: [
+          // @ts-expect-error timing keys cannot be mapped in poseProps
+          { from: 'duration', to: 'exitDuration' },
+        ],
+      });
+      createPresenceComponent(stubMotion as PresenceMotionFn<PlainParams>, {
+        poseProps: [
+          [
+            // @ts-expect-error timing keys cannot be mapped in coupled poseProps groups
+            { from: 'duration', to: 'exitDuration', neutral: 0 },
+          ],
+        ],
+      });
+
       const soundProofs: [
         PlainInSound,
         PlainOutSound,
@@ -996,7 +1075,9 @@ describe('createPresenceComponent', () => {
         BranchOnlyOutSound,
         BranchRequiredExitInSound,
         BranchRequiredExitOutSound,
-      ] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
+        IndexedInSound,
+        IndexedOutSound,
+      ] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
       expect(soundProofs.every(Boolean)).toBe(true);
     });
 
@@ -1090,6 +1171,10 @@ describe('createPresenceComponent', () => {
                     callerProps[spec.exitKey] = spec.callerExitVal;
                   }
 
+                  const expectOwnX = hasCallerX || hasVariantX;
+                  const expectOwnOutExitX = mode.optIn
+                    ? hasCallerExitX || hasCallerX || hasVariantExitX
+                    : hasCallerExitX || hasVariantExitX;
                   const expectedX = hasCallerX ? spec.callerVal : hasVariantX ? spec.variantVal : undefined;
                   const expectedOutExitX = mode.optIn
                     ? hasCallerExitX
@@ -1115,13 +1200,23 @@ describe('createPresenceComponent', () => {
                         <ElementMock />
                       </OutComp>,
                     );
+                    expect(received).toBeDefined();
+                    expect(Object.prototype.hasOwnProperty.call(received, spec.srcKey)).toBe(expectOwnX);
+                    expect(Object.prototype.hasOwnProperty.call(received, spec.exitKey)).toBe(expectOwnOutExitX);
                     expect(received?.[spec.srcKey]).toBe(expectedX);
                     expect(received?.[spec.exitKey]).toBe(expectedOutExitX);
                     unmount();
                   }
 
-                  // .In never forwards ordinary timing props onto exit*
-                  if (!hasCallerExitX) {
+                  // .In never forwards ordinary timing props onto exit*; cover caller exit* on modes where .In accepts it
+                  const inAcceptsExit = mode.label !== 'non-empty poseProps';
+                  if (!hasCallerExitX || inAcceptsExit) {
+                    const expectOwnInExitX = hasCallerExitX || hasVariantExitX;
+                    const expectedInExitX = hasCallerExitX
+                      ? spec.callerExitVal
+                      : hasVariantExitX
+                      ? spec.variantExitVal
+                      : undefined;
                     received = undefined;
                     const InComp = NestedVariant.In as React.ComponentType<
                       Record<string, unknown> & { children: React.ReactElement }
@@ -1131,8 +1226,11 @@ describe('createPresenceComponent', () => {
                         <ElementMock />
                       </InComp>,
                     );
+                    expect(received).toBeDefined();
+                    expect(Object.prototype.hasOwnProperty.call(received, spec.srcKey)).toBe(expectOwnX);
+                    expect(Object.prototype.hasOwnProperty.call(received, spec.exitKey)).toBe(expectOwnInExitX);
                     expect(received?.[spec.srcKey]).toBe(expectedX);
-                    expect(received?.[spec.exitKey]).toBe(hasVariantExitX ? spec.variantExitVal : undefined);
+                    expect(received?.[spec.exitKey]).toBe(expectedInExitX);
                     unmount();
                   }
                 }
@@ -1187,6 +1285,8 @@ describe('createPresenceComponent', () => {
       expect(receivedEdge?.exitDuration).toBe(200);
       u3();
 
+      // Explicit own `undefined` preserves JS spread precedence on variants (overriding variant defaults unless .Out
+      // copies a defined ordinary timing prop onto `exit*`).
       const { unmount: u4 } = render(
         <EdgeVariant.Out duration={undefined}>
           <ElementMock />
@@ -1196,7 +1296,17 @@ describe('createPresenceComponent', () => {
       expect(receivedEdge?.exitDuration).toBe(250);
       u4();
 
-      // Pure helpers return new objects without mutating caller inputs.
+      const { unmount: u5 } = render(
+        <EdgeVariant.Out exitDuration={undefined}>
+          <ElementMock />
+        </EdgeVariant.Out>,
+      );
+      expect(receivedEdge?.duration).toBe(300);
+      expect(receivedEdge?.exitDuration).toBeUndefined();
+      expect(Object.prototype.hasOwnProperty.call(receivedEdge, 'exitDuration')).toBe(true);
+      u5();
+
+      // Pure helpers return new objects without mutating caller inputs, and ignore inherited prototype properties.
       const timingInput = { duration: 120, delay: 0 };
       const timingOutput = applyOutTimingDefaults(timingInput);
       expect(timingOutput).not.toBe(timingInput);
@@ -1213,6 +1323,15 @@ describe('createPresenceComponent', () => {
       expect(poseOutput).not.toBe(poseInput);
       expect(poseInput).toEqual({ fromX: '16px' });
       expect(poseOutput).toEqual({ fromX: '16px', fromY: '0px' });
+
+      const inheritedOutput = applyCoupledPoseNeutrals({}, [
+        [
+          { from: 'constructor', to: 'toString', neutral: '0px' },
+          { from: 'fromY', to: 'toY', neutral: '0px' },
+        ],
+      ]);
+      expect(Object.prototype.hasOwnProperty.call(inheritedOutput, 'fromY')).toBe(false);
+      expect(Object.prototype.hasOwnProperty.call(inheritedOutput, 'toY')).toBe(false);
     });
   });
 
