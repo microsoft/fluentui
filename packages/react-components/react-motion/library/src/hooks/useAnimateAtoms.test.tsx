@@ -307,5 +307,33 @@ describe('useAnimateAtoms', () => {
       expect(onFinish).toHaveBeenCalledTimes(1);
       expect(onCancel).not.toHaveBeenCalled();
     });
+
+    it('does not fall back to root.animate() when an explicit atom.target lacks animate()', async () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const rootAnimateMock = jest.fn();
+      const rootElement = { animate: rootAnimateMock } as unknown as HTMLElement;
+      const unsupportedTarget = {} as unknown as HTMLElement;
+
+      const handle = result.current(
+        rootElement,
+        { target: unsupportedTarget, keyframes: DEFAULT_KEYFRAMES, duration: 200 },
+        { isReducedMotion: false },
+      );
+
+      expect(rootAnimateMock).not.toHaveBeenCalled();
+      expect(handle.isRunning()).toBe(false);
+
+      const onFinish = jest.fn();
+      const onCancel = jest.fn();
+      handle.setMotionEndCallbacks(onFinish, onCancel);
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 0);
+      });
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onCancel).not.toHaveBeenCalled();
+
+      expect(() => handle.cancel()).not.toThrow();
+    });
   });
 });
