@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat(react-dialog): preserve deprecated outScale and outOpacity on Dialog surfaceMotion and backdropMotion slots and export DialogSurfaceMotionParams and DialogBackdropMotionParams",
+  "packageName": "@fluentui/react-dialog",
+  "email": "robert@robertpenner.com",
+  "dependentChangeType": "patch"
+}
