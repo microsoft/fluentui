@@ -72,6 +72,7 @@ export class BaseRadioGroup extends FASTElement {
       this.radios?.forEach(radio => {
         radio.disabled = !!radio.disabledAttribute || !!this.disabled;
       });
+      this.setValidity();
     }
   }
 
@@ -243,9 +244,17 @@ export class BaseRadioGroup extends FASTElement {
    */
   slottedRadiosChanged(prev: Radio[] | undefined, next: Radio[]): void {
     Updates.enqueue(() => {
-      this.radios = [...this.querySelectorAll('*')].filter(
+      const radios = [...this.querySelectorAll('*')].filter(
         (x): x is Radio => 'elementIdentity' in x.constructor && x.constructor.elementIdentity === 'radio',
       );
+
+      this.radios
+        ?.filter(radio => !radios.includes(radio))
+        .forEach(radio => {
+          radio.setValidity({ valueMissing: false });
+        });
+
+      this.radios = radios;
     });
   }
 
@@ -495,6 +504,8 @@ export class BaseRadioGroup extends FASTElement {
     if (e.detail === true && (e.target as Radio).checked) {
       this.checkedIndex = -1;
     }
+
+    this.setValidity();
   }
 
   /**
@@ -549,7 +560,7 @@ export class BaseRadioGroup extends FASTElement {
 
       if (!isInvalid) {
         // Clear the group's valueMissing validity without clearing individual custom validity.
-        this.enabledRadios?.forEach(radio => {
+        this.radios?.forEach(radio => {
           radio.setValidity({ valueMissing: false });
         });
         return;
@@ -559,8 +570,10 @@ export class BaseRadioGroup extends FASTElement {
       const validationFlags = { valueMissing: true, ...flags };
       const validationMessage = message ?? this.validationMessage;
 
-      this.enabledRadios?.forEach((radio, index) => {
-        if (index === 0) {
+      const firstEnabledRadio = this.enabledRadios[0];
+
+      this.radios?.forEach(radio => {
+        if (radio === firstEnabledRadio) {
           // Only the first radio shows the validation error for screen reader announcement
           radio.setValidity(validationFlags, validationMessage, radio);
         } else {

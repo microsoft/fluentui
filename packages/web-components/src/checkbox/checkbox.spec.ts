@@ -237,10 +237,15 @@ test.describe('Checkbox', () => {
     await expect(element).toHaveJSProperty('validity.valueMissing', false);
   });
 
-  test('should clear custom validity without clearing native validity', async ({ fastPage }) => {
+  test('should clear custom validity without clearing native validity', async ({ fastPage, page }) => {
     const { element } = fastPage;
+    const form = page.locator('form');
 
-    await fastPage.setTemplate({ attributes: { required: true } });
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} required></${tagName}>
+      </form>
+    `);
 
     await element.evaluate((node: Checkbox) => {
       node.setCustomValidity('Custom error');
@@ -253,7 +258,8 @@ test.describe('Checkbox', () => {
       node.disabled = true;
     });
 
-    await expect(element).toHaveJSProperty('validity.customError', true);
+    await expect(element).toHaveJSProperty('validity.valid', true);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(true);
 
     await element.evaluate((node: Checkbox) => {
       node.disabled = false;
@@ -262,6 +268,7 @@ test.describe('Checkbox', () => {
 
     await expect(element).toHaveJSProperty('validity.customError', true);
     await expect(element).toHaveJSProperty('validity.valueMissing', false);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(false);
 
     await element.evaluate((node: Checkbox) => {
       node.checked = false;

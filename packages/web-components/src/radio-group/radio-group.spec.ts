@@ -111,14 +111,18 @@ test.describe('RadioGroup', () => {
     await expect(element).toHaveJSProperty('elementInternals.ariaOrientation', 'horizontal');
   });
 
-  test('should preserve group validity when radio custom validity is cleared', async ({ fastPage }) => {
+  test('should preserve group validity when radio custom validity is cleared', async ({ fastPage, page }) => {
     const { element } = fastPage;
     const radio = element.locator(RadioTagName);
+    const form = page.locator('form');
 
-    await fastPage.setTemplate({
-      attributes: { required: true },
-      innerHTML: /* html */ `<${RadioTagName}></${RadioTagName}>`,
-    });
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} required>
+          <${RadioTagName}></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
 
     await expect(radio).toHaveJSProperty('validity.valueMissing', true);
 
@@ -133,8 +137,8 @@ test.describe('RadioGroup', () => {
       node.disabled = true;
     });
 
-    await expect(radio).toHaveJSProperty('validity.customError', true);
-    await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+    await expect(radio).toHaveJSProperty('validity.valid', true);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(true);
 
     await element.evaluate((node: RadioGroup) => {
       node.disabled = false;
@@ -142,6 +146,7 @@ test.describe('RadioGroup', () => {
 
     await expect(radio).toHaveJSProperty('validity.customError', true);
     await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(false);
 
     await element.evaluate((node: RadioGroup) => {
       node.setValidity();
@@ -156,6 +161,71 @@ test.describe('RadioGroup', () => {
 
     await expect(radio).toHaveJSProperty('validity.customError', false);
     await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+  });
+
+  test('should clear group validity from disabled radios after a valid selection', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} required>
+          <${RadioTagName}></${RadioTagName}>
+          <${RadioTagName}></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await expect(radios.first()).toHaveJSProperty('validity.valueMissing', true);
+
+    await radios.first().evaluate((node: Radio) => {
+      node.disabled = true;
+    });
+    await radios.nth(1).click();
+
+    await expect(radios.first()).toHaveJSProperty('validity.valueMissing', false);
+
+    await radios.first().evaluate((node: Radio) => {
+      node.disabled = false;
+    });
+
+    await expect(radios.first()).toHaveJSProperty('validity.valueMissing', false);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(true);
+  });
+
+  test('should clear group validity when a radio leaves the group', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radio = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} required>
+          <${RadioTagName}></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await radio.evaluate((node: Radio) => {
+      node.setCustomValidity('Custom error');
+    });
+
+    await radio.evaluate((node: Radio) => {
+      node.closest('form')?.append(node);
+    });
+
+    const movedRadio = form.locator(RadioTagName);
+
+    await expect(movedRadio).toHaveJSProperty('validity.customError', true);
+    await expect(movedRadio).toHaveJSProperty('validity.valueMissing', false);
+
+    await movedRadio.evaluate((node: Radio) => {
+      node.setCustomValidity('');
+    });
+
+    await expect(movedRadio).toHaveJSProperty('validity.valid', true);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(true);
   });
 
   test('should set the `aria-orientation` attribute to `horizontal` when the `orientation` attribute is set to `horizontal`', async ({

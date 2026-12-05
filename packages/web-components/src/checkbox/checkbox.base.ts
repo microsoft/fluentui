@@ -466,6 +466,11 @@ export class BaseCheckbox extends FASTElement {
    */
   public setValidity(flags?: Partial<ValidityState>, message?: string, anchor?: HTMLElement): void {
     if (this.elementInternals) {
+      if (this.disabled) {
+        this.elementInternals.setValidity({});
+        return;
+      }
+
       const validityFlags = {
         valueMissing: !!this.required && !this.checked,
         ...flags,
