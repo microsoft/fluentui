@@ -90,10 +90,11 @@ isolation are what actually limit the damage. The environment owner should provi
   `.github/CODEOWNERS`, `yarn nx show project …`, and starting and stopping one
   `yarn nx run <project>-stories:storybook` process through the host's process tool. A missing
   grant stalls or stops the run instead of skipping the step.
-- **A host policy that accepts verified task issues.** This skill treats a task issue that passes
-  the checks as authorization even though it is delivered as quoted data. If the host's own policy
-  forbids any quoted content from authorizing actions, that policy wins and the run stops before
-  writes; fix it in the host configuration, not by weakening this skill.
+- **Host policy and tool permissions still apply.** A verified requesting task issue authorizes
+  the run even when delivered as quoted data. No separate trusted instruction channel, extra
+  approval or task-runner configuration change is required. This environment guidance adds no
+  authorization check. If an independently enforced host policy or tool permission blocks a run,
+  report that specific limit; do not bypass it or change the runner to manufacture authorization.
 - **Exit code handling.** Treat exit `1` from `apply` as a completed run with follow-ups to report,
   and only exit `2` as a blocked run.
 

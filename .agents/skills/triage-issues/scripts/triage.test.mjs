@@ -426,6 +426,36 @@ test('a full batch of fresh issues defers every waiting issue', () => {
   );
 });
 
+test('waiting issues do not stop pagination before fresh issues in either approval mode', () => {
+  for (const selectedOptions of [options, { repo, account: options.account }]) {
+    const fixture = fakeGitHub(Array.from({ length: 160 }, (_, index) => issue(index + 1)));
+    for (let number = 1; number <= 110; number++) {
+      fixture.state.comments.set(number, [
+        {
+          id: number,
+          body: publishedComment('Please share a repro.'),
+          user: { login: options.account },
+          created_at: '2026-02-01T00:00:00Z',
+        },
+      ]);
+    }
+    const result = snapshot(fixture.client(selectedOptions), selectedOptions);
+    assert.deepEqual(
+      result.issues.map(item => item.number),
+      Array.from({ length: 50 }, (_, index) => index + 111),
+    );
+    assert.deepEqual(
+      result.deferred,
+      Array.from({ length: 110 }, (_, index) => index + 1),
+    );
+    assert.equal(fixture.state.calls.filter(call => call.path.includes('?state=open')).length, 2);
+    assert.equal(fixture.state.writes.length, 0);
+    if (!selectedOptions.apply) {
+      assert.ok(!fixture.state.calls.some(call => call.path === 'graphql'));
+    }
+  }
+});
+
 test('repro URLs are limited to allowlisted HTTPS sandboxes/Storybooks and local Storybook iframes', () => {
   for (const url of [
     'https://stackblitz.com/edit/fluent-repro',
@@ -1170,6 +1200,31 @@ test('a succeeded comment with a lost response is verified, not retried or dupli
   assert.equal(apply(client, options, plan).status, 'complete');
   assert.equal(fixture.state.writes.length, writes);
   assert.equal(fixture.state.comments.get(1).length, 1);
+});
+
+test('saved plain drafts reconcile legacy and footered comments without reposting on resume', () => {
+  for (const status of ['pending', 'verified']) {
+    for (const footer of [false, true]) {
+      const fixture = fakeGitHub();
+      const client = fixture.client();
+      const draft = normalActions()[3].value;
+      const plan = planFrom(client, item => {
+        item.actions = [action('comment', draft), action('remove_label', triageLabel)];
+        item.comment_progress = [{ body: draft, status, ...(status === 'verified' ? { id: 101 } : {}) }];
+      });
+      fixture.state.comments.set(1, [
+        { id: 101, body: footer ? publishedComment(draft) : draft, user: { login: options.account } },
+      ]);
+      const result = apply(client, options, plan);
+      assert.equal(result.status, 'complete', `${status}, footer=${footer}`);
+      assert.equal(result.results[0].actions[0].status, 'already_applied');
+      assert.deepEqual(plan.issues[0].comment_progress, [{ body: draft, status: 'verified', id: 101 }]);
+      assert.equal(fixture.state.writes.filter(call => call.path.endsWith('/comments')).length, 0);
+      const writes = fixture.state.writes.length;
+      assert.equal(apply(fixture.client(), options, JSON.parse(JSON.stringify(plan))).status, 'complete');
+      assert.equal(fixture.state.writes.length, writes);
+    }
+  }
 });
 
 test('resume reloads verified comment IDs and defers deleted, edited or replaced comments to human review', () => {
