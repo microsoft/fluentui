@@ -136,7 +136,14 @@ export const StaggerOut = (): JSXElement => {
                     </Text>
                   </div>
                 }
-                action={<Button appearance="subtle" icon={<MoreHorizontal20Regular />} size="small" />}
+                action={
+                  <Button
+                    appearance="subtle"
+                    aria-label={`More actions for ${user.name}`}
+                    icon={<MoreHorizontal20Regular />}
+                    size="small"
+                  />
+                }
               />
 
               <div className={classes.cardContent}>

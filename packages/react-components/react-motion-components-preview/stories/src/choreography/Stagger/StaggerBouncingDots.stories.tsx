@@ -1,7 +1,7 @@
 import * as React from 'react';
 import StaggerBouncingDotsDescription from './StaggerBouncingDots.stories.md';
 import type { JSXElement } from '@fluentui/react-components';
-import { makeStyles, tokens, motionTokens, Slider, Label } from '@fluentui/react-components';
+import { makeStyles, tokens, motionTokens, Slider, Label, useId } from '@fluentui/react-components';
 import { createStaggerComponent } from '@fluentui/react-motion-components-preview';
 
 const useClasses = makeStyles({
@@ -87,6 +87,8 @@ const StaggeredBounce = createStaggerComponent<{ duration?: number }>(({ duratio
 
 export const BouncingDots = (): JSXElement => {
   const classes = useClasses();
+  const bounceDurationId = useId('bounce-duration-slider');
+  const startIntervalId = useId('start-interval-slider');
 
   // Bouncing Dots controls
   const [bounceDuration, setBounceDuration] = React.useState<number>(2000);
@@ -97,8 +99,9 @@ export const BouncingDots = (): JSXElement => {
       <div className={classes.controls}>
         <div className={classes.controlsRow}>
           <div className={classes.controlGroup}>
-            <Label>Bounce Duration: {bounceDuration}ms</Label>
+            <Label htmlFor={bounceDurationId}>Bounce Duration: {bounceDuration}ms</Label>
             <Slider
+              id={bounceDurationId}
               min={1000}
               max={5000}
               step={500}
@@ -108,8 +111,9 @@ export const BouncingDots = (): JSXElement => {
           </div>
 
           <div className={classes.controlGroup}>
-            <Label>Start Interval: {startInterval}ms</Label>
+            <Label htmlFor={startIntervalId}>Start Interval: {startInterval}ms</Label>
             <Slider
+              id={startIntervalId}
               min={10}
               max={200}
               step={10}

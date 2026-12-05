@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { JSXElement } from '@fluentui/react-components';
-import { Button, Card, Field, Text, makeStyles, motionTokens, tokens } from '@fluentui/react-components';
+import { Button, Card, Text, makeStyles, motionTokens, tokens } from '@fluentui/react-components';
 import {
   createChoreographyPresenceComponent,
   fadeIn,
@@ -113,11 +113,9 @@ export const Heterogeneous = (): JSXElement => {
   return (
     <div className={classes.container}>
       <div className={classes.controls}>
-        <Field>
-          <Button appearance="primary" onClick={() => setVisible(v => !v)}>
-            {visible ? 'Hide' : 'Show'}
-          </Button>
-        </Field>
+        <Button appearance="primary" onClick={() => setVisible(v => !v)}>
+          {visible ? 'Hide' : 'Show'}
+        </Button>
       </div>
 
       <CardChoreography visible={visible}>

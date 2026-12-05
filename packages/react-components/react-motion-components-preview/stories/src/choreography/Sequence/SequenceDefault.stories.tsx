@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { JSXElement } from '@fluentui/react-components';
-import { Button, Label, Slider, makeStyles, motionTokens, tokens } from '@fluentui/react-components';
+import { Button, Label, Slider, makeStyles, motionTokens, tokens, useId } from '@fluentui/react-components';
 import {
   createSequenceComponent,
   fadeIn,
@@ -62,6 +62,7 @@ const BannerSequence = createSequenceComponent([
 
 export const Default = (): JSXElement => {
   const classes = useClasses();
+  const gapSliderId = useId('sequence-gap-slider');
   const [replayKey, setReplayKey] = React.useState(0);
   const [gap, setGap] = React.useState(0);
 
@@ -72,8 +73,17 @@ export const Default = (): JSXElement => {
           Replay Sequence
         </Button>
         <div>
-          <Label weight="semibold">Gap: {gap}ms</Label>
-          <Slider min={-200} max={300} step={50} value={gap} onChange={(_, data) => setGap(data.value)} />
+          <Label htmlFor={gapSliderId} weight="semibold">
+            Gap: {gap}ms
+          </Label>
+          <Slider
+            id={gapSliderId}
+            min={-200}
+            max={300}
+            step={50}
+            value={gap}
+            onChange={(_, data) => setGap(data.value)}
+          />
         </div>
       </div>
 

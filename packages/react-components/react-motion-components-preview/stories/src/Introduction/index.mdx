@@ -301,37 +301,46 @@ All components accept parameters to customize their behavior:
 
 See the Component Reference table below for key parameters.
 
-### Choreography with Stagger
+### Choreography, Sequence & Stagger
 
-Animate lists of items in sequence:
+Coordinate staggered lists and multi-step sequences with POJO choreography factories (the older `Stagger` wrapper component remains exported as deprecated for migration compatibility):
 
 ```tsx
-import { Stagger, Fade } from '@fluentui/react-motion-components-preview';
+import { motionTokens } from '@fluentui/react-components';
+import { createStaggerPresenceComponent, fadeIn, fadeOut } from '@fluentui/react-motion-components-preview';
+
+const StaggeredFade = createStaggerPresenceComponent({
+  enter: fadeIn({ duration: motionTokens.durationNormal }),
+  exit: fadeOut({ duration: motionTokens.durationNormal }),
+});
 
 function List({ items, visible }) {
   return (
-    <Stagger>
-      {items.map(item => (
-        <Fade key={item.id} visible={visible}>
-          <ListItem>{item.name}</ListItem>
-        </Fade>
-      ))}
-    </Stagger>
+    <StaggeredFade visible={visible} startInterval={40}>
+      <div>
+        {items.map(item => (
+          <ListItem key={item.id}>{item.name}</ListItem>
+        ))}
+      </div>
+    </StaggeredFade>
   );
 }
 ```
 
 ### Component Reference
 
-| Component  | Variants                                               | Key Parameters                                                     |
-| ---------- | ------------------------------------------------------ | ------------------------------------------------------------------ |
-| `Fade`     | `FadeSnappy`, `FadeRelaxed`                            | `fromOpacity`, `inOpacity`, `toOpacity`, `duration`, `easing`      |
-| `Scale`    | `ScaleSnappy`, `ScaleRelaxed`                          | `fromScale`, `inScale`, `toScale`, `duration`, `easing`            |
-| `Collapse` | `CollapseSnappy`, `CollapseRelaxed`, `CollapseDelayed` | `orientation`, `fromSize`, `toSize`, `duration`, `easing`          |
-| `Slide`    | `SlideSnappy`, `SlideRelaxed`                          | `fromX`, `fromY`, `inX`, `inY`, `toX`, `toY`, `duration`, `easing` |
-| `Blur`     | —                                                      | `fromRadius`, `inRadius`, `toRadius`, `duration`, `easing`         |
-| `Rotate`   | —                                                      | `axis`, `fromAngle`, `inAngle`, `toAngle`, `duration`, `easing`    |
-| `Stagger`  | —                                                      | `itemDelay`, `itemDuration`, `reversed`, `hideMode`                |
+| Component                                                             | Variants                                               | Key Parameters                                                       |
+| --------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------- |
+| `Fade`                                                                | `FadeSnappy`, `FadeRelaxed`                            | `fromOpacity`, `inOpacity`, `toOpacity`, `duration`, `easing`        |
+| `Scale`                                                               | `ScaleSnappy`, `ScaleRelaxed`                          | `fromScale`, `inScale`, `toScale`, `duration`, `easing`              |
+| `Collapse`                                                            | `CollapseSnappy`, `CollapseRelaxed`, `CollapseDelayed` | `orientation`, `fromSize`, `toSize`, `duration`, `easing`            |
+| `Slide`                                                               | `SlideSnappy`, `SlideRelaxed`                          | `fromX`, `fromY`, `inX`, `inY`, `toX`, `toY`, `duration`, `easing`   |
+| `Blur`                                                                | —                                                      | `fromRadius`, `inRadius`, `toRadius`, `duration`, `easing`           |
+| `Rotate`                                                              | —                                                      | `axis`, `fromAngle`, `inAngle`, `toAngle`, `duration`, `easing`      |
+| `createStaggerComponent` / `createStaggerPresenceComponent`           | —                                                      | `startInterval`, `exitStartInterval`, `order`, `exitOrder`, `target` |
+| `createSequenceComponent`                                             | —                                                      | `gap`                                                                |
+| `createChoreographyComponent` / `createChoreographyPresenceComponent` | —                                                      | Custom `MotionParams`, `poseProps`, `resolveTarget`                  |
+| `Stagger` (deprecated)                                                | —                                                      | `itemDelay`, `itemDuration`, `reversed`, `hideMode`                  |
 
 </div>
 
