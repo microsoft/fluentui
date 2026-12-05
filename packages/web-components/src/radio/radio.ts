@@ -1,6 +1,22 @@
 import { BaseCheckbox } from '../checkbox/checkbox.base.js';
 import type { BaseRadioGroup } from '../radio-group/radio-group.base.js';
 
+const groupCheckedUpdates = new WeakSet<Radio>();
+
+/**
+ * Updates a radio's checked state as part of a group-owned transaction.
+ *
+ * @internal
+ */
+export function setCheckedFromGroup(radio: Radio, checked: boolean): void {
+  groupCheckedUpdates.add(radio);
+  try {
+    radio.checked = checked;
+  } finally {
+    groupCheckedUpdates.delete(radio);
+  }
+}
+
 /**
  * A Radio Custom HTML Element.
  * Implements the {@link https://w3c.github.io/aria/#radio | ARIA `radio` role}.
@@ -85,8 +101,18 @@ export class Radio extends BaseCheckbox {
    * The radio component does not own `valueMissing`; its value is controlled by the `RadioGroup` component.
    */
   public setValidity(flags?: Partial<ValidityState>, message?: string, anchor?: HTMLElement): void {
+    if (groupCheckedUpdates.has(this)) {
+      return;
+    }
+
     const radioGroup = this.getRadioGroup();
-    if (flags === undefined && message === undefined && anchor === undefined && radioGroup?.radios?.includes(this)) {
+    if (
+      flags === undefined &&
+      message === undefined &&
+      anchor === undefined &&
+      radioGroup?.isConnected &&
+      radioGroup.radios?.includes(this)
+    ) {
       radioGroup.setValidity();
       return;
     }

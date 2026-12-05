@@ -125,6 +125,7 @@ test.describe('RadioGroup', () => {
     `);
 
     await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+    const nativeValidationMessage = await radio.evaluate((node: Radio) => node.validationMessage);
 
     await radio.evaluate((node: Radio) => {
       node.setCustomValidity('Custom error');
@@ -161,6 +162,7 @@ test.describe('RadioGroup', () => {
 
     await expect(radio).toHaveJSProperty('validity.customError', false);
     await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+    await expect(radio).toHaveJSProperty('validationMessage', nativeValidationMessage);
   });
 
   test('should clear group validity from disabled radios after a valid selection', async ({ fastPage, page }) => {
@@ -224,6 +226,59 @@ test.describe('RadioGroup', () => {
 
     await expect(radio).toHaveJSProperty('validity.valid', true);
     await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(true);
+  });
+
+  test('should revalidate once for group-owned checked updates', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate({
+      innerHTML: /* html */ `
+        <${RadioTagName}></${RadioTagName}>
+        <${RadioTagName}></${RadioTagName}>
+        <${RadioTagName}></${RadioTagName}>
+      `,
+    });
+
+    const validityUpdates = await element.evaluate((node: RadioGroup) => {
+      const setValidity = node.setValidity.bind(node);
+      let calls = 0;
+      node.setValidity = (...args) => {
+        calls++;
+        setValidity(...args);
+      };
+
+      node.checkRadio(1);
+      return calls;
+    });
+
+    expect(validityUpdates).toBe(1);
+  });
+
+  test('should clear custom validity while the group is detached', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const radio = element.locator(RadioTagName);
+
+    await fastPage.setTemplate({
+      attributes: { required: true },
+      innerHTML: /* html */ `<${RadioTagName}></${RadioTagName}>`,
+    });
+
+    await radio.evaluate((node: Radio) => {
+      node.setCustomValidity('Custom error');
+    });
+
+    const detachedValidity = await element.evaluate((node: RadioGroup) => {
+      const child = node.radios[0];
+      node.remove();
+      child.setCustomValidity('');
+      return {
+        customError: child.validity.customError,
+        message: child.validationMessage,
+      };
+    });
+
+    expect(detachedValidity.customError).toBe(false);
+    expect(detachedValidity.message).not.toBe('Custom error');
   });
 
   test('should transfer group validity when the first unchecked radio leaves the group', async ({ fastPage, page }) => {
