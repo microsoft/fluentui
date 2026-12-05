@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: shrink Toaster below 332px with default offsets in viewports and inline containers, and prevent crashes when using style.",
+  "packageName": "@fluentui/react-toast",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
