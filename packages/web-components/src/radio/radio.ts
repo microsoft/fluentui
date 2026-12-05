@@ -128,9 +128,9 @@ export class Radio extends BaseCheckbox {
       radioGroup?.isConnected &&
       radioGroup.radios?.includes(this)
     ) {
-      const checkedIndex = this.checked
-        ? radioGroup.enabledRadios.indexOf(this)
-        : radioGroup.enabledRadios.findIndex(radio => radio.checked);
+      const enabledIndex = radioGroup.enabledRadios.indexOf(this);
+      const checkedIndex =
+        enabledIndex >= 0 && this.checked ? enabledIndex : radioGroup.enabledRadios.findIndex(radio => radio.checked);
       radioGroup.checkRadio(checkedIndex);
       return;
     }

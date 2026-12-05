@@ -322,6 +322,45 @@ test.describe('RadioGroup', () => {
     await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('bar');
   });
 
+  test('should preserve the enabled checked radio when a disabled radio clears custom validity', async ({
+    fastPage,
+    page,
+  }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} name="radio">
+          <${RadioTagName} value="foo"></${RadioTagName}>
+          <${RadioTagName} value="bar"></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await radios.first().click();
+    await radios.first().evaluate((node: Radio) => {
+      node.disabled = true;
+    });
+    await radios.nth(1).evaluate((node: Radio) => {
+      node.checked = true;
+      node.setCustomValidity('Enabled error');
+    });
+
+    await radios.first().evaluate((node: Radio) => {
+      node.setCustomValidity('Disabled error');
+      node.setCustomValidity('');
+    });
+
+    await expect(radios.first()).toHaveJSProperty('checked', true);
+    await expect(radios.nth(1)).toHaveJSProperty('checked', true);
+    await expect(radios.first()).toHaveJSProperty('validity.customError', false);
+    await expect(radios.nth(1)).toHaveJSProperty('validity.customError', true);
+    await expect(element).toHaveJSProperty('checkedIndex', 0);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('bar');
+  });
+
   test('should revalidate once for group-owned checked updates', async ({ fastPage }) => {
     const { element } = fastPage;
 
