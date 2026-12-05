@@ -50,6 +50,12 @@ function sharedBeforeEach() {
     } as DOMRect);
 }
 function sharedAfterEach() {
+  // Run the fake timers that are still pending first. Under React 17 the scheduler can be waiting on one of them,
+  // and if it is dropped, work that later tests give React, such as showing the lazily loaded callout content,
+  // never runs.
+  act(() => {
+    jest.runOnlyPendingTimers();
+  });
   jest.useRealTimers();
   window.requestAnimationFrame = originalRAF;
 }
