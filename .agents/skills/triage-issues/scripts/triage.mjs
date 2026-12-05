@@ -10,6 +10,16 @@ export const triageLabel = 'Needs: Triage :mag:';
 const loginPattern = /^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i;
 const classifications = ['bug', 'feature', 'question', 'a11y', 'needs-repro', 'duplicate', 'not-an-issue'];
 const authorityFailure = message => /\b(?:401|403)\b|bad credentials|resource not accessible/i.test(message);
+export const automationMarker = '<!-- triage-issues:automated -->';
+const automationFooter = `${automationMarker}\n<sub>Automated SHIELD triage by the Fluent UI \`triage-issues\` skill. A maintainer reviews any open follow-ups.</sub>`;
+// Later runs use the marker to recognize earlier helper triage; drafts never need to include it.
+export const publishedComment = draft =>
+  draft.includes(automationMarker) ? draft : `${draft.trimEnd()}\n\n---\n${automationFooter}`;
+// Activity by the acting account that marks an issue as handled, and passive events that are not new input.
+const handlingEvents = new Set(['labeled', 'unlabeled', 'assigned', 'unassigned']);
+const passiveEvents = new Set(['mentioned', 'subscribed', 'unsubscribed']);
+const trustedAssociations = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+const isBot = user => user?.type === 'Bot' || (typeof user?.login === 'string' && user.login.endsWith('[bot]'));
 
 function assert(condition, message) {
   if (!condition) {
@@ -120,7 +130,12 @@ export function connect(options, { gh = runGh, environment = process.env } = {})
       'Authorization repository, account or requesting task does not match the pinned connection',
     );
     const user = api('user');
-    assert(user.type === 'User' && user.login?.toLowerCase() === options.account.toLowerCase(), 'Wrong acting account');
+    assert(
+      user.type === 'User' && user.login?.toLowerCase() === options.account.toLowerCase(),
+      `Wrong acting account: the credential belongs to ${
+        typeof user.login === 'string' ? user.login : 'an unknown account'
+      }, not --account ${options.account}; provide that account's credential`,
+    );
     const repository = api(`repos/${repo}`);
     assert(repository.full_name === repo, 'Wrong repository returned by GitHub');
     assert(
@@ -242,13 +257,26 @@ function comments(client, number) {
       Number.isSafeInteger(comment.id) && typeof comment.body === 'string' && typeof comment.user?.login === 'string',
       'Invalid comment response',
     );
-    return { id: comment.id, body: comment.body, author: comment.user.login };
+    return {
+      id: comment.id,
+      body: comment.body,
+      author: comment.user.login,
+      created_at: comment.created_at ?? null,
+      association: comment.author_association ?? null,
+      bot: isBot(comment.user),
+    };
   });
 }
 
 function eventState(event) {
   assert(Number.isSafeInteger(event.id) && typeof event.event === 'string', 'Invalid issue event response');
-  const result = { id: event.id, event: event.event };
+  const result = {
+    id: event.id,
+    event: event.event,
+    actor: typeof event.actor?.login === 'string' ? event.actor.login : null,
+    created_at: event.created_at ?? null,
+    bot: isBot(event.actor),
+  };
   if (['labeled', 'unlabeled'].includes(event.event)) {
     assert(typeof event.label?.name === 'string', 'Invalid issue label event');
     result.label = event.label.name;
@@ -282,13 +310,49 @@ function historyCompatible(current, original, actions) {
   );
 }
 
+// True when the helper already triaged the issue and nobody else has acted since, so the issue is waiting on
+// a human follow-up rather than on another triage pass. Helper actors are the acting account plus repository
+// members whose marked comments show they ran this helper (earlier on-duty accounts). Bot activity is ignored:
+// stale-issue policy bots relabel and reply without providing new input.
+function waitingOnOthers(issueComments, issueEvents, account) {
+  const helpers = new Set([account.toLowerCase()]);
+  for (const comment of issueComments) {
+    if (comment.body.includes(automationMarker) && trustedAssociations.has(comment.association)) {
+      helpers.add(comment.author.toLowerCase());
+    }
+  }
+  let handled = -Infinity;
+  let other = -Infinity;
+  const note = (time, actor, counts) => {
+    if (Number.isFinite(time)) {
+      if (!helpers.has(actor.toLowerCase())) {
+        other = Math.max(other, time);
+      } else if (counts) {
+        handled = Math.max(handled, time);
+      }
+    }
+  };
+  for (const comment of issueComments) {
+    if (!comment.bot) {
+      note(Date.parse(comment.created_at), comment.author, comment.body.includes(automationMarker));
+    }
+  }
+  for (const event of issueEvents) {
+    if (event.actor && !event.bot && !passiveEvents.has(event.event)) {
+      note(Date.parse(event.created_at), event.actor, handlingEvents.has(event.event));
+    }
+  }
+  return handled > -Infinity && other < handled;
+}
+
 export function snapshot(client, options) {
   client.verify(options);
-  const selected = [];
+  const fresh = [];
+  const waiting = [];
   let previous = -Infinity;
   let exhausted = false;
   // REST sorts the entire queue before pagination; do not limit a newest-first search.
-  for (let page = 1; page <= 100; page++) {
+  for (let page = 1; page <= 100 && fresh.length < 50 && !exhausted; page++) {
     const items = client.api(
       `repos/${repo}/issues?state=open&labels=${encodeURIComponent(
         triageLabel,
@@ -301,34 +365,46 @@ export function snapshot(client, options) {
       assert(created >= previous, 'Queue is not oldest first');
       previous = created;
       if (
+        fresh.length < 50 &&
         !raw.pull_request &&
         issue.state === 'open' &&
         issue.labels.includes(triageLabel) &&
         !excluded(issue, options.task) &&
-        !selected.some(item => item.number === issue.number)
+        ![...fresh, ...waiting].some(item => item.number === issue.number)
       ) {
-        selected.push(issue);
+        const detail = {
+          ...issue,
+          comments: comments(client, issue.number),
+          events: events(client, issue.number),
+          comment_progress: [],
+        };
+        (waitingOnOthers(detail.comments, detail.events, options.account) ? waiting : fresh).push(detail);
       }
     }
     if (items.length < 100) {
       exhausted = true;
     }
-    if (selected.length >= 50 || exhausted) {
-      break;
-    }
   }
-  assert(selected.length >= 50 || exhausted, 'Queue pagination incomplete');
-  const issues = selected.slice(0, 50).map(issue => ({
-    ...issue,
-    comments: comments(client, issue.number),
-    events: events(client, issue.number),
-    comment_progress: [],
-  }));
-  return { repo, account: options.account, task: options.task ?? null, fetched_at: new Date().toISOString(), issues };
+  assert(fresh.length >= 50 || exhausted, 'Queue pagination incomplete');
+  // Issues still waiting on a human only fill spare capacity, so they cannot starve newer reports.
+  const issues = [...fresh, ...waiting.slice(0, Math.max(0, 50 - fresh.length))].sort(
+    (left, right) => Date.parse(left.created_at) - Date.parse(right.created_at),
+  );
+  const deferred = waiting.filter(item => !issues.includes(item)).map(item => item.number);
+  return {
+    repo,
+    account: options.account,
+    task: options.task ?? null,
+    fetched_at: new Date().toISOString(),
+    issues,
+    deferred,
+  };
 }
 
 const same = (left, right) => left.toLowerCase() === right.toLowerCase();
 const equivalent = (left, right) => left.replace(/\r\n/g, '\n').trim() === right.replace(/\r\n/g, '\n').trim();
+// A draft may already be present verbatim (human or older run) or with the automation footer.
+const matchesDraft = (body, draft) => equivalent(body, draft) || equivalent(body, publishedComment(draft));
 
 function validatePlan(plan, options) {
   assert(
@@ -425,7 +501,7 @@ function compatible(current, original, actions, currentComments, account) {
       now =>
         original.comments.some(before => before.id === now.id && before.body === now.body) ||
         (same(now.author, account) &&
-          actions.some(action => action.kind === 'comment' && equivalent(now.body, action.value))),
+          actions.some(action => action.kind === 'comment' && matchesDraft(now.body, action.value))),
     )
   );
 }
@@ -439,7 +515,7 @@ function done(action, issue, discussion) {
     case 'assign':
       return issue.assignees.some(login => same(login, action.value));
     case 'comment':
-      return discussion.some(comment => equivalent(comment.body, action.value));
+      return discussion.some(comment => matchesDraft(comment.body, action.value));
     case 'close':
       return issue.state === 'closed';
     default:
@@ -463,7 +539,7 @@ function mutate(client, number, action) {
     case 'assign':
       return client.api(`${path}/assignees`, 'POST', { assignees: [action.value] });
     case 'comment':
-      return client.api(`${path}/comments`, 'POST', { body: action.value });
+      return client.api(`${path}/comments`, 'POST', { body: publishedComment(action.value) });
     case 'close':
       return client.api(path, 'PATCH', { state: 'closed', state_reason: 'not_planned' });
     default:
@@ -526,7 +602,7 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         }
         const found = discussion.find(
           comment =>
-            equivalent(comment.body, progress.body) &&
+            matchesDraft(comment.body, progress.body) &&
             (progress.status === 'verified' ? comment.id === progress.id : same(comment.author, options.account)),
         );
         if (!found) {
@@ -666,7 +742,7 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
           !original.comment_progress.some(progress => progress.body === action.value && progress.status === 'verified')
         ) {
           try {
-            const found = beforeComments.find(comment => equivalent(comment.body, action.value));
+            const found = beforeComments.find(comment => matchesDraft(comment.body, action.value));
             rememberComment(action.value, 'verified', found.id);
           } catch (error) {
             return finish('blocked', `Cannot persist verified comment progress: ${error.message}`);
@@ -712,7 +788,7 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         const verified = done(action, after, afterComments);
         if (action.kind === 'comment') {
           if (verified) {
-            const found = afterComments.find(comment => equivalent(comment.body, action.value));
+            const found = afterComments.find(comment => matchesDraft(comment.body, action.value));
             rememberComment(action.value, 'verified', found.id);
           } else if (error && /\b422\b/.test(error)) {
             rememberComment(action.value, 'rejected');

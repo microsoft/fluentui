@@ -56,6 +56,51 @@ headless environment, then exercise a controlled authorized run. Updating files
 does not refresh an existing session. Do not test by editing the live backlog without separate
 authorization. PR publication is not deployment or proof of a merged rollout.
 
+## Unattended environment
+
+**What the task check does and does not prove.** The pinned account authors, assigns and edits
+the task, and the same account's credential runs the job. The check therefore stops other people
+from starting or redirecting a run, but it cannot stop an agent that already holds the credential.
+Unattended runs read untrusted public issue text and open untrusted sandbox pages. The written
+rules are the first defense against prompt injection; the credential's scope and the runner's
+isolation are what actually limit the damage. The environment owner should provide:
+
+- **An isolated runner.** Use a disposable container or VM with no personal files, browser
+  profile, SSH keys or other credentials. Block outbound traffic to private, link-local and
+  cloud metadata addresses (for example `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
+  `169.254.0.0/16`, `fd00::/8`) and to internal services. Public internet access must remain,
+  because sandbox previews load packages and assets from CDNs beyond the hosts allowlisted in
+  `scripts/repro.mjs`. The allowlist stops the helper from opening other links, but sandbox
+  pages run their own scripts and can redirect, so only network rules can block their requests
+  to private addresses.
+- **A minimal credential in `GH_TOKEN`.** Do not reuse a broad `gh auth login` token, which also
+  carries `repo`, `workflow` and `gist` scopes for every repository the person can reach. Prefer a
+  fine-grained token limited to `microsoft/fluentui` with Issues read/write, if the organization
+  allows it; otherwise use a classic token with only `public_repo`. Authorize it for the
+  organization's SSO, give it a short expiry and store it in the runner's secret store. The helper
+  checks the account's repository role, not the token's scopes.
+- **One credential per on-duty account.** The task author, assignee, last editor, invocation
+  `--account` and credential must all be the same login. When on-duty moves to someone else,
+  the runner needs that person's token before their first daily task. Run the read-only
+  `authorize` command as a preflight each day; a mismatch names the credential's login and the
+  expected one, without trying another account.
+- **Pre-granted tools.** Tool prompts are never bypassed, so a headless host must already allow:
+  `node .agents/skills/triage-issues/scripts/triage.mjs …`, `node .agents/skills/triage-issues/scripts/repro.mjs …`,
+  `npx -y @playwright/cli@0.1.1 …`, read-only `gh issue list`/`gh api` searches, `grep` of
+  `.github/CODEOWNERS`, `yarn nx show project …`, and starting and stopping one
+  `yarn nx run <project>-stories:storybook` process through the host's process tool. A missing
+  grant stalls or stops the run instead of skipping the step.
+- **A host policy that accepts verified task issues.** This skill treats a task issue that passes
+  the checks as authorization even though it is delivered as quoted data. If the host's own policy
+  forbids any quoted content from authorizing actions, that policy wins and the run stops before
+  writes; fix it in the host configuration, not by weakening this skill.
+- **Exit code handling.** Treat exit `1` from `apply` as a completed run with follow-ups to report,
+  and only exit `2` as a blocked run.
+
+Every comment the helper posts ends with a fixed footer and hidden `triage-issues:automated`
+marker, because unattended comments otherwise look like personal comments from the on-duty
+account.
+
 ## Session plan
 
 Run `snapshot` as shown in the skill. Retain its repository, account, task and original issue fields,
@@ -112,7 +157,9 @@ verify that prose claims are true. Unknown labels and unverified individual assi
 blocks closure, resolution labels and triage removal. A `needs-human-review` label blocks all writes.
 
 For browser validation, record `repros`, `does_not_repro` or `cannot_determine` only after the
-actual attempt, with URL, browser, steps and artifact paths. Unsupported requirements that
+actual attempt, with URL, browser, steps and artifact paths. `repro.mjs` rejects URLs outside its
+allowlist before starting a browser; that is `cannot_determine` with a follow-up, not a reason to
+open the link another way. Unsupported requirements that
 prevent an attempt are `cannot_determine`, not `does_not_repro`. Use `not_selected` with a reason
 when no attempt was selected. Unattended `does_not_repro` cannot close or apply `Resolution: Can't Repro`.
 In interactive mode a new explicit approval can decide that candidate; an inconclusive attempt
@@ -122,7 +169,11 @@ job-artifact link when available. Never imply local screenshots were attached to
 ## Applying and resuming
 
 Use `snapshot --repo microsoft/fluentui --account LOGIN --apply --task NUMBER` for unattended
-reads. Immediately before Step 3.5 browser validation, run the read-only
+reads. Issues the helper already triaged and that are still waiting on someone else only fill
+spare capacity after fresh queue items. Waiting issues seen before 50 fresh ones were found, but
+left out, are listed in `deferred`; it is not a full count of the waiting backlog. Selection reads
+each candidate's comments and events, so a large waiting backlog costs more API calls per run.
+Immediately before Step 3.5 browser validation, run the read-only
 `authorize --repo microsoft/fluentui --account LOGIN --apply --task NUMBER` command. It fetches
 the current task and checks its state, author, assignment, last body editor and invocation,
 plus the acting credential and permissions. A failed check gives a specific error and stops
@@ -216,6 +267,7 @@ live queue. They cover batch application and empty reads, sorted pagination/limi
 task-issue authorization before validation and writes, reordered arguments and login casing,
 the complete daily task body (including the skill file path), mutable embedded-call options,
 interactive approval and hostile content, task/identity/permission failures, uncertain repros and
-human holds, unsupported conversion, readback failures, lost responses, concurrent changes and
-idempotent resumes. Real browser installation, real GitHub writes and discovery by a freshly
+human holds, unsupported conversion, readback failures, lost responses, concurrent changes,
+idempotent resumes, the comment footer, deferral of issues waiting on others and the repro URL
+allowlist. Real browser installation, real GitHub writes and discovery by a freshly
 started host skill loader remain deployment checks; unit tests do not establish those.

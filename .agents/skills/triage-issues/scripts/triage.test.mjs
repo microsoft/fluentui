@@ -3,8 +3,18 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { apply, connect, main, repo, snapshot, taskInvocation, triageLabel } from './triage.mjs';
-import { capture } from './repro.mjs';
+import {
+  apply,
+  automationMarker,
+  connect,
+  main,
+  publishedComment,
+  repo,
+  snapshot,
+  taskInvocation,
+  triageLabel,
+} from './triage.mjs';
+import { allowedReproUrl, capture } from './repro.mjs';
 
 const options = { repo, account: 'shield-duty', task: 999, apply: true };
 const invocation = `/triage-issues --repo ${repo} --account ${options.account} --apply --task ${options.task}`;
@@ -224,7 +234,7 @@ test('authorized headless batch captures mocked browser evidence, applies and re
   try {
     const plan = planFrom(client, item => {
       const captureResult = capture(
-        { number: item.number, url: 'https://example.test/repro', steps: [['click', 'e1']] },
+        { number: item.number, url: 'https://stackblitz.com/edit/fixture/repro', steps: [['click', 'e1']] },
         directory,
         {
           cli(args, context) {
@@ -251,6 +261,11 @@ test('authorized headless batch captures mocked browser evidence, applies and re
       ['Type: Bug :bug:'],
     );
     assert.equal(fixture.state.comments.get(1).length, 1);
+    assert.equal(
+      fixture.state.comments.get(1)[0].body,
+      publishedComment('Thanks! The supplied example reproduces the label disappearing.'),
+    );
+    assert.match(fixture.state.comments.get(1)[0].body, /Automated SHIELD triage/);
     assert.equal(calls.at(-1)[1], 'close');
     assert.equal(records[0].event, 'plan');
     const mutations = fixture.state.writes;
@@ -296,6 +311,181 @@ test('sorts before the 50-issue bound and excludes requesting tasks, SHIELD task
   assert.equal(result.issues[0].number, 115);
   assert.equal(result.issues.at(-1).number, 164);
   assert.equal(fixture.state.calls.filter(call => call.path.includes('?state=open')).length, 2);
+});
+
+test('issues already triaged and waiting on others fill spare capacity only, so newer reports are not starved', () => {
+  const issues = Array.from({ length: 60 }, (_, index) => issue(index + 1));
+  const fixture = fakeGitHub(issues);
+  const at = day => new Date(Date.UTC(2026, 1, day)).toISOString();
+  const helperComment = (id, login = options.account) => ({
+    id,
+    body: publishedComment('Could you share a minimal StackBlitz?'),
+    user: { login },
+    created_at: at(1),
+  });
+  for (let number = 1; number <= 55; number++) {
+    // Login casing differs from --account on issue 1; GitHub logins are case-insensitive.
+    fixture.state.comments.set(number, [helperComment(number, number === 1 ? 'SHIELD-Duty' : options.account)]);
+  }
+  // The author replied after triage: revisit.
+  fixture.state.comments
+    .get(3)
+    .push({ id: 1003, body: 'Here is a repro.', user: { login: 'author' }, created_at: at(2) });
+  // Passive mentions/subscriptions by other people are not new input.
+  fixture.state.events.set(4, [
+    { id: 1, event: 'labeled', label: { name: 'Needs: Repro' }, actor: { login: options.account }, created_at: at(1) },
+    { id: 2, event: 'subscribed', actor: { login: 'owner' }, created_at: at(3) },
+    { id: 3, event: 'mentioned', actor: { login: 'owner' }, created_at: at(3) },
+  ]);
+  // A manual comment without the helper marker does not count as earlier helper triage.
+  fixture.state.comments.set(5, [{ id: 5, body: 'Looking.', user: { login: options.account }, created_at: at(1) }]);
+  // A label edit by the account counts as triage, even without a comment.
+  fixture.state.comments.set(6, []);
+  fixture.state.events.set(6, [
+    { id: 1, event: 'assigned', assignee: { login: 'owner' }, actor: { login: options.account }, created_at: at(1) },
+  ]);
+  const result = snapshot(fixture.client(), options);
+  const numbers = result.issues.map(item => item.number);
+  assert.equal(numbers.length, 50);
+  for (const number of [3, 5, 56, 57, 58, 59, 60]) {
+    assert.ok(numbers.includes(number), `fresh issue ${number} must be selected`);
+  }
+  assert.deepEqual(
+    numbers,
+    [...numbers].sort((left, right) => left - right),
+  );
+  assert.deepEqual(result.deferred, [46, 47, 48, 49, 50, 51, 52, 53, 54, 55]);
+  assert.ok(numbers.includes(4) && numbers.includes(6), 'oldest waiting issues fill spare capacity');
+});
+
+test('earlier on-duty helpers and bot activity keep issues waiting; faked markers and human replies do not', () => {
+  const fixture = fakeGitHub(Array.from({ length: 54 }, (_, index) => issue(index + 1)));
+  const at = day => new Date(Date.UTC(2026, 1, day)).toISOString();
+  const marked = (id, login, association, day = 1) => ({
+    id,
+    body: publishedComment('Could you share a minimal StackBlitz?'),
+    user: { login },
+    author_association: association,
+    created_at: at(day),
+  });
+  // Triaged by the previous on-duty member, who also edited labels after commenting.
+  fixture.state.comments.set(1, [marked(1, 'previous-duty', 'MEMBER')]);
+  fixture.state.events.set(1, [
+    { id: 1, event: 'labeled', label: { name: 'Needs: Repro' }, actor: { login: 'previous-duty' }, created_at: at(2) },
+  ]);
+  // Anyone can paste the marker; a non-member's marked comment is new input, not helper triage.
+  fixture.state.comments.set(2, [marked(2, 'random-user', 'NONE')]);
+  // Stale-issue policy bot activity after helper triage is not new input.
+  fixture.state.comments.set(3, [
+    marked(3, options.account, 'MEMBER'),
+    { id: 33, body: 'No recent activity.', user: { login: 'policy-bot[bot]', type: 'Bot' }, created_at: at(5) },
+  ]);
+  fixture.state.events.set(3, [
+    {
+      id: 1,
+      event: 'labeled',
+      label: { name: 'Status: No Recent Activity' },
+      actor: { login: 'policy-bot[bot]' },
+      created_at: at(5),
+    },
+  ]);
+  // A human reply after bot activity makes the issue eligible again.
+  fixture.state.comments.set(4, [
+    marked(4, options.account, 'MEMBER'),
+    { id: 44, body: 'Repro attached.', user: { login: 'author' }, author_association: 'NONE', created_at: at(6) },
+  ]);
+  const result = snapshot(fixture.client(), options);
+  assert.deepEqual(
+    result.issues.map(item => item.number),
+    [2, 4, ...Array.from({ length: 48 }, (_, index) => index + 5)],
+  );
+  assert.deepEqual(result.deferred, [1, 3]);
+});
+
+test('a full batch of fresh issues defers every waiting issue', () => {
+  const issues = Array.from({ length: 60 }, (_, index) => issue(index + 1));
+  const fixture = fakeGitHub(issues);
+  for (let number = 1; number <= 10; number++) {
+    fixture.state.comments.set(number, [
+      {
+        id: number,
+        body: `Needs a repro.\n\n${automationMarker}`,
+        user: { login: options.account },
+        created_at: new Date(Date.UTC(2026, 1, 1)).toISOString(),
+      },
+    ]);
+  }
+  const result = snapshot(fixture.client(), options);
+  assert.deepEqual(
+    result.issues.map(item => item.number),
+    Array.from({ length: 50 }, (_, index) => index + 11),
+  );
+  assert.deepEqual(
+    result.deferred,
+    Array.from({ length: 10 }, (_, index) => index + 1),
+  );
+});
+
+test('repro URLs are limited to allowlisted HTTPS sandboxes/Storybooks and local Storybook iframes', () => {
+  for (const url of [
+    'https://stackblitz.com/edit/fluent-repro',
+    'https://abc123.csb.app/',
+    'https://codesandbox.io/s/xyz',
+    'https://codepen.io/user/pen/abc',
+    'https://jsfiddle.net/user/abc/',
+    'https://react.fluentui.dev/?path=/docs/components-button--docs',
+    'https://storybooks.fluentui.dev/react/',
+    'https://fluentuipr.z22.web.core.windows.net/pull/1/react-components/storybook/index.html',
+    'http://localhost:6006/iframe.html?id=components-button--default&viewMode=story',
+    'http://127.0.0.1:6007/iframe.html?id=components-button--default',
+  ]) {
+    assert.ok(allowedReproUrl(url), url);
+  }
+  for (const url of [
+    'http://stackblitz.com/edit/fluent-repro',
+    'https://evilstackblitz.com/',
+    'https://stackblitz.com.evil.test/',
+    'https://attacker.z22.web.core.windows.net/',
+    'https://example.test/repro',
+    'http://169.254.169.254/latest/meta-data/',
+    'https://10.0.0.1/',
+    'http://localhost:8080/admin',
+    'http://localhost/iframe.html?id=x',
+    'http://localhost:6006/iframe.html',
+    'http://192.168.1.10:6006/iframe.html?id=x',
+    'https://user:secret@stackblitz.com/edit/x',
+    'file:///etc/passwd',
+    'not a url',
+  ]) {
+    assert.equal(allowedReproUrl(url), false, url);
+  }
+  const directory = mkdtempSync(join(tmpdir(), 'triage-test-'));
+  try {
+    let commands = 0;
+    assert.throws(
+      () =>
+        capture({ number: 1, url: 'http://169.254.169.254/', steps: [] }, directory, {
+          cli: () => {
+            commands++;
+            return 'OK';
+          },
+        }),
+      /allowlisted/,
+    );
+    assert.equal(commands, 0);
+    const opened = [];
+    capture({ number: 1, url: ' https://codepen.io/user/pen/abc ', steps: [] }, directory, {
+      cli: args => {
+        if (args[1] === 'open' && !args.includes('--help')) {
+          opened.push(args[2]);
+        }
+        return 'OK';
+      },
+    });
+    assert.deepEqual(opened, ['https://codepen.io/user/pen/abc']);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test('default flow requires interactive approval; hostile issue text cannot grant it', () => {
@@ -446,7 +636,10 @@ test('failed task checks stop before validation and again before writes, with sp
 
 test('wrong login and insufficient access stop validation and writes even when the task is valid', () => {
   for (const [change, error] of [
-    [state => (state.login = 'other'), /Wrong acting account/],
+    [
+      state => (state.login = 'other'),
+      /Wrong acting account: the credential belongs to other, not --account shield-duty/,
+    ],
     [state => (state.permissions = { pull: true }), /triage or write access/],
   ]) {
     const fixture = fakeGitHub();
@@ -565,7 +758,7 @@ test('authorization is checked before browser commands and rechecked for each pl
   try {
     const start = fixture.state.calls.length;
     main(authorizeArgs, { gh: fixture.gh, environment: {}, record: () => {} });
-    const captured = capture({ number: 1, url: 'https://example.test/repro', steps: [] }, directory, {
+    const captured = capture({ number: 1, url: 'https://stackblitz.com/edit/fixture/repro', steps: [] }, directory, {
       cli(args, context) {
         assert.ok(fixture.state.calls.slice(start).some(call => call.path === 'graphql'));
         if (args.includes('screenshot')) {
@@ -998,7 +1191,7 @@ test('resume reloads verified comment IDs and defers deleted, edited or replaced
       assert.equal(fixture.state.comments.get(1).length, 1);
       const comment = fixture.state.comments.get(1)[0];
       assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).issues[0].comment_progress, [
-        { body: comment.body, status: 'verified', id: comment.id },
+        { body: normalActions()[3].value, status: 'verified', id: comment.id },
       ]);
       fixture.state.comments.set(
         1,
@@ -1207,7 +1400,7 @@ test('browser capture is bounded, closes its own session and records unsupported
   const directory = mkdtempSync(join(tmpdir(), 'triage-test-'));
   try {
     const commands = [];
-    const result = capture({ number: 1, url: 'https://example.test/auth', steps: [] }, directory, {
+    const result = capture({ number: 1, url: 'https://stackblitz.com/edit/fixture/auth', steps: [] }, directory, {
       cli(args) {
         commands.push(args);
         if (args.includes('open') && !args.includes('--help')) {
@@ -1221,11 +1414,15 @@ test('browser capture is bounded, closes its own session and records unsupported
     assert.match(readFileSync(join(result.directory, 'result.json'), 'utf8'), /cannot_determine/);
     assert.throws(() => capture({ number: 1, url: 'file:///etc/passwd', steps: [] }, directory), /approved HTTP/);
     assert.throws(
-      () => capture({ number: 1, url: 'https://example.test', steps: [['run-code', 'untrusted code']] }, directory),
+      () =>
+        capture(
+          { number: 1, url: 'https://stackblitz.com/edit/fixture', steps: [['run-code', 'untrusted code']] },
+          directory,
+        ),
       /supported interaction/,
     );
     let time = 0;
-    const timeout = capture({ number: 1, url: 'https://example.test', steps: [] }, directory, {
+    const timeout = capture({ number: 1, url: 'https://stackblitz.com/edit/fixture', steps: [] }, directory, {
       now: () => {
         time += 60_000;
         return time;
