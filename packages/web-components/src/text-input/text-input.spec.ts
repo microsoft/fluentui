@@ -421,6 +421,42 @@ test.describe('TextInput', () => {
     await expect(element).toHaveJSProperty('validity.valueMissing', false);
   });
 
+  test('should clear custom validity without clearing native validity', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate({ attributes: { required: true } });
+
+    await element.evaluate((node: TextInput) => {
+      node.setCustomValidity('Custom error');
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', true);
+    await expect(element).toHaveJSProperty('validity.valueMissing', true);
+
+    await element.evaluate((node: TextInput) => {
+      node.disabled = true;
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', true);
+
+    await element.evaluate((node: TextInput) => {
+      node.disabled = false;
+      node.value = 'valid value';
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', true);
+    await expect(element).toHaveJSProperty('validity.valueMissing', false);
+
+    await element.evaluate((node: TextInput) => {
+      node.value = '';
+      node.setCustomValidity('');
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', false);
+    await expect(element).toHaveJSProperty('validity.valueMissing', true);
+    await expect(element).toHaveJSProperty('validity.valid', false);
+  });
+
   test('should be valid when the `minlength` attribute is set and the `value` attribute is empty', async ({
     fastPage,
   }) => {

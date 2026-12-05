@@ -70,10 +70,11 @@ export class Radio extends BaseCheckbox {
    * @internal
    * @override
    * @remarks
-   * The radio component does not have a `required` attribute, so this method always sets the validity to `true`.
+   * The radio component does not own `valueMissing`; its value is controlled by the `RadioGroup` component.
    */
-  public setValidity(): void {
-    this.elementInternals.setValidity({});
+  public setValidity(flags?: Partial<ValidityState>, message?: string, anchor?: HTMLElement): void {
+    const valueMissing = this.elementInternals.validity.valueMissing;
+    super.setValidity({ valueMissing, ...flags }, message, anchor ?? (valueMissing ? this : undefined));
   }
 
   /**

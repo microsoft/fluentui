@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix(web-components): clear custom validity without clearing native constraints",
+  "packageName": "@fluentui/web-components",
+  "email": "eruvalca@outlook.com"
+}

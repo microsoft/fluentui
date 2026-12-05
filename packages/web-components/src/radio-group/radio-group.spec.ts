@@ -111,6 +111,53 @@ test.describe('RadioGroup', () => {
     await expect(element).toHaveJSProperty('elementInternals.ariaOrientation', 'horizontal');
   });
 
+  test('should preserve group validity when radio custom validity is cleared', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const radio = element.locator(RadioTagName);
+
+    await fastPage.setTemplate({
+      attributes: { required: true },
+      innerHTML: /* html */ `<${RadioTagName}></${RadioTagName}>`,
+    });
+
+    await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+
+    await radio.evaluate((node: Radio) => {
+      node.setCustomValidity('Custom error');
+    });
+
+    await expect(radio).toHaveJSProperty('validity.customError', true);
+    await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+
+    await element.evaluate((node: RadioGroup) => {
+      node.disabled = true;
+    });
+
+    await expect(radio).toHaveJSProperty('validity.customError', true);
+    await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+
+    await element.evaluate((node: RadioGroup) => {
+      node.disabled = false;
+    });
+
+    await expect(radio).toHaveJSProperty('validity.customError', true);
+    await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+
+    await element.evaluate((node: RadioGroup) => {
+      node.setValidity();
+    });
+
+    await expect(radio).toHaveJSProperty('validity.customError', true);
+    await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+
+    await radio.evaluate((node: Radio) => {
+      node.setCustomValidity('');
+    });
+
+    await expect(radio).toHaveJSProperty('validity.customError', false);
+    await expect(radio).toHaveJSProperty('validity.valueMissing', true);
+  });
+
   test('should set the `aria-orientation` attribute to `horizontal` when the `orientation` attribute is set to `horizontal`', async ({
     fastPage,
   }) => {

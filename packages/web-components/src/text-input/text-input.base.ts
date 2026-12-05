@@ -98,6 +98,19 @@ export class BaseTextInput extends FASTElement {
   disabled?: boolean;
 
   /**
+   * Recalculates validity when the disabled state changes.
+   *
+   * @internal
+   */
+  protected disabledChanged(): void {
+    if (this.control) {
+      this.control.disabled = !!this.disabled;
+    }
+
+    this.setValidity();
+  }
+
+  /**
    * The id of a form to associate the element to.
    * @see The {@link https://developer.mozilla.org/docs/Web/HTML/Element/input#form | `form`} attribute
    *
@@ -294,6 +307,8 @@ export class BaseTextInput extends FASTElement {
   @observable
   public control!: HTMLInputElement;
 
+  private customValidityMessage: string = '';
+
   /**
    * Calls the `setValidity` method when the control reference changes.
    *
@@ -305,6 +320,7 @@ export class BaseTextInput extends FASTElement {
   public controlChanged(prev: HTMLInputElement | undefined, next: HTMLInputElement | undefined): void {
     Updates.enqueue(() => {
       if (this.$fastController.isConnected) {
+        next?.setCustomValidity(this.customValidityMessage);
         this.setValidity();
       }
     });
@@ -608,7 +624,9 @@ export class BaseTextInput extends FASTElement {
    * @public
    */
   public setCustomValidity(message: string): void {
-    this.elementInternals.setValidity({ customError: true }, message);
+    this.customValidityMessage = message;
+    this.control?.setCustomValidity(message);
+    this.setValidity();
     this.reportValidity();
   }
 
@@ -642,15 +660,19 @@ export class BaseTextInput extends FASTElement {
    * @internal
    */
   public setValidity(flags?: Partial<ValidityState>, message?: string, anchor?: HTMLElement): void {
-    if (this.elementInternals && this.control) {
+    if (this.elementInternals) {
       if (this.disabled) {
-        this.elementInternals.setValidity({});
+        if (this.customValidityMessage) {
+          this.elementInternals.setValidity({ customError: true }, this.customValidityMessage);
+        } else {
+          this.elementInternals.setValidity({});
+        }
         return;
       }
 
       this.elementInternals.setValidity(
-        flags ?? this.control.validity,
-        message ?? this.validationMessage,
+        flags ?? this.control?.validity ?? (this.customValidityMessage ? { customError: true } : {}),
+        message || this.control?.validationMessage || this.customValidityMessage || undefined,
         anchor ?? this.control,
       );
     }

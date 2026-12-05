@@ -538,7 +538,8 @@ export class BaseRadioGroup extends FASTElement {
    * - Other Radios are kept valid since selecting any of them would satisfy the requirement
    *
    * When the group becomes valid (user selects any Radio):
-   * - All Radios are cleared back to valid state
+   * - The group's `valueMissing` validity is cleared from all Radios
+   * - Individual custom validity messages are preserved
    * - This allows form submission to proceed
    */
   public setValidity(flags?: Partial<ValidityState>, message?: string, anchor?: HTMLElement): void {
@@ -547,9 +548,9 @@ export class BaseRadioGroup extends FASTElement {
       const isInvalid = this.required && !this.value && !this.disabled;
 
       if (!isInvalid) {
-        // Clear validity on all radios when group is valid
+        // Clear the group's valueMissing validity without clearing individual custom validity.
         this.enabledRadios?.forEach(radio => {
-          radio.elementInternals.setValidity({});
+          radio.setValidity({ valueMissing: false });
         });
         return;
       }
@@ -561,10 +562,10 @@ export class BaseRadioGroup extends FASTElement {
       this.enabledRadios?.forEach((radio, index) => {
         if (index === 0) {
           // Only the first radio shows the validation error for screen reader announcement
-          radio.elementInternals.setValidity(validationFlags, validationMessage, radio);
+          radio.setValidity(validationFlags, validationMessage, radio);
         } else {
-          // Other radios are valid (they're just not selected yet)
-          radio.elementInternals.setValidity({});
+          // Other radios retain only their individual custom validity.
+          radio.setValidity({ valueMissing: false });
         }
       });
     }
