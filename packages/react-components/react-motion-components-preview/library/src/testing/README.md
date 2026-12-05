@@ -25,7 +25,7 @@ Specialized utilities for testing motion atoms:
 - `expectCustomParameters()` - Validates custom timing parameters
 - `expectKeyframeProperty()` - Validates specific CSS properties in keyframes
 
-**Note**: Atom-specific validators like `expectFadeAtom()`, `expectScaleAtom()`, and `expectSlideAtom()` are defined within their respective test files to maintain better organization and reduce coupling.
+**Note**: Atom-specific assertions live alongside each atom's unit tests (`fade-atom.test.ts`, `scale-atom.test.ts`, `slide-atom.test.ts`, `rotate-atom.test.ts`, `blur-atom.test.ts`) to keep each test suite self-contained.
 
 ## Usage Examples
 

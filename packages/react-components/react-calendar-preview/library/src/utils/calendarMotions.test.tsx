@@ -1,6 +1,8 @@
 import * as React from 'react';
 import { render } from '@testing-library/react';
-import { DirectionalSlideIn } from './calendarMotions';
+import { motionTokens } from '@fluentui/react-motion';
+import { tokens } from '@fluentui/react-theme';
+import { DirectionalSlideIn, DirectionalSlideOut } from './calendarMotions';
 import type { AnimationDirection } from './constants';
 
 describe('DirectionalSlideIn', () => {
@@ -106,4 +108,72 @@ describe('DirectionalSlideIn', () => {
 
     expect(getByTestId('child')).not.toBe(childBefore);
   });
+});
+
+describe('DirectionalSlideOut', () => {
+  const originalAnimate = HTMLElement.prototype.animate;
+  let animateSpy: jest.Mock;
+
+  beforeEach(() => {
+    animateSpy = jest.fn(() => ({
+      cancel: jest.fn(),
+      finish: jest.fn(),
+      finished: Promise.resolve(),
+      onfinish: null,
+      persist: jest.fn(),
+      play: jest.fn(),
+      pause: jest.fn(),
+      playbackRate: 1,
+      playState: 'finished',
+    }));
+    HTMLElement.prototype.animate = animateSpy;
+  });
+
+  afterEach(() => {
+    HTMLElement.prototype.animate = originalAnimate;
+  });
+
+  it.each<['first' | 'last', boolean, string]>([
+    ['first', false, `0px calc(-1 * ${tokens.spacingHorizontalXL})`],
+    ['last', true, `0px ${tokens.spacingHorizontalXL}`],
+  ])('animates fadeOut and slideOut for edge=%s, animateBackwards=%s', (edge, animateBackwards, expectedTranslate) => {
+    render(
+      <DirectionalSlideOut edge={edge} animationDirection="vertical" animateBackwards={animateBackwards}>
+        <div data-testid="row">row</div>
+      </DirectionalSlideOut>,
+    );
+
+    expect(animateSpy).toHaveBeenCalledTimes(2);
+    expect(animateSpy).toHaveBeenNthCalledWith(1, [{ opacity: 1 }, { opacity: 0 }], {
+      duration: motionTokens.durationSlower,
+      easing: motionTokens.curveDecelerateMax,
+      delay: 0,
+      fill: 'both',
+    });
+    expect(animateSpy).toHaveBeenNthCalledWith(2, [{ translate: '0px 0px' }, { translate: expectedTranslate }], {
+      duration: motionTokens.durationSlower,
+      easing: motionTokens.curveDecelerateMax,
+      delay: 0,
+      fill: 'forwards',
+    });
+  });
+
+  it.each<['first' | 'last', AnimationDirection, boolean | undefined]>([
+    ['first', 'vertical', undefined],
+    ['first', 'vertical', true],
+    ['last', 'vertical', false],
+    ['first', 'horizontal', false],
+    ['last', 'horizontal', true],
+  ])(
+    'does not animate when edge=%s, animationDirection=%s, animateBackwards=%s',
+    (edge, animationDirection, animateBackwards) => {
+      render(
+        <DirectionalSlideOut edge={edge} animationDirection={animationDirection} animateBackwards={animateBackwards}>
+          <div data-testid="row">row</div>
+        </DirectionalSlideOut>,
+      );
+
+      expect(animateSpy).not.toHaveBeenCalled();
+    },
+  );
 });
