@@ -640,6 +640,66 @@ test.describe('RadioGroup', () => {
     await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('bar');
   });
 
+  test('should reconcile member state before skipping a radio change transaction', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} name="radio">
+          <${RadioTagName} value="foo"></${RadioTagName}>
+          <${RadioTagName} value="bar"></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await radios.first().click();
+    await radios.first().evaluate((node: Radio) => {
+      node.checked = false;
+    });
+    await radios.nth(1).evaluate((node: Radio) => {
+      node.checked = true;
+    });
+
+    await radios.first().click();
+
+    await expect(radios.first()).toHaveJSProperty('checked', true);
+    await expect(radios.nth(1)).toHaveJSProperty('checked', false);
+    await expect(element).toHaveJSProperty('checkedIndex', 0);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('foo');
+  });
+
+  test('should clear the checked index when all radios are unchecked', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <${tagName} name="radio">
+          <${RadioTagName} value="foo"></${RadioTagName}>
+          <${RadioTagName} value="bar"></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await radios.first().click();
+    await element.evaluate((node: RadioGroup) => {
+      node.checkRadio(-1);
+    });
+
+    await expect(radios.first()).toHaveJSProperty('checked', false);
+    await expect(radios.nth(1)).toHaveJSProperty('checked', false);
+    await expect(element).toHaveJSProperty('checkedIndex', -1);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe(null);
+
+    await radios.first().click();
+
+    await expect(element).toHaveJSProperty('checkedIndex', 0);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('foo');
+  });
+
   test('should set a child radio with a matching `value` to `checked` when value changes', async ({ fastPage }) => {
     const { element } = fastPage;
     const radios = element.locator(RadioTagName);

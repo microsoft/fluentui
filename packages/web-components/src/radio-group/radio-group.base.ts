@@ -363,8 +363,10 @@ export class BaseRadioGroup extends FASTElement {
     }
 
     this.dirtyState = true;
-    const radioIndex = this.enabledRadios.indexOf(e.target as Radio);
-    if (this.checkedIndex !== radioIndex) {
+    const enabledRadios = this.enabledRadios;
+    const radioIndex = enabledRadios.indexOf(e.target as Radio);
+    const checkedStateMatches = enabledRadios.every((radio, index) => radio.checked === (index === radioIndex));
+    if (this.checkedIndex !== radioIndex || !checkedStateMatches) {
       this.checkRadio(radioIndex);
     }
     this.radios
@@ -389,7 +391,7 @@ export class BaseRadioGroup extends FASTElement {
     this.isCheckingRadio = true;
     let radioToEmit: Radio | undefined;
     try {
-      let checkedIndex = this.checkedIndex;
+      let checkedIndex = -1;
 
       this.enabledRadios.forEach((item, i) => {
         const shouldCheck = i === index;
