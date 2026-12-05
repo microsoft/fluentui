@@ -10,6 +10,7 @@ import { MOTION_DEFINITION } from './createMotionComponent';
 import type { MotionComponent } from './createMotionComponent';
 import { PresenceGroupChildContext } from '../contexts/PresenceGroupChildContext';
 import { MotionBehaviourProvider } from '../contexts/MotionBehaviourContext';
+import type { PresenceMotionSlotProps } from '../slots/presenceMotionSlot';
 
 const enterKeyframes = [{ opacity: 0 }, { opacity: 1 }];
 const exitKeyframes = [{ opacity: 1 }, { opacity: 0 }];
@@ -1057,6 +1058,35 @@ describe('createPresenceComponent', () => {
           ],
         ],
       });
+
+      // 12. PresenceComponent preserves contravariant inference for generic slot mergers
+      // (regression test for react-drawer's mergePresenceSlots(backdropMotion, OverlaySurfaceBackdropMotion, { size })).
+      type BaseBackdropParams = { duration?: number; outOpacity?: number };
+      type EnhancedBackdropParams = { size: 'small' | 'medium' };
+      const EnhancedBackdropMotion = createPresenceComponent(({ size }: EnhancedBackdropParams) => ({
+        enter: { keyframes: enterKeyframes, duration: size === 'small' ? 100 : 200 },
+        exit: { keyframes: exitKeyframes, duration: size === 'small' ? 100 : 200 },
+      }));
+      const mergeSlot = <
+        BaseParams extends Record<string, MotionParam> = {},
+        EnhancedParams extends Record<string, MotionParam> = {},
+      >(
+        inputSlot: PresenceMotionSlotProps<EnhancedParams> | null | undefined,
+        Component: PresenceComponent<EnhancedParams>,
+        params: EnhancedParams,
+      ): PresenceMotionSlotProps<BaseParams> | null =>
+        inputSlot === null || !Component
+          ? null
+          : ({ ...inputSlot, ...params } as unknown as PresenceMotionSlotProps<BaseParams>);
+      const intersectedBackdropSlot:
+        | (PresenceMotionSlotProps<EnhancedBackdropParams> & PresenceMotionSlotProps<BaseBackdropParams>)
+        | undefined = undefined;
+      const mergedBackdropSlot: PresenceMotionSlotProps<BaseBackdropParams> | null = mergeSlot(
+        intersectedBackdropSlot,
+        EnhancedBackdropMotion,
+        { size: 'small' },
+      );
+      expect(mergedBackdropSlot).toBeDefined();
 
       const soundProofs: [
         PlainInSound,

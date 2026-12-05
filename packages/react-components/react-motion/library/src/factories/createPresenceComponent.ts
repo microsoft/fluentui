@@ -259,22 +259,12 @@ export type PresenceComponentProps = {
   unmountOnExit?: boolean;
 };
 
-type HasIndexSignature<T> = string extends keyof T
-  ? true
-  : number extends keyof T
-  ? true
-  : symbol extends keyof T
-  ? true
-  : false;
-
 type DirectionalMotionParams<MotionParams extends Record<string, MotionParam>, OmitKeys extends keyof MotionParams> = [
   OmitKeys,
 ] extends [never]
   ? MotionParams
   : MotionParams extends unknown
-  ? HasIndexSignature<MotionParams> extends true
-    ? MotionParams
-    : Omit<MotionParams, OmitKeys>
+  ? { [Key in keyof MotionParams as Key extends OmitKeys ? never : Key]: MotionParams[Key] }
   : never;
 
 export type PresenceComponent<
