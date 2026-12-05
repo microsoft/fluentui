@@ -4,6 +4,26 @@ Utils for storybook.
 
 > **NOTE:** This module contains solely v9 packages storybook tools.
 
+## Preview channel policy
+
+The root Storybook dependency uses a Yarn patch to authorize production preview
+channel messages before Storybook deserializes them. Only the immediate parent
+may control a preview, from either the preview's own non-opaque origin or
+`https://react.fluentui.dev`, which composes the separately hosted charts docs.
+Other sites can still embed documentation and use iframe-resizer, but cannot
+control stories through the Storybook channel. Playground messages are unchanged.
+The development localhost policy is unchanged; `security.insecureIframeMessaging`
+does not bypass the production policy.
+
+When upgrading Storybook, carry the policy into both channel module formats and
+the bundled preview and manager globals runtimes, or verify an equivalent upstream
+policy before removing the patch. Run the transport regression tests against the
+installed dependency:
+
+```sh
+yarn nx run scripts-storybook:test --testPathPatterns=preview-channel
+```
+
 # API
 
 ## `configureReactIcons`
