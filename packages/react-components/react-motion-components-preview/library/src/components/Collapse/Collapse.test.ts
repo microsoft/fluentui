@@ -171,7 +171,49 @@ describe('Collapse', () => {
     );
   });
 
-  it('enforces Prism-strict directional prop contracts and rejects removed props', () => {
+  it('preserves CollapseDelayed granular exit duration defaults unless overridden via granular exit props', () => {
+    render(
+      React.createElement(CollapseDelayed.Out, {
+        toSize: '16px',
+        duration: 12,
+        children,
+      }),
+    );
+    expect(animateSpy).toHaveBeenCalledWith(
+      [
+        { maxHeight: '0px', overflowY: 'hidden' },
+        { maxHeight: '16px', overflowY: 'hidden' },
+      ],
+      expect.objectContaining({ duration: motionTokens.durationNormal }),
+    );
+    expect(animateSpy).toHaveBeenCalledWith(
+      [{ opacity: 1 }, { opacity: 0 }],
+      expect.objectContaining({ duration: motionTokens.durationSlower }),
+    );
+
+    animateSpy.mockClear();
+    render(
+      React.createElement(CollapseDelayed.Out, {
+        toSize: '16px',
+        exitSizeDuration: 45,
+        exitOpacityDuration: 15,
+        children,
+      }),
+    );
+    expect(animateSpy).toHaveBeenCalledWith(
+      [
+        { maxHeight: '0px', overflowY: 'hidden' },
+        { maxHeight: '16px', overflowY: 'hidden' },
+      ],
+      expect.objectContaining({ duration: 45 }),
+    );
+    expect(animateSpy).toHaveBeenCalledWith(
+      [{ opacity: 1 }, { opacity: 0 }],
+      expect.objectContaining({ duration: 15 }),
+    );
+  });
+
+  it('enforces strict directional prop contracts and rejects removed props', () => {
     React.createElement(Collapse, { fromSize: '10px', toSize: '24px', children });
     React.createElement(Collapse.In, { fromSize: '10px', children });
     React.createElement(Collapse.Out, { toSize: '24px', children });
@@ -185,13 +227,17 @@ describe('Collapse', () => {
     React.createElement(Collapse.In, { exitDelay: 25, children });
     // @ts-expect-error fromSize is omitted on .Out
     React.createElement(Collapse.Out, { fromSize: '10px', children });
-    // @ts-expect-error variants retain Prism-strict .In contract
+    // @ts-expect-error variants retain strict directional .In contract
     React.createElement(CollapseSnappy.In, { toSize: '24px', children });
-    // @ts-expect-error variants retain Prism-strict .Out contract
+    // @ts-expect-error variants retain strict directional .Out contract
     React.createElement(CollapseDelayed.Out, { fromSize: '10px', children });
-    // @ts-expect-error custom variants retain Prism-strict .In contract
+    // @ts-expect-error custom variants retain strict directional .In contract
     React.createElement(CustomVariant.In, { exitDuration: 100, children });
     // @ts-expect-error fromSize/toSize replace outSize
     React.createElement(Collapse, { outSize: '10px', children });
+    // @ts-expect-error outSize is rejected on .In
+    React.createElement(Collapse.In, { outSize: '10px', children });
+    // @ts-expect-error outSize is rejected on .Out
+    React.createElement(Collapse.Out, { outSize: '10px', children });
   });
 });

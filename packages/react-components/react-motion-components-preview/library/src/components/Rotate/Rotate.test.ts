@@ -123,7 +123,7 @@ describe('Rotate', () => {
     );
   });
 
-  it('enforces Prism-strict directional prop contracts and rejects removed props', () => {
+  it('enforces strict directional prop contracts and rejects removed props', () => {
     React.createElement(Rotate, { fromAngle: -45, inAngle: 30, toAngle: 90, children });
     React.createElement(Rotate.In, { fromAngle: -45, children });
     React.createElement(Rotate.Out, { toAngle: 90, children });
@@ -141,9 +141,9 @@ describe('Rotate', () => {
     React.createElement(Rotate.Out, { inAngle: 30, children });
     // @ts-expect-error fromAngle is omitted on .Out
     React.createElement(Rotate.Out, { fromAngle: -45, children });
-    // @ts-expect-error variants retain Prism-strict .In contract
+    // @ts-expect-error variants retain strict directional .In contract
     React.createElement(Nested.In, { toAngle: 90, children });
-    // @ts-expect-error variants retain Prism-strict .Out contract
+    // @ts-expect-error variants retain strict directional .Out contract
     React.createElement(Nested.Out, { inAngle: 30, children });
     // @ts-expect-error variants omit fromAngle on .Out
     React.createElement(Nested.Out, { fromAngle: -45, children });

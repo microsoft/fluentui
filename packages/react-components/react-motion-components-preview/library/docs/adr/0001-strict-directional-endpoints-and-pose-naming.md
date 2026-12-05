@@ -1,4 +1,4 @@
-# ADR 0001: Prism-Strict Directional Endpoints and Temporal Pose Naming
+# ADR 0001: Strict Directional Endpoints and Temporal Pose Naming
 
 - **Status**: Accepted
 - **Scope**: `@fluentui/react-motion`, `@fluentui/react-motion-components-preview`
@@ -7,8 +7,8 @@
 
 Prior to this change, presence components in `@fluentui/react-motion-components-preview` used single-endpoint `out*` props (`outOpacity`, `outScale`, `outX`, `outY`, `outAngle`, `outRadius`, `outSize`), and motion atom helpers mixed directional names with presence-oriented parameter names (`fromX`/`fromY` vs. `outX`/`outY`). That model had three limitations:
 
-1. **Asymmetric enter/exit trajectories were impossible.** A toast or drawer could not enter from one side (`fromX="-24px"`) and exit to another (`toX="24px"`) without writing a custom `PresenceMotionFn`.
-2. **Present poses could not be customized.** Components assumed a fixed present state (for example opacity `1` or scale `1`), preventing dimmed or offset settled poses (`inOpacity`, `inScale`, `inX`/`inY`, `inAngle`, `inRadius`).
+1. **Asymmetric enter/exit trajectories could not be declared statically.** A toast or drawer could not enter from one side (`fromX="-24px"`) and exit to another (`toX="24px"`) in one configuration without dynamically swapping `out*` based on visibility or writing a custom `PresenceMotionFn`.
+2. **Naming between presence components and motion atoms diverged.** Presence components paired `out*` with `in*` (while `Collapse` had only `outSize`), whereas general pose animations need explicit `from` and `to` endpoints rather than assuming enter and exit share a single `out*` value.
 3. **Directional `.In` and `.Out` sub-components exposed irrelevant or ambiguous props.** Allowing both `from*` and `to*` (or `in*` and `exitDuration`) on `.In` and `.Out` forced callers to reason about whether `from*` meant "start of enter" or "start of this playback", and allowed silent no-op props such as `exitDuration` on `.In`.
 
 ## Decision
@@ -23,7 +23,7 @@ Replace `out*` with three temporal pose roles:
 
 `Collapse` uses `fromSize` and `toSize` without an `inSize` prop because its settled size is measured from the DOM (`scrollHeight` / `scrollWidth`).
 
-### 2. Enforce Prism-Strict `.In` and `.Out` Contracts via `poseProps`
+### 2. Enforce Strict Directional `.In` and `.Out` Contracts via `poseProps`
 
 `createPresenceComponent(motion, { poseProps })` declares pose prop mappings (`{ from, in?, to }`, or nested arrays of mappings for coupled multi-axis groups with optional `neutral` values). When `poseProps` is provided:
 
@@ -34,7 +34,7 @@ Replace `out*` with three temporal pose roles:
 
 ### 3. Align Atom Helpers to `from`/`to` with Neutral-Boundary `*In`/`*Out` Pairs
 
-General atom helpers (`fade`, `scale`, `slide`, `rotate`, `blur`) take explicit `from` and `to` poses plus required `duration`. Directional helpers (`*In` and `*Out`) lock one endpoint to the property's neutral value and forbid the opposite endpoint at the type level (`to?: never` on `*In`, `from?: never` on `*Out`), mirroring the Prism-strict contract of `.In` and `.Out` components.
+General atom helpers (`fade`, `scale`, `slide`, `rotate`, `blur`) take explicit `from` and `to` poses plus required `duration`. Directional helpers (`*In` and `*Out`) lock one endpoint to the property's neutral value and forbid the opposite endpoint at the type level (`to?: never` on `*In`, `from?: never` on `*Out`), mirroring the strict directional contract of `.In` and `.Out` components.
 
 ## Alternatives Considered
 
@@ -55,5 +55,5 @@ Keeping `outScale` and adding `exitScale` would preserve old names but leave `ou
 - **Positive**: Every prop on root, `.In`, `.Out`, and atom helpers has one unambiguous temporal meaning (`from*` = entering origin, `in*` = present pose, `to*` = exiting destination).
 - **Positive**: Invalid combinations (`to*` or `exitDuration` on `.In`, `from*` on `.Out`, `in*` on either directional component) fail at compile time with clear TypeScript errors, including on derived variants.
 - **Positive**: Coupled multi-axis groups (`Slide`) automatically fill omitted sibling axes with `'0px'`, avoiding accidental leakage of variant defaults across axes.
-- **Trade-off**: Removing `out*` props is a breaking change for preview consumers; internal Fluent UI consumers (`react-dialog`, `react-nav`, `react-calendar-compat`, `react-calendar-preview`) are updated in the same change set.
+- **Trade-off**: Removing `out*` props is a breaking change for preview consumers; internal Fluent UI consumers (`react-dialog`, `react-nav`, `react-calendar-compat`, `react-calendar-preview`) are updated in the same change set, and stable v9 motion slots (`Dialog.surfaceMotion`, `DialogSurface.backdropMotion`, `AccordionPanel.collapseMotion`, `Tree.collapseMotion`) preserve `@deprecated` `out*` slot params via package-owned compatibility wrappers.
 - **Trade-off**: Callers that want a one-way animation between two non-neutral endpoints use `createMotionComponent` with the general pose atoms (`fade`, `scale`, `slide`, `rotate`, `blur`) or a variant with a custom `in*` pose.

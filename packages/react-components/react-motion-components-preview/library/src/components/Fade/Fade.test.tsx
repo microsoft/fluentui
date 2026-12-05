@@ -156,7 +156,7 @@ describe('Fade motion component', () => {
     );
   });
 
-  it('enforces Prism-strict directional prop contracts and rejects removed props', () => {
+  it('enforces strict directional prop contracts and rejects removed props', () => {
     <Fade fromOpacity={0.2} inOpacity={0.8} toOpacity={0.1}>
       {testElement}
     </Fade>;
@@ -176,9 +176,9 @@ describe('Fade motion component', () => {
     <Fade.Out inOpacity={0.8}>{testElement}</Fade.Out>;
     // @ts-expect-error fromOpacity is omitted on .Out
     <Fade.Out fromOpacity={0.2}>{testElement}</Fade.Out>;
-    // @ts-expect-error variants retain Prism-strict .In contract
+    // @ts-expect-error variants retain strict directional .In contract
     <FadeSnappy.In toOpacity={0.8}>{testElement}</FadeSnappy.In>;
-    // @ts-expect-error variants retain Prism-strict .Out contract
+    // @ts-expect-error variants retain strict directional .Out contract
     <FadeSnappy.Out inOpacity={0.8}>{testElement}</FadeSnappy.Out>;
     // @ts-expect-error variants omit fromOpacity on .Out
     <FadeRelaxed.Out fromOpacity={0.2}>{testElement}</FadeRelaxed.Out>;

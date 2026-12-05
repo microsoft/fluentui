@@ -164,7 +164,7 @@ describe('Scale', () => {
     );
   });
 
-  it('enforces Prism-strict directional prop contracts and rejects removed props', () => {
+  it('enforces strict directional prop contracts and rejects removed props', () => {
     React.createElement(Scale, { fromScale: 0.8, inScale: 1.1, toScale: 0.5, children: testElement });
     React.createElement(Scale.In, { fromScale: 0.8, children: testElement });
     React.createElement(Scale.Out, { toScale: 0.5, children: testElement });
@@ -182,9 +182,9 @@ describe('Scale', () => {
     React.createElement(Scale.Out, { inScale: 1.1, children: testElement });
     // @ts-expect-error fromScale is omitted on .Out
     React.createElement(Scale.Out, { fromScale: 0.8, children: testElement });
-    // @ts-expect-error variants retain Prism-strict .In contract
+    // @ts-expect-error variants retain strict directional .In contract
     React.createElement(ScaleSnappy.In, { toScale: 0.5, children: testElement });
-    // @ts-expect-error variants retain Prism-strict .Out contract
+    // @ts-expect-error variants retain strict directional .Out contract
     React.createElement(ScaleSnappy.Out, { inScale: 1.1, children: testElement });
     // @ts-expect-error variants omit fromScale on .Out
     React.createElement(ScaleRelaxed.Out, { fromScale: 0.8, children: testElement });

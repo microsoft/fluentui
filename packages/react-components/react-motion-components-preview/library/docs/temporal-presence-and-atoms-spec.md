@@ -12,7 +12,7 @@ This specification defines the public contract for:
 
 ### General Helpers
 
-The five general helpers are `fade`, `scale`, `slide`, `rotate`, and `blur`. Each returns a `MotionAtom` accepted by `createPresenceComponent` and `createMotionComponent`.
+The five general helpers are `fade`, `scale`, `slide`, `rotate`, and `blur`. Each returns an `AtomMotion` used inside `{ enter, exit }` presence definitions (`createPresenceComponent`) or directly with `createMotionComponent`.
 
 | Helper   | Required Pose Params               | Optional Params                                                | Keyframe Property          |
 | -------- | ---------------------------------- | -------------------------------------------------------------- | -------------------------- |
@@ -26,7 +26,7 @@ Common rules:
 
 - `duration: number` is required on every atom helper.
 - `easing` defaults to `'linear'` and `delay` defaults to `0`.
-- `SlidePose` is `{ x?: string; y?: string }`. An omitted axis inside an authored `SlidePose` defaults to `'0px'`.
+- `SlidePose` requires at least one axis (`{ x: string; y?: string } | { x?: string; y: string }`). An omitted axis inside an authored `SlidePose` defaults to `'0px'`.
 - `fade` sets `fill: 'both'` so delayed fade-ins remain hidden during the delay phase. `scale`, `slide`, `rotate`, and `blur` do not add opacity or `fill`.
 
 ### Directional Helpers (`*In` and `*Out`)
@@ -75,19 +75,22 @@ Each presence component separates the three temporal poses of a visibility lifec
 
 ### Shared Timing Parameters
 
-`@fluentui/react-motion` exports `PresenceDuration`, `PresenceEasing`, `PresenceDelay`, and `BasePresenceParams` (re-exported from `@fluentui/react-motion-components-preview`):
+`@fluentui/react-motion` defines `PresenceDuration`, `PresenceEasing`, `PresenceDelay`, and `BasePresenceParams` (used by `@fluentui/react-motion-components-preview` presence param types; only `MotionTiming` is re-exported from the preview barrel):
 
 - Enter timing: `duration`, `easing`, `delay`.
-- Exit timing: `exitDuration` (defaults to `duration`), `exitEasing` (defaults to `easing`), `exitDelay` (defaults to `delay`).
+- Exit timing: `exitDuration`, `exitEasing`, `exitDelay`.
+  - `exitDelay` defaults to `delay` across all presence components.
+  - `exitDuration` defaults to `duration` on `Fade`, `Slide`, `Rotate`, `Blur`, and `Collapse`, whereas `Scale` defaults `exitDuration` to `durationNormal` (`200 ms`) independently of its `durationGentle` (`250 ms`) enter default (and timing variants such as `ScaleSnappy` / `ScaleRelaxed` set distinct enter and exit durations).
+  - `exitEasing` defaults to `easing` on `Fade` and `Collapse`, whereas `Scale`, `Slide`, `Rotate`, and `Blur` use asymmetric enter/exit easing curves (decelerate on enter, accelerate on exit).
 
-## 3. Directional `.In` and `.Out` Contract (Prism-Strict)
+## 3. Directional `.In` and `.Out` Contract
 
-When `createPresenceComponent(motion, { poseProps })` is called with `poseProps`, the generated `.In` and `.Out` components enforce one-way endpoint contracts at both compile time and runtime:
+When `createPresenceComponent(motion, { poseProps })` is called with `poseProps`, the generated `.In` and `.Out` components enforce one-way endpoint contracts at the TypeScript type level. For function-based motions, directional wrappers also strip mapped opposite and `in*` pose keys at runtime before variant defaults merge (they do not validate arbitrary keys or strip `.In` exit-timing keys at runtime), normalize coupled pose axes, and map ordinary timing onto `.Out` exit timing:
 
 ### `.In` (One-Way Enter)
 
 - Accepts `from*` pose props and enter timing (`duration`, `easing`, `delay`).
-- Omits `in*`, `to*`, and exit timing (`exitDuration`, `exitEasing`, `exitDelay`).
+- Omits `in*`, `to*`, and the shared exit timing props (`exitDuration`, `exitEasing`, `exitDelay`). Note that `Collapse`'s granular exit timing props (`exitSizeDuration`, `exitOpacityDuration`, `exitStaggerDelay`) are not part of that shared 3-key omit list and are ignored on enter.
 - Plays the component's `enter` motion once on mount, animating from the resolved `from*` pose to the component's default present pose (or the variant's `in*` pose).
 
 ### `.Out` (One-Way Exit)
@@ -95,7 +98,7 @@ When `createPresenceComponent(motion, { poseProps })` is called with `poseProps`
 - Accepts `to*` pose props and timing (`duration`, `easing`, `delay`, `exitDuration`, `exitEasing`, `exitDelay`).
 - Omits `in*` and `from*`.
 - Plays the component's `exit` motion once on mount, animating from the component's default present pose (or the variant's `in*` pose) to the resolved `to*` pose.
-- Copies explicit ordinary timing (`duration`, `easing`, `delay`) to the corresponding `exit*` key before merging variant defaults, unless the explicit `exit*` prop is also supplied. Explicit `exitDuration`, `exitEasing`, and `exitDelay` (including `0`) always take precedence over their ordinary counterparts.
+- Copies explicit ordinary timing (`duration`, `easing`, `delay`) to the corresponding `exit*` key before merging variant defaults, unless the explicit `exit*` prop is also supplied. Explicit `exitDuration`, `exitEasing`, and `exitDelay` (including `0`) always take precedence over their ordinary counterparts. On variants that lock granular timing parameters (for example `CollapseDelayed`, which sets `exitSizeDuration` and `exitOpacityDuration`), pass the matching granular exit prop to override those variant defaults.
 - Finishing `.Out` does not unmount its child; use the root presence component with `visible` and `unmountOnExit` for visibility-controlled mounting.
 
 ### Variants and `replayKey`

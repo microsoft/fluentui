@@ -222,7 +222,7 @@ Scale, Slide, Rotate, Blur, and Collapse include directional fades by default: `
 
 #### Timing, Variants, and Replay
 
-For all six presence components, use `duration`, `easing`, and `delay` to customize a one-way motion, including `.Out`. Explicit `.Out` timing overrides variant defaults. The `exitDuration`, `exitEasing`, and `exitDelay` aliases remain supported on `.Out` and take precedence over their ordinary counterparts when both are supplied; `.In` omits exit-prefixed timing props.
+For all six presence components, use `duration`, `easing`, and `delay` to customize a one-way motion, including `.Out`. Explicit `.Out` timing overrides variant `duration`/`exitDuration`, `easing`/`exitEasing`, and `delay`/`exitDelay` defaults (variants that bind granular parameters such as `CollapseDelayed`'s `exitSizeDuration` / `exitOpacityDuration` require overriding those granular props). The `exitDuration`, `exitEasing`, and `exitDelay` aliases remain supported on `.Out` and take precedence over their ordinary counterparts when both are supplied; `.In` omits those three shared exit-prefixed timing props.
 
 Snappy, Relaxed, and custom variants retain `.In` and `.Out`. For example:
 

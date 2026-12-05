@@ -201,7 +201,7 @@ describe('Slide', () => {
     }
   });
 
-  it('enforces Prism-strict directional prop contracts and rejects removed props', () => {
+  it('enforces strict directional prop contracts and rejects removed props', () => {
     const children = React.createElement('div');
     React.createElement(Slide, { fromX: '-8px', inX: '4px', inY: '8px', toY: '12px', children });
     React.createElement(Slide.In, { fromX: '-8px', fromY: '4px', children });
@@ -228,9 +228,9 @@ describe('Slide', () => {
     React.createElement(Slide.Out, { fromX: '-8px', children });
     // @ts-expect-error fromY is omitted on .Out
     React.createElement(Slide.Out, { fromY: '-8px', children });
-    // @ts-expect-error variants retain Prism-strict .In contract
+    // @ts-expect-error variants retain strict directional .In contract
     React.createElement(SlideSnappy.In, { toX: '8px', children });
-    // @ts-expect-error variants retain Prism-strict .Out contract
+    // @ts-expect-error variants retain strict directional .Out contract
     React.createElement(SlideRelaxed.Out, { inY: '8px', children });
     // @ts-expect-error variants omit fromY on .Out
     React.createElement(SlideRelaxed.Out, { fromY: '-8px', children });

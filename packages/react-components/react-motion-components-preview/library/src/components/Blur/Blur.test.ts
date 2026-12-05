@@ -130,7 +130,7 @@ describe('Blur', () => {
     );
   });
 
-  it('enforces Prism-strict directional prop contracts and rejects removed props', () => {
+  it('enforces strict directional prop contracts and rejects removed props', () => {
     React.createElement(Blur, { fromRadius: '1rem', inRadius: '2px', toRadius: '8px', children });
     React.createElement(Blur.In, { fromRadius: '1rem', children });
     React.createElement(Blur.Out, { toRadius: '8px', children });
@@ -148,9 +148,9 @@ describe('Blur', () => {
     React.createElement(Blur.Out, { inRadius: '2px', children });
     // @ts-expect-error fromRadius is omitted on .Out
     React.createElement(Blur.Out, { fromRadius: '1rem', children });
-    // @ts-expect-error variants retain Prism-strict .In contract
+    // @ts-expect-error variants retain strict directional .In contract
     React.createElement(Nested.In, { toRadius: '8px', children });
-    // @ts-expect-error variants retain Prism-strict .Out contract
+    // @ts-expect-error variants retain strict directional .Out contract
     React.createElement(Nested.Out, { inRadius: '2px', children });
     // @ts-expect-error variants omit fromRadius on .Out
     React.createElement(Nested.Out, { fromRadius: '1rem', children });
