@@ -77,7 +77,8 @@ export type StaggerOptions = {
 /**
  * Canonical stagger POJO preserving ordered layer participants and their additive start-to-start interval.
  *
- * When all layer targets are strings, the entire structure is plain JSON-serializable data.
+ * When all layer targets are strings and atoms use JSON-safe finite numeric values (excluding DOM `Element`
+ * targets and non-finite values such as `iterations: Infinity`), the structure is plain JSON-serializable data.
  */
 export type StaggerMotion = {
   readonly kind: 'stagger';
@@ -182,14 +183,14 @@ export type StaggerPresenceParams = StaggerParams & {
  * Per-item motion function for `createStaggerComponent`, invoked once per matched target element.
  */
 export type StaggerItemMotionFn<MotionParams extends Record<string, MotionParam> = {}> = (
-  params: { element: HTMLElement; index: number; count: number } & MotionParams,
+  params: { element: Element; index: number; count: number } & MotionParams,
 ) => AtomMotion | readonly AtomMotion[];
 
 /**
  * Per-item presence motion function for `createStaggerPresenceComponent`, invoked once per matched target element.
  */
 export type StaggerItemPresenceMotionFn<MotionParams extends Record<string, MotionParam> = {}> = (
-  params: { element: HTMLElement; index: number; count: number } & MotionParams,
+  params: { element: Element; index: number; count: number } & MotionParams,
 ) => PresenceMotion;
 
 /**

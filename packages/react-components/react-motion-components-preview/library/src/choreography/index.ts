@@ -1,3 +1,7 @@
+// eslint-disable-next-line @typescript-eslint/no-deprecated
+export { Stagger } from './Stagger';
+// eslint-disable-next-line @typescript-eslint/no-deprecated
+export type { StaggerProps } from './Stagger';
 export { hold, sequence, layer, cloneMotionToTargets, stagger, resolveChoreography } from './choreography';
 export { createChoreographyComponent, createChoreographyPresenceComponent } from './createChoreographyComponent';
 export { createSequenceComponent } from './createSequenceComponent';

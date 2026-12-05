@@ -1,10 +1,8 @@
 import {
   createMotionComponent,
   createPresenceComponent,
-  type BasePresenceParams,
   type MotionComponent,
   type MotionParam,
-  type PresenceComponent,
   type PresenceComponentOptions,
 } from '@fluentui/react-motion';
 import { resolveChoreography } from './choreography';
@@ -17,27 +15,14 @@ import type {
   PresenceChoreographyMotionFn,
 } from './types';
 
-type ExitTimingKey = Extract<keyof BasePresenceParams, `exit${string}`>;
-
-type ChoreographyPresenceInOmit<
-  MotionParams extends Record<string, MotionParam>,
-  FromKeys extends keyof MotionParams,
-  ToKeys extends keyof MotionParams,
-  InKeys extends keyof MotionParams,
-> = [FromKeys | ToKeys | InKeys] extends [never] ? never : InKeys | ToKeys | Extract<keyof MotionParams, ExitTimingKey>;
-
-type ChoreographyPresenceOutOmit<
-  MotionParams extends Record<string, MotionParam>,
-  FromKeys extends keyof MotionParams,
-  InKeys extends keyof MotionParams,
-> = InKeys | FromKeys;
-
 /**
  * Creates a one-way motion component from a choreography POJO (`AtomMotion`, `MotionLayer`, `StaggerMotion`,
  * or an array combining them) or a dynamic function returning one.
  *
  * All targeted elements are animated under a single `AnimationHandle`, providing unified `onMotionStart`,
  * `onMotionFinish`, `onMotionCancel`, `imperativeRef`, and `replayKey` behavior without nested motion components.
+ * Note that `replayKey` replays the mounted handle's existing target bindings; remount the component or use a
+ * presence transition when matched descendants are added or removed.
  */
 export function createChoreographyComponent<MotionParams extends Record<string, MotionParam> = {}>(
   value: ChoreographyMotion | ChoreographyMotionFn<MotionParams>,
@@ -66,11 +51,7 @@ export function createChoreographyPresenceComponent<
 >(
   value: PresenceChoreographyMotion | PresenceChoreographyMotionFn<MotionParams>,
   options?: CreateChoreographyPresenceOptions<MotionParams, FromKeys, ToKeys, InKeys>,
-): PresenceComponent<
-  MotionParams,
-  ChoreographyPresenceInOmit<MotionParams, FromKeys, ToKeys, InKeys>,
-  ChoreographyPresenceOutOmit<MotionParams, FromKeys, InKeys>
-> {
+): ReturnType<typeof createPresenceComponent<MotionParams, FromKeys, ToKeys, InKeys>> {
   const presenceOptions =
     options?.poseProps !== undefined
       ? ({ poseProps: options.poseProps } as PresenceComponentOptions<NoInfer<MotionParams>, FromKeys, ToKeys, InKeys>)

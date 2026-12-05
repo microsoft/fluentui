@@ -28,27 +28,30 @@ const DEFAULT_STAGGER_TARGET = ':scope > *';
  * Accepts either a static `AtomMotion | AtomMotion[]` or a per-item function receiving `{ element, index, count, ...params }`.
  */
 export function createStaggerComponent<MotionParams extends Record<string, MotionParam> = {}>(
-  itemMotion: AtomMotion | readonly AtomMotion[] | StaggerItemMotionFn<MotionParams>,
+  itemMotion:
+    | AtomMotion
+    | readonly AtomMotion[]
+    | StaggerItemMotionFn<Omit<MotionParams, keyof StaggerParams | 'index' | 'count'>>,
   options?: CreateStaggerOptions,
-): MotionComponent<StaggerParams & MotionParams> {
+): MotionComponent<StaggerParams & Omit<MotionParams, keyof StaggerParams>> {
   const defaultStartInterval = options?.defaultStartInterval ?? DEFAULT_STAGGER_INTERVAL;
   const defaultOrder = options?.defaultOrder ?? 'forward';
   const defaultTarget = options?.defaultTarget ?? DEFAULT_STAGGER_TARGET;
 
-  return createChoreographyComponent<StaggerParams & MotionParams>(
+  return createChoreographyComponent<StaggerParams & Omit<MotionParams, keyof StaggerParams>>(
     ({ element, startInterval = defaultStartInterval, order = defaultOrder, target = defaultTarget, ...rest }) => {
       if (typeof itemMotion === 'function') {
         const targets = resolveTargetElements(target, {
           rootElement: element,
           resolveTarget: options?.resolveTarget,
         });
-        const itemParams = rest as unknown as MotionParams;
+        const itemParams = rest as unknown as Omit<MotionParams, keyof StaggerParams | 'index' | 'count'>;
         const members = targets.map((targetElement, index) =>
           layer(
             targetElement,
             itemMotion({
               ...itemParams,
-              element: targetElement as HTMLElement,
+              element: targetElement,
               index,
               count: targets.length,
             }),
@@ -70,14 +73,16 @@ export function createStaggerComponent<MotionParams extends Record<string, Motio
  * Accepts either a static `PresenceMotion` or a per-item function receiving `{ element, index, count, ...params }`.
  */
 export function createStaggerPresenceComponent<MotionParams extends Record<string, MotionParam> = {}>(
-  itemMotion: PresenceMotion | StaggerItemPresenceMotionFn<MotionParams>,
+  itemMotion:
+    | PresenceMotion
+    | StaggerItemPresenceMotionFn<Omit<MotionParams, keyof StaggerPresenceParams | 'index' | 'count'>>,
   options?: CreateStaggerPresenceOptions,
-): PresenceComponent<StaggerPresenceParams & MotionParams> {
+): PresenceComponent<StaggerPresenceParams & Omit<MotionParams, keyof StaggerPresenceParams>> {
   const defaultStartInterval = options?.defaultStartInterval ?? DEFAULT_STAGGER_INTERVAL;
   const defaultOrder = options?.defaultOrder ?? 'forward';
   const defaultTarget = options?.defaultTarget ?? DEFAULT_STAGGER_TARGET;
 
-  return createChoreographyPresenceComponent<StaggerPresenceParams & MotionParams>(
+  return createChoreographyPresenceComponent<StaggerPresenceParams & Omit<MotionParams, keyof StaggerPresenceParams>>(
     ({ element, startInterval, exitStartInterval, order, exitOrder, target = defaultTarget, ...rest }) => {
       const resolvedStartInterval = startInterval ?? defaultStartInterval;
       const resolvedExitStartInterval =
@@ -91,14 +96,14 @@ export function createStaggerPresenceComponent<MotionParams extends Record<strin
           rootElement: element,
           resolveTarget: options?.resolveTarget,
         });
-        const itemParams = rest as unknown as MotionParams;
+        const itemParams = rest as unknown as Omit<MotionParams, keyof StaggerPresenceParams | 'index' | 'count'>;
         const enterMembers: MotionLayer[] = [];
         const exitMembers: MotionLayer[] = [];
 
         targets.forEach((targetElement, index) => {
           const itemPresence = itemMotion({
             ...itemParams,
-            element: targetElement as HTMLElement,
+            element: targetElement,
             index,
             count: targets.length,
           });

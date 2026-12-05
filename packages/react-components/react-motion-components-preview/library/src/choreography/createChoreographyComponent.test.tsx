@@ -208,13 +208,13 @@ describe('choreography and stagger component factories', () => {
         </ExpandableCard>,
       );
 
-      // Exit: item A (50ms, reversed), item B (0ms, reversed), root panel (100ms)
+      // Exit: item B (0ms, reversed), item A (50ms, reversed), root panel (100ms)
       expect(mockAnimate.animateSpy).toHaveBeenCalledTimes(3);
-      expect(mockAnimate.animateSpy.mock.instances).toEqual([items[0], items[1], panel]);
-      expect(mockAnimate.animateSpy.mock.calls.map(call => call[1].delay)).toEqual([50, 0, 100]);
+      expect(mockAnimate.animateSpy.mock.instances).toEqual([items[1], items[0], panel]);
+      expect(mockAnimate.animateSpy.mock.calls.map(call => call[1].delay)).toEqual([0, 50, 100]);
     });
 
-    it('forwards poseProps for Prism-strict .In and .Out directional endpoints', () => {
+    it('forwards poseProps for directional .In and .Out endpoints', () => {
       type CardScaleParams = {
         fromScale?: number;
         inScale?: number;
@@ -264,23 +264,23 @@ describe('choreography and stagger component factories', () => {
       expect(mockAnimate.animateSpy.mock.calls[0][1].duration).toBe(180);
 
       const typeChecks = [
-        // @ts-expect-error -- Prism-strict .In rejects toScale
+        // @ts-expect-error -- directional .In rejects toScale
         <CardScale.In key="in-to" toScale={0.7}>
           <div />
         </CardScale.In>,
-        // @ts-expect-error -- Prism-strict .In rejects inScale
+        // @ts-expect-error -- directional .In rejects inScale
         <CardScale.In key="in-in" inScale={1}>
           <div />
         </CardScale.In>,
-        // @ts-expect-error -- Prism-strict .In rejects exitDuration
+        // @ts-expect-error -- directional .In rejects exitDuration
         <CardScale.In key="in-exit" exitDuration={100}>
           <div />
         </CardScale.In>,
-        // @ts-expect-error -- Prism-strict .Out rejects fromScale
+        // @ts-expect-error -- directional .Out rejects fromScale
         <CardScale.Out key="out-from" fromScale={0.8}>
           <div />
         </CardScale.Out>,
-        // @ts-expect-error -- Prism-strict .Out rejects inScale
+        // @ts-expect-error -- directional .Out rejects inScale
         <CardScale.Out key="out-in" inScale={1}>
           <div />
         </CardScale.Out>,
@@ -352,8 +352,8 @@ describe('choreography and stagger component factories', () => {
         </StaggeredFade>,
       );
 
-      // Exit uses defaultExitOrder 'reverse': 100, 50, 0
-      expect(mockAnimate.animateSpy.mock.calls.map(call => call[1].delay)).toEqual([100, 50, 0]);
+      // Exit uses defaultExitOrder 'reverse' and emits chronologically: C (0ms), B (50ms), A (100ms)
+      expect(mockAnimate.animateSpy.mock.calls.map(call => call[1].delay)).toEqual([0, 50, 100]);
 
       mockAnimate.animateSpy.mockClear();
 
@@ -442,15 +442,57 @@ describe('choreography and stagger component factories', () => {
       const photos = Array.from(container.querySelectorAll('[data-part="photo"]'));
 
       expect(mockAnimate.animateSpy).toHaveBeenCalledTimes(6);
-      expect(mockAnimate.animateSpy.mock.instances).toEqual([title, title, photos[0], photos[0], photos[1], photos[1]]);
+      expect(mockAnimate.animateSpy.mock.instances).toEqual([title, photos[0], photos[1], title, photos[0], photos[1]]);
       expect(mockAnimate.animateSpy.mock.calls.map(call => [call[1].delay, call[1].fill])).toEqual([
         [0, 'both'],
-        [1600, 'forwards'],
         [0, 'both'],
-        [1800, 'forwards'],
         [100, 'both'],
+        [1600, 'forwards'],
+        [1800, 'forwards'],
         [1900, 'forwards'],
       ]);
+    });
+
+    it('passes matched Element (including SVGElement) to stagger item callbacks and omits reserved factory keys from custom params', () => {
+      const seenTags: string[] = [];
+      const SvgStagger = createStaggerComponent<{ duration?: number; startInterval?: string }>(
+        ({ element, index, count, duration = 120 }) => {
+          // Verify element is typed as Element (accepts SVGElement without HTMLElement cast)
+          const el: Element = element;
+          seenTags.push(`${el.tagName.toLowerCase()}:${index}/${count}`);
+          return fadeIn({ duration });
+        },
+        { defaultTarget: 'circle' },
+      );
+
+      render(
+        <SvgStagger startInterval={40} duration={150}>
+          <div>
+            <svg>
+              <circle r="4" />
+              <circle r="4" />
+            </svg>
+          </div>
+        </SvgStagger>,
+      );
+
+      expect(seenTags).toEqual(['circle:0/2', 'circle:1/2']);
+      expect(mockAnimate.animateSpy.mock.calls.map(call => [call[1].delay, call[1].duration])).toEqual([
+        [0, 150],
+        [40, 150],
+      ]);
+
+      // Verify createSequenceComponent omits reserved `gap` key from custom MotionParams so numeric SequenceParams.gap wins
+      const CustomSeq = createSequenceComponent<{ duration?: number; gap?: string }>(({ duration = 100 }) => [
+        fadeIn({ duration }),
+        fadeOut({ duration }),
+      ]);
+      render(
+        <CustomSeq gap={50} duration={120}>
+          <div />
+        </CustomSeq>,
+      );
+      expect(mockAnimate.animateSpy.mock.calls.slice(-2).map(call => call[1].delay)).toEqual([0, 170]);
     });
   });
 });

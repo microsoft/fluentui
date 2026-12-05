@@ -11,15 +11,17 @@ import type { ChoreographyMotion, CreateSequenceOptions, SequenceMotionFn, Seque
  * `layer()`, `stagger()`, or nested `sequence()`) or a dynamic function returning steps.
  */
 export function createSequenceComponent<MotionParams extends Record<string, MotionParam> = {}>(
-  steps: readonly ChoreographyMotion[] | SequenceMotionFn<MotionParams>,
+  steps: readonly ChoreographyMotion[] | SequenceMotionFn<Omit<MotionParams, keyof SequenceParams>>,
   options?: CreateSequenceOptions,
-): MotionComponent<SequenceParams & MotionParams> {
+): MotionComponent<SequenceParams & Omit<MotionParams, keyof SequenceParams>> {
   const defaultGap = options?.defaultGap;
 
-  return createChoreographyComponent<SequenceParams & MotionParams>(
+  return createChoreographyComponent<SequenceParams & Omit<MotionParams, keyof SequenceParams>>(
     ({ element, gap = defaultGap, ...rest }) => {
       const resolvedSteps =
-        typeof steps === 'function' ? steps({ ...(rest as unknown as MotionParams), element }) : steps;
+        typeof steps === 'function'
+          ? steps({ ...(rest as unknown as Omit<MotionParams, keyof SequenceParams>), element })
+          : steps;
       return sequence(resolvedSteps, gap !== undefined ? { gap } : undefined);
     },
     { resolveTarget: options?.resolveTarget },
