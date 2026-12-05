@@ -19,17 +19,37 @@ const NON_STYLE_KEYFRAME_KEYS = new Set(['offset', 'easing', 'composite']);
 
 type TargetKey = Element | typeof ROOT_TARGET;
 
+type TimelineSummary = {
+  readonly hasEvent: boolean;
+  /** Signed raw end in absolute choreography time (or `Infinity` when unbounded; `0` when `!hasEvent`). */
+  readonly rawEnd: number;
+};
+
+const EMPTY_SUMMARY: TimelineSummary = { hasEvent: false, rawEnd: 0 };
+
 type LoweredEntry = {
   atom: AtomMotion;
-  readonly targetKey: TargetKey;
+  readonly canonicalElement: TargetKey;
+  readonly pseudoElement: string;
+  readonly reducedPseudoElement: string;
   readonly startTime: number;
-  readonly endTime: number;
+  readonly reducedStartTime: number;
+  readonly rawEnd: number;
+  readonly observableEnd: number;
+  readonly baseReducedFill: FillMode | undefined;
 };
 
 type LowerResult = {
   readonly entries: LoweredEntry[];
-  readonly extent: number;
+  readonly summary: TimelineSummary;
 };
+
+function assertFiniteTiming(value: number, label: string): number {
+  if (!Number.isFinite(value)) {
+    throw new RangeError(`Choreography ${label} overflowed to a non-finite number.`);
+  }
+  return value;
+}
 
 function assertValidStartInterval(startInterval: number): void {
   if (!Number.isFinite(startInterval) || startInterval < 0) {
@@ -65,6 +85,16 @@ function numericAtomDelay(delay: KeyframeEffectOptions['delay']): number {
   return delay;
 }
 
+function numericAtomEndDelay(endDelay: KeyframeEffectOptions['endDelay']): number {
+  if (endDelay === undefined) {
+    return 0;
+  }
+  if (typeof endDelay !== 'number' || !Number.isFinite(endDelay)) {
+    throw new TypeError('Choreography requires finite numeric atom endDelays.');
+  }
+  return endDelay;
+}
+
 function numericAtomDuration(duration: KeyframeEffectOptions['duration']): number {
   if (duration === undefined) {
     return 0;
@@ -83,6 +113,29 @@ function numericAtomIterations(iterations: KeyframeEffectOptions['iterations']):
     throw new TypeError('Choreography requires nonnegative numeric atom iterations.');
   }
   return iterations;
+}
+
+function activeSpan(duration: number, iterations: number): number {
+  if (duration === 0 || iterations === 0) {
+    return 0;
+  }
+  if (!Number.isFinite(iterations)) {
+    return Number.POSITIVE_INFINITY;
+  }
+  return assertFiniteTiming(duration * iterations, 'active duration');
+}
+
+function parallelMax(a: TimelineSummary, b: TimelineSummary): TimelineSummary {
+  if (!a.hasEvent) {
+    return b;
+  }
+  if (!b.hasEvent) {
+    return a;
+  }
+  if (!Number.isFinite(a.rawEnd) || !Number.isFinite(b.rawEnd)) {
+    return { hasEvent: true, rawEnd: Number.POSITIVE_INFINITY };
+  }
+  return { hasEvent: true, rawEnd: Math.max(a.rawEnd, b.rawEnd) };
 }
 
 function isHoldMotion(item: ChoreographyItem): item is HoldMotion {
@@ -191,94 +244,238 @@ export function resolveTargetElements(target: MotionTarget, options: ResolveChor
   return defaultResolveTarget(target, options.rootElement);
 }
 
-function animatedPropertiesOf(atom: AtomMotion): Set<string> {
-  const props = new Set<string>();
-  for (const frame of atom.keyframes) {
+function animatedPropertiesOfKeyframes(keyframes: readonly Keyframe[]): string[] {
+  const seen = new Set<string>();
+  const ordered: string[] = [];
+  for (const frame of keyframes) {
     for (const key of Object.keys(frame)) {
-      if (!NON_STYLE_KEYFRAME_KEYS.has(key) && frame[key] !== undefined) {
-        props.add(key);
+      if (!NON_STYLE_KEYFRAME_KEYS.has(key) && frame[key] !== undefined && !seen.has(key)) {
+        seen.add(key);
+        ordered.push(key);
       }
     }
   }
-  return props;
+  return ordered;
 }
 
-function stripBackwardsFill(fill: FillMode | undefined): FillMode {
-  if (fill === 'backwards' || fill === 'none') {
+function computeWaapiOffsets(keyframes: readonly Keyframe[]): number[] {
+  const len = keyframes.length;
+  const offsets: (number | null)[] = keyframes.map(frame => (typeof frame.offset === 'number' ? frame.offset : null));
+  if (len === 0) {
+    return [];
+  }
+  if (len === 1) {
+    return [offsets[0] ?? 1];
+  }
+  if (offsets[len - 1] === null) {
+    offsets[len - 1] = 1;
+  }
+  if (offsets[0] === null) {
+    offsets[0] = 0;
+  }
+
+  let prevIndex = 0;
+  for (let i = 1; i < len; i += 1) {
+    if (offsets[i] !== null) {
+      const startOffset = offsets[prevIndex]!;
+      const endOffset = offsets[i]!;
+      const steps = i - prevIndex;
+      for (let k = 1; k < steps; k += 1) {
+        offsets[prevIndex + k] = startOffset + ((endOffset - startOffset) * k) / steps;
+      }
+      prevIndex = i;
+    }
+  }
+
+  return offsets as number[];
+}
+
+function projectKeyframes(keyframes: readonly Keyframe[], allowedProps: ReadonlySet<string>): Keyframe[] {
+  const hasAllowedProp = keyframes.map(frame => {
+    for (const key of Object.keys(frame)) {
+      if (allowedProps.has(key) && frame[key] !== undefined) {
+        return true;
+      }
+    }
+    return false;
+  });
+
+  const anyDropped = hasAllowedProp.some(keep => !keep);
+  const computedOffsets = anyDropped ? computeWaapiOffsets(keyframes) : undefined;
+  const projected: Keyframe[] = [];
+
+  for (let i = 0; i < keyframes.length; i += 1) {
+    if (!hasAllowedProp[i]) {
+      continue;
+    }
+    const frame = keyframes[i];
+    const nextFrame: Keyframe = {};
+    if (frame.offset !== undefined) {
+      nextFrame.offset = frame.offset;
+    } else if (computedOffsets !== undefined) {
+      nextFrame.offset = computedOffsets[i];
+    }
+    if (frame.easing !== undefined) {
+      nextFrame.easing = frame.easing;
+    }
+    if (frame.composite !== undefined) {
+      nextFrame.composite = frame.composite;
+    }
+    for (const key of Object.keys(frame)) {
+      if (allowedProps.has(key) && frame[key] !== undefined) {
+        nextFrame[key] = frame[key];
+      }
+    }
+    projected.push(nextFrame);
+  }
+
+  return projected;
+}
+
+function withoutBackwardFill(fill: FillMode | undefined): FillMode | undefined {
+  if (fill === 'both') {
+    return 'forwards';
+  }
+  if (fill === 'backwards') {
     return 'none';
   }
-  return 'forwards';
+  return fill;
+}
+
+function getSeenPropertyMap(
+  table: Map<TargetKey, Map<string, Map<string, number>>>,
+  targetKey: TargetKey,
+  pseudoElement: string,
+): Map<string, number> {
+  let byPseudo = table.get(targetKey);
+  if (!byPseudo) {
+    byPseudo = new Map<string, Map<string, number>>();
+    table.set(targetKey, byPseudo);
+  }
+  let byProp = byPseudo.get(pseudoElement);
+  if (!byProp) {
+    byProp = new Map<string, number>();
+    byPseudo.set(pseudoElement, byProp);
+  }
+  return byProp;
 }
 
 function applyAtomTiming(
   atom: AtomMotion,
   target: Element | undefined,
-  offset: number,
+  origin: number,
   isChoreographed: boolean,
+  rootElement: Element | undefined,
 ): LoweredEntry {
   const baseAtomDelay = numericAtomDelay(atom.delay);
   const atomDuration = numericAtomDuration(atom.duration);
+  const endDelay = numericAtomEndDelay(atom.endDelay);
   const iterations = numericAtomIterations(atom.iterations);
-  const activeDuration = iterations === 0 || atomDuration === 0 ? 0 : atomDuration * iterations;
-  const totalDelay = baseAtomDelay + offset;
-  const resolvedTarget = atom.target ?? target;
-  const shouldSetDelay = isChoreographed || offset !== 0 || atom.delay !== undefined;
-  const shouldSetFillBoth = isChoreographed || totalDelay > 0;
 
-  let reducedMotion = atom.reducedMotion;
-  if (isChoreographed || offset > 0) {
-    // Prevent choreography delays from leaking into reduced motion while respecting explicit overrides.
+  if (atom.reducedMotion !== undefined) {
+    if (atom.reducedMotion.delay !== undefined) {
+      numericAtomDelay(atom.reducedMotion.delay);
+    }
+    if (atom.reducedMotion.endDelay !== undefined) {
+      numericAtomEndDelay(atom.reducedMotion.endDelay);
+    }
+    if (atom.reducedMotion.duration !== undefined) {
+      numericAtomDuration(atom.reducedMotion.duration);
+    }
+    if (atom.reducedMotion.iterations !== undefined) {
+      numericAtomIterations(atom.reducedMotion.iterations);
+    }
+  }
+
+  const span = activeSpan(atomDuration, iterations);
+  const totalDelay = assertFiniteTiming(origin + baseAtomDelay, 'atom start time');
+  const rawEnd = Number.isFinite(span)
+    ? assertFiniteTiming(totalDelay + span + endDelay, 'atom end time')
+    : Number.POSITIVE_INFINITY;
+  const observableEnd = Number.isFinite(rawEnd) ? Math.max(0, rawEnd) : Number.POSITIVE_INFINITY;
+
+  const resolvedTarget = atom.target ?? target;
+  const canonicalElement: TargetKey = resolvedTarget ?? rootElement ?? ROOT_TARGET;
+  const shouldSetDelay = isChoreographed || origin !== 0 || atom.delay !== undefined;
+  const effectiveNormalFill: FillMode | undefined =
+    atom.fill !== undefined ? atom.fill : isChoreographed || totalDelay > 0 ? 'both' : undefined;
+
+  const needsChoreographyReducedDelay = isChoreographed || origin > 0;
+  const shouldClampReducedIterations = !Number.isFinite(iterations) && atom.reducedMotion?.iterations === undefined;
+  const reducedStartTime =
+    atom.reducedMotion?.delay !== undefined
+      ? numericAtomDelay(atom.reducedMotion.delay)
+      : needsChoreographyReducedDelay
+      ? 0
+      : totalDelay;
+
+  let reducedMotion: AtomMotion['reducedMotion'];
+  if (needsChoreographyReducedDelay || shouldClampReducedIterations) {
+    // Prevent choreography delays and infinite loops from leaking into reduced motion while respecting overrides.
+    const baseRm = atom.reducedMotion ?? { duration: DEFAULT_REDUCED_MOTION_DURATION };
     reducedMotion = {
-      ...(atom.reducedMotion ?? { duration: DEFAULT_REDUCED_MOTION_DURATION }),
-      delay: atom.reducedMotion?.delay ?? 0,
+      ...baseRm,
+      ...(baseRm.keyframes !== undefined ? { keyframes: baseRm.keyframes.map(frame => ({ ...frame })) } : {}),
+      ...(needsChoreographyReducedDelay ? { delay: atom.reducedMotion?.delay ?? 0 } : {}),
+      ...(shouldClampReducedIterations ? { iterations: 1 } : {}),
     };
-  } else if (reducedMotion !== undefined) {
-    reducedMotion = { ...reducedMotion };
+  } else if (atom.reducedMotion !== undefined) {
+    reducedMotion = {
+      ...atom.reducedMotion,
+      ...(atom.reducedMotion.keyframes !== undefined
+        ? { keyframes: atom.reducedMotion.keyframes.map(frame => ({ ...frame })) }
+        : {}),
+    };
   }
 
   const nextAtom: AtomMotion = {
     ...atom,
+    keyframes: atom.keyframes.map(frame => ({ ...frame })),
     ...(resolvedTarget !== undefined ? { target: resolvedTarget } : {}),
     ...(shouldSetDelay ? { delay: totalDelay } : {}),
-    ...(shouldSetFillBoth && atom.fill === undefined ? { fill: 'both' } : {}),
+    ...(effectiveNormalFill !== undefined ? { fill: effectiveNormalFill } : {}),
     ...(reducedMotion !== undefined ? { reducedMotion } : {}),
   };
 
   return {
     atom: nextAtom,
-    targetKey: resolvedTarget ?? ROOT_TARGET,
+    canonicalElement,
+    pseudoElement: atom.pseudoElement ?? '',
+    reducedPseudoElement: atom.reducedMotion?.pseudoElement ?? atom.pseudoElement ?? '',
     startTime: totalDelay,
-    endTime: totalDelay + activeDuration,
+    reducedStartTime,
+    rawEnd,
+    observableEnd,
+    baseReducedFill: atom.reducedMotion?.fill ?? effectiveNormalFill,
   };
 }
 
 function lowerNode(
   node: ChoreographyMotion,
-  offset: number,
+  origin: number,
   inheritedTarget: Element | undefined,
   isChoreographed: boolean,
   options: ResolveChoreographyOptions,
 ): LowerResult {
   if (Array.isArray(node)) {
     const entries: LoweredEntry[] = [];
-    let maxExtent = 0;
+    let summary = EMPTY_SUMMARY;
 
     for (const child of node) {
-      const result = lowerNode(child, offset, inheritedTarget, isChoreographed, options);
+      const result = lowerNode(child, origin, inheritedTarget, isChoreographed, options);
       entries.push(...result.entries);
-      if (result.extent > maxExtent) {
-        maxExtent = result.extent;
-      }
+      summary = parallelMax(summary, result.summary);
     }
 
-    return { entries, extent: maxExtent };
+    return { entries, summary };
   }
 
   const item = node as ChoreographyItem;
 
   if (isHoldMotion(item)) {
     assertValidHoldDuration(item.duration);
-    return { entries: [], extent: item.duration };
+    const rawEnd = assertFiniteTiming(origin + item.duration, 'hold end time');
+    return { entries: [], summary: { hasEvent: true, rawEnd } };
   }
 
   if (isSequenceMotion(item)) {
@@ -286,36 +483,40 @@ function lowerNode(
     assertValidGap(gap);
 
     const entries: LoweredEntry[] = [];
-    let cursor = 0;
-    let maxExtent = 0;
+    let lastPresent = EMPTY_SUMMARY;
+    let totalExtent = EMPTY_SUMMARY;
 
     for (let i = 0; i < item.children.length; i += 1) {
-      if (i > 0) {
-        if (!Number.isFinite(cursor)) {
+      let childOrigin = origin;
+      if (lastPresent.hasEvent) {
+        if (!Number.isFinite(lastPresent.rawEnd)) {
           throw new RangeError('Cannot sequence additional steps after an infinite-duration motion.');
         }
-        const nextCursor = cursor + gap;
-        if (nextCursor < 0) {
-          throw new RangeError('Sequence gap cannot move a step start time before 0ms.');
+        const resolvedEnd = Math.max(origin, lastPresent.rawEnd);
+        const proposed = assertFiniteTiming(resolvedEnd + gap, 'sequence step start time');
+        if (proposed < origin) {
+          throw new RangeError('Sequence gap cannot move a step start time before the sequence origin.');
         }
-        cursor = nextCursor;
+        childOrigin = proposed;
       }
 
-      const result = lowerNode(item.children[i], offset + cursor, inheritedTarget, true, options);
+      const result = lowerNode(item.children[i], childOrigin, inheritedTarget, true, options);
       entries.push(...result.entries);
 
-      const childEnd = cursor + result.extent;
-      if (childEnd > maxExtent) {
-        maxExtent = childEnd;
+      if (result.summary.hasEvent) {
+        lastPresent = result.summary;
       }
-      cursor = childEnd;
+      totalExtent = parallelMax(totalExtent, result.summary);
     }
 
-    return { entries, extent: maxExtent };
+    return { entries, summary: totalExtent };
   }
 
   if (isStaggerMotion(item)) {
     assertValidStartInterval(item.startInterval);
+
+    const scopedOptions: ResolveChoreographyOptions =
+      inheritedTarget !== undefined ? { ...options, rootElement: inheritedTarget } : options;
 
     // Expand all members into concrete target steps in logical order before assigning offsets.
     const steps: { element: Element; motion: ChoreographyMotion; layerDelay: number }[] = [];
@@ -323,7 +524,7 @@ function lowerNode(
       if (member.delay !== undefined) {
         assertValidDelay(member.delay);
       }
-      const elements = resolveTargetElements(member.target, options);
+      const elements = resolveTargetElements(member.target, scopedOptions);
       for (const element of elements) {
         steps.push({
           element,
@@ -335,22 +536,20 @@ function lowerNode(
 
     const entries: LoweredEntry[] = [];
     const isReversed = item.order === 'reverse';
-    let maxExtent = 0;
+    let summary = EMPTY_SUMMARY;
 
     for (let i = 0; i < steps.length; i += 1) {
       const step = steps[i];
-      const stepIndex = isReversed ? steps.length - 1 - i : i;
-      const stepLocalOffset = step.layerDelay + stepIndex * item.startInterval;
-      const result = lowerNode(step.motion, offset + stepLocalOffset, step.element, true, options);
+      const rank = isReversed ? steps.length - 1 - i : i;
+      const staggerOffset = assertFiniteTiming(rank * item.startInterval, 'stagger offset');
+      const stepLocalOffset = assertFiniteTiming(step.layerDelay + staggerOffset, 'stagger step offset');
+      const stepOrigin = assertFiniteTiming(origin + stepLocalOffset, 'stagger step start time');
+      const result = lowerNode(step.motion, stepOrigin, step.element, true, options);
       entries.push(...result.entries);
-
-      const stepEnd = Math.max(0, stepLocalOffset + result.extent);
-      if (stepEnd > maxExtent) {
-        maxExtent = stepEnd;
-      }
+      summary = parallelMax(summary, result.summary);
     }
 
-    return { entries, extent: maxExtent };
+    return { entries, summary };
   }
 
   if (isMotionLayer(item)) {
@@ -358,29 +557,29 @@ function lowerNode(
       assertValidDelay(item.delay);
     }
     const layerDelay = item.delay ?? 0;
-    const elements = resolveTargetElements(item.target, options);
+    const scopedOptions: ResolveChoreographyOptions =
+      inheritedTarget !== undefined ? { ...options, rootElement: inheritedTarget } : options;
+    const elements = resolveTargetElements(item.target, scopedOptions);
     if (elements.length === 0) {
-      return { entries: [], extent: 0 };
+      return { entries: [], summary: EMPTY_SUMMARY };
     }
 
     const entries: LoweredEntry[] = [];
-    let maxChildExtent = 0;
+    let summary = EMPTY_SUMMARY;
+    const layerOrigin = assertFiniteTiming(origin + layerDelay, 'layer start time');
     const layerChoreographed = isChoreographed || layerDelay !== 0;
 
     for (const element of elements) {
-      const result = lowerNode(item.motion, offset + layerDelay, element, layerChoreographed, options);
+      const result = lowerNode(item.motion, layerOrigin, element, layerChoreographed, options);
       entries.push(...result.entries);
-      if (result.extent > maxChildExtent) {
-        maxChildExtent = result.extent;
-      }
+      summary = parallelMax(summary, result.summary);
     }
 
-    return { entries, extent: Math.max(0, layerDelay + maxChildExtent) };
+    return { entries, summary };
   }
 
-  const entry = applyAtomTiming(item, inheritedTarget, offset, isChoreographed);
-  const localExtent = Math.max(0, entry.endTime - offset);
-  return { entries: [entry], extent: localExtent };
+  const entry = applyAtomTiming(item, inheritedTarget, origin, isChoreographed, options.rootElement);
+  return { entries: [entry], summary: { hasEvent: true, rawEnd: entry.rawEnd } };
 }
 
 /**
@@ -456,16 +655,206 @@ export function stagger(members: readonly MotionLayer[], options: StaggerOptions
   };
 }
 
+function normalizeNormalFills(orderedEntries: readonly LoweredEntry[]): LoweredEntry[] {
+  const seenNormal = new Map<TargetKey, Map<string, Map<string, number>>>();
+  const normalized: LoweredEntry[] = [];
+
+  for (const entry of orderedEntries) {
+    const props = animatedPropertiesOfKeyframes(entry.atom.keyframes);
+    if (props.length === 0) {
+      normalized.push(entry);
+      continue;
+    }
+
+    const seenProps = getSeenPropertyMap(seenNormal, entry.canonicalElement, entry.pseudoElement);
+    const repeated = new Set<string>();
+    const fresh = new Set<string>();
+
+    for (const prop of props) {
+      const earliest = seenProps.get(prop);
+      if (earliest !== undefined && earliest < entry.startTime) {
+        repeated.add(prop);
+      } else {
+        fresh.add(prop);
+      }
+      if (earliest === undefined || entry.startTime < earliest) {
+        seenProps.set(prop, entry.startTime);
+      }
+    }
+
+    if (entry.startTime <= 0 || repeated.size === 0) {
+      normalized.push(entry);
+      continue;
+    }
+
+    const strippedFill = withoutBackwardFill(entry.atom.fill);
+    if (strippedFill === entry.atom.fill) {
+      normalized.push(entry);
+      continue;
+    }
+
+    if (fresh.size === 0) {
+      normalized.push({
+        ...entry,
+        atom: {
+          ...entry.atom,
+          fill: strippedFill,
+        },
+      });
+      continue;
+    }
+
+    // Split mixed atom into repeated-property atom (backwards fill stripped) and fresh-property atom (fill preserved).
+    const repeatedAtom: AtomMotion = {
+      ...entry.atom,
+      keyframes: projectKeyframes(entry.atom.keyframes, repeated),
+      fill: strippedFill,
+    };
+    const freshAtom: AtomMotion = {
+      ...entry.atom,
+      keyframes: projectKeyframes(entry.atom.keyframes, fresh),
+      ...(entry.atom.reducedMotion?.keyframes !== undefined
+        ? {
+            reducedMotion: {
+              ...entry.atom.reducedMotion,
+              keyframes: [],
+            },
+          }
+        : {}),
+    };
+
+    normalized.push({ ...entry, atom: repeatedAtom });
+    normalized.push({ ...entry, atom: freshAtom });
+  }
+
+  return normalized;
+}
+
+function buildEffectiveReducedOptions(atom: AtomMotion): NonNullable<AtomMotion['reducedMotion']> {
+  const { keyframes: _k, reducedMotion, target: _t, ...normalOptions } = atom;
+  return {
+    ...normalOptions,
+    ...(reducedMotion ?? { duration: DEFAULT_REDUCED_MOTION_DURATION }),
+  };
+}
+
+function normalizeReducedMotionFills(entries: readonly LoweredEntry[]): AtomMotion[] {
+  const indexed = entries
+    .map((entry, idx) => ({ entry, idx }))
+    .sort((a, b) => a.entry.reducedStartTime - b.entry.reducedStartTime || a.idx - b.idx);
+
+  const seenReduced = new Map<TargetKey, Map<string, Map<string, number>>>();
+  const companions = new Map<number, AtomMotion>();
+  const updatedAtoms = entries.map(entry => entry.atom);
+
+  for (const { entry, idx } of indexed) {
+    const atom = updatedAtoms[idx];
+    const reducedKeyframes = atom.reducedMotion?.keyframes ?? atom.keyframes;
+    const props = animatedPropertiesOfKeyframes(reducedKeyframes);
+    if (props.length === 0) {
+      continue;
+    }
+
+    const seenProps = getSeenPropertyMap(seenReduced, entry.canonicalElement, entry.reducedPseudoElement);
+    const repeated = new Set<string>();
+    const fresh = new Set<string>();
+
+    for (const prop of props) {
+      const earliest = seenProps.get(prop);
+      if (earliest !== undefined && earliest < entry.reducedStartTime) {
+        repeated.add(prop);
+      } else {
+        fresh.add(prop);
+      }
+      if (earliest === undefined || entry.reducedStartTime < earliest) {
+        seenProps.set(prop, entry.reducedStartTime);
+      }
+    }
+
+    if (entry.reducedStartTime <= 0) {
+      continue;
+    }
+
+    const baseReducedFill = entry.baseReducedFill;
+    const strippedReducedFill = withoutBackwardFill(baseReducedFill);
+    const currentInheritedReducedFill = atom.reducedMotion?.fill ?? atom.fill;
+
+    if (repeated.size === 0 || strippedReducedFill === baseReducedFill) {
+      if (baseReducedFill !== undefined && currentInheritedReducedFill !== baseReducedFill) {
+        updatedAtoms[idx] = {
+          ...atom,
+          reducedMotion: {
+            ...(atom.reducedMotion ?? { duration: DEFAULT_REDUCED_MOTION_DURATION }),
+            fill: baseReducedFill,
+          },
+        };
+      }
+      continue;
+    }
+
+    if (fresh.size === 0) {
+      if (strippedReducedFill !== currentInheritedReducedFill) {
+        updatedAtoms[idx] = {
+          ...atom,
+          reducedMotion: {
+            ...(atom.reducedMotion ?? { duration: DEFAULT_REDUCED_MOTION_DURATION }),
+            fill: strippedReducedFill,
+          },
+        };
+      }
+      continue;
+    }
+
+    // Split mixed reduced-motion keyframes so repeated properties drop backwards fill while fresh ones keep it.
+    const effectiveReduced = buildEffectiveReducedOptions(atom);
+    updatedAtoms[idx] = {
+      ...atom,
+      reducedMotion: {
+        ...(atom.reducedMotion ?? { duration: DEFAULT_REDUCED_MOTION_DURATION }),
+        keyframes: projectKeyframes(reducedKeyframes, repeated),
+        fill: strippedReducedFill,
+      },
+    };
+    companions.set(idx, {
+      ...(atom.target !== undefined ? { target: atom.target } : {}),
+      keyframes: [],
+      duration: 0,
+      delay: 0,
+      iterations: 1,
+      reducedMotion: {
+        ...effectiveReduced,
+        keyframes: projectKeyframes(reducedKeyframes, fresh),
+        fill: baseReducedFill,
+      },
+    });
+  }
+
+  const atoms: AtomMotion[] = [];
+  for (let i = 0; i < updatedAtoms.length; i += 1) {
+    atoms.push(updatedAtoms[i]);
+    const companion = companions.get(i);
+    if (companion !== undefined) {
+      atoms.push(companion);
+    }
+  }
+  return atoms;
+}
+
 /**
  * Lowers a `ChoreographyMotion` POJO (`AtomMotion`, `HoldMotion`, `MotionLayer`, `SequenceMotion`,
- * `StaggerMotion`, or nested parallel arrays) into flat, target-bound `AtomMotion[]` ready for WAAPI playback.
+ * `StaggerMotion`, or nested parallel arrays) into flat, chronologically ordered, target-bound `AtomMotion[]`
+ * ready for WAAPI playback.
  *
- * - Resolves sequential cursors (`sequence`, `hold`, signed `gap`) and additive stagger offsets (`stagger`) once.
- * - Defaults `fill` to `'both'` on first choreographed/delayed occurrences to prevent pre-delay jumps.
- * - Strips backwards fill (`'both' -> 'forwards'`, `'backwards' -> 'none'`) on subsequent steps targeting the same
- *   `(target, property)` so later steps in a sequence do not clobber earlier steps during their delay window.
- * - Zeros choreography delays under `prefers-reduced-motion` unless an explicit `reducedMotion.delay` is set.
- * - Emits a zero-property timing spacer if a trailing `hold` extends beyond the last animated end time.
+ * - Resolves sequential cursors (`sequence`, `hold`, signed `gap`) and additive stagger offsets (`stagger`) once,
+ *   accounting for `endDelay` and keeping empty subtrees transparent.
+ * - Defaults `fill` to `'both'` on first choreographed/delayed occurrences while preserving explicit fill modes
+ *   (including `'auto'`).
+ * - Strips backwards fill (`'both' -> 'forwards'`, `'backwards' -> 'none'`) on strictly later steps targeting the
+ *   same `(canonicalTarget, pseudoElement, property)` at positive start times, splitting mixed atoms so fresh
+ *   properties retain their authored fill.
+ * - Normalizes `reducedMotion` fill independently, zeros choreography delays under `prefers-reduced-motion` unless
+ *   explicitly overridden, and defaults infinite iterations to `1` under reduced motion unless overridden.
+ * - Emits a zero-property timing spacer if an authored event extends beyond the last animated end time.
  * - Never mutates its inputs.
  */
 export function resolveChoreography(
@@ -476,63 +865,40 @@ export function resolveChoreography(
     ? { rootElement: rootOrOptions }
     : rootOrOptions ?? {};
 
-  const { entries, extent } = lowerNode(motion, 0, undefined, false, options);
+  const { entries, summary } = lowerNode(motion, 0, undefined, false, options);
 
-  // Normalize fill across chronologically ordered entries targeting the same (target, property)
-  // so later steps' backwards fill never clobbers earlier steps in WAAPI composite order.
-  const ordered = entries
+  // Order entries stably by (startTime, emissionIndex) for deterministic WAAPI composite order and fill normalization.
+  const orderedEntries = entries
     .map((entry, emissionIndex) => ({ entry, emissionIndex }))
-    .sort((a, b) => a.entry.startTime - b.entry.startTime || a.emissionIndex - b.emissionIndex);
+    .sort((a, b) => a.entry.startTime - b.entry.startTime || a.emissionIndex - b.emissionIndex)
+    .map(({ entry }) => entry);
 
-  const seenTargetProps = new Map<TargetKey, Set<string>>();
+  const normalNormalized = normalizeNormalFills(orderedEntries);
+  const atoms = normalizeReducedMotionFills(normalNormalized);
 
-  for (const { entry } of ordered) {
-    const props = animatedPropertiesOf(entry.atom);
-    if (props.size === 0) {
-      continue;
-    }
-
-    let seenProps = seenTargetProps.get(entry.targetKey);
-    if (!seenProps) {
-      seenProps = new Set<string>();
-      seenTargetProps.set(entry.targetKey, seenProps);
-    }
-
-    let overlapsEarlierStep = false;
-    for (const prop of props) {
-      if (seenProps.has(prop)) {
-        overlapsEarlierStep = true;
-      } else {
-        seenProps.add(prop);
-      }
-    }
-
-    if (overlapsEarlierStep) {
-      entry.atom = {
-        ...entry.atom,
-        fill: stripBackwardsFill(entry.atom.fill),
-      };
-    }
-  }
-
-  const atoms = entries.map(entry => entry.atom);
-
-  // If a trailing hold extends past the latest animation end, emit a zero-property WAAPI timing spacer
+  // If a trailing hold (or authored event) extends past the latest animation end, emit a zero-property WAAPI spacer
   // so onMotionFinish waits for the full authored span.
-  let maxAnimEnd = 0;
+  let maxPaintEnd = 0;
   for (const entry of entries) {
-    if (entry.endTime > maxAnimEnd) {
-      maxAnimEnd = entry.endTime;
+    if (!Number.isFinite(entry.observableEnd)) {
+      maxPaintEnd = Number.POSITIVE_INFINITY;
+      break;
+    }
+    if (entry.observableEnd > maxPaintEnd) {
+      maxPaintEnd = entry.observableEnd;
     }
   }
 
-  if (Number.isFinite(extent) && extent > maxAnimEnd) {
-    atoms.push({
-      keyframes: [],
-      duration: extent - maxAnimEnd,
-      delay: maxAnimEnd,
-      reducedMotion: { duration: DEFAULT_REDUCED_MOTION_DURATION, delay: 0 },
-    });
+  if (summary.hasEvent && Number.isFinite(summary.rawEnd) && Number.isFinite(maxPaintEnd)) {
+    const authoredObs = Math.max(0, summary.rawEnd);
+    if (authoredObs > maxPaintEnd) {
+      atoms.push({
+        keyframes: [],
+        duration: assertFiniteTiming(authoredObs - maxPaintEnd, 'spacer duration'),
+        delay: maxPaintEnd,
+        reducedMotion: { duration: DEFAULT_REDUCED_MOTION_DURATION, delay: 0 },
+      });
+    }
   }
 
   return atoms;

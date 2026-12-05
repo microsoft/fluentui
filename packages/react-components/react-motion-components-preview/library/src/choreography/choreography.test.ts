@@ -145,10 +145,10 @@ describe('choreography POJO builders and lowering', () => {
         root,
       );
       expect(reversed.map(atom => [atom.target, atom.delay])).toEqual([
-        [items[0], 150],
-        [items[1], 100],
-        [items[2], 50],
         [items[3], 0],
+        [items[2], 50],
+        [items[1], 100],
+        [items[0], 150],
       ]);
     });
 
@@ -167,7 +167,7 @@ describe('choreography POJO builders and lowering', () => {
       expect(zeroInterval.map(atom => atom.delay)).toEqual([0, 0]);
     });
 
-    it('supports custom resolveTarget binders for logical Prism-style target IDs', () => {
+    it('supports custom resolveTarget binders for logical target IDs', () => {
       const header = document.createElement('header');
       const footer = document.createElement('footer');
       const targets: Record<string, Element> = {
@@ -315,13 +315,264 @@ describe('choreography POJO builders and lowering', () => {
 
       expect(atoms.map(a => [a.target, a.delay, a.duration, a.fill])).toEqual([
         [items[0], 0, 100, 'both'],
-        [items[0], 1100, 100, 'forwards'],
         [items[1], 100, 100, 'both'],
-        [items[1], 1200, 100, 'forwards'],
         [items[2], 200, 100, 'both'],
+        [items[0], 1100, 100, 'forwards'],
+        [items[1], 1200, 100, 'forwards'],
         [items[2], 1300, 100, 'forwards'],
         [undefined, 1400, 250, 'both'],
       ]);
+    });
+  });
+
+  describe('resolveChoreography — timing, scoping, and fill normalization edge cases', () => {
+    it('accounts for atom endDelay in sequence cursor and validates non-finite endDelay', () => {
+      const withEndDelay: AtomMotion = { ...entrance, duration: 200, endDelay: 150 };
+      const atoms = resolveChoreography(sequence([withEndDelay, scaling]));
+      expect(atoms.map(a => a.delay)).toEqual([0, 350]);
+
+      const withNegativeEndDelay: AtomMotion = { ...entrance, duration: 200, endDelay: -50 };
+      const trimmed = resolveChoreography(sequence([withNegativeEndDelay, scaling]));
+      expect(trimmed.map(a => a.delay)).toEqual([0, 150]);
+
+      expect(() => resolveChoreography({ ...entrance, endDelay: Number.POSITIVE_INFINITY })).toThrow(TypeError);
+    });
+
+    it('treats empty subtrees as transparent in sequences and layers without emitting phantom spacers', () => {
+      const { root } = createListDom(2);
+
+      const seq = resolveChoreography(
+        sequence(
+          [
+            entrance,
+            [],
+            layer('[data-missing]', scaling, { delay: 500 }),
+            sequence([]),
+            stagger([], { startInterval: 50 }),
+            exit,
+          ],
+          {
+            gap: 100,
+          },
+        ),
+        root,
+      );
+      // Only entrance (0..200) and exit (300..500) exist; empty steps do not add extra gaps.
+      expect(seq.map(a => [a.delay, a.duration])).toEqual([
+        [0, 200],
+        [300, 200],
+      ]);
+
+      // A delayed layer containing an empty array emits nothing and no spacer.
+      expect(resolveChoreography(layer(root, [], { delay: 250 }), root)).toEqual([]);
+    });
+
+    it('preserves signed timing without premature clamping and retains total extent under negative gaps', () => {
+      const { root, items } = createListDom(2);
+      const longStep: AtomMotion = { ...entrance, duration: 1000 };
+      const shortStep: AtomMotion = { ...scaling, duration: 100 };
+
+      // Overlap puts shortStep at 500..600, while total sequence extent remains 1000 from longStep.
+      const inner = sequence([longStep, shortStep], { gap: -500 });
+      const outer = resolveChoreography(sequence([inner, translation]));
+      expect(outer.map(a => a.delay)).toEqual([0, 500, 1000]);
+
+      // Negative atom delay inside a layer does not clamp mid-tree when shifted by an outer sequence origin.
+      const negativeInner: AtomMotion = { ...scaling, duration: 100, delay: -80 };
+      const shifted = resolveChoreography(sequence([entrance, layer(items[0], negativeInner), exit]), root);
+      // entrance: 0..200 -> layer origin 200 -> atom start 120, end 220 -> exit starts at 220.
+      expect(shifted.map(a => a.delay)).toEqual([0, 120, 220]);
+
+      // Negative gap pushing below a nested sequence's own origin throws RangeError.
+      const nestedInvalid = sequence([entrance, sequence([scaling, exit], { gap: -150 })]);
+      expect(() => resolveChoreography(nestedInvalid)).toThrow(RangeError);
+    });
+
+    it('scopes nested layer selectors to the matched outer layer element', () => {
+      const root = document.createElement('div');
+      const card1 = document.createElement('div');
+      card1.className = 'card';
+      const badge1 = document.createElement('span');
+      badge1.className = 'badge';
+      card1.appendChild(badge1);
+
+      const card2 = document.createElement('div');
+      card2.className = 'card';
+      const badge2 = document.createElement('span');
+      badge2.className = 'badge';
+      card2.appendChild(badge2);
+
+      root.append(card1, card2);
+
+      const atoms = resolveChoreography(
+        stagger([layer('.card', layer('.badge', entrance))], { startInterval: 100 }),
+        root,
+      );
+
+      expect(atoms.map(a => [a.target, a.delay])).toEqual([
+        [badge1, 0],
+        [badge2, 100],
+      ]);
+    });
+
+    it('handles zero-duration infinite iterations, clamps reducedMotion iterations for infinite loops, and rejects timing overflow', () => {
+      const zeroInfinite: AtomMotion = { ...entrance, duration: 0, iterations: Infinity };
+      const afterZeroInf = resolveChoreography(sequence([zeroInfinite, scaling]));
+      expect(afterZeroInf.map(a => a.delay)).toEqual([0, 0]);
+
+      const infiniteLoop: AtomMotion = { ...entrance, duration: 500, iterations: Infinity };
+      const defaulted = resolveChoreography(infiniteLoop);
+      expect(defaulted[0].reducedMotion?.iterations).toBe(1);
+
+      const explicitOptIn: AtomMotion = {
+        ...entrance,
+        duration: 500,
+        iterations: Infinity,
+        reducedMotion: { duration: 500, iterations: Infinity },
+      };
+      expect(resolveChoreography(explicitOptIn)[0].reducedMotion?.iterations).toBe(Infinity);
+
+      expect(() => resolveChoreography({ ...entrance, duration: Number.MAX_VALUE, iterations: 2 })).toThrow(RangeError);
+      expect(() =>
+        resolveChoreography(
+          sequence([{ ...entrance, duration: Number.MAX_VALUE }, scaling], { gap: Number.MAX_VALUE }),
+        ),
+      ).toThrow(RangeError);
+    });
+
+    it('emits out-of-order parallel atoms chronologically and preserves equal/zero-start and fill: "auto"', () => {
+      const later: AtomMotion = { ...exit, delay: 300 };
+      const earlier: AtomMotion = { ...entrance, delay: 0 };
+      const ordered = resolveChoreography([later, earlier]);
+      expect(ordered.map(a => [a.delay, a.fill])).toEqual([
+        [0, 'both'],
+        [300, 'forwards'],
+      ]);
+
+      // Explicit fill: 'auto' is preserved verbatim rather than coerced to 'forwards'.
+      const explicitAuto: AtomMotion = { ...exit, fill: 'auto' };
+      const autoAtoms = resolveChoreography(sequence([entrance, explicitAuto]));
+      expect(autoAtoms[1].fill).toBe('auto');
+
+      // Equal-start atoms (t=0 or t=100) do not strip each other's backwards fill.
+      const parallelAtZero = resolveChoreography([
+        { ...entrance, delay: 0, fill: 'both' },
+        { ...exit, delay: 0, fill: 'both' },
+      ]);
+      expect(parallelAtZero.map(a => a.fill)).toEqual(['both', 'both']);
+
+      const parallelAtPositive = resolveChoreography([
+        { ...entrance, delay: 100, fill: 'both' },
+        { ...exit, delay: 100, fill: 'both' },
+      ]);
+      expect(parallelAtPositive.map(a => a.fill)).toEqual(['both', 'both']);
+    });
+
+    it('unifies implicit root target with explicit rootElement layer and isolates pseudo-elements', () => {
+      const root = document.createElement('div');
+      const sameRoot = resolveChoreography(sequence([entrance, layer(root, exit)]), root);
+      expect(sameRoot.map(a => [a.delay, a.fill])).toEqual([
+        [0, 'both'],
+        [200, 'forwards'],
+      ]);
+
+      const beforeAtom: AtomMotion = { ...entrance, pseudoElement: '::before' };
+      const afterAtom: AtomMotion = { ...exit, pseudoElement: '::after' };
+      const pseudoAtoms = resolveChoreography(sequence([beforeAtom, afterAtom]), root);
+      expect(pseudoAtoms.map(a => [a.pseudoElement, a.fill])).toEqual([
+        ['::before', 'both'],
+        ['::after', 'both'],
+      ]);
+    });
+
+    it('splits mixed repeated/fresh-property atoms while preserving WAAPI offsets and avoiding duplicate reducedMotion keyframes', () => {
+      const mixed: AtomMotion = {
+        keyframes: [
+          { opacity: 1, transform: 'translateY(0px)' },
+          { transform: 'translateY(12px)' },
+          { opacity: 0, transform: 'translateY(24px)' },
+        ],
+        duration: 300,
+        reducedMotion: {
+          keyframes: [{ opacity: 1 }, { opacity: 0 }],
+          duration: 1,
+          delay: 0,
+        },
+      };
+
+      const atoms = resolveChoreography(sequence([entrance, mixed]));
+      expect(atoms).toHaveLength(3);
+      // Step 0: entrance opacity
+      expect(atoms[0].fill).toBe('both');
+      // Step 1 split: repeated opacity stripped to forwards with exact WAAPI offsets (0 and 1, since frame 1 dropped)
+      expect(atoms[1].fill).toBe('forwards');
+      expect(atoms[1].keyframes).toEqual([
+        { offset: 0, opacity: 1 },
+        { offset: 1, opacity: 0 },
+      ]);
+      expect(atoms[1].reducedMotion?.keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+      // Step 1 split: fresh transform keeps fill 'both' and avoids replaying explicit reducedMotion.keyframes
+      expect(atoms[2].fill).toBe('both');
+      expect(atoms[2].keyframes).toEqual([
+        { transform: 'translateY(0px)' },
+        { transform: 'translateY(12px)' },
+        { transform: 'translateY(24px)' },
+      ]);
+      expect(atoms[2].reducedMotion?.keyframes).toEqual([]);
+    });
+
+    it('normalizes reducedMotion fills independently for fresh, repeated, and mixed reduced keyframes', () => {
+      // 1. Normal mode strips opacity on step 2, but reducedMotion animates fresh transform at delay 50 -> keep fill: 'both' in reducedMotion.
+      const freshInReduced: AtomMotion = {
+        keyframes: [{ opacity: 1 }, { opacity: 0 }],
+        duration: 200,
+        reducedMotion: {
+          keyframes: [{ transform: 'scale(1)' }, { transform: 'scale(0.95)' }],
+          duration: 100,
+          delay: 50,
+        },
+      };
+      const atoms1 = resolveChoreography(sequence([entrance, freshInReduced]));
+      expect(atoms1[1].fill).toBe('forwards');
+      expect(atoms1[1].reducedMotion?.fill).toBe('both');
+
+      // 2. Reduced mode repeats opacity at positive reduced delay -> strip reducedMotion.fill to 'forwards'.
+      const repeatedInReduced: AtomMotion = {
+        keyframes: [{ transform: 'scale(1)' }, { transform: 'scale(0.9)' }],
+        duration: 200,
+        reducedMotion: {
+          keyframes: [{ opacity: 1 }, { opacity: 0 }],
+          duration: 100,
+          delay: 50,
+        },
+      };
+      const atoms2 = resolveChoreography(sequence([entrance, repeatedInReduced]));
+      expect(atoms2[1].fill).toBe('both');
+      expect(atoms2[1].reducedMotion?.fill).toBe('forwards');
+
+      // 3. Reduced mode mixes repeated opacity and fresh transform at positive reduced delay -> split reduced companion.
+      const mixedInReduced: AtomMotion = {
+        keyframes: [{ transform: 'scale(1)' }, { transform: 'scale(0.9)' }],
+        duration: 200,
+        reducedMotion: {
+          keyframes: [
+            { opacity: 1, transform: 'scale(1)' },
+            { opacity: 0, transform: 'scale(0.9)' },
+          ],
+          duration: 100,
+          delay: 50,
+        },
+      };
+      const atoms3 = resolveChoreography(sequence([entrance, mixedInReduced]));
+      expect(atoms3).toHaveLength(3);
+      expect(atoms3[1].reducedMotion?.fill).toBe('forwards');
+      expect(atoms3[1].reducedMotion?.keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+      // Companion atom is a no-op in normal mode and runs the fresh reduced property with fill: 'both'.
+      expect(atoms3[2].keyframes).toEqual([]);
+      expect(atoms3[2].duration).toBe(0);
+      expect(atoms3[2].reducedMotion?.fill).toBe('both');
+      expect(atoms3[2].reducedMotion?.delay).toBe(50);
+      expect(atoms3[2].reducedMotion?.keyframes).toEqual([{ transform: 'scale(1)' }, { transform: 'scale(0.9)' }]);
     });
   });
 });
