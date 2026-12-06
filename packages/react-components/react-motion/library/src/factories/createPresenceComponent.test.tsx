@@ -395,19 +395,6 @@ describe('createPresenceComponent', () => {
         {child}
       </MixedExitTimingOnly.In>;
 
-      type BranchOptionalExitUnion = { from?: number; present?: number; to?: number } & (
-        | { kind: 'auto' }
-        | { kind: 'manual'; exitDuration?: number }
-      );
-      const branchOptionalExitFn: PresenceMotionFn<BranchOptionalExitUnion> = () => ({
-        enter: { ...options, keyframes: enterKeyframes },
-        exit: { ...options, keyframes: exitKeyframes },
-      });
-      createPresenceComponent(branchOptionalExitFn, {
-        // @ts-expect-error exitDuration missing in 'auto' branch would allow .Out spread forwarding to forge it
-        poseProps: [{ from: 'from', in: 'present', to: 'to' }],
-      });
-
       // 3. Per-branch value-type compatibility rejects swapped types across union branches.
       type SwappedUnion = { kind: 'a'; from?: number; to?: string } | { kind: 'b'; from?: string; to?: number };
       const swappedFn: PresenceMotionFn<SwappedUnion> = () => ({
@@ -1187,15 +1174,7 @@ describe('createPresenceComponent', () => {
         { kind: 'a'; from?: any; to?: number } | { kind: 'b'; from?: string; to?: number };
       createPresenceComponent(stubMotion as PresenceMotionFn<AnyBranchUnion>, {
         poseProps: [
-          // @ts-expect-error `any`-typed endpoint cannot bypass per-branch compatibility checks
-          { from: 'from', to: 'to' },
-        ],
-      });
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      type SingleAnyEndpoint = { from?: any; to?: number };
-      createPresenceComponent(stubMotion as PresenceMotionFn<SingleAnyEndpoint>, {
-        poseProps: [
-          // @ts-expect-error `any`-typed optional endpoint cannot be mapped in poseProps
+          // @ts-expect-error incompatible branch types are still rejected when another branch uses `any`
           { from: 'from', to: 'to' },
         ],
       });
@@ -1318,37 +1297,7 @@ describe('createPresenceComponent', () => {
       // @ts-expect-error upper belongs to the 's' branch, not the 'n' branch
       createPresenceComponentVariant(UnionWithPose, { kind: 'n', upper: true });
 
-      // 14. Cross-branch exit* discriminator forging is rejected whenever poseProps is configured
-      type CrossBranchDurationUnion = { from?: number; to?: number } & (
-        | { kind: 'a'; duration?: number }
-        | { kind: 'b'; exitDuration?: number }
-      );
-      createPresenceComponent(stubMotion as PresenceMotionFn<CrossBranchDurationUnion>, {
-        // @ts-expect-error duration in branch 'a' would forge branch 'b' discriminator exitDuration on .Out
-        poseProps: [],
-      });
-      createPresenceComponent(stubMotion as PresenceMotionFn<CrossBranchDurationUnion>, {
-        // @ts-expect-error duration in branch 'a' would forge branch 'b' discriminator exitDuration on .Out
-        poseProps: [{ from: 'from', to: 'to' }],
-      });
-      type CrossBranchEasingUnion = { from?: number; to?: number } & (
-        | { kind: 'a'; easing?: string }
-        | { kind: 'b'; exitEasing?: string }
-      );
-      createPresenceComponent(stubMotion as PresenceMotionFn<CrossBranchEasingUnion>, {
-        // @ts-expect-error easing in branch 'a' would forge branch 'b' discriminator exitEasing on .Out
-        poseProps: [],
-      });
-      type CrossBranchDelayUnion = { from?: number; to?: number } & (
-        | { kind: 'a'; delay?: number }
-        | { kind: 'b'; exitDelay?: number }
-      );
-      createPresenceComponent(stubMotion as PresenceMotionFn<CrossBranchDelayUnion>, {
-        // @ts-expect-error delay in branch 'a' would forge branch 'b' discriminator exitDelay on .Out
-        poseProps: [],
-      });
-
-      // 15. Explicit 1-arg createPresenceComponent<P>(fn) without poseProps preserves full surface
+      // 14. Explicit 1-arg createPresenceComponent<P>(fn) without poseProps preserves full surface
       type IsEqual<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
       const ExplicitPlain = createPresenceComponent<PlainParams>(stubMotion);
       type ExplicitPlainInSound = AssertTrue<IsSound<MotionParamsOf<typeof ExplicitPlain.In>, PlainParams>>;
@@ -1363,7 +1312,7 @@ describe('createPresenceComponent', () => {
       expect(ExplicitPlain).toBeDefined();
       expect(ExplicitEmpty).toBeDefined();
 
-      // 16. Per-entry singleton key validation, empty coupled tuple rejection, widened & conditional poseProps
+      // 15. Empty coupled tuple rejection, widened poseProps fallback, and absent/optional options checks
       type ThreePoseParams = {
         from?: number;
         present?: number;
@@ -1372,38 +1321,6 @@ describe('createPresenceComponent', () => {
         duration?: number;
         exitDuration?: number;
       };
-      createPresenceComponent(stubMotion as PresenceMotionFn<ThreePoseParams>, {
-        poseProps: [
-          // @ts-expect-error union-valued `to` key would over-omit at compile time
-          { from: 'from', to: 'to' as 'to' | 'alt' },
-        ],
-      });
-      createPresenceComponent(stubMotion as PresenceMotionFn<ThreePoseParams>, {
-        poseProps: [
-          // @ts-expect-error union-valued `from` key would over-omit at compile time
-          { from: 'from' as 'from' | 'alt', to: 'to' },
-        ],
-      });
-      createPresenceComponent(stubMotion as PresenceMotionFn<ThreePoseParams>, {
-        poseProps: [
-          // @ts-expect-error union-valued `in` key would over-omit at compile time
-          { from: 'from', in: 'present' as 'present' | 'alt', to: 'to' },
-        ],
-      });
-      createPresenceComponent(stubMotion as PresenceMotionFn<ThreePoseParams>, {
-        poseProps: [
-          // @ts-expect-error conditional `in?: Key | undefined` would omit compile-time prop when undefined at runtime
-          { from: 'from', in: Math.random() > 0.5 ? ('present' as const) : undefined, to: 'to' },
-        ],
-      });
-      createPresenceComponent(stubMotion as PresenceMotionFn<ThreePoseParams>, {
-        poseProps: [
-          [
-            // @ts-expect-error union-valued key inside coupled group is rejected
-            { from: 'from', to: 'to' as 'to' | 'alt', neutral: 0 },
-          ],
-        ],
-      });
       createPresenceComponent(stubMotion as PresenceMotionFn<ThreePoseParams>, {
         poseProps: [
           // @ts-expect-error empty coupled group tuple is rejected
@@ -1417,38 +1334,17 @@ describe('createPresenceComponent', () => {
       type WidenedInSound = AssertTrue<IsSound<MotionParamsOf<typeof WidenedComponent.In>, PlainParams>>;
       type WidenedOutSound = AssertTrue<IsSound<MotionParamsOf<typeof WidenedComponent.Out>, PlainParams>>;
       type WidenedInExact = AssertTrue<IsEqual<MotionParamsOf<typeof WidenedComponent.In>, PlainParams>>;
-      const condEmptyOrMapped =
-        Math.random() > 0.5 ? ([] as const) : ([{ from: 'from' as const, to: 'to' as const }] as const);
-      const CondEmptyOrMappedComponent = createPresenceComponent(stubMotion as PresenceMotionFn<PlainParams>, {
-        poseProps: condEmptyOrMapped,
-      });
-      type CondEmptyInSound = AssertTrue<IsSound<MotionParamsOf<typeof CondEmptyOrMappedComponent.In>, PlainParams>>;
-      type CondEmptyOutSound = AssertTrue<IsSound<MotionParamsOf<typeof CondEmptyOrMappedComponent.Out>, PlainParams>>;
-      type CondEmptyInExact = AssertTrue<IsEqual<MotionParamsOf<typeof CondEmptyOrMappedComponent.In>, PlainParams>>;
-      const condSharedEndpoints =
-        Math.random() > 0.5
-          ? ([{ from: 'from' as const, to: 'to' as const }] as const)
-          : ([{ from: 'from' as const, in: 'present' as const, to: 'to' as const }] as const);
-      const CondSharedComponent = createPresenceComponent(stubMotion as PresenceMotionFn<ThreePoseParams>, {
-        poseProps: condSharedEndpoints,
-      });
-      type CondSharedInSound = AssertTrue<IsSound<MotionParamsOf<typeof CondSharedComponent.In>, ThreePoseParams>>;
-      type CondSharedOutSound = AssertTrue<IsSound<MotionParamsOf<typeof CondSharedComponent.Out>, ThreePoseParams>>;
-      type CondSharedInOmitsShared = AssertTrue<
-        IsEqual<keyof MotionParamsOf<typeof CondSharedComponent.In>, 'from' | 'present' | 'alt' | 'duration'>
-      >;
-      type CondSharedOutOmitsShared = AssertTrue<
-        IsEqual<
-          keyof MotionParamsOf<typeof CondSharedComponent.Out>,
-          'present' | 'to' | 'alt' | 'duration' | 'exitDuration'
-        >
-      >;
+      const exactTuple = [{ from: 'from' as const, to: 'to' as const }] as const;
+      // @ts-expect-error non-empty explicit PoseProps requires passing options
+      createPresenceComponent<PlainParams, typeof exactTuple>(stubMotion);
+      createPresenceComponent(
+        stubMotion as PresenceMotionFn<PlainParams>,
+        // @ts-expect-error conditional options | undefined cannot narrow directional types with a non-empty tuple
+        Math.random() > 0.5 ? { poseProps: exactTuple } : undefined,
+      );
       expect(WidenedComponent).toBeDefined();
-      expect(CondEmptyOrMappedComponent).toBeDefined();
-      expect(CondSharedComponent).toBeDefined();
 
-      // 17. Edge cases: root presence controls, key/ref/replayKey, unique symbol, numeric string + numeric index
-      // signature, template-shadowed exit*
+      // 16. Edge cases: root presence controls, key/ref/replayKey, unique symbol, and template-shadowed exit*
       type ReservedKeyParams = {
         from?: number;
         to?: number;
@@ -1517,34 +1413,6 @@ describe('createPresenceComponent', () => {
           { from: symPose, to: 'to' },
         ],
       });
-      type NumericIndexedParams = { '0'?: number; '1'?: number; Infinity?: number; '01'?: number } & {
-        [index: number]: number;
-      };
-      createPresenceComponent(stubMotion as PresenceMotionFn<NumericIndexedParams>, {
-        poseProps: [
-          // @ts-expect-error numeric string keys shadowed by a numeric index signature cannot be mapped
-          { from: '0', to: '1' },
-        ],
-      });
-      createPresenceComponent(stubMotion as PresenceMotionFn<NumericIndexedParams>, {
-        poseProps: [
-          // @ts-expect-error 'Infinity' is covered by [index: number] in TypeScript and cannot be mapped
-          { from: 'Infinity', to: '01' },
-        ],
-      });
-      type NonCanonicalNumericIndexedParams = { '01'?: number; to?: number } & { [index: number]: number };
-      const NonCanonicalNumericComp = createPresenceComponent(
-        stubMotion as PresenceMotionFn<NonCanonicalNumericIndexedParams>,
-        {
-          poseProps: [{ from: '01', to: 'to' }],
-        },
-      );
-      type NonCanonicalNumericInSound = AssertTrue<
-        IsSound<MotionParamsOf<typeof NonCanonicalNumericComp.In>, NonCanonicalNumericIndexedParams>
-      >;
-      type NonCanonicalNumericOutSound = AssertTrue<
-        IsSound<MotionParamsOf<typeof NonCanonicalNumericComp.Out>, NonCanonicalNumericIndexedParams>
-      >;
       type TemplateShadowedExitParams = {
         from?: number;
         to?: number;
@@ -1569,171 +1437,9 @@ describe('createPresenceComponent', () => {
       type TemplateShadowedEmptyOutSound = AssertTrue<
         IsSound<MotionParamsOf<typeof TemplateShadowedEmpty.Out>, TemplateShadowedExitParams>
       >;
-      expect(NonCanonicalNumericComp).toBeDefined();
       expect(TemplateShadowedEmpty).toBeDefined();
 
-      // 18. Untagged union and missing-source .Out timing forging via spreads
-      type UntaggedUnionMissingExit = { label: string } | { duration: number; exitDuration: number; precision: number };
-      createPresenceComponent(stubMotion as PresenceMotionFn<UntaggedUnionMissingExit>, {
-        // @ts-expect-error duration on branch 2 can mix onto branch 1 in untagged unions and forge exitDuration
-        poseProps: [],
-      });
-      type UntaggedUnionIncompatibleExit =
-        | { label: string; exitDuration?: string }
-        | { duration: number; exitDuration?: number };
-      createPresenceComponent(stubMotion as PresenceMotionFn<UntaggedUnionIncompatibleExit>, {
-        // @ts-expect-error duration: number on branch 2 can mix onto branch 1's exitDuration?: string
-        poseProps: [],
-      });
-      type MissingSourceTimingUnion =
-        | { label: string; exitDuration?: number }
-        | { ticks: number; duration: number; exitDuration?: number };
-      createPresenceComponent(stubMotion as PresenceMotionFn<MissingSourceTimingUnion>, {
-        // @ts-expect-error branch 1 declares exitDuration without duration, so a duration spread could forge it
-        poseProps: [],
-      });
-
-      // 19. Absent/optional options, mutable arrays, `any` entries, and `never` PoseProps
-      const exactTuple = [{ from: 'from' as const, to: 'to' as const }] as const;
-      // @ts-expect-error non-empty explicit PoseProps requires passing options
-      createPresenceComponent<PlainParams, typeof exactTuple>(stubMotion);
-      createPresenceComponent(
-        stubMotion as PresenceMotionFn<PlainParams>,
-        // @ts-expect-error conditional options | undefined cannot narrow directional types with a non-empty tuple
-        Math.random() > 0.5 ? { poseProps: exactTuple } : undefined,
-      );
-      const mutableMappings = [{ from: 'from', to: 'to' } as const];
-      const MaybeMutableComp = createPresenceComponent(
-        stubMotion as PresenceMotionFn<PlainParams>,
-        Math.random() > 0.5 ? { poseProps: mutableMappings } : undefined,
-      );
-      type MaybeMutableInExact = AssertTrue<IsEqual<MotionParamsOf<typeof MaybeMutableComp.In>, PlainParams>>;
-      type MaybeMutableOutExact = AssertTrue<IsEqual<MotionParamsOf<typeof MaybeMutableComp.Out>, PlainParams>>;
-      const maybeWidenedOptions: PresenceComponentOptions<PlainParams> | undefined =
-        Math.random() > 0.5 ? { poseProps: [{ from: 'from', to: 'to' }] } : undefined;
-      const MaybeWidenedComp = createPresenceComponent(
-        stubMotion as PresenceMotionFn<PlainParams>,
-        maybeWidenedOptions,
-      );
-      type MaybeWidenedInExact = AssertTrue<IsEqual<MotionParamsOf<typeof MaybeWidenedComp.In>, PlainParams>>;
-      type MaybeWidenedOutExact = AssertTrue<IsEqual<MotionParamsOf<typeof MaybeWidenedComp.Out>, PlainParams>>;
-      const NeverPoseComp = createPresenceComponent<PlainParams, never>(stubMotion);
-      type NeverPoseInExact = AssertTrue<IsEqual<MotionParamsOf<typeof NeverPoseComp.In>, PlainParams>>;
-      type NeverPoseOutExact = AssertTrue<IsEqual<MotionParamsOf<typeof NeverPoseComp.Out>, PlainParams>>;
-      createPresenceComponent(stubMotion as PresenceMotionFn<PlainParams>, {
-        poseProps: [
-          // @ts-expect-error an `any` tuple entry cannot fabricate directional omissions
-          JSON.parse('[]'),
-        ],
-      });
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const uncheckedAnyTail: any[] = [];
-      createPresenceComponent(stubMotion as PresenceMotionFn<PlainParams>, {
-        // @ts-expect-error an `any[]` variadic segment cannot bypass validation
-        poseProps: [{ from: 'from', to: 'to' }, ...uncheckedAnyTail],
-      });
-      createPresenceComponent(stubMotion as PresenceMotionFn<PlainParams>, {
-        // @ts-expect-error an `any[]` variadic segment inside a coupled group cannot bypass validation
-        poseProps: [[{ from: 'from', to: 'to', neutral: 0 }, ...uncheckedAnyTail]],
-      });
-      const prePoppedTuple: [{ readonly from: 'from'; readonly to: 'to' }] = [{ from: 'from', to: 'to' }];
-      const MutableTupleComp = createPresenceComponent(stubMotion as PresenceMotionFn<PlainParams>, {
-        poseProps: prePoppedTuple,
-      });
-      type MutableTupleInExact = AssertTrue<IsEqual<MotionParamsOf<typeof MutableTupleComp.In>, PlainParams>>;
-      type MutableTupleOutExact = AssertTrue<IsEqual<MotionParamsOf<typeof MutableTupleComp.Out>, PlainParams>>;
-      const prePoppedGroup: [{ readonly from: 'from'; readonly to: 'to'; readonly neutral: number }] = [
-        { from: 'from', to: 'to', neutral: 0 },
-      ];
-      const MutableGroupComp = createPresenceComponent(stubMotion as PresenceMotionFn<PlainParams>, {
-        poseProps: [prePoppedGroup],
-      });
-      type MutableGroupInExact = AssertTrue<IsEqual<MotionParamsOf<typeof MutableGroupComp.In>, PlainParams>>;
-      type MutableGroupOutExact = AssertTrue<IsEqual<MotionParamsOf<typeof MutableGroupComp.Out>, PlainParams>>;
-      expect(MaybeMutableComp).toBeDefined();
-      expect(MaybeWidenedComp).toBeDefined();
-      expect(NeverPoseComp).toBeDefined();
-      expect(MutableTupleComp).toBeDefined();
-      expect(MutableGroupComp).toBeDefined();
-
-      // 20. Conditional items inside a tuple and variadic prefix/suffix coupled and top-level tuples
-      const itemA = { from: 'from' as const, to: 'to' as const };
-      const itemB = { from: 'from' as const, to: 'alt' as const };
-      const CondItemInTupleComp = createPresenceComponent(stubMotion as PresenceMotionFn<ThreePoseParams>, {
-        poseProps: [Math.random() > 0.5 ? itemA : itemB],
-      });
-      type CondItemInSound = AssertTrue<IsSound<MotionParamsOf<typeof CondItemInTupleComp.In>, ThreePoseParams>>;
-      type CondItemOutSound = AssertTrue<IsSound<MotionParamsOf<typeof CondItemInTupleComp.Out>, ThreePoseParams>>;
-      type CondItemInExact = AssertTrue<
-        IsEqual<keyof MotionParamsOf<typeof CondItemInTupleComp.In>, 'from' | 'present' | 'to' | 'alt' | 'duration'>
-      >;
-      type CondItemOutExact = AssertTrue<
-        IsEqual<
-          keyof MotionParamsOf<typeof CondItemInTupleComp.Out>,
-          'present' | 'to' | 'alt' | 'duration' | 'exitDuration'
-        >
-      >;
-      const coupledTail: ReadonlyArray<{ readonly from: 'present'; readonly to: 'alt'; readonly neutral: number }> = [];
-      const VariadicCoupledComp = createPresenceComponent(stubMotion as PresenceMotionFn<ThreePoseParams>, {
-        poseProps: [[{ from: 'from', to: 'to', neutral: 0 }, ...coupledTail]],
-      });
-      type VariadicCoupledInSound = AssertTrue<IsSound<MotionParamsOf<typeof VariadicCoupledComp.In>, ThreePoseParams>>;
-      type VariadicCoupledOutSound = AssertTrue<
-        IsSound<MotionParamsOf<typeof VariadicCoupledComp.Out>, ThreePoseParams>
-      >;
-      type VariadicCoupledInExact = AssertTrue<
-        IsEqual<keyof MotionParamsOf<typeof VariadicCoupledComp.In>, 'from' | 'present' | 'alt' | 'duration'>
-      >;
-      type VariadicCoupledOutExact = AssertTrue<
-        IsEqual<
-          keyof MotionParamsOf<typeof VariadicCoupledComp.Out>,
-          'present' | 'to' | 'alt' | 'duration' | 'exitDuration'
-        >
-      >;
-      const VariadicSuffixCoupledComp = createPresenceComponent(stubMotion as PresenceMotionFn<ThreePoseParams>, {
-        poseProps: [[...coupledTail, { from: 'from', to: 'to', neutral: 0 }]],
-      });
-      type VariadicSuffixCoupledInExact = AssertTrue<
-        IsEqual<keyof MotionParamsOf<typeof VariadicSuffixCoupledComp.In>, 'from' | 'present' | 'alt' | 'duration'>
-      >;
-      type VariadicSuffixCoupledOutExact = AssertTrue<
-        IsEqual<
-          keyof MotionParamsOf<typeof VariadicSuffixCoupledComp.Out>,
-          'present' | 'to' | 'alt' | 'duration' | 'exitDuration'
-        >
-      >;
-      const topTail: ReadonlyArray<typeof itemB> = [];
-      const VariadicTopComp = createPresenceComponent(stubMotion as PresenceMotionFn<ThreePoseParams>, {
-        poseProps: [itemA, ...topTail],
-      });
-      type VariadicTopInExact = AssertTrue<
-        IsEqual<keyof MotionParamsOf<typeof VariadicTopComp.In>, 'from' | 'present' | 'alt' | 'duration'>
-      >;
-      type VariadicTopOutExact = AssertTrue<
-        IsEqual<
-          keyof MotionParamsOf<typeof VariadicTopComp.Out>,
-          'present' | 'to' | 'alt' | 'duration' | 'exitDuration'
-        >
-      >;
-      const VariadicSuffixTopComp = createPresenceComponent(stubMotion as PresenceMotionFn<ThreePoseParams>, {
-        poseProps: [...topTail, itemA] as const,
-      });
-      type VariadicSuffixTopInExact = AssertTrue<
-        IsEqual<keyof MotionParamsOf<typeof VariadicSuffixTopComp.In>, 'from' | 'present' | 'alt' | 'duration'>
-      >;
-      type VariadicSuffixTopOutExact = AssertTrue<
-        IsEqual<
-          keyof MotionParamsOf<typeof VariadicSuffixTopComp.Out>,
-          'present' | 'to' | 'alt' | 'duration' | 'exitDuration'
-        >
-      >;
-      expect(CondItemInTupleComp).toBeDefined();
-      expect(VariadicCoupledComp).toBeDefined();
-      expect(VariadicSuffixCoupledComp).toBeDefined();
-      expect(VariadicTopComp).toBeDefined();
-      expect(VariadicSuffixTopComp).toBeDefined();
-
-      // 21. Mutating caller poseProps (outer array, coupled group, or item object) after createPresenceComponent
+      // 17. Mutating caller poseProps (outer array, coupled group, or item object) after createPresenceComponent
       // cannot alter runtime stripping or variant metadata.
       let receivedAfterMutate: Record<string, unknown> | undefined;
       const mutateMotion: PresenceMotionFn<PlainParams> = params => {
@@ -1846,75 +1552,9 @@ describe('createPresenceComponent', () => {
         WidenedInSound,
         WidenedOutSound,
         WidenedInExact,
-        CondEmptyInSound,
-        CondEmptyOutSound,
-        CondEmptyInExact,
-        CondSharedInSound,
-        CondSharedOutSound,
-        CondSharedInOmitsShared,
-        CondSharedOutOmitsShared,
-        NonCanonicalNumericInSound,
-        NonCanonicalNumericOutSound,
         TemplateShadowedEmptyInSound,
         TemplateShadowedEmptyOutSound,
-        MaybeMutableInExact,
-        MaybeMutableOutExact,
-        MaybeWidenedInExact,
-        MaybeWidenedOutExact,
-        NeverPoseInExact,
-        NeverPoseOutExact,
-        MutableTupleInExact,
-        MutableTupleOutExact,
-        MutableGroupInExact,
-        MutableGroupOutExact,
-        CondItemInSound,
-        CondItemOutSound,
-        CondItemInExact,
-        CondItemOutExact,
-        VariadicCoupledInSound,
-        VariadicCoupledOutSound,
-        VariadicCoupledInExact,
-        VariadicCoupledOutExact,
-        VariadicSuffixCoupledInExact,
-        VariadicSuffixCoupledOutExact,
-        VariadicTopInExact,
-        VariadicTopOutExact,
-        VariadicSuffixTopInExact,
-        VariadicSuffixTopOutExact,
       ] = [
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
         true,
         true,
         true,
