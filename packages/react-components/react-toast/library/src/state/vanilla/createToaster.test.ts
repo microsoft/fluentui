@@ -167,6 +167,7 @@ describe('createToaster', () => {
     one.remove();
 
     expect(toaster.visibleToasts.has('one')).toBe(false);
+    expect(toaster.visibleToasts.has('two')).toBe(true);
     expect(toaster.visibleToasts.has('four')).toBe(false);
     const four = toaster.toasts.get('four');
     assertToast(four);
@@ -174,5 +175,48 @@ describe('createToaster', () => {
     four.remove();
 
     expect(toaster.visibleToasts.has('two')).toBe(true);
+  });
+
+  it('should dequeue toasts with lower numeric priority first', () => {
+    const toaster = createToaster({ limit: 1 });
+
+    toaster.buildToast({ content: 'foo', toastId: 'first', priority: 10 }, () => null);
+    toaster.buildToast({ content: 'foo', toastId: 'low-priority', priority: 5 }, () => null);
+    toaster.buildToast({ content: 'foo', toastId: 'high-priority', priority: 1 }, () => null);
+
+    expect(toaster.visibleToasts.has('first')).toBe(true);
+    const first = toaster.toasts.get('first');
+    assertToast(first);
+    first.close();
+    first.remove();
+
+    expect(toaster.visibleToasts.has('high-priority')).toBe(true);
+    expect(toaster.visibleToasts.has('low-priority')).toBe(false);
+
+    const high = toaster.toasts.get('high-priority');
+    assertToast(high);
+    high.close();
+    high.remove();
+
+    expect(toaster.visibleToasts.has('low-priority')).toBe(true);
+  });
+
+  it.each([undefined, 5])('should dequeue equal priorities in dispatch order (priority: %s)', priority => {
+    const toaster = createToaster({ limit: 1 });
+    const toastIds = ['first', 'second', 'third', 'fourth'];
+
+    toastIds.forEach(toastId => {
+      toaster.buildToast({ content: 'foo', toastId, priority }, () => null);
+    });
+
+    toastIds.forEach(toastId => {
+      expect(Array.from(toaster.visibleToasts)).toEqual([toastId]);
+      const toast = toaster.toasts.get(toastId);
+      assertToast(toast);
+      toast.close();
+      toast.remove();
+    });
+
+    expect(toaster.visibleToasts.size).toBe(0);
   });
 });
