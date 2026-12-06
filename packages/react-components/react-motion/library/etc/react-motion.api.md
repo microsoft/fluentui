@@ -31,10 +31,13 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
 export function createMotionComponentVariant<MotionParams extends Record<string, MotionParam> = {}>(component: MotionComponent<MotionParams>, variantParams: Partial<MotionParams>): MotionComponent<MotionParams>;
 
 // @public
-export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}, FromKeys extends keyof MotionParams = never, ToKeys extends keyof MotionParams = never, InKeys extends keyof MotionParams = never>(value: PresenceMotion | PresenceMotionFn<MotionParams>, options?: PresenceComponentOptions<NoInfer<MotionParams>, FromKeys, ToKeys, InKeys>): PresenceComponent<MotionParams, PresenceInOmit<MotionParams, FromKeys, ToKeys, InKeys>, PresenceOutOmit<MotionParams, FromKeys, InKeys>>;
+export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}>(value: PresenceMotion | PresenceMotionFn<MotionParams>): PresenceComponent<MotionParams>;
 
 // @public
-export function createPresenceComponentVariant<MotionParams extends Record<string, MotionParam> = {}, InOmit extends keyof MotionParams = never, OutOmit extends keyof MotionParams = never>(component: PresenceComponent<MotionParams, InOmit, OutOmit>, variantParams: Partial<NoInfer<MotionParams>>): PresenceComponent<MotionParams, InOmit, OutOmit>;
+export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}, const PoseProps extends readonly PosePropEntry<MotionParams>[] = readonly []>(value: PresenceMotion | PresenceMotionFn<MotionParams>, options: PresenceComponentOptions<MotionParams, PoseProps>): PresenceComponent<MotionParams, PresenceInOmit<MotionParams, PoseProps>, PresenceOutOmit<MotionParams, PoseProps>>;
+
+// @public
+export function createPresenceComponentVariant<MotionParams extends Record<string, MotionParam> = {}, InOmit extends PropertyKey = never, OutOmit extends PropertyKey = never>(component: PresenceComponent<MotionParams, InOmit, OutOmit>, variantParams: NoInfer<Partial<MotionParams>>): PresenceComponent<MotionParams, InOmit, OutOmit>;
 
 // @public (undocumented)
 export const curves: {
@@ -134,7 +137,7 @@ export const motionTokens: {
 };
 
 // @public (undocumented)
-export type PresenceComponent<MotionParams extends Record<string, MotionParam> = {}, InOmit extends keyof MotionParams = never, OutOmit extends keyof MotionParams = never> = React_2.FC<PresenceComponentProps & MotionParams> & {
+export type PresenceComponent<MotionParams extends Record<string, MotionParam> = {}, InOmit extends PropertyKey = never, OutOmit extends PropertyKey = never> = React_2.FC<PresenceComponentProps & MotionParams> & {
     (props: PresenceComponentProps & MotionParams): JSXElement | null;
     [PRESENCE_MOTION_DEFINITION]: PresenceMotionFn<MotionParams>;
     [PRESENCE_COMPONENT_OPTIONS]?: {
@@ -145,16 +148,10 @@ export type PresenceComponent<MotionParams extends Record<string, MotionParam> =
 };
 
 // @public
-export type PresenceComponentOptions<MotionParams extends Record<string, MotionParam>, FromKeys extends keyof MotionParams = never, ToKeys extends keyof MotionParams = never, InKeys extends keyof MotionParams = never> = {
-    poseProps: readonly (({
-        from: FromKeys;
-        in?: InKeys;
-        to: ToKeys;
-    } & PosePropMapping<MotionParams, false>) | readonly ({
-        from: FromKeys;
-        in?: InKeys;
-        to: ToKeys;
-    } & PosePropMapping<MotionParams, true>)[])[];
+export type PresenceComponentOptions<MotionParams extends Record<string, MotionParam>, PoseProps extends readonly PosePropEntry<MotionParams>[] = readonly PosePropEntry<MotionParams>[]> = [IncompatibleOutTimingInSomeBranch<MotionParams>] extends [never] ? {
+    poseProps: PoseProps;
+} : {
+    poseProps: never;
 };
 
 // @public (undocumented)
@@ -177,8 +174,8 @@ export type PresenceComponentProps = {
 
 // @public
 export type PresenceDelay = {
-    delay?: EffectTiming['delay'];
-    exitDelay?: EffectTiming['delay'];
+    delay?: number;
+    exitDelay?: number;
 };
 
 // @public (undocumented)
