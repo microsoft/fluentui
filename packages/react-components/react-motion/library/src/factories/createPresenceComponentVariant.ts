@@ -1,6 +1,26 @@
 import type { MotionParam, PresenceMotionFn } from '../types';
-import type { PresenceComponent } from './createPresenceComponent';
-import { PRESENCE_MOTION_DEFINITION, createPresenceComponent } from './createPresenceComponent';
+import type { PresenceComponent, PresenceComponentConfig } from './createPresenceComponent';
+import {
+  PRESENCE_COMPONENT_CONFIG,
+  PRESENCE_MOTION_DEFINITION,
+  createPresenceComponent,
+  stripUndefined,
+} from './createPresenceComponent';
+
+type PresenceComponentWithConfig<
+  MotionParams extends Record<string, MotionParam>,
+  InParams extends Record<string, MotionParam>,
+  OutParams extends Record<string, MotionParam>,
+> = PresenceComponent<MotionParams, InParams, OutParams> & {
+  [PRESENCE_COMPONENT_CONFIG]?: PresenceComponentConfig<MotionParams, InParams, OutParams>;
+};
+
+function defaultMergeParams<MotionParams extends Record<string, MotionParam>>(
+  defaults: Partial<MotionParams>,
+  overrides: Partial<MotionParams>,
+): Partial<MotionParams> {
+  return { ...defaults, ...stripUndefined<MotionParams>(overrides) };
+}
 
 /**
  * Create a variant function that wraps a presence function to customize it.
@@ -27,12 +47,47 @@ export function createPresenceFnVariant<MotionParams extends Record<string, Moti
  * @returns A new presence component that uses the provided variant parameters as defaults.
  * The new component can still accept runtime parameters that override the defaults.
  */
-export function createPresenceComponentVariant<MotionParams extends Record<string, MotionParam> = {}>(
-  component: PresenceComponent<MotionParams>,
+export function createPresenceComponentVariant<
+  MotionParams extends Record<string, MotionParam> = {},
+  InParams extends Record<string, MotionParam> = MotionParams,
+  OutParams extends Record<string, MotionParam> = MotionParams,
+>(
+  component: PresenceComponent<MotionParams, InParams, OutParams>,
   variantParams: Partial<MotionParams>,
-): PresenceComponent<MotionParams> {
-  const originalFn = component[PRESENCE_MOTION_DEFINITION];
-  // The variant params become new defaults, but they can still be overridden by runtime params.
-  const variantFn = createPresenceFnVariant(originalFn, variantParams);
-  return createPresenceComponent(variantFn);
+): PresenceComponent<MotionParams, InParams, OutParams> {
+  const config = (component as PresenceComponentWithConfig<MotionParams, InParams, OutParams>)[
+    PRESENCE_COMPONENT_CONFIG
+  ];
+
+  if (!config?.options) {
+    const originalFn = component[PRESENCE_MOTION_DEFINITION];
+    // The variant params become new defaults, but they can still be overridden by runtime params.
+    const variantFn = createPresenceFnVariant(originalFn, variantParams);
+    return createPresenceComponent(variantFn) as unknown as PresenceComponent<MotionParams, InParams, OutParams>;
+  }
+
+  const { baseFn, defaults, options } = config;
+  const merge = options.mergeParams ?? defaultMergeParams;
+  const nextDefaults = merge(defaults, stripUndefined<MotionParams>(variantParams));
+
+  const variantFn: PresenceMotionFn<MotionParams> = ({ element, ...runtimeParams }) =>
+    baseFn({
+      ...merge(nextDefaults, stripUndefined<MotionParams>(runtimeParams as unknown as Partial<MotionParams>)),
+      element,
+    } as { element: HTMLElement } & MotionParams);
+
+  // `variantFn` already applies `merge(nextDefaults, runtimeParams)`, so pass only directional
+  // adapters to `createPresenceComponent` and attach the full flattened config for further variants.
+  const variantComponent = createPresenceComponent(variantFn, {
+    mapInParams: options.mapInParams,
+    mapOutParams: options.mapOutParams,
+  });
+
+  (variantComponent as PresenceComponentWithConfig<MotionParams, InParams, OutParams>)[PRESENCE_COMPONENT_CONFIG] = {
+    baseFn,
+    defaults: nextDefaults,
+    options,
+  };
+
+  return variantComponent;
 }

@@ -72,4 +72,63 @@ describe('createPresenceComponentVariant', () => {
       ],
     });
   });
+
+  it('propagates directional adapters and flattens nested variant defaults', () => {
+    const mergeParams = jest.fn(
+      (
+        defaults: Partial<{ fromScale?: number; toScale?: number; duration?: number; exitDuration?: number }>,
+        overrides: Partial<{ fromScale?: number; toScale?: number; duration?: number; exitDuration?: number }>,
+      ) => ({ ...defaults, ...overrides }),
+    );
+    const scaleFn = jest.fn(
+      ({
+        fromScale = 0.9,
+        toScale = fromScale,
+        duration = 200,
+        exitDuration = duration,
+      }: {
+        element: HTMLElement;
+        fromScale?: number;
+        toScale?: number;
+        duration?: number;
+        exitDuration?: number;
+      }) => ({
+        enter: [{ keyframes: [{ scale: `${fromScale}` }, { scale: '1' }], duration }],
+        exit: [{ keyframes: [{ scale: '1' }, { scale: `${toScale}` }], duration: exitDuration }],
+      }),
+    );
+
+    const Scale = createPresenceComponent(scaleFn, {
+      mapInParams: ({ fromScale, duration }: { fromScale?: number; duration?: number }) => ({ fromScale, duration }),
+      mapOutParams: ({ toScale, duration }: { toScale?: number; duration?: number }) => ({
+        toScale,
+        exitDuration: duration,
+      }),
+      mergeParams,
+    });
+
+    const ScaleFast = createPresenceComponentVariant(Scale, { fromScale: 0.8, duration: 150 });
+    const ScaleFastSubtle = createPresenceComponentVariant(ScaleFast, { toScale: 0.95, exitDuration: 100 });
+
+    mergeParams.mockClear();
+    scaleFn.mockClear();
+
+    render(
+      <ScaleFastSubtle.Out duration={75}>
+        <div>Subtle</div>
+      </ScaleFastSubtle.Out>,
+    );
+
+    // Pre-merged nested defaults invoke mergeParams once at render time, with .Out duration mapped to exitDuration.
+    expect(mergeParams).toHaveBeenCalledTimes(1);
+    expect(scaleFn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        element: expect.any(HTMLElement),
+        fromScale: 0.8,
+        toScale: 0.95,
+        duration: 150,
+        exitDuration: 75,
+      }),
+    );
+  });
 });
