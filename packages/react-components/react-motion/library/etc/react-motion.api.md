@@ -12,6 +12,7 @@ import type { SlotRenderFunction } from '@fluentui/react-utilities';
 
 // @public (undocumented)
 export type AtomMotion = AtomCore & {
+    target?: Element;
     reducedMotion?: Partial<AtomCore>;
 };
 
@@ -21,16 +22,22 @@ export type AtomMotionFn<MotionParams extends Record<string, MotionParam> = {}> 
 } & MotionParams) => AtomMotion | AtomMotion[];
 
 // @public
+export type BasePresenceParams = PresenceDuration & PresenceEasing & PresenceDelay;
+
+// @public
 export function createMotionComponent<MotionParams extends Record<string, MotionParam> = {}>(value: AtomMotion | AtomMotion[] | AtomMotionFn<MotionParams>): MotionComponent<MotionParams>;
 
 // @public
 export function createMotionComponentVariant<MotionParams extends Record<string, MotionParam> = {}>(component: MotionComponent<MotionParams>, variantParams: Partial<MotionParams>): MotionComponent<MotionParams>;
 
-// @public (undocumented)
+// @public
 export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}>(value: PresenceMotion | PresenceMotionFn<MotionParams>): PresenceComponent<MotionParams>;
 
 // @public
-export function createPresenceComponentVariant<MotionParams extends Record<string, MotionParam> = {}>(component: PresenceComponent<MotionParams>, variantParams: Partial<MotionParams>): PresenceComponent<MotionParams>;
+export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}, const PoseProps extends readonly PosePropEntry<MotionParams>[] = readonly []>(value: PresenceMotion | PresenceMotionFn<MotionParams>, options: PresenceComponentOptions<MotionParams, PoseProps>): PresenceComponent<MotionParams, PresenceInOmit<MotionParams, PoseProps>, PresenceOutOmit<MotionParams, PoseProps>>;
+
+// @public
+export function createPresenceComponentVariant<MotionParams extends Record<string, MotionParam> = {}, InOmit extends PropertyKey = never, OutOmit extends PropertyKey = never>(component: PresenceComponent<MotionParams, InOmit, OutOmit>, variantParams: NoInfer<Partial<MotionParams>>): PresenceComponent<MotionParams, InOmit, OutOmit>;
 
 // @public (undocumented)
 export const curves: {
@@ -130,11 +137,21 @@ export const motionTokens: {
 };
 
 // @public (undocumented)
-export type PresenceComponent<MotionParams extends Record<string, MotionParam> = {}> = React_2.FC<PresenceComponentProps & MotionParams> & {
+export type PresenceComponent<MotionParams extends Record<string, MotionParam> = {}, InOmit extends PropertyKey = never, OutOmit extends PropertyKey = never> = React_2.FC<PresenceComponentProps & MotionParams> & {
     (props: PresenceComponentProps & MotionParams): JSXElement | null;
     [PRESENCE_MOTION_DEFINITION]: PresenceMotionFn<MotionParams>;
-    In: MotionComponent<MotionParams>;
-    Out: MotionComponent<MotionParams>;
+    [PRESENCE_COMPONENT_OPTIONS]?: {
+        poseProps: readonly (StoredPoseProp | readonly StoredPoseProp[])[];
+    };
+    In: MotionComponent<DirectionalMotionParams<MotionParams, InOmit>>;
+    Out: MotionComponent<DirectionalMotionParams<MotionParams, OutOmit>>;
+};
+
+// @public
+export type PresenceComponentOptions<MotionParams extends Record<string, MotionParam>, PoseProps extends readonly PosePropEntry<MotionParams>[] = readonly PosePropEntry<MotionParams>[]> = [IncompatibleOutTimingInSomeBranch<MotionParams>] extends [never] ? {
+    poseProps: PoseProps;
+} : {
+    poseProps: never;
 };
 
 // @public (undocumented)
@@ -155,8 +172,26 @@ export type PresenceComponentProps = {
     unmountOnExit?: boolean;
 };
 
+// @public
+export type PresenceDelay = {
+    delay?: number;
+    exitDelay?: number;
+};
+
 // @public (undocumented)
 export type PresenceDirection = 'enter' | 'exit';
+
+// @public
+export type PresenceDuration = {
+    duration?: number;
+    exitDuration?: number;
+};
+
+// @public
+export type PresenceEasing = {
+    easing?: string;
+    exitEasing?: string;
+};
 
 // @public (undocumented)
 export class PresenceGroup extends React_2.Component<PresenceGroupProps, PresenceGroupState> {

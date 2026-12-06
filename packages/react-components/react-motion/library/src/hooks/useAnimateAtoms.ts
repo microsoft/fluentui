@@ -9,6 +9,17 @@ export const DEFAULT_ANIMATION_OPTIONS: KeyframeEffectOptions = {
   fill: 'forwards',
 };
 
+/**
+ * Returns whether a Web Animations `fill` mode persists the final keyframe's styles after completion.
+ * Only `'forwards'` and `'both'` hold the ending state; `'none'`, `'backwards'`, `'auto'`, and `undefined`
+ * (which defaults to `'auto'` per the Web Animations spec) do not.
+ *
+ * @internal
+ */
+export function shouldPersistEndKeyframe(fill?: FillMode): boolean {
+  return fill === 'forwards' || fill === 'both';
+}
+
 // A motion atom's default reduced motion is a simple 1 ms duration.
 // But an atom can define a custom reduced motion, overriding keyframes and/or params like duration, easing, iterations, etc.
 const DEFAULT_REDUCED_MOTION_ATOM: NonNullable<AtomMotion['reducedMotion']> = {
@@ -108,7 +119,8 @@ function useAnimateAtomsInSupportedEnvironment() {
       const animations = atoms
         .map(motion => {
           // Grab the custom reduced motion definition if it exists, or fall back to the default reduced motion.
-          const { keyframes: motionKeyframes, reducedMotion = DEFAULT_REDUCED_MOTION_ATOM, ...params } = motion;
+          const { keyframes: motionKeyframes, reducedMotion = DEFAULT_REDUCED_MOTION_ATOM, target, ...params } = motion;
+          const targetElement = target ?? element;
           // Grab the reduced motion keyframes if they exist, or fall back to the regular keyframes.
           const { keyframes: reducedMotionKeyframes = motionKeyframes, ...reducedMotionParams } = reducedMotion;
 
@@ -124,15 +136,18 @@ function useAnimateAtomsInSupportedEnvironment() {
           try {
             // Firefox can throw an error when calling `element.animate()`.
             // See: https://github.com/microsoft/fluentui/issues/33902
-            const animation = element.animate(animationKeyframes, animationParams);
+            const animation = targetElement.animate(animationKeyframes, animationParams);
 
             if (SUPPORTS_PERSIST) {
-              // Chromium browsers can return null when calling `element.animate()`.
+              // Chromium browsers can return null when calling `element.animate()`, and custom target
+              // shims may return an Animation-like object without `persist()`.
               // See: https://github.com/microsoft/fluentui/issues/33902
-              animation?.persist();
-            } else {
+              if (typeof animation?.persist === 'function') {
+                animation.persist();
+              }
+            } else if ('style' in targetElement && shouldPersistEndKeyframe(animationParams.fill)) {
               const resultKeyframe = animationKeyframes[animationKeyframes.length - 1];
-              Object.assign(element.style ?? {}, resultKeyframe);
+              Object.assign((targetElement as HTMLElement).style ?? {}, resultKeyframe);
             }
 
             return animation;
@@ -174,7 +189,9 @@ function useAnimateAtomsInTestEnvironment() {
         isReducedMotion: boolean;
       },
     ): AnimationHandle => {
-      const ELEMENT_SUPPORTS_WEB_ANIMATIONS = typeof element.animate === 'function';
+      const atoms = Array.isArray(value) ? value : [value];
+      const ELEMENT_SUPPORTS_WEB_ANIMATIONS =
+        typeof element.animate === 'function' || atoms.some(atom => typeof atom.target?.animate === 'function');
 
       // Heads up!
       // If the environment supports Web Animations API, we can use the native implementation.
