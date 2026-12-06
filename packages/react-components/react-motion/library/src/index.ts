@@ -12,6 +12,7 @@ export {
   type PresenceComponent,
   type PresenceComponentOptions,
 } from './factories/createPresenceComponent';
+export { BASE_PRESENCE_TIMING_PAIRS } from './factories/presenceParams';
 export { createPresenceComponentVariant } from './factories/createPresenceComponentVariant';
 
 export { PresenceGroup } from './components/PresenceGroup';

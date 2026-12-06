@@ -5,7 +5,7 @@ import type { MotionParam, PresenceMotion, PresenceMotionFn } from '../types';
 import { createPresenceComponent } from './createPresenceComponent';
 import type { PresenceComponent, PresenceComponentOptions } from './createPresenceComponent';
 import { createPresenceComponentVariant } from './createPresenceComponentVariant';
-import { applyCoupledPoseNeutrals, applyOutTimingDefaults } from './presenceParams';
+import { BASE_PRESENCE_TIMING_PAIRS, applyCoupledPoseNeutrals, applyDirectionalPairFallbacks } from './presenceParams';
 import { MOTION_DEFINITION } from './createMotionComponent';
 import type { MotionComponent } from './createMotionComponent';
 import { PresenceGroupChildContext } from '../contexts/PresenceGroupChildContext';
@@ -108,9 +108,10 @@ describe('createPresenceComponent', () => {
     });
     const TestPresence = createPresenceComponent(posedMotion, {
       poseProps: [{ from: 'from', in: 'present', to: 'to' }],
+      directionalPairs: BASE_PRESENCE_TIMING_PAIRS,
     });
 
-    it('preserves legacy .Out exit timing defaults when poseProps is omitted', () => {
+    it('preserves legacy .Out exit timing defaults when directionalPairs is omitted', () => {
       const Plain = createPresenceComponent(posedMotion);
       const Variant = createPresenceComponentVariant(Plain, {
         exitDuration: 150,
@@ -129,6 +130,27 @@ describe('createPresenceComponent', () => {
       );
       unmount();
 
+      // poseProps alone does not opt .Out into timing forwarding or omit exit* timing on .In.
+      const PoseOnly = createPresenceComponent(posedMotion, {
+        poseProps: [{ from: 'from', in: 'present', to: 'to' }],
+      });
+      const PoseOnlyVariant = createPresenceComponentVariant(PoseOnly, {
+        exitDuration: 150,
+        exitEasing: 'ease-out',
+        exitDelay: 7,
+      });
+      const { unmount: unmountPoseOnly } = render(
+        <PoseOnlyVariant.Out duration={123} easing="linear" delay={25}>
+          <ElementMock />
+        </PoseOnlyVariant.Out>,
+      );
+      expect(animateMock).toHaveBeenLastCalledWith(
+        exitKeyframes,
+        expect.objectContaining({ duration: 150, easing: 'ease-out', delay: 7 }),
+      );
+      unmountPoseOnly();
+      <PoseOnlyVariant.In exitDuration={150}>{<div />}</PoseOnlyVariant.In>;
+
       const halfExitMotion: PresenceMotionFn<{ duration?: number; exitDuration?: number }> = ({
         duration = 300,
         exitDuration = duration / 2,
@@ -145,19 +167,19 @@ describe('createPresenceComponent', () => {
       expect(animateMock).toHaveBeenLastCalledWith(exitKeyframes, expect.objectContaining({ duration: 200 }));
     });
 
-    it('forwards explicit ordinary .Out timing ahead of variant defaults when poseProps is provided', () => {
-      const TimingOnly = createPresenceComponent(posedMotion, { poseProps: [] });
+    it('forwards explicit ordinary .Out timing ahead of variant defaults when directionalPairs is provided', () => {
+      const TimingOnly = createPresenceComponent(posedMotion, { directionalPairs: BASE_PRESENCE_TIMING_PAIRS });
       const TimingOnlyVariant = createPresenceComponentVariant(TimingOnly, {
         exitDuration: 150,
         exitEasing: 'ease-out',
         exitDelay: 7,
       });
       const child = <div />;
-      // Empty poseProps opts into .Out timing forwarding without narrowing .In props.
+      // @ts-expect-error directionalPairs omits exitDuration on .In
       <TimingOnlyVariant.In exitDuration={150}>{child}</TimingOnlyVariant.In>;
 
       const { animateMock, ElementMock } = createElementMock();
-      render(
+      const { unmount } = render(
         <TimingOnlyVariant.Out duration={123} easing="linear" delay={25}>
           <ElementMock />
         </TimingOnlyVariant.Out>,
@@ -166,9 +188,31 @@ describe('createPresenceComponent', () => {
         exitKeyframes,
         expect.objectContaining({ duration: 123, easing: 'linear', delay: 25 }),
       );
+      unmount();
+
+      // Custom directional pairs work without knowing BasePresenceParams names (e.g. Collapse-style or custom speed).
+      const customSpeedMotion: PresenceMotionFn<{ speed?: number; exitSpeed?: number }> = ({
+        speed = 300,
+        exitSpeed = speed,
+      }) => ({
+        enter: { ...options, keyframes: enterKeyframes, duration: speed },
+        exit: { ...options, keyframes: exitKeyframes, duration: exitSpeed },
+      });
+      const CustomSpeed = createPresenceComponent(customSpeedMotion, {
+        directionalPairs: [['speed', 'exitSpeed']],
+      });
+      const CustomSpeedVariant = createPresenceComponentVariant(CustomSpeed, { exitSpeed: 150 });
+      // @ts-expect-error custom directional pair omits exitSpeed on .In
+      <CustomSpeedVariant.In exitSpeed={150}>{child}</CustomSpeedVariant.In>;
+      render(
+        <CustomSpeedVariant.Out speed={90}>
+          <ElementMock />
+        </CustomSpeedVariant.Out>,
+      );
+      expect(animateMock).toHaveBeenLastCalledWith(exitKeyframes, expect.objectContaining({ duration: 90 }));
     });
 
-    it('preserves explicit exit timing (including 0) when poseProps is provided', () => {
+    it('preserves explicit exit timing (including 0) when directionalPairs is provided', () => {
       const { animateMock, ElementMock } = createElementMock();
       render(
         <TestPresence.Out duration={123} easing="linear" delay={25} exitDuration={0} exitEasing="ease-in" exitDelay={0}>
@@ -310,19 +354,19 @@ describe('createPresenceComponent', () => {
           easing: exitEasing,
         },
       });
-      // Non-empty poseProps strips exit* timing keys on .In at runtime, so required exitDuration is rejected.
+      // Pairing required exitDuration in directionalPairs is rejected because .In strips paired exit keys at runtime.
       createPresenceComponent(requiredExitDurationMotion, {
-        poseProps: [
-          // @ts-expect-error required exitDuration is incompatible with non-empty poseProps
-          { from: 'from', in: 'present', to: 'to' },
+        directionalPairs: [
+          // @ts-expect-error required exitDuration cannot be paired in directionalPairs
+          ['duration', 'exitDuration'],
         ],
       });
-      // Empty poseProps: [] preserves .In's full prop surface (and does not strip exit*), so required exitDuration is allowed.
+      // poseProps alone does not strip exitDuration on .In, so required exitDuration stays required on .In.
       const RequiredExitTiming = createPresenceComponent(requiredExitDurationMotion, {
-        poseProps: [],
+        poseProps: [{ from: 'from', in: 'present', to: 'to' }],
       });
       const child = <div />;
-      // @ts-expect-error required exitDuration stays required on .In when poseProps is empty
+      // @ts-expect-error required exitDuration stays required on .In when not paired in directionalPairs
       <RequiredExitTiming.In from={0.2}>{child}</RequiredExitTiming.In>;
       <RequiredExitTiming.In from={0.2} exitDuration={150} exitEasing="linear">
         {child}
@@ -364,9 +408,8 @@ describe('createPresenceComponent', () => {
         {child}
       </ValidUnionPose.In>;
 
-      // 2. Branch-required exitDuration is rejected with non-empty poseProps (since .In strips exit* at runtime),
-      // allowed with poseProps: [], and unions where only some branches declare exitDuration are rejected because
-      // .Out timing forwarding could forge an exitDuration discriminator from an ordinary duration spread.
+      // 2. Branch-required exitDuration is rejected in directionalPairs (since .In strips paired exit keys at runtime),
+      // while poseProps alone leaves exitDuration untouched and required on the 'manual' branch.
       type MixedExitUnion = { from?: number; present?: number; to?: number; duration?: number } & (
         | { kind: 'auto'; exitDuration?: number }
         | { kind: 'manual'; exitDuration: number }
@@ -376,24 +419,24 @@ describe('createPresenceComponent', () => {
         exit: { ...options, keyframes: exitKeyframes },
       });
       createPresenceComponent(mixedExitFn, {
-        poseProps: [
+        directionalPairs: [
           // @ts-expect-error exitDuration is required in the 'manual' branch
-          { from: 'from', in: 'present', to: 'to' },
+          ['duration', 'exitDuration'],
         ],
       });
-      const MixedExitTimingOnly = createPresenceComponent(mixedExitFn, {
-        poseProps: [],
+      const MixedExitPoseOnly = createPresenceComponent(mixedExitFn, {
+        poseProps: [{ from: 'from', in: 'present', to: 'to' }],
       });
-      <MixedExitTimingOnly.In kind="auto" from={0}>
+      <MixedExitPoseOnly.In kind="auto" from={0}>
         {child}
-      </MixedExitTimingOnly.In>;
-      <MixedExitTimingOnly.In kind="manual" exitDuration={150} from={0}>
+      </MixedExitPoseOnly.In>;
+      <MixedExitPoseOnly.In kind="manual" exitDuration={150} from={0}>
         {child}
-      </MixedExitTimingOnly.In>;
+      </MixedExitPoseOnly.In>;
       // @ts-expect-error exitDuration is required in the 'manual' branch
-      <MixedExitTimingOnly.In kind="manual" from={0}>
+      <MixedExitPoseOnly.In kind="manual" from={0}>
         {child}
-      </MixedExitTimingOnly.In>;
+      </MixedExitPoseOnly.In>;
 
       // 3. Per-branch value-type compatibility rejects swapped types across union branches.
       type SwappedUnion = { kind: 'a'; from?: number; to?: string } | { kind: 'b'; from?: string; to?: number };
@@ -595,12 +638,13 @@ describe('createPresenceComponent', () => {
       });
       const SizePresence = createPresenceComponent(sizeMotion, {
         poseProps: [{ from: 'fromSize', to: 'toSize' }],
+        directionalPairs: [['duration', 'exitDuration']],
       });
 
       const child = <div />;
       // @ts-expect-error .In rejects toSize when poseProps maps { from, to } without in
       <SizePresence.In toSize="12px">{child}</SizePresence.In>;
-      // @ts-expect-error .In rejects exitDuration when poseProps maps { from, to } without in
+      // @ts-expect-error .In rejects exitDuration when paired via directionalPairs
       <SizePresence.In exitDuration={150}>{child}</SizePresence.In>;
       // @ts-expect-error .Out rejects fromSize when poseProps maps { from, to } without in
       <SizePresence.Out fromSize="12px">{child}</SizePresence.Out>;
@@ -954,20 +998,20 @@ describe('createPresenceComponent', () => {
       type RequiredUndefinedOutSound = AssertTrue<
         IsSound<MotionParamsOf<typeof RequiredUndefined.Out>, RequiredUndefinedParams>
       >;
-      // Required `exitDuration: any` is also rejected on non-empty poseProps (allowed only on poseProps: []).
+      // Required `exitDuration: any` is rejected in directionalPairs (while poseProps alone leaves it untouched).
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      type RequiredAnyExitParams = { from?: number; to?: number; exitDuration: any };
+      type RequiredAnyExitParams = { from?: number; to?: number; duration?: number; exitDuration: any };
       createPresenceComponent(stubMotion as PresenceMotionFn<RequiredAnyExitParams>, {
-        poseProps: [
-          // @ts-expect-error required exitDuration: any cannot be stripped on .In with non-empty poseProps
-          { from: 'from', to: 'to' },
+        directionalPairs: [
+          // @ts-expect-error required exitDuration: any cannot be stripped on .In via directionalPairs
+          ['duration', 'exitDuration'],
         ],
       });
-      const RequiredAnyExitEmpty = createPresenceComponent(stubMotion as PresenceMotionFn<RequiredAnyExitParams>, {
-        poseProps: [],
+      const RequiredAnyExitPoseOnly = createPresenceComponent(stubMotion as PresenceMotionFn<RequiredAnyExitParams>, {
+        poseProps: [{ from: 'from', to: 'to' }],
       });
       type RequiredAnyExitEmptyInSound = AssertTrue<
-        IsSound<MotionParamsOf<typeof RequiredAnyExitEmpty.In>, RequiredAnyExitParams>
+        IsSound<MotionParamsOf<typeof RequiredAnyExitPoseOnly.In>, RequiredAnyExitParams>
       >;
 
       // 6. Discriminated union intersected with pose keys
@@ -998,7 +1042,7 @@ describe('createPresenceComponent', () => {
       type BranchOnlyInSound = AssertTrue<IsSound<MotionParamsOf<typeof BranchOnly.In>, BranchOnlyUnion>>;
       type BranchOnlyOutSound = AssertTrue<IsSound<MotionParamsOf<typeof BranchOnly.Out>, BranchOnlyUnion>>;
 
-      // 8. Branch-required exit* keys are rejected with non-empty poseProps and preserved with poseProps: [];
+      // 8. Branch-required exit* keys are rejected in directionalPairs while poseProps alone preserves them;
       // tagged timing unions with branch-local compatible duration/exitDuration pairs remain accepted and sound.
       type BranchRequiredExitUnion = {
         from?: number;
@@ -1011,13 +1055,13 @@ describe('createPresenceComponent', () => {
         | { kind: 'manual'; exitDuration: number; exitEasing: string }
       );
       createPresenceComponent(stubMotion as PresenceMotionFn<BranchRequiredExitUnion>, {
-        poseProps: [
-          // @ts-expect-error branch-required exitDuration/exitEasing cannot be stripped on .In
-          { from: 'from', in: 'present', to: 'to' },
+        directionalPairs: [
+          // @ts-expect-error branch-required exitDuration cannot be stripped on .In via directionalPairs
+          ['duration', 'exitDuration'],
         ],
       });
       const BranchRequiredExit = createPresenceComponent(stubMotion as PresenceMotionFn<BranchRequiredExitUnion>, {
-        poseProps: [],
+        poseProps: [{ from: 'from', in: 'present', to: 'to' }],
       });
       type BranchRequiredExitInSound = AssertTrue<
         IsSound<MotionParamsOf<typeof BranchRequiredExit.In>, BranchRequiredExitUnion>
@@ -1030,10 +1074,11 @@ describe('createPresenceComponent', () => {
         | { kind: 'slow'; duration?: 20; exitDuration?: 20 }
       );
       const TaggedTimingEmpty = createPresenceComponent(stubMotion as PresenceMotionFn<TaggedTimingUnion>, {
-        poseProps: [],
+        directionalPairs: [['duration', 'exitDuration']],
       });
       const TaggedTimingMapped = createPresenceComponent(stubMotion as PresenceMotionFn<TaggedTimingUnion>, {
         poseProps: [{ from: 'from', in: 'present', to: 'to' }],
+        directionalPairs: [['duration', 'exitDuration']],
       });
       type TaggedTimingEmptyInSound = AssertTrue<
         IsSound<MotionParamsOf<typeof TaggedTimingEmpty.In>, TaggedTimingUnion>
@@ -1078,7 +1123,10 @@ describe('createPresenceComponent', () => {
             exit: { ...options, keyframes: [{ opacity: params.from ? Number(params.from.trim().length > 0) : 0 }] },
           };
         }) as PresenceMotionFn<StringPoseParams>,
-        { poseProps: [{ from: 'from', in: 'present', to: 'to' }] },
+        {
+          poseProps: [{ from: 'from', in: 'present', to: 'to' }],
+          directionalPairs: BASE_PRESENCE_TIMING_PAIRS,
+        },
       );
       const StringPoseVariant = createPresenceComponentVariant(StringPose, {
         from: 'variantFrom',
@@ -1186,31 +1234,31 @@ describe('createPresenceComponent', () => {
         ],
       });
 
-      // 11. Timing keys (BasePresenceParams) cannot be mapped in poseProps, and .Out timing forwarding requires
-      // ordinary timing keys to be assignable to their exit* counterparts in every union branch.
+      // 11. directionalPairs keys must be disjoint from poseProps keys, and each pair's source must be
+      // assignable to its exit target in every union branch.
       createPresenceComponent(stubMotion as PresenceMotionFn<PlainParams>, {
-        poseProps: [
-          // @ts-expect-error timing keys cannot be mapped in poseProps
-          { from: 'duration', to: 'exitDuration' },
-        ],
+        poseProps: [{ from: 'from', to: 'to' }],
+        // @ts-expect-error directionalPairs keys must be disjoint from poseProps keys
+        directionalPairs: [['from', 'to']],
       });
       createPresenceComponent(stubMotion as PresenceMotionFn<PlainParams>, {
-        poseProps: [
-          [
-            // @ts-expect-error timing keys cannot be mapped in coupled poseProps groups
-            { from: 'duration', to: 'exitDuration', neutral: 0 },
-          ],
-        ],
+        poseProps: [[{ from: 'from', to: 'to', neutral: 0 }]],
+        // @ts-expect-error directionalPairs keys must be disjoint from coupled poseProps keys
+        directionalPairs: [['duration', 'to']],
       });
       type IncompatibleTimingParams = { from?: number; to?: number; duration?: string; exitDuration?: number };
       createPresenceComponent(stubMotion as PresenceMotionFn<IncompatibleTimingParams>, {
-        // @ts-expect-error duration (string) is not assignable to exitDuration (number) for .Out timing forwarding
-        poseProps: [{ from: 'from', to: 'to' }],
+        directionalPairs: [
+          // @ts-expect-error duration (string) is not assignable to exitDuration (number) for .Out fallback forwarding
+          ['duration', 'exitDuration'],
+        ],
       });
-      createPresenceComponent(stubMotion as PresenceMotionFn<IncompatibleTimingParams>, {
-        // @ts-expect-error empty poseProps: [] also opts .Out into timing forwarding and rejects incompatible timing
-        poseProps: [],
-      });
+      // poseProps alone does not touch timing keys, so IncompatibleTimingParams is allowed without directionalPairs.
+      const PoseOnlyIncompatibleTiming = createPresenceComponent(
+        stubMotion as PresenceMotionFn<IncompatibleTimingParams>,
+        { poseProps: [{ from: 'from', to: 'to' }] },
+      );
+      expect(PoseOnlyIncompatibleTiming).toBeDefined();
       type NarrowExitTimingParams = {
         from?: number;
         to?: number;
@@ -1218,20 +1266,26 @@ describe('createPresenceComponent', () => {
         exitDuration?: 0;
       };
       createPresenceComponent(stubMotion as PresenceMotionFn<NarrowExitTimingParams>, {
-        // @ts-expect-error duration (number) is not assignable to narrowed exitDuration (0)
-        poseProps: [{ from: 'from', to: 'to' }],
-      });
-      createPresenceComponent(stubMotion as PresenceMotionFn<NarrowExitTimingParams>, {
-        // @ts-expect-error duration (number) is not assignable to narrowed exitDuration (0) even with poseProps: []
-        poseProps: [],
+        directionalPairs: [
+          // @ts-expect-error duration (number) is not assignable to narrowed exitDuration (0)
+          ['duration', 'exitDuration'],
+        ],
       });
       type BranchIncompatibleTimingUnion = { from?: number; to?: number } & (
         | { kind: 'ok'; duration?: number; exitDuration?: number }
         | { kind: 'bad'; duration?: string; exitDuration?: number }
       );
       createPresenceComponent(stubMotion as PresenceMotionFn<BranchIncompatibleTimingUnion>, {
-        // @ts-expect-error duration is incompatible with exitDuration in the 'bad' union branch
-        poseProps: [],
+        directionalPairs: [
+          // @ts-expect-error duration is incompatible with exitDuration in the 'bad' union branch
+          ['duration', 'exitDuration'],
+        ],
+      });
+      createPresenceComponent(stubMotion as PresenceMotionFn<PlainParams>, {
+        directionalPairs: [
+          // @ts-expect-error self-pair is rejected
+          ['duration', 'duration'],
+        ],
       });
 
       // 12. PresenceComponent preserves contravariant inference for generic slot mergers
@@ -1334,6 +1388,41 @@ describe('createPresenceComponent', () => {
       type WidenedInSound = AssertTrue<IsSound<MotionParamsOf<typeof WidenedComponent.In>, PlainParams>>;
       type WidenedOutSound = AssertTrue<IsSound<MotionParamsOf<typeof WidenedComponent.Out>, PlainParams>>;
       type WidenedInExact = AssertTrue<IsEqual<MotionParamsOf<typeof WidenedComponent.In>, PlainParams>>;
+      const widenedPairs: PresenceComponentOptions<PlainParams>['directionalPairs'] = [['duration', 'exitDuration']];
+      createPresenceComponent(stubMotion as PresenceMotionFn<PlainParams>, {
+        // @ts-expect-error BASE_PRESENCE_TIMING_PAIRS requires easing/exitEasing and delay/exitDelay on MotionParams
+        directionalPairs: BASE_PRESENCE_TIMING_PAIRS,
+      });
+      const WidenedPairsComponent = createPresenceComponent(stubMotion as PresenceMotionFn<PlainParams>, {
+        directionalPairs: widenedPairs,
+      });
+      type WidenedPairsInSound = AssertTrue<IsSound<MotionParamsOf<typeof WidenedPairsComponent.In>, PlainParams>>;
+      type WidenedPairsInExact = AssertTrue<IsEqual<MotionParamsOf<typeof WidenedPairsComponent.In>, PlainParams>>;
+      // Required source paired with an optional exit target is valid, and extending BASE_PRESENCE_TIMING_PAIRS works.
+      type RequiredSrcParams = {
+        duration: number;
+        exitDuration?: number;
+        easing?: string;
+        exitEasing?: string;
+        delay?: number;
+        exitDelay?: number;
+        sizeDuration?: number;
+        exitSizeDuration?: number;
+      };
+      const ExtendedTimingComp = createPresenceComponent(stubMotion as PresenceMotionFn<RequiredSrcParams>, {
+        directionalPairs: [...BASE_PRESENCE_TIMING_PAIRS, ['sizeDuration', 'exitSizeDuration']],
+      });
+      type ExtendedTimingInSound = AssertTrue<IsSound<MotionParamsOf<typeof ExtendedTimingComp.In>, RequiredSrcParams>>;
+      const childForExtended = <div />;
+      // @ts-expect-error extended pair omits exitSizeDuration on .In
+      <ExtendedTimingComp.In duration={200} exitSizeDuration={100}>
+        {childForExtended}
+      </ExtendedTimingComp.In>;
+      // @ts-expect-error required duration remains required on .In
+      <ExtendedTimingComp.In>{childForExtended}</ExtendedTimingComp.In>;
+      <ExtendedTimingComp.In duration={200} sizeDuration={100}>
+        {childForExtended}
+      </ExtendedTimingComp.In>;
       const exactTuple = [{ from: 'from' as const, to: 'to' as const }] as const;
       // @ts-expect-error non-empty explicit PoseProps requires passing options
       createPresenceComponent<PlainParams, typeof exactTuple>(stubMotion);
@@ -1343,6 +1432,8 @@ describe('createPresenceComponent', () => {
         Math.random() > 0.5 ? { poseProps: exactTuple } : undefined,
       );
       expect(WidenedComponent).toBeDefined();
+      expect(WidenedPairsComponent).toBeDefined();
+      expect(ExtendedTimingComp).toBeDefined();
 
       // 16. Edge cases: root presence controls, key/ref/replayKey, unique symbol, and template-shadowed exit*
       type ReservedKeyParams = {
@@ -1420,15 +1511,15 @@ describe('createPresenceComponent', () => {
         [key: `exitDura${string}`]: number;
       };
       createPresenceComponent(stubMotion as PresenceMotionFn<TemplateShadowedExitParams>, {
-        poseProps: [
-          // @ts-expect-error template index signature shadowing exitDuration blocks non-empty poseProps
-          { from: 'from', to: 'to' },
+        directionalPairs: [
+          // @ts-expect-error template index signature shadowing exitDuration blocks directionalPairs
+          ['duration', 'exitDuration'],
         ],
       });
       const TemplateShadowedEmpty = createPresenceComponent(
         stubMotion as PresenceMotionFn<TemplateShadowedExitParams>,
         {
-          poseProps: [],
+          poseProps: [{ from: 'from', to: 'to' }],
         },
       );
       type TemplateShadowedEmptyInSound = AssertTrue<
@@ -1439,8 +1530,8 @@ describe('createPresenceComponent', () => {
       >;
       expect(TemplateShadowedEmpty).toBeDefined();
 
-      // 17. Mutating caller poseProps (outer array, coupled group, or item object) after createPresenceComponent
-      // cannot alter runtime stripping or variant metadata.
+      // 17. Mutating caller poseProps or directionalPairs after createPresenceComponent cannot alter
+      // runtime stripping, .Out fallback forwarding, or variant metadata.
       let receivedAfterMutate: Record<string, unknown> | undefined;
       const mutateMotion: PresenceMotionFn<PlainParams> = params => {
         receivedAfterMutate = params as Record<string, unknown>;
@@ -1451,9 +1542,16 @@ describe('createPresenceComponent', () => {
       };
       const mutableItem = { from: 'from' as const, to: 'to' as const };
       const mutableTuple: [typeof mutableItem] = [mutableItem];
-      const MutableBase = createPresenceComponent(mutateMotion, { poseProps: mutableTuple });
+      const mutablePair: ['duration', 'exitDuration'] = ['duration', 'exitDuration'];
+      const mutablePairs: [typeof mutablePair] = [mutablePair];
+      const MutableBase = createPresenceComponent(mutateMotion, {
+        poseProps: mutableTuple,
+        directionalPairs: mutablePairs,
+      });
       (mutableTuple as unknown[]).pop();
       (mutableItem as { to: string }).to = 'from';
+      (mutablePairs as unknown[]).pop();
+      (mutablePair as string[])[1] = 'from';
       const MutableVariant = createPresenceComponentVariant(MutableBase, {});
       const MutableVariantIn = MutableVariant.In as React.ComponentType<
         Record<string, unknown> & { children: React.ReactElement }
@@ -1467,6 +1565,13 @@ describe('createPresenceComponent', () => {
       expect(Object.prototype.hasOwnProperty.call(receivedAfterMutate, 'to')).toBe(false);
       expect(Object.prototype.hasOwnProperty.call(receivedAfterMutate, 'exitDuration')).toBe(false);
       unmountMutated();
+      const { unmount: unmountMutatedOut } = render(
+        <MutableVariant.Out duration={123}>
+          <ElementMock />
+        </MutableVariant.Out>,
+      );
+      expect(receivedAfterMutate).toEqual(expect.objectContaining({ duration: 123, exitDuration: 123 }));
+      unmountMutatedOut();
 
       // Prototype getters on pose mapping objects are snapshotted explicitly rather than dropped by object spread.
       class GetterPoseMapping {
@@ -1502,6 +1607,7 @@ describe('createPresenceComponent', () => {
       };
       const GetterComp = createPresenceComponent(getterMotion, {
         poseProps: [[new GetterPoseMapping(), { from: 'altFrom', to: 'altTo', neutral: 1 }]],
+        directionalPairs: [['duration', 'exitDuration']],
       });
       const GetterCompIn = GetterComp.In as React.ComponentType<
         Record<string, unknown> & { children: React.ReactElement }
@@ -1552,9 +1658,15 @@ describe('createPresenceComponent', () => {
         WidenedInSound,
         WidenedOutSound,
         WidenedInExact,
+        WidenedPairsInSound,
+        WidenedPairsInExact,
+        ExtendedTimingInSound,
         TemplateShadowedEmptyInSound,
         TemplateShadowedEmptyOutSound,
       ] = [
+        true,
+        true,
+        true,
         true,
         true,
         true,
@@ -1641,11 +1753,23 @@ describe('createPresenceComponent', () => {
         options?: PresenceComponentOptions<TimingParams>;
       }> = [
         { label: 'omitted', optIn: false },
-        { label: 'empty poseProps', optIn: true, options: { poseProps: [] } },
         {
-          label: 'non-empty poseProps',
-          optIn: true,
+          label: 'poseProps only',
+          optIn: false,
           options: { poseProps: [{ from: 'from', in: 'present', to: 'to' }] },
+        },
+        {
+          label: 'directionalPairs only',
+          optIn: true,
+          options: { directionalPairs: BASE_PRESENCE_TIMING_PAIRS },
+        },
+        {
+          label: 'poseProps and directionalPairs',
+          optIn: true,
+          options: {
+            poseProps: [{ from: 'from', in: 'present', to: 'to' }],
+            directionalPairs: BASE_PRESENCE_TIMING_PAIRS,
+          },
         },
       ];
 
@@ -1726,9 +1850,9 @@ describe('createPresenceComponent', () => {
                     unmount();
                   }
 
-                  // .In never forwards ordinary timing props onto exit*; on non-empty poseProps it also strips caller
-                  // exit* props (matching compile-time omission) while preserving variant exit* defaults.
-                  const inStripsCallerExit = mode.label === 'non-empty poseProps';
+                  // .In never forwards ordinary timing props onto exit*; when directionalPairs is configured it also
+                  // strips caller exit* props (matching compile-time omission) while preserving variant exit* defaults.
+                  const inStripsCallerExit = mode.optIn;
                   const effectiveCallerExitX = hasCallerExitX && !inStripsCallerExit;
                   const expectOwnInExitX = effectiveCallerExitX || hasVariantExitX;
                   const expectedInExitX = effectiveCallerExitX
@@ -1767,7 +1891,7 @@ describe('createPresenceComponent', () => {
           exit: { ...options, keyframes: exitKeyframes },
         };
       };
-      const EdgeBase = createPresenceComponent(edgeMotion, { poseProps: [] });
+      const EdgeBase = createPresenceComponent(edgeMotion, { directionalPairs: BASE_PRESENCE_TIMING_PAIRS });
       const EdgeVariant = createPresenceComponentVariant(EdgeBase, {
         duration: 300,
         exitDuration: 250,
@@ -1826,10 +1950,13 @@ describe('createPresenceComponent', () => {
 
       // Pure helpers return new objects without mutating caller inputs, and ignore inherited prototype properties.
       const timingInput = { duration: 120, delay: 0 };
-      const timingOutput = applyOutTimingDefaults(timingInput);
+      const timingOutput = applyDirectionalPairFallbacks(timingInput, BASE_PRESENCE_TIMING_PAIRS);
       expect(timingOutput).not.toBe(timingInput);
       expect(timingInput).toEqual({ duration: 120, delay: 0 });
       expect(timingOutput).toEqual({ duration: 120, exitDuration: 120, delay: 0, exitDelay: 0 });
+
+      const inheritedTimingOutput = applyDirectionalPairFallbacks({}, [['toString', 'exitVal']]);
+      expect(Object.prototype.hasOwnProperty.call(inheritedTimingOutput, 'exitVal')).toBe(false);
 
       const poseInput = { fromX: '16px' };
       const poseOutput = applyCoupledPoseNeutrals(poseInput, [

@@ -22,6 +22,9 @@ export type AtomMotionFn<MotionParams extends Record<string, MotionParam> = {}> 
 } & MotionParams) => AtomMotion | AtomMotion[];
 
 // @public
+export const BASE_PRESENCE_TIMING_PAIRS: readonly [readonly ["duration", "exitDuration"], readonly ["easing", "exitEasing"], readonly ["delay", "exitDelay"]];
+
+// @public
 export type BasePresenceParams = PresenceDuration & PresenceEasing & PresenceDelay;
 
 // @public
@@ -34,7 +37,7 @@ export function createMotionComponentVariant<MotionParams extends Record<string,
 export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}>(value: PresenceMotion | PresenceMotionFn<MotionParams>): PresenceComponent<MotionParams>;
 
 // @public
-export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}, const PoseProps extends readonly PosePropEntry<MotionParams>[] = readonly []>(value: PresenceMotion | PresenceMotionFn<MotionParams>, options: PresenceComponentOptions<MotionParams, PoseProps>): PresenceComponent<MotionParams, PresenceInOmit<MotionParams, PoseProps>, PresenceOutOmit<MotionParams, PoseProps>>;
+export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}, const PoseProps extends readonly PosePropEntry<MotionParams>[] = readonly [], const DirectionalPairs extends readonly DirectionalPairEntry<MotionParams>[] = readonly []>(value: PresenceMotion | PresenceMotionFn<MotionParams>, options: PresenceComponentOptions<MotionParams, PoseProps, DirectionalPairs>): PresenceComponent<MotionParams, PresenceInOmit<MotionParams, PoseProps, DirectionalPairs>, PresenceOutOmit<MotionParams, PoseProps>>;
 
 // @public
 export function createPresenceComponentVariant<MotionParams extends Record<string, MotionParam> = {}, InOmit extends PropertyKey = never, OutOmit extends PropertyKey = never>(component: PresenceComponent<MotionParams, InOmit, OutOmit>, variantParams: NoInfer<Partial<MotionParams>>): PresenceComponent<MotionParams, InOmit, OutOmit>;
@@ -141,18 +144,20 @@ export type PresenceComponent<MotionParams extends Record<string, MotionParam> =
     (props: PresenceComponentProps & MotionParams): JSXElement | null;
     [PRESENCE_MOTION_DEFINITION]: PresenceMotionFn<MotionParams>;
     [PRESENCE_COMPONENT_OPTIONS]?: {
-        poseProps: readonly (StoredPoseProp | readonly StoredPoseProp[])[];
+        poseProps?: readonly (StoredPoseProp | readonly StoredPoseProp[])[];
+        directionalPairs?: readonly StoredDirectionalPair[];
     };
     In: MotionComponent<DirectionalMotionParams<MotionParams, InOmit>>;
     Out: MotionComponent<DirectionalMotionParams<MotionParams, OutOmit>>;
 };
 
 // @public
-export type PresenceComponentOptions<MotionParams extends Record<string, MotionParam>, PoseProps extends readonly PosePropEntry<MotionParams>[] = readonly PosePropEntry<MotionParams>[]> = [IncompatibleOutTimingInSomeBranch<MotionParams>] extends [never] ? {
-    poseProps: PoseProps;
-} : {
-    poseProps: never;
-};
+export type PresenceComponentOptions<MotionParams extends Record<string, MotionParam>, PoseProps extends readonly PosePropEntry<MotionParams>[] = readonly PosePropEntry<MotionParams>[], DirectionalPairs extends readonly DirectionalPairEntry<MotionParams>[] = readonly DirectionalPairEntry<MotionParams>[]> = {
+    poseProps?: PoseProps;
+    directionalPairs?: DirectionalPairs;
+} & (HasPoseAndPairOverlap<PoseProps, DirectionalPairs> extends true ? {
+    directionalPairs: never;
+} : {});
 
 // @public (undocumented)
 export type PresenceComponentProps = {

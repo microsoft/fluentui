@@ -25,7 +25,7 @@ export type PresenceMotion = Record<PresenceDirection, AtomMotion | AtomMotion[]
  * Common duration parameters for presence motion components.
  */
 export type PresenceDuration = {
-  /** Time (ms) for the enter transition, or for playback on `.In` (and `.Out` when `poseProps` is configured). */
+  /** Time (ms) for the enter transition, or for playback on `.In` (and `.Out` when paired via `directionalPairs`). */
   duration?: number;
 
   /** Time (ms) for the exit transition. The motion definition determines the default. */
@@ -36,7 +36,7 @@ export type PresenceDuration = {
  * Common easing parameters for presence motion components.
  */
 export type PresenceEasing = {
-  /** Easing curve for the enter transition, or for playback on `.In` (and `.Out` when `poseProps` is configured). */
+  /** Easing curve for the enter transition, or for playback on `.In` (and `.Out` when paired via `directionalPairs`). */
   easing?: string;
 
   /** Easing curve for the exit transition. The motion definition determines the default. */
@@ -47,7 +47,7 @@ export type PresenceEasing = {
  * Common delay parameters for presence motion components.
  */
 export type PresenceDelay = {
-  /** Time (ms) to delay the enter transition, or playback on `.In` (and `.Out` when `poseProps` is configured). */
+  /** Time (ms) to delay the enter transition, or playback on `.In` (and `.Out` when paired via `directionalPairs`). */
   delay?: number;
 
   /** Time (ms) to delay the exit transition. The motion definition determines the default. */
@@ -57,9 +57,8 @@ export type PresenceDelay = {
 /**
  * Base presence parameters combining duration, easing, and delay for motion components.
  *
- * When configuring `options.poseProps` on `createPresenceComponent`, extend this type (or keep ordinary
- * `duration`/`easing`/`delay` assignable to their `exit*` counterparts in every union branch) because `.Out`
- * copies defined ordinary timing values onto undefined `exit*` keys at runtime.
+ * Pass `BASE_PRESENCE_TIMING_PAIRS` to `createPresenceComponent`'s `directionalPairs` option to omit
+ * `exit*` timing keys on `.In` and forward defined ordinary timing values to undefined `exit*` keys on `.Out`.
  */
 export type BasePresenceParams = PresenceDuration & PresenceEasing & PresenceDelay;
 

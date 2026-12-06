@@ -1,17 +1,19 @@
-import type { BasePresenceParams, MotionParam } from '../types';
+import type { MotionParam } from '../types';
 
-type ExitTimingSuffix = {
-  [Key in keyof BasePresenceParams]-?: Key extends `exit${infer Suffix}`
-    ? Lowercase<Suffix> extends keyof BasePresenceParams
-      ? Suffix
-      : never
-    : never;
-}[keyof BasePresenceParams];
-
-const EXIT_TIMING_SUFFIXES: readonly ExitTimingSuffix[] = ['Duration', 'Easing', 'Delay'];
-export const EXIT_TIMING_KEYS: readonly `exit${ExitTimingSuffix}`[] = ['exitDuration', 'exitEasing', 'exitDelay'];
 const POSE_ENDPOINTS = ['from', 'in', 'to'] as const;
 const hasOwn = Object.prototype.hasOwnProperty;
+
+/**
+ * Standard enter/exit timing parameter pairs matching `BasePresenceParams`, for use with
+ * `createPresenceComponent`'s `directionalPairs` option.
+ *
+ * @public
+ */
+export const BASE_PRESENCE_TIMING_PAIRS = [
+  ['duration', 'exitDuration'],
+  ['easing', 'exitEasing'],
+  ['delay', 'exitDelay'],
+] as const;
 
 /**
  * Single axis mapping entry within a coupled multi-axis pose group.
@@ -24,6 +26,14 @@ export type CoupledPoseEntry = {
   to: PropertyKey;
   neutral?: MotionParam;
 };
+
+/**
+ * A `[source, exit]` parameter pair where `exit` is omitted on `.In` and defaulted from `source`
+ * on `.Out` when absent or `undefined`.
+ *
+ * @internal
+ */
+export type StoredDirectionalPair = readonly [PropertyKey, PropertyKey];
 
 /**
  * Returns a shallow copy of `params` with any own keys in `omittedKeys` removed, without mutating `params`.
@@ -42,18 +52,19 @@ export function omitMotionParams(
 }
 
 /**
- * Copies own, defined ordinary timing props (`duration`, `easing`, `delay`) onto their
- * absent or `undefined` `exit*` counterparts without mutating `params`.
+ * Copies own, defined source parameters onto their absent or `undefined` paired exit parameters
+ * without mutating `params`.
  *
  * @internal
  */
-export function applyOutTimingDefaults(params: Record<PropertyKey, unknown>): Record<PropertyKey, unknown> {
+export function applyDirectionalPairFallbacks(
+  params: Record<PropertyKey, unknown>,
+  pairs: readonly StoredDirectionalPair[],
+): Record<PropertyKey, unknown> {
   const next: Record<PropertyKey, unknown> = { ...params };
-  for (const suffix of EXIT_TIMING_SUFFIXES) {
-    const src = suffix.toLowerCase();
-    const dst = `exit${suffix}`;
-    if ((!hasOwn.call(next, dst) || next[dst] === undefined) && hasOwn.call(next, src) && next[src] !== undefined) {
-      next[dst] = next[src];
+  for (const [src, dst] of pairs) {
+    if ((!hasOwn.call(next, dst) || next[dst] === undefined) && hasOwn.call(params, src) && params[src] !== undefined) {
+      next[dst] = params[src];
     }
   }
   return next;
@@ -65,7 +76,7 @@ export function applyOutTimingDefaults(params: Record<PropertyKey, unknown>): Re
  * group and endpoint with their declared `neutral` value without mutating `params`.
  *
  * Assumes pose keys are disjoint across coupled groups, endpoint roles (`from`, `in`, `to`),
- * and timing keys (`BasePresenceParams`).
+ * and `directionalPairs`.
  *
  * @internal
  */
