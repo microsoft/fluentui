@@ -128,10 +128,13 @@ function useAnimateAtomsInSupportedEnvironment() {
             const animation = targetElement.animate(animationKeyframes, animationParams);
 
             if (SUPPORTS_PERSIST) {
-              // Chromium browsers can return null when calling `element.animate()`.
+              // Chromium browsers can return null when calling `element.animate()`, and custom target
+              // shims may return an Animation-like object without `persist()`.
               // See: https://github.com/microsoft/fluentui/issues/33902
-              animation?.persist();
-            } else if ('style' in targetElement) {
+              if (typeof animation?.persist === 'function') {
+                animation.persist();
+              }
+            } else if ('style' in targetElement && animationParams.fill !== 'none') {
               const resultKeyframe = animationKeyframes[animationKeyframes.length - 1];
               Object.assign((targetElement as HTMLElement).style ?? {}, resultKeyframe);
             }

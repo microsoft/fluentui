@@ -219,6 +219,69 @@ describe('useAnimateAtoms', () => {
       expect(rootAnimation.cancel).toHaveBeenCalledTimes(1);
       expect(targetAnimation.cancel).toHaveBeenCalledTimes(1);
     });
+
+    it('keeps a shimmed target animation handle when window.Animation.prototype.persist exists but animation.persist does not', () => {
+      const originalAnimation = window.Animation;
+      try {
+        (window as unknown as { Animation?: unknown }).Animation = {
+          prototype: { persist: jest.fn() },
+        };
+
+        const { result } = renderHook(() => useAnimateAtoms());
+        const rootElement = { animate: jest.fn() } as unknown as HTMLElement;
+        const shimmedAnimation = { cancel: jest.fn() };
+        const targetElement = {
+          animate: jest.fn().mockReturnValue(shimmedAnimation),
+        } as unknown as HTMLElement;
+
+        const handle = result.current(
+          rootElement,
+          { target: targetElement, keyframes: DEFAULT_KEYFRAMES, duration: 200 },
+          { isReducedMotion: false },
+        );
+
+        handle.cancel();
+        expect(shimmedAnimation.cancel).toHaveBeenCalledTimes(1);
+      } finally {
+        (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
+      }
+    });
+
+    it('skips the no-persist inline style fallback when fill is "none" and applies it for "forwards"', () => {
+      const originalAnimation = window.Animation;
+      try {
+        (window as unknown as { Animation?: unknown }).Animation = undefined;
+
+        const { result } = renderHook(() => useAnimateAtoms());
+        const rootElement = { animate: jest.fn() } as unknown as HTMLElement;
+
+        const targetNoneStyle: Record<string, string> = {};
+        const targetNone = {
+          animate: jest.fn().mockReturnValue({ cancel: jest.fn() }),
+          style: targetNoneStyle,
+        } as unknown as HTMLElement;
+        result.current(
+          rootElement,
+          { target: targetNone, keyframes: DEFAULT_KEYFRAMES, fill: 'none' },
+          { isReducedMotion: false },
+        );
+        expect(targetNoneStyle).toEqual({});
+
+        const targetForwardsStyle: Record<string, string> = {};
+        const targetForwards = {
+          animate: jest.fn().mockReturnValue({ cancel: jest.fn() }),
+          style: targetForwardsStyle,
+        } as unknown as HTMLElement;
+        result.current(
+          rootElement,
+          { target: targetForwards, keyframes: DEFAULT_KEYFRAMES, fill: 'forwards' },
+          { isReducedMotion: false },
+        );
+        expect(targetForwardsStyle).toEqual({ transform: 'rotate(180deg)' });
+      } finally {
+        (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
+      }
+    });
   });
 
   describe('test environment', () => {
