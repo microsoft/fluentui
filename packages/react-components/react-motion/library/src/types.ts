@@ -48,10 +48,10 @@ export type PresenceEasing = {
  */
 export type PresenceDelay = {
   /** Time (ms) to delay the enter transition, or playback on `.In` (and `.Out` when `poseProps` is configured). */
-  delay?: EffectTiming['delay'];
+  delay?: number;
 
   /** Time (ms) to delay the exit transition. The motion definition determines the default. */
-  exitDelay?: EffectTiming['delay'];
+  exitDelay?: number;
 };
 
 /**

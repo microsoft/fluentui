@@ -308,16 +308,20 @@ describe('createPresenceComponent', () => {
           easing: exitEasing,
         },
       });
+      // Non-empty poseProps strips exit* timing keys on .In at runtime, so required exitDuration is rejected.
+      createPresenceComponent(requiredExitDurationMotion, {
+        poseProps: [
+          // @ts-expect-error required exitDuration is incompatible with non-empty poseProps
+          { from: 'from', in: 'present', to: 'to' },
+        ],
+      });
+      // Empty poseProps: [] preserves .In's full prop surface (and does not strip exit*), so required exitDuration is allowed.
       const RequiredExitTiming = createPresenceComponent(requiredExitDurationMotion, {
-        poseProps: [{ from: 'from', in: 'present', to: 'to' }],
+        poseProps: [],
       });
       const child = <div />;
-      // @ts-expect-error required exitDuration stays required on .In
+      // @ts-expect-error required exitDuration stays required on .In when poseProps is empty
       <RequiredExitTiming.In from={0.2}>{child}</RequiredExitTiming.In>;
-      <RequiredExitTiming.In from={0.2} exitDuration={150}>
-        {child}
-      </RequiredExitTiming.In>;
-      // @ts-expect-error optional exitEasing is still omitted on .In
       <RequiredExitTiming.In from={0.2} exitDuration={150} exitEasing="linear">
         {child}
       </RequiredExitTiming.In>;
@@ -358,7 +362,8 @@ describe('createPresenceComponent', () => {
         {child}
       </ValidUnionPose.In>;
 
-      // 2. Mixed-required exitDuration stays required in the branch that requires it on .In.
+      // 2. Branch-required exitDuration is rejected with non-empty poseProps (since .In strips exit* at runtime),
+      // allowed with poseProps: [], and branch-local optional exitDuration is omitted on .In with non-empty poseProps.
       type MixedExitUnion = { from?: number; present?: number; to?: number } & (
         | { kind: 'auto'; exitDuration?: number }
         | { kind: 'manual'; exitDuration: number }
@@ -367,19 +372,44 @@ describe('createPresenceComponent', () => {
         enter: { ...options, keyframes: enterKeyframes },
         exit: { ...options, keyframes: exitKeyframes },
       });
-      const MixedExit = createPresenceComponent(mixedExitFn, {
+      createPresenceComponent(mixedExitFn, {
+        poseProps: [
+          // @ts-expect-error exitDuration is required in the 'manual' branch
+          { from: 'from', in: 'present', to: 'to' },
+        ],
+      });
+      const MixedExitTimingOnly = createPresenceComponent(mixedExitFn, {
+        poseProps: [],
+      });
+      <MixedExitTimingOnly.In kind="auto" from={0}>
+        {child}
+      </MixedExitTimingOnly.In>;
+      <MixedExitTimingOnly.In kind="manual" exitDuration={150} from={0}>
+        {child}
+      </MixedExitTimingOnly.In>;
+      // @ts-expect-error exitDuration is required in the 'manual' branch
+      <MixedExitTimingOnly.In kind="manual" from={0}>
+        {child}
+      </MixedExitTimingOnly.In>;
+
+      type BranchOptionalExitUnion = { from?: number; present?: number; to?: number } & (
+        | { kind: 'auto' }
+        | { kind: 'manual'; exitDuration?: number }
+      );
+      const branchOptionalExitFn: PresenceMotionFn<BranchOptionalExitUnion> = () => ({
+        enter: { ...options, keyframes: enterKeyframes },
+        exit: { ...options, keyframes: exitKeyframes },
+      });
+      const BranchOptionalExit = createPresenceComponent(branchOptionalExitFn, {
         poseProps: [{ from: 'from', in: 'present', to: 'to' }],
       });
-      <MixedExit.In kind="auto" from={0}>
+      <BranchOptionalExit.In kind="manual" from={0}>
         {child}
-      </MixedExit.In>;
-      <MixedExit.In kind="manual" exitDuration={150} from={0}>
+      </BranchOptionalExit.In>;
+      // @ts-expect-error branch-local optional exitDuration is omitted on .In with non-empty poseProps
+      <BranchOptionalExit.In kind="manual" exitDuration={150} from={0}>
         {child}
-      </MixedExit.In>;
-      // @ts-expect-error exitDuration is required in the 'manual' branch
-      <MixedExit.In kind="manual" from={0}>
-        {child}
-      </MixedExit.In>;
+      </BranchOptionalExit.In>;
 
       // 3. Per-branch value-type compatibility rejects swapped types across union branches.
       type SwappedUnion = { kind: 'a'; from?: number; to?: string } | { kind: 'b'; from?: string; to?: number };
@@ -920,8 +950,7 @@ describe('createPresenceComponent', () => {
       type RequiredUndefinedParams = {
         from?: number;
         to?: number;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        exitDuration: any;
+        exitDuration?: number;
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         mode: any;
       };
@@ -939,6 +968,21 @@ describe('createPresenceComponent', () => {
       >;
       type RequiredUndefinedOutSound = AssertTrue<
         IsSound<MotionParamsOf<typeof RequiredUndefined.Out>, RequiredUndefinedParams>
+      >;
+      // Required `exitDuration: any` is also rejected on non-empty poseProps (allowed only on poseProps: []).
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      type RequiredAnyExitParams = { from?: number; to?: number; exitDuration: any };
+      createPresenceComponent(stubMotion as PresenceMotionFn<RequiredAnyExitParams>, {
+        poseProps: [
+          // @ts-expect-error required exitDuration: any cannot be stripped on .In with non-empty poseProps
+          { from: 'from', to: 'to' },
+        ],
+      });
+      const RequiredAnyExitEmpty = createPresenceComponent(stubMotion as PresenceMotionFn<RequiredAnyExitParams>, {
+        poseProps: [],
+      });
+      type RequiredAnyExitEmptyInSound = AssertTrue<
+        IsSound<MotionParamsOf<typeof RequiredAnyExitEmpty.In>, RequiredAnyExitParams>
       >;
 
       // 6. Discriminated union intersected with pose keys
@@ -969,13 +1013,20 @@ describe('createPresenceComponent', () => {
       type BranchOnlyInSound = AssertTrue<IsSound<MotionParamsOf<typeof BranchOnly.In>, BranchOnlyUnion>>;
       type BranchOnlyOutSound = AssertTrue<IsSound<MotionParamsOf<typeof BranchOnly.Out>, BranchOnlyUnion>>;
 
-      // 8. Branch-required exit* key (must stay required in the branch that requires it on .In)
+      // 8. Branch-required exit* keys are rejected with non-empty poseProps and preserved with poseProps: [];
+      // branch-local optional exit* keys are omitted on .In with non-empty poseProps and remain sound.
       type BranchRequiredExitUnion = { from?: number; present?: number; to?: number } & (
         | { kind: 'auto'; exitDuration?: number; exitEasing?: string }
         | { kind: 'manual'; exitDuration: number; exitEasing: string }
       );
+      createPresenceComponent(stubMotion as PresenceMotionFn<BranchRequiredExitUnion>, {
+        poseProps: [
+          // @ts-expect-error branch-required exitDuration/exitEasing cannot be stripped on .In
+          { from: 'from', in: 'present', to: 'to' },
+        ],
+      });
       const BranchRequiredExit = createPresenceComponent(stubMotion as PresenceMotionFn<BranchRequiredExitUnion>, {
-        poseProps: [{ from: 'from', in: 'present', to: 'to' }],
+        poseProps: [],
       });
       type BranchRequiredExitInSound = AssertTrue<
         IsSound<MotionParamsOf<typeof BranchRequiredExit.In>, BranchRequiredExitUnion>
@@ -983,10 +1034,33 @@ describe('createPresenceComponent', () => {
       type BranchRequiredExitOutSound = AssertTrue<
         IsSound<MotionParamsOf<typeof BranchRequiredExit.Out>, BranchRequiredExitUnion>
       >;
+      type BranchOptionalExitUnionSound = { from?: number; present?: number; to?: number } & (
+        | { kind: 'auto' }
+        | { kind: 'manual'; exitDuration?: number; exitEasing?: string }
+      );
+      const BranchOptionalExitSound = createPresenceComponent(
+        stubMotion as PresenceMotionFn<BranchOptionalExitUnionSound>,
+        {
+          poseProps: [{ from: 'from', in: 'present', to: 'to' }],
+        },
+      );
+      type BranchOptionalExitInSound = AssertTrue<
+        IsSound<MotionParamsOf<typeof BranchOptionalExitSound.In>, BranchOptionalExitUnionSound>
+      >;
+      type BranchOptionalExitOutSound = AssertTrue<
+        IsSound<MotionParamsOf<typeof BranchOptionalExitSound.Out>, BranchOptionalExitUnionSound>
+      >;
 
-      // 9. Spread props carrying incompatible omitted pose keys are stripped at runtime before reaching presenceFn
-      // (while preserving variant defaults on those keys).
-      type StringPoseParams = { from?: string; present?: string; to?: string };
+      // 9. Spread props carrying incompatible omitted pose keys and exit* timing keys are stripped at runtime before
+      // reaching presenceFn (while preserving variant defaults on those keys).
+      type StringPoseParams = {
+        from?: string;
+        present?: string;
+        to?: string;
+        exitDuration?: number;
+        exitEasing?: string;
+        exitDelay?: number;
+      };
       let receivedInSpread: Partial<StringPoseParams> | undefined;
       let receivedOutSpread: Partial<StringPoseParams> | undefined;
       const StringPose = createPresenceComponent(
@@ -997,6 +1071,7 @@ describe('createPresenceComponent', () => {
             enter: {
               ...options,
               keyframes: [{ opacity: params.present ? Number(params.present.trim().length > 0) : 1 }],
+              duration: params.exitDuration !== undefined ? Number(params.exitDuration.toFixed(0)) : 100,
             },
             exit: { ...options, keyframes: [{ opacity: params.from ? Number(params.from.trim().length > 0) : 0 }] },
           };
@@ -1006,9 +1081,17 @@ describe('createPresenceComponent', () => {
       const StringPoseVariant = createPresenceComponentVariant(StringPose, {
         from: 'variantFrom',
         present: 'variantPresent',
+        exitDuration: 150,
       });
       const { ElementMock } = createElementMock();
-      const spreadIn = { from: '0px', present: 42, to: 99 };
+      const spreadIn = {
+        from: '0px',
+        present: 42,
+        to: 99,
+        exitDuration: 'bad',
+        exitEasing: 123,
+        exitDelay: 'bad',
+      };
       const { unmount: unmountIn } = render(
         <StringPoseVariant.In {...spreadIn}>
           <ElementMock />
@@ -1017,6 +1100,9 @@ describe('createPresenceComponent', () => {
       expect(receivedInSpread?.from).toBe('0px');
       expect(receivedInSpread?.present).toBe('variantPresent');
       expect(Object.prototype.hasOwnProperty.call(receivedInSpread, 'to')).toBe(false);
+      expect(receivedInSpread?.exitDuration).toBe(150);
+      expect(Object.prototype.hasOwnProperty.call(receivedInSpread, 'exitEasing')).toBe(false);
+      expect(Object.prototype.hasOwnProperty.call(receivedInSpread, 'exitDelay')).toBe(false);
       unmountIn();
 
       const spreadOut = { to: '24px', from: 42, present: 99 };
@@ -1030,7 +1116,7 @@ describe('createPresenceComponent', () => {
       expect(receivedOutSpread?.present).toBe('variantPresent');
       unmountOut();
 
-      // 10. Index signatures preserve explicit required literal keys on .In/.Out and reject mapping index keys
+      // 10. Index signatures, reserved keys, overlapping templates, and `any`-typed endpoints
       type IndexedParams = { [i: number]: number; 0: number; from?: number; to?: number };
       const Indexed = createPresenceComponent(stubMotion as PresenceMotionFn<IndexedParams>, {
         poseProps: [{ from: 'from', to: 'to' }],
@@ -1058,6 +1144,46 @@ describe('createPresenceComponent', () => {
           { from: 'from', to: 'xReq' },
         ],
       });
+      type OverlappingTemplateParams = { [k: `x${string}`]: number } & { xFrom?: number; to?: number };
+      createPresenceComponent(stubMotion as PresenceMotionFn<OverlappingTemplateParams>, {
+        poseProps: [
+          // @ts-expect-error optional key shadowed by an overlapping template index signature cannot be mapped
+          { from: 'xFrom', to: 'to' },
+        ],
+      });
+      type NumericStringUnion =
+        | { '0'?: number; from?: number; to?: number }
+        | { 0: number; [k: `${number}`]: number; from?: number; to?: number };
+      createPresenceComponent(stubMotion as PresenceMotionFn<NumericStringUnion>, {
+        poseProps: [
+          // @ts-expect-error '0' is optional in one branch but required numeric 0 in the other branch
+          { from: '0', to: 'to' },
+        ],
+      });
+      type ElementParam = { element?: number; to?: number };
+      createPresenceComponent(stubMotion as PresenceMotionFn<ElementParam>, {
+        poseProps: [
+          // @ts-expect-error reserved 'element' runtime key cannot be mapped in poseProps
+          { from: 'element', to: 'to' },
+        ],
+      });
+      type AnyBranchUnion =
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        { kind: 'a'; from?: any; to?: number } | { kind: 'b'; from?: string; to?: number };
+      createPresenceComponent(stubMotion as PresenceMotionFn<AnyBranchUnion>, {
+        poseProps: [
+          // @ts-expect-error `any`-typed endpoint cannot bypass per-branch compatibility checks
+          { from: 'from', to: 'to' },
+        ],
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      type SingleAnyEndpoint = { from?: any; to?: number };
+      createPresenceComponent(stubMotion as PresenceMotionFn<SingleAnyEndpoint>, {
+        poseProps: [
+          // @ts-expect-error `any`-typed optional endpoint cannot be mapped in poseProps
+          { from: 'from', to: 'to' },
+        ],
+      });
       type ProtoParams = { __proto__?: number; to?: number };
       createPresenceComponent(stubMotion as PresenceMotionFn<ProtoParams>, {
         poseProps: [
@@ -1066,7 +1192,8 @@ describe('createPresenceComponent', () => {
         ],
       });
 
-      // 11. Timing keys (BasePresenceParams) cannot be mapped in poseProps
+      // 11. Timing keys (BasePresenceParams) cannot be mapped in poseProps, and .Out timing forwarding requires
+      // ordinary timing keys to be assignable to their exit* counterparts in every union branch.
       createPresenceComponent(stubMotion as PresenceMotionFn<PlainParams>, {
         poseProps: [
           // @ts-expect-error timing keys cannot be mapped in poseProps
@@ -1080,6 +1207,37 @@ describe('createPresenceComponent', () => {
             { from: 'duration', to: 'exitDuration', neutral: 0 },
           ],
         ],
+      });
+      type IncompatibleTimingParams = { from?: number; to?: number; duration?: string; exitDuration?: number };
+      createPresenceComponent(stubMotion as PresenceMotionFn<IncompatibleTimingParams>, {
+        // @ts-expect-error duration (string) is not assignable to exitDuration (number) for .Out timing forwarding
+        poseProps: [{ from: 'from', to: 'to' }],
+      });
+      createPresenceComponent(stubMotion as PresenceMotionFn<IncompatibleTimingParams>, {
+        // @ts-expect-error empty poseProps: [] also opts .Out into timing forwarding and rejects incompatible timing
+        poseProps: [],
+      });
+      type NarrowExitTimingParams = {
+        from?: number;
+        to?: number;
+        duration?: number;
+        exitDuration?: 0;
+      };
+      createPresenceComponent(stubMotion as PresenceMotionFn<NarrowExitTimingParams>, {
+        // @ts-expect-error duration (number) is not assignable to narrowed exitDuration (0)
+        poseProps: [{ from: 'from', to: 'to' }],
+      });
+      createPresenceComponent(stubMotion as PresenceMotionFn<NarrowExitTimingParams>, {
+        // @ts-expect-error duration (number) is not assignable to narrowed exitDuration (0) even with poseProps: []
+        poseProps: [],
+      });
+      type BranchIncompatibleTimingUnion = { from?: number; to?: number } & (
+        | { kind: 'ok'; duration?: number; exitDuration?: number }
+        | { kind: 'bad'; duration?: string; exitDuration?: number }
+      );
+      createPresenceComponent(stubMotion as PresenceMotionFn<BranchIncompatibleTimingUnion>, {
+        // @ts-expect-error duration is incompatible with exitDuration in the 'bad' union branch
+        poseProps: [],
       });
 
       // 12. PresenceComponent preserves contravariant inference for generic slot mergers
@@ -1110,18 +1268,40 @@ describe('createPresenceComponent', () => {
         { size: 'small' },
       );
       expect(mergedBackdropSlot).toBeDefined();
+      // Concrete upcasts work across React 16–19; unresolved generic upcasts require React 19's FunctionComponent.
+      const concreteUpcast: PresenceComponent<PlainParams> = Plain;
+      expect(concreteUpcast).toBe(Plain);
       const upcastFixedOmit = <P extends { duration?: number; exitDuration?: number; from?: number; to?: number }>(
         component: PresenceComponent<P, 'to', 'from'>,
       ): PresenceComponent<P> => component;
       const upcastGenericOmit = <
         P extends Record<string, MotionParam>,
-        InOmit extends keyof P,
-        OutOmit extends keyof P,
+        InOmit extends PropertyKey,
+        OutOmit extends PropertyKey,
       >(
         component: PresenceComponent<P, InOmit, OutOmit>,
       ): PresenceComponent<P> => component;
       expect(typeof upcastFixedOmit).toBe('function');
       expect(typeof upcastGenericOmit).toBe('function');
+
+      // 13. createPresenceComponentVariant preserves distributive Partial<MotionParams> for union params
+      type UnionVariantParams =
+        | { kind: 'n'; value: number; step?: number; from?: number; to?: number }
+        | { kind: 's'; value: string; upper?: boolean; from?: number; to?: number };
+      const UnionPlain = createPresenceComponent(stubMotion as PresenceMotionFn<UnionVariantParams>);
+      const UnionWithPose = createPresenceComponent(stubMotion as PresenceMotionFn<UnionVariantParams>, {
+        poseProps: [{ from: 'from', to: 'to' }],
+      });
+      const UnionPlainVariantN = createPresenceComponentVariant(UnionPlain, { kind: 'n', step: 2 });
+      const UnionPlainVariantS = createPresenceComponentVariant(UnionPlain, { kind: 's', upper: true });
+      const UnionPoseVariantN = createPresenceComponentVariant(UnionWithPose, { kind: 'n', step: 2, from: 0 });
+      expect(UnionPlainVariantN).toBeDefined();
+      expect(UnionPlainVariantS).toBeDefined();
+      expect(UnionPoseVariantN).toBeDefined();
+      // @ts-expect-error value must match the 'n' union branch
+      createPresenceComponentVariant(UnionPlain, { kind: 'n', value: 'bad' });
+      // @ts-expect-error upper belongs to the 's' branch, not the 'n' branch
+      createPresenceComponentVariant(UnionWithPose, { kind: 'n', upper: true });
 
       const soundProofs: [
         PlainInSound,
@@ -1134,15 +1314,40 @@ describe('createPresenceComponent', () => {
         AbsentInOneBranchOutSound,
         RequiredUndefinedInSound,
         RequiredUndefinedOutSound,
+        RequiredAnyExitEmptyInSound,
         DiscriminatedPoseInSound,
         DiscriminatedPoseOutSound,
         BranchOnlyInSound,
         BranchOnlyOutSound,
         BranchRequiredExitInSound,
         BranchRequiredExitOutSound,
+        BranchOptionalExitInSound,
+        BranchOptionalExitOutSound,
         IndexedInSound,
         IndexedOutSound,
-      ] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
+      ] = [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+      ];
       expect(soundProofs.every(Boolean)).toBe(true);
     });
 
@@ -1273,31 +1478,31 @@ describe('createPresenceComponent', () => {
                     unmount();
                   }
 
-                  // .In never forwards ordinary timing props onto exit*; cover caller exit* on modes where .In accepts it
-                  const inAcceptsExit = mode.label !== 'non-empty poseProps';
-                  if (!hasCallerExitX || inAcceptsExit) {
-                    const expectOwnInExitX = hasCallerExitX || hasVariantExitX;
-                    const expectedInExitX = hasCallerExitX
-                      ? spec.callerExitVal
-                      : hasVariantExitX
-                      ? spec.variantExitVal
-                      : undefined;
-                    received = undefined;
-                    const InComp = NestedVariant.In as React.ComponentType<
-                      Record<string, unknown> & { children: React.ReactElement }
-                    >;
-                    const { unmount } = render(
-                      <InComp {...callerProps}>
-                        <ElementMock />
-                      </InComp>,
-                    );
-                    expect(received).toBeDefined();
-                    expect(Object.prototype.hasOwnProperty.call(received, spec.srcKey)).toBe(expectOwnX);
-                    expect(Object.prototype.hasOwnProperty.call(received, spec.exitKey)).toBe(expectOwnInExitX);
-                    expect(received?.[spec.srcKey]).toBe(expectedX);
-                    expect(received?.[spec.exitKey]).toBe(expectedInExitX);
-                    unmount();
-                  }
+                  // .In never forwards ordinary timing props onto exit*; on non-empty poseProps it also strips caller
+                  // exit* props (matching compile-time omission) while preserving variant exit* defaults.
+                  const inStripsCallerExit = mode.label === 'non-empty poseProps';
+                  const effectiveCallerExitX = hasCallerExitX && !inStripsCallerExit;
+                  const expectOwnInExitX = effectiveCallerExitX || hasVariantExitX;
+                  const expectedInExitX = effectiveCallerExitX
+                    ? spec.callerExitVal
+                    : hasVariantExitX
+                    ? spec.variantExitVal
+                    : undefined;
+                  received = undefined;
+                  const InComp = NestedVariant.In as React.ComponentType<
+                    Record<string, unknown> & { children: React.ReactElement }
+                  >;
+                  const { unmount } = render(
+                    <InComp {...callerProps}>
+                      <ElementMock />
+                    </InComp>,
+                  );
+                  expect(received).toBeDefined();
+                  expect(Object.prototype.hasOwnProperty.call(received, spec.srcKey)).toBe(expectOwnX);
+                  expect(Object.prototype.hasOwnProperty.call(received, spec.exitKey)).toBe(expectOwnInExitX);
+                  expect(received?.[spec.srcKey]).toBe(expectedX);
+                  expect(received?.[spec.exitKey]).toBe(expectedInExitX);
+                  unmount();
                 }
               }
             }

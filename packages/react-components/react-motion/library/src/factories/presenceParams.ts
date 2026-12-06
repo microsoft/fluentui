@@ -9,6 +9,7 @@ type ExitTimingSuffix = {
 }[keyof BasePresenceParams];
 
 const EXIT_TIMING_SUFFIXES: readonly ExitTimingSuffix[] = ['Duration', 'Easing', 'Delay'];
+export const EXIT_TIMING_KEYS: readonly `exit${ExitTimingSuffix}`[] = ['exitDuration', 'exitEasing', 'exitDelay'];
 const POSE_ENDPOINTS = ['from', 'in', 'to'] as const;
 const hasOwn = Object.prototype.hasOwnProperty;
 

@@ -33,11 +33,11 @@ export function createPresenceFnVariant<MotionParams extends Record<string, Moti
  */
 export function createPresenceComponentVariant<
   MotionParams extends Record<string, MotionParam> = {},
-  InOmit extends keyof MotionParams = never,
-  OutOmit extends keyof MotionParams = never,
+  InOmit extends PropertyKey = never,
+  OutOmit extends PropertyKey = never,
 >(
   component: PresenceComponent<MotionParams, InOmit, OutOmit>,
-  variantParams: Partial<NoInfer<MotionParams>>,
+  variantParams: NoInfer<Partial<MotionParams>>,
 ): PresenceComponent<MotionParams, InOmit, OutOmit> {
   const originalFn = component[PRESENCE_MOTION_DEFINITION];
   // The variant params become new defaults, but they can still be overridden by runtime params.
