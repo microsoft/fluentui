@@ -31,7 +31,7 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
 export function createMotionComponentVariant<MotionParams extends Record<string, MotionParam> = {}>(component: MotionComponent<MotionParams>, variantParams: Partial<MotionParams>): MotionComponent<MotionParams>;
 
 // @public
-export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}, FromKeys extends keyof MotionParams = never, ToKeys extends keyof MotionParams = never, InKeys extends keyof MotionParams = never>(value: PresenceMotion | PresenceMotionFn<MotionParams>, options?: PresenceComponentOptions<MotionParams, FromKeys, ToKeys, InKeys>): PresenceComponent<MotionParams, PresenceInOmit<MotionParams, FromKeys, ToKeys, InKeys>, PresenceOutOmit<MotionParams, FromKeys, InKeys>>;
+export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}, const PoseProps extends readonly PosePropEntry<MotionParams>[] = readonly []>(value: PresenceMotion | PresenceMotionFn<MotionParams>, ...args: PresenceOptionsArgs<MotionParams, PoseProps>): PresenceComponent<MotionParams, PresenceInOmit<MotionParams, PoseProps>, PresenceOutOmit<MotionParams, PoseProps>>;
 
 // @public
 export function createPresenceComponentVariant<MotionParams extends Record<string, MotionParam> = {}, InOmit extends PropertyKey = never, OutOmit extends PropertyKey = never>(component: PresenceComponent<MotionParams, InOmit, OutOmit>, variantParams: NoInfer<Partial<MotionParams>>): PresenceComponent<MotionParams, InOmit, OutOmit>;
@@ -145,8 +145,8 @@ export type PresenceComponent<MotionParams extends Record<string, MotionParam> =
 };
 
 // @public
-export type PresenceComponentOptions<MotionParams extends Record<string, MotionParam>, FromKeys extends keyof MotionParams = never, ToKeys extends keyof MotionParams = never, InKeys extends keyof MotionParams = never> = [IncompatibleOutTimingInSomeBranch<MotionParams>] extends [never] ? {
-    poseProps: readonly PosePropEntry<MotionParams, FromKeys, ToKeys, InKeys>[];
+export type PresenceComponentOptions<MotionParams extends Record<string, MotionParam>, PoseProps extends readonly PosePropEntry<MotionParams>[] = readonly PosePropEntry<MotionParams>[]> = [IncompatibleOutTimingInSomeBranch<MotionParams>] extends [never] ? {
+    poseProps: PoseProps & NoInfer<ValidatePoseProps<PoseProps>>;
 } : {
     poseProps: never;
 };
