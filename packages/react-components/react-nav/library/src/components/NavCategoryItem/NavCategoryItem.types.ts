@@ -26,6 +26,7 @@ export type NavCategoryItemSlots = {
 
   /**
    * Expand icon motion slot.
+   * @type Slot
    */
   expandIconMotion?: Slot<PresenceMotionSlotProps>;
 };

@@ -4,6 +4,10 @@ import type { ComponentProps, ComponentState, Slot } from '@fluentui/react-utili
 
 export type AccordionPanelSlots = {
   root: NonNullable<Slot<'div'>>;
+  /**
+   * Collapse motion slot.
+   * @type Slot
+   */
   collapseMotion?: Slot<PresenceMotionSlotProps<CollapseParams>>;
 };
 
