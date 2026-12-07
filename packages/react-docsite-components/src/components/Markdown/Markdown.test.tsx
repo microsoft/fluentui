@@ -54,12 +54,19 @@ describe('Markdown HTML URL attributes', () => {
     expect(props.src === undefined || props.src === 'https://example.com/').toBe(true);
   });
 
-  it('normalizes safe aliases before rendering native HTML elements', () => {
-    const html = renderToStaticMarkup(<Markdown>{'<iframe SRC="https://example.com/"></iframe>'}</Markdown>);
+  it.each(['SRC', 'sRc', 'HREF', 'hReF'])('omits unsafe %s URLs when rendering native HTML elements', attribute => {
+    const html = renderToStaticMarkup(<Markdown>{`<iframe ${attribute}="${scriptUrl}"></iframe>`}</Markdown>);
 
     expect(html).toContain('<iframe');
+    expect(html).not.toContain(`${attribute}=`);
+    expect(html).not.toContain(`${attribute.toLowerCase()}=`);
+    expect(html).not.toContain(scriptUrl);
+  });
+
+  it('preserves safe canonical URLs when rendering native HTML elements', () => {
+    const html = renderToStaticMarkup(<Markdown>{'<iframe src="https://example.com/"></iframe>'}</Markdown>);
+
     expect(html).toContain('src="https://example.com/"');
-    expect(html).not.toContain(' SRC=');
   });
 
   it.each(['src', 'href'])('preserves canonical %s URL sanitization', attribute => {
@@ -75,11 +82,10 @@ describe('Markdown HTML URL attributes', () => {
     expect(props.href).toBe(url);
   });
 
-  it.each(['SRC', 'sRc', 'HREF', 'hReF'])('normalizes safe %s attributes before overrides', attribute => {
+  it.each(['SRC', 'sRc', 'HREF', 'hReF'])('preserves safe %s attributes for overrides', attribute => {
     const props = getRenderedProps(`<iframe ${attribute}="https://example.com/"></iframe>`);
 
-    expect(props).not.toHaveProperty(attribute);
-    expect(props[attribute.toLowerCase()]).toBe('https://example.com/');
+    expect(props[attribute]).toBe('https://example.com/');
   });
 
   it.each(['a', 'img'])('filters aliases when the built-in %s override is replaced', tag => {
