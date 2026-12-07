@@ -69,6 +69,7 @@ From the workspace root, run the skill tests and optionally inspect a read-only 
 
 ```bash
 node --test .agents/skills/assign-prs/scripts/planner.test.mjs
+node --test .agents/skills/assign-prs/scripts/request-review.test.mjs
 node ./.agents/skills/assign-prs/scripts/plan.mjs --repo microsoft/monosize --account LOGIN
 ```
 
@@ -76,6 +77,37 @@ The tests check every profile against the shared JSON Schema and exercise the pl
 that reviewer area names exist, repos and queues are unique, and logins are unique within a profile.
 The plan command is read-only. It verifies GitHub account and permissions, resolves live team
 membership, and reports drift and uncovered PRs before anyone approves a review request.
+
+### Request preservation
+
+After the approval and per-PR checks in Step 6, `scripts/request-review.mjs` makes one approved
+addition using `gh api graphql` and `requestReviewsByLogin` with `union: true`. GitHub documents
+[`union`](https://docs.github.com/en/graphql/reference/input-objects#requestreviewsbylogininput)
+as "Add users to the set rather than replace." Unlike `gh pr edit --add-reviewer`, it does not
+reconstruct or replace the existing requests.
+
+The helper captures existing environment credentials or the active github.com account's token
+once, verifies the login against `--account`, and pins it in a child-process `GH_TOKEN` for every
+API read and mutation. It never changes shared login state or logs credentials. Tests simulate
+an account switch immediately before the mutation and verify that the addition and its evidence
+still use the selected account. Missing credentials and mismatched identities stop before mutation.
+
+The helper records all individual and team requests before and after each addition. Missing
+requests are matched by node ID against submitted reviews (including reviews on behalf of teams)
+and new `ReviewRequestRemovedEvent` entries. Only a missing, unreviewed request with a matching
+new removal event by the pinned account at or after the addition stops the whole run. Other
+disappearances are reported as information. Restoration and permission changes are never attempted.
+
+The time boundary comes from GitHub's HTTP `Date` header on the final pre-mutation timeline
+page, not the runner's clock. This keeps timestamp comparisons on GitHub's clock while the
+baseline event IDs exclude previously observed removals. Missing or invalid server time stops
+the run before requesting a review. Tests cover runner clocks ahead of and behind GitHub.
+
+Exit codes are 0 for a verified pending addition, 1 for a failed addition whose preservation was
+checked, and 2 for a confirmed removal or incomplete verification. Step 6 must stop the entire
+run on code 2 or any unexpected failure. The helper does not replace the skill's approval,
+request cap, identity, eligibility, or shortfall checks. Preserve its JSON output in the run log.
+The request tests use a fake GitHub transport; they never change reviewers on live PRs.
 
 ## Adding another repository
 
@@ -91,7 +123,8 @@ membership, and reports drift and uncovered PRs before anyone approves a review 
    eligibility, while its open review load is balanced across the selected repositories.
 4. Validate and run a read-only `--repo` plan. Confirm representative PR paths, requested teams,
    permission to request reviews, and the effective reviewer pool with the repository maintainers
-   before approving any requests. New or changed plans require a fresh approval.
+   before approving any requests. New or changed plans require a fresh approval. Keep a new
+   repository out of scheduled `--apply` runs until one manually approved run has confirmed its profile.
 
 The initial icons, contrib and monosize profiles intentionally keep eligibility narrow pending
 maintainer confirmation. In particular, assets and native platforms in icons and independently
