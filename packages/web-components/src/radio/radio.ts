@@ -95,6 +95,22 @@ export class Radio extends BaseCheckbox {
   }
 
   /**
+   * Sets a custom validity message.
+   *
+   * @param message - The message to set.
+   * @public
+   */
+  public setCustomValidity(message: string): void {
+    this.customValidityMessage = message;
+    this.setValidity({ valueMissing: this.elementInternals.validity.valueMissing });
+
+    const radioGroup = this.getRadioGroup();
+    if (radioGroup?.isConnected && radioGroup.radios?.includes(this) && !isRadioGroupConnecting(radioGroup)) {
+      radioGroup.setValidity();
+    }
+  }
+
+  /**
    * Sets the validity of the control.
    *
    * @internal

@@ -232,7 +232,11 @@ export class BaseCheckbox extends FASTElement {
    * @internal
    */
   private _validationFallbackMessage: string = '';
-  private customValidityMessage: string = '';
+
+  /**
+   * @internal
+   */
+  protected customValidityMessage: string = '';
 
   private getValidationFallbackMessage(): string {
     if (!this._validationFallbackMessage) {

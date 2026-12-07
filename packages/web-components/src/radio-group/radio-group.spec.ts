@@ -610,6 +610,36 @@ test.describe('RadioGroup', () => {
     await expect(element).toHaveJSProperty('checkedIndex', 1);
   });
 
+  test('should clear custom validity synchronously before a reconnecting group detaches', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate(/* html */ `
+      <form id="host">
+        <${tagName} required>
+          <${RadioTagName}></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    const validity = await element.evaluate((node: RadioGroup) => {
+      const form = node.closest('form')!;
+      const radio = node.radios[0];
+      radio.setCustomValidity('Custom error');
+      node.remove();
+      form.append(node);
+      radio.setCustomValidity('');
+      node.remove();
+
+      return {
+        customError: radio.validity.customError,
+        message: radio.validationMessage,
+      };
+    });
+
+    expect(validity.customError).toBe(false);
+    expect(validity.message).not.toBe('Custom error');
+  });
+
   test('should prefer the enabled checked radio when reconnecting', async ({ fastPage, page }) => {
     const { element } = fastPage;
     const radios = element.locator(RadioTagName);

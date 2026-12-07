@@ -520,6 +520,8 @@ export class BaseCheckbox extends FASTElement {
     clickHandler(e: MouseEvent): boolean | void;
     // (undocumented)
     connectedCallback(): void;
+    // @internal (undocumented)
+    protected customValidityMessage: string;
     disabled?: boolean;
     disabledAttribute?: boolean;
     // @internal
@@ -3460,6 +3462,7 @@ export class Radio extends BaseCheckbox {
     static readonly elementIdentity = "radio";
     // @internal @override
     protected requiredChanged(): void;
+    setCustomValidity(message: string): void;
     // @internal @override
     setFormValue(): void;
     // @internal @override
