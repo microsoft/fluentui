@@ -104,6 +104,16 @@
         "default": "./lib-commonjs/accordion.cjs"
       }
     },
+    "./aria": {
+      "import": {
+        "types": "./dist/aria.d.ts",
+        "default": "./lib/aria.js"
+      },
+      "require": {
+        "types": "./dist/aria.d.cts",
+        "default": "./lib-commonjs/aria.cjs"
+      }
+    },
     "./avatar": {
       "import": {
         "types": "./dist/avatar.d.ts",

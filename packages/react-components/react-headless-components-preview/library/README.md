@@ -12,13 +12,34 @@ Headless components expose resolved interaction and structural state through `da
 
 Existing attributes retain their current names and value semantics. Visual axes such as appearance, size, and shape are intentionally not part of the headless contract.
 
+## Shared utilities
+
+The package is self-contained: the runtime helpers needed to build on top of headless components are
+re-exported from dedicated subpaths, mirroring the curated surface of `@fluentui/react-components`
+(deprecated APIs are not re-exported):
+
+- `@fluentui/react-headless-components-preview/utils` — slot and JSX helpers, SSR and ID providers,
+  and common hooks from `@fluentui/react-utilities` (`slot`, `assertSlots`, `useId`, `useMergedRefs`,
+  `ForwardRefComponent`, ...).
+- `@fluentui/react-headless-components-preview/aria` — live-region announcement APIs from
+  `@fluentui/react-aria` (`AriaLiveAnnouncer`, `useTypingAnnounce`, ...), plus the announce context
+  from `@fluentui/react-shared-contexts` (`AnnounceProvider`, `useAnnounce`).
+- `@fluentui/react-headless-components-preview/positioning` — `usePositioning` and its helpers, plus
+  `PositioningConfigurationProvider` to override positioning options for every positioned component
+  in a subtree.
+
+```tsx
+import { slot, assertSlots, useId } from '@fluentui/react-headless-components-preview/utils';
+import { AriaLiveAnnouncer, useAnnounce } from '@fluentui/react-headless-components-preview/aria';
+```
+
 ## Bundle-size fixtures
 
 Each public subpath has a generated fixture in `bundle-size/`, declared in
 `project.json#metadata.bundleSizeFixtures`. A component fixture measures the entire entry point,
 including its child components, hooks, render functions, and runtime helpers. It is not the size of
-importing only one component. The `positioning`, `provider`, and `utils` entry points are measured
-separately as well.
+importing only one component. The `aria`, `positioning`, `provider`, and `utils` entry points are
+measured separately as well.
 
 ```sh
 yarn nx sync
