@@ -10,11 +10,74 @@ export const triageLabel = 'Needs: Triage :mag:';
 const loginPattern = /^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i;
 const classifications = ['bug', 'feature', 'question', 'a11y', 'needs-repro', 'duplicate', 'not-an-issue'];
 const authorityFailure = message => /\b(?:401|403)\b|bad credentials|resource not accessible/i.test(message);
+export const automationMarker = '<!-- triage-issues:automated -->';
+const automationFooter = `\n\n---\n${automationMarker}\n<sub>Automated SHIELD triage by the Fluent UI \`triage-issues\` skill. A maintainer reviews any open follow-ups.</sub>`;
+// Later runs use the marker to recognize earlier helper triage; drafts never need to include it.
+export const publishedComment = draft =>
+  draft.replace(/\r\n/g, '\n').trimEnd().endsWith(automationFooter) ? draft : `${draft.trimEnd()}${automationFooter}`;
+// Activity by the acting account that marks an issue as handled, and passive events that are not new input.
+const handlingEvents = new Set(['labeled', 'unlabeled', 'assigned', 'unassigned']);
+const passiveEvents = new Set(['mentioned', 'subscribed', 'unsubscribed']);
+const trustedAssociations = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+const isBot = user => user?.type === 'Bot' || (typeof user?.login === 'string' && user.login.endsWith('[bot]'));
 
 function assert(condition, message) {
   if (!condition) {
     throw new Error(message);
   }
+}
+
+function parseOptions(args, invocation = false) {
+  const parsed = parseArgs({
+    args,
+    allowPositionals: !invocation,
+    tokens: true,
+    options: {
+      repo: { type: 'string' },
+      account: { type: 'string' },
+      task: { type: 'string' },
+      apply: { type: 'boolean' },
+      ...(invocation ? {} : { plan: { type: 'string' }, approved: { type: 'boolean' } }),
+    },
+  });
+  const seen = new Set();
+  for (const token of parsed.tokens.filter(token => token.kind === 'option')) {
+    assert(!seen.has(token.name), `Conflicting or repeated --${token.name}`);
+    seen.add(token.name);
+  }
+  if (parsed.values.task !== undefined) {
+    assert(/^[1-9]\d*$/.test(parsed.values.task), '--task must be a positive issue number');
+    parsed.values.task = Number(parsed.values.task);
+  }
+  return parsed;
+}
+
+function checkOptions(options) {
+  assert(options.repo === repo, `Only explicit --repo ${repo} is supported`);
+  assert(loginPattern.test(options.account ?? ''), 'An explicit --account LOGIN is required');
+  assert(
+    options.task === undefined || (Number.isSafeInteger(options.task) && options.task > 0),
+    '--task must be a positive issue number',
+  );
+  assert(!(options.apply && options.approved), 'Choose unattended --apply or interactive --approved, not both');
+  assert(!options.apply || options.task !== undefined, 'Unattended --apply requires --task');
+  assert(!options.approved || options.task === undefined, 'Task-issue runs require --apply, not --approved');
+}
+
+export function taskInvocation(body, task) {
+  assert(typeof body === 'string', 'Task issue body is missing');
+  const matches = [...body.matchAll(/\/triage-issues(?=[\s`]|$)([^\r\n`]*)/g)];
+  assert(matches.length === 1, 'Task issue must contain exactly one /triage-issues invocation');
+  let options;
+  try {
+    options = parseOptions(matches[0][1].trim().split(/\s+/).filter(Boolean), true).values;
+    checkOptions(options);
+  } catch (error) {
+    throw new Error(`Task issue invocation: ${error.message}`);
+  }
+  assert(options.apply === true, 'Task issue invocation requires --apply');
+  assert(options.task === task, 'Task issue invocation --task must match the host-provided task issue');
+  return options;
 }
 
 function runGh(args, input, env) {
@@ -30,13 +93,8 @@ function runGh(args, input, env) {
 
 // Keep one credential for the entire snapshot/apply process, including failure readback.
 export function connect(options, { gh = runGh, environment = process.env } = {}) {
-  assert(options.repo === repo, `Only --repo ${repo} is supported`);
-  assert(loginPattern.test(options.account ?? ''), 'An explicit --account LOGIN is required');
-  assert(
-    options.task === undefined || (Number.isSafeInteger(options.task) && options.task > 0),
-    '--task must be a positive issue number',
-  );
-  assert(!options.requester || loginPattern.test(options.requester), 'Invalid --requester login');
+  options = Object.freeze({ ...options });
+  checkOptions(options);
   const env = { ...environment, GH_HOST: 'github.com', GH_PROMPT_DISABLED: '1', GH_PAGER: 'cat' };
   delete env.GH_DEBUG;
   delete env.DEBUG;
@@ -65,18 +123,83 @@ export function connect(options, { gh = runGh, environment = process.env } = {})
       throw new Error(error.message.replaceAll(token, '[REDACTED]'));
     }
   };
-  const verify = () => {
+  const verify = (context = options) => {
+    checkOptions(context);
+    assert(
+      context.repo === options.repo && same(context.account, options.account) && context.task === options.task,
+      'Authorization repository, account or requesting task does not match the pinned connection',
+    );
     const user = api('user');
-    assert(user.type === 'User' && user.login?.toLowerCase() === options.account.toLowerCase(), 'Wrong acting account');
+    assert(
+      user.type === 'User' && user.login?.toLowerCase() === options.account.toLowerCase(),
+      `Wrong acting account: the credential belongs to ${
+        typeof user.login === 'string' ? user.login : 'an unknown account'
+      }, not --account ${options.account}; provide that account's credential`,
+    );
     const repository = api(`repos/${repo}`);
     assert(repository.full_name === repo, 'Wrong repository returned by GitHub');
     assert(
       repository.permissions?.triage || repository.permissions?.push,
       'Acting account needs triage or write access',
     );
-    if (options.requester) {
-      const permission = api(`repos/${repo}/collaborators/${options.requester}/permission`).permission;
-      assert(['write', 'maintain', 'admin'].includes(permission), 'Requester needs write, maintain or admin access');
+    if (context.apply) {
+      const task = api('graphql', 'POST', {
+        query: `query($number: Int!) {
+          repository(owner: "microsoft", name: "fluentui") {
+            issueOrPullRequest(number: $number) {
+              __typename
+              ... on Issue {
+                number state body lastEditedAt
+                repository { nameWithOwner }
+                author { login }
+                editor { login }
+                assignees(first: 100) { nodes { login } pageInfo { hasNextPage } }
+                labels(first: 100) { nodes { name } pageInfo { hasNextPage } }
+              }
+            }
+          }
+        }`,
+        variables: { number: options.task },
+      })?.data?.repository?.issueOrPullRequest;
+      assert(task, 'Requesting task issue not found in microsoft/fluentui');
+      assert(task.__typename === 'Issue', 'Requesting task must be an issue, not a pull request');
+      assert(
+        task.repository?.nameWithOwner === repo && task.number === options.task,
+        'Requesting task repository or number does not match',
+      );
+      assert(task.state === 'OPEN', 'Requesting task issue must be open');
+      assert(
+        typeof task.author?.login === 'string' && same(task.author.login, options.account),
+        'Task issue author must match --account',
+      );
+      assert(
+        task.assignees?.pageInfo?.hasNextPage === false && Array.isArray(task.assignees.nodes),
+        'Task issue assignees could not be fully verified',
+      );
+      assert(
+        task.assignees.nodes.some(user => typeof user.login === 'string' && same(user.login, options.account)),
+        'Task issue must be assigned to --account',
+      );
+      assert(
+        task.lastEditedAt === null ||
+          (Number.isFinite(Date.parse(task.lastEditedAt)) &&
+            typeof task.editor?.login === 'string' &&
+            same(task.editor.login, options.account)),
+        'Task issue last body editor must match --account',
+      );
+      assert(
+        task.labels?.pageInfo?.hasNextPage === false && Array.isArray(task.labels.nodes),
+        'Task issue labels could not be fully verified',
+      );
+      assert(
+        !task.labels.nodes.some(label => label.name === 'needs-human-review'),
+        'Task issue has a needs-human-review hold',
+      );
+      const invocation = taskInvocation(task.body, options.task);
+      assert(
+        same(invocation.account, options.account),
+        'Task issue invocation --account does not match pinned account',
+      );
     }
   };
   verify();
@@ -134,13 +257,26 @@ function comments(client, number) {
       Number.isSafeInteger(comment.id) && typeof comment.body === 'string' && typeof comment.user?.login === 'string',
       'Invalid comment response',
     );
-    return { id: comment.id, body: comment.body, author: comment.user.login };
+    return {
+      id: comment.id,
+      body: comment.body,
+      author: comment.user.login,
+      created_at: comment.created_at ?? null,
+      association: comment.author_association ?? null,
+      bot: isBot(comment.user),
+    };
   });
 }
 
 function eventState(event) {
   assert(Number.isSafeInteger(event.id) && typeof event.event === 'string', 'Invalid issue event response');
-  const result = { id: event.id, event: event.event };
+  const result = {
+    id: event.id,
+    event: event.event,
+    actor: typeof event.actor?.login === 'string' ? event.actor.login : null,
+    created_at: event.created_at ?? null,
+    bot: isBot(event.actor),
+  };
   if (['labeled', 'unlabeled'].includes(event.event)) {
     assert(typeof event.label?.name === 'string', 'Invalid issue label event');
     result.label = event.label.name;
@@ -174,12 +310,49 @@ function historyCompatible(current, original, actions) {
   );
 }
 
+// True when the helper already triaged the issue and nobody else has acted since, so the issue is waiting on
+// a human follow-up rather than on another triage pass. Helper actors are the acting account plus repository
+// members whose marked comments show they ran this helper (earlier on-duty accounts). Bot activity is ignored:
+// stale-issue policy bots relabel and reply without providing new input.
+function waitingOnOthers(issueComments, issueEvents, account) {
+  const helpers = new Set([account.toLowerCase()]);
+  for (const comment of issueComments) {
+    if (comment.body.includes(automationMarker) && trustedAssociations.has(comment.association)) {
+      helpers.add(comment.author.toLowerCase());
+    }
+  }
+  let handled = -Infinity;
+  let other = -Infinity;
+  const note = (time, actor, counts) => {
+    if (Number.isFinite(time)) {
+      if (!helpers.has(actor.toLowerCase())) {
+        other = Math.max(other, time);
+      } else if (counts) {
+        handled = Math.max(handled, time);
+      }
+    }
+  };
+  for (const comment of issueComments) {
+    if (!comment.bot) {
+      note(Date.parse(comment.created_at), comment.author, comment.body.includes(automationMarker));
+    }
+  }
+  for (const event of issueEvents) {
+    if (event.actor && !event.bot && !passiveEvents.has(event.event)) {
+      note(Date.parse(event.created_at), event.actor, handlingEvents.has(event.event));
+    }
+  }
+  return handled > -Infinity && other < handled;
+}
+
 export function snapshot(client, options) {
-  const selected = [];
+  client.verify(options);
+  const fresh = [];
+  const waiting = [];
   let previous = -Infinity;
   let exhausted = false;
   // REST sorts the entire queue before pagination; do not limit a newest-first search.
-  for (let page = 1; page <= 100; page++) {
+  for (let page = 1; page <= 100 && fresh.length < 50 && !exhausted; page++) {
     const items = client.api(
       `repos/${repo}/issues?state=open&labels=${encodeURIComponent(
         triageLabel,
@@ -192,34 +365,46 @@ export function snapshot(client, options) {
       assert(created >= previous, 'Queue is not oldest first');
       previous = created;
       if (
+        fresh.length < 50 &&
         !raw.pull_request &&
         issue.state === 'open' &&
         issue.labels.includes(triageLabel) &&
         !excluded(issue, options.task) &&
-        !selected.some(item => item.number === issue.number)
+        ![...fresh, ...waiting].some(item => item.number === issue.number)
       ) {
-        selected.push(issue);
+        const detail = {
+          ...issue,
+          comments: comments(client, issue.number),
+          events: events(client, issue.number),
+          comment_progress: [],
+        };
+        (waitingOnOthers(detail.comments, detail.events, options.account) ? waiting : fresh).push(detail);
       }
     }
     if (items.length < 100) {
       exhausted = true;
     }
-    if (selected.length >= 50 || exhausted) {
-      break;
-    }
   }
-  assert(selected.length >= 50 || exhausted, 'Queue pagination incomplete');
-  const issues = selected.slice(0, 50).map(issue => ({
-    ...issue,
-    comments: comments(client, issue.number),
-    events: events(client, issue.number),
-    comment_progress: [],
-  }));
-  return { repo, account: options.account, task: options.task ?? null, fetched_at: new Date().toISOString(), issues };
+  assert(fresh.length >= 50 || exhausted, 'Queue pagination incomplete');
+  // Issues still waiting on a human only fill spare capacity, so they cannot starve newer reports.
+  const issues = [...fresh, ...waiting.slice(0, Math.max(0, 50 - fresh.length))].sort(
+    (left, right) => Date.parse(left.created_at) - Date.parse(right.created_at),
+  );
+  const deferred = waiting.filter(item => !issues.includes(item)).map(item => item.number);
+  return {
+    repo,
+    account: options.account,
+    task: options.task ?? null,
+    fetched_at: new Date().toISOString(),
+    issues,
+    deferred,
+  };
 }
 
 const same = (left, right) => left.toLowerCase() === right.toLowerCase();
 const equivalent = (left, right) => left.replace(/\r\n/g, '\n').trim() === right.replace(/\r\n/g, '\n').trim();
+// A draft may already be present verbatim (human or older run) or with the automation footer.
+const matchesDraft = (body, draft) => equivalent(body, draft) || equivalent(body, publishedComment(draft));
 
 function validatePlan(plan, options) {
   assert(
@@ -249,13 +434,19 @@ function validatePlan(plan, options) {
     const recordedComments = new Set();
     for (const progress of issue.comment_progress) {
       assert(
+        progress.status !== 'verified' || typeof progress.verified_body === 'string',
+        'Missing verified comment body; an old plan needs maintainer review before replacement',
+      );
+      assert(
         typeof progress.body === 'string' &&
           !recordedComments.has(progress.body) &&
           issue.actions.some(action => action.kind === 'comment' && action.value === progress.body) &&
           ['pending', 'verified', 'rejected'].includes(progress.status) &&
           (progress.status === 'verified'
-            ? Number.isSafeInteger(progress.id) && progress.id > 0
-            : progress.id === undefined),
+            ? Number.isSafeInteger(progress.id) &&
+              progress.id > 0 &&
+              matchesDraft(progress.verified_body, progress.body)
+            : progress.id === undefined && progress.verified_body === undefined),
         'Invalid saved comment progress',
       );
       recordedComments.add(progress.body);
@@ -316,7 +507,7 @@ function compatible(current, original, actions, currentComments, account) {
       now =>
         original.comments.some(before => before.id === now.id && before.body === now.body) ||
         (same(now.author, account) &&
-          actions.some(action => action.kind === 'comment' && equivalent(now.body, action.value))),
+          actions.some(action => action.kind === 'comment' && matchesDraft(now.body, action.value))),
     )
   );
 }
@@ -330,7 +521,7 @@ function done(action, issue, discussion) {
     case 'assign':
       return issue.assignees.some(login => same(login, action.value));
     case 'comment':
-      return discussion.some(comment => equivalent(comment.body, action.value));
+      return discussion.some(comment => matchesDraft(comment.body, action.value));
     case 'close':
       return issue.state === 'closed';
     default:
@@ -354,7 +545,7 @@ function mutate(client, number, action) {
     case 'assign':
       return client.api(`${path}/assignees`, 'POST', { assignees: [action.value] });
     case 'comment':
-      return client.api(`${path}/comments`, 'POST', { body: action.value });
+      return client.api(`${path}/comments`, 'POST', { body: publishedComment(action.value) });
     case 'close':
       return client.api(path, 'PATCH', { state: 'closed', state_reason: 'not_planned' });
     default:
@@ -363,15 +554,11 @@ function mutate(client, number, action) {
 }
 
 export function apply(client, options, plan, record = () => {}, savePlan = () => {}) {
+  options = Object.freeze({ ...options });
+  checkOptions(options);
   assert(options.apply === true || options.approved === true, 'Approval required; no writes attempted');
   validatePlan(plan, options);
   record({ event: 'plan', plan });
-  const labels = new Set(
-    client.pages(`repos/${repo}/labels`).map(label => {
-      assert(typeof label.name === 'string', 'Invalid repository labels');
-      return label.name;
-    }),
-  );
   const results = [];
   const finish = (status, reason) => ({
     status,
@@ -385,6 +572,18 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
       return actions.length ? [{ number: issue.number, actions }] : [];
     }),
   });
+  try {
+    client.verify(options);
+  } catch (error) {
+    record({ event: 'blocked', results });
+    return finish('blocked', `Authorization no longer verified: ${error.message}`);
+  }
+  const labels = new Set(
+    client.pages(`repos/${repo}/labels`).map(label => {
+      assert(typeof label.name === 'string', 'Invalid repository labels');
+      return label.name;
+    }),
+  );
   for (const original of plan.issues) {
     const result = { number: original.number, actions: [], followups: [...original.needs_human_followup] };
     const closesIssue = original.actions.some(action => action.kind === 'close');
@@ -393,8 +592,12 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         .filter(action => ['verified', 'already_applied'].includes(action.status))
         .every(action => done(action, issue, discussion));
     let expectedState;
-    const rememberComment = (body, status, id) => {
-      const progress = { body, status, ...(id === undefined ? {} : { id }) };
+    const rememberComment = (body, status, comment) => {
+      const progress = {
+        body,
+        status,
+        ...(comment === undefined ? {} : { id: comment.id, verified_body: comment.body }),
+      };
       const index = original.comment_progress.findIndex(entry => entry.body === body);
       if (index < 0) {
         original.comment_progress.push(progress);
@@ -408,10 +611,10 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         if (progress.status === 'rejected') {
           continue;
         }
-        const found = discussion.find(
-          comment =>
-            equivalent(comment.body, progress.body) &&
-            (progress.status === 'verified' ? comment.id === progress.id : same(comment.author, options.account)),
+        const found = discussion.find(comment =>
+          progress.status === 'verified'
+            ? comment.id === progress.id && comment.body === progress.verified_body
+            : matchesDraft(comment.body, progress.body) && same(comment.author, options.account),
         );
         if (!found) {
           return progress.status === 'verified'
@@ -419,7 +622,7 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
             : 'Pending comment outcome cannot be established; needs human review before retry';
         }
         if (progress.status === 'pending') {
-          rememberComment(progress.body, 'verified', found.id);
+          rememberComment(progress.body, 'verified', found);
         }
       }
     };
@@ -497,7 +700,7 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         continue;
       }
       try {
-        client.verify();
+        client.verify(options);
       } catch (error) {
         record({ event: 'blocked', results });
         return finish('blocked', `Authorization no longer verified: ${error.message}`);
@@ -550,8 +753,8 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
           !original.comment_progress.some(progress => progress.body === action.value && progress.status === 'verified')
         ) {
           try {
-            const found = beforeComments.find(comment => equivalent(comment.body, action.value));
-            rememberComment(action.value, 'verified', found.id);
+            const found = beforeComments.find(comment => matchesDraft(comment.body, action.value));
+            rememberComment(action.value, 'verified', found);
           } catch (error) {
             return finish('blocked', `Cannot persist verified comment progress: ${error.message}`);
           }
@@ -596,8 +799,8 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         const verified = done(action, after, afterComments);
         if (action.kind === 'comment') {
           if (verified) {
-            const found = afterComments.find(comment => equivalent(comment.body, action.value));
-            rememberComment(action.value, 'verified', found.id);
+            const found = afterComments.find(comment => matchesDraft(comment.body, action.value));
+            rememberComment(action.value, 'verified', found);
           } else if (error && /\b422\b/.test(error)) {
             rememberComment(action.value, 'rejected');
           }
@@ -645,31 +848,27 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
   return finish(results.some(result => result.followups.length) ? 'followup' : 'complete');
 }
 
-export function main(args = process.argv.slice(2)) {
-  const { values, positionals } = parseArgs({
-    args,
-    allowPositionals: true,
-    options: {
-      repo: { type: 'string' },
-      account: { type: 'string' },
-      requester: { type: 'string' },
-      task: { type: 'string' },
-      plan: { type: 'string' },
-      apply: { type: 'boolean' },
-      approved: { type: 'boolean' },
-    },
-  });
+export function main(
+  args = process.argv.slice(2),
+  { gh = runGh, environment = process.env, record = value => process.stdout.write(`${JSON.stringify(value)}\n`) } = {},
+) {
+  const { values, positionals } = parseOptions(args);
   const [command] = positionals;
-  assert(positionals.length === 1 && ['snapshot', 'apply'].includes(command), 'Use snapshot or apply');
+  assert(
+    positionals.length === 1 && ['snapshot', 'authorize', 'apply'].includes(command),
+    'Use snapshot, authorize or apply',
+  );
   assert(!(values.apply && values.approved), 'Choose unattended --apply or interactive --approved, not both');
-  assert(command === 'apply' || (!values.apply && !values.approved && !values.plan), 'Snapshot is read-only');
-  const options = { ...values, ...(values.task === undefined ? {} : { task: Number(values.task) }) };
+  assert(command === 'apply' || (!values.approved && !values.plan), 'Only apply accepts --approved or --plan');
+  assert(command !== 'authorize' || values.apply, 'Authorize requires unattended --apply');
+  const options = { ...values };
   assert(command !== 'apply' || values.plan, 'Apply requires --plan FILE');
   assert(command !== 'apply' || values.apply || values.approved, 'Approval required; no writes attempted');
-  const client = connect(options);
-  const record = value => process.stdout.write(`${JSON.stringify(value)}\n`);
+  const client = connect(options, { gh, environment });
   let result;
-  if (command === 'snapshot') {
+  if (command === 'authorize') {
+    result = { status: 'authorized', repo, account: options.account, task: options.task };
+  } else if (command === 'snapshot') {
     result = snapshot(client, options);
   } else {
     const path = resolve(values.plan);
