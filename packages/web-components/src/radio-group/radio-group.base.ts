@@ -1,5 +1,12 @@
 import { attr, FASTElement, Observable, observable, Updates } from '@microsoft/fast-element';
-import { type Radio, setCheckedFromGroup, setDisabledFromGroup } from '../radio/radio.js';
+import {
+  beginRadioGroupConnection,
+  endRadioGroupConnection,
+  isRadioGroupConnecting,
+  setCheckedFromGroup,
+  setDisabledFromGroup,
+} from '../radio/radio-group-state.js';
+import type { Radio } from '../radio/radio.js';
 import { RadioGroupOrientation } from './radio-group.options.js';
 
 /**
@@ -22,6 +29,7 @@ export class BaseRadioGroup extends FASTElement {
   private isNavigating = false;
   private isCheckingRadio = false;
   private isUpdatingDisabled = false;
+  private connectionRevision = 0;
 
   /**
    * The index of the checked radio, scoped to the enabled radios.
@@ -150,10 +158,35 @@ export class BaseRadioGroup extends FASTElement {
   }
 
   public connectedCallback(): void {
-    super.connectedCallback();
+    const revision = ++this.connectionRevision;
+    beginRadioGroupConnection(this);
+    try {
+      super.connectedCallback();
 
-    if (!this.hasAttribute('focusgroup')) {
-      this.setAttribute('focusgroup', 'radiogroup wrap');
+      if (!this.hasAttribute('focusgroup')) {
+        this.setAttribute('focusgroup', 'radiogroup wrap');
+      }
+
+      Updates.enqueue(() => {
+        Updates.enqueue(() => {
+          if (!this.isConnected || revision !== this.connectionRevision) {
+            if (revision === this.connectionRevision) {
+              endRadioGroupConnection(this);
+            }
+            return;
+          }
+
+          try {
+            this.setFormValue(this.value);
+            this.setValidity();
+          } finally {
+            endRadioGroupConnection(this);
+          }
+        });
+      });
+    } catch (error) {
+      endRadioGroupConnection(this);
+      throw error;
     }
   }
 
@@ -183,13 +216,17 @@ export class BaseRadioGroup extends FASTElement {
         this.name = next[0].name;
       }
 
-      const checkedIndex = this.enabledRadios.findLastIndex(x => x.initialChecked);
+      const isReconnecting = isRadioGroupConnecting(this) && !!prev?.length;
+      const selectedRadio = isReconnecting ? next.find(x => x.checked) : undefined;
+      let checkedIndex = this.enabledRadios.findLastIndex(x => x.initialChecked);
 
       next.forEach((radio, index) => {
         radio.ariaPosInSet = `${index + 1}`;
         radio.ariaSetSize = `${setSize}`;
 
-        if (this.initialValue && !this.dirtyState) {
+        if (isReconnecting) {
+          setCheckedFromGroup(radio, radio === selectedRadio);
+        } else if (this.initialValue && !this.dirtyState) {
           setCheckedFromGroup(radio, radio.value === this.initialValue);
         } else {
           setCheckedFromGroup(radio, index === checkedIndex);
@@ -202,6 +239,10 @@ export class BaseRadioGroup extends FASTElement {
 
       if (!this.dirtyState && this.initialValue) {
         this.value = this.initialValue;
+      }
+
+      if (isReconnecting) {
+        checkedIndex = this.enabledRadios.findIndex(x => x === selectedRadio);
       }
 
       if (
@@ -223,7 +264,9 @@ export class BaseRadioGroup extends FASTElement {
       this.isUpdatingDisabled = false;
     }
 
-    this.setValidity();
+    if (!isRadioGroupConnecting(this)) {
+      this.setValidity();
+    }
   }
 
   /**
@@ -537,7 +580,7 @@ export class BaseRadioGroup extends FASTElement {
    * @param e - the disabled event
    */
   disabledRadioHandler(e: CustomEvent): void {
-    if (this.isUpdatingDisabled || this.disabled) {
+    if (this.isUpdatingDisabled || isRadioGroupConnecting(this) || this.disabled) {
       return;
     }
 

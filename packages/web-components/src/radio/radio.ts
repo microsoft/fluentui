@@ -1,36 +1,11 @@
 import { BaseCheckbox } from '../checkbox/checkbox.base.js';
 import type { BaseRadioGroup } from '../radio-group/radio-group.base.js';
-
-const groupCheckedUpdates = new WeakSet<Radio>();
-const groupDisabledUpdates = new WeakSet<Radio>();
-
-/**
- * Updates a radio's checked state as part of a group-owned transaction.
- *
- * @internal
- */
-export function setCheckedFromGroup(radio: Radio, checked: boolean): void {
-  groupCheckedUpdates.add(radio);
-  try {
-    radio.checked = checked;
-  } finally {
-    groupCheckedUpdates.delete(radio);
-  }
-}
-
-/**
- * Updates a radio's disabled state as part of a group-owned transaction.
- *
- * @internal
- */
-export function setDisabledFromGroup(radio: Radio, disabled: boolean): void {
-  groupDisabledUpdates.add(radio);
-  try {
-    radio.disabled = disabled;
-  } finally {
-    groupDisabledUpdates.delete(radio);
-  }
-}
+import {
+  isRadioConnecting,
+  isRadioGroupConnecting,
+  isRadioGroupUpdate,
+  runRadioConnection,
+} from './radio-group-state.js';
 
 /**
  * A Radio Custom HTML Element.
@@ -57,6 +32,18 @@ export class Radio extends BaseCheckbox {
   constructor() {
     super();
     this.elementInternals.role = 'radio';
+  }
+
+  /**
+   * @internal
+   */
+  public connectedCallback(): void {
+    const radioGroup = this.getRadioGroup();
+    if (radioGroup && isRadioGroupConnecting(radioGroup)) {
+      runRadioConnection(this, () => super.connectedCallback());
+    } else {
+      super.connectedCallback();
+    }
   }
 
   /**
@@ -116,11 +103,16 @@ export class Radio extends BaseCheckbox {
    * The radio component does not own `valueMissing`; its value is controlled by the `RadioGroup` component.
    */
   public setValidity(flags?: Partial<ValidityState>, message?: string, anchor?: HTMLElement): void {
-    if (groupCheckedUpdates.has(this) || groupDisabledUpdates.has(this)) {
+    if (isRadioGroupUpdate(this)) {
       return;
     }
 
     const radioGroup = this.getRadioGroup();
+    if (isRadioConnecting(this)) {
+      super.setValidity(flags, message, anchor);
+      return;
+    }
+
     if (
       flags === undefined &&
       message === undefined &&
@@ -129,6 +121,7 @@ export class Radio extends BaseCheckbox {
       radioGroup.radios?.includes(this)
     ) {
       if (radioGroup.disabled) {
+        super.setValidity(flags, message, anchor);
         return;
       }
 

@@ -469,6 +469,114 @@ test.describe('RadioGroup', () => {
     }
   });
 
+  test('should revalidate once when a populated group reconnects', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+
+    await fastPage.setTemplate(/* html */ `
+      <div id="host">
+        <${tagName}>
+          <${RadioTagName}></${RadioTagName}>
+          <${RadioTagName}></${RadioTagName}>
+          <${RadioTagName}></${RadioTagName}>
+        </${tagName}>
+      </div>
+    `);
+
+    const validityUpdates = await element.evaluate(async (node: RadioGroup) => {
+      const host = node.parentElement!;
+      const setValidity = node.setValidity.bind(node);
+      let calls = 0;
+      node.setValidity = (...args) => {
+        calls++;
+        setValidity(...args);
+      };
+
+      node.remove();
+      host.append(node);
+      node.remove();
+      host.append(node);
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+      return calls;
+    });
+
+    expect(validityUpdates).toBe(1);
+
+    await radios.nth(1).evaluate((node: Radio) => {
+      node.checked = true;
+    });
+
+    await expect(radios.first()).toHaveJSProperty('checked', false);
+    await expect(radios.nth(1)).toHaveJSProperty('checked', true);
+    await expect(radios.nth(2)).toHaveJSProperty('checked', false);
+  });
+
+  test('should preserve custom validity across group reconnect', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radio = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form id="host">
+        <${tagName} name="radio" required>
+          <${RadioTagName} value="foo"></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await radio.evaluate((node: Radio) => {
+      node.setCustomValidity('Custom error');
+    });
+
+    await element.evaluate((node: RadioGroup) => {
+      const form = node.closest('form')!;
+      node.remove();
+      form.append(node);
+    });
+
+    await expect(radio).toHaveJSProperty('validity.customError', true);
+    await expect(radio).toHaveJSProperty('validationMessage', 'Custom error');
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => node.checkValidity())).toBe(false);
+
+    await radio.evaluate((node: Radio) => {
+      node.setCustomValidity('Updated error');
+    });
+
+    await expect(radio).toHaveJSProperty('validity.customError', true);
+    await expect(radio).toHaveJSProperty('validationMessage', 'Updated error');
+  });
+
+  test('should apply direct user updates made during reconnect', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form id="host">
+        <${tagName} name="radio">
+          <${RadioTagName} value="foo"></${RadioTagName}>
+          <${RadioTagName} value="bar"></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await element.evaluate(async (node: RadioGroup) => {
+      const form = node.closest('form')!;
+      node.remove();
+      form.append(node);
+      node.radios[1].checked = true;
+      node.radios[1].setCustomValidity('Updated during reconnect');
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    });
+
+    await expect(radios.first()).toHaveJSProperty('checked', false);
+    await expect(radios.nth(1)).toHaveJSProperty('checked', true);
+    await expect(radios.nth(1)).toHaveJSProperty('validity.customError', true);
+    await expect(radios.nth(1)).toHaveJSProperty('validationMessage', 'Updated during reconnect');
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('bar');
+  });
+
   test('should clear custom validity while the group is detached', async ({ fastPage }) => {
     const { element } = fastPage;
     const radio = element.locator(RadioTagName);
