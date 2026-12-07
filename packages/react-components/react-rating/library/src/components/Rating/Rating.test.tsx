@@ -88,12 +88,16 @@ describe('Rating DOM attributes', () => {
 });
 
 describe('useRatingBase_unstable base hook', () => {
-  it('does not forward component props to the root slot', () => {
+  it.each([
+    ['controlled', { value: 2 }],
+    ['uncontrolled', { defaultValue: 1 }],
+  ] as const)('does not forward component props to the root slot (%s)', (_, valueProps) => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const onChange = jest.fn();
     const { result } = renderHook(() =>
       useRatingBase_unstable(
         {
-          defaultValue: 1,
+          ...valueProps,
           iconFilled: StarFilled,
           iconOutline: StarRegular,
           itemLabel: n => `${n}`,
@@ -101,12 +105,13 @@ describe('useRatingBase_unstable base hook', () => {
           name: 'rating',
           onChange,
           step: 0.5,
-          value: 2,
         },
         React.createRef(),
       ),
     );
 
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
     expect(result.current.root).not.toHaveProperty('defaultValue');
     expect(result.current.root).not.toHaveProperty('iconFilled');
     expect(result.current.root).not.toHaveProperty('iconOutline');

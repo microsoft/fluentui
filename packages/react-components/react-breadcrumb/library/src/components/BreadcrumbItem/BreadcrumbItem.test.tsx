@@ -5,7 +5,7 @@ import { BreadcrumbItem } from './BreadcrumbItem';
 import type { BreadcrumbItemProps } from './BreadcrumbItem.types';
 import { isConformant } from '../../testing/isConformant';
 import { breadcrumbItemClassNames } from './useBreadcrumbItemStyles.styles';
-import { useBreadcrumbItemBase_unstable } from './useBreadcrumbItem';
+import { useBreadcrumbItem_unstable, useBreadcrumbItemBase_unstable } from './useBreadcrumbItem';
 
 describe('BreadcrumbItem', () => {
   isConformant({
@@ -53,5 +53,13 @@ describe('useBreadcrumbItemBase_unstable base hook', () => {
     const { result } = renderHook(() => useBreadcrumbItemBase_unstable({ id: 'breadcrumb-item' }, React.createRef()));
 
     expect(result.current.root.id).toBe('breadcrumb-item');
+  });
+});
+
+describe('useBreadcrumbItem_unstable hook', () => {
+  it('does not forward size to the root slot', () => {
+    const { result } = renderHook(() => useBreadcrumbItem_unstable({ size: 'large' }, React.createRef()));
+
+    expect(result.current.root).not.toHaveProperty('size');
   });
 });

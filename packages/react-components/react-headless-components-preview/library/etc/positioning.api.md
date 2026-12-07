@@ -5,11 +5,22 @@
 ```ts
 
 import { Alignment } from '@fluentui/react-positioning';
+import { AutoSize } from '@fluentui/react-positioning';
+import { Offset } from '@fluentui/react-positioning';
+import { OffsetFunction } from '@fluentui/react-positioning';
+import { OffsetFunctionParam } from '@fluentui/react-positioning';
+import { OffsetObject } from '@fluentui/react-positioning';
+import { OffsetShorthand } from '@fluentui/react-positioning';
 import { Position } from '@fluentui/react-positioning';
+import { PositioningBoundary } from '@fluentui/react-positioning';
 import { PositioningImperativeRef } from '@fluentui/react-positioning';
-import type { PositioningProps as PositioningProps_2 } from '@fluentui/react-positioning';
+import { PositioningOptions } from '@fluentui/react-positioning';
+import { PositioningProps } from '@fluentui/react-positioning';
+import { PositioningRect } from '@fluentui/react-positioning';
+import { PositioningShorthand } from '@fluentui/react-positioning';
 import { PositioningShorthandValue } from '@fluentui/react-positioning';
-import type * as React_2 from 'react';
+import { PositioningVirtualElement } from '@fluentui/react-positioning';
+import { UsePositioningReturn } from '@fluentui/react-positioning';
 
 export { Alignment }
 
@@ -20,26 +31,38 @@ export const ALIGNMENTS: {
     readonly end: "end";
 };
 
+export { AutoSize }
+
 // @public
 export function getPlacementString(position: Position, align: Alignment): PositioningShorthandValue;
 
+export { Offset }
+
+export { OffsetFunction }
+
+export { OffsetFunctionParam }
+
+export { OffsetObject }
+
+export { OffsetShorthand }
+
 export { Position }
+
+export { PositioningBoundary }
 
 export { PositioningImperativeRef }
 
-// @public (undocumented)
-export type PositioningProps = Pick<PositioningProps_2, 'align' | 'coverTarget' | 'fallbackPositions' | 'matchTargetSize' | 'offset' | 'pinned' | 'position' | 'positioningRef' | 'strategy' | 'target'>;
+export { PositioningOptions }
 
-// @public (undocumented)
-export type PositioningReturn = {
-    targetRef: React_2.RefCallback<HTMLElement>;
-    containerRef: React_2.RefCallback<HTMLElement>;
-};
+export { PositioningProps }
 
-// @public (undocumented)
-export type PositioningShorthand = PositioningProps | PositioningShorthandValue;
+export { PositioningRect }
+
+export { PositioningShorthand }
 
 export { PositioningShorthandValue }
+
+export { PositioningVirtualElement }
 
 // @public (undocumented)
 export const POSITIONS: {
@@ -52,8 +75,10 @@ export const POSITIONS: {
 // @public (undocumented)
 export const resolvePositioningShorthand: ResolvePositioningShorthand;
 
-// @public (undocumented)
-export function usePositioning(options: PositioningProps): PositioningReturn;
+// @public
+export function usePositioning(options: PositioningProps & PositioningOptions): UsePositioningReturn;
+
+export { UsePositioningReturn }
 
 // (No @packageDocumentation comment for this package)
 
