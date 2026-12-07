@@ -182,6 +182,84 @@ describe('createPresenceComponent (type tests)', () => {
     expect(_invalidCalls).toBeDefined();
   });
 
+  it('requires defined directional adapters when directional params cannot pass through as MotionParams', () => {
+    type StrictParams = { duration: number };
+    type OptionalDurationParams = { duration?: number };
+    type RenamedInParams = { ms: number };
+    type RenamedOutParams = { outMs: number };
+
+    const strictFn: PresenceMotionFn<StrictParams> = () => staticMotion;
+    const optionalDurationFn: PresenceMotionFn<OptionalDurationParams> = () => staticMotion;
+
+    // Positive: compatible explicit `undefined` adapters, subset passthrough, and inferred/explicit renamed adapters.
+    const ExplicitUndefinedIn = createPresenceComponent(fadeFn, { mapInParams: undefined });
+    const ExplicitUndefinedOut = createPresenceComponent(fadeFn, { mapOutParams: undefined });
+    const SubsetPassthrough = createPresenceComponent<TemporalFadeParams, TemporalFadeInParams>(fadeFn, {});
+    const InferredRenamedIn = createPresenceComponent(strictFn, {
+      mapInParams: ({ ms }: RenamedInParams) => ({ duration: ms }),
+    });
+    const ExplicitRenamedBoth = createPresenceComponent<StrictParams, RenamedInParams, RenamedOutParams>(strictFn, {
+      mapInParams: ({ ms }) => ({ duration: ms }),
+      mapOutParams: ({ outMs }) => ({ duration: outMs }),
+    });
+    const RenamedVariant = createPresenceComponentVariant(ExplicitRenamedBoth, { duration: 150 });
+
+    expect(expectTrue<Equal<typeof ExplicitUndefinedIn, PresenceComponent<TemporalFadeParams>>>()).toBe(true);
+    expect(expectTrue<Equal<typeof ExplicitUndefinedOut, PresenceComponent<TemporalFadeParams>>>()).toBe(true);
+    expect(
+      expectTrue<
+        Equal<typeof SubsetPassthrough, PresenceComponent<TemporalFadeParams, TemporalFadeInParams, TemporalFadeParams>>
+      >(),
+    ).toBe(true);
+    expect(
+      expectTrue<Equal<typeof InferredRenamedIn, PresenceComponent<StrictParams, RenamedInParams, StrictParams>>>(),
+    ).toBe(true);
+    expect(
+      expectTrue<
+        Equal<typeof ExplicitRenamedBoth, PresenceComponent<StrictParams, RenamedInParams, RenamedOutParams>>
+      >(),
+    ).toBe(true);
+    expect(
+      expectTrue<Equal<typeof RenamedVariant, PresenceComponent<StrictParams, RenamedInParams, RenamedOutParams>>>(),
+    ).toBe(true);
+
+    // Negative: incompatible directional types cannot omit their adapter or pass `undefined`.
+    const _invalidAdapterCalls = () => {
+      // @ts-expect-error incompatible InParams requires a defined mapInParams adapter
+      createPresenceComponent<StrictParams, RenamedInParams>(strictFn, {});
+      // @ts-expect-error incompatible InParams rejects explicit mapInParams: undefined
+      createPresenceComponent<StrictParams, RenamedInParams>(strictFn, { mapInParams: undefined });
+      // @ts-expect-error incompatible OutParams requires a defined mapOutParams adapter
+      createPresenceComponent<StrictParams, StrictParams, RenamedOutParams>(strictFn, {});
+      // @ts-expect-error incompatible OutParams rejects explicit mapOutParams: undefined
+      createPresenceComponent<StrictParams, StrictParams, RenamedOutParams>(strictFn, { mapOutParams: undefined });
+      // @ts-expect-error providing mapInParams does not satisfy an omitted incompatible OutParams adapter
+      createPresenceComponent<StrictParams, RenamedInParams, RenamedOutParams>(strictFn, {
+        mapInParams: ({ ms }) => ({ duration: ms }),
+      });
+      createPresenceComponent<StrictParams, RenamedInParams, RenamedOutParams>(strictFn, {
+        mapInParams: ({ ms }) => ({ duration: ms }),
+        // @ts-expect-error providing mapInParams does not satisfy an explicitly undefined incompatible OutParams adapter
+        mapOutParams: undefined,
+      });
+      // @ts-expect-error disjoint renamed InParams is not assignable even to an all-optional MotionParams
+      createPresenceComponent<OptionalDurationParams, RenamedInParams>(optionalDurationFn, {});
+      // @ts-expect-error mixed safe/unsafe union InParams still requires mapInParams (non-distributive check)
+      createPresenceComponent<StrictParams, StrictParams | RenamedInParams>(strictFn, {});
+
+      // @ts-expect-error direct PresenceComponentOptions annotation rejects omitted incompatible mapInParams
+      const _missingDirectIn: PresenceComponentOptions<StrictParams, RenamedInParams> = {};
+      const _undefinedDirectIn: PresenceComponentOptions<StrictParams, RenamedInParams> = {
+        // @ts-expect-error direct PresenceComponentOptions annotation rejects explicit mapInParams: undefined
+        mapInParams: undefined,
+      };
+      // @ts-expect-error direct PresenceComponentOptions annotation rejects omitted incompatible mapOutParams
+      const _missingDirectOut: PresenceComponentOptions<StrictParams, StrictParams, RenamedOutParams> = {};
+      return [_missingDirectIn, _undefinedDirectIn, _missingDirectOut];
+    };
+    expect(_invalidAdapterCalls).toBeDefined();
+  });
+
   it('preserves exact directional types across createPresenceComponentVariant and createMotionComponentVariant', () => {
     const Fade = createPresenceComponent(fadeFn, { mapInParams, mapOutParams });
     const FadeV1 = createPresenceComponentVariant(Fade, { duration: 150 });

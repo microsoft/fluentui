@@ -76,11 +76,12 @@ export function createPresenceComponentVariant<
       element,
     } as { element: HTMLElement } & MotionParams);
 
-  // `variantFn` already applies `merge(nextDefaults, runtimeParams)`, so pass only directional
-  // adapters to `createPresenceComponent` and attach the full flattened config for further variants.
-  const variantComponent = createPresenceComponent(variantFn, {
-    mapInParams: options.mapInParams,
-    mapOutParams: options.mapOutParams,
+  // `variantFn` already applies `merge(nextDefaults, runtimeParams)`, so clear `mergeParams`
+  // when passing the snapshotted options to `createPresenceComponent` and attach the full flattened
+  // config for further variants.
+  const variantComponent = createPresenceComponent<MotionParams, InParams, OutParams>(variantFn, {
+    ...options,
+    mergeParams: undefined,
   });
 
   (variantComponent as PresenceComponentWithConfig<MotionParams, InParams, OutParams>)[PRESENCE_COMPONENT_CONFIG] = {

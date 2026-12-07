@@ -144,9 +144,15 @@ export type PresenceComponent<MotionParams extends Record<string, MotionParam> =
 };
 
 // @public
-export type PresenceComponentOptions<MotionParams extends Record<string, MotionParam>, InParams extends Record<string, MotionParam> = MotionParams, OutParams extends Record<string, MotionParam> = MotionParams> = {
+export type PresenceComponentOptions<MotionParams extends Record<string, MotionParam>, InParams extends Record<string, MotionParam> = MotionParams, OutParams extends Record<string, MotionParam> = MotionParams> = ([InParams] extends [MotionParams] ? {
     mapInParams?: (params: InParams) => Partial<MotionParams>;
+} : {
+    mapInParams: (params: InParams) => Partial<MotionParams>;
+}) & ([OutParams] extends [MotionParams] ? {
     mapOutParams?: (params: OutParams) => Partial<MotionParams>;
+} : {
+    mapOutParams: (params: OutParams) => Partial<MotionParams>;
+}) & {
     mergeParams?: (defaults: Partial<MotionParams>, overrides: Partial<MotionParams>) => Partial<MotionParams>;
 };
 
