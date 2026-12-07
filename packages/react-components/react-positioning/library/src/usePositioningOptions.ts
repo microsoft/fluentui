@@ -5,16 +5,7 @@ import * as React from 'react';
 import type { PositioningOptions, PositioningPlacement } from './types';
 import { toPhysicalPlacement } from './utils';
 import { usePositioningConfiguration } from './PositioningConfigurationContext';
-
-/**
- * Options passed to the configuration function. Callbacks and refs are intentionally absent so that
- * rerenders that only change them do not recreate the position manager.
- */
-const OPTION_KEYS = (
-  'align arrowPadding autoSize coverTarget disableUpdateOnResize fallbackPositions flipBoundary flipBoundaryPadding ' +
-  'matchTargetSize offset overflowBoundary overflowBoundaryPadding pinned position shiftToCoverTarget strategy ' +
-  'unstable_disableTether useTransform'
-).split(' ') as (keyof PositioningOptions)[];
+import { POSITIONING_OPTION_KEYS as OPTION_KEYS } from './constants';
 
 /** Keep callback/ref rerenders out of the manager lifecycle, including removed options. */
 export function usePositioningOptions(options: PositioningOptions): (
