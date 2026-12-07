@@ -11,8 +11,7 @@ import type { JSXElement } from '@fluentui/react-utilities';
 import { ListboxProps } from '@fluentui/react-combobox';
 import { OptionSlots } from '@fluentui/react-combobox';
 import type { OptionState as OptionState_2 } from '@fluentui/react-combobox';
-import type { PositioningProps as PositioningProps_2 } from '@fluentui/react-positioning';
-import type { PositioningShorthandValue } from '@fluentui/react-positioning';
+import { PositioningShorthand } from '@fluentui/react-positioning';
 import type * as React_2 from 'react';
 import { renderTagPickerButton_unstable as renderTagPickerButton } from '@fluentui/react-tag-picker';
 import { renderTagPickerControl_unstable as renderTagPickerControl } from '@fluentui/react-tag-picker';
@@ -68,10 +67,7 @@ export { renderTagPickerOption }
 export { renderTagPickerOptionGroup }
 
 // @public
-export const TagPicker: {
-    (props: TagPickerProps): JSXElement;
-    displayName: string;
-};
+export const TagPicker: ComponentWithoutRef<TagPickerProps>;
 
 // @public
 export const TagPickerButton: ForwardRefComponent<TagPickerButtonProps>;
@@ -188,7 +184,11 @@ export type TagPickerOptionSlots = Pick<OptionSlots, 'root'> & {
 };
 
 // @public
-export type TagPickerOptionState = OptionState & ComponentState<TagPickerOptionSlots>;
+export type TagPickerOptionState = OptionState & ComponentState<TagPickerOptionSlots> & {
+    root: {
+        'data-checked'?: string;
+    };
+};
 
 // @public (undocumented)
 export type TagPickerProps = Omit<TagPickerBaseProps, 'positioning'> & {

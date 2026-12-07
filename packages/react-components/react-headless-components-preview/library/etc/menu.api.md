@@ -51,8 +51,7 @@ import { MenuBaseState as MenuState } from '@fluentui/react-menu';
 import { MenuTriggerChildProps } from '@fluentui/react-menu';
 import { MenuTriggerProps } from '@fluentui/react-menu';
 import { MenuTriggerState } from '@fluentui/react-menu';
-import type { PositioningProps as PositioningProps_2 } from '@fluentui/react-positioning';
-import type { PositioningShorthandValue } from '@fluentui/react-positioning';
+import { PositioningShorthand } from '@fluentui/react-positioning';
 import * as React_2 from 'react';
 import { renderMenuDivider_unstable as renderMenuDivider } from '@fluentui/react-menu';
 import { renderMenuGroup_unstable as renderMenuGroup } from '@fluentui/react-menu';
@@ -74,7 +73,7 @@ import { useMenuListContext_unstable as useMenuListContext } from '@fluentui/rea
 import { useMenuListContextValues_unstable as useMenuListContextValues } from '@fluentui/react-menu';
 
 // @public
-export const Menu: React_2.FC<MenuProps>;
+export const Menu: ComponentWithoutRef<MenuProps>;
 
 export { MenuContextValue }
 
@@ -227,7 +226,7 @@ export { MenuSplitGroupState }
 export { MenuState }
 
 // @public
-export const MenuTrigger: React_2.FC<MenuTriggerProps>;
+export const MenuTrigger: ComponentWithoutRef<MenuTriggerProps>;
 
 export { MenuTriggerChildProps }
 

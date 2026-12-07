@@ -13,11 +13,11 @@ import type { EventHandler } from '@fluentui/react-utilities';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
 import type { PopoverTriggerChildProps as PopoverTriggerChildProps_2 } from '@fluentui/react-popover';
-import type { PositioningProps as PositioningProps_2 } from '@fluentui/react-positioning';
-import type { PositioningShorthandValue } from '@fluentui/react-positioning';
-import * as React_2 from 'react';
+import { PositioningShorthand } from '@fluentui/react-positioning';
+import type * as React_2 from 'react';
 import type { Slot } from '@fluentui/react-utilities';
 import type { TriggerProps } from '@fluentui/react-utilities';
+import { UsePositioningReturn } from '@fluentui/react-positioning';
 
 // @public
 export type OnOpenChangeData = EventData<string, React_2.SyntheticEvent | Event> & {
@@ -28,17 +28,11 @@ export type OnOpenChangeData = EventData<string, React_2.SyntheticEvent | Event>
 export type OpenPopoverEvents = MouseEvent | TouchEvent | React_2.FocusEvent<HTMLElement> | React_2.KeyboardEvent<HTMLElement> | React_2.MouseEvent<HTMLElement>;
 
 // @public
-export const Popover: {
-    (props: PopoverProps): JSXElement;
-    displayName: string;
-};
+export const Popover: ComponentWithoutRef<PopoverProps>;
 
 // @public
 export type PopoverContextValue = Pick<PopoverState, 'open' | 'setOpen' | 'toggleOpen' | 'triggerRef' | 'contentRef' | 'arrowRef' | 'openOnHover' | 'openOnContext' | 'withArrow' | 'surfaceId' | 'inertTrapFocus'> & {
-    positioning: {
-        targetRef: React_2.RefCallback<HTMLElement>;
-        containerRef: React_2.RefCallback<HTMLElement>;
-    };
+    positioning: Pick<UsePositioningReturn, 'targetRef' | 'containerRef'>;
 };
 
 // @public
@@ -78,7 +72,7 @@ export type PopoverState = Required<Pick<PopoverProps, 'open' | 'inertTrapFocus'
         x: number;
         y: number;
     } | undefined) => void;
-    positioning: PositioningReturn;
+    positioning: UsePositioningReturn;
     surfaceId: string;
     shouldRenderSurface: boolean;
 };
@@ -105,7 +99,7 @@ export type PopoverSurfaceState = ComponentState<PopoverSurfaceSlots> & {
 };
 
 // @public
-export const PopoverTrigger: React_2.FC<PopoverTriggerProps>;
+export const PopoverTrigger: ComponentWithoutRef<PopoverTriggerProps>;
 
 // @public
 export type PopoverTriggerProps = Omit<TriggerProps<PopoverTriggerChildProps>, 'children'> & {
@@ -119,7 +113,7 @@ export type PopoverTriggerState = {
 };
 
 // @public
-export const renderPopover: (state: PopoverState, contextValues: PopoverContextValues) => React_2.ReactElement;
+export const renderPopover: (state: PopoverState, contextValues: PopoverContextValues) => JSXElement;
 
 // @public (undocumented)
 export const renderPopoverSurface: (state: PopoverSurfaceState) => JSXElement;
