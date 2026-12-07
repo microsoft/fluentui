@@ -457,6 +457,35 @@ test.describe('TextInput', () => {
     await expect(element).toHaveJSProperty('validity.valid', false);
   });
 
+  test('should clear custom validity on a readonly email input', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate({
+      attributes: {
+        readonly: true,
+        type: 'email',
+        value: 'not-an-email',
+      },
+    });
+
+    await element.evaluate((node: TextInput) => {
+      node.setCustomValidity('Custom error');
+      node.setCustomValidity('');
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', false);
+    await expect(element).toHaveJSProperty('validity.typeMismatch', false);
+    await expect(element).toHaveJSProperty('validity.valid', true);
+
+    await element.evaluate((node: TextInput) => {
+      node.readOnly = false;
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', false);
+    await expect(element).toHaveJSProperty('validity.typeMismatch', true);
+    await expect(element).toHaveJSProperty('validity.valid', false);
+  });
+
   test('should be valid when the `minlength` attribute is set and the `value` attribute is empty', async ({
     fastPage,
   }) => {

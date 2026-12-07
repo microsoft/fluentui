@@ -237,6 +237,12 @@ export class BaseTextInput extends FASTElement {
     if (this.$fastController.isConnected) {
       this.elementInternals.ariaReadOnly = `${!!this.readOnly}`;
     }
+
+    if (this.control) {
+      this.control.readOnly = !!this.readOnly;
+    }
+
+    this.setValidity();
   }
 
   /**
@@ -667,6 +673,11 @@ export class BaseTextInput extends FASTElement {
         } else {
           this.elementInternals.setValidity({});
         }
+        return;
+      }
+
+      if (this.readOnly) {
+        this.elementInternals.setValidity({});
         return;
       }
 
