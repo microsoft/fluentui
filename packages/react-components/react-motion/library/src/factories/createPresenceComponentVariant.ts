@@ -1,10 +1,10 @@
 import type { MotionParam, PresenceMotionFn } from '../types';
+import { stripUndefined } from '../utils/stripUndefined';
 import type { PresenceComponent, PresenceComponentConfig } from './createPresenceComponent';
 import {
   PRESENCE_COMPONENT_CONFIG,
   PRESENCE_MOTION_DEFINITION,
   createPresenceComponent,
-  stripUndefined,
 } from './createPresenceComponent';
 
 type PresenceComponentWithConfig<
@@ -26,6 +26,8 @@ function defaultMergeParams<MotionParams extends Record<string, MotionParam>>(
  * Create a variant function that wraps a presence function to customize it.
  * The new presence function has the supplied variant params as defaults,
  * but these can still be overridden by runtime params when the new function is called.
+ * Own `undefined` properties in `variantParams` and `runtimeParams` are ignored so
+ * forwarding optional props preserves configured defaults.
  *
  * @internal
  */
@@ -33,7 +35,13 @@ export function createPresenceFnVariant<MotionParams extends Record<string, Moti
   presenceFn: PresenceMotionFn<MotionParams>,
   variantParams: Partial<MotionParams>,
 ): typeof presenceFn {
-  const variantFn: typeof presenceFn = runtimeParams => presenceFn({ ...variantParams, ...runtimeParams });
+  const cleanVariantParams = stripUndefined<MotionParams>(variantParams);
+  const variantFn: typeof presenceFn = ({ element, ...runtimeParams }) =>
+    presenceFn({
+      ...cleanVariantParams,
+      ...stripUndefined<MotionParams>(runtimeParams as unknown as Partial<MotionParams>),
+      element,
+    } as { element: HTMLElement } & MotionParams);
   return variantFn;
 }
 

@@ -71,6 +71,24 @@ describe('createPresenceComponentVariant', () => {
         },
       ],
     });
+
+    // Forwarding explicit undefined preserves variant defaults while defined falsy 0 still overrides.
+    expect(overrideFn({ ...MOTION_PARAMS, duration: undefined, easing: undefined, outOpacity: 0 })).toEqual({
+      enter: [
+        {
+          duration,
+          easing,
+          keyframes: [{ opacity: 0 }, { opacity: 1 }],
+        },
+      ],
+      exit: [
+        {
+          duration,
+          easing,
+          keyframes: [{ opacity: 1 }, { opacity: 0 }],
+        },
+      ],
+    });
   });
 
   it('propagates directional adapters and flattens nested variant defaults', () => {

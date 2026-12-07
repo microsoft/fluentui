@@ -249,7 +249,7 @@ function evalOutMotionVariant(presenceDefaults: seq<ParamCell>, motionVariantOut
   requires (|motionVariantOut| == CANONICAL_SLOTS)
   requires (|runtimeOut| == CANONICAL_SLOTS)
 {
-  var combinedOut := spreadMerge(motionVariantOut, runtimeOut);
+  var combinedOut := spreadMerge(stripUndefinedKernel(motionVariantOut), stripUndefinedKernel(runtimeOut));
   evalTemporalOut(presenceDefaults, combinedOut)
 }
 

@@ -235,6 +235,7 @@ describe('presenceAlgebraKernels differential correspondence', () => {
     const motionVariantOut = makeCells({
       [SLOT_DURATION]: { kind: 'val', id: 500 },
       [SLOT_DELAY]: { kind: 'val', id: 40 },
+      [SLOT_TO]: { kind: 'undef' },
     });
 
     const V = createPresenceComponentVariant(Comp, cellsToObject(presenceDefaults));
@@ -242,6 +243,7 @@ describe('presenceAlgebraKernels differential correspondence', () => {
 
     const runtimeCases: ParamCell[][] = [
       makeCells({}),
+      makeCells({ [SLOT_DURATION]: { kind: 'undef' }, [SLOT_DELAY]: { kind: 'undef' } }),
       makeCells({ [SLOT_DURATION]: { kind: 'val', id: 300 } }),
       makeCells({ [SLOT_DURATION]: { kind: 'val', id: 0 }, [SLOT_TO]: { kind: 'val', id: 9 } }),
     ];

@@ -19,6 +19,7 @@ import type {
   AnimationHandle,
 } from '../types';
 import { useMotionBehaviourContext } from '../contexts/MotionBehaviourContext';
+import { stripUndefined } from '../utils/stripUndefined';
 import type { MotionComponent } from './createMotionComponent';
 import { createMotionComponent } from './createMotionComponent';
 
@@ -151,17 +152,6 @@ export type PresenceComponent<
 };
 
 const INTERRUPTABLE_MOTION_SYMBOL = Symbol.for('interruptablePresence');
-
-/** @internal */
-export function stripUndefined<Params extends Record<string, unknown>>(params: Partial<Params>): Partial<Params> {
-  const result: Partial<Params> = {};
-  for (const key of Object.keys(params) as (keyof Params)[]) {
-    if (key !== '__proto__' && params[key] !== undefined) {
-      result[key] = params[key];
-    }
-  }
-  return result;
-}
 
 export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}>(
   value: PresenceMotion | PresenceMotionFn<MotionParams>,

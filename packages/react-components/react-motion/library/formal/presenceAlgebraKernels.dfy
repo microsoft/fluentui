@@ -251,7 +251,7 @@ function evalOutMotionVariant(presenceDefaults: seq<ParamCell>, motionVariantOut
   requires (|motionVariantOut| == CANONICAL_SLOTS)
   requires (|runtimeOut| == CANONICAL_SLOTS)
 {
-  var combinedOut := spreadMerge(motionVariantOut, runtimeOut);
+  var combinedOut := spreadMerge(stripUndefinedKernel(motionVariantOut), stripUndefinedKernel(runtimeOut));
   evalTemporalOut(presenceDefaults, combinedOut)
 }
 
@@ -697,16 +697,28 @@ lemma SingleAxisOutMotionVariantPrecedence(
   requires |motionVariantOut| == CANONICAL_SLOTS
   requires |runtimeOut| == CANONICAL_SLOTS
   ensures var res := evalOutMotionVariant(presenceDefaults, motionVariantOut, runtimeOut);
-    // Runtime defined duration ALWAYS wins over both motionVariantOut and presenceDefaults!
+    // Runtime defined duration ALWAYS wins; omitted or explicit undefined preserves motionVariantOut before presenceDefaults!
     (runtimeOut[SLOT_DURATION].val? ==> res[SLOT_EXIT_DURATION] == runtimeOut[SLOT_DURATION])
-    && (runtimeOut[SLOT_DURATION].absent? && motionVariantOut[SLOT_DURATION].val? ==>
+    && (!runtimeOut[SLOT_DURATION].val? && motionVariantOut[SLOT_DURATION].val? ==>
       res[SLOT_EXIT_DURATION] == motionVariantOut[SLOT_DURATION])
-    && (runtimeOut[SLOT_DURATION].absent? && !motionVariantOut[SLOT_DURATION].val? ==>
+    && (!runtimeOut[SLOT_DURATION].val? && !motionVariantOut[SLOT_DURATION].val? ==>
       res[SLOT_EXIT_DURATION] == presenceDefaults[SLOT_EXIT_DURATION])
-    // Same exact strict priority for easing and delay and toPose
+    // Same exact strict 3-tier priority for easing, delay, and toPose (including undefined forwarding)
     && (runtimeOut[SLOT_EASING].val? ==> res[SLOT_EXIT_EASING] == runtimeOut[SLOT_EASING])
+    && (!runtimeOut[SLOT_EASING].val? && motionVariantOut[SLOT_EASING].val? ==>
+      res[SLOT_EXIT_EASING] == motionVariantOut[SLOT_EASING])
+    && (!runtimeOut[SLOT_EASING].val? && !motionVariantOut[SLOT_EASING].val? ==>
+      res[SLOT_EXIT_EASING] == presenceDefaults[SLOT_EXIT_EASING])
     && (runtimeOut[SLOT_DELAY].val? ==> res[SLOT_EXIT_DELAY] == runtimeOut[SLOT_DELAY])
+    && (!runtimeOut[SLOT_DELAY].val? && motionVariantOut[SLOT_DELAY].val? ==>
+      res[SLOT_EXIT_DELAY] == motionVariantOut[SLOT_DELAY])
+    && (!runtimeOut[SLOT_DELAY].val? && !motionVariantOut[SLOT_DELAY].val? ==>
+      res[SLOT_EXIT_DELAY] == presenceDefaults[SLOT_EXIT_DELAY])
     && (runtimeOut[SLOT_TO].val? ==> res[SLOT_TO] == runtimeOut[SLOT_TO])
+    && (!runtimeOut[SLOT_TO].val? && motionVariantOut[SLOT_TO].val? ==>
+      res[SLOT_TO] == motionVariantOut[SLOT_TO])
+    && (!runtimeOut[SLOT_TO].val? && !motionVariantOut[SLOT_TO].val? ==>
+      res[SLOT_TO] == presenceDefaults[SLOT_TO])
 {
 }
 

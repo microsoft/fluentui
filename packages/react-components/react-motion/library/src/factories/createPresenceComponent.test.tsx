@@ -696,6 +696,34 @@ describe('createPresenceComponent', () => {
         delay: 0,
         fill: 'forwards',
       });
+
+      // Forwarding duration={undefined} preserves SlowOut's configured 500 instead of falling back to FadeVariant's 180.
+      const { animateMock: undefinedOutAnimate, ElementMock: El3 } = createElementMock();
+      render(
+        <SlowOut duration={undefined}>
+          <El3 />
+        </SlowOut>,
+      );
+      expect(undefinedOutAnimate).toHaveBeenCalledWith([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 500,
+        easing: 'ease-out',
+        delay: 0,
+        fill: 'forwards',
+      });
+
+      // Defined falsy duration={0} still overrides SlowOut's configured 500.
+      const { animateMock: zeroOutAnimate, ElementMock: El4 } = createElementMock();
+      render(
+        <SlowOut duration={0}>
+          <El4 />
+        </SlowOut>,
+      );
+      expect(zeroOutAnimate).toHaveBeenCalledWith([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 0,
+        easing: 'ease-out',
+        delay: 0,
+        fill: 'forwards',
+      });
     });
 
     it('drops unaccepted dynamic props on .In and .Out and never passes element to adapters', () => {

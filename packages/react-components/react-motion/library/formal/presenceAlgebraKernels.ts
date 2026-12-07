@@ -54,7 +54,7 @@ export function stripUndefinedCell(cell: ParamCell): ParamCell {
 
 /**
  * Strips own enumerable keys whose value is `undefined` from a parameter object.
- * Models `stripUndefined` in `createPresenceComponent.ts`.
+ * Models `stripUndefined` in `src/utils/stripUndefined.ts`.
  */
 export function stripUndefinedKernel(params: readonly ParamCell[]): ParamCell[] {
   //@ verify
@@ -330,8 +330,8 @@ export function evalTemporalOut(defaults: readonly ParamCell[], outParams: reado
 
 /**
  * Evaluates `createMotionComponentVariant(C.Out, motionVariantOut)` with `runtimeOut`:
- * `createMotionComponentVariant` merges `{ ...motionVariantOut, ...runtimeOut }` first,
- * then calls `.Out`'s motion function (`evalTemporalOut`).
+ * `createMotionComponentVariant` strips own `undefined` keys from both `motionVariantOut`
+ * and `runtimeOut` before merging, then calls `.Out`'s motion function (`evalTemporalOut`).
  */
 export function evalOutMotionVariant(
   presenceDefaults: readonly ParamCell[],
@@ -343,7 +343,7 @@ export function evalOutMotionVariant(
   //@ requires motionVariantOut.length === CANONICAL_SLOTS
   //@ requires runtimeOut.length === CANONICAL_SLOTS
   //@ ensures \result.length === CANONICAL_SLOTS
-  const combinedOut = spreadMerge(motionVariantOut, runtimeOut);
+  const combinedOut = spreadMerge(stripUndefinedKernel(motionVariantOut), stripUndefinedKernel(runtimeOut));
   return evalTemporalOut(presenceDefaults, combinedOut);
 }
 
