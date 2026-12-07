@@ -1,0 +1,6 @@
+{
+  "type": "minor",
+  "comment": "feat!: fall back to @fluentui/react-positioning when CSS anchor positioning is unsupported or an option needs JavaScript",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "dmytrokirpa@microsoft.com"
+}

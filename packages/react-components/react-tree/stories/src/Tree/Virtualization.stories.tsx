@@ -57,7 +57,8 @@ type FixedSizeTreeProps = Omit<FlatTreeProps, 'children'> & {
  * FixedSizeTree is a recomposition of Tree component that uses react-window List to render items.
  */
 const FixedSizeTree = React.forwardRef<HTMLElement, FixedSizeTreeProps>((props, ref) => {
-  const state = useFlatTree_unstable(props, ref);
+  const { listProps, ...flatTreeProps } = props;
+  const state = useFlatTree_unstable(flatTreeProps, ref);
   useFlatTreeStyles_unstable(state);
   const contextValues = useFlatTreeContextValues_unstable(state);
   assertSlots<FlatTreeSlots>(state);
@@ -68,7 +69,7 @@ const FixedSizeTree = React.forwardRef<HTMLElement, FixedSizeTreeProps>((props, 
          * This element stays between the tree and treeitem
          * Due to accessibility issues this element should have role="none"
          */}
-        <VirtualList role="none" {...props.listProps} />
+        <VirtualList role="none" {...listProps} />
       </state.root>
     </TreeProvider>
   );
