@@ -470,6 +470,13 @@ test.describe('TextInput', () => {
 
     await element.evaluate((node: TextInput) => {
       node.setCustomValidity('Custom error');
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', true);
+    await expect(element).toHaveJSProperty('validity.typeMismatch', false);
+    await expect(element).toHaveJSProperty('validationMessage', 'Custom error');
+
+    await element.evaluate((node: TextInput) => {
       node.setCustomValidity('');
     });
 
@@ -484,6 +491,15 @@ test.describe('TextInput', () => {
     await expect(element).toHaveJSProperty('validity.customError', false);
     await expect(element).toHaveJSProperty('validity.typeMismatch', true);
     await expect(element).toHaveJSProperty('validity.valid', false);
+
+    await element.evaluate((node: TextInput) => {
+      node.setCustomValidity('Custom error');
+      node.readOnly = true;
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', true);
+    await expect(element).toHaveJSProperty('validity.typeMismatch', false);
+    await expect(element).toHaveJSProperty('validationMessage', 'Custom error');
   });
 
   test('should be valid when the `minlength` attribute is set and the `value` attribute is empty', async ({

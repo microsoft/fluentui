@@ -677,7 +677,11 @@ export class BaseTextInput extends FASTElement {
       }
 
       if (this.readOnly) {
-        this.elementInternals.setValidity({});
+        if (this.customValidityMessage) {
+          this.elementInternals.setValidity({ customError: true }, this.customValidityMessage);
+        } else {
+          this.elementInternals.setValidity({});
+        }
         return;
       }
 
