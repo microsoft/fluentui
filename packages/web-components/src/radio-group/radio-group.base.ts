@@ -30,6 +30,7 @@ export class BaseRadioGroup extends FASTElement {
   private isCheckingRadio = false;
   private isUpdatingDisabled = false;
   private connectionRevision = 0;
+  private hasInitializedRadios = false;
 
   /**
    * The index of the checked radio, scoped to the enabled radios.
@@ -216,8 +217,10 @@ export class BaseRadioGroup extends FASTElement {
         this.name = next[0].name;
       }
 
-      const isReconnecting = isRadioGroupConnecting(this) && !!prev?.length;
-      const selectedRadio = isReconnecting ? next.find(x => x.checked) : undefined;
+      const isReconnecting = isRadioGroupConnecting(this) && this.hasInitializedRadios;
+      const selectedRadio = isReconnecting
+        ? this.enabledRadios.find(x => x.checked) ?? next.find(x => x.checked)
+        : undefined;
       let checkedIndex = this.enabledRadios.findLastIndex(x => x.initialChecked);
 
       next.forEach((radio, index) => {
@@ -246,6 +249,7 @@ export class BaseRadioGroup extends FASTElement {
       }
 
       if (
+        isReconnecting ||
         !this.value ||
         // This logic covers the case when the RadioGroup doesn't have a `value`
         (this.value && typeof this.checkedIndex !== 'number' && checkedIndex >= 0)
@@ -260,6 +264,7 @@ export class BaseRadioGroup extends FASTElement {
       }
 
       this.setFormValue(this.value);
+      this.hasInitializedRadios = true;
     } finally {
       this.isUpdatingDisabled = false;
     }
@@ -468,7 +473,7 @@ export class BaseRadioGroup extends FASTElement {
 
       this.checkedIndex = checkedIndex;
       this.setFormValue(this.value);
-      if (!this.isUpdatingDisabled) {
+      if (!this.isUpdatingDisabled && !isRadioGroupConnecting(this)) {
         this.setValidity();
       }
     } finally {

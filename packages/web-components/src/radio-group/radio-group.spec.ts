@@ -561,20 +561,121 @@ test.describe('RadioGroup', () => {
       </form>
     `);
 
-    await element.evaluate(async (node: RadioGroup) => {
+    const validityUpdates = await element.evaluate(async (node: RadioGroup) => {
       const form = node.closest('form')!;
+      const setValidity = node.setValidity.bind(node);
+      let calls = 0;
+      node.setValidity = (...args) => {
+        calls++;
+        setValidity(...args);
+      };
       node.remove();
       form.append(node);
       node.radios[1].checked = true;
       node.radios[1].setCustomValidity('Updated during reconnect');
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      return calls;
     });
 
+    expect(validityUpdates).toBe(1);
     await expect(radios.first()).toHaveJSProperty('checked', false);
     await expect(radios.nth(1)).toHaveJSProperty('checked', true);
     await expect(radios.nth(1)).toHaveJSProperty('validity.customError', true);
     await expect(radios.nth(1)).toHaveJSProperty('validationMessage', 'Updated during reconnect');
     await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('bar');
+  });
+
+  test('should apply first initialization semantics after reconnecting an empty group', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+
+    await fastPage.setTemplate(/* html */ `
+      <div id="host">
+        <${tagName} value="bar"></${tagName}>
+      </div>
+    `);
+
+    await element.evaluate((node: RadioGroup, radioTagName) => {
+      const host = node.parentElement!;
+      node.remove();
+      host.append(node);
+      node.innerHTML = `
+        <${radioTagName} value="foo"></${radioTagName}>
+        <${radioTagName} value="bar"></${radioTagName}>
+      `;
+    }, RadioTagName);
+
+    await expect(radios.first()).toHaveJSProperty('checked', false);
+    await expect(radios.nth(1)).toHaveJSProperty('checked', true);
+    await expect(element).toHaveJSProperty('checkedIndex', 1);
+  });
+
+  test('should prefer the enabled checked radio when reconnecting', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+    const form = page.locator('form');
+
+    await fastPage.setTemplate(/* html */ `
+      <form id="host">
+        <${tagName} name="radio">
+          <${RadioTagName} value="foo"></${RadioTagName}>
+          <${RadioTagName} value="bar"></${RadioTagName}>
+        </${tagName}>
+      </form>
+    `);
+
+    await radios.first().click();
+    await radios.first().evaluate((node: Radio) => {
+      node.setAttribute('disabled', '');
+    });
+    await radios.nth(1).evaluate((node: Radio) => {
+      node.checked = true;
+    });
+
+    await element.evaluate((node: RadioGroup) => {
+      const form = node.closest('form')!;
+      node.remove();
+      form.append(node);
+    });
+
+    await expect(radios.first()).toHaveJSProperty('checked', false);
+    await expect(radios.nth(1)).toHaveJSProperty('checked', true);
+    await expect(element).toHaveJSProperty('checkedIndex', 0);
+    await expect.poll(() => form.evaluate((node: HTMLFormElement) => new FormData(node).get('radio'))).toBe('bar');
+  });
+
+  test('should commit the restored checked index when reconnecting', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+
+    await fastPage.setTemplate(/* html */ `
+      <div id="host">
+        <${tagName}>
+          <${RadioTagName} value="foo"></${RadioTagName}>
+          <${RadioTagName} value="bar"></${RadioTagName}>
+        </${tagName}>
+      </div>
+    `);
+
+    await radios.first().click();
+
+    await element.evaluate(async (node: RadioGroup) => {
+      const host = node.parentElement!;
+      node.remove();
+      node.radios[0].checked = false;
+      node.radios[1].checked = true;
+      host.append(node);
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    });
+
+    await expect(element).toHaveJSProperty('checkedIndex', 1);
+
+    await element.evaluate((node: RadioGroup) => {
+      node.checkRadio();
+    });
+
+    await expect(radios.first()).toHaveJSProperty('checked', false);
+    await expect(radios.nth(1)).toHaveJSProperty('checked', true);
   });
 
   test('should clear custom validity while the group is detached', async ({ fastPage }) => {
