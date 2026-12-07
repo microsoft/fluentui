@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix(dropdown): set aria-expanded=\"false\" on the combobox control before the dropdown is first opened",
+  "packageName": "@fluentui/web-components",
+  "email": "46439089+harshrajput018@users.noreply.github.com",
+  "dependentChangeType": "patch"
+}
