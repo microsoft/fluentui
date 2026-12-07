@@ -162,6 +162,10 @@ export function createPresenceComponent<
   value: PresenceMotionFn<MotionParams>,
   options: PresenceComponentOptions<MotionParams, InParams, OutParams>,
 ): PresenceComponent<MotionParams, InParams, OutParams>;
+export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}>(
+  value: PresenceMotionFn<MotionParams>,
+  options: PresenceComponentOptions<MotionParams> | undefined,
+): PresenceComponent<MotionParams>;
 export function createPresenceComponent<
   MotionParams extends Record<string, MotionParam> = {},
   InParams extends Record<string, MotionParam> = MotionParams,
@@ -177,12 +181,14 @@ export function createPresenceComponent<
 
   const resolvedFn: PresenceMotionFn<MotionParams> | undefined =
     typeof value === 'function'
-      ? mergeParams
-        ? ({ element, ...params }) =>
-            value({
-              ...mergeParams({}, stripUndefined<MotionParams>(params as unknown as Partial<MotionParams>)),
+      ? snapshotOptions !== undefined
+        ? ({ element, ...params }) => {
+            const clean = stripUndefined<MotionParams>(params as unknown as Partial<MotionParams>);
+            return value({
+              ...(mergeParams ? mergeParams({}, clean) : clean),
               element,
-            } as { element: HTMLElement } & MotionParams)
+            } as { element: HTMLElement } & MotionParams);
+          }
         : value
       : undefined;
 
@@ -365,7 +371,7 @@ export function createPresenceComponent<
           ? mapInParams
             ? ({ element, ...inParams }) =>
                 resolvedFn({
-                  ...stripUndefined<MotionParams>(mapInParams(inParams as unknown as InParams)),
+                  ...mapInParams(inParams as unknown as InParams),
                   element,
                 } as { element: HTMLElement } & MotionParams).enter
             : (...args) => resolvedFn(...(args as unknown as Parameters<PresenceMotionFn<MotionParams>>)).enter
@@ -380,7 +386,7 @@ export function createPresenceComponent<
           ? mapOutParams
             ? ({ element, ...outParams }) =>
                 resolvedFn({
-                  ...stripUndefined<MotionParams>(mapOutParams(outParams as unknown as OutParams)),
+                  ...mapOutParams(outParams as unknown as OutParams),
                   element,
                 } as { element: HTMLElement } & MotionParams).exit
             : (...args) => resolvedFn(...(args as unknown as Parameters<PresenceMotionFn<MotionParams>>)).exit

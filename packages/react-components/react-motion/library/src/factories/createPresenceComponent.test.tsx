@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react';
 import * as React from 'react';
 
 import type { PresenceMotion, PresenceMotionFn } from '../types';
-import type { PresenceComponent } from './createPresenceComponent';
+import type { PresenceComponent, PresenceComponentOptions } from './createPresenceComponent';
 import { createPresenceComponent } from './createPresenceComponent';
 import { createPresenceComponentVariant } from './createPresenceComponentVariant';
 import { createMotionComponentVariant } from './createMotionComponentVariant';
@@ -895,6 +895,32 @@ describe('createPresenceComponent', () => {
       expect(legacyCheck).toBe(Legacy);
       expect(legacyVariantCheck).toBe(LegacyVariant);
 
+      // Wrappers forwarding optional PresenceComponentOptions<P> or explicit undefined compile cleanly.
+      const wrapPresence = (
+        fn: PresenceMotionFn<TemporalFadeParams>,
+        opts?: PresenceComponentOptions<TemporalFadeParams>,
+      ): PresenceComponent<TemporalFadeParams> => createPresenceComponent(fn, opts);
+      const ExplicitUndefined = createPresenceComponent<TemporalFadeParams>(() => motion, undefined);
+      expect(wrapPresence(() => motion)).toBeDefined();
+      expect(ExplicitUndefined).toBeDefined();
+
+      // Custom directional type arguments cannot be claimed when options are omitted or may be undefined.
+      type StrictParams = { duration: number };
+      type RenamedInParams = { ms: number };
+      const _invalidForwardingChecks = (
+        fn: PresenceMotionFn<TemporalFadeParams>,
+        strictFn: PresenceMotionFn<StrictParams>,
+        maybeRenamedOpts?: PresenceComponentOptions<StrictParams, RenamedInParams>,
+      ) => {
+        // @ts-expect-error cannot supply custom directional type args without options
+        createPresenceComponent<TemporalFadeParams, TemporalFadeInParams, TemporalFadeOutParams>(fn);
+        // @ts-expect-error cannot supply custom directional type args with undefined options
+        createPresenceComponent<TemporalFadeParams, TemporalFadeInParams, TemporalFadeOutParams>(fn, undefined);
+        // @ts-expect-error cannot forward optional incompatible directional options without narrowing
+        createPresenceComponent(strictFn, maybeRenamedOpts);
+      };
+      expect(_invalidForwardingChecks).toBeDefined();
+
       // Negative compile-time checks for directional prop narrowing (not rendered).
       const _typeChecks = () => (
         <>
@@ -921,6 +947,80 @@ describe('createPresenceComponent', () => {
         </>
       );
       expect(_typeChecks).toBeDefined();
+    });
+
+    it('normalizes own undefined keys consistently across configured base and empty variant, while preserving legacy passthrough', () => {
+      type InspectParams = { duration?: number; easing?: string; delay?: number };
+      const observed: Record<string, unknown>[] = [];
+      const recordFn: PresenceMotionFn<InspectParams> = ({ element: _element, ...rest }) => {
+        observed.push(rest);
+        return motion;
+      };
+
+      // Configured with mapInParams only (no mergeParams): Root and unadapted .Out strip own undefined keys,
+      // matching createPresenceComponentVariant(Base, {}) while keeping defined falsy values (0, "").
+      const WithInOnly = createPresenceComponent(recordFn, {
+        mapInParams: ({ duration, easing }: Pick<InspectParams, 'duration' | 'easing'>) => ({ duration, easing }),
+      });
+      const EmptyVariant = createPresenceComponentVariant(WithInOnly, {});
+
+      for (const Comp of [WithInOnly, EmptyVariant]) {
+        observed.length = 0;
+        const { ElementMock: RootEl } = createElementMock();
+        render(
+          <Comp visible duration={undefined} delay={0} easing="">
+            <RootEl />
+          </Comp>,
+        );
+        expect('duration' in observed[0]).toBe(false);
+        expect(observed[0]).toEqual({ delay: 0, easing: '' });
+
+        observed.length = 0;
+        const { ElementMock: OutEl } = createElementMock();
+        render(
+          <Comp.Out duration={undefined} delay={0} easing="">
+            <OutEl />
+          </Comp.Out>,
+        );
+        expect('duration' in observed[0]).toBe(false);
+        expect(observed[0]).toEqual({ delay: 0, easing: '' });
+      }
+
+      // Configured with empty options object {}: Root, .In, and .Out all normalize own undefined keys.
+      const WithEmptyOpts = createPresenceComponent(recordFn, {});
+      observed.length = 0;
+      const { ElementMock: EmptyRootEl } = createElementMock();
+      render(
+        <WithEmptyOpts visible duration={undefined} delay={0}>
+          <EmptyRootEl />
+        </WithEmptyOpts>,
+      );
+      expect('duration' in observed[0]).toBe(false);
+      expect(observed[0]).toEqual({ delay: 0 });
+
+      // Legacy no-options and explicit undefined preserve own undefined keys for backwards compatibility.
+      for (const LegacyComp of [createPresenceComponent(recordFn), createPresenceComponent(recordFn, undefined)]) {
+        observed.length = 0;
+        const { ElementMock: LegacyRootEl } = createElementMock();
+        render(
+          <LegacyComp visible duration={undefined} delay={0}>
+            <LegacyRootEl />
+          </LegacyComp>,
+        );
+        expect('duration' in observed[0]).toBe(true);
+        expect(observed[0].duration).toBeUndefined();
+        expect(observed[0].delay).toBe(0);
+
+        observed.length = 0;
+        const { ElementMock: LegacyOutEl } = createElementMock();
+        render(
+          <LegacyComp.Out duration={undefined} delay={0}>
+            <LegacyOutEl />
+          </LegacyComp.Out>,
+        );
+        expect('duration' in observed[0]).toBe(true);
+        expect(observed[0].duration).toBeUndefined();
+      }
     });
   });
 });

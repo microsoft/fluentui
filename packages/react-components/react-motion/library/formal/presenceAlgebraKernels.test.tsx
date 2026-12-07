@@ -22,6 +22,7 @@ import {
   evalTemporalIn,
   evalTemporalOut,
   spreadMerge,
+  stripUndefinedKernel,
 } from './presenceAlgebraKernels';
 
 type CanonicalParams = {
@@ -312,5 +313,84 @@ describe('presenceAlgebraKernels differential correspondence', () => {
     const expectedRight = coupledPoseMerge(d1, coupledPoseMerge(d2, runtime, groups), groups);
     expect(expectedLeft).toEqual(expectedRight);
     expect(fromObj(observed)).toEqual(expectedLeft);
+  });
+
+  it('matches spreadMerge(empty, stripUndefinedKernel(runtime)) on configured base and empty variant across Root and unadapted directions', () => {
+    let observed: Record<string, unknown> = {};
+    const recordFn = ({ element: _el, ...rest }: { element: HTMLElement } & CanonicalParams) => {
+      observed = rest;
+      return dummyMotion;
+    };
+
+    const empty = makeCells({});
+    const runtime = makeCells({
+      [SLOT_DURATION]: { kind: 'undef' },
+      [SLOT_DELAY]: { kind: 'val', id: 0 },
+      [SLOT_SHARED]: { kind: 'undef' },
+    });
+    const expectedNormalized = spreadMerge(empty, stripUndefinedKernel(runtime));
+
+    // Only mapInParams configured: Root and unadapted .Out match the normalized kernel on both base and empty variant.
+    const WithInOnly = createPresenceComponent(recordFn, {
+      mapInParams: ({ fromPose, duration, easing, delay, shared }: CanonicalInParams) => ({
+        fromPose,
+        duration,
+        easing,
+        delay,
+        shared,
+      }),
+    });
+    const WithInOnlyEmptyVariant = createPresenceComponentVariant(WithInOnly, {});
+
+    for (const Comp of [WithInOnly, WithInOnlyEmptyVariant]) {
+      const { ElementMock: RootEl } = createElementMock();
+      render(
+        <Comp visible {...cellsToObject(runtime)}>
+          <RootEl />
+        </Comp>,
+      );
+      expect(objectToCells(observed)).toEqual(expectedNormalized);
+
+      const { ElementMock: OutEl } = createElementMock();
+      render(
+        <Comp.Out {...cellsToObject(runtime)}>
+          <OutEl />
+        </Comp.Out>,
+      );
+      expect(objectToCells(observed)).toEqual(expectedNormalized);
+    }
+
+    // Only mapOutParams configured: unadapted .In also matches the normalized kernel on both base and empty variant.
+    const WithOutOnly = createPresenceComponent(recordFn, {
+      mapOutParams: ({ toPose, duration, easing, delay, shared }: CanonicalOutParams) => ({
+        toPose,
+        exitDuration: duration,
+        exitEasing: easing,
+        exitDelay: delay,
+        shared,
+      }),
+    });
+    const WithOutOnlyEmptyVariant = createPresenceComponentVariant(WithOutOnly, {});
+
+    for (const Comp of [WithOutOnly, WithOutOnlyEmptyVariant]) {
+      const { ElementMock: InEl } = createElementMock();
+      render(
+        <Comp.In {...cellsToObject(runtime)}>
+          <InEl />
+        </Comp.In>,
+      );
+      expect(objectToCells(observed)).toEqual(expectedNormalized);
+    }
+
+    // Legacy omitted and explicit undefined options preserve own undefined keys (passthrough).
+    for (const Legacy of [createPresenceComponent(recordFn), createPresenceComponent(recordFn, undefined)]) {
+      const { ElementMock: LegacyEl } = createElementMock();
+      render(
+        <Legacy visible {...cellsToObject(runtime)}>
+          <LegacyEl />
+        </Legacy>,
+      );
+      expect(objectToCells(observed)).toEqual(runtime);
+    }
   });
 });
