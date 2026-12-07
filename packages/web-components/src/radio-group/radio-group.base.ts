@@ -76,11 +76,11 @@ export class BaseRadioGroup extends FASTElement {
           setDisabledFromGroup(radio, !!radio.disabledAttribute || !!this.disabled);
         });
         this.checkedIndex = this.enabledRadios.findIndex(radio => radio.checked);
+        this.setFormValue(this.value);
       } finally {
         this.isUpdatingDisabled = false;
       }
 
-      this.setFormValue(this.value);
       this.setValidity();
     }
   }
@@ -177,43 +177,50 @@ export class BaseRadioGroup extends FASTElement {
       return;
     }
 
-    if (!this.name && next.every(x => x.name === next[0].name)) {
-      this.name = next[0].name;
-    }
-
-    const checkedIndex = this.enabledRadios.findLastIndex(x => x.initialChecked);
-
-    next.forEach((radio, index) => {
-      radio.ariaPosInSet = `${index + 1}`;
-      radio.ariaSetSize = `${setSize}`;
-
-      if (this.initialValue && !this.dirtyState) {
-        setCheckedFromGroup(radio, radio.value === this.initialValue);
-      } else {
-        setCheckedFromGroup(radio, index === checkedIndex);
+    this.isUpdatingDisabled = true;
+    try {
+      if (!this.name && next.every(x => x.name === next[0].name)) {
+        this.name = next[0].name;
       }
 
-      radio.name = this.name ?? radio.name;
-      radio.disabled = !!this.disabled || !!radio.disabledAttribute;
-      radio.toggleAttribute('focusgroupstart', radio.checked && !radio.disabled);
-    });
+      const checkedIndex = this.enabledRadios.findLastIndex(x => x.initialChecked);
 
-    if (!this.dirtyState && this.initialValue) {
-      this.value = this.initialValue;
-    }
+      next.forEach((radio, index) => {
+        radio.ariaPosInSet = `${index + 1}`;
+        radio.ariaSetSize = `${setSize}`;
 
-    if (
-      !this.value ||
-      // This logic covers the case when the RadioGroup doesn't have a `value`
-      (this.value && typeof this.checkedIndex !== 'number' && checkedIndex >= 0)
-    ) {
-      this.checkedIndex = checkedIndex;
-    }
+        if (this.initialValue && !this.dirtyState) {
+          setCheckedFromGroup(radio, radio.value === this.initialValue);
+        } else {
+          setCheckedFromGroup(radio, index === checkedIndex);
+        }
 
-    // prettier-ignore
-    const radioIds = next.map(radio => radio.id).join(' ').trim();
-    if (radioIds) {
-      this.setAttribute('aria-owns', radioIds);
+        radio.name = this.name ?? radio.name;
+        setDisabledFromGroup(radio, !!this.disabled || !!radio.disabledAttribute);
+        radio.toggleAttribute('focusgroupstart', radio.checked && !radio.disabled);
+      });
+
+      if (!this.dirtyState && this.initialValue) {
+        this.value = this.initialValue;
+      }
+
+      if (
+        !this.value ||
+        // This logic covers the case when the RadioGroup doesn't have a `value`
+        (this.value && typeof this.checkedIndex !== 'number' && checkedIndex >= 0)
+      ) {
+        this.checkedIndex = checkedIndex;
+      }
+
+      // prettier-ignore
+      const radioIds = next.map(radio => radio.id).join(' ').trim();
+      if (radioIds) {
+        this.setAttribute('aria-owns', radioIds);
+      }
+
+      this.setFormValue(this.value);
+    } finally {
+      this.isUpdatingDisabled = false;
     }
 
     this.setValidity();
@@ -354,7 +361,9 @@ export class BaseRadioGroup extends FASTElement {
 
     if (this.$fastController.isConnected) {
       this.setFormValue(next);
-      this.setValidity();
+      if (!this.isUpdatingDisabled) {
+        this.setValidity();
+      }
     }
 
     Observable.track(this, 'value');
@@ -528,7 +537,7 @@ export class BaseRadioGroup extends FASTElement {
    * @param e - the disabled event
    */
   disabledRadioHandler(e: CustomEvent): void {
-    if (this.isUpdatingDisabled) {
+    if (this.isUpdatingDisabled || this.disabled) {
       return;
     }
 

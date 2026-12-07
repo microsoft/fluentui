@@ -398,23 +398,75 @@ test.describe('RadioGroup', () => {
       `,
     });
 
-    const validityUpdates = await element.evaluate((node: RadioGroup) => {
+    await element.evaluate((node: RadioGroup & { validityCallState?: { calls: number } }) => {
       const setValidity = node.setValidity.bind(node);
-      let calls = 0;
+      const state = { calls: 0 };
+      node.validityCallState = state;
       node.setValidity = (...args) => {
-        calls++;
+        state.calls++;
         setValidity(...args);
       };
 
       node.disabled = true;
-      const disabledCalls = calls;
-      calls = 0;
-      node.disabled = false;
-
-      return { disabledCalls, enabledCalls: calls };
     });
 
-    expect(validityUpdates).toEqual({ disabledCalls: 1, enabledCalls: 1 });
+    await expect
+      .poll(() =>
+        element.evaluate(
+          (node: RadioGroup & { validityCallState?: { calls: number } }) => node.validityCallState?.calls,
+        ),
+      )
+      .toBe(1);
+
+    await element.evaluate((node: RadioGroup & { validityCallState?: { calls: number } }) => {
+      node.validityCallState!.calls = 0;
+      node.disabled = false;
+    });
+
+    await expect
+      .poll(() =>
+        element.evaluate(
+          (node: RadioGroup & { validityCallState?: { calls: number } }) => node.validityCallState?.calls,
+        ),
+      )
+      .toBe(1);
+  });
+
+  test('should revalidate once when initializing a disabled group with radios', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const radioCount = 10;
+
+    await fastPage.setTemplate({ attributes: { disabled: true } });
+
+    await element.evaluate(
+      (node: RadioGroup & { validityCallState?: { calls: number } }, radioTagName) => {
+        const setValidity = node.setValidity.bind(node);
+        const state = { calls: 0 };
+        node.validityCallState = state;
+        node.setValidity = (...args) => {
+          state.calls++;
+          setValidity(...args);
+        };
+        node.innerHTML = Array.from(
+          { length: radioTagName.count },
+          () => `<${radioTagName.name}></${radioTagName.name}>`,
+        ).join('');
+      },
+      { name: RadioTagName, count: radioCount },
+    );
+
+    await expect.poll(() => element.evaluate((node: RadioGroup) => node.radios?.length)).toBe(radioCount);
+    await expect
+      .poll(() =>
+        element.evaluate(
+          (node: RadioGroup & { validityCallState?: { calls: number } }) => node.validityCallState?.calls,
+        ),
+      )
+      .toBe(1);
+    await expect(element.locator(RadioTagName)).toHaveCount(radioCount);
+    for (const radio of await element.locator(RadioTagName).all()) {
+      await expect(radio).toHaveJSProperty('disabled', true);
+    }
   });
 
   test('should clear custom validity while the group is detached', async ({ fastPage }) => {
