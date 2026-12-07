@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { WeeklyDayPicker } from './WeeklyDayPicker';
 import { resetIds } from '@fluentui/utilities';
-import { fireEvent, render } from '@testing-library/react';
+import { render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { DayOfWeek } from '@fluentui/date-time-utilities';
 import { defaultWeeklyDayPickerStrings } from './defaults';
 import { isConformant } from '../../common/isConformant';
@@ -44,13 +45,13 @@ describe('WeeklyDayPicker', () => {
     };
 
     expectWeekNumber('52');
-    fireEvent.click(getByRole('button', { name: /^Next week/ }));
+    userEvent.click(getByRole('button', { name: /^Next week/ }));
     expectWeekNumber('1');
-    fireEvent.click(getByRole('button', { name: /^Next week/ }));
+    userEvent.click(getByRole('button', { name: /^Next week/ }));
     expectWeekNumber('2');
-    fireEvent.click(getByRole('button', { name: /^Previous week/ }));
+    userEvent.click(getByRole('button', { name: /^Previous week/ }));
     expectWeekNumber('1');
-    fireEvent.click(getByRole('button', { name: /^Previous week/ }));
+    userEvent.click(getByRole('button', { name: /^Previous week/ }));
     expectWeekNumber('52');
   });
 
