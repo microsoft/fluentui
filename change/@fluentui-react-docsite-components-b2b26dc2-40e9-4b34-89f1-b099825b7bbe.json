@@ -1,6 +1,0 @@
-{
-  "type": "patch",
-  "comment": "fix: validate Markdown URL attribute casing before rendering",
-  "packageName": "@fluentui/react-docsite-components",
-  "email": "paulmardling@microsoft.com"
-}

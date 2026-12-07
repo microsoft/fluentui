@@ -1,7 +1,6 @@
 import * as React from 'react';
-import type MarkdownComponentType from 'markdown-to-jsx';
+import MarkdownComponent from 'markdown-to-jsx';
 import type { MarkdownToJSX } from 'markdown-to-jsx';
-import * as MarkdownModule from 'markdown-to-jsx';
 import { Image, IImageStyles, classNamesFunction, IStyleFunction, styled } from '@fluentui/react';
 import { DefaultButton } from '@fluentui/react/lib/Button';
 import { DisplayToggle } from '../DisplayToggle/index';
@@ -12,13 +11,7 @@ import { MarkdownParagraph } from './MarkdownParagraph';
 import { IMarkdownProps, IMarkdownSubComponentStyles, IMarkdownStyleProps, IMarkdownStyles } from './Markdown.types';
 import { MarkdownLink } from './MarkdownLink';
 import { MarkdownPre } from './MarkdownPre';
-
-// This is to work around inconsistency between the way markdown-to-jsx declares its types
-// (as having a default export) and the way it actually builds its files (for its cjs `main` file,
-// assigning to module.exports and not setting a default export)
-const MarkdownComponent: typeof MarkdownComponentType =
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (MarkdownModule as any).default || (MarkdownModule as any);
+import { preserveDisplayToggleProps } from './preserveDisplayToggleProps';
 
 const getStyles: IStyleFunction<IMarkdownStyleProps, IMarkdownStyles> = () => {
   const imageStyles: Partial<IImageStyles> = {
@@ -36,33 +29,22 @@ const getStyles: IStyleFunction<IMarkdownStyleProps, IMarkdownStyles> = () => {
 
 const getClassNames = classNamesFunction<IMarkdownStyleProps, IMarkdownStyles>();
 
-const createMarkdownElement: MarkdownToJSX.Options['createElement'] = (type, props, ...children) => {
-  const filteredProps: Record<string, unknown> = { ...props };
-
-  // Only lowercase href/src pass through the parser's URL sanitizer. Do not normalize unchecked aliases.
-  for (const name of Object.keys(filteredProps)) {
-    const lowerName = name.toLowerCase();
-    if ((lowerName === 'href' || lowerName === 'src') && name !== lowerName) {
-      delete filteredProps[name];
-    }
-  }
-
-  return React.createElement(type, filteredProps, ...children);
-};
-
 const MarkdownBase: React.FunctionComponent<React.PropsWithChildren<IMarkdownProps>> = props => {
   const { styles, theme, children } = props;
   const classNames = getClassNames(styles, { theme: theme! });
+  const markdown = preserveDisplayToggleProps(children as string);
 
   return (
     <div className={classNames.root}>
       <MarkdownComponent
         options={{
-          createElement: createMarkdownElement,
+          // Preserve embedded documentation HTML and its component overrides.
+          tagfilter: false,
           overrides: getOverrides(classNames.subComponentStyles, props),
+          createElement: markdown.createElement,
         }}
       >
-        {children as string}
+        {markdown.children}
       </MarkdownComponent>
     </div>
   );

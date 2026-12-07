@@ -6,7 +6,12 @@ Components and utilities used to build internal documentation sites and inner lo
 
 ## Markdown content
 
-`Markdown` supports embedded HTML and React component overrides for developer-authored documentation; it is not a general-purpose HTML sanitizer. Use canonical lowercase `href` and `src` attributes: other casing is ignored. Do not render untrusted Markdown without an application-appropriate sanitization policy. The deprecated `enableRenderHtmlBlock` option renders raw HTML without sanitization and must never be enabled for externally controlled content.
+`Markdown` is intended for developer-authored documentation bundled at build time. It supports
+embedded HTML and custom components; it is not an HTML sanitizer. Do not pass untrusted or
+user-supplied Markdown without first sanitizing it with a dedicated HTML sanitizer. Leaving
+`enableRenderHtmlBlock` off (the default) does not make untrusted content safe. The deprecated
+`enableRenderHtmlBlock` option must only be enabled for documentation authored and reviewed by
+your application's own developers.
 
 ## Live editor support
 

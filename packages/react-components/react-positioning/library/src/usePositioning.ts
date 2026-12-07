@@ -1,6 +1,6 @@
 'use client';
 
-import { useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
+import { useCallbackRef, useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import * as React from 'react';
 
 import { POSITIONING_END_EVENT } from './constants';
@@ -14,7 +14,7 @@ import type {
   UsePositioningReturn,
 } from './types';
 import { usePositioningOptions } from './usePositioningOptions';
-import { useCallbackRef, hasAutofocusFilter } from './utils';
+import { hasAutofocusFilter } from './utils';
 
 /**
  * @internal
