@@ -16,7 +16,12 @@ export type SelectionProps = {
    */
   multiselect?: boolean;
 
-  /** Callback when an option is selected */
+  /**
+   * Callback when an option is selected, including Tab/Shift+Tab committing the active option
+   * in an open single-select component at a Tabster boundary.
+   * Consumers performing actions can ignore a keyboard event with `event.key === 'Tab'`
+   * and `event.shiftKey` to exclude backward Tab from those actions.
+   */
   // eslint-disable-next-line @nx/workspace-consistent-callback-type -- can't change type of existing callback
   onOptionSelect?: (event: SelectionEvents, data: OptionOnSelectData) => void;
 
