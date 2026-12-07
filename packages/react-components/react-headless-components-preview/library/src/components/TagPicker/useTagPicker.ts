@@ -23,7 +23,7 @@ export const useTagPicker = (props: TagPickerProps): TagPickerState => {
     appearance: 'outline',
     inline: true,
     size: 'medium',
-    targetRef: targetRef as unknown as TagPickerState['targetRef'],
+    targetRef,
     popoverRef,
   };
 };
