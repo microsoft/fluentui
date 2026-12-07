@@ -2,7 +2,6 @@ import { act, render } from '@testing-library/react';
 import * as React from 'react';
 
 import type { PresenceMotion, PresenceMotionFn } from '../types';
-import type { PresenceComponent, PresenceComponentOptions } from './createPresenceComponent';
 import { createPresenceComponent } from './createPresenceComponent';
 import { createPresenceComponentVariant } from './createPresenceComponentVariant';
 import { createMotionComponentVariant } from './createMotionComponentVariant';
@@ -875,78 +874,6 @@ describe('createPresenceComponent', () => {
         </Fade.Out>,
       );
       expect(animateMock).toHaveBeenCalledWith(exitKeyframes, { duration: 123, fill: 'forwards' });
-    });
-
-    it('preserves compile-time directional narrowing and upcast compatibility', () => {
-      const { Fade } = createTemporalFade();
-      const FadeVariant = createPresenceComponentVariant(Fade, { duration: 150 });
-
-      // Concrete directional PresenceComponent upcasts cleanly to 1-arg PresenceComponent<FullParams>.
-      const upcastBase: PresenceComponent<TemporalFadeParams> = Fade;
-      const upcastVariant: PresenceComponent<TemporalFadeParams> = FadeVariant;
-      expect(upcastBase).toBe(Fade);
-      expect(upcastVariant).toBe(FadeVariant);
-
-      // Explicit single type argument without options remains backwards compatible.
-      const Legacy = createPresenceComponent<TemporalFadeParams>(() => motion);
-      const LegacyVariant = createPresenceComponentVariant<TemporalFadeParams>(Legacy, { duration: 150 });
-      const legacyCheck: PresenceComponent<TemporalFadeParams> = Legacy;
-      const legacyVariantCheck: PresenceComponent<TemporalFadeParams> = LegacyVariant;
-      expect(legacyCheck).toBe(Legacy);
-      expect(legacyVariantCheck).toBe(LegacyVariant);
-
-      // Wrappers forwarding optional PresenceComponentOptions<P> or explicit undefined compile cleanly.
-      const wrapPresence = (
-        fn: PresenceMotionFn<TemporalFadeParams>,
-        opts?: PresenceComponentOptions<TemporalFadeParams>,
-      ): PresenceComponent<TemporalFadeParams> => createPresenceComponent(fn, opts);
-      const ExplicitUndefined = createPresenceComponent<TemporalFadeParams>(() => motion, undefined);
-      expect(wrapPresence(() => motion)).toBeDefined();
-      expect(ExplicitUndefined).toBeDefined();
-
-      // Custom directional type arguments cannot be claimed when options are omitted or may be undefined.
-      type StrictParams = { duration: number };
-      type RenamedInParams = { ms: number };
-      const _invalidForwardingChecks = (
-        fn: PresenceMotionFn<TemporalFadeParams>,
-        strictFn: PresenceMotionFn<StrictParams>,
-        maybeRenamedOpts?: PresenceComponentOptions<StrictParams, RenamedInParams>,
-      ) => {
-        // @ts-expect-error cannot supply custom directional type args without options
-        createPresenceComponent<TemporalFadeParams, TemporalFadeInParams, TemporalFadeOutParams>(fn);
-        // @ts-expect-error cannot supply custom directional type args with undefined options
-        createPresenceComponent<TemporalFadeParams, TemporalFadeInParams, TemporalFadeOutParams>(fn, undefined);
-        // @ts-expect-error cannot forward optional incompatible directional options without narrowing
-        createPresenceComponent(strictFn, maybeRenamedOpts);
-      };
-      expect(_invalidForwardingChecks).toBeDefined();
-
-      // Negative compile-time checks for directional prop narrowing (not rendered).
-      const _typeChecks = () => (
-        <>
-          {/* @ts-expect-error .In does not accept toOpacity */}
-          <Fade.In toOpacity={0}>
-            <div />
-          </Fade.In>
-          {/* @ts-expect-error .In does not accept exitDuration */}
-          <Fade.In exitDuration={100}>
-            <div />
-          </Fade.In>
-          {/* @ts-expect-error .Out does not accept fromOpacity */}
-          <Fade.Out fromOpacity={0}>
-            <div />
-          </Fade.Out>
-          {/* @ts-expect-error .Out does not accept exitDuration */}
-          <Fade.Out exitDuration={100}>
-            <div />
-          </Fade.Out>
-          {/* @ts-expect-error Variant preserves .Out narrowing */}
-          <FadeVariant.Out fromOpacity={0}>
-            <div />
-          </FadeVariant.Out>
-        </>
-      );
-      expect(_typeChecks).toBeDefined();
     });
 
     it('normalizes own undefined keys consistently across configured base and empty variant, while preserving legacy passthrough', () => {

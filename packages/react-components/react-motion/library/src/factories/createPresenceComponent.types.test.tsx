@@ -1,0 +1,247 @@
+import * as React from 'react';
+
+import type { MotionParam, PresenceMotion, PresenceMotionFn } from '../types';
+import type { MotionComponent } from './createMotionComponent';
+import { createMotionComponentVariant } from './createMotionComponentVariant';
+import type { PresenceComponent, PresenceComponentOptions } from './createPresenceComponent';
+import { createPresenceComponent } from './createPresenceComponent';
+import { createPresenceComponentVariant } from './createPresenceComponentVariant';
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+const expectTrue = <T extends true>(): T => true as T;
+
+type TemporalFadeParams = {
+  fromOpacity?: number;
+  toOpacity?: number;
+  duration?: number;
+  exitDuration?: number;
+  easing?: string;
+  exitEasing?: string;
+};
+
+type TemporalFadeInParams = {
+  fromOpacity?: number;
+  duration?: number;
+  easing?: string;
+};
+
+type TemporalFadeOutParams = {
+  toOpacity?: number;
+  duration?: number;
+  easing?: string;
+};
+
+const staticMotion: PresenceMotion = {
+  enter: { keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 200 },
+  exit: { keyframes: [{ opacity: 1 }, { opacity: 0 }], duration: 200 },
+};
+
+const fadeFn: PresenceMotionFn<TemporalFadeParams> = () => staticMotion;
+
+const mapInParams = ({ fromOpacity, duration, easing }: TemporalFadeInParams): Partial<TemporalFadeParams> => ({
+  fromOpacity,
+  duration,
+  easing,
+});
+
+const mapOutParams = ({ toOpacity, duration, easing }: TemporalFadeOutParams): Partial<TemporalFadeParams> => ({
+  toOpacity,
+  exitDuration: duration,
+  exitEasing: easing,
+});
+
+// Checked by `yarn nx run react-motion:type-check` via `tsconfig.spec.json`; Jest strips types via @swc/jest.
+describe('createPresenceComponent (type tests)', () => {
+  it('infers exact types for single-argument legacy overloads', () => {
+    const StaticComp = createPresenceComponent(staticMotion);
+    const InferredFnComp = createPresenceComponent(fadeFn);
+    const ExplicitSingleGenericComp = createPresenceComponent<TemporalFadeParams>(() => staticMotion);
+
+    expect(expectTrue<Equal<typeof StaticComp, PresenceComponent<{}>>>()).toBe(true);
+    expect(
+      expectTrue<
+        Equal<typeof InferredFnComp, PresenceComponent<TemporalFadeParams, TemporalFadeParams, TemporalFadeParams>>
+      >(),
+    ).toBe(true);
+    expect(expectTrue<Equal<typeof ExplicitSingleGenericComp, PresenceComponent<TemporalFadeParams>>>()).toBe(true);
+  });
+
+  it('infers exact directional types for defined options and upcasts to PresenceComponent<MotionParams>', () => {
+    const BothAdapters = createPresenceComponent(fadeFn, { mapInParams, mapOutParams });
+    const InOnly = createPresenceComponent(fadeFn, { mapInParams });
+    const OutOnly = createPresenceComponent(fadeFn, { mapOutParams });
+    const MergeOnly = createPresenceComponent(fadeFn, {
+      mergeParams: (defaults, overrides) => ({ ...defaults, ...overrides }),
+    });
+    const EmptyOpts = createPresenceComponent(fadeFn, {});
+
+    expect(
+      expectTrue<
+        Equal<typeof BothAdapters, PresenceComponent<TemporalFadeParams, TemporalFadeInParams, TemporalFadeOutParams>>
+      >(),
+    ).toBe(true);
+    expect(
+      expectTrue<
+        Equal<typeof InOnly, PresenceComponent<TemporalFadeParams, TemporalFadeInParams, TemporalFadeParams>>
+      >(),
+    ).toBe(true);
+    expect(
+      expectTrue<
+        Equal<typeof OutOnly, PresenceComponent<TemporalFadeParams, TemporalFadeParams, TemporalFadeOutParams>>
+      >(),
+    ).toBe(true);
+    expect(expectTrue<Equal<typeof MergeOnly, PresenceComponent<TemporalFadeParams>>>()).toBe(true);
+    expect(expectTrue<Equal<typeof EmptyOpts, PresenceComponent<TemporalFadeParams>>>()).toBe(true);
+
+    // Concrete directional PresenceComponent upcasts cleanly to 1-arg PresenceComponent<FullParams>.
+    const upcastBase: PresenceComponent<TemporalFadeParams> = BothAdapters;
+    expect(upcastBase).toBe(BothAdapters);
+
+    // Directional JSX prop narrowing (positive and negative checks; not rendered).
+    const _jsxChecks = () => (
+      <>
+        <BothAdapters visible fromOpacity={0} toOpacity={0} duration={200} exitDuration={150}>
+          <div />
+        </BothAdapters>
+        <BothAdapters.In fromOpacity={0} duration={200} easing="ease-out">
+          <div />
+        </BothAdapters.In>
+        <BothAdapters.Out toOpacity={0} duration={150} easing="ease-in">
+          <div />
+        </BothAdapters.Out>
+
+        {/* @ts-expect-error .In does not accept toOpacity */}
+        <BothAdapters.In toOpacity={0}>
+          <div />
+        </BothAdapters.In>
+        {/* @ts-expect-error .In does not accept exitDuration */}
+        <BothAdapters.In exitDuration={100}>
+          <div />
+        </BothAdapters.In>
+        {/* @ts-expect-error .Out does not accept fromOpacity */}
+        <BothAdapters.Out fromOpacity={0}>
+          <div />
+        </BothAdapters.Out>
+        {/* @ts-expect-error .Out does not accept exitDuration */}
+        <BothAdapters.Out exitDuration={100}>
+          <div />
+        </BothAdapters.Out>
+      </>
+    );
+    expect(_jsxChecks).toBeDefined();
+  });
+
+  it('supports optional and undefined options forwarding while rejecting unsound directional claims', () => {
+    const wrapConcrete = (
+      fn: PresenceMotionFn<TemporalFadeParams>,
+      opts?: PresenceComponentOptions<TemporalFadeParams>,
+    ) => createPresenceComponent(fn, opts);
+
+    const wrapGeneric = <P extends Record<string, MotionParam>>(
+      fn: PresenceMotionFn<P>,
+      opts?: PresenceComponentOptions<P>,
+    ) => createPresenceComponent(fn, opts);
+
+    const ConcreteWrapped = wrapConcrete(fadeFn);
+    const GenericWrapped = wrapGeneric(fadeFn);
+    const InferredUndefined = createPresenceComponent(fadeFn, undefined);
+    const ExplicitUndefined = createPresenceComponent<TemporalFadeParams>(() => staticMotion, undefined);
+
+    expect(expectTrue<Equal<typeof ConcreteWrapped, PresenceComponent<TemporalFadeParams>>>()).toBe(true);
+    expect(expectTrue<Equal<typeof GenericWrapped, PresenceComponent<TemporalFadeParams>>>()).toBe(true);
+    expect(expectTrue<Equal<typeof InferredUndefined, PresenceComponent<TemporalFadeParams>>>()).toBe(true);
+    expect(expectTrue<Equal<typeof ExplicitUndefined, PresenceComponent<TemporalFadeParams>>>()).toBe(true);
+
+    // Optional subset directional options safely fall back to overload 3 (un-narrowed PresenceComponent<FullParams>).
+    const forwardOptionalSubset = (
+      fn: PresenceMotionFn<TemporalFadeParams>,
+      maybeSubsetOpts?: PresenceComponentOptions<TemporalFadeParams, TemporalFadeInParams>,
+    ) => createPresenceComponent(fn, maybeSubsetOpts);
+    const FallbackComp = forwardOptionalSubset(fadeFn);
+    expect(expectTrue<Equal<typeof FallbackComp, PresenceComponent<TemporalFadeParams>>>()).toBe(true);
+
+    // Negative soundness checks (not executed).
+    type StrictParams = { duration: number };
+    type RenamedInParams = { ms: number };
+    const _invalidCalls = (
+      fn: PresenceMotionFn<TemporalFadeParams>,
+      strictFn: PresenceMotionFn<StrictParams>,
+      maybeRenamedOpts?: PresenceComponentOptions<StrictParams, RenamedInParams>,
+    ) => {
+      // @ts-expect-error cannot supply custom directional type args without options
+      createPresenceComponent<TemporalFadeParams, TemporalFadeInParams, TemporalFadeOutParams>(fn);
+      // @ts-expect-error cannot supply custom directional type args with undefined options
+      createPresenceComponent<TemporalFadeParams, TemporalFadeInParams, TemporalFadeOutParams>(fn, undefined);
+      // @ts-expect-error cannot forward optional incompatible directional options without narrowing
+      createPresenceComponent(strictFn, maybeRenamedOpts);
+      // @ts-expect-error static PresenceMotion object cannot be combined with options
+      createPresenceComponent(staticMotion, {});
+      // @ts-expect-error static PresenceMotion object cannot be combined with undefined options
+      createPresenceComponent(staticMotion, undefined);
+    };
+    expect(_invalidCalls).toBeDefined();
+  });
+
+  it('preserves exact directional types across createPresenceComponentVariant and createMotionComponentVariant', () => {
+    const Fade = createPresenceComponent(fadeFn, { mapInParams, mapOutParams });
+    const FadeV1 = createPresenceComponentVariant(Fade, { duration: 150 });
+    const FadeV2 = createPresenceComponentVariant(FadeV1, { exitDuration: 100 });
+
+    expect(
+      expectTrue<
+        Equal<typeof FadeV1, PresenceComponent<TemporalFadeParams, TemporalFadeInParams, TemporalFadeOutParams>>
+      >(),
+    ).toBe(true);
+    expect(
+      expectTrue<
+        Equal<typeof FadeV2, PresenceComponent<TemporalFadeParams, TemporalFadeInParams, TemporalFadeOutParams>>
+      >(),
+    ).toBe(true);
+
+    const upcastVariant: PresenceComponent<TemporalFadeParams> = FadeV2;
+    expect(upcastVariant).toBe(FadeV2);
+
+    const Legacy = createPresenceComponent<TemporalFadeParams>(() => staticMotion);
+    const LegacyVariant = createPresenceComponentVariant<TemporalFadeParams>(Legacy, { duration: 150 });
+    expect(expectTrue<Equal<typeof LegacyVariant, PresenceComponent<TemporalFadeParams>>>()).toBe(true);
+
+    const FadeInVariant = createMotionComponentVariant(FadeV2.In, { duration: 180 });
+    const FadeOutVariant = createMotionComponentVariant(FadeV2.Out, { duration: 120 });
+
+    expect(expectTrue<Equal<typeof FadeInVariant, MotionComponent<TemporalFadeInParams>>>()).toBe(true);
+    expect(expectTrue<Equal<typeof FadeOutVariant, MotionComponent<TemporalFadeOutParams>>>()).toBe(true);
+
+    const _variantChecks = () => {
+      // @ts-expect-error Fade.In variant defaults do not accept toOpacity
+      createMotionComponentVariant(FadeV2.In, { toOpacity: 0 });
+      // @ts-expect-error Fade.In variant defaults do not accept exitDuration
+      createMotionComponentVariant(FadeV2.In, { exitDuration: 100 });
+      // @ts-expect-error Fade.Out variant defaults do not accept fromOpacity
+      createMotionComponentVariant(FadeV2.Out, { fromOpacity: 0 });
+      // @ts-expect-error Fade.Out variant defaults do not accept exitDuration
+      createMotionComponentVariant(FadeV2.Out, { exitDuration: 100 });
+
+      return (
+        <>
+          {/* @ts-expect-error Variant preserves .In narrowing */}
+          <FadeV2.In toOpacity={0}>
+            <div />
+          </FadeV2.In>
+          {/* @ts-expect-error Variant preserves .Out narrowing */}
+          <FadeV2.Out fromOpacity={0}>
+            <div />
+          </FadeV2.Out>
+          {/* @ts-expect-error Motion variant of .In preserves narrowing */}
+          <FadeInVariant exitDuration={100}>
+            <div />
+          </FadeInVariant>
+          {/* @ts-expect-error Motion variant of .Out preserves narrowing */}
+          <FadeOutVariant exitDuration={100}>
+            <div />
+          </FadeOutVariant>
+        </>
+      );
+    };
+    expect(_variantChecks).toBeDefined();
+  });
+});
