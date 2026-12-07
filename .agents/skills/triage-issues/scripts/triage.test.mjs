@@ -1222,6 +1222,43 @@ test('assignee permission failures block all later mutations, unlike an ineligib
   assert.ok(result.not_attempted.some(item => item.number === 2));
 });
 
+test('marker references cannot suppress the visible disclosure or cause duplicate comments on resume', () => {
+  const footer =
+    '\n\n---\n' +
+    automationMarker +
+    '\n<sub>Automated SHIELD triage by the Fluent UI `triage-issues` skill. A maintainer reviews any open follow-ups.</sub>';
+  for (const draft of [
+    `The report mentions \`${automationMarker}\` in its output.`,
+    `The report contains this marker:\n\n${automationMarker}`,
+    `Example output:\n\n\`\`\`html\n${automationMarker}\n\`\`\``,
+    `Quoted output:\n\n> ${automationMarker}`,
+  ]) {
+    const fixture = fakeGitHub();
+    const client = fixture.client();
+    const plan = planFrom(client, item => {
+      item.actions = [action('comment', draft), action('remove_label', triageLabel)];
+    });
+    let lost = false;
+    fixture.state.hook = (phase, call) => {
+      if (phase === 'after' && call.method === 'POST' && call.path.endsWith('/comments') && !lost) {
+        lost = true;
+        throw new Error('Connection reset after commit');
+      }
+    };
+    assert.equal(apply(client, options, plan).status, 'complete');
+    const body = fixture.state.comments.get(1)[0].body;
+    assert.equal(body, `${draft}${footer}`);
+    assert.equal(plan.issues[0].comment_progress[0].verified_body, body);
+    assert.equal(publishedComment(body), body);
+    const crlfBody = body.replace(/\n/g, '\r\n');
+    assert.equal(publishedComment(crlfBody), crlfBody);
+    const writes = fixture.state.writes.length;
+    assert.equal(apply(fixture.client(), options, structuredClone(plan)).status, 'complete');
+    assert.equal(fixture.state.writes.length, writes);
+    assert.equal(fixture.state.comments.get(1).length, 1);
+  }
+});
+
 test('a succeeded comment with a lost response is verified, not retried or duplicated on resume', () => {
   const fixture = fakeGitHub();
   const client = fixture.client();

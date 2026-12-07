@@ -11,10 +11,10 @@ const loginPattern = /^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i;
 const classifications = ['bug', 'feature', 'question', 'a11y', 'needs-repro', 'duplicate', 'not-an-issue'];
 const authorityFailure = message => /\b(?:401|403)\b|bad credentials|resource not accessible/i.test(message);
 export const automationMarker = '<!-- triage-issues:automated -->';
-const automationFooter = `${automationMarker}\n<sub>Automated SHIELD triage by the Fluent UI \`triage-issues\` skill. A maintainer reviews any open follow-ups.</sub>`;
+const automationFooter = `\n\n---\n${automationMarker}\n<sub>Automated SHIELD triage by the Fluent UI \`triage-issues\` skill. A maintainer reviews any open follow-ups.</sub>`;
 // Later runs use the marker to recognize earlier helper triage; drafts never need to include it.
 export const publishedComment = draft =>
-  draft.includes(automationMarker) ? draft : `${draft.trimEnd()}\n\n---\n${automationFooter}`;
+  draft.replace(/\r\n/g, '\n').trimEnd().endsWith(automationFooter) ? draft : `${draft.trimEnd()}${automationFooter}`;
 // Activity by the acting account that marks an issue as handled, and passive events that are not new input.
 const handlingEvents = new Set(['labeled', 'unlabeled', 'assigned', 'unassigned']);
 const passiveEvents = new Set(['mentioned', 'subscribed', 'unsubscribed']);

@@ -100,7 +100,8 @@ isolation are what actually limit the damage. The environment owner should provi
 
 Every comment the helper posts ends with a fixed footer and hidden `triage-issues:automated`
 marker, because unattended comments otherwise look like personal comments from the on-duty
-account.
+account. A marker reference in a draft is not a disclosure and does not suppress the footer.
+Only the complete fixed footer at the end is reused rather than appended again.
 
 ## Session plan
 
