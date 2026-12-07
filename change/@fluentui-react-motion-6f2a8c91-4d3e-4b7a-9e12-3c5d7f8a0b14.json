@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat(react-motion): add optional AtomMotion.target for animating non-root elements and guard no-persist end-keyframe fallback by fill mode",
+  "packageName": "@fluentui/react-motion",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "patch"
+}
