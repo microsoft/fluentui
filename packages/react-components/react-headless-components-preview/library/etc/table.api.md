@@ -56,8 +56,13 @@ import { TableSelectionCellBaseSlots as TableSelectionCellSlots } from '@fluentu
 import { TableSelectionState } from '@fluentui/react-table';
 import { TableSlots } from '@fluentui/react-table';
 import { TableSortState } from '@fluentui/react-table';
+import { useTableBody_unstable as useTableBody } from '@fluentui/react-table';
+import { useTableCellBase_unstable as useTableCell } from '@fluentui/react-table';
+import { useTableCellLayoutBase_unstable as useTableCellLayout } from '@fluentui/react-table';
 import { useTableFeatures } from '@fluentui/react-table';
 import { UseTableFeaturesOptions } from '@fluentui/react-table';
+import { useTableHeader_unstable as useTableHeader } from '@fluentui/react-table';
+import { useTableResizeHandle_unstable as useTableResizeHandle } from '@fluentui/react-table';
 import { useTableSelection } from '@fluentui/react-table';
 import { useTableSort } from '@fluentui/react-table';
 
@@ -232,17 +237,14 @@ export type TableState = TableBaseState & {
 // @public
 export const useTable: (props: TableProps, ref: React_2.Ref<HTMLElement>) => TableState;
 
-// @public
-export const useTableBody: (props: TableBodyProps, ref: React_2.Ref<HTMLElement>) => TableBodyState;
+export { useTableBody }
 
-// @public
-export const useTableCell: (props: TableCellProps, ref: React_2.Ref<HTMLElement>) => TableCellState;
+export { useTableCell }
 
 // @public
 export const useTableCellActions: (props: TableCellActionsProps, ref: React_2.Ref<HTMLElement>) => TableCellActionsState;
 
-// @public
-export const useTableCellLayout: (props: TableCellLayoutProps, ref: React_2.Ref<HTMLElement>) => TableCellLayoutState;
+export { useTableCellLayout }
 
 // @public
 export const useTableContext: () => TableContextValue;
@@ -254,14 +256,12 @@ export { useTableFeatures }
 
 export { UseTableFeaturesOptions }
 
-// @public
-export const useTableHeader: (props: TableHeaderProps, ref: React_2.Ref<HTMLElement>) => TableHeaderState;
+export { useTableHeader }
 
 // @public
 export const useTableHeaderCell: (props: TableHeaderCellProps, ref: React_2.Ref<HTMLElement>) => TableHeaderCellState;
 
-// @public
-export const useTableResizeHandle: (props: TableResizeHandleProps, ref: React_2.Ref<HTMLElement>) => TableResizeHandleState;
+export { useTableResizeHandle }
 
 // @public
 export const useTableRow: (props: TableRowProps, ref: React_2.Ref<HTMLElement>) => TableRowState;
