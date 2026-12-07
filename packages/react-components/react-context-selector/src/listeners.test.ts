@@ -39,6 +39,31 @@ function spyOnArrayWork(listeners: Listener[]) {
 }
 
 describe('removeListener', () => {
+  it('shares cleanup state and placeholders between module instances', () => {
+    let otherRemoveListener: typeof removeListener = removeListener;
+    jest.isolateModules(() => {
+      otherRemoveListener = jest.requireActual<typeof import('./listeners')>('./listeners').removeListener;
+    });
+    expect(otherRemoveListener).not.toBe(removeListener);
+
+    const { listeners, created } = createListeners(1000);
+    const removers = [removeListener, otherRemoveListener];
+
+    created.slice(0, 997).forEach((listener, index) => removers[index % 2](listeners, listener));
+    const notified: number[] = [];
+    created.forEach((listener, index) => listener.mockImplementation(() => notified.push(index)));
+    notify(listeners, 1);
+    expect(notified).toEqual([997, 998, 999]);
+    expect(listeners.length).toBeLessThan(6);
+
+    created.slice(997).forEach((listener, index) => removers[(index + 1) % 2](listeners, listener));
+    expect(listeners).toHaveLength(0);
+
+    listeners.push(...created);
+    created.forEach((listener, index) => removers[(index + 1) % 2](listeners, listener));
+    expect(listeners).toHaveLength(0);
+  });
+
   it('removes listeners without notifying them and keeps the order of the remaining ones', () => {
     const { listeners, created } = createListeners(6);
 

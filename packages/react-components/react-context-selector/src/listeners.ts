@@ -1,6 +1,8 @@
 type Listener<Value> = (payload: Value) => void;
 
 type RemovalState = {
+  /** Shared identity for removed slots, including across package copies. */
+  placeholder: () => void;
   /** Every index before `start` holds a placeholder. */
   start: number;
   /** Index after the most recently removed listener. */
@@ -9,20 +11,16 @@ type RemovalState = {
   placeholders: number;
 };
 
-const removalStates = new WeakMap<unknown[], RemovalState>();
+// Contexts can be shared across package copies, so cooperating copies must use the same state protocol.
+const removalStateKey = Symbol.for('@fluentui/react-context-selector/removal-state/v1');
 
-/**
- * Takes the slot of a removed listener, so removing a listener does not shift all listeners after it.
- */
-const removedListenerPlaceholder = (): void => {
-  // noop
-};
+type ListenerArray<Value> = Listener<Value>[] & { [removalStateKey]?: RemovalState };
 
 function compactListeners<Value>(listeners: Listener<Value>[], state: RemovalState): void {
   let writeIndex = 0;
 
   for (let readIndex = 0; readIndex < listeners.length; readIndex++) {
-    if (listeners[readIndex] !== removedListenerPlaceholder) {
+    if (listeners[readIndex] !== state.placeholder) {
       listeners[writeIndex++] = listeners[readIndex];
     }
   }
@@ -69,7 +67,7 @@ function findListener<Value>(
  * @internal
  */
 export function removeListener<Value>(listeners: Listener<Value>[], listener: Listener<Value>): void {
-  let state = removalStates.get(listeners);
+  let state = (listeners as ListenerArray<Value>)[removalStateKey];
 
   if (listeners.length > 0 && listeners[listeners.length - 1] === listener) {
     listeners.pop();
@@ -81,11 +79,11 @@ export function removeListener<Value>(listeners: Listener<Value>[], listener: Li
     }
 
     if (!state) {
-      state = { start: 0, cursor: 0, placeholders: 0 };
-      removalStates.set(listeners, state);
+      state = { start: 0, cursor: 0, placeholders: 0, placeholder: () => undefined };
+      Object.defineProperty(listeners, removalStateKey, { value: state });
     }
 
-    listeners[index] = removedListenerPlaceholder;
+    listeners[index] = state.placeholder;
     state.placeholders++;
     state.cursor = index + 1;
   }
@@ -94,7 +92,7 @@ export function removeListener<Value>(listeners: Listener<Value>[], listener: Li
     return;
   }
 
-  while (listeners.length > 0 && listeners[listeners.length - 1] === removedListenerPlaceholder) {
+  while (listeners.length > 0 && listeners[listeners.length - 1] === state.placeholder) {
     listeners.pop();
     state.placeholders--;
   }
@@ -102,7 +100,7 @@ export function removeListener<Value>(listeners: Listener<Value>[], listener: Li
   state.start = Math.min(state.start, listeners.length);
   state.cursor = Math.min(state.cursor, listeners.length);
 
-  while (state.start < listeners.length && listeners[state.start] === removedListenerPlaceholder) {
+  while (state.start < listeners.length && listeners[state.start] === state.placeholder) {
     state.start++;
   }
 
