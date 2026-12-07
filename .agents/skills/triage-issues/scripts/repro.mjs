@@ -5,6 +5,45 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 
 const allowedSteps = { click: 1, fill: 2, press: 1, hover: 1, resize: 2 };
+// Public sandboxes and Fluent-hosted Storybooks (including subdomains, e.g. *.csb.app previews).
+const allowedHostSuffixes = [
+  'stackblitz.com',
+  'stackblitz.io',
+  'webcontainer.io',
+  'webcontainer-api.io',
+  'codesandbox.io',
+  'csb.app',
+  'jsfiddle.net',
+  'jshell.net',
+  'codepen.io',
+  'cdpn.io',
+  'fluentui.dev',
+];
+// Exact hosts only: core.windows.net is shared Azure hosting, so its other subdomains are untrusted.
+const allowedHosts = ['fluentuipr.z22.web.core.windows.net'];
+const loopbackHosts = ['localhost', '127.0.0.1', '[::1]'];
+
+// Remote targets must use HTTPS on an allowlisted host. A loopback target may only be a locally
+// started Storybook story iframe on an explicit port, never another local service or a private address.
+export function allowedReproUrl(value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+    return false;
+  }
+  const host = url.hostname.replace(/\.$/, '');
+  if (loopbackHosts.includes(host)) {
+    return url.port !== '' && url.pathname === '/iframe.html' && url.searchParams.has('id');
+  }
+  return (
+    url.protocol === 'https:' &&
+    (allowedHosts.includes(host) || allowedHostSuffixes.some(suffix => host === suffix || host.endsWith(`.${suffix}`)))
+  );
+}
 
 function runCli(args, { cwd, timeout }) {
   const env = { ...process.env };
@@ -22,11 +61,14 @@ function runCli(args, { cwd, timeout }) {
 
 // Capture only. A screenshot is not an assertion that the reported bug reproduces.
 export function capture(candidate, directory, { cli = runCli, now = Date.now } = {}) {
-  const url = new URL(candidate.url);
+  if (!allowedReproUrl(candidate.url)) {
+    throw new Error(
+      'Expected an approved HTTP(S) URL: an allowlisted HTTPS sandbox or Storybook host, or a local Storybook iframe',
+    );
+  }
+  // Open exactly the parsed, checked URL rather than the raw string.
+  const url = new URL(candidate.url).href;
   if (
-    !['http:', 'https:'].includes(url.protocol) ||
-    url.username ||
-    url.password ||
     !Number.isSafeInteger(candidate.number) ||
     candidate.number < 1 ||
     !Array.isArray(candidate.steps) ||
@@ -39,7 +81,7 @@ export function capture(candidate, directory, { cli = runCli, now = Date.now } =
         step.some(value => typeof value !== 'string' || value.startsWith('-')),
     )
   ) {
-    throw new Error('Expected an approved HTTP(S) URL and at most 20 supported interaction steps');
+    throw new Error('Expected at most 20 supported interaction steps');
   }
   const session = `triage-${candidate.number}-${randomUUID()}`;
   const cwd = resolve(directory, session);
@@ -64,7 +106,7 @@ export function capture(candidate, directory, { cli = runCli, now = Date.now } =
     command(['--help'], 'cli-help.txt');
     command(['open', '--help'], 'open-help.txt');
     command(['screenshot', '--help'], 'screenshot-help.txt');
-    command(['open', candidate.url, '--browser=chrome'], 'open.txt');
+    command(['open', url, '--browser=chrome'], 'open.txt');
     command(['snapshot'], 'before.txt');
     for (const [index, step] of candidate.steps.entries()) {
       command(step, `step-${index + 1}.txt`);
