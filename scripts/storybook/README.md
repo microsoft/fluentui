@@ -6,19 +6,33 @@ Utils for storybook.
 
 ## Preview channel policy
 
-The root Storybook dependency uses a Yarn patch to authorize production preview
-channel messages before Storybook deserializes them. Only the immediate parent
-may control a preview, from either the preview's own non-opaque origin or
+`getPreviewChannelGuardHead()` returns an inline script that authorizes production
+preview channel messages before Storybook deserializes them. Only the immediate
+parent may control a preview, from either the preview's own non-opaque origin or
 `https://react.fluentui.dev`, which composes the separately hosted charts docs.
 Other sites can still embed documentation and use iframe-resizer, but cannot
 control stories through the Storybook channel. Playground messages are unchanged.
 The development localhost policy is unchanged; `security.insecureIframeMessaging`
 does not bypass the production policy.
 
-When upgrading Storybook, carry the policy into both channel module formats and
-the bundled preview and manager globals runtimes, or verify an equivalent upstream
-policy before removing the patch. Run the transport regression tests against the
-installed dependency:
+The root `.storybook/main.js` installs the guard, so configs that spread it are
+covered. A Storybook config that does not spread a guarded config, or that
+overrides `previewHead`, must put the guard before any other head content:
+
+```js
+const { getPreviewChannelGuardHead } = require('@fluentui/scripts-storybook');
+
+module.exports = {
+  previewHead: head => getPreviewChannelGuardHead() + head,
+};
+```
+
+The browser code lives in `src/preview-channel-guard.browser.js` and is inlined
+as text, because Storybook transpiles `main.js` dependencies (adding helpers such
+as `__name`) that would not exist in the preview. Keep that file self-contained.
+
+The tests run the guard against the installed Storybook channel transport and
+check that every Storybook config installs it. Run them after Storybook upgrades:
 
 ```sh
 yarn nx run scripts-storybook:test --testPathPatterns=preview-channel

@@ -3091,7 +3091,7 @@ __metadata:
     schema-utils: "npm:3.1.1"
     semver: "npm:^6.2.0"
     source-map-loader: "npm:4.0.0"
-    storybook: "patch:storybook@npm%3A9.1.21#~/.yarn/patches/storybook-npm-9.1.21-7732c1fde7.patch"
+    storybook: "npm:9.1.21"
     storywright: "patch:storywright@npm%3A0.0.27-storybook7.14#~/.yarn/patches/storywright-npm-0.0.27-storybook7.14-bfcc4eb382.patch"
     strip-ansi: "npm:6.0.0"
     style-loader: "npm:2.0.0"
@@ -30184,33 +30184,6 @@ __metadata:
   bin:
     storybook: ./bin/index.cjs
   checksum: 10c0/aa898fae4dea384233c09efed12ce60e76fe49edc8721f4cd9a377c7d25437e19bce0d34cbecf2f152dfdb50989f63fb5bee03047b1b33cf9c4a0545cabc9a8f
-  languageName: node
-  linkType: hard
-
-"storybook@patch:storybook@npm%3A9.1.21#~/.yarn/patches/storybook-npm-9.1.21-7732c1fde7.patch":
-  version: 9.1.21
-  resolution: "storybook@patch:storybook@npm%3A9.1.21#~/.yarn/patches/storybook-npm-9.1.21-7732c1fde7.patch::version=9.1.21&hash=18a9d1"
-  dependencies:
-    "@storybook/global": "npm:^5.0.0"
-    "@testing-library/jest-dom": "npm:^6.6.3"
-    "@testing-library/user-event": "npm:^14.6.1"
-    "@vitest/expect": "npm:3.2.4"
-    "@vitest/mocker": "npm:3.2.4"
-    "@vitest/spy": "npm:3.2.4"
-    better-opn: "npm:^3.0.2"
-    esbuild: "npm:^0.18.0 || ^0.19.0 || ^0.20.0 || ^0.21.0 || ^0.22.0 || ^0.23.0 || ^0.24.0 || ^0.25.0"
-    esbuild-register: "npm:^3.5.0"
-    recast: "npm:^0.23.5"
-    semver: "npm:^7.6.2"
-    ws: "npm:^8.18.0"
-  peerDependencies:
-    prettier: ^2 || ^3
-  peerDependenciesMeta:
-    prettier:
-      optional: true
-  bin:
-    storybook: ./bin/index.cjs
-  checksum: 10c0/621ce1cc2c06baf19a88af8bb6a7ec7df6c49977b51b8ba64776d14f245493e330c38ab124d708946b008c2ebcf1f581ad94d9f5b86ca6404fda2313081073f3
   languageName: node
   linkType: hard
 

@@ -9,7 +9,7 @@
         "default",
         "^production",
         "{workspaceRoot}/jest.preset.js",
-        "{workspaceRoot}/.yarn/patches/storybook-*.patch",
+        "{workspaceRoot}/**/.storybook/main.*",
         { "externalDependencies": ["jest", "storybook"] }
       ]
     }
