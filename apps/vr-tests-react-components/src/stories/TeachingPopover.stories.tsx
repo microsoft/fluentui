@@ -53,3 +53,21 @@ export const HeaderDismissHighContrast = getStoryVariant(HeaderDismiss, HIGH_CON
 export const TitleDismiss = () => renderDismiss('Title');
 export const TitleDismissDarkMode = getStoryVariant(TitleDismiss, DARK_MODE);
 export const TitleDismissHighContrast = getStoryVariant(TitleDismiss, HIGH_CONTRAST);
+
+export const LongText = () => (
+  <TeachingPopover open inline trapFocus={false}>
+    <TeachingPopoverTrigger disableButtonEnhancement>
+      <button id="teaching-trigger">Trigger</button>
+    </TeachingPopoverTrigger>
+    <TeachingPopoverSurface>
+      <TeachingPopoverBody>
+        <TeachingPopoverTitle>Title</TeachingPopoverTitle>
+        This text is longer than one line of the surface. It wraps inside the surface, and the surface keeps its width,
+        however long the text is.
+      </TeachingPopoverBody>
+    </TeachingPopoverSurface>
+  </TeachingPopover>
+);
+LongText.parameters = {
+  storyWright: { steps: new Steps().snapshot('default', { cropTo: '.fui-TeachingPopoverSurface' }).end() },
+} satisfies StoryParameters;
