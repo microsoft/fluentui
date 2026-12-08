@@ -1,0 +1,6 @@
+{
+  "type": "minor",
+  "comment": "fix: rename useTagPickerContext_unstable export to useTagPickerContext",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "vgenaev@gmail.com"
+}
