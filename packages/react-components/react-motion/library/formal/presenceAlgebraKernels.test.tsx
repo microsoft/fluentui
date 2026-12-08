@@ -5,7 +5,7 @@ import type { PresenceMotion } from '../src/types';
 import { createMotionComponentVariant } from '../src/factories/createMotionComponentVariant';
 import { createPresenceComponent } from '../src/factories/createPresenceComponent';
 import { createPresenceComponentVariant } from '../src/factories/createPresenceComponentVariant';
-import type { CoupledGroup, ParamCell } from './presenceAlgebraKernels';
+import type { ParamCell } from './presenceAlgebraKernels';
 import {
   CANONICAL_SLOTS,
   SLOT_DELAY,
@@ -17,7 +17,8 @@ import {
   SLOT_IN,
   SLOT_SHARED,
   SLOT_TO,
-  coupledPoseMerge,
+  definedMerge,
+  evalInMotionVariant,
   evalOutMotionVariant,
   evalTemporalIn,
   evalTemporalOut,
@@ -148,19 +149,21 @@ describe('presenceAlgebraKernels differential correspondence', () => {
       [SLOT_FROM]: { kind: 'val', id: 10 },
       [SLOT_IN]: { kind: 'val', id: 20 },
       [SLOT_TO]: { kind: 'val', id: 30 },
-      [SLOT_DURATION]: { kind: 'val', id: 200 },
-      [SLOT_EXIT_DURATION]: { kind: 'val', id: 150 },
+      [SLOT_DURATION]: { kind: 'val', id: 150 },
+      [SLOT_EXIT_DURATION]: { kind: 'val', id: 120 },
       [SLOT_SHARED]: { kind: 'val', id: 1 },
     });
     const v2 = makeCells({
-      [SLOT_DURATION]: { kind: 'val', id: 120 },
+      // Explicit undefined in a nested variant must preserve v1's duration (150).
+      [SLOT_DURATION]: { kind: 'undef' },
       [SLOT_EASING]: { kind: 'val', id: 7 },
       [SLOT_EXIT_EASING]: { kind: 'val', id: 8 },
     });
 
     const V1 = createPresenceComponentVariant(Comp, cellsToObject(v1));
     const V2 = createPresenceComponentVariant(V1, cellsToObject(v2));
-    const flatDefaults = spreadMerge(v1, v2);
+    const flatDefaults = definedMerge(definedMerge(makeCells({}), v1), v2);
+    expect(flatDefaults[SLOT_DURATION]).toEqual({ kind: 'val', id: 150 });
 
     const inCases: ParamCell[][] = [
       makeCells({}),
@@ -259,62 +262,122 @@ describe('presenceAlgebraKernels differential correspondence', () => {
     }
   });
 
-  it('matches coupledPoseMerge across Slide-shaped 2-axis groups and nested variants', () => {
-    type SlideNumParams = { fromX?: number; fromY?: number; toX?: number; toY?: number };
-    const keys: readonly (keyof SlideNumParams)[] = ['fromX', 'fromY', 'toX', 'toY'];
-    const groups: readonly CoupledGroup[] = [
-      { axisIndices: [0, 1], neutrals: [0, 0] },
-      { axisIndices: [2, 3], neutrals: [0, 0] },
+  it('matches evalInMotionVariant and equates motion variants with mapped presence variants on .In and .Out', () => {
+    const baseSpy = jest.fn(({ element: _el, ...rest }: { element: HTMLElement } & CanonicalParams) => {
+      void rest;
+      return dummyMotion;
+    });
+    const mapInParams = ({ fromPose, duration, easing, delay, shared }: CanonicalInParams) => ({
+      fromPose,
+      duration,
+      easing,
+      delay,
+      shared,
+    });
+    const mapOutParams = ({ toPose, duration, easing, delay, shared }: CanonicalOutParams) => ({
+      toPose,
+      exitDuration: duration,
+      exitEasing: easing,
+      exitDelay: delay,
+      shared,
+    });
+
+    const Comp = createPresenceComponent(baseSpy, { mapInParams, mapOutParams });
+
+    const presenceDefaults = makeCells({
+      [SLOT_FROM]: { kind: 'val', id: 10 },
+      [SLOT_TO]: { kind: 'val', id: 30 },
+      [SLOT_DURATION]: { kind: 'val', id: 250 },
+      [SLOT_EXIT_DURATION]: { kind: 'val', id: 180 },
+      [SLOT_SHARED]: { kind: 'val', id: 1 },
+    });
+    const V = createPresenceComponentVariant(Comp, cellsToObject(presenceDefaults));
+
+    // .In: createMotionComponentVariant(V.In, v) agrees with createPresenceComponentVariant(V, mapIn(v)).In.
+    const motionVariantIn = makeCells({
+      [SLOT_FROM]: { kind: 'val', id: 42 },
+      [SLOT_DURATION]: { kind: 'val', id: 320 },
+      [SLOT_DELAY]: { kind: 'undef' },
+    });
+    const MIn = createMotionComponentVariant(V.In, cellsToObject(motionVariantIn) as CanonicalInParams);
+    const PIn = createPresenceComponentVariant(V, mapInParams(cellsToObject(motionVariantIn) as CanonicalInParams));
+
+    const inRuntimeCases: ParamCell[][] = [
+      makeCells({}),
+      makeCells({ [SLOT_DURATION]: { kind: 'undef' }, [SLOT_FROM]: { kind: 'undef' } }),
+      makeCells({ [SLOT_DURATION]: { kind: 'val', id: 0 }, [SLOT_DELAY]: { kind: 'val', id: 15 } }),
     ];
 
-    const toObj = (cells: readonly ParamCell[]): Partial<SlideNumParams> => {
-      const o: Partial<SlideNumParams> = {};
-      keys.forEach((k, i) => {
-        const c = cells[i];
-        if (c.kind === 'undef') {
-          o[k] = undefined;
-        } else if (c.kind === 'val') {
-          o[k] = c.id;
-        }
-      });
-      return o;
-    };
-    const fromObj = (o: Record<string, unknown>): ParamCell[] =>
-      keys.map(k => {
-        if (!Object.prototype.hasOwnProperty.call(o, k)) {
-          return { kind: 'absent' };
-        }
-        return o[k] === undefined ? { kind: 'undef' } : { kind: 'val', id: o[k] as number };
-      });
+    for (const runtimeCase of inRuntimeCases) {
+      baseSpy.mockClear();
+      const { ElementMock: MotionEl } = createElementMock();
+      render(
+        <MIn {...(cellsToObject(runtimeCase) as CanonicalInParams)}>
+          <MotionEl />
+        </MIn>,
+      );
+      expect(baseSpy).toHaveBeenCalledTimes(1);
+      const { element: _motionEl, ...motionRest } = baseSpy.mock.calls[0][0];
+      const motionCells = objectToCells(motionRest);
 
-    let observed: Record<string, unknown> = {};
-    const Slide = createPresenceComponent(
-      ({ element: _el, ...rest }: { element: HTMLElement } & SlideNumParams) => {
-        observed = rest;
-        return dummyMotion;
-      },
-      {
-        mergeParams: (defaults, overrides) => toObj(coupledPoseMerge(fromObj(defaults), fromObj(overrides), groups)),
-      },
-    );
+      baseSpy.mockClear();
+      const { ElementMock: PresenceEl } = createElementMock();
+      render(
+        <PIn.In {...(cellsToObject(runtimeCase) as CanonicalInParams)}>
+          <PresenceEl />
+        </PIn.In>,
+      );
+      expect(baseSpy).toHaveBeenCalledTimes(1);
+      const { element: _presenceEl, ...presenceRest } = baseSpy.mock.calls[0][0];
+      const presenceCells = objectToCells(presenceRest);
 
-    const d1: ParamCell[] = [{ kind: 'absent' }, { kind: 'val', id: -20 }, { kind: 'absent' }, { kind: 'absent' }];
-    const d2: ParamCell[] = [{ kind: 'val', id: 10 }, { kind: 'absent' }, { kind: 'absent' }, { kind: 'absent' }];
-    const runtime: ParamCell[] = [{ kind: 'undef' }, { kind: 'absent' }, { kind: 'val', id: 32 }, { kind: 'absent' }];
+      const expected = evalInMotionVariant(presenceDefaults, motionVariantIn, runtimeCase);
+      expect(motionCells).toEqual(expected);
+      expect(presenceCells).toEqual(expected);
+    }
 
-    const V1 = createPresenceComponentVariant(Slide, toObj(d1));
-    const V2 = createPresenceComponentVariant(V1, toObj(d2));
-    const { ElementMock } = createElementMock();
-    render(
-      <V2 visible {...toObj(runtime)}>
-        <ElementMock />
-      </V2>,
-    );
+    // .Out: createMotionComponentVariant(V.Out, v) agrees with createPresenceComponentVariant(V, mapOut(v)).Out.
+    const motionVariantOut = makeCells({
+      [SLOT_TO]: { kind: 'val', id: 55 },
+      [SLOT_DURATION]: { kind: 'val', id: 400 },
+      [SLOT_EASING]: { kind: 'undef' },
+    });
+    const MOut = createMotionComponentVariant(V.Out, cellsToObject(motionVariantOut) as CanonicalOutParams);
+    const POut = createPresenceComponentVariant(V, mapOutParams(cellsToObject(motionVariantOut) as CanonicalOutParams));
 
-    const expectedLeft = coupledPoseMerge(coupledPoseMerge(d1, d2, groups), runtime, groups);
-    const expectedRight = coupledPoseMerge(d1, coupledPoseMerge(d2, runtime, groups), groups);
-    expect(expectedLeft).toEqual(expectedRight);
-    expect(fromObj(observed)).toEqual(expectedLeft);
+    const outRuntimeCases: ParamCell[][] = [
+      makeCells({}),
+      makeCells({ [SLOT_DURATION]: { kind: 'undef' }, [SLOT_TO]: { kind: 'undef' } }),
+      makeCells({ [SLOT_DURATION]: { kind: 'val', id: 90 }, [SLOT_TO]: { kind: 'val', id: 0 } }),
+    ];
+
+    for (const runtimeCase of outRuntimeCases) {
+      baseSpy.mockClear();
+      const { ElementMock: MotionEl } = createElementMock();
+      render(
+        <MOut {...(cellsToObject(runtimeCase) as CanonicalOutParams)}>
+          <MotionEl />
+        </MOut>,
+      );
+      expect(baseSpy).toHaveBeenCalledTimes(1);
+      const { element: _motionEl, ...motionRest } = baseSpy.mock.calls[0][0];
+      const motionCells = objectToCells(motionRest);
+
+      baseSpy.mockClear();
+      const { ElementMock: PresenceEl } = createElementMock();
+      render(
+        <POut.Out {...(cellsToObject(runtimeCase) as CanonicalOutParams)}>
+          <PresenceEl />
+        </POut.Out>,
+      );
+      expect(baseSpy).toHaveBeenCalledTimes(1);
+      const { element: _presenceEl, ...presenceRest } = baseSpy.mock.calls[0][0];
+      const presenceCells = objectToCells(presenceRest);
+
+      const expected = evalOutMotionVariant(presenceDefaults, motionVariantOut, runtimeCase);
+      expect(motionCells).toEqual(expected);
+      expect(presenceCells).toEqual(expected);
+    }
   });
 
   it('matches spreadMerge(empty, stripUndefinedKernel(runtime)) on configured base and empty variant across Root and unadapted directions', () => {

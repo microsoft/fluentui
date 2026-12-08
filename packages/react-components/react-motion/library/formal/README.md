@@ -20,18 +20,16 @@ To run the Jest differential correspondence tests from the Fluent UI worktree ro
 yarn nx run react-motion:test --testPathPatterns="presenceAlgebraKernels.test.tsx"
 ```
 
-## Model and proven laws (85 verified, 0 errors)
+## Model and proven laws (58 verified, 0 errors)
 
-All 85 obligations verify with zero `assume`, `havoc`, `import`, or `{:axiom}` escapes.
+All 58 obligations verify with zero `assume`, `havoc`, `import`, or `{:axiom}` escapes.
 
 The model represents parameter objects over a finite key universe using three-state cells (`absent | undef | val(id)`) to distinguish omitted keys, explicit `undefined` values (such as those produced by idiomatic JS destructuring `({ toOpacity, duration }) => ({ toOpacity, exitDuration: duration })`), and defined values (including `0`, `false`, and `""`):
 
 1. **`StripUndefinedExactAndIdempotent`**: `stripUndefinedKernel` maps `undef -> absent`, preserves `val(id)` and `absent`, and is idempotent.
-2. **`SpreadMergeMonoid` and `DefinedMergeMonoid`**: both shallow spread and defined-override merge are associative with `AllAbsent` as right identity (and two-sided identity for spread).
-3. **`CoupledPoseMergeAssociative` and `CoupledPoseMergeRightIdentity`**: whole-pose atomic merging for coupled multi-axis poses (such as `Slide`'s `(fromX, fromY)`, `(inX, inY)`, `(toX, toY)`) is associative across arbitrary nesting depth and disjoint group layouts.
-4. **`NaiveSpreadCoupledMergeNotAssociativeWitness`**: formal counterexample proving why coupled multi-axis merges must use defined-override semantics rather than raw object spread on inactive groups (`[val(1), val(2)]`, `[val(5), absent]`, `[undef, absent]` breaks associativity under spread).
-5. **`VariantFlatteningEquivalenceSpread` and `VariantFlatteningEquivalenceCoupled`**: pre-merging nested `createPresenceComponentVariant` defaults into a single flat layer produces identical parameters to nested wrapper closures across Root, `.In`, and `.Out`.
-6. **`DestructuredInPreservesVariantDefaultsAndIsolates` and `DestructuredOutPreservesVariantDefaultsAndIsolates`**: idiomatic destructuring adapters combined with `stripUndefined` preserve all variant defaults on omitted props and isolate forbidden directional slots.
-7. **`SingleAxisOutMotionVariantPrecedence`**: under `createMotionComponentVariant(Variant.Out, ...)`, single-axis `.Out` timing (`duration` -> `exitDuration`, `easing` -> `exitEasing`, `delay` -> `exitDelay`) and `toPose` obey strict priority `runtimeOut > motionVariantOut > presenceDefaults` across omitted props and forwarded `undefined` values, with zero silent prop drops.
-8. **`DualAxisPR37215SilentDropCounterexample`**: formal counterexample showing that allowing both `duration` and `exitDuration` on `.Out` (as in `microsoft/fluentui#37215`) silently drops runtime `duration={300}` when a motion variant sets `exitDuration={500}`.
-9. **`SlideCoupledPoseNonVacuityAndNoDiagonalLeak`**: parameterless concrete witness for Slide's 3 coupled pose groups showing non-vacuity of `ValidCoupledGroups` and zero diagonal leakage across base, variant, and runtime overrides.
+2. **`SpreadMergeMonoid`, `DefinedMergeMonoid`, and `SpreadAfterStripEqualsDefinedMerge`**: `spreadMerge` is a monoid with `AllAbsent` as two-sided identity, `definedMerge` is associative with `AllAbsent` as right identity on all inputs (and two-sided identity on normalized inputs without `undef` cells), and `{ ...defaults, ...stripUndefined(overrides) }` equals `definedMerge(defaults, overrides)` identically.
+3. **`VariantFlatteningEquivalence`**: pre-merging nested configured `createPresenceComponentVariant` defaults into a single flat layer (starting from `AllAbsent`, even when variants pass explicit `undef` cells) produces identical parameters to nested wrapper closures across Root, `.In`, and `.Out`.
+4. **`DestructuredInPreservesVariantDefaultsAndIsolates` and `DestructuredOutPreservesVariantDefaultsAndIsolates`**: idiomatic destructuring adapters combined with `stripUndefined` preserve all variant defaults on omitted props and isolate forbidden directional slots.
+5. **`SingleAxisInMotionVariantPrecedence` and `SingleAxisOutMotionVariantPrecedence`**: under `createMotionComponentVariant(Variant.In, ...)` and `createMotionComponentVariant(Variant.Out, ...)`, single-axis timing (`duration`, `easing`, `delay`, mapped to `exit*` on `.Out`) and directional pose props obey strict priority `runtime > motionVariant > presenceDefaults` across omitted props and forwarded `undefined` values, with zero silent prop drops.
+6. **`MotionVariantMatchesPresenceVariantIn` and `MotionVariantMatchesPresenceVariantOut`**: for canonical pointwise directional adapters, `createMotionComponentVariant(V.In, v)` agrees identically with `createPresenceComponentVariant(V, mapIn(v)).In`, and `createMotionComponentVariant(V.Out, v)` agrees identically with `createPresenceComponentVariant(V, mapOut(v)).Out` (where `.Out` `duration` maps to `exitDuration`).
+7. **`DualAxisPR37215SilentDropCounterexample`**: formal counterexample showing that allowing both `duration` and `exitDuration` on `.Out` (as in `microsoft/fluentui#37215`) silently drops runtime `duration={300}` when a motion variant sets `exitDuration={500}`.

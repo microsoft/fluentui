@@ -11,8 +11,6 @@ function CallbackIndices(n: nat): (r: seq<int>)
 
 datatype ParamCell = absent | undef | val(id: int)
 
-datatype CoupledGroup = CoupledGroup(axisIndices: seq<int>, neutrals: seq<int>)
-
 function stripUndefinedCell(cell: ParamCell): ParamCell
 {
   if cell.undef? then
@@ -70,104 +68,6 @@ function definedMerge(defaults: seq<ParamCell>, overrides: seq<ParamCell>): seq<
 lemma definedMerge_ensures(defaults: seq<ParamCell>, overrides: seq<ParamCell>)
   requires (|defaults| == |overrides|)
   ensures (|definedMerge(defaults, overrides)| == |defaults|)
-{
-}
-
-function hasDefinedAxisFrom(params: seq<ParamCell>, axisIndices: seq<int>, pos: int): bool
-  requires (0 <= pos)
-  requires (pos <= |axisIndices|)
-  requires forall i: nat :: ((i < |axisIndices|) ==> ((0 <= axisIndices[i]) && (axisIndices[i] < |params|)))
-  decreases (|axisIndices| - pos)
-{
-  if (pos >= |axisIndices|) then
-    false
-  else
-    var slot := axisIndices[pos];
-    (params[slot].val? || hasDefinedAxisFrom(params, axisIndices, (pos + 1)))
-}
-
-function findAxisPosFrom(axisIndices: seq<int>, slot: int, pos: int): int
-  requires (0 <= pos)
-  requires (pos <= |axisIndices|)
-  ensures var r := findAxisPosFrom(axisIndices, slot, pos); r == -1 || (pos <= r < |axisIndices| && axisIndices[r] == slot)
-  decreases (|axisIndices| - pos)
-{
-  if (pos >= |axisIndices|) then
-    -1
-  else
-    if (axisIndices[pos] == slot) then
-      pos
-    else
-      findAxisPosFrom(axisIndices, slot, (pos + 1))
-}
-
-lemma findAxisPosFrom_ensures(axisIndices: seq<int>, slot: int, pos: int)
-  requires (0 <= pos)
-  requires (pos <= |axisIndices|)
-  ensures ((findAxisPosFrom(axisIndices, slot, pos) == -1) || (((pos <= findAxisPosFrom(axisIndices, slot, pos)) && (findAxisPosFrom(axisIndices, slot, pos) < |axisIndices|)) && (axisIndices[findAxisPosFrom(axisIndices, slot, pos)] == slot)))
-{
-}
-
-function applyCoupledGroup(current: seq<ParamCell>, overrides: seq<ParamCell>, group: CoupledGroup): seq<ParamCell>
-  requires (|current| == |overrides|)
-  requires (|group.axisIndices| == |group.neutrals|)
-  requires forall i: nat :: ((i < |group.axisIndices|) ==> ((0 <= group.axisIndices[i]) && (group.axisIndices[i] < |current|)))
-{
-  if !(hasDefinedAxisFrom(overrides, group.axisIndices, 0)) then
-    seq(|current|, i_map requires 0 <= i_map < |current| => var cell := current[i_map]; cell)
-  else
-    var i_callbackSource4: seq<ParamCell> := current;
-    seq(|i_callbackSource4|, i_map requires 0 <= i_map < |i_callbackSource4| => var i_callbackIndex4: int := i_map; (var cell: ParamCell := i_callbackSource4[i_callbackIndex4]; (var slot: int := i_callbackIndex4; (var axisPos := findAxisPosFrom(group.axisIndices, slot, 0); (if (axisPos == -1) then cell else (var overrideCell := overrides[slot]; (if overrideCell.val? then overrideCell else val(group.neutrals[axisPos]))))))))
-}
-
-lemma applyCoupledGroup_ensures(current: seq<ParamCell>, overrides: seq<ParamCell>, group: CoupledGroup)
-  requires (|current| == |overrides|)
-  requires (|group.axisIndices| == |group.neutrals|)
-  requires forall i: nat :: ((i < |group.axisIndices|) ==> ((0 <= group.axisIndices[i]) && (group.axisIndices[i] < |current|)))
-  ensures (|applyCoupledGroup(current, overrides, group)| == |current|)
-{
-}
-
-function applyCoupledGroupsFrom(current: seq<ParamCell>, overrides: seq<ParamCell>, groups: seq<CoupledGroup>, gIdx: int): seq<ParamCell>
-  requires (|current| == |overrides|)
-  requires (0 <= gIdx)
-  requires (gIdx <= |groups|)
-  requires forall g: nat :: ((g < |groups|) ==> (|groups[g].axisIndices| == |groups[g].neutrals|))
-  requires forall g: nat :: ((g < |groups|) ==> forall i: nat :: ((i < |groups[g].axisIndices|) ==> ((0 <= groups[g].axisIndices[i]) && (groups[g].axisIndices[i] < |current|))))
-  ensures |applyCoupledGroupsFrom(current, overrides, groups, gIdx)| == |current|
-  decreases (|groups| - gIdx)
-{
-  if (gIdx >= |groups|) then
-    seq(|current|, i_map requires 0 <= i_map < |current| => var cell := current[i_map]; cell)
-  else
-    var next := applyCoupledGroup(current, overrides, groups[gIdx]);
-    applyCoupledGroupsFrom(next, overrides, groups, (gIdx + 1))
-}
-
-lemma applyCoupledGroupsFrom_ensures(current: seq<ParamCell>, overrides: seq<ParamCell>, groups: seq<CoupledGroup>, gIdx: int)
-  requires (|current| == |overrides|)
-  requires (0 <= gIdx)
-  requires (gIdx <= |groups|)
-  requires forall g: nat :: ((g < |groups|) ==> (|groups[g].axisIndices| == |groups[g].neutrals|))
-  requires forall g: nat :: ((g < |groups|) ==> forall i: nat :: ((i < |groups[g].axisIndices|) ==> ((0 <= groups[g].axisIndices[i]) && (groups[g].axisIndices[i] < |current|))))
-  ensures (|applyCoupledGroupsFrom(current, overrides, groups, gIdx)| == |current|)
-{
-}
-
-function coupledPoseMerge(defaults: seq<ParamCell>, overrides: seq<ParamCell>, groups: seq<CoupledGroup>): seq<ParamCell>
-  requires (|defaults| == |overrides|)
-  requires forall g: nat :: ((g < |groups|) ==> (|groups[g].axisIndices| == |groups[g].neutrals|))
-  requires forall g: nat :: ((g < |groups|) ==> forall i: nat :: ((i < |groups[g].axisIndices|) ==> ((0 <= groups[g].axisIndices[i]) && (groups[g].axisIndices[i] < |defaults|))))
-{
-  var base := definedMerge(defaults, overrides);
-  applyCoupledGroupsFrom(base, overrides, groups, 0)
-}
-
-lemma coupledPoseMerge_ensures(defaults: seq<ParamCell>, overrides: seq<ParamCell>, groups: seq<CoupledGroup>)
-  requires (|defaults| == |overrides|)
-  requires forall g: nat :: ((g < |groups|) ==> (|groups[g].axisIndices| == |groups[g].neutrals|))
-  requires forall g: nat :: ((g < |groups|) ==> forall i: nat :: ((i < |groups[g].axisIndices|) ==> ((0 <= groups[g].axisIndices[i]) && (groups[g].axisIndices[i] < |defaults|))))
-  ensures (|coupledPoseMerge(defaults, overrides, groups)| == |defaults|)
 {
 }
 
@@ -246,6 +146,23 @@ lemma evalTemporalOut_ensures(defaults: seq<ParamCell>, outParams: seq<ParamCell
 {
 }
 
+function evalInMotionVariant(presenceDefaults: seq<ParamCell>, motionVariantIn: seq<ParamCell>, runtimeIn: seq<ParamCell>): seq<ParamCell>
+  requires (|presenceDefaults| == CANONICAL_SLOTS)
+  requires (|motionVariantIn| == CANONICAL_SLOTS)
+  requires (|runtimeIn| == CANONICAL_SLOTS)
+{
+  var combinedIn := spreadMerge(stripUndefinedKernel(motionVariantIn), stripUndefinedKernel(runtimeIn));
+  evalTemporalIn(presenceDefaults, combinedIn)
+}
+
+lemma evalInMotionVariant_ensures(presenceDefaults: seq<ParamCell>, motionVariantIn: seq<ParamCell>, runtimeIn: seq<ParamCell>)
+  requires (|presenceDefaults| == CANONICAL_SLOTS)
+  requires (|motionVariantIn| == CANONICAL_SLOTS)
+  requires (|runtimeIn| == CANONICAL_SLOTS)
+  ensures (|evalInMotionVariant(presenceDefaults, motionVariantIn, runtimeIn)| == CANONICAL_SLOTS)
+{
+}
+
 function evalOutMotionVariant(presenceDefaults: seq<ParamCell>, motionVariantOut: seq<ParamCell>, runtimeOut: seq<ParamCell>): seq<ParamCell>
   requires (|presenceDefaults| == CANONICAL_SLOTS)
   requires (|motionVariantOut| == CANONICAL_SLOTS)
@@ -313,26 +230,6 @@ ghost function AllAbsent(n: nat): seq<ParamCell>
   seq(n, _ => ParamCell.absent)
 }
 
-ghost predicate GroupHasDefinedAxis(params: seq<ParamCell>, axisIndices: seq<int>, start: nat)
-  requires start <= |axisIndices|
-  requires forall i: nat :: i < |axisIndices| ==> 0 <= axisIndices[i] < |params|
-{
-  exists i: nat :: start <= i < |axisIndices| && params[axisIndices[i]].val?
-}
-
-ghost predicate ValidCoupledGroups(groups: seq<CoupledGroup>, n: nat)
-{
-  (forall g: nat :: g < |groups| ==> |groups[g].axisIndices| == |groups[g].neutrals|)
-  && (forall g: nat :: g < |groups| ==>
-    forall i: nat :: i < |groups[g].axisIndices| ==> 0 <= groups[g].axisIndices[i] < n)
-  && (forall g: nat :: g < |groups| ==>
-    forall i: nat, j: nat :: i < j < |groups[g].axisIndices| ==>
-      groups[g].axisIndices[i] != groups[g].axisIndices[j])
-  && (forall g1: nat, g2: nat :: g1 < g2 < |groups| ==>
-    forall i: nat, j: nat :: i < |groups[g1].axisIndices| && j < |groups[g2].axisIndices| ==>
-      groups[g1].axisIndices[i] != groups[g2].axisIndices[j])
-}
-
 // -----------------------------------------------------------------------------
 // 1. stripUndefinedKernel exactness and idempotence
 // -----------------------------------------------------------------------------
@@ -347,7 +244,7 @@ lemma StripUndefinedExactAndIdempotent(params: seq<ParamCell>)
 }
 
 // -----------------------------------------------------------------------------
-// 2. Monoid laws for spreadMerge and definedMerge
+// 2. Monoid laws for spreadMerge and definedMerge, and their exact equivalence
 // -----------------------------------------------------------------------------
 
 lemma SpreadMergeMonoid(a: seq<ParamCell>, b: seq<ParamCell>, c: seq<ParamCell>)
@@ -367,238 +264,17 @@ lemma DefinedMergeMonoid(a: seq<ParamCell>, b: seq<ParamCell>, c: seq<ParamCell>
 {
 }
 
-// -----------------------------------------------------------------------------
-// 3. Helper specification lemmas for coupled multi-axis pose groups
-// -----------------------------------------------------------------------------
-
-lemma HasDefinedAxisSpec(params: seq<ParamCell>, axisIndices: seq<int>, pos: nat)
-  requires pos <= |axisIndices|
-  requires forall i: nat :: i < |axisIndices| ==> 0 <= axisIndices[i] < |params|
-  ensures hasDefinedAxisFrom(params, axisIndices, pos) <==> GroupHasDefinedAxis(params, axisIndices, pos)
-  decreases |axisIndices| - pos
-{
-  if pos < |axisIndices| {
-    HasDefinedAxisSpec(params, axisIndices, pos + 1);
-  }
-}
-
-lemma FindAxisPosSpec(axisIndices: seq<int>, slot: int, pos: nat)
-  requires pos <= |axisIndices|
-  ensures findAxisPosFrom(axisIndices, slot, pos) == -1 <==>
-    (forall i: nat :: pos <= i < |axisIndices| ==> axisIndices[i] != slot)
-  ensures findAxisPosFrom(axisIndices, slot, pos) != -1 ==>
-    pos <= findAxisPosFrom(axisIndices, slot, pos) < |axisIndices|
-    && axisIndices[findAxisPosFrom(axisIndices, slot, pos)] == slot
-  decreases |axisIndices| - pos
-{
-  if pos < |axisIndices| && axisIndices[pos] != slot {
-    FindAxisPosSpec(axisIndices, slot, pos + 1);
-  }
-}
-
-lemma ApplyCoupledGroupSlotSpec(
-  current: seq<ParamCell>,
-  overrides: seq<ParamCell>,
-  group: CoupledGroup,
-  slot: nat
-)
-  requires |current| == |overrides|
-  requires |group.axisIndices| == |group.neutrals|
-  requires forall i: nat :: i < |group.axisIndices| ==> 0 <= group.axisIndices[i] < |current|
-  requires forall i: nat, j: nat :: i < j < |group.axisIndices| ==> group.axisIndices[i] != group.axisIndices[j]
-  requires slot < |current|
-  ensures var res := applyCoupledGroup(current, overrides, group);
-    |res| == |current|
-    && (!GroupHasDefinedAxis(overrides, group.axisIndices, 0) ==> res[slot] == current[slot])
-    && ((forall i: nat :: i < |group.axisIndices| ==> group.axisIndices[i] != slot) ==> res[slot] == current[slot])
-    && (forall i: nat :: i < |group.axisIndices| && group.axisIndices[i] == slot && GroupHasDefinedAxis(overrides, group.axisIndices, 0) ==>
-      res[slot] == (if overrides[slot].val? then overrides[slot] else val(group.neutrals[i])))
-{
-  HasDefinedAxisSpec(overrides, group.axisIndices, 0);
-  FindAxisPosSpec(group.axisIndices, slot, 0);
-}
-
-lemma ApplyCoupledGroupsFromSlotSpec(
-  current: seq<ParamCell>,
-  overrides: seq<ParamCell>,
-  groups: seq<CoupledGroup>,
-  gIdx: nat,
-  slot: nat
-)
-  requires |current| == |overrides|
-  requires gIdx <= |groups|
-  requires ValidCoupledGroups(groups, |current|)
-  requires slot < |current|
-  ensures var res := applyCoupledGroupsFrom(current, overrides, groups, gIdx);
-    |res| == |current|
-    && ((forall g: nat :: gIdx <= g < |groups| ==>
-      forall i: nat :: i < |groups[g].axisIndices| ==> groups[g].axisIndices[i] != slot)
-      ==> res[slot] == current[slot])
-    && (forall g: nat, i: nat :: gIdx <= g < |groups| && i < |groups[g].axisIndices| && groups[g].axisIndices[i] == slot ==>
-      if GroupHasDefinedAxis(overrides, groups[g].axisIndices, 0) then
-        res[slot] == (if overrides[slot].val? then overrides[slot] else val(groups[g].neutrals[i]))
-      else
-        res[slot] == current[slot])
-  decreases |groups| - gIdx
-{
-  if gIdx < |groups| {
-    var next := applyCoupledGroup(current, overrides, groups[gIdx]);
-    ApplyCoupledGroupSlotSpec(current, overrides, groups[gIdx], slot);
-    ApplyCoupledGroupsFromSlotSpec(next, overrides, groups, gIdx + 1, slot);
-  }
-}
-
-lemma CoupledPoseMergeExactSlot(
-  defaults: seq<ParamCell>,
-  overrides: seq<ParamCell>,
-  groups: seq<CoupledGroup>,
-  slot: nat
-)
+lemma SpreadAfterStripEqualsDefinedMerge(defaults: seq<ParamCell>, overrides: seq<ParamCell>)
   requires |defaults| == |overrides|
-  requires ValidCoupledGroups(groups, |defaults|)
-  requires slot < |defaults|
-  ensures var res := coupledPoseMerge(defaults, overrides, groups);
-    |res| == |defaults|
-    && ((forall g: nat, i: nat :: g < |groups| && i < |groups[g].axisIndices| ==> groups[g].axisIndices[i] != slot)
-      ==> res[slot] == definedMergeCell(defaults[slot], overrides[slot]))
-    && (forall g: nat, i: nat :: g < |groups| && i < |groups[g].axisIndices| && groups[g].axisIndices[i] == slot ==>
-      if GroupHasDefinedAxis(overrides, groups[g].axisIndices, 0) then
-        res[slot] == (if overrides[slot].val? then overrides[slot] else val(groups[g].neutrals[i]))
-      else
-        res[slot] == definedMergeCell(defaults[slot], overrides[slot]))
+  ensures spreadMerge(defaults, stripUndefinedKernel(overrides)) == definedMerge(defaults, overrides)
 {
-  var base := definedMerge(defaults, overrides);
-  ApplyCoupledGroupsFromSlotSpec(base, overrides, groups, 0, slot);
-}
-
-lemma CoupledPoseMergePreservesGroupActivity(
-  defaults: seq<ParamCell>,
-  overrides: seq<ParamCell>,
-  groups: seq<CoupledGroup>,
-  g: nat
-)
-  requires |defaults| == |overrides|
-  requires ValidCoupledGroups(groups, |defaults|)
-  requires g < |groups|
-  ensures GroupHasDefinedAxis(coupledPoseMerge(defaults, overrides, groups), groups[g].axisIndices, 0) <==>
-    (GroupHasDefinedAxis(defaults, groups[g].axisIndices, 0) || GroupHasDefinedAxis(overrides, groups[g].axisIndices, 0))
-{
-  var res := coupledPoseMerge(defaults, overrides, groups);
-  forall i: nat | i < |groups[g].axisIndices|
-    ensures res[groups[g].axisIndices[i]].val? ==>
-      (defaults[groups[g].axisIndices[i]].val? || GroupHasDefinedAxis(overrides, groups[g].axisIndices, 0))
-    ensures (defaults[groups[g].axisIndices[i]].val? || overrides[groups[g].axisIndices[i]].val?) ==>
-      res[groups[g].axisIndices[i]].val?
-  {
-    CoupledPoseMergeExactSlot(defaults, overrides, groups, groups[g].axisIndices[i]);
-  }
 }
 
 // -----------------------------------------------------------------------------
-// 4. Associativity & right-identity of coupledPoseMerge (Variant Layering Law)
+// 3. Variant flattening equivalence across Root, .In, and .Out
 // -----------------------------------------------------------------------------
 
-lemma CoupledPoseMergeAssociative(
-  d1: seq<ParamCell>,
-  d2: seq<ParamCell>,
-  r: seq<ParamCell>,
-  groups: seq<CoupledGroup>
-)
-  requires |d1| == |d2| == |r|
-  requires ValidCoupledGroups(groups, |d1|)
-  ensures coupledPoseMerge(coupledPoseMerge(d1, d2, groups), r, groups) ==
-          coupledPoseMerge(d1, coupledPoseMerge(d2, r, groups), groups)
-{
-  var lhs := coupledPoseMerge(coupledPoseMerge(d1, d2, groups), r, groups);
-  var rhs := coupledPoseMerge(d1, coupledPoseMerge(d2, r, groups), groups);
-  var d12 := coupledPoseMerge(d1, d2, groups);
-  var d2r := coupledPoseMerge(d2, r, groups);
-
-  forall slot: nat | slot < |d1|
-    ensures lhs[slot] == rhs[slot]
-  {
-    CoupledPoseMergeExactSlot(d1, d2, groups, slot);
-    CoupledPoseMergeExactSlot(d12, r, groups, slot);
-    CoupledPoseMergeExactSlot(d2, r, groups, slot);
-    CoupledPoseMergeExactSlot(d1, d2r, groups, slot);
-
-    if exists g: nat, i: nat :: g < |groups| && i < |groups[g].axisIndices| && groups[g].axisIndices[i] == slot {
-      var g: nat, i: nat :| g < |groups| && i < |groups[g].axisIndices| && groups[g].axisIndices[i] == slot;
-      CoupledPoseMergePreservesGroupActivity(d2, r, groups, g);
-      // Both sides agree in every activation case of (d2, r) on group g:
-      // - If r is active on g: both take r[slot] or neutral[i].
-      // - Else if d2 is active on g: both take d2[slot] or neutral[i].
-      // - Else neither is active on g: both take d1[slot].
-      if GroupHasDefinedAxis(r, groups[g].axisIndices, 0) {
-        assert lhs[slot] == (if r[slot].val? then r[slot] else val(groups[g].neutrals[i]));
-        assert d2r[slot] == (if r[slot].val? then r[slot] else val(groups[g].neutrals[i]));
-        assert d2r[slot].val?;
-        assert GroupHasDefinedAxis(d2r, groups[g].axisIndices, 0);
-        assert rhs[slot] == d2r[slot];
-      } else if GroupHasDefinedAxis(d2, groups[g].axisIndices, 0) {
-        assert !r[slot].val?;
-        assert d12[slot] == (if d2[slot].val? then d2[slot] else val(groups[g].neutrals[i]));
-        assert lhs[slot] == d12[slot];
-        assert d2r[slot] == d2[slot];
-        assert GroupHasDefinedAxis(d2r, groups[g].axisIndices, 0);
-        assert rhs[slot] == (if d2r[slot].val? then d2r[slot] else val(groups[g].neutrals[i]));
-      } else {
-        assert !r[slot].val?;
-        assert !d2[slot].val?;
-        assert !GroupHasDefinedAxis(d2r, groups[g].axisIndices, 0);
-        assert d12[slot] == d1[slot];
-        assert lhs[slot] == d1[slot];
-        assert !d2r[slot].val?;
-        assert rhs[slot] == d1[slot];
-      }
-    }
-  }
-}
-
-lemma CoupledPoseMergeRightIdentity(defaults: seq<ParamCell>, groups: seq<CoupledGroup>)
-  requires ValidCoupledGroups(groups, |defaults|)
-  ensures coupledPoseMerge(defaults, AllAbsent(|defaults|), groups) == defaults
-{
-  var empty := AllAbsent(|defaults|);
-  var res := coupledPoseMerge(defaults, empty, groups);
-  forall slot: nat | slot < |defaults|
-    ensures res[slot] == defaults[slot]
-  {
-    CoupledPoseMergeExactSlot(defaults, empty, groups, slot);
-  }
-}
-
-// -----------------------------------------------------------------------------
-// 5. Why coupledPoseMerge requires defined-override (spread breaks associativity)
-// -----------------------------------------------------------------------------
-
-ghost function naiveSpreadCoupledMerge2(d: seq<ParamCell>, o: seq<ParamCell>, neutral: int): seq<ParamCell>
-  requires |d| == 2 && |o| == 2
-{
-  if o[0].val? || o[1].val? then
-    [if o[0].val? then o[0] else val(neutral), if o[1].val? then o[1] else val(neutral)]
-  else
-    spreadMerge(d, o)
-}
-
-lemma NaiveSpreadCoupledMergeNotAssociativeWitness()
-  ensures exists d1: seq<ParamCell>, d2: seq<ParamCell>, r: seq<ParamCell> ::
-    |d1| == 2 && |d2| == 2 && |r| == 2 &&
-    naiveSpreadCoupledMerge2(naiveSpreadCoupledMerge2(d1, d2, 0), r, 0) !=
-    naiveSpreadCoupledMerge2(d1, naiveSpreadCoupledMerge2(d2, r, 0), 0)
-{
-  var d1 := [val(1), val(2)];
-  var d2 := [val(5), ParamCell.absent];
-  var r := [ParamCell.undef, ParamCell.absent];
-  assert naiveSpreadCoupledMerge2(naiveSpreadCoupledMerge2(d1, d2, 0), r, 0) == [ParamCell.undef, val(0)];
-  assert naiveSpreadCoupledMerge2(d1, naiveSpreadCoupledMerge2(d2, r, 0), 0) == [ParamCell.undef, val(2)];
-}
-
-// -----------------------------------------------------------------------------
-// 6. Variant flattening equivalence across Root, .In, and .Out
-// -----------------------------------------------------------------------------
-
-lemma VariantFlatteningEquivalenceSpread(
+lemma VariantFlatteningEquivalence(
   v1: seq<ParamCell>,
   v2: seq<ParamCell>,
   r: seq<ParamCell>,
@@ -607,38 +283,22 @@ lemma VariantFlatteningEquivalenceSpread(
 )
   requires |v1| == CANONICAL_SLOTS && |v2| == CANONICAL_SLOTS && |r| == CANONICAL_SLOTS
   requires |inP| == CANONICAL_SLOTS && |outP| == CANONICAL_SLOTS
-  ensures spreadMerge(spreadMerge(v1, v2), r) == spreadMerge(v1, spreadMerge(v2, r))
-  ensures evalTemporalIn(spreadMerge(v1, v2), inP) ==
-          spreadMerge(v1, evalTemporalIn(v2, inP))
-  ensures evalTemporalOut(spreadMerge(v1, v2), outP) ==
-          spreadMerge(v1, evalTemporalOut(v2, outP))
+  ensures var d1 := definedMerge(AllAbsent(CANONICAL_SLOTS), v1);
+    var d12 := definedMerge(d1, v2);
+    // Flat pre-merged defaults match nested variant layers across Root, .In, and .Out,
+    // even when v1 or v2 contain explicit `undef` cells.
+    definedMerge(d12, r) == definedMerge(d1, definedMerge(v2, r))
+    && evalTemporalIn(d12, inP) == definedMerge(d1, evalTemporalIn(stripUndefinedKernel(v2), inP))
+    && evalTemporalOut(d12, outP) == definedMerge(d1, evalTemporalOut(stripUndefinedKernel(v2), outP))
+    // Pointwise associativity also holds directly for arbitrary defaults without pre-stripping.
+    && definedMerge(definedMerge(v1, v2), r) == definedMerge(v1, definedMerge(v2, r))
+    && evalTemporalIn(definedMerge(v1, v2), inP) == definedMerge(v1, evalTemporalIn(v2, inP))
+    && evalTemporalOut(definedMerge(v1, v2), outP) == definedMerge(v1, evalTemporalOut(v2, outP))
 {
-}
-
-lemma VariantFlatteningEquivalenceCoupled(
-  v1: seq<ParamCell>,
-  v2: seq<ParamCell>,
-  r: seq<ParamCell>,
-  mappedIn: seq<ParamCell>,
-  mappedOut: seq<ParamCell>,
-  groups: seq<CoupledGroup>
-)
-  requires |v1| == |v2| == |r| == |mappedIn| == |mappedOut|
-  requires ValidCoupledGroups(groups, |v1|)
-  ensures coupledPoseMerge(coupledPoseMerge(v1, v2, groups), r, groups) ==
-          coupledPoseMerge(v1, coupledPoseMerge(v2, r, groups), groups)
-  ensures coupledPoseMerge(coupledPoseMerge(v1, v2, groups), stripUndefinedKernel(mappedIn), groups) ==
-          coupledPoseMerge(v1, coupledPoseMerge(v2, stripUndefinedKernel(mappedIn), groups), groups)
-  ensures coupledPoseMerge(coupledPoseMerge(v1, v2, groups), stripUndefinedKernel(mappedOut), groups) ==
-          coupledPoseMerge(v1, coupledPoseMerge(v2, stripUndefinedKernel(mappedOut), groups), groups)
-{
-  CoupledPoseMergeAssociative(v1, v2, r, groups);
-  CoupledPoseMergeAssociative(v1, v2, stripUndefinedKernel(mappedIn), groups);
-  CoupledPoseMergeAssociative(v1, v2, stripUndefinedKernel(mappedOut), groups);
 }
 
 // -----------------------------------------------------------------------------
-// 7. Destructured adapter safety & directional isolation
+// 4. Destructured adapter safety & directional isolation
 // -----------------------------------------------------------------------------
 
 lemma DestructuredInPreservesVariantDefaultsAndIsolates(
@@ -684,9 +344,42 @@ lemma DestructuredOutPreservesVariantDefaultsAndIsolates(
 }
 
 // -----------------------------------------------------------------------------
-// 8. Single-axis .Out under createMotionComponentVariant: NO silent prop drops
-//    vs formal counterexample for PR #37215's dual-axis .Out
+// 5. Single-axis .In/.Out under createMotionComponentVariant: strict precedence
+//    and equivalence with createPresenceComponentVariant(C, mappedVariant).In/.Out
 // -----------------------------------------------------------------------------
+
+lemma SingleAxisInMotionVariantPrecedence(
+  presenceDefaults: seq<ParamCell>,
+  motionVariantIn: seq<ParamCell>,
+  runtimeIn: seq<ParamCell>
+)
+  requires |presenceDefaults| == CANONICAL_SLOTS
+  requires |motionVariantIn| == CANONICAL_SLOTS
+  requires |runtimeIn| == CANONICAL_SLOTS
+  ensures var res := evalInMotionVariant(presenceDefaults, motionVariantIn, runtimeIn);
+    // Runtime defined props ALWAYS win; omitted or explicit undefined preserves motionVariantIn before presenceDefaults!
+    (runtimeIn[SLOT_FROM].val? ==> res[SLOT_FROM] == runtimeIn[SLOT_FROM])
+    && (!runtimeIn[SLOT_FROM].val? && motionVariantIn[SLOT_FROM].val? ==>
+      res[SLOT_FROM] == motionVariantIn[SLOT_FROM])
+    && (!runtimeIn[SLOT_FROM].val? && !motionVariantIn[SLOT_FROM].val? ==>
+      res[SLOT_FROM] == presenceDefaults[SLOT_FROM])
+    && (runtimeIn[SLOT_DURATION].val? ==> res[SLOT_DURATION] == runtimeIn[SLOT_DURATION])
+    && (!runtimeIn[SLOT_DURATION].val? && motionVariantIn[SLOT_DURATION].val? ==>
+      res[SLOT_DURATION] == motionVariantIn[SLOT_DURATION])
+    && (!runtimeIn[SLOT_DURATION].val? && !motionVariantIn[SLOT_DURATION].val? ==>
+      res[SLOT_DURATION] == presenceDefaults[SLOT_DURATION])
+    && (runtimeIn[SLOT_EASING].val? ==> res[SLOT_EASING] == runtimeIn[SLOT_EASING])
+    && (!runtimeIn[SLOT_EASING].val? && motionVariantIn[SLOT_EASING].val? ==>
+      res[SLOT_EASING] == motionVariantIn[SLOT_EASING])
+    && (!runtimeIn[SLOT_EASING].val? && !motionVariantIn[SLOT_EASING].val? ==>
+      res[SLOT_EASING] == presenceDefaults[SLOT_EASING])
+    && (runtimeIn[SLOT_DELAY].val? ==> res[SLOT_DELAY] == runtimeIn[SLOT_DELAY])
+    && (!runtimeIn[SLOT_DELAY].val? && motionVariantIn[SLOT_DELAY].val? ==>
+      res[SLOT_DELAY] == motionVariantIn[SLOT_DELAY])
+    && (!runtimeIn[SLOT_DELAY].val? && !motionVariantIn[SLOT_DELAY].val? ==>
+      res[SLOT_DELAY] == presenceDefaults[SLOT_DELAY])
+{
+}
 
 lemma SingleAxisOutMotionVariantPrecedence(
   presenceDefaults: seq<ParamCell>,
@@ -722,6 +415,47 @@ lemma SingleAxisOutMotionVariantPrecedence(
 {
 }
 
+// For canonical pointwise directional adapters, creating a motion variant of `.In` / `.Out`
+// agrees identically with creating a presence variant with the mapped defaults and taking `.In` / `.Out`
+// (for `.Out`, motion variant `duration` corresponds to presence variant `exitDuration`).
+lemma MotionVariantMatchesPresenceVariantIn(
+  presenceDefaults: seq<ParamCell>,
+  motionVariantIn: seq<ParamCell>,
+  runtimeIn: seq<ParamCell>
+)
+  requires |presenceDefaults| == CANONICAL_SLOTS
+  requires |motionVariantIn| == CANONICAL_SLOTS && |runtimeIn| == CANONICAL_SLOTS
+  ensures evalInMotionVariant(presenceDefaults, motionVariantIn, runtimeIn) ==
+          evalTemporalIn(evalTemporalIn(presenceDefaults, motionVariantIn), runtimeIn)
+{
+  var combined := spreadMerge(stripUndefinedKernel(motionVariantIn), stripUndefinedKernel(runtimeIn));
+  var step1 := evalTemporalIn(presenceDefaults, motionVariantIn);
+  DestructuredInPreservesVariantDefaultsAndIsolates(presenceDefaults, combined);
+  DestructuredInPreservesVariantDefaultsAndIsolates(presenceDefaults, motionVariantIn);
+  DestructuredInPreservesVariantDefaultsAndIsolates(step1, runtimeIn);
+}
+
+lemma MotionVariantMatchesPresenceVariantOut(
+  presenceDefaults: seq<ParamCell>,
+  motionVariantOut: seq<ParamCell>,
+  runtimeOut: seq<ParamCell>
+)
+  requires |presenceDefaults| == CANONICAL_SLOTS
+  requires |motionVariantOut| == CANONICAL_SLOTS && |runtimeOut| == CANONICAL_SLOTS
+  ensures evalOutMotionVariant(presenceDefaults, motionVariantOut, runtimeOut) ==
+          evalTemporalOut(evalTemporalOut(presenceDefaults, motionVariantOut), runtimeOut)
+{
+  var combined := spreadMerge(stripUndefinedKernel(motionVariantOut), stripUndefinedKernel(runtimeOut));
+  var step1 := evalTemporalOut(presenceDefaults, motionVariantOut);
+  DestructuredOutPreservesVariantDefaultsAndIsolates(presenceDefaults, combined);
+  DestructuredOutPreservesVariantDefaultsAndIsolates(presenceDefaults, motionVariantOut);
+  DestructuredOutPreservesVariantDefaultsAndIsolates(step1, runtimeOut);
+}
+
+// -----------------------------------------------------------------------------
+// 6. Formal counterexample for PR #37215's dual-axis .Out silent prop drop
+// -----------------------------------------------------------------------------
+
 lemma DualAxisPR37215SilentDropCounterexample()
   ensures exists presenceDefaults: seq<ParamCell>, motionVariantOut: seq<ParamCell>, runtimeOut: seq<ParamCell> ::
     |presenceDefaults| == CANONICAL_SLOTS
@@ -748,50 +482,4 @@ lemma DualAxisPR37215SilentDropCounterexample()
     ParamCell.absent
   ];
   assert evalOutMotionVariantDualAxisPR37215(presenceDefaults, motionVariantOut, runtimeOut)[SLOT_EXIT_DURATION] == val(500);
-}
-
-// -----------------------------------------------------------------------------
-// 9. Concrete Slide-shaped coupled pose witness (non-vacuity & zero diagonal leak)
-// -----------------------------------------------------------------------------
-
-lemma SlideCoupledPoseNonVacuityAndNoDiagonalLeak()
-  ensures var groups := [
-      CoupledGroup([0, 1], [0, 0]),  // (fromX, fromY) -> ('0px', '0px')
-      CoupledGroup([2, 3], [0, 0]),  // (inX, inY)     -> ('0px', '0px')
-      CoupledGroup([4, 5], [0, 0])   // (toX, toY)     -> ('0px', '0px')
-    ];
-    ValidCoupledGroups(groups, 6)
-    && (var slideDown := coupledPoseMerge(AllAbsent(6), [ParamCell.absent, val(-20), ParamCell.absent, ParamCell.absent, ParamCell.absent, ParamCell.absent], groups);
-        var overrideFromX := coupledPoseMerge(slideDown, [val(10), ParamCell.absent, ParamCell.absent, ParamCell.absent, ParamCell.absent, ParamCell.absent], groups);
-        var overrideToX := coupledPoseMerge(slideDown, [ParamCell.absent, ParamCell.absent, ParamCell.absent, ParamCell.absent, val(32), ParamCell.absent], groups);
-        // slideDown normalizes fromX to neutral 0, keeps fromY = -20
-        slideDown[0] == val(0) && slideDown[1] == val(-20)
-        // overriding fromX on slideDown resets fromY to neutral 0 (no diagonal leak!)
-        && overrideFromX[0] == val(10) && overrideFromX[1] == val(0)
-        // overriding toX on slideDown fills toY = 0 while leaving fromY = -20 untouched!
-        && overrideToX[1] == val(-20) && overrideToX[4] == val(32) && overrideToX[5] == val(0))
-{
-  var groups := [
-    CoupledGroup([0, 1], [0, 0]),
-    CoupledGroup([2, 3], [0, 0]),
-    CoupledGroup([4, 5], [0, 0])
-  ];
-  assert ValidCoupledGroups(groups, 6);
-  var d0 := AllAbsent(6);
-  var v1 := [ParamCell.absent, val(-20), ParamCell.absent, ParamCell.absent, ParamCell.absent, ParamCell.absent];
-  var rFromX := [val(10), ParamCell.absent, ParamCell.absent, ParamCell.absent, ParamCell.absent, ParamCell.absent];
-  var rToX := [ParamCell.absent, ParamCell.absent, ParamCell.absent, ParamCell.absent, val(32), ParamCell.absent];
-
-  var slideDown := coupledPoseMerge(d0, v1, groups);
-  CoupledPoseMergeExactSlot(d0, v1, groups, 0);
-  CoupledPoseMergeExactSlot(d0, v1, groups, 1);
-
-  var overrideFromX := coupledPoseMerge(slideDown, rFromX, groups);
-  CoupledPoseMergeExactSlot(slideDown, rFromX, groups, 0);
-  CoupledPoseMergeExactSlot(slideDown, rFromX, groups, 1);
-
-  var overrideToX := coupledPoseMerge(slideDown, rToX, groups);
-  CoupledPoseMergeExactSlot(slideDown, rToX, groups, 1);
-  CoupledPoseMergeExactSlot(slideDown, rToX, groups, 4);
-  CoupledPoseMergeExactSlot(slideDown, rToX, groups, 5);
 }

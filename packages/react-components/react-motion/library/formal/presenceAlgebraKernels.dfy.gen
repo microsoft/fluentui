@@ -11,8 +11,6 @@ function CallbackIndices(n: nat): (r: seq<int>)
 
 datatype ParamCell = absent | undef | val(id: int)
 
-datatype CoupledGroup = CoupledGroup(axisIndices: seq<int>, neutrals: seq<int>)
-
 function stripUndefinedCell(cell: ParamCell): ParamCell
 {
   if cell.undef? then
@@ -70,102 +68,6 @@ function definedMerge(defaults: seq<ParamCell>, overrides: seq<ParamCell>): seq<
 lemma definedMerge_ensures(defaults: seq<ParamCell>, overrides: seq<ParamCell>)
   requires (|defaults| == |overrides|)
   ensures (|definedMerge(defaults, overrides)| == |defaults|)
-{
-}
-
-function hasDefinedAxisFrom(params: seq<ParamCell>, axisIndices: seq<int>, pos: int): bool
-  requires (0 <= pos)
-  requires (pos <= |axisIndices|)
-  requires forall i: nat :: ((i < |axisIndices|) ==> ((0 <= axisIndices[i]) && (axisIndices[i] < |params|)))
-  decreases (|axisIndices| - pos)
-{
-  if (pos >= |axisIndices|) then
-    false
-  else
-    var slot := axisIndices[pos];
-    (params[slot].val? || hasDefinedAxisFrom(params, axisIndices, (pos + 1)))
-}
-
-function findAxisPosFrom(axisIndices: seq<int>, slot: int, pos: int): int
-  requires (0 <= pos)
-  requires (pos <= |axisIndices|)
-  decreases (|axisIndices| - pos)
-{
-  if (pos >= |axisIndices|) then
-    -1
-  else
-    if (axisIndices[pos] == slot) then
-      pos
-    else
-      findAxisPosFrom(axisIndices, slot, (pos + 1))
-}
-
-lemma findAxisPosFrom_ensures(axisIndices: seq<int>, slot: int, pos: int)
-  requires (0 <= pos)
-  requires (pos <= |axisIndices|)
-  ensures ((findAxisPosFrom(axisIndices, slot, pos) == -1) || (((pos <= findAxisPosFrom(axisIndices, slot, pos)) && (findAxisPosFrom(axisIndices, slot, pos) < |axisIndices|)) && (axisIndices[findAxisPosFrom(axisIndices, slot, pos)] == slot)))
-{
-}
-
-function applyCoupledGroup(current: seq<ParamCell>, overrides: seq<ParamCell>, group: CoupledGroup): seq<ParamCell>
-  requires (|current| == |overrides|)
-  requires (|group.axisIndices| == |group.neutrals|)
-  requires forall i: nat :: ((i < |group.axisIndices|) ==> ((0 <= group.axisIndices[i]) && (group.axisIndices[i] < |current|)))
-{
-  if !(hasDefinedAxisFrom(overrides, group.axisIndices, 0)) then
-    seq(|current|, i_map requires 0 <= i_map < |current| => var cell := current[i_map]; cell)
-  else
-    var i_callbackSource4: seq<ParamCell> := current;
-    seq(|i_callbackSource4|, i_map requires 0 <= i_map < |i_callbackSource4| => var i_callbackIndex4: int := i_map; (var cell: ParamCell := i_callbackSource4[i_callbackIndex4]; (var slot: int := i_callbackIndex4; (var axisPos := findAxisPosFrom(group.axisIndices, slot, 0); (if (axisPos == -1) then cell else (var overrideCell := overrides[slot]; (if overrideCell.val? then overrideCell else val(group.neutrals[axisPos]))))))))
-}
-
-lemma applyCoupledGroup_ensures(current: seq<ParamCell>, overrides: seq<ParamCell>, group: CoupledGroup)
-  requires (|current| == |overrides|)
-  requires (|group.axisIndices| == |group.neutrals|)
-  requires forall i: nat :: ((i < |group.axisIndices|) ==> ((0 <= group.axisIndices[i]) && (group.axisIndices[i] < |current|)))
-  ensures (|applyCoupledGroup(current, overrides, group)| == |current|)
-{
-}
-
-function applyCoupledGroupsFrom(current: seq<ParamCell>, overrides: seq<ParamCell>, groups: seq<CoupledGroup>, gIdx: int): seq<ParamCell>
-  requires (|current| == |overrides|)
-  requires (0 <= gIdx)
-  requires (gIdx <= |groups|)
-  requires forall g: nat :: ((g < |groups|) ==> (|groups[g].axisIndices| == |groups[g].neutrals|))
-  requires forall g: nat :: ((g < |groups|) ==> forall i: nat :: ((i < |groups[g].axisIndices|) ==> ((0 <= groups[g].axisIndices[i]) && (groups[g].axisIndices[i] < |current|))))
-  decreases (|groups| - gIdx)
-{
-  if (gIdx >= |groups|) then
-    seq(|current|, i_map requires 0 <= i_map < |current| => var cell := current[i_map]; cell)
-  else
-    var next := applyCoupledGroup(current, overrides, groups[gIdx]);
-    applyCoupledGroupsFrom(next, overrides, groups, (gIdx + 1))
-}
-
-lemma applyCoupledGroupsFrom_ensures(current: seq<ParamCell>, overrides: seq<ParamCell>, groups: seq<CoupledGroup>, gIdx: int)
-  requires (|current| == |overrides|)
-  requires (0 <= gIdx)
-  requires (gIdx <= |groups|)
-  requires forall g: nat :: ((g < |groups|) ==> (|groups[g].axisIndices| == |groups[g].neutrals|))
-  requires forall g: nat :: ((g < |groups|) ==> forall i: nat :: ((i < |groups[g].axisIndices|) ==> ((0 <= groups[g].axisIndices[i]) && (groups[g].axisIndices[i] < |current|))))
-  ensures (|applyCoupledGroupsFrom(current, overrides, groups, gIdx)| == |current|)
-{
-}
-
-function coupledPoseMerge(defaults: seq<ParamCell>, overrides: seq<ParamCell>, groups: seq<CoupledGroup>): seq<ParamCell>
-  requires (|defaults| == |overrides|)
-  requires forall g: nat :: ((g < |groups|) ==> (|groups[g].axisIndices| == |groups[g].neutrals|))
-  requires forall g: nat :: ((g < |groups|) ==> forall i: nat :: ((i < |groups[g].axisIndices|) ==> ((0 <= groups[g].axisIndices[i]) && (groups[g].axisIndices[i] < |defaults|))))
-{
-  var base := definedMerge(defaults, overrides);
-  applyCoupledGroupsFrom(base, overrides, groups, 0)
-}
-
-lemma coupledPoseMerge_ensures(defaults: seq<ParamCell>, overrides: seq<ParamCell>, groups: seq<CoupledGroup>)
-  requires (|defaults| == |overrides|)
-  requires forall g: nat :: ((g < |groups|) ==> (|groups[g].axisIndices| == |groups[g].neutrals|))
-  requires forall g: nat :: ((g < |groups|) ==> forall i: nat :: ((i < |groups[g].axisIndices|) ==> ((0 <= groups[g].axisIndices[i]) && (groups[g].axisIndices[i] < |defaults|))))
-  ensures (|coupledPoseMerge(defaults, overrides, groups)| == |defaults|)
 {
 }
 
@@ -241,6 +143,23 @@ lemma evalTemporalOut_ensures(defaults: seq<ParamCell>, outParams: seq<ParamCell
   requires (|defaults| == CANONICAL_SLOTS)
   requires (|outParams| == CANONICAL_SLOTS)
   ensures (|evalTemporalOut(defaults, outParams)| == CANONICAL_SLOTS)
+{
+}
+
+function evalInMotionVariant(presenceDefaults: seq<ParamCell>, motionVariantIn: seq<ParamCell>, runtimeIn: seq<ParamCell>): seq<ParamCell>
+  requires (|presenceDefaults| == CANONICAL_SLOTS)
+  requires (|motionVariantIn| == CANONICAL_SLOTS)
+  requires (|runtimeIn| == CANONICAL_SLOTS)
+{
+  var combinedIn := spreadMerge(stripUndefinedKernel(motionVariantIn), stripUndefinedKernel(runtimeIn));
+  evalTemporalIn(presenceDefaults, combinedIn)
+}
+
+lemma evalInMotionVariant_ensures(presenceDefaults: seq<ParamCell>, motionVariantIn: seq<ParamCell>, runtimeIn: seq<ParamCell>)
+  requires (|presenceDefaults| == CANONICAL_SLOTS)
+  requires (|motionVariantIn| == CANONICAL_SLOTS)
+  requires (|runtimeIn| == CANONICAL_SLOTS)
+  ensures (|evalInMotionVariant(presenceDefaults, motionVariantIn, runtimeIn)| == CANONICAL_SLOTS)
 {
 }
 

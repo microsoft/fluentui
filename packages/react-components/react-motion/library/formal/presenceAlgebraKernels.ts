@@ -12,16 +12,6 @@ export type ParamCell =
   | { readonly kind: 'val'; readonly id: number };
 
 /**
- * A coupled multi-axis pose group (e.g., `(fromX, fromY)` with neutrals `('0px', '0px')`).
- * All indices in `axisIndices` share one atomic override boundary: authoring any axis
- * resets omitted sibling axes in the group to their declared neutral value.
- */
-export type CoupledGroup = {
-  readonly axisIndices: readonly number[];
-  readonly neutrals: readonly number[];
-};
-
-/**
  * Canonical 10-slot layout for a temporal presence component with one pose dimension
  * (plus shared non-pose props) and three enter/exit timing pairs:
  *
@@ -73,7 +63,6 @@ export function spreadMergeCell(defaultCell: ParamCell, overrideCell: ParamCell)
 
 /**
  * Pointwise shallow spread `{ ...defaults, ...overrides }`.
- * Default `mergeParams` in `createPresenceComponent` / `createPresenceComponentVariant`.
  */
 export function spreadMerge(defaults: readonly ParamCell[], overrides: readonly ParamCell[]): ParamCell[] {
   //@ verify
@@ -92,119 +81,13 @@ export function definedMergeCell(defaultCell: ParamCell, overrideCell: ParamCell
 }
 
 /**
- * Pointwise defined-override merge.
+ * Pointwise defined-override merge, equivalent to `{ ...defaults, ...stripUndefined(overrides) }`.
  */
 export function definedMerge(defaults: readonly ParamCell[], overrides: readonly ParamCell[]): ParamCell[] {
   //@ verify
   //@ requires defaults.length === overrides.length
   //@ ensures \result.length === defaults.length
   return defaults.map((defaultCell, idx) => definedMergeCell(defaultCell, overrides[idx]));
-}
-
-/**
- * Checks whether `params` has at least one defined (`kind === 'val'`) axis in `group`,
- * starting at `pos`.
- */
-export function hasDefinedAxisFrom(params: readonly ParamCell[], axisIndices: readonly number[], pos: number): boolean {
-  //@ verify
-  //@ requires 0 <= pos && pos <= axisIndices.length
-  //@ requires forall(i: nat, i < axisIndices.length ==> 0 <= axisIndices[i] && axisIndices[i] < params.length)
-  //@ decreases axisIndices.length - pos
-  if (pos >= axisIndices.length) {
-    return false;
-  }
-  const slot = axisIndices[pos];
-  if (params[slot].kind === 'val') {
-    return true;
-  }
-  return hasDefinedAxisFrom(params, axisIndices, pos + 1);
-}
-
-/**
- * Finds the index inside `axisIndices` matching `slot`, or -1 if `slot` is not in the group.
- */
-export function findAxisPosFrom(axisIndices: readonly number[], slot: number, pos: number): number {
-  //@ verify
-  //@ requires 0 <= pos && pos <= axisIndices.length
-  //@ ensures \result === -1 || (pos <= \result && \result < axisIndices.length && axisIndices[\result] === slot)
-  //@ decreases axisIndices.length - pos
-  if (pos >= axisIndices.length) {
-    return -1;
-  }
-  if (axisIndices[pos] === slot) {
-    return pos;
-  }
-  return findAxisPosFrom(axisIndices, slot, pos + 1);
-}
-
-/**
- * Applies whole-pose atomic merge for a single coupled group on top of `current` (which starts
- * as `definedMerge(defaults, overrides)`): if `overrides` has any defined axis in `group`,
- * every omitted/undefined sibling axis in `group` is reset to its declared neutral value.
- */
-export function applyCoupledGroup(
-  current: readonly ParamCell[],
-  overrides: readonly ParamCell[],
-  group: CoupledGroup,
-): ParamCell[] {
-  //@ verify
-  //@ requires current.length === overrides.length
-  //@ requires group.axisIndices.length === group.neutrals.length
-  //@ requires forall(i: nat, i < group.axisIndices.length ==> 0 <= group.axisIndices[i] && group.axisIndices[i] < current.length)
-  //@ ensures \result.length === current.length
-  if (!hasDefinedAxisFrom(overrides, group.axisIndices, 0)) {
-    return current.map(cell => cell);
-  }
-  return current.map((cell, slot) => {
-    const axisPos = findAxisPosFrom(group.axisIndices, slot, 0);
-    if (axisPos === -1) {
-      return cell;
-    }
-    const overrideCell = overrides[slot];
-    return overrideCell.kind === 'val' ? overrideCell : { kind: 'val', id: group.neutrals[axisPos] };
-  });
-}
-
-/**
- * Applies all coupled groups sequentially from index `gIdx`.
- */
-export function applyCoupledGroupsFrom(
-  current: readonly ParamCell[],
-  overrides: readonly ParamCell[],
-  groups: readonly CoupledGroup[],
-  gIdx: number,
-): ParamCell[] {
-  //@ verify
-  //@ requires current.length === overrides.length
-  //@ requires 0 <= gIdx && gIdx <= groups.length
-  //@ requires forall(g: nat, g < groups.length ==> groups[g].axisIndices.length === groups[g].neutrals.length)
-  //@ requires forall(g: nat, g < groups.length ==> forall(i: nat, i < groups[g].axisIndices.length ==> 0 <= groups[g].axisIndices[i] && groups[g].axisIndices[i] < current.length))
-  //@ ensures \result.length === current.length
-  //@ decreases groups.length - gIdx
-  if (gIdx >= groups.length) {
-    return current.map(cell => cell);
-  }
-  const next = applyCoupledGroup(current, overrides, groups[gIdx]);
-  return applyCoupledGroupsFrom(next, overrides, groups, gIdx + 1);
-}
-
-/**
- * Custom `mergeParams` for coupled multi-axis presence components (such as `Slide`).
- * Uses defined-override semantics outside coupled groups and whole-pose atomic neutral fill
- * inside each coupled group, guaranteeing full associativity across arbitrary variant depth.
- */
-export function coupledPoseMerge(
-  defaults: readonly ParamCell[],
-  overrides: readonly ParamCell[],
-  groups: readonly CoupledGroup[],
-): ParamCell[] {
-  //@ verify
-  //@ requires defaults.length === overrides.length
-  //@ requires forall(g: nat, g < groups.length ==> groups[g].axisIndices.length === groups[g].neutrals.length)
-  //@ requires forall(g: nat, g < groups.length ==> forall(i: nat, i < groups[g].axisIndices.length ==> 0 <= groups[g].axisIndices[i] && groups[g].axisIndices[i] < defaults.length))
-  //@ ensures \result.length === defaults.length
-  const base = definedMerge(defaults, overrides);
-  return applyCoupledGroupsFrom(base, overrides, groups, 0);
 }
 
 /**
@@ -326,6 +209,25 @@ export function evalTemporalOut(defaults: readonly ParamCell[], outParams: reado
   //@ requires outParams.length === CANONICAL_SLOTS
   //@ ensures \result.length === CANONICAL_SLOTS
   return spreadMerge(defaults, stripUndefinedKernel(mapTemporalOutSingleAxisDestructured(outParams)));
+}
+
+/**
+ * Evaluates `createMotionComponentVariant(C.In, motionVariantIn)` with `runtimeIn`:
+ * `createMotionComponentVariant` strips own `undefined` keys from both `motionVariantIn`
+ * and `runtimeIn` before merging, then calls `.In`'s motion function (`evalTemporalIn`).
+ */
+export function evalInMotionVariant(
+  presenceDefaults: readonly ParamCell[],
+  motionVariantIn: readonly ParamCell[],
+  runtimeIn: readonly ParamCell[],
+): ParamCell[] {
+  //@ verify
+  //@ requires presenceDefaults.length === CANONICAL_SLOTS
+  //@ requires motionVariantIn.length === CANONICAL_SLOTS
+  //@ requires runtimeIn.length === CANONICAL_SLOTS
+  //@ ensures \result.length === CANONICAL_SLOTS
+  const combinedIn = spreadMerge(stripUndefinedKernel(motionVariantIn), stripUndefinedKernel(runtimeIn));
+  return evalTemporalIn(presenceDefaults, combinedIn);
 }
 
 /**
