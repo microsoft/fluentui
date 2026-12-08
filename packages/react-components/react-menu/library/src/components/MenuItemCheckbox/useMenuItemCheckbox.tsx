@@ -33,7 +33,9 @@ export const useMenuItemCheckboxBase_unstable = (
   ref: React.Ref<ARIAButtonElement<'div'>>,
 ): MenuItemCheckboxState => {
   const toggleCheckbox = useMenuListContext_unstable(context => context.toggleCheckbox);
-  const { name, value } = props;
+  // `value` is component state, not a DOM attribute of the item's root
+  const { value, ...rest } = props;
+  const { name } = rest;
 
   const checked = useMenuListContext_unstable(context => {
     const checkedItems = context.checkedValues?.[name] || [];
@@ -45,7 +47,7 @@ export const useMenuItemCheckboxBase_unstable = (
       {
         role: 'menuitemcheckbox',
         persistOnClick: true,
-        ...props,
+        ...rest,
         'aria-checked': checked,
         checkmark: slot.optional(props.checkmark, {
           renderByDefault: true,
