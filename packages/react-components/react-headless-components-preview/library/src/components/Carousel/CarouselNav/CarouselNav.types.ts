@@ -1,5 +1,6 @@
 import type * as React from 'react';
 import type { ComponentProps, ComponentState, Slot } from '@fluentui/react-utilities';
+import type { CarouselNavContextValue } from '../carouselContext';
 
 export type CarouselNavSlots = {
   /** Labeled `role="tablist"` below the viewport. */
@@ -11,11 +12,11 @@ export type NavButtonRenderFunction = (index: number) => React.ReactNode;
 
 export type CarouselNavProps = Omit<ComponentProps<CarouselNavSlots>, 'children'> & {
   /**
-   * Rendered once per group: either a render function that receives the group index, or a template
-   * element. Supply exactly one visible, enabled `CarouselNavButton` (or its hook and renderer)
-   * for each group. An incomplete tablist is not a navigation route. Defaults to `<CarouselNavButton />`.
+   * Render function called once per group with its zero-based index. Supply exactly one visible, enabled
+   * `CarouselNavButton` (or its hook and renderer) for each group. An incomplete tablist is not a navigation route.
+   * Defaults to `index => <CarouselNavButton index={index} />`.
    */
-  children?: NavButtonRenderFunction | React.ReactNode;
+  children?: NavButtonRenderFunction;
 };
 
 export type CarouselNavState = ComponentState<CarouselNavSlots> & {
@@ -29,4 +30,8 @@ export type CarouselNavState = ComponentState<CarouselNavSlots> & {
   registerTab: (index: number, autoFocusTarget?: HTMLButtonElement) => () => void;
   /** Renders the item for one group. */
   renderNavButton: NavButtonRenderFunction;
+};
+
+export type CarouselNavContextValues = {
+  carouselNav: CarouselNavContextValue;
 };

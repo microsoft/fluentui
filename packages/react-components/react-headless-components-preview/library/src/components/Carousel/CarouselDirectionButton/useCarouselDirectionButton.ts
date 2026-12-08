@@ -3,14 +3,9 @@
 import * as React from 'react';
 import { mergeCallbacks, slot, useIsomorphicLayoutEffect, useMergedRefs } from '@fluentui/react-utilities';
 import { getActiveElement } from '../../../hooks/top-layer/utils';
-import {
-  isControlDisabled,
-  isControlHidden,
-  useCarouselContext,
-  useCarouselPartRegistration,
-} from '../carouselContext';
+import { useCarouselContext, useCarouselPartRegistration } from '../carouselContext';
 import { useCarouselControlRef } from '../carouselControls';
-import { focusSelectedPage } from '../focusCarouselPage';
+import { focusSelectedPage, inertProps, isControlDisabled, isControlHidden } from '../carouselUtils';
 import type { CarouselDirectionButtonProps, CarouselDirectionButtonState } from './CarouselDirectionButton.types';
 
 /**
@@ -64,18 +59,12 @@ export const useCarouselDirectionButton = (
         owner &&
         (owner.contains(active) || (!!target && active === target) || !active || active === owner.ownerDocument.body)
       ) {
-        focusSelectedPage(context.viewportRef.current, context.activeIndex);
+        focusSelectedPage(context.getPage, context.activeIndex);
       }
       setFocused(false);
     }
-  }, [retiring, context.activeIndex, context.viewportRef]);
-  const inertRef = React.useCallback(
-    (node: HTMLDivElement | null) => {
-      node?.toggleAttribute('inert', hidden);
-    },
-    [hidden],
-  );
-  const rootRef = useMergedRefs(ref, wrapper, inertRef);
+  }, [retiring, context.activeIndex, context.getPage]);
+  const rootRef = useMergedRefs(ref, wrapper);
   const named = !!buttonSlot['aria-label'] || !!buttonSlot['aria-labelledby'];
   const navigate = kind === 'previous' ? context.previous : context.next;
   const control = {
@@ -98,16 +87,15 @@ export const useCarouselDirectionButton = (
   };
   return {
     components: { root: 'div', button: 'button' },
-    root: Object.assign(
-      slot.always(
-        {
-          ...rest,
-          ref: rootRef,
-          hidden,
-        },
-        { elementType: 'div' },
-      ),
-      { 'data-carousel-button': kind },
+    root: slot.always(
+      {
+        ...rest,
+        'data-carousel-button': kind,
+        ref: rootRef,
+        hidden,
+        ...inertProps(hidden),
+      },
+      { elementType: 'div' },
     ),
     button: control,
     kind,

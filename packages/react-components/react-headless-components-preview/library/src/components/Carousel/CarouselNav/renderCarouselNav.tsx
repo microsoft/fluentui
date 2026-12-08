@@ -1,25 +1,27 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @fluentui/react-jsx-runtime */
 
+import * as React from 'react';
 import { assertSlots } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
-import { CarouselItemIndexContext, CarouselRegisterTabContext } from '../carouselContext';
-import type { CarouselNavSlots, CarouselNavState } from './CarouselNav.types';
+import { CarouselNavContext } from '../carouselContext';
+import type { CarouselNavContextValues, CarouselNavSlots, CarouselNavState } from './CarouselNav.types';
 
-export const renderCarouselNav = (state: CarouselNavState): JSXElement | null => {
+export const renderCarouselNav = (
+  state: CarouselNavState,
+  contextValues: CarouselNavContextValues,
+): JSXElement | null => {
   assertSlots<CarouselNavSlots>(state);
   if (!state.rendered) {
     return null;
   }
   return (
     <state.root>
-      <CarouselRegisterTabContext.Provider value={state.registerTab}>
+      <CarouselNavContext.Provider value={contextValues.carouselNav}>
         {Array.from({ length: state.pageCount }, (_, i) => (
-          <CarouselItemIndexContext.Provider key={i} value={i}>
-            {state.renderNavButton(i)}
-          </CarouselItemIndexContext.Provider>
+          <React.Fragment key={i}>{state.renderNavButton(i)}</React.Fragment>
         ))}
-      </CarouselRegisterTabContext.Provider>
+      </CarouselNavContext.Provider>
     </state.root>
   );
 };

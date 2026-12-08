@@ -1,12 +1,16 @@
 import * as React from 'react';
 import { renderToString } from 'react-dom/server';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
+import userEvent from '@testing-library/user-event';
+import { isHTMLElement, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
+import type { SlotRenderFunction } from '@fluentui/react-utilities';
 import { isConformant } from '../../testing/isConformant';
 import { Carousel } from './Carousel';
 import type { CarouselProps } from './Carousel.types';
 import { CarouselViewport } from './CarouselViewport';
 import type { CarouselViewportProps } from './CarouselViewport';
+import { CarouselPage } from './CarouselPage';
+import type { CarouselPageProps } from './CarouselPage';
 import { CarouselCard } from './CarouselCard';
 import { CarouselPrevious } from './CarouselPrevious';
 import { CarouselNext } from './CarouselNext';
@@ -19,6 +23,11 @@ import { useCarouselContext } from './carouselContext';
 import { Provider } from '../Provider';
 
 const items = ['A', 'B', 'C', 'D', 'E'];
+/** Wraps every `perPage` slides in a `CarouselPage`. */
+const paged = (slides: React.ReactNode[], perPage = 1) =>
+  Array.from({ length: Math.ceil(slides.length / perPage) }, (_, i) => (
+    <CarouselPage key={i}>{slides.slice(i * perPage, (i + 1) * perPage)}</CarouselPage>
+  ));
 const selected = () => screen.getByRole('tab', { selected: true });
 const runningAnimation = (finished: Promise<unknown>, cancel: () => void): Animation =>
   ({
@@ -34,6 +43,10 @@ type ExampleProps = Partial<CarouselProps> & {
   nav?: boolean;
   autoplay?: boolean | CarouselAutoplayButtonProps;
   slides?: React.ReactNode[];
+  /** Slides per page. Defaults to 2. */
+  perPage?: number;
+  /** Pass `slides` to the viewport as they are, instead of wrapping each in a `CarouselCard` and grouping them. */
+  raw?: boolean;
   viewport?: CarouselViewportProps;
   next?: CarouselNextProps;
 };
@@ -42,20 +55,29 @@ const example = ({
   nav = true,
   autoplay = false,
   slides = items,
+  perPage = 2,
+  raw = false,
   viewport,
   next,
   ...props
 }: ExampleProps = {}) => (
-  <Carousel aria-label="Notes" groupSize={2} {...props}>
+  <Carousel aria-label="Notes" {...props}>
     {autoplay && <CarouselAutoplayButton {...(typeof autoplay === 'object' ? autoplay : {})} />}
     {buttons && <CarouselPrevious />}
     <CarouselViewport {...viewport}>
-      {slides.map((slide, i) => (
-        <CarouselCard key={i}>{slide}</CarouselCard>
-      ))}
+      {raw
+        ? slides
+        : paged(
+            slides.map((slide, i) => (
+              <CarouselCard key={i} aria-label={`Slide ${i + 1} of ${slides.length}`}>
+                {slide}
+              </CarouselCard>
+            )),
+            perPage,
+          )}
     </CarouselViewport>
     {buttons && <CarouselNext {...next} />}
-    {nav && <CarouselNav />}
+    {nav && <CarouselNav>{index => <CarouselNavButton index={index} />}</CarouselNav>}
   </Carousel>
 );
 const restoreProperties: (() => void)[] = [];
@@ -114,6 +136,423 @@ describe('Carousel', () => {
     expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
   });
 
+  it('treats each direct child as a page, including a CarouselPage rendered by a custom component', () => {
+    const NotePage = ({ title, children }: { title: string; children?: React.ReactNode }) => (
+      <CarouselPage as="section" data-title={title}>
+        {children}
+      </CarouselPage>
+    );
+    render(
+      example({
+        raw: true,
+        slides: [
+          <NotePage key="a" title="First">
+            <CarouselCard aria-label="Slide 1 of 3">A</CarouselCard>
+            <CarouselCard aria-label="Slide 2 of 3">B</CarouselCard>
+          </NotePage>,
+          <NotePage key="b" title="Second">
+            <CarouselCard aria-label="Slide 3 of 3">C</CarouselCard>
+          </NotePage>,
+        ],
+      }),
+    );
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
+    const panel = screen.getByRole('tabpanel', { name: 'Page 1 of 2' });
+    expect(panel.tagName).toBe('SECTION');
+    expect(panel).toHaveAttribute('data-title', 'First');
+    expect(within(panel).getByRole('group', { name: 'Slide 2 of 3' })).toHaveTextContent('B');
+    const second = screen.getByText('C').closest('[data-carousel-page]');
+    expect(second).toHaveAttribute('hidden');
+    expect(second).toHaveAttribute('inert');
+    userEvent.click(screen.getByRole('tab', { name: 'Page 2 of 2' }));
+    expect(screen.getByRole('tabpanel', { name: 'Page 2 of 2' })).toBe(second);
+    expect(screen.getByRole('group', { name: 'Slide 3 of 3' })).toBeVisible();
+  });
+
+  it('renders a page that uses dangerouslySetInnerHTML instead of children', () => {
+    const markup = example({
+      raw: true,
+      slides: [
+        <CarouselPage key="a" dangerouslySetInnerHTML={{ __html: '<b>Raw</b>' }} />,
+        <CarouselPage key="b">
+          <CarouselCard aria-label="B">B</CarouselCard>
+        </CarouselPage>,
+      ],
+    });
+    expect(renderToString(markup)).toContain('<b>Raw</b>');
+    render(markup);
+    expect(screen.getByText('B')).toHaveAttribute('aria-label', 'B');
+  });
+
+  it('treats each page inside a fragment as its own page', () => {
+    render(
+      <Carousel aria-label="Notes" id="demo">
+        <CarouselViewport>
+          <>
+            <CarouselPage>
+              <CarouselCard aria-label="A">A</CarouselCard>
+            </CarouselPage>
+            <CarouselPage>
+              <CarouselCard aria-label="B">B</CarouselCard>
+            </CarouselPage>
+          </>
+          <CarouselPage>
+            <CarouselCard aria-label="C">C</CarouselCard>
+          </CarouselPage>
+        </CarouselViewport>
+        <CarouselNav>{index => <CarouselNavButton index={index} />}</CarouselNav>
+      </Carousel>,
+    );
+    const panels = screen.getAllByRole('tabpanel', { hidden: true });
+    expect(new Set(panels.map(panel => panel.id)).size).toBe(3);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs).toHaveLength(3);
+    userEvent.click(tabs[1]);
+    expect(selected()).toBe(tabs[1]);
+    expect(panels[1]).not.toHaveAttribute('hidden');
+    expect(panels[0]).toHaveAttribute('hidden');
+    expect(panels[2]).toHaveAttribute('hidden');
+    expect(panels[1]).toHaveAttribute('aria-labelledby', tabs[1].id);
+  });
+
+  it('reports the mounted page count as pageCount once viewport mounts', () => {
+    const Count = () => <output>{useCarouselContext().pageCount}</output>;
+    render(
+      <Carousel aria-label="Notes">
+        <CarouselViewport>
+          <CarouselPage>
+            <div>A</div>
+          </CarouselPage>
+          <CarouselPage>
+            <div>B</div>
+          </CarouselPage>
+        </CarouselViewport>
+        <Count />
+      </Carousel>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('2');
+  });
+
+  it('keeps pages in a keyed fragment apart from siblings with similar keys', () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(
+      example({
+        raw: true,
+        slides: [
+          <React.Fragment key="foo">
+            <CarouselPage>
+              <CarouselCard aria-label="A">A</CarouselCard>
+            </CarouselPage>
+          </React.Fragment>,
+          <CarouselPage key="foo.0">
+            <CarouselCard aria-label="B">B</CarouselCard>
+          </CarouselPage>,
+          <CarouselPage key=".$foo.0">
+            <CarouselCard aria-label="C">C</CarouselCard>
+          </CarouselPage>,
+        ],
+      }),
+    );
+    expect(screen.getAllByRole('tabpanel', { hidden: true }).map(panel => panel.textContent)).toEqual(['A', 'B', 'C']);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('applies inert and page registration to an element a page render function swaps', async () => {
+    const resolvers: (() => void)[] = [];
+    animatePages(() => [
+      runningAnimation(
+        new Promise<void>(resolve => {
+          resolvers.push(resolve);
+        }),
+        jest.fn(),
+      ),
+    ]);
+    let swap: () => void = () => undefined;
+    const Swapper = React.forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>((props, ref) => {
+      const [tag, setTag] = React.useState<'section' | 'article'>('section');
+      swap = () => setTag('article');
+      return React.createElement(tag, { ...props, ref }, 'B');
+    });
+    const swapped: SlotRenderFunction<React.HTMLAttributes<HTMLElement>> = (_, props) => <Swapper {...props} />;
+    render(
+      example({
+        raw: true,
+        slides: [
+          <CarouselPage key="a">
+            <CarouselCard aria-label="A">A</CarouselCard>
+          </CarouselPage>,
+          <CarouselPage key="b">{swapped}</CarouselPage>,
+        ],
+      }),
+    );
+    act(() => swap());
+    const page = screen.getByText('B').closest('[data-carousel-page]');
+    expect(page?.tagName).toBe('ARTICLE');
+    expect(page).toHaveAttribute('inert');
+    userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(page).not.toHaveAttribute('inert');
+    expect(page?.parentElement).toHaveAttribute('aria-busy', 'true');
+    await act(async () => resolvers[0]());
+    expect(page?.parentElement).toHaveAttribute('aria-busy', 'false');
+  });
+
+  it('keeps a page out of the tab order while any of its cards remains focusable', () => {
+    const Cards = ({ both }: { both: boolean }) => (
+      <>
+        <CarouselCard aria-label="Slide 1">A</CarouselCard>
+        {both && <CarouselCard aria-label="Slide 2">B</CarouselCard>}
+      </>
+    );
+    const view = (both: boolean) =>
+      example({
+        raw: true,
+        slides: [
+          <CarouselPage key="a" data-testid="page">
+            <Cards both={both} />
+          </CarouselPage>,
+          <CarouselPage key="b">
+            <CarouselCard aria-label="Slide 3">C</CarouselCard>
+          </CarouselPage>,
+        ],
+      });
+    const { rerender } = render(view(true));
+    expect(screen.getByTestId('page')).not.toHaveAttribute('tabindex');
+    rerender(view(false));
+    expect(screen.getByTestId('page')).not.toHaveAttribute('tabindex');
+    expect(screen.getByRole('group', { name: /Slide 1/ })).toHaveAttribute('tabindex', '0');
+  });
+
+  it('tracks the motion of a page wrapped in other elements', async () => {
+    const resolvers: (() => void)[] = [];
+    animatePages(() => [
+      runningAnimation(
+        new Promise<void>(resolve => {
+          resolvers.push(resolve);
+        }),
+        jest.fn(),
+      ),
+    ]);
+    render(
+      example({
+        raw: true,
+        slides: items.slice(0, 3).map(item => (
+          <section key={item}>
+            <CarouselPage>
+              <CarouselCard aria-label={item}>{item}</CarouselCard>
+            </CarouselPage>
+          </section>
+        )),
+      }),
+    );
+    const viewport = screen.getByRole('tabpanel').closest('[aria-busy]');
+    userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(viewport).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('tabpanel', { name: 'Page 2 of 3' })).toHaveAttribute('data-incoming');
+    await act(async () => resolvers[0]());
+    expect(viewport).toHaveAttribute('aria-busy', 'false');
+  });
+
+  it('clamps an uncontrolled selection when pages are removed, even down to one page', () => {
+    const view = (count: number) => example({ slides: items.slice(0, count), perPage: 1 });
+    const { rerender } = render(view(3));
+    userEvent.click(screen.getByRole('tab', { name: 'Page 3 of 3' }));
+    rerender(view(1));
+    rerender(view(3));
+    expect(selected()).toHaveAttribute('aria-label', 'Page 1 of 3');
+  });
+
+  it('counts a child that renders no CarouselPage as a page without managing its attributes', () => {
+    const { container } = render(
+      example({
+        raw: true,
+        slides: [
+          <CarouselPage key="a">
+            <CarouselCard aria-label="A">A</CarouselCard>
+          </CarouselPage>,
+          <div key="b" data-testid="plain">
+            B
+          </div>,
+        ],
+      }),
+    );
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-carousel-page]')).toHaveLength(1);
+    const plain = screen.getByTestId('plain');
+    expect(plain).not.toHaveAttribute('role');
+    expect(plain).not.toHaveAttribute('hidden');
+  });
+
+  it('applies the carousel-managed page attributes over consumer props', () => {
+    const managed = {
+      id: 'custom',
+      role: 'list',
+      'aria-label': 'Custom',
+      'aria-labelledby': 'custom-label',
+      'aria-hidden': false,
+      tabIndex: 3,
+      hidden: false,
+      inert: true,
+      'data-carousel-page': 'custom',
+      'data-active': 'custom',
+      'data-incoming': 'custom',
+      'data-outgoing': 'custom',
+    } as CarouselPageProps;
+    const pagesExample = (props: ExampleProps = {}) =>
+      example({
+        ...props,
+        slides: [['A'], ['B', 'C'], ['D']].map((group, i) => (
+          <CarouselPage key={i} {...managed} className={`page-${i}`} data-testid="page">
+            {group.map(slide => (
+              <CarouselCard key={slide} aria-label={slide}>
+                {slide}
+              </CarouselCard>
+            ))}
+          </CarouselPage>
+        )),
+        raw: true,
+      });
+    render(pagesExample());
+    const [first, second, last] = screen.getAllByTestId('page');
+    expect(screen.getAllByRole('tab')).toHaveLength(3);
+    expect([first, second, last].map(element => element.className)).toEqual(['page-0', 'page-1', 'page-2']);
+    expect([first, second, last].map(element => element.children.length)).toEqual([1, 2, 1]);
+    expect(within(second).getByRole('group', { name: 'C', hidden: true })).toHaveTextContent('C');
+    expect(first).toBe(screen.getByRole('tabpanel'));
+    expect(first.id).toMatch(/-page-1$/);
+    expect(first).toHaveAttribute('aria-labelledby', selected().id);
+    expect(first).not.toHaveAttribute('aria-label');
+    expect(first).not.toHaveAttribute('tabindex');
+    expect(first).not.toHaveAttribute('aria-hidden');
+    expect(first).not.toHaveAttribute('hidden');
+    expect(first).not.toHaveAttribute('inert');
+    expect(first).toHaveAttribute('data-carousel-page', '');
+    expect(first).toHaveAttribute('data-active', '');
+    expect(first).not.toHaveAttribute('data-incoming');
+    expect(first).not.toHaveAttribute('data-outgoing');
+    expect(second).toHaveAttribute('hidden');
+    expect(second).toHaveAttribute('inert');
+    expect(second).toHaveAttribute('aria-hidden', 'true');
+    expect(second).not.toHaveAttribute('data-active');
+
+    userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
+    expect(first).toHaveAttribute('inert');
+    expect(first).toHaveAttribute('hidden');
+    expect(second).not.toHaveAttribute('inert');
+    expect(second).not.toHaveAttribute('hidden');
+    expect(screen.getByRole('tabpanel')).toBe(second);
+
+    render(pagesExample({ nav: false, buttons: false }));
+    const [staticPage] = screen.getAllByTestId('page').slice(3);
+    expect(staticPage).toHaveAttribute('role', 'group');
+    expect(staticPage).toHaveAttribute('aria-label', 'Page 1 of 3');
+    expect(staticPage).not.toHaveAttribute('aria-labelledby');
+  });
+
+  it('makes a page without cards a focus stop', () => {
+    render(
+      example({
+        raw: true,
+        slides: [
+          <CarouselPage key="a" data-testid="page">
+            <CarouselCard aria-label="A">A</CarouselCard>
+          </CarouselPage>,
+          <CarouselPage key="b" data-testid="page">
+            Plain
+          </CarouselPage>,
+          <CarouselPage key="c" data-testid="page">
+            <CarouselCard aria-label="C">C</CarouselCard>
+          </CarouselPage>,
+        ],
+      }),
+    );
+    const pages = screen.getAllByTestId('page');
+    expect(pages.map(page => page.getAttribute('tabindex'))).toEqual([null, '0', null]);
+    expect(within(pages[2]).getByRole('group', { name: 'C', hidden: true })).toBeInTheDocument();
+  });
+
+  it('renders pages with `as` and attaches each page its own ref', () => {
+    const refs = [React.createRef<HTMLElement>(), React.createRef<HTMLElement>()];
+    const { container } = render(
+      example({
+        raw: true,
+        slides: refs.map((ref, i) => (
+          <CarouselPage key={i} as="section" ref={ref}>
+            <CarouselCard aria-label={items[i]}>{items[i]}</CarouselCard>
+          </CarouselPage>
+        )),
+      }),
+    );
+    const pages = Array.from(container.querySelectorAll<HTMLElement>('[data-carousel-page]'));
+    expect(pages.map(element => element.tagName)).toEqual(['SECTION', 'SECTION']);
+    expect(refs.map(ref => ref.current)).toEqual(pages);
+    expect(pages[1]).toHaveAttribute('inert');
+  });
+
+  it('moves reordered keyed pages instead of remounting them', () => {
+    const pages = (order: string[]) =>
+      order.map(key => (
+        <CarouselPage key={key}>
+          <CarouselCard aria-label={`${key} 1`}>
+            <input aria-label={key} />
+          </CarouselCard>
+          <CarouselCard aria-label={`${key} 2`}>{key} 2</CarouselCard>
+        </CarouselPage>
+      ));
+    const { rerender } = render(example({ raw: true, slides: pages(['a', 'b']) }));
+    userEvent.type(screen.getByLabelText('a'), 'kept');
+    rerender(example({ raw: true, slides: pages(['b', 'a']) }));
+    expect(screen.getByLabelText('a', { selector: 'input' })).toHaveValue('kept');
+  });
+
+  [
+    {
+      part: 'pages',
+      view: (ref: React.Ref<HTMLDivElement>) =>
+        example({
+          raw: true,
+          slides: [
+            <CarouselPage key="a" ref={ref}>
+              <CarouselCard aria-label="A">A</CarouselCard>
+            </CarouselPage>,
+          ],
+        }),
+    },
+    {
+      part: 'the viewport',
+      view: (ref: React.Ref<HTMLDivElement>) => example({ viewport: { ref } as CarouselViewportProps }),
+    },
+    {
+      part: 'cards',
+      view: (ref: React.Ref<HTMLDivElement>) =>
+        example({
+          raw: true,
+          slides: [
+            <CarouselPage key="a">
+              <CarouselCard ref={ref} aria-label="A">
+                A
+              </CarouselCard>
+            </CarouselPage>,
+          ],
+        }),
+    },
+  ].forEach(({ part, view }) => {
+    it(`detaches consumer callback refs on ${part} with null`, () => {
+      const ref = jest.fn();
+      const { unmount } = render(view(ref));
+      unmount();
+      expect(ref.mock.calls.map(([node]) => isHTMLElement(node) || node)).toEqual([true, null]);
+    });
+  });
+
+  it('renders a plain CarouselPage outside a viewport', () => {
+    render(<CarouselPage data-testid="page" id="own" />);
+    const page = screen.getByTestId('page');
+    expect(page).toHaveAttribute('id', 'own');
+    expect(page).not.toHaveAttribute('data-carousel-page');
+    expect(page).not.toHaveAttribute('role');
+  });
+
   it('preserves mount-time autofocus and calls the consumer capture handler', () => {
     const onFocusCapture = jest.fn();
     render(example({ slides: [<input key="note" autoFocus aria-label="Note" />], onFocusCapture }));
@@ -161,15 +600,15 @@ describe('Carousel', () => {
     <CarouselNav key="hidden" hidden />,
     <CarouselNav key="inert" inert />,
     <CarouselNav key="unavailable" aria-disabled="true" />,
-    <CarouselNav key="empty">{false}</CarouselNav>,
-    <CarouselNav key="missing">{i => i !== 1 && <CarouselNavButton />}</CarouselNav>,
-    <CarouselNav key="disabled">{i => <CarouselNavButton disabled={i === 1} />}</CarouselNav>,
-    <CarouselNav key="hidden-tab">{i => <CarouselNavButton hidden={i === 1} />}</CarouselNav>,
-    <CarouselNav key="inert-tab">{i => <CarouselNavButton inert={i === 1} />}</CarouselNav>,
+    <CarouselNav key="empty">{() => false}</CarouselNav>,
+    <CarouselNav key="missing">{i => i !== 1 && <CarouselNavButton index={i} />}</CarouselNav>,
+    <CarouselNav key="disabled">{i => <CarouselNavButton index={i} disabled={i === 1} />}</CarouselNav>,
+    <CarouselNav key="hidden-tab">{i => <CarouselNavButton index={i} hidden={i === 1} />}</CarouselNav>,
+    <CarouselNav key="inert-tab">{i => <CarouselNavButton index={i} inert={i === 1} />}</CarouselNav>,
   ])('does not count a hidden or incomplete tablist as a route', nav => {
     const tree = (arrows: boolean) => (
       <Carousel aria-label="Notes">
-        <CarouselViewport>{items}</CarouselViewport>
+        <CarouselViewport>{paged(items)}</CarouselViewport>
         {nav}
         {arrows && <CarouselPrevious />}
         {arrows && <CarouselNext />}
@@ -208,7 +647,7 @@ describe('Carousel', () => {
     };
     render(
       <Carousel aria-label="Notes" onActiveIndexChange={onActiveIndexChange}>
-        <CarouselViewport>{items}</CarouselViewport>
+        <CarouselViewport>{paged(items)}</CarouselViewport>
         <CarouselNav />
         <Custom />
       </Carousel>,
@@ -261,7 +700,7 @@ describe('Carousel', () => {
     const keydown = jest.fn();
     render(
       example({
-        groupSize: 1,
+        perPage: 1,
         onKeyDown: keydown,
         slides: [<input key="i" aria-label="Note" />, <button key="b">More</button>],
       }),
@@ -295,7 +734,7 @@ describe('Carousel', () => {
 
   it('handles empty, single-group and static collections without controls or playback', () => {
     const { rerender } = render(example({ autoplay: true, slides: [] }));
-    expect(screen.getByRole('region')).toBeEmptyDOMElement();
+    expect(screen.getByRole('region').firstElementChild).toBeEmptyDOMElement();
     rerender(example({ autoplay: true, slides: ['One'] }));
     expect(screen.queryByRole('button')).toBeNull();
     const viewportProps = { className: 'viewport', 'data-nav': '' };
@@ -325,7 +764,7 @@ describe('Carousel', () => {
     rerender(
       <>
         {example()}
-        {example({ 'aria-label': 'Other', groupSize: 1, slides: ['X', 'Y'] })}
+        {example({ 'aria-label': 'Other', perPage: 1, slides: ['X', 'Y'] })}
       </>,
     );
     const tabs = screen.getAllByRole('tab');
@@ -482,7 +921,7 @@ describe('Carousel', () => {
   it('honors consumer cancellation and preserves authoritative state attributes', () => {
     const next = { onClick: (event: React.MouseEvent<HTMLButtonElement>) => event.preventDefault() };
     const rootProps = { 'data-playing': '', 'data-circular': '' } as Partial<CarouselProps>;
-    render(example({ ...rootProps, groupSize: 1, next: { button: next } }));
+    render(example({ ...rootProps, perPage: 1, next: { button: next } }));
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(selected()).toHaveAttribute('aria-label', 'Page 1 of 5');
     expect(screen.getByRole('region')).not.toHaveAttribute('data-playing');
@@ -557,12 +996,17 @@ describe('Carousel', () => {
     const wrapperRef = React.createRef<HTMLDivElement>();
     const buttonRef = React.createRef<HTMLButtonElement>();
     render(
-      <Carousel aria-label="Notes" groupSize={2}>
+      <Carousel aria-label="Notes">
         <CarouselPrevious />
         <CarouselViewport>
-          {items.map(item => (
-            <CarouselCard key={item}>{item}</CarouselCard>
-          ))}
+          {paged(
+            items.map((item, i) => (
+              <CarouselCard key={item} aria-label={`Slide ${i + 1} of ${items.length}`}>
+                {item}
+              </CarouselCard>
+            )),
+            2,
+          )}
         </CarouselViewport>
         <CarouselNext
           ref={wrapperRef}
@@ -570,7 +1014,7 @@ describe('Carousel', () => {
           button={{ ref: buttonRef, 'aria-label': 'Suivant' }}
         />
         <CarouselNav aria-label="Pages">
-          <CarouselNavButton className="dot" indicator={{ className: 'mark' }} />
+          {index => <CarouselNavButton index={index} className="dot" indicator={{ className: 'mark' }} />}
         </CarouselNav>
       </Carousel>,
     );
@@ -595,13 +1039,18 @@ describe('Carousel', () => {
   });
 
   it('calls a CarouselNav render function once per group with its index', () => {
-    const renderNavButton = jest.fn((index: number) => <CarouselNavButton data-index={index} />);
+    const renderNavButton = jest.fn((index: number) => <CarouselNavButton index={index} data-index={index} />);
     render(
-      <Carousel aria-label="Notes" groupSize={2}>
+      <Carousel aria-label="Notes">
         <CarouselViewport>
-          {items.map(item => (
-            <CarouselCard key={item}>{item}</CarouselCard>
-          ))}
+          {paged(
+            items.map((item, i) => (
+              <CarouselCard key={item} aria-label={`Slide ${i + 1} of ${items.length}`}>
+                {item}
+              </CarouselCard>
+            )),
+            2,
+          )}
         </CarouselViewport>
         <CarouselNav>{renderNavButton}</CarouselNav>
       </Carousel>,
@@ -622,7 +1071,7 @@ describe('Carousel', () => {
   });
 
   it('labels slides with the full total in the server render', () => {
-    const html = renderToString(example({ groupSize: 1 }));
+    const html = renderToString(example({ perPage: 1 }));
     items.forEach((_, i) => expect(html).toContain(`aria-label="Slide ${i + 1} of 5"`));
   });
 
@@ -640,12 +1089,17 @@ describe('Carousel', () => {
   it.each(['previous', 'next'] as const)('keeps the collection static with only a non-circular %s arrow', kind => {
     const arrow = kind === 'previous' ? <CarouselPrevious /> : <CarouselNext />;
     const carousel = (circular: boolean) => (
-      <Carousel aria-label="Notes" groupSize={2} circular={circular}>
+      <Carousel aria-label="Notes" circular={circular}>
         {kind === 'previous' && arrow}
         <CarouselViewport>
-          {items.map(item => (
-            <CarouselCard key={item}>{item}</CarouselCard>
-          ))}
+          {paged(
+            items.map((item, i) => (
+              <CarouselCard key={item} aria-label={`Slide ${i + 1} of ${items.length}`}>
+                {item}
+              </CarouselCard>
+            )),
+            2,
+          )}
         </CarouselViewport>
         {kind === 'next' && arrow}
       </Carousel>
@@ -736,9 +1190,15 @@ describe('Carousel', () => {
         {header}
         <CarouselPrevious />
         <CarouselViewport>
-          <CarouselCard>{inner({ autoplay: true })}</CarouselCard>
-          <CarouselCard>Two</CarouselCard>
-          <CarouselCard>Three</CarouselCard>
+          <CarouselPage>
+            <CarouselCard aria-label="One">{inner({ autoplay: true })}</CarouselCard>
+          </CarouselPage>
+          <CarouselPage>
+            <CarouselCard aria-label="Two">Two</CarouselCard>
+          </CarouselPage>
+          <CarouselPage>
+            <CarouselCard aria-label="Three">Three</CarouselCard>
+          </CarouselPage>
         </CarouselViewport>
         <CarouselNext />
         <CarouselNav />
@@ -888,12 +1348,13 @@ describe('Carousel', () => {
 
   it.each([true, false])('recovers boundary focus into plain slides (tabbable content: %s)', tabbable => {
     render(
-      <Carousel aria-label="Notes" groupSize={2}>
+      <Carousel aria-label="Notes">
         <CarouselPrevious />
         <CarouselViewport>
-          {items.map(item => (
-            <div key={item}>{tabbable ? <button>Open {item}</button> : item}</div>
-          ))}
+          {paged(
+            items.map(item => <div key={item}>{tabbable ? <button>Open {item}</button> : item}</div>),
+            2,
+          )}
         </CarouselViewport>
         <CarouselNext />
       </Carousel>,
@@ -973,7 +1434,7 @@ describe('Carousel', () => {
   it('makes only a tab panel without a CarouselCard a tab stop', () => {
     const markup = renderToString(
       <Carousel aria-label="Notes">
-        <CarouselViewport>{['First', 'Second']}</CarouselViewport>
+        <CarouselViewport>{paged(['First', 'Second'])}</CarouselViewport>
         <CarouselNav />
       </Carousel>,
     );
@@ -981,8 +1442,10 @@ describe('Carousel', () => {
     const tree = (cards: boolean) => (
       <Carousel aria-label="Notes">
         <CarouselViewport>
-          {cards ? <CarouselCard>First</CarouselCard> : <button>First</button>}
-          {'Second'}
+          <CarouselPage>
+            {cards ? <CarouselCard aria-label="First">First</CarouselCard> : <button>First</button>}
+          </CarouselPage>
+          <CarouselPage>Second</CarouselPage>
         </CarouselViewport>
         <CarouselNav />
       </Carousel>
@@ -1000,11 +1463,17 @@ describe('Carousel', () => {
   });
 
   it('keeps the panel fallback tab stop when its only card cannot take focus', () => {
-    const tree = (card: React.ComponentProps<typeof CarouselCard>) => (
+    const tree = (card: Partial<React.ComponentProps<typeof CarouselCard>>) => (
       <Carousel aria-label="Notes">
         <CarouselViewport>
-          <CarouselCard {...card}>First</CarouselCard>
-          <CarouselCard>Second</CarouselCard>
+          <CarouselPage>
+            <CarouselCard aria-label="First" {...card}>
+              First
+            </CarouselCard>
+          </CarouselPage>
+          <CarouselPage>
+            <CarouselCard aria-label="Second">Second</CarouselCard>
+          </CarouselPage>
         </CarouselViewport>
         <CarouselNav />
       </Carousel>
@@ -1024,8 +1493,12 @@ describe('Carousel', () => {
     render(
       <Carousel aria-label="Notes">
         <CarouselViewport>
-          <CarouselCard aria-roledescription="diapositive">First</CarouselCard>
-          <CarouselCard>Second</CarouselCard>
+          <CarouselPage>
+            <CarouselCard aria-label="First" aria-roledescription="diapositive">
+              First
+            </CarouselCard>
+            <CarouselCard aria-label="Second">Second</CarouselCard>
+          </CarouselPage>
         </CarouselViewport>
       </Carousel>,
     );
@@ -1040,7 +1513,9 @@ describe('Carousel', () => {
       <Carousel aria-label="Notes" defaultActiveIndex={2}>
         <CarouselViewport>
           {['First', 'Second', 'Third'].slice(0, count).map(text => (
-            <CarouselCard key={text}>{text}</CarouselCard>
+            <CarouselPage key={text}>
+              <CarouselCard aria-label={text}>{text}</CarouselCard>
+            </CarouselPage>
           ))}
         </CarouselViewport>
         <CarouselNav />
@@ -1062,7 +1537,9 @@ describe('Carousel', () => {
         <Carousel aria-label="Notes" defaultActiveIndex={2}>
           <CarouselViewport>
             {['First', 'Second', 'Third'].slice(0, count).map(text => (
-              <CarouselCard key={text}>{text}</CarouselCard>
+              <CarouselPage key={text}>
+                <CarouselCard aria-label={text}>{text}</CarouselCard>
+              </CarouselPage>
             ))}
           </CarouselViewport>
           <CarouselNav />
@@ -1092,15 +1569,21 @@ describe('Carousel', () => {
         <button>Outside</button>
         <Carousel aria-label="Notes" activeIndex={activeIndex}>
           <CarouselViewport>
-            <CarouselCard>
-              <input aria-label="First" />
-            </CarouselCard>
-            <CarouselCard>
-              <input aria-label="Second" />
-            </CarouselCard>
-            <CarouselCard>
-              <input aria-label="Third" />
-            </CarouselCard>
+            <CarouselPage>
+              <CarouselCard aria-label="Slide 1 of 3">
+                <input aria-label="First" />
+              </CarouselCard>
+            </CarouselPage>
+            <CarouselPage>
+              <CarouselCard aria-label="Slide 2 of 3">
+                <input aria-label="Second" />
+              </CarouselCard>
+            </CarouselPage>
+            <CarouselPage>
+              <CarouselCard aria-label="Slide 3 of 3">
+                <input aria-label="Third" />
+              </CarouselCard>
+            </CarouselPage>
           </CarouselViewport>
           <CarouselNav />
           <FocusFixup />
@@ -1121,7 +1604,7 @@ describe('Carousel', () => {
       <>
         <h2 id="carousel-title">Field notes</h2>
         <Carousel aria-labelledby="carousel-title">
-          <CarouselViewport>{['A']}</CarouselViewport>
+          <CarouselViewport>{paged(['A'])}</CarouselViewport>
         </Carousel>
       </>,
     );

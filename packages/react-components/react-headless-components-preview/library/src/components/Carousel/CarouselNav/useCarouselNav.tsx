@@ -10,24 +10,14 @@ import {
 } from '@fluentui/react-utilities';
 import type { ExtractSlotProps } from '@fluentui/react-utilities';
 import { getActiveElement } from '../../../hooks/top-layer/utils';
-import {
-  isControlDisabled,
-  isControlHidden,
-  useCarouselContext,
-  useCarouselPartRegistration,
-} from '../carouselContext';
+import { useCarouselContext, useCarouselPartRegistration } from '../carouselContext';
+import { focusSelectedPage, inertProps, isControlDisabled, isControlHidden } from '../carouselUtils';
 import { CarouselNavButton } from '../CarouselNavButton/CarouselNavButton';
-import { focusSelectedPage } from '../focusCarouselPage';
-import type {
-  CarouselNavProps,
-  CarouselNavSlots,
-  CarouselNavState,
-  NavButtonRenderFunction,
-} from './CarouselNav.types';
+import type { CarouselNavProps, CarouselNavSlots, CarouselNavState } from './CarouselNav.types';
 
 /** Create the state required to render CarouselNav. */
 export const useCarouselNav = (props: CarouselNavProps, ref: React.Ref<HTMLDivElement>): CarouselNavState => {
-  const { pageCount, activeIndex, viewportRef } = useCarouselContext();
+  const { pageCount, activeIndex, getPage } = useCarouselContext();
   const { children, ...rest } = props;
   const tabs = React.useRef(new Set<{ index: number; autoFocusTarget?: HTMLButtonElement }>());
   // Undefined until the first registration pass; null once autofocus is consumed or declined.
@@ -80,7 +70,7 @@ export const useCarouselNav = (props: CarouselNavProps, ref: React.Ref<HTMLDivEl
       !!last &&
       (!last.isConnected || last.matches(':disabled') || !!last.closest('[hidden], [inert]'));
     if (complete && !ready && node && (node.contains(active) || dropped)) {
-      focusSelectedPage(viewportRef.current, activeIndex);
+      focusSelectedPage(getPage, activeIndex);
     } else if (complete && ready && node && dropped) {
       // The focused tab was removed (e.g. its group went away) while the remaining tablist is still complete.
       const remaining = Array.from(node.querySelectorAll<HTMLElement>('[role="tab"]'));
@@ -92,26 +82,21 @@ export const useCarouselNav = (props: CarouselNavProps, ref: React.Ref<HTMLDivEl
       setOwnsFocus(false);
     }
     setComplete(ready);
-  }, [rendered, pageCount, revision, complete, activeIndex, viewportRef]);
+  }, [rendered, pageCount, revision, complete, activeIndex, getPage]);
   const register = useCarouselPartRegistration('nav', rendered && complete);
   useIsomorphicLayoutEffect(() => register(true), [register]);
-  const inertRef = React.useCallback(
-    (node: HTMLDivElement | null) => {
-      node?.toggleAttribute('inert', !shown);
-      if (node && shown && mountFocus.current) {
-        const target = mountFocus.current;
-        mountFocus.current = null;
-        if (
-          node.contains(target) &&
-          !target.closest('[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"]')
-        ) {
-          target.focus();
-        }
+  // Honor a tab's `autoFocus` once the tablist is shown.
+  useIsomorphicLayoutEffect(() => {
+    const node = navRef.current;
+    const target = mountFocus.current;
+    if (node && shown && target) {
+      mountFocus.current = null;
+      if (node.contains(target) && !target.closest('[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"]')) {
+        target.focus();
       }
-    },
-    [shown],
-  );
-  const rootRef = useMergedRefs(shown ? ref : undefined, inertRef, navRef);
+    }
+  }, [shown]);
+  const rootRef = useMergedRefs(shown ? ref : undefined, navRef);
   return {
     components: { root: 'div' },
     root: slot.always<ExtractSlotProps<CarouselNavSlots['root']>>(
@@ -120,7 +105,7 @@ export const useCarouselNav = (props: CarouselNavProps, ref: React.Ref<HTMLDivEl
       {
         ...(shown
           ? { 'aria-label': 'Choose a page', ...rest, role: 'tablist' }
-          : { hidden: true, 'aria-hidden': true }),
+          : { hidden: true, 'aria-hidden': true, ...inertProps(true) }),
         ref: rootRef,
         onFocus: mergeCallbacks(shown ? rest.onFocus : undefined, trackFocus),
         onBlur: mergeCallbacks(shown ? rest.onBlur : undefined, trackBlur),
@@ -130,9 +115,6 @@ export const useCarouselNav = (props: CarouselNavProps, ref: React.Ref<HTMLDivEl
     pageCount,
     rendered: rendered || retiring,
     registerTab,
-    renderNavButton:
-      typeof children === 'function'
-        ? (children as NavButtonRenderFunction)
-        : () => (children === undefined ? React.createElement(CarouselNavButton) : children),
+    renderNavButton: children ?? (index => <CarouselNavButton index={index} />),
   };
 };

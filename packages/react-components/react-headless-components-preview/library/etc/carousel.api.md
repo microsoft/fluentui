@@ -36,13 +36,16 @@ export type CarouselAutoplayButtonSlots = {
 // @public (undocumented)
 export type CarouselAutoplayButtonState = ComponentState<CarouselAutoplayButtonSlots> & {
     rendered: boolean;
+    root: {
+        'data-carousel-action'?: 'autoplay';
+    };
 };
 
 // @public
 export const CarouselCard: ForwardRefComponent<CarouselCardProps>;
 
 // @public (undocumented)
-export type CarouselCardProps = ComponentProps<CarouselCardSlots>;
+export type CarouselCardProps = ComponentProps<CarouselCardSlots> & CarouselName;
 
 // @public (undocumented)
 export type CarouselCardSlots = {
@@ -57,8 +60,6 @@ export type CarouselContextValue = {
     idPrefix: string;
     viewportId: string;
     viewportRef: React_2.RefObject<HTMLDivElement | null>;
-    groupSize: 1 | 2 | 3 | 4;
-    slideCount: number;
     pageCount: number;
     activeIndex: number;
     outgoingIndex: number | undefined;
@@ -74,9 +75,9 @@ export type CarouselContextValue = {
     previousHidden: boolean;
     nextHidden: boolean;
     getPageLabel: (position: number, total: number) => string;
-    getSlideLabel: (position: number, total: number) => string;
     register: (part: CarouselPart, available?: boolean) => () => void;
-    setSlideCount: (count: number) => void;
+    setPageCount: (pageCount: number) => void;
+    getPage: (index: number) => HTMLElement | undefined;
     select: (index: number, event: React_2.MouseEvent<HTMLElement> | React_2.KeyboardEvent<HTMLElement>) => void;
     previous: (event: React_2.MouseEvent<HTMLElement>) => void;
     next: (event: React_2.MouseEvent<HTMLElement>) => void;
@@ -135,7 +136,9 @@ export const CarouselNav: ForwardRefComponent<CarouselNavProps>;
 export const CarouselNavButton: ForwardRefComponent<CarouselNavButtonProps>;
 
 // @public (undocumented)
-export type CarouselNavButtonProps = ComponentProps<Partial<CarouselNavButtonSlots>>;
+export type CarouselNavButtonProps = ComponentProps<Partial<CarouselNavButtonSlots>> & {
+    index: number;
+};
 
 // @public (undocumented)
 export type CarouselNavButtonSlots = {
@@ -151,8 +154,18 @@ export type CarouselNavButtonState = ComponentState<CarouselNavButtonSlots> & {
 };
 
 // @public (undocumented)
+export type CarouselNavContextValue = {
+    registerTab: CarouselNavState['registerTab'];
+};
+
+// @public (undocumented)
+export type CarouselNavContextValues = {
+    carouselNav: CarouselNavContextValue;
+};
+
+// @public (undocumented)
 export type CarouselNavProps = Omit<ComponentProps<CarouselNavSlots>, 'children'> & {
-    children?: NavButtonRenderFunction | React_2.ReactNode;
+    children?: NavButtonRenderFunction;
 };
 
 // @public (undocumented)
@@ -172,6 +185,32 @@ export type CarouselNavState = ComponentState<CarouselNavSlots> & {
 export const CarouselNext: ForwardRefComponent<CarouselDirectionButtonProps>;
 
 // @public
+export const CarouselPage: ForwardRefComponent<CarouselPageProps>;
+
+// @public (undocumented)
+export type CarouselPageContextValue = {
+    registerCard: (() => () => void) | undefined;
+};
+
+// @public (undocumented)
+export type CarouselPageContextValues = {
+    carouselPage: CarouselPageContextValue;
+};
+
+// @public (undocumented)
+export type CarouselPageProps = ComponentProps<CarouselPageSlots>;
+
+// @public (undocumented)
+export type CarouselPageSlots = {
+    root: Slot<'div', 'section' | 'article'>;
+};
+
+// @public (undocumented)
+export type CarouselPageState = ComponentState<CarouselPageSlots> & {
+    registerCard: (() => () => void) | undefined;
+};
+
+// @public
 export type CarouselPart = 'previous' | 'next' | 'nav' | 'autoplay';
 
 // @public
@@ -179,14 +218,12 @@ export const CarouselPrevious: ForwardRefComponent<CarouselDirectionButtonProps>
 
 // @public (undocumented)
 export type CarouselProps = ComponentProps<CarouselSlots> & CarouselName & {
-    groupSize?: 1 | 2 | 3 | 4;
     activeIndex?: number;
     defaultActiveIndex?: number;
     onActiveIndexChange?: EventHandler<CarouselIndexChangeData>;
     circular?: boolean;
     autoplayInterval?: number;
     getPageLabel?: (position: number, total: number) => string;
-    getSlideLabel?: (position: number, total: number) => string;
 };
 
 // @public (undocumented)
@@ -206,8 +243,16 @@ export type CarouselState = ComponentState<CarouselSlots> & CarouselContextValue
 // @public
 export const CarouselViewport: ForwardRefComponent<CarouselViewportProps>;
 
+// @public
+export type CarouselViewportContextValue = {
+    pageCount: number;
+    pageIndex?: number;
+};
+
 // @public (undocumented)
-export type CarouselViewportProps = ComponentProps<CarouselViewportSlots>;
+export type CarouselViewportProps = Omit<ComponentProps<CarouselViewportSlots>, 'children'> & {
+    children?: React_2.ReactNode;
+};
 
 // @public (undocumented)
 export type CarouselViewportSlots = {
@@ -217,23 +262,12 @@ export type CarouselViewportSlots = {
 // @public (undocumented)
 export type CarouselViewportState = ComponentState<CarouselViewportSlots> & {
     root: {
-        'data-group-size': 1 | 2 | 3 | 4;
         'data-paged'?: string;
         'data-buttons'?: string;
         'data-nav'?: string;
         'data-transitioning'?: string;
         'data-direction'?: 'next' | 'previous';
     };
-    pages: React_2.ReactNode[][];
-    idPrefix: string;
-    groupSize: 1 | 2 | 3 | 4;
-    activeIndex: number;
-    outgoingIndex: number | undefined;
-    paged: boolean;
-    nav: boolean;
-    focusablePages: boolean[];
-    registerCard: (slide: number) => () => void;
-    getPageLabel: (position: number, total: number) => string;
 };
 
 // @public
@@ -249,13 +283,16 @@ export const renderCarouselAutoplayButton: (state: CarouselAutoplayButtonState) 
 export const renderCarouselCard: (state: CarouselCardState) => JSXElement;
 
 // @public (undocumented)
-export const renderCarouselNav: (state: CarouselNavState) => JSXElement | null;
+export const renderCarouselNav: (state: CarouselNavState, contextValues: CarouselNavContextValues) => JSXElement | null;
 
 // @public (undocumented)
 export const renderCarouselNavButton: (state: CarouselNavButtonState) => JSXElement;
 
 // @public (undocumented)
 export const renderCarouselNext: (state: CarouselDirectionButtonState) => JSXElement | null;
+
+// @public (undocumented)
+export const renderCarouselPage: (state: CarouselPageState, contextValues: CarouselPageContextValues) => JSXElement;
 
 // @public (undocumented)
 export const renderCarouselPrevious: (state: CarouselDirectionButtonState) => JSXElement | null;
@@ -284,8 +321,17 @@ export const useCarouselNav: (props: CarouselNavProps, ref: React_2.Ref<HTMLDivE
 // @public
 export const useCarouselNavButton: (props: CarouselNavButtonProps, ref: React_2.Ref<HTMLButtonElement>) => CarouselNavButtonState;
 
+// @public (undocumented)
+export const useCarouselNavContextValues: (state: CarouselNavState) => CarouselNavContextValues;
+
 // @public
 export const useCarouselNext: (props: CarouselDirectionButtonProps, ref: React_2.Ref<HTMLDivElement>) => CarouselDirectionButtonState;
+
+// @public
+export const useCarouselPage: (props: CarouselPageProps, ref: React_2.Ref<HTMLElement>) => CarouselPageState;
+
+// @public (undocumented)
+export const useCarouselPageContextValues: (state: CarouselPageState) => CarouselPageContextValues;
 
 // @public
 export const useCarouselPrevious: (props: CarouselDirectionButtonProps, ref: React_2.Ref<HTMLDivElement>) => CarouselDirectionButtonState;

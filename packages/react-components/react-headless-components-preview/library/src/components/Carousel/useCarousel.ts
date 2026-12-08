@@ -3,15 +3,13 @@
 import * as React from 'react';
 import { useFluent_unstable } from '@fluentui/react-shared-contexts';
 import { mergeCallbacks, slot, useEventCallback, useId, useMergedRefs } from '@fluentui/react-utilities';
-import type { ExtractSlotProps } from '@fluentui/react-utilities';
 import { toDataAttributeValue } from '../../utils/toDataAttributeValue';
 import type { CarouselPart } from './carouselContext';
 import { useCarouselSelection } from './useCarouselSelection';
 import { useCarouselEnvironment, useCarouselRotation } from './useCarouselRotation';
-import type { CarouselProps, CarouselSlots, CarouselState } from './Carousel.types';
+import type { CarouselProps, CarouselState } from './Carousel.types';
 
 const pageLabel = (position: number, total: number) => `Page ${position} of ${total}`;
-const slideLabel = (position: number, total: number) => `Slide ${position} of ${total}`;
 
 /**
  * Create the state required to render Carousel.
@@ -23,14 +21,12 @@ const slideLabel = (position: number, total: number) => `Slide ${position} of ${
  */
 export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>): CarouselState {
   const {
-    groupSize = 1,
     circular = false,
     autoplayInterval = 4000,
     activeIndex,
     defaultActiveIndex,
     onActiveIndexChange,
     getPageLabel = pageLabel,
-    getSlideLabel = slideLabel,
     ...rootProps
   } = props;
   const fluent = useFluent_unstable();
@@ -53,7 +49,21 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
   const idPrefix = useId('carousel-', props.id);
   const viewportId = `${idPrefix}-viewport`;
 
-  const [slideCount, setSlideCount] = React.useState(0);
+  const [pageCount, setPageCount] = React.useState(0);
+  // Pages are found by their managed id, even when a consumer wraps them in other elements. A viewport child that
+  // renders no `CarouselPage` falls back to the viewport's element at that position.
+  const getPage = React.useCallback(
+    (index: number) => {
+      const viewport = viewportRef.current;
+      const id = `${idPrefix}-page-${index + 1}`;
+      return (
+        Array.from(viewport?.querySelectorAll<HTMLElement>('[data-carousel-page]') ?? []).find(
+          page => page.id === id,
+        ) ?? (viewport?.children[index] as HTMLElement | undefined)
+      );
+    },
+    [idPrefix],
+  );
   const [parts, setParts] = React.useState<{ part: CarouselPart; available: boolean }[]>([]);
   const register = React.useCallback((part: CarouselPart, available = true) => {
     const entry = { part, available };
@@ -61,7 +71,6 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
     return () => setParts(current => current.filter(item => item !== entry));
   }, []);
 
-  const pageCount = Math.ceil(slideCount / groupSize);
   const available = (part: CarouselPart) => parts.some(item => item.part === part && item.available);
   const hasPrevious = available('previous');
   const hasNext = available('next');
@@ -78,13 +87,13 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
     defaultActiveIndex,
     onActiveIndexChange,
     pageCount,
-    groupSize,
     paged: canPage,
     circular,
     targetDocument: fluent.targetDocument,
     rootRef,
     documentVisible: environment.documentVisible,
     viewportRef,
+    getPage,
   });
   const { view } = selection;
   const { paged } = view;
@@ -177,36 +186,30 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
 
   return {
     components: { root: 'div' },
-    root: Object.assign(
-      slot.always<ExtractSlotProps<CarouselSlots['root']>>(
-        {
-          role: 'region',
-          'aria-roledescription': 'carousel',
-          ...rootProps,
-          ref: rootMergedRef,
-          onPointerOver: mergeCallbacks(rootProps.onPointerOver, rotation.onPointerOver),
-          onPointerLeave: mergeCallbacks(rootProps.onPointerLeave, rotation.onPointerLeave),
-          onPointerDownCapture: mergeCallbacks(rootProps.onPointerDownCapture, rotation.interrupt),
-          onKeyDownCapture: mergeCallbacks(rootProps.onKeyDownCapture, rotation.interrupt),
-          // A child's autoFocus can run before the first ancestor layout effect. There is nothing to interrupt yet.
-          onFocusCapture: mergeCallbacks(
-            rootProps.onFocusCapture,
-            rotation.playing || view.busy ? onFocusCapture : undefined,
-          ),
-        },
-        { elementType: 'div' },
-      ),
+    root: slot.always(
       {
+        role: 'region',
+        'aria-roledescription': 'carousel',
+        ...rootProps,
         'data-paged': toDataAttributeValue(paged),
         'data-playing': toDataAttributeValue(rotation.playing),
         'data-circular': toDataAttributeValue(circular),
+        ref: rootMergedRef,
+        onPointerOver: mergeCallbacks(rootProps.onPointerOver, rotation.onPointerOver),
+        onPointerLeave: mergeCallbacks(rootProps.onPointerLeave, rotation.onPointerLeave),
+        onPointerDownCapture: mergeCallbacks(rootProps.onPointerDownCapture, rotation.interrupt),
+        onKeyDownCapture: mergeCallbacks(rootProps.onKeyDownCapture, rotation.interrupt),
+        // A child's autoFocus can run before the first ancestor layout effect. There is nothing to interrupt yet.
+        onFocusCapture: mergeCallbacks(
+          rootProps.onFocusCapture,
+          rotation.playing || view.busy ? onFocusCapture : undefined,
+        ),
       },
+      { elementType: 'div' },
     ),
     idPrefix,
     viewportId,
     viewportRef,
-    groupSize,
-    slideCount,
     pageCount,
     activeIndex: view.index,
     outgoingIndex: view.outgoing,
@@ -222,9 +225,9 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
     previousHidden: previousUnavailable && !(view.busy && view.anchor === 'previous'),
     nextHidden: nextUnavailable && !(view.busy && view.anchor === 'next'),
     getPageLabel,
-    getSlideLabel,
     register,
-    setSlideCount,
+    setPageCount,
+    getPage,
     select,
     previous,
     next,

@@ -1,4 +1,4 @@
-`Carousel` shows peer content in groups of one to four slides. Name the collection with `aria-label`, like
+`Carousel` shows peer content one page at a time; each page holds one or more slides. Name the collection with `aria-label`, like
 "Upcoming workshops", rather than "Carousel".
 
 ## Usage
@@ -6,23 +6,35 @@
 Import from `@fluentui/react-headless-components-preview/carousel` and compose the parts in reading order:
 
 ```tsx
-<Carousel aria-label="Upcoming workshops" groupSize={2}>
+<Carousel aria-label="Upcoming workshops">
   <CarouselAutoplayButton />
   <CarouselPrevious button={{ children: <ChevronLeftRegular /> }} />
   <CarouselViewport>
-    <CarouselCard>Keyboard navigation</CarouselCard>
-    <CarouselCard>Semantic HTML</CarouselCard>
-    <CarouselCard>Responsive layouts</CarouselCard>
+    <CarouselPage className="page">
+      <CarouselCard aria-label="1 of 3">Keyboard navigation</CarouselCard>
+      <CarouselCard aria-label="2 of 3">Semantic HTML</CarouselCard>
+    </CarouselPage>
+    <CarouselPage className="page">
+      <CarouselCard aria-label="3 of 3">Responsive layouts</CarouselCard>
+    </CarouselPage>
   </CarouselViewport>
   <CarouselNext button={{ children: <ChevronRightRegular /> }} />
-  <CarouselNav>
-    <CarouselNavButton />
-  </CarouselNav>
+  <CarouselNav>{index => <CarouselNavButton index={index} />}</CarouselNav>
 </Carousel>
 ```
 
-- Each child of `CarouselViewport` is one slide. Wrap it in `CarouselCard` so keyboard users can reach it. With a
-  `CarouselNav`, a page without a card becomes a tab stop itself.
+- Each child of `CarouselViewport` (fragments flattened) is one page, and the nav shows one button per page. Render
+  a `CarouselPage` for each, directly or from your own component, and put that page's slides inside it. The carousel
+  gives each `CarouselPage` its `id`, `role`, labels, `tabIndex`, `hidden`, `inert`, `aria-hidden` and page state
+  attributes, replacing any you pass; a child that doesn't render a `CarouselPage` still counts as a page but gets
+  none of them.
+- Name each `CarouselCard` with `aria-label` or `aria-labelledby`. With a `CarouselNav`, a page without a focusable
+  card becomes a tab stop itself.
+- `useCarouselContext()`'s `pageCount` is 0 in the server render and the first client render, until the viewport
+  mounts.
+- How many slides a page holds is up to you: lay them out with CSS on the page, for example a grid. Keep pages
+  equally full except the last, and keep slide state outside slides that can move to another page.
+
 - Render only the controls you need. The carousel pages when its controls can reach every group: `CarouselNav`,
   both arrows, or one arrow with `circular`. Otherwise every slide stays visible, which is also what the server
   renders.
@@ -32,13 +44,10 @@ Import from `@fluentui/react-headless-components-preview/carousel` and compose t
 
 ## Selection
 
-- `groupSize` (1–4, default 1) sets how many slides show at once. Keep it fixed and stack cards with CSS at
-  narrow widths. Changing it, or adding, removing or reordering slides, can move slides into another group and
-  remounts them, even with stable keys, so keep slide state outside them.
-- `activeIndex` / `defaultActiveIndex` are zero-based **group** indices. `onActiveIndexChange` reports the
+- `activeIndex` / `defaultActiveIndex` are zero-based **page** indices. `onActiveIndexChange` reports the
   `index` and the `reason` (`previous`, `next`, `nav` or `autoplay`).
 - `circular` wraps navigation in both directions.
-- The nav is a tablist: Left/Right, Home and End move between groups. Set `dir="rtl"` on the carousel or an
+- The nav is a tablist: Left/Right, Home and End move between pages. Set `dir="rtl"` on the carousel or an
   ancestor for right-to-left layouts.
 
 ## Previous and Next
@@ -84,7 +93,7 @@ change settles early (for example when focus is inside the old page), cancel you
 ## Styling hooks
 
 - `Carousel`: `data-paged`, `data-playing`, `data-circular`.
-- `CarouselViewport`: `data-group-size`, `data-paged`, `data-buttons`, `data-nav`, `data-transitioning`,
+- `CarouselViewport`: `data-paged`, `data-buttons`, `data-nav`, `data-transitioning`,
   `data-direction`. Pages are `[data-carousel-page]` with `data-active`, `data-incoming` or `data-outgoing`.
 - `CarouselPrevious` / `CarouselNext`: `[data-carousel-button="previous|next"]`; style its `hidden` state with
   `visibility: hidden` so the viewport doesn't shift.
@@ -92,7 +101,6 @@ change settles early (for example when focus is inside the old page), cancel you
 
 ## Localization
 
-Use `playLabel` / `pauseLabel` on `CarouselAutoplayButton`, and `getPageLabel` / `getSlideLabel` on `Carousel`.
+Use `playLabel` / `pauseLabel` on `CarouselAutoplayButton`, and `getPageLabel` on `Carousel`.
 
-This preview groups slides at fixed sizes. Unlike the styled `Carousel`, it has no dragging or automatic
-grouping.
+Unlike the styled `Carousel`, this preview has no dragging or automatic grouping.

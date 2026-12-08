@@ -4,14 +4,9 @@ import * as React from 'react';
 import { mergeCallbacks, slot, useIsomorphicLayoutEffect, useMergedRefs } from '@fluentui/react-utilities';
 import { getActiveElement } from '../../../hooks/top-layer/utils';
 import { Button } from '../../Button';
-import {
-  isControlDisabled,
-  isControlHidden,
-  useCarouselContext,
-  useCarouselPartRegistration,
-} from '../carouselContext';
+import { useCarouselContext, useCarouselPartRegistration } from '../carouselContext';
 import { useCarouselControlRef } from '../carouselControls';
-import { focusSelectedPage } from '../focusCarouselPage';
+import { focusSelectedPage, isControlDisabled, isControlHidden } from '../carouselUtils';
 import type {
   CarouselAutoplayButtonProps,
   CarouselAutoplayButtonSlots,
@@ -41,11 +36,11 @@ export const useCarouselAutoplayButton = (
       const target = node.current;
       const active = target && getActiveElement(target);
       if (target && (active === target || !active || active === target.ownerDocument.body)) {
-        focusSelectedPage(context.viewportRef.current, context.activeIndex);
+        focusSelectedPage(context.getPage, context.activeIndex);
       }
       setFocused(false);
     }
-  }, [retiring, context.activeIndex, context.viewportRef]);
+  }, [retiring, context.activeIndex, context.getPage]);
   const mergedRef = useMergedRefs(ref, node, useCarouselControlRef<HTMLButtonElement>(context.viewportRef, 'autoplay'));
   const { playLabel = 'Play', pauseLabel = 'Pause', ...rest } = props;
   const root = slot.always({ ...rest, ref: mergedRef } as NonNullable<CarouselAutoplayButtonSlots['root']>, {
@@ -53,17 +48,18 @@ export const useCarouselAutoplayButton = (
   });
   return {
     components: { root: Button },
-    root: Object.assign(root, {
+    root: {
+      ...root,
       'aria-controls': context.viewportId,
       'aria-label': undefined,
       'aria-labelledby': undefined,
       'aria-pressed': undefined,
-      'data-carousel-action': 'autoplay',
+      'data-carousel-action': 'autoplay' as const,
       children: context.playing ? pauseLabel : playLabel,
       onClick: mergeCallbacks(root.onClick, context.toggleAutoplay),
       onFocus: mergeCallbacks(root.onFocus, () => setFocused(true)),
       onBlur: mergeCallbacks(root.onBlur, () => setFocused(false)),
-    }),
+    },
     rendered: available || retiring,
   };
 };

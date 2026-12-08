@@ -1,0 +1,6 @@
+{
+  "type": "minor",
+  "comment": "feat: refactor CarouselPage component to improve slide grouping and semantics",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "dmytrokirpa@microsoft.com"
+}

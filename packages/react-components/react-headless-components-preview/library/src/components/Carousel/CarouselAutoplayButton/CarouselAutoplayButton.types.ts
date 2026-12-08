@@ -16,4 +16,10 @@ export type CarouselAutoplayButtonProps = ComponentProps<CarouselAutoplayButtonS
 export type CarouselAutoplayButtonState = ComponentState<CarouselAutoplayButtonSlots> & {
   /** False with fewer than two groups or a static collection. */
   rendered: boolean;
+  root: {
+    /**
+     * Indicates that this element is an autoplay action button.
+     */
+    'data-carousel-action'?: 'autoplay';
+  };
 };

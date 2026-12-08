@@ -10,11 +10,24 @@ export type {
 export { renderCarousel } from './renderCarousel';
 export { useCarousel } from './useCarousel';
 export { useCarouselContextValues } from './useCarouselContextValues';
-export type { CarouselContextValue, CarouselPart } from './carouselContext';
-export { useCarouselContext } from './carouselContext';
+export type {
+  CarouselContextValue,
+  CarouselNavContextValue,
+  CarouselPageContextValue,
+  CarouselPart,
+} from './carouselContext';
+export { useCarouselContext, useCarouselNavContext, useCarouselPageContext } from './carouselContext';
 
 export { CarouselViewport, renderCarouselViewport, useCarouselViewport } from './CarouselViewport';
 export type { CarouselViewportProps, CarouselViewportSlots, CarouselViewportState } from './CarouselViewport';
+
+export { CarouselPage, renderCarouselPage, useCarouselPage, useCarouselPageContextValues } from './CarouselPage';
+export type {
+  CarouselPageContextValues,
+  CarouselPageProps,
+  CarouselPageSlots,
+  CarouselPageState,
+} from './CarouselPage';
 
 export { CarouselCard, renderCarouselCard, useCarouselCard } from './CarouselCard';
 export type { CarouselCardProps, CarouselCardSlots, CarouselCardState } from './CarouselCard';
@@ -25,8 +38,14 @@ export type { CarouselPreviousProps, CarouselPreviousSlots, CarouselPreviousStat
 export { CarouselNext, renderCarouselNext, useCarouselNext } from './CarouselNext';
 export type { CarouselNextProps, CarouselNextSlots, CarouselNextState } from './CarouselNext';
 
-export { CarouselNav, renderCarouselNav, useCarouselNav } from './CarouselNav';
-export type { CarouselNavProps, CarouselNavSlots, CarouselNavState, NavButtonRenderFunction } from './CarouselNav';
+export { CarouselNav, renderCarouselNav, useCarouselNav, useCarouselNavContextValues } from './CarouselNav';
+export type {
+  CarouselNavContextValues,
+  CarouselNavProps,
+  CarouselNavSlots,
+  CarouselNavState,
+  NavButtonRenderFunction,
+} from './CarouselNav';
 
 export { CarouselNavButton, renderCarouselNavButton, useCarouselNavButton } from './CarouselNavButton';
 export type { CarouselNavButtonProps, CarouselNavButtonSlots, CarouselNavButtonState } from './CarouselNavButton';

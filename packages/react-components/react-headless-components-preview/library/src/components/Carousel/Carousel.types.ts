@@ -23,8 +23,6 @@ export type CarouselName = { 'aria-label': string } | { 'aria-labelledby': strin
 
 export type CarouselProps = ComponentProps<CarouselSlots> &
   CarouselName & {
-    /** Number of slides shown together. The last group can contain fewer slides. Defaults to 1. */
-    groupSize?: 1 | 2 | 3 | 4;
     /** Controlled zero-based group index. */
     activeIndex?: number;
     /** Uncontrolled zero-based group index to start at. Defaults to 0. */
@@ -37,8 +35,6 @@ export type CarouselProps = ComponentProps<CarouselSlots> &
     autoplayInterval?: number;
     /** Localize a one-based group position. Defaults to "Page 1 of 3". */
     getPageLabel?: (position: number, total: number) => string;
-    /** Localize a one-based slide position. Defaults to "Slide 1 of 5". */
-    getSlideLabel?: (position: number, total: number) => string;
   };
 
 export type CarouselState = ComponentState<CarouselSlots> &

@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useControllableState, useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import { getActiveElement } from '../../hooks/top-layer/utils';
-import { focusCarouselPage } from './focusCarouselPage';
+import { focusCarouselPage } from './carouselUtils';
 import { getOwnCarouselAction } from './carouselControls';
 import type { CarouselProps, CarouselIndexChangeData } from './Carousel.types';
 
@@ -18,13 +18,14 @@ const getPageAnimations = (page: HTMLElement): Animation[] =>
 
 type SelectionOptions = Pick<CarouselProps, 'activeIndex' | 'defaultActiveIndex' | 'onActiveIndexChange'> & {
   pageCount: number;
-  groupSize: number;
   paged: boolean;
   circular: boolean;
   targetDocument: Document | undefined;
   rootRef: React.RefObject<HTMLDivElement | null>;
   documentVisible: boolean;
   viewportRef: React.RefObject<HTMLDivElement | null>;
+  /** The element of the page at a zero-based index. */
+  getPage: (index: number) => HTMLElement | undefined;
 };
 
 type CarouselView = {
@@ -54,13 +55,15 @@ type CarouselSelection = {
  * `data-incoming` and `data-outgoing`, then settles once the finite animations on both page elements finish.
  */
 export function useCarouselSelection(options: SelectionOptions): CarouselSelection {
-  const { pageCount, paged, targetDocument, viewportRef, rootRef, groupSize } = options;
+  const { pageCount, paged, targetDocument, viewportRef, rootRef, getPage } = options;
   const [requested, setRequested] = useControllableState({
     state: options.activeIndex,
     defaultState: options.defaultActiveIndex,
     initialState: 0,
   });
   const index = paged ? Math.min(Math.max(0, requested), Math.max(0, pageCount - 1)) : 0;
+  // Pages are counted after the first render; until then, keep `defaultActiveIndex` as requested.
+  const pagesKnown = React.useRef(false);
   const [view, setView] = React.useState<CarouselView>({
     paged,
     index,
@@ -85,7 +88,7 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
       const dropped =
         (!active || active === viewport.ownerDocument.body) &&
         (!anchor.isConnected || !!anchor.closest('[hidden], [inert]'));
-      const page = viewport.children[view.index] as HTMLElement | undefined;
+      const page = getPage(view.index);
       if (page && (anchor === active || dropped)) {
         focusCarouselPage(page);
       }
@@ -94,16 +97,19 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
   });
 
   useIsomorphicLayoutEffect(() => {
-    // Parts register after the first render, so only clamp once the collection is known to be paged.
-    if (paged && requested !== index && options.activeIndex === undefined) {
-      setRequested(index);
+    // Pages are counted after the first render, so clamp an uncontrolled selection only once they are known, even if
+    // the collection stops paging: shrinking to one page and growing back must not return to a removed page.
+    pagesKnown.current ||= pageCount > 0;
+    const clamped = Math.min(Math.max(0, requested), Math.max(0, pageCount - 1));
+    if (pagesKnown.current && requested !== clamped && options.activeIndex === undefined) {
+      setRequested(clamped);
     }
     const viewport = viewportRef.current;
     if (view.paged !== paged) {
       // The DOM still shows the static collection. Move only focus the upcoming hidden/inert update would displace.
       if (paged && viewport) {
         const active = getActiveElement(viewport);
-        const selected = viewport.children[index] as HTMLElement | undefined;
+        const selected = getPage(index);
         if (selected && active && active !== viewport && viewport.contains(active) && !selected.contains(active)) {
           focusCarouselPage(selected);
         }
@@ -122,7 +128,7 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
     const action = getOwnCarouselAction(viewportRef, active);
     // Focus in another carousel (or elsewhere on the page) is neither an anchor nor content of this one.
     const focused = active && (action || rootRef.current?.contains(active)) ? active : null;
-    const oldPage = viewport?.children[view.index];
+    const oldPage = getPage(view.index);
     const inContent = !!focused && !!oldPage?.contains(focused);
     const anchor = action === 'previous' || action === 'next' ? action : undefined;
     const boundary =
@@ -150,6 +156,7 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
     paged,
     viewportRef,
     rootRef,
+    getPage,
     setRequested,
   ]);
 
@@ -157,11 +164,8 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
     if (!view.busy) {
       return;
     }
-    const incoming = viewportRef.current?.children[view.index] as HTMLElement | undefined;
-    const outgoing =
-      view.outgoing === undefined
-        ? undefined
-        : (viewportRef.current?.children[view.outgoing] as HTMLElement | undefined);
+    const incoming = getPage(view.index);
+    const outgoing = view.outgoing === undefined ? undefined : getPage(view.outgoing);
     let disposed = false;
     if (!incoming || !outgoing || targetDocument?.hidden || skipMotion.current || !paged) {
       settle();
@@ -196,9 +200,8 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
     view.direction,
     options.documentVisible,
     targetDocument,
-    viewportRef,
+    getPage,
     paged,
-    groupSize,
     settle,
   ]);
 
