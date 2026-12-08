@@ -63,10 +63,6 @@ const KNOWN_VIOLATIONS: Record<string, Partial<Record<Rule, string[]>>> = {
   nav: {
     unnecessaryExports: ['NavCategoryContextValue'],
   },
-  // Renaming this export is a breaking change.
-  'tag-picker': {
-    disallowedExports: ['useTagPickerContext_unstable'],
-  },
   // The base packages don't export consumer hooks for these contexts.
   combobox: {
     contextHooks: ['useComboboxContextValues().combobox'],
