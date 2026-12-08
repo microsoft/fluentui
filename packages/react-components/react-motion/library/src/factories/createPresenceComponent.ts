@@ -54,20 +54,20 @@ export type PresenceComponentOptions<
 > = ([InParams] extends [MotionParams]
   ? {
       /** Maps `.In` runtime parameters into `MotionParams` before merging with variant defaults. */
-      mapInParams?: (params: InParams) => Partial<MotionParams>;
+      mapInParams?: (params: InParams) => MotionParams;
     }
   : {
       /** Maps `.In` runtime parameters into `MotionParams` before merging with variant defaults. */
-      mapInParams: (params: InParams) => Partial<MotionParams>;
+      mapInParams: (params: InParams) => MotionParams;
     }) &
   ([OutParams] extends [MotionParams]
     ? {
         /** Maps `.Out` runtime parameters into `MotionParams` before merging with variant defaults. */
-        mapOutParams?: (params: OutParams) => Partial<MotionParams>;
+        mapOutParams?: (params: OutParams) => MotionParams;
       }
     : {
         /** Maps `.Out` runtime parameters into `MotionParams` before merging with variant defaults. */
-        mapOutParams: (params: OutParams) => Partial<MotionParams>;
+        mapOutParams: (params: OutParams) => MotionParams;
       });
 
 /**

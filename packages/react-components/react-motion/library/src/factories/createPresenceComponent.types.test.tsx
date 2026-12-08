@@ -256,6 +256,55 @@ describe('createPresenceComponent (type tests)', () => {
     expect(_invalidAdapterCalls).toBeDefined();
   });
 
+  it('requires directional adapters to return full MotionParams when fields are required or discriminated', () => {
+    type StrictSlideParams = {
+      axis: 'x' | 'y';
+      from?: string;
+      to?: string;
+    };
+    type DiscriminatedParams = { mode: 'slide'; fromX: string } | { mode: 'fade'; fromOpacity: number };
+
+    const strictSlideFn: PresenceMotionFn<StrictSlideParams> = () => staticMotion;
+    const discriminatedFn: PresenceMotionFn<DiscriminatedParams> = () => staticMotion;
+
+    // Positive: adapters that return required fields and complete union members compile.
+    const ValidStrictSlide = createPresenceComponent(strictSlideFn, {
+      mapInParams: ({ axis, from }: { axis: 'x' | 'y'; from?: string }) => ({ axis, from }),
+      mapOutParams: ({ axis, to }: { axis: 'x' | 'y'; to?: string }) => ({ axis, to }),
+    });
+    const ValidDiscriminated = createPresenceComponent(discriminatedFn, {
+      mapInParams: (params: DiscriminatedParams) => params,
+      mapOutParams: ({ fromOpacity }: { fromOpacity: number }) => ({ mode: 'fade' as const, fromOpacity }),
+    });
+    expect(ValidStrictSlide).toBeDefined();
+    expect(ValidDiscriminated).toBeDefined();
+
+    // Negative: adapters cannot omit required fields or return partial discriminated union members.
+    const _invalidAdapterReturns = () => {
+      createPresenceComponent(strictSlideFn, {
+        // @ts-expect-error mapInParams must return required `axis` field
+        mapInParams: ({ from }: { from?: string }) => ({ from }),
+      });
+      createPresenceComponent(strictSlideFn, {
+        // @ts-expect-error mapOutParams must return required `axis` field
+        mapOutParams: ({ to }: { to?: string }) => ({ to }),
+      });
+      createPresenceComponent(strictSlideFn, {
+        // @ts-expect-error mapInParams cannot return empty object when MotionParams has required fields
+        mapInParams: () => ({}),
+      });
+      createPresenceComponent(discriminatedFn, {
+        // @ts-expect-error mapInParams cannot omit required `fromX` on the 'slide' branch
+        mapInParams: () => ({ mode: 'slide' as const }),
+      });
+      createPresenceComponent(discriminatedFn, {
+        // @ts-expect-error mapOutParams cannot omit required `fromOpacity` on the 'fade' branch
+        mapOutParams: () => ({ mode: 'fade' as const }),
+      });
+    };
+    expect(_invalidAdapterReturns).toBeDefined();
+  });
+
   it('preserves exact directional types across createPresenceComponentVariant and createMotionComponentVariant', () => {
     const Fade = createPresenceComponent(fadeFn, { mapInParams, mapOutParams });
     const FadeV1 = createPresenceComponentVariant(Fade, { duration: 150 });
