@@ -28,6 +28,9 @@ const paged = (slides: React.ReactNode[], perPage = 1) =>
   Array.from({ length: Math.ceil(slides.length / perPage) }, (_, i) => (
     <CarouselPage key={i}>{slides.slice(i * perPage, (i + 1) * perPage)}</CarouselPage>
   ));
+/** The cards are numbered by the carousel; tests name them "Slide 1 of 5" to tell them from pages. */
+const slideLabel = (position: number, total: number, name?: string) =>
+  name ? `${name}, slide ${position} of ${total}` : `Slide ${position} of ${total}`;
 const selected = () => screen.getByRole('tab', { selected: true });
 const runningAnimation = (finished: Promise<unknown>, cancel: () => void): Animation =>
   ({
@@ -61,18 +64,14 @@ const example = ({
   next,
   ...props
 }: ExampleProps = {}) => (
-  <Carousel aria-label="Notes" {...props}>
+  <Carousel aria-label="Notes" getSlideLabel={slideLabel} {...props}>
     {autoplay && <CarouselAutoplayButton {...(typeof autoplay === 'object' ? autoplay : {})} />}
     {buttons && <CarouselPrevious />}
     <CarouselViewport {...viewport}>
       {raw
         ? slides
         : paged(
-            slides.map((slide, i) => (
-              <CarouselCard key={i} aria-label={`Slide ${i + 1} of ${slides.length}`}>
-                {slide}
-              </CarouselCard>
-            )),
+            slides.map((slide, i) => <CarouselCard key={i}>{slide}</CarouselCard>),
             perPage,
           )}
     </CarouselViewport>
@@ -181,7 +180,7 @@ describe('Carousel', () => {
     });
     expect(renderToString(markup)).toContain('<b>Raw</b>');
     render(markup);
-    expect(screen.getByText('B')).toHaveAttribute('aria-label', 'B');
+    expect(screen.getByText('B')).toHaveAttribute('aria-label', 'B, slide 1 of 1');
   });
 
   it('treats each page inside a fragment as its own page', () => {
@@ -362,6 +361,7 @@ describe('Carousel', () => {
   });
 
   it('counts a child that renders no CarouselPage as a page without managing its attributes', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { container } = render(
       example({
         raw: true,
@@ -380,6 +380,7 @@ describe('Carousel', () => {
     const plain = screen.getByTestId('plain');
     expect(plain).not.toHaveAttribute('role');
     expect(plain).not.toHaveAttribute('hidden');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('child 2 of 2 renders no CarouselPage'));
   });
 
   it('applies the carousel-managed page attributes over consumer props', () => {
@@ -416,7 +417,7 @@ describe('Carousel', () => {
     expect(screen.getAllByRole('tab')).toHaveLength(3);
     expect([first, second, last].map(element => element.className)).toEqual(['page-0', 'page-1', 'page-2']);
     expect([first, second, last].map(element => element.children.length)).toEqual([1, 2, 1]);
-    expect(within(second).getByRole('group', { name: 'C', hidden: true })).toHaveTextContent('C');
+    expect(within(second).getByRole('group', { name: 'C, slide 3 of 4', hidden: true })).toHaveTextContent('C');
     expect(first).toBe(screen.getByRole('tabpanel'));
     expect(first.id).toMatch(/-page-1$/);
     expect(first).toHaveAttribute('aria-labelledby', selected().id);
@@ -734,7 +735,8 @@ describe('Carousel', () => {
 
   it('handles empty, single-group and static collections without controls or playback', () => {
     const { rerender } = render(example({ autoplay: true, slides: [] }));
-    expect(screen.getByRole('region').firstElementChild).toBeEmptyDOMElement();
+    // Zero pages render no viewport at all.
+    expect(screen.getByRole('region')).toBeEmptyDOMElement();
     rerender(example({ autoplay: true, slides: ['One'] }));
     expect(screen.queryByRole('button')).toBeNull();
     const viewportProps = { className: 'viewport', 'data-nav': '' };
@@ -1089,15 +1091,11 @@ describe('Carousel', () => {
   it.each(['previous', 'next'] as const)('keeps the collection static with only a non-circular %s arrow', kind => {
     const arrow = kind === 'previous' ? <CarouselPrevious /> : <CarouselNext />;
     const carousel = (circular: boolean) => (
-      <Carousel aria-label="Notes" circular={circular}>
+      <Carousel aria-label="Notes" circular={circular} getSlideLabel={slideLabel}>
         {kind === 'previous' && arrow}
         <CarouselViewport>
           {paged(
-            items.map((item, i) => (
-              <CarouselCard key={item} aria-label={`Slide ${i + 1} of ${items.length}`}>
-                {item}
-              </CarouselCard>
-            )),
+            items.map(item => <CarouselCard key={item}>{item}</CarouselCard>),
             2,
           )}
         </CarouselViewport>
@@ -1567,20 +1565,20 @@ describe('Carousel', () => {
     const controlled = (activeIndex: number) => (
       <>
         <button>Outside</button>
-        <Carousel aria-label="Notes" activeIndex={activeIndex}>
+        <Carousel aria-label="Notes" activeIndex={activeIndex} getSlideLabel={slideLabel}>
           <CarouselViewport>
             <CarouselPage>
-              <CarouselCard aria-label="Slide 1 of 3">
+              <CarouselCard>
                 <input aria-label="First" />
               </CarouselCard>
             </CarouselPage>
             <CarouselPage>
-              <CarouselCard aria-label="Slide 2 of 3">
+              <CarouselCard>
                 <input aria-label="Second" />
               </CarouselCard>
             </CarouselPage>
             <CarouselPage>
-              <CarouselCard aria-label="Slide 3 of 3">
+              <CarouselCard>
                 <input aria-label="Third" />
               </CarouselCard>
             </CarouselPage>
@@ -1597,6 +1595,264 @@ describe('Carousel', () => {
     act(() => screen.getByRole('button', { name: 'Outside' }).focus());
     rerender(controlled(2));
     expect(screen.getByRole('button', { name: 'Outside' })).toHaveFocus();
+  });
+
+  describe('slide positions', () => {
+    it('names each direct card with its position among all slides, and its own name', () => {
+      render(
+        <Carousel aria-label="Notes">
+          <CarouselViewport>
+            <CarouselPage>
+              <CarouselCard>A</CarouselCard>
+              <CarouselCard aria-label="Meadow">B</CarouselCard>
+            </CarouselPage>
+            <>
+              <CarouselPage>
+                <CarouselCard aria-labelledby="coast">C</CarouselCard>
+              </CarouselPage>
+            </>
+          </CarouselViewport>
+          <span id="coast">Coast</span>
+          <CarouselNav />
+        </Carousel>,
+      );
+      expect(screen.getByText('A')).toHaveAttribute('aria-label', '1 of 3');
+      expect(screen.getByText('B')).toHaveAttribute('aria-label', '2 of 3: Meadow');
+      // A consumer's aria-labelledby names the card entirely.
+      expect(screen.getByText('C')).not.toHaveAttribute('aria-label');
+      expect(screen.getByText('C')).toHaveAttribute('aria-labelledby', 'coast');
+    });
+
+    it('numbers slides in the server render and localizes the label', () => {
+      const html = renderToString(
+        <Carousel aria-label="Notes" getSlideLabel={(position, total) => `${position} / ${total}`}>
+          <CarouselViewport>
+            {paged(['A', 'B', 'C'].map(item => <CarouselCard key={item}>{item}</CarouselCard>))}
+          </CarouselViewport>
+        </Carousel>,
+      );
+      ['1 / 3', '2 / 3', '3 / 3'].forEach(label => expect(html).toContain(`aria-label="${label}"`));
+    });
+
+    it("leaves cards unnumbered when it can't see every slide, and warns about unnamed ones", () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const NoteCard = (props: { children: React.ReactNode }) => <CarouselCard {...props} />;
+      render(
+        <Carousel aria-label="Notes">
+          <CarouselViewport>
+            <CarouselPage>
+              <CarouselCard>A</CarouselCard>
+            </CarouselPage>
+            <CarouselPage>
+              <NoteCard>B</NoteCard>
+            </CarouselPage>
+          </CarouselViewport>
+          <CarouselNav />
+        </Carousel>,
+      );
+      // A total that missed a slide would be wrong, so no card is numbered.
+      expect(screen.getByText('A')).not.toHaveAttribute('aria-label');
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('CarouselCard: the carousel can only number slides'));
+    });
+
+    it('keeps data-carousel-card, which focus recovery relies on', () => {
+      render(
+        example({
+          raw: true,
+          slides: [
+            <CarouselPage key="a">
+              <CarouselCard {...({ 'data-carousel-card': undefined } as object)}>A</CarouselCard>
+            </CarouselPage>,
+          ],
+        }),
+      );
+      expect(screen.getByText('A')).toHaveAttribute('data-carousel-card', '');
+    });
+  });
+
+  describe('page structure', () => {
+    it('treats a CarouselPage nested in a page as an ordinary element', () => {
+      const { container } = render(
+        example({
+          raw: true,
+          slides: [
+            <CarouselPage key="a">
+              <CarouselPage data-testid="inner">
+                <CarouselCard aria-label="A">A</CarouselCard>
+              </CarouselPage>
+            </CarouselPage>,
+            <CarouselPage key="b">
+              <CarouselCard aria-label="B">B</CarouselCard>
+            </CarouselPage>,
+          ],
+        }),
+      );
+      const inner = screen.getByTestId('inner');
+      expect(inner).not.toHaveAttribute('id');
+      expect(inner).not.toHaveAttribute('data-carousel-page');
+      expect(container.querySelectorAll('[id$="-page-1"]')).toHaveLength(1);
+      expect(screen.getAllByRole('tabpanel')).toHaveLength(1);
+    });
+
+    it("doesn't count a nested carousel's cards as the outer page's", () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      render(
+        example({
+          raw: true,
+          slides: [
+            <CarouselPage key="a" data-testid="outer">
+              <Carousel aria-label="Inner">
+                <CarouselViewport>
+                  <CarouselCard aria-label="X">X</CarouselCard>
+                </CarouselViewport>
+              </Carousel>
+            </CarouselPage>,
+            <CarouselPage key="b">
+              <CarouselCard aria-label="B">B</CarouselCard>
+            </CarouselPage>,
+          ],
+        }),
+      );
+      // The outer page has no card of its own, so it is the tab panel's focus stop.
+      expect(screen.getByTestId('outer')).toHaveAttribute('tabindex', '0');
+    });
+
+    it('warns when a viewport child renders more than one CarouselPage', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const TwoPages = () => (
+        <>
+          <CarouselPage>
+            <CarouselCard aria-label="A">A</CarouselCard>
+          </CarouselPage>
+          <CarouselPage>
+            <CarouselCard aria-label="B">B</CarouselCard>
+          </CarouselPage>
+        </>
+      );
+      render(
+        example({
+          raw: true,
+          slides: [
+            <TwoPages key="a" />,
+            <CarouselPage key="b">
+              <CarouselCard aria-label="C">C</CarouselCard>
+            </CarouselPage>,
+          ],
+        }),
+      );
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('child 1 renders more than one CarouselPage'));
+    });
+
+    it('keeps an uncontrolled selection while the viewport is away', () => {
+      const carousel = (shown: boolean) => (
+        <Carousel aria-label="Notes">
+          {shown && (
+            <CarouselViewport>
+              {paged(
+                items.map(item => <CarouselCard key={item}>{item}</CarouselCard>),
+                2,
+              )}
+            </CarouselViewport>
+          )}
+          <CarouselNav />
+        </Carousel>
+      );
+      const { rerender } = render(carousel(true));
+      userEvent.click(screen.getByRole('tab', { name: 'Page 3 of 3' }));
+      rerender(carousel(false));
+      rerender(carousel(true));
+      expect(selected()).toHaveAttribute('aria-label', 'Page 3 of 3');
+    });
+
+    it('marks the server render pending, with the requested page active', () => {
+      const markup = example({ defaultActiveIndex: 1 });
+      const doc = new DOMParser().parseFromString(renderToString(markup), 'text/html');
+      expect(doc.querySelector('[role="region"]')?.getAttribute('data-pending')).toBe('');
+      const active = Array.from(doc.querySelectorAll('[data-carousel-page][data-active]'));
+      expect(active.map(page => page.id.replace(/.*-page-/, ''))).toEqual(['2']);
+      // Pages aren't hidden until the carousel knows it pages.
+      expect(doc.querySelectorAll('[data-carousel-page][hidden]').length).toBe(0);
+
+      render(markup);
+      expect(screen.getByRole('region')).not.toHaveAttribute('data-pending');
+      expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
+    });
+  });
+
+  describe('CarouselNavButton index', () => {
+    it('takes its index from the nav', () => {
+      render(
+        <Carousel aria-label="Notes">
+          <CarouselViewport>
+            {paged(['A', 'B'].map(item => <CarouselCard key={item}>{item}</CarouselCard>))}
+          </CarouselViewport>
+          <CarouselNav>{() => <CarouselNavButton />}</CarouselNav>
+        </Carousel>,
+      );
+      expect(screen.getAllByRole('tab').map(tab => tab.getAttribute('aria-label'))).toEqual([
+        'Page 1 of 2',
+        'Page 2 of 2',
+      ]);
+      userEvent.click(screen.getByRole('tab', { name: 'Page 2 of 2' }));
+      expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 2');
+    });
+
+    it('warns when an index is out of range, which leaves the collection static', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      render(
+        <Carousel aria-label="Notes">
+          <CarouselViewport>
+            {paged(['A', 'B'].map(item => <CarouselCard key={item}>{item}</CarouselCard>))}
+          </CarouselViewport>
+          <CarouselNav>{index => <CarouselNavButton index={index + 1} />}</CarouselNav>
+        </Carousel>,
+      );
+      expect(screen.getByRole('region')).not.toHaveAttribute('data-paged');
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('has index 2, but there are 2 pages'));
+    });
+  });
+
+  describe('with reduced motion', () => {
+    const mockReducedMotion = (initial: boolean) => {
+      let matches = initial;
+      const listeners = new Set<() => void>();
+      replaceProperty(window, 'matchMedia', (query: string) => ({
+        media: query,
+        get matches() {
+          return matches;
+        },
+        addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+        removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+      }));
+      return (value: boolean) =>
+        act(() => {
+          matches = value;
+          listeners.forEach(listener => listener());
+        });
+    };
+
+    it('shows autoplay as unavailable and never plays', () => {
+      mockReducedMotion(true);
+      render(example({ autoplay: { reducedMotionLabel: 'No autoplay' } }));
+      const button = screen.getByRole('button', { name: 'No autoplay' });
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAttribute('data-reduced-motion', '');
+      fireEvent.click(button);
+      expect(screen.getByRole('region')).not.toHaveAttribute('data-playing');
+    });
+
+    it('stops playback when the preference turns on, without restarting when it clears', () => {
+      const setReducedMotion = mockReducedMotion(false);
+      render(example({ autoplay: true }));
+      fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+      expect(screen.getByRole('region')).toHaveAttribute('data-playing');
+      setReducedMotion(true);
+      expect(screen.getByRole('region')).not.toHaveAttribute('data-playing');
+      expect(screen.getByRole('button', { name: 'Autoplay unavailable (reduced motion)' })).toBeInTheDocument();
+      setReducedMotion(false);
+      expect(screen.getByRole('region')).not.toHaveAttribute('data-playing');
+      expect(screen.getByRole('button', { name: 'Play' })).not.toHaveAttribute('aria-disabled');
+    });
   });
 
   it('can be named by aria-labelledby instead of aria-label', () => {

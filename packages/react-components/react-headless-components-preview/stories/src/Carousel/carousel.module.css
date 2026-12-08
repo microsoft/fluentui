@@ -436,11 +436,11 @@
   .viewport[data-direction] > [data-carousel-page] {
     animation: none;
   }
+}
 
-  /* The carousel doesn't read motion preferences: this wrapper policy offers autoplay only without reduced motion. */
-  .carousel .playback {
-    display: none;
-  }
+/* Before the carousel knows whether it pages, show only the page it will select, so hydration doesn't shift layout. */
+.carousel[data-pending] .viewport > [data-carousel-page]:not([data-active]) {
+  display: none;
 }
 
 @container (max-width: 400px) {

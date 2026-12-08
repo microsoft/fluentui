@@ -19,7 +19,7 @@ export const isControlDisabled = (props: {
 }): boolean =>
   !!(props.disabled || props.disabledFocusable || props['aria-disabled'] === true || props['aria-disabled'] === 'true');
 
-/** An explicitly hidden or inert part cannot provide an operable route, irrespective of group boundaries. */
+/** An explicitly hidden or inert part cannot provide an operable route, irrespective of page boundaries. */
 export const isControlHidden = (props: { hidden?: boolean; inert?: boolean }): boolean =>
   !!(props.hidden || props.inert);
 
@@ -39,6 +39,29 @@ export const flattenChildren = (children: React.ReactNode, path: readonly string
       : [{ key: JSON.stringify(childPath), node: child }];
   });
 
+/**
+ * The number of slides in a viewport child, when it is a `pageType` element whose children (fragments flattened) are
+ * all `cardType` elements. Any other child might render slides of its own, so the count is unknown.
+ */
+export const countStaticSlides = (
+  node: React.ReactNode,
+  pageType: React.ElementType,
+  cardType: React.ElementType,
+): number | undefined => {
+  if (!React.isValidElement<{ children?: unknown }>(node) || node.type !== pageType) {
+    return undefined;
+  }
+  const { children } = node.props;
+  if (typeof children === 'function') {
+    return undefined;
+  }
+  const slides = flattenChildren(children as React.ReactNode);
+  return slides.every(slide => isElementOfType(slide.node, cardType)) ? slides.length : undefined;
+};
+
+export const isElementOfType = (node: React.ReactNode, type: React.ElementType): node is React.ReactElement =>
+  React.isValidElement(node) && node.type === type;
+
 const tabStops =
   'a[href], area[href], button, input:not([type="hidden"]), select, textarea, iframe, audio[controls], video[controls], ' +
   'details > summary:first-of-type, [contenteditable]:not([contenteditable="false"]), [tabindex]';
@@ -54,7 +77,7 @@ const tryFocus = (target: HTMLElement): boolean => {
   return getActiveElement(target) === target;
 };
 
-/** Prefer the card's focus stop, then sequentially focusable content, then the group itself. */
+/** Prefer the card's focus stop, then sequentially focusable content, then the page itself. */
 export function focusCarouselPage(page: HTMLElement): void {
   if (Array.from(page.querySelectorAll<HTMLElement>('[data-carousel-card]')).some(tryFocus)) {
     return;
@@ -74,7 +97,7 @@ export function focusCarouselPage(page: HTMLElement): void {
     page.addEventListener(
       'blur',
       () => {
-        // The group may have become a persistent focus stop in the meantime.
+        // The page may have become a persistent focus stop in the meantime.
         if (page.getAttribute('tabindex') === '-1') {
           page.removeAttribute('tabindex');
         }
@@ -85,7 +108,7 @@ export function focusCarouselPage(page: HTMLElement): void {
   tryFocus(page);
 }
 
-/** Focus the selected group, clamped to the groups that are still rendered. */
+/** Focus the selected page, clamped to the pages that are still rendered. */
 export function focusSelectedPage(getPage: (index: number) => HTMLElement | undefined, index: number): void {
   for (let i = index; i >= 0; i--) {
     const page = getPage(i);

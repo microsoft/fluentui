@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { mergeCallbacks, slot, useIsomorphicLayoutEffect, useMergedRefs } from '@fluentui/react-utilities';
+import { toDataAttributeValue } from '../../../utils/toDataAttributeValue';
 import { getActiveElement } from '../../../hooks/top-layer/utils';
 import { Button } from '../../Button';
 import { useCarouselContext, useCarouselPartRegistration } from '../carouselContext';
@@ -42,7 +43,13 @@ export const useCarouselAutoplayButton = (
     }
   }, [retiring, context.activeIndex, context.getPage]);
   const mergedRef = useMergedRefs(ref, node, useCarouselControlRef<HTMLButtonElement>(context.viewportRef, 'autoplay'));
-  const { playLabel = 'Play', pauseLabel = 'Pause', ...rest } = props;
+  const {
+    playLabel = 'Play',
+    pauseLabel = 'Pause',
+    reducedMotionLabel = 'Autoplay unavailable (reduced motion)',
+    ...rest
+  } = props;
+  const { reducedMotion } = context;
   const root = slot.always({ ...rest, ref: mergedRef } as NonNullable<CarouselAutoplayButtonSlots['root']>, {
     elementType: Button,
   });
@@ -55,7 +62,10 @@ export const useCarouselAutoplayButton = (
       'aria-labelledby': undefined,
       'aria-pressed': undefined,
       'data-carousel-action': 'autoplay' as const,
-      children: context.playing ? pauseLabel : playLabel,
+      'data-reduced-motion': toDataAttributeValue(reducedMotion),
+      // Under reduced motion the action stays visible and focusable, but unavailable, and says why.
+      ...(reducedMotion && { disabledFocusable: true }),
+      children: reducedMotion ? reducedMotionLabel : context.playing ? pauseLabel : playLabel,
       onClick: mergeCallbacks(root.onClick, context.toggleAutoplay),
       onFocus: mergeCallbacks(root.onFocus, () => setFocused(true)),
       onBlur: mergeCallbacks(root.onBlur, () => setFocused(false)),

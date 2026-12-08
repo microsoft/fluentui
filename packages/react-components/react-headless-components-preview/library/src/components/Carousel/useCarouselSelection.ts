@@ -41,6 +41,8 @@ type CarouselView = {
 
 type CarouselSelection = {
   view: CarouselView;
+  /** The requested zero-based page, before it is clamped to the rendered pages. */
+  requested: number;
   request: (
     index: number,
     reason: CarouselIndexChangeData['reason'],
@@ -98,10 +100,12 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
 
   useIsomorphicLayoutEffect(() => {
     // Pages are counted after the first render, so clamp an uncontrolled selection only once they are known, even if
-    // the collection stops paging: shrinking to one page and growing back must not return to a removed page.
+    // the collection stops paging: shrinking to one page and growing back must not return to a removed page. Zero
+    // pages means the viewport is gone for now (unmounted, or hidden by Suspense), not that every page was removed,
+    // so it keeps the selection for when the pages come back.
     pagesKnown.current ||= pageCount > 0;
     const clamped = Math.min(Math.max(0, requested), Math.max(0, pageCount - 1));
-    if (pagesKnown.current && requested !== clamped && options.activeIndex === undefined) {
+    if (pagesKnown.current && pageCount > 0 && requested !== clamped && options.activeIndex === undefined) {
       setRequested(clamped);
     }
     const viewport = viewportRef.current;
@@ -225,5 +229,5 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
     },
   );
 
-  return { view, request, settle };
+  return { view, requested, request, settle };
 }

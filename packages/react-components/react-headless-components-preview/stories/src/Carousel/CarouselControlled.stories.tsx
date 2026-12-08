@@ -19,7 +19,7 @@ export const Controlled = (): React.ReactNode => {
   return (
     <div className={styles.example}>
       <button className={styles.control} onClick={() => setIndex(0)}>
-        Return to the first group
+        Return to the first page
       </button>
       <Carousel
         aria-label="Meeting notes"
@@ -31,9 +31,9 @@ export const Controlled = (): React.ReactNode => {
           <ChevronLeftRegular />
         </CarouselPrevious>
         <CarouselViewport className={styles.viewport}>
-          {notes.map((note, i) => (
+          {notes.map(note => (
             <CarouselPage key={note}>
-              <CarouselCard className={styles.card} aria-label={`${i + 1} of ${notes.length}`}>
+              <CarouselCard className={styles.card} aria-label={note}>
                 <label className={styles.label}>
                   {note}
                   <input className={styles.input} placeholder={`Add ${note.toLowerCase()}…`} />
@@ -46,13 +46,7 @@ export const Controlled = (): React.ReactNode => {
           <ChevronRightRegular />
         </CarouselNext>
         <CarouselNav className={styles.nav}>
-          {navIndex => (
-            <CarouselNavButton
-              index={navIndex}
-              className={styles.navButton}
-              indicator={{ className: styles.indicator }}
-            />
-          )}
+          {() => <CarouselNavButton className={styles.navButton} indicator={{ className: styles.indicator }} />}
         </CarouselNav>
       </Carousel>
     </div>

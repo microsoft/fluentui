@@ -7,8 +7,8 @@ import { renderCarouselAutoplayButton } from './renderCarouselAutoplayButton';
 import { useCarouselAutoplayButton } from './useCarouselAutoplayButton';
 
 /**
- * Play/Pause action for user-started autoplay. Never starts rotation by itself. It doesn't read
- * `prefers-reduced-motion`: to respect it, don't render this control when the user prefers reduced motion.
+ * Play/Pause action for user-started autoplay. Never starts rotation by itself. While the user prefers reduced motion,
+ * autoplay stops and the button stays visible but unavailable, labeled with `reducedMotionLabel`.
  */
 export const CarouselAutoplayButton: ForwardRefComponent<CarouselAutoplayButtonProps> = /*#__PURE__*/ composeComponent(
   'CarouselAutoplayButton',

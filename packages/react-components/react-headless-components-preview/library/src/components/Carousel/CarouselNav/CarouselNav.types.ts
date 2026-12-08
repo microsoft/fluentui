@@ -14,7 +14,8 @@ export type CarouselNavProps = Omit<ComponentProps<CarouselNavSlots>, 'children'
   /**
    * Render function called once per group with its zero-based index. Supply exactly one visible, enabled
    * `CarouselNavButton` (or its hook and renderer) for each group. An incomplete tablist is not a navigation route.
-   * Defaults to `index => <CarouselNavButton index={index} />`.
+   * Each item receives its index from the nav, so `CarouselNavButton` needs no `index` prop. Defaults to
+   * `() => <CarouselNavButton />`.
    */
   children?: NavButtonRenderFunction;
 };

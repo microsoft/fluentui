@@ -30,4 +30,6 @@ export type CarouselViewportState = ComponentState<CarouselViewportSlots> & {
     /** Direction of travel while a page change runs. */
     'data-direction'?: 'next' | 'previous';
   };
+  /** Number of pages: the viewport's children, fragments flattened. Zero pages render nothing. */
+  pageCount: number;
 };

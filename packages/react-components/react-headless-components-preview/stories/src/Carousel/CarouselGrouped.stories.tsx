@@ -39,9 +39,7 @@ export const Grouped = (): React.ReactNode => (
         <ChevronRightRegular />
       </CarouselNext>
       <CarouselNav className={styles.nav}>
-        {index => (
-          <CarouselNavButton index={index} className={styles.navButton} indicator={{ className: styles.indicator }} />
-        )}
+        {() => <CarouselNavButton className={styles.navButton} indicator={{ className: styles.indicator }} />}
       </CarouselNav>
     </Carousel>
   </div>

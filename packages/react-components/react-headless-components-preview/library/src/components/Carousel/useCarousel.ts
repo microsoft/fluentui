@@ -2,8 +2,16 @@
 
 import * as React from 'react';
 import { useFluent_unstable } from '@fluentui/react-shared-contexts';
-import { mergeCallbacks, slot, useEventCallback, useId, useMergedRefs } from '@fluentui/react-utilities';
+import {
+  mergeCallbacks,
+  slot,
+  useEventCallback,
+  useId,
+  useIsomorphicLayoutEffect,
+  useMergedRefs,
+} from '@fluentui/react-utilities';
 import { toDataAttributeValue } from '../../utils/toDataAttributeValue';
+import { defaultSlideLabel } from './carouselContext';
 import type { CarouselPart } from './carouselContext';
 import { useCarouselSelection } from './useCarouselSelection';
 import { useCarouselEnvironment, useCarouselRotation } from './useCarouselRotation';
@@ -27,6 +35,7 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
     defaultActiveIndex,
     onActiveIndexChange,
     getPageLabel = pageLabel,
+    getSlideLabel = defaultSlideLabel,
     ...rootProps
   } = props;
   const fluent = useFluent_unstable();
@@ -50,20 +59,34 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
   const viewportId = `${idPrefix}-viewport`;
 
   const [pageCount, setPageCount] = React.useState(0);
-  // Pages are found by their managed id, even when a consumer wraps them in other elements. A viewport child that
-  // renders no `CarouselPage` falls back to the viewport's element at that position.
-  const getPage = React.useCallback(
-    (index: number) => {
-      const viewport = viewportRef.current;
-      const id = `${idPrefix}-page-${index + 1}`;
-      return (
-        Array.from(viewport?.querySelectorAll<HTMLElement>('[data-carousel-page]') ?? []).find(
-          page => page.id === id,
-        ) ?? (viewport?.children[index] as HTMLElement | undefined)
-      );
-    },
-    [idPrefix],
-  );
+  // Each `CarouselPage` registers its element by index, so pages are found wherever a consumer renders them, without
+  // querying the DOM. Refs attach before any layout effect, so the registry is current when selection reads it.
+  const pageElements = React.useRef(new Map<number, HTMLElement>());
+  const registerPage = React.useCallback((index: number, element: HTMLElement) => {
+    const pages = pageElements.current;
+    const current = pages.get(index);
+    if (current && current !== element && current.isConnected) {
+      if (process.env.NODE_ENV !== 'production') {
+        // eslint-disable-next-line no-console
+        console.warn(
+          `Carousel: viewport child ${index + 1} renders more than one CarouselPage. Render exactly one ` +
+            'CarouselPage for each child of CarouselViewport; only the first is used.',
+        );
+      }
+      return () => undefined;
+    }
+    pages.set(index, element);
+    return () => {
+      if (pages.get(index) === element) {
+        pages.delete(index);
+      }
+    };
+  }, []);
+  const getPage = React.useCallback((index: number) => pageElements.current.get(index), []);
+  // Parts register in layout effects, so the server render and the first client render don't know yet whether the
+  // collection pages. Both commit together with this flag, so the client never paints a pending state.
+  const [pending, setPending] = React.useState(true);
+  useIsomorphicLayoutEffect(() => setPending(false), []);
   const [parts, setParts] = React.useState<{ part: CarouselPart; available: boolean }[]>([]);
   const register = React.useCallback((part: CarouselPart, available = true) => {
     const entry = { part, available };
@@ -82,6 +105,7 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
   const autoplay = canPage && available('autoplay');
 
   const environment = useCarouselEnvironment(fluent.targetDocument, rootRef, autoplay);
+  const { reducedMotion } = environment;
   const selection = useCarouselSelection({
     activeIndex,
     defaultActiveIndex,
@@ -105,8 +129,9 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
   const advance = useEventCallback(() => {
     selection.request((view.index + 1) % pageCount, 'autoplay', undefined, 1);
   });
+  // Reduced motion stops rotation; clearing the preference doesn't restart it.
   const rotation = useCarouselRotation(
-    autoplay,
+    autoplay && !reducedMotion,
     autoplayInterval,
     view.index,
     view.busy,
@@ -163,7 +188,7 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
     }
   });
   const toggleAutoplay = useEventCallback((event: React.MouseEvent<HTMLElement>) => {
-    if (event.defaultPrevented || !autoplay) {
+    if (event.defaultPrevented || !autoplay || reducedMotion) {
       return;
     }
     if (rotation.playing) {
@@ -191,6 +216,7 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
         role: 'region',
         'aria-roledescription': 'carousel',
         ...rootProps,
+        'data-pending': toDataAttributeValue(pending),
         'data-paged': toDataAttributeValue(paged),
         'data-playing': toDataAttributeValue(rotation.playing),
         'data-circular': toDataAttributeValue(circular),
@@ -212,6 +238,8 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
     viewportRef,
     pageCount,
     activeIndex: view.index,
+    requestedIndex: selection.requested,
+    pending,
     outgoingIndex: view.outgoing,
     busy: view.busy,
     paged,
@@ -219,14 +247,17 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
     nav,
     autoplay,
     playing: rotation.playing,
+    reducedMotion,
     direction: view.direction,
     previousUnavailable,
     nextUnavailable,
     previousHidden: previousUnavailable && !(view.busy && view.anchor === 'previous'),
     nextHidden: nextUnavailable && !(view.busy && view.anchor === 'next'),
     getPageLabel,
+    getSlideLabel,
     register,
     setPageCount,
+    registerPage,
     getPage,
     select,
     previous,

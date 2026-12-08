@@ -53,10 +53,27 @@ export const useCarouselNav = (props: CarouselNavProps, ref: React.Ref<HTMLDivEl
   const rendered = pageCount > 1 && !isControlHidden(props) && !isControlDisabled(props);
   const retiring = ownsFocus && !rendered;
   const shown = complete && rendered;
+  const warned = React.useRef(false);
   // Read after child layout effects. A page-count change and its tabs are one commit, not a lost route.
   useIsomorphicLayoutEffect(() => {
     const entries = Array.from(tabs.current);
-    const ready = rendered && entries.length === pageCount && new Set(entries.map(tab => tab.index)).size === pageCount;
+    const indices = new Set(entries.map(tab => tab.index));
+    // Only one tab for each existing page counts: a tab past the last page links to nothing.
+    const invalid = entries.find(tab => !Number.isInteger(tab.index) || tab.index < 0 || tab.index >= pageCount);
+    const ready = rendered && !invalid && entries.length === pageCount && indices.size === pageCount;
+    if (process.env.NODE_ENV !== 'production' && rendered && !warned.current) {
+      // Hidden or disabled tabs are a consumer's choice; wrong indices are a mistake that silently disables paging.
+      if (invalid || indices.size < entries.length) {
+        warned.current = true;
+        // eslint-disable-next-line no-console
+        console.warn(
+          (invalid
+            ? `CarouselNav: a CarouselNavButton has index ${invalid.index}, but there are ${pageCount} pages. `
+            : 'CarouselNav: more than one CarouselNavButton has the same index. ') +
+            'The tablist is incomplete, so it does not page the carousel. Omit `index` to use the rendered one.',
+        );
+      }
+    }
     if (pageCount > 1 && mountFocus.current === undefined) {
       mountFocus.current = (ready && entries.find(tab => tab.autoFocusTarget)?.autoFocusTarget) || null;
     }
@@ -115,6 +132,6 @@ export const useCarouselNav = (props: CarouselNavProps, ref: React.Ref<HTMLDivEl
     pageCount,
     rendered: rendered || retiring,
     registerTab,
-    renderNavButton: children ?? (index => <CarouselNavButton index={index} />),
+    renderNavButton: children ?? (() => <CarouselNavButton />),
   };
 };

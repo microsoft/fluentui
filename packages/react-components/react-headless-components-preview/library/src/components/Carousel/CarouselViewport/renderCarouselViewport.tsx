@@ -9,5 +9,5 @@ import type { CarouselViewportSlots, CarouselViewportState } from './CarouselVie
 export const renderCarouselViewport = (state: CarouselViewportState): JSXElement | null => {
   assertSlots<CarouselViewportSlots>(state);
 
-  return state.root.children ? <state.root /> : null;
+  return state.pageCount ? <state.root /> : null;
 };

@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { mergeCallbacks, slot, useIsomorphicLayoutEffect, useMergedRefs } from '@fluentui/react-utilities';
 import { toDataAttributeValue } from '../../../utils/toDataAttributeValue';
-import { useCarouselContext, useCarouselNavContext } from '../carouselContext';
+import { useCarouselContext, useCarouselNavContext, useCarouselNavItemIndex } from '../carouselContext';
 import { isControlDisabled, isControlHidden } from '../carouselUtils';
 import type { CarouselNavButtonProps, CarouselNavButtonState } from './CarouselNavButton.types';
 
@@ -12,7 +12,10 @@ export const useCarouselNavButton = (
   props: CarouselNavButtonProps,
   ref: React.Ref<HTMLButtonElement>,
 ): CarouselNavButtonState => {
-  const { index, indicator, ...rest } = props;
+  const { index: indexProp, indicator, ...rest } = props;
+  // `CarouselNav` renders each item with its index, so the prop is needed only to target another page.
+  const itemIndex = useCarouselNavItemIndex();
+  const index = indexProp ?? itemIndex ?? 0;
   const { idPrefix, activeIndex, pageCount, nav, getPageLabel, select, onNavKeyDown } = useCarouselContext();
   const registerTab = useCarouselNavContext()?.registerTab;
   const available = !isControlHidden(props) && !isControlDisabled(props);

@@ -24,16 +24,26 @@ export type CarouselContextValue = {
    * after mounting.
    */
   pageCount: number;
-  /** Zero-based selected group. */
+  /** Zero-based selected page. */
   activeIndex: number;
-  /** Group playing its exit transition, if any. */
+  /**
+   * Zero-based page that was requested, before it is clamped to the rendered pages. While `pending`, it marks the page
+   * that will be selected once the carousel knows its pages and controls.
+   */
+  requestedIndex: number;
+  /**
+   * True in the server render and the first client render, before the parts have registered. The collection isn't
+   * paged yet, so every page is visible; style `[data-pending]` to show only the requested page meanwhile.
+   */
+  pending: boolean;
+  /** Page playing its exit transition, if any. */
   outgoingIndex: number | undefined;
-  /** True while a group transition is unsettled. */
+  /** True while a page transition is unsettled. */
   busy: boolean;
-  /** Direction of the latest group change: 1 toward Next, -1 toward Previous. */
+  /** Direction of the latest page change: 1 toward Next, -1 toward Previous. */
   direction: 1 | -1;
   /**
-   * More than one group, with controls that reach every group: a `CarouselNav`, both Previous and Next, or one of
+   * More than one page, with controls that reach every page: a `CarouselNav`, both Previous and Next, or one of
    * them in a circular collection. Otherwise static.
    */
   paged: boolean;
@@ -44,17 +54,23 @@ export type CarouselContextValue = {
   /** Paged, with an available `CarouselAutoplayButton`. */
   autoplay: boolean;
   playing: boolean;
+  /** The user prefers reduced motion: autoplay is unavailable and stopped. */
+  reducedMotion: boolean;
   previousUnavailable: boolean;
   nextUnavailable: boolean;
   /** Unavailable and no longer needed as a focus anchor for a running transition. */
   previousHidden: boolean;
   nextHidden: boolean;
   getPageLabel: (position: number, total: number) => string;
+  /** Names a slide from its one-based position, and the name the consumer gave it, if any. */
+  getSlideLabel: (position: number, total: number, name?: string) => string;
   /** Registers a visible part. Disabled controls are present but do not provide a route or enable playback. */
   register: (part: CarouselPart, available?: boolean) => () => void;
   /** Reports the viewport's page count. */
   setPageCount: (pageCount: number) => void;
-  /** The element of the page at a zero-based index, if rendered. */
+  /** Registers the element of the `CarouselPage` at a zero-based index; returns its cleanup. */
+  registerPage: (index: number, element: HTMLElement) => () => void;
+  /** The element of the `CarouselPage` at a zero-based index, if rendered. */
   getPage: (index: number) => HTMLElement | undefined;
   select: (index: number, event: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>) => void;
   previous: (event: React.MouseEvent<HTMLElement>) => void;
@@ -66,6 +82,8 @@ export type CarouselContextValue = {
 
 const noop = () => undefined;
 const label = (position: number, total: number) => `${position} of ${total}`;
+export const defaultSlideLabel = (position: number, total: number, name?: string): string =>
+  name ? `${position} of ${total}: ${name}` : `${position} of ${total}`;
 
 const defaultCarouselContextValue: CarouselContextValue = {
   idPrefix: '',
@@ -73,6 +91,8 @@ const defaultCarouselContextValue: CarouselContextValue = {
   viewportRef: { current: null },
   pageCount: 0,
   activeIndex: 0,
+  requestedIndex: 0,
+  pending: false,
   outgoingIndex: undefined,
   busy: false,
   direction: 1,
@@ -81,13 +101,16 @@ const defaultCarouselContextValue: CarouselContextValue = {
   nav: false,
   autoplay: false,
   playing: false,
+  reducedMotion: false,
   previousUnavailable: true,
   nextUnavailable: true,
   previousHidden: true,
   nextHidden: true,
   getPageLabel: label,
+  getSlideLabel: defaultSlideLabel,
   register: () => noop,
   setPageCount: noop,
+  registerPage: () => noop,
   getPage: () => undefined,
   select: noop,
   previous: noop,
@@ -110,6 +133,13 @@ export const CarouselNavContext = React.createContext<CarouselNavContextValue | 
 
 export const useCarouselNavContext = (): CarouselNavContextValue | undefined => React.useContext(CarouselNavContext);
 
+/** Zero-based index of the item `CarouselNav` is rendering, so a `CarouselNavButton` can omit `index`. */
+const CarouselNavItemContext = React.createContext<number | undefined>(undefined);
+
+export const CarouselNavItemProvider = CarouselNavItemContext.Provider;
+
+export const useCarouselNavItemIndex = (): number | undefined => React.useContext(CarouselNavItemContext);
+
 export type CarouselPageContextValue = {
   /** Registers a focusable `CarouselCard` with its page, so the page doesn't need to be a focus stop itself. */
   registerCard: (() => () => void) | undefined;
@@ -119,6 +149,20 @@ export const CarouselPageContext = React.createContext<CarouselPageContextValue 
 
 export const useCarouselPageContext = (): CarouselPageContextValue | undefined => React.useContext(CarouselPageContext);
 
+/** A slide's one-based position among all of the carousel's slides, known while rendering. */
+export type CarouselSlideContextValue = {
+  position: number;
+  total: number;
+  getSlideLabel: (position: number, total: number, name?: string) => string;
+};
+
+const CarouselSlideContext = React.createContext<CarouselSlideContextValue | undefined>(undefined);
+
+export const CarouselSlideProvider = CarouselSlideContext.Provider;
+
+export const useCarouselSlideContext = (): CarouselSlideContextValue | undefined =>
+  React.useContext(CarouselSlideContext);
+
 /**
  * Render-time viewport state provided by `CarouselViewport`. Unlike the root's `pageCount`, which the viewport
  * reports in a layout effect, this is known during the server render.
@@ -126,7 +170,14 @@ export const useCarouselPageContext = (): CarouselPageContextValue | undefined =
 export type CarouselViewportContextValue = {
   pageCount: number;
   /** Zero-based position of a page inside `CarouselViewport`. */
-  pageIndex?: number;
+  pageIndex: number;
+  /**
+   * Slides before this page, when every page is a `CarouselPage` element whose slides are direct `CarouselCard`
+   * children (fragments flattened), so slide positions are known while rendering.
+   */
+  slideOffset: number | undefined;
+  /** Slides in the whole carousel, under the same condition as `slideOffset`. */
+  slideTotal: number | undefined;
 };
 
 const CarouselViewportContext = React.createContext<CarouselViewportContextValue | undefined>(undefined);

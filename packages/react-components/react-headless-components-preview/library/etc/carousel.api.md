@@ -24,6 +24,7 @@ export const CarouselAutoplayButton: ForwardRefComponent<CarouselAutoplayButtonP
 export type CarouselAutoplayButtonProps = ComponentProps<CarouselAutoplayButtonSlots> & {
     playLabel?: string;
     pauseLabel?: string;
+    reducedMotionLabel?: string;
 };
 
 // @public (undocumented)
@@ -38,6 +39,7 @@ export type CarouselAutoplayButtonState = ComponentState<CarouselAutoplayButtonS
     rendered: boolean;
     root: {
         'data-carousel-action'?: 'autoplay';
+        'data-reduced-motion'?: string;
     };
 };
 
@@ -45,7 +47,7 @@ export type CarouselAutoplayButtonState = ComponentState<CarouselAutoplayButtonS
 export const CarouselCard: ForwardRefComponent<CarouselCardProps>;
 
 // @public (undocumented)
-export type CarouselCardProps = ComponentProps<CarouselCardSlots> & CarouselName;
+export type CarouselCardProps = ComponentProps<CarouselCardSlots>;
 
 // @public (undocumented)
 export type CarouselCardSlots = {
@@ -62,6 +64,8 @@ export type CarouselContextValue = {
     viewportRef: React_2.RefObject<HTMLDivElement | null>;
     pageCount: number;
     activeIndex: number;
+    requestedIndex: number;
+    pending: boolean;
     outgoingIndex: number | undefined;
     busy: boolean;
     direction: 1 | -1;
@@ -70,13 +74,16 @@ export type CarouselContextValue = {
     nav: boolean;
     autoplay: boolean;
     playing: boolean;
+    reducedMotion: boolean;
     previousUnavailable: boolean;
     nextUnavailable: boolean;
     previousHidden: boolean;
     nextHidden: boolean;
     getPageLabel: (position: number, total: number) => string;
+    getSlideLabel: (position: number, total: number, name?: string) => string;
     register: (part: CarouselPart, available?: boolean) => () => void;
     setPageCount: (pageCount: number) => void;
+    registerPage: (index: number, element: HTMLElement) => () => void;
     getPage: (index: number) => HTMLElement | undefined;
     select: (index: number, event: React_2.MouseEvent<HTMLElement> | React_2.KeyboardEvent<HTMLElement>) => void;
     previous: (event: React_2.MouseEvent<HTMLElement>) => void;
@@ -137,7 +144,7 @@ export const CarouselNavButton: ForwardRefComponent<CarouselNavButtonProps>;
 
 // @public (undocumented)
 export type CarouselNavButtonProps = ComponentProps<Partial<CarouselNavButtonSlots>> & {
-    index: number;
+    index?: number;
 };
 
 // @public (undocumented)
@@ -224,6 +231,7 @@ export type CarouselProps = ComponentProps<CarouselSlots> & CarouselName & {
     circular?: boolean;
     autoplayInterval?: number;
     getPageLabel?: (position: number, total: number) => string;
+    getSlideLabel?: (position: number, total: number, name?: string) => string;
 };
 
 // @public (undocumented)
@@ -237,17 +245,12 @@ export type CarouselState = ComponentState<CarouselSlots> & CarouselContextValue
         'data-paged'?: string;
         'data-playing'?: string;
         'data-circular'?: string;
+        'data-pending'?: string;
     };
 };
 
 // @public
 export const CarouselViewport: ForwardRefComponent<CarouselViewportProps>;
-
-// @public
-export type CarouselViewportContextValue = {
-    pageCount: number;
-    pageIndex?: number;
-};
 
 // @public (undocumented)
 export type CarouselViewportProps = Omit<ComponentProps<CarouselViewportSlots>, 'children'> & {
@@ -268,6 +271,7 @@ export type CarouselViewportState = ComponentState<CarouselViewportSlots> & {
         'data-transitioning'?: string;
         'data-direction'?: 'next' | 'previous';
     };
+    pageCount: number;
 };
 
 // @public
@@ -322,6 +326,9 @@ export const useCarouselNav: (props: CarouselNavProps, ref: React_2.Ref<HTMLDivE
 export const useCarouselNavButton: (props: CarouselNavButtonProps, ref: React_2.Ref<HTMLButtonElement>) => CarouselNavButtonState;
 
 // @public (undocumented)
+export const useCarouselNavContext: () => CarouselNavContextValue | undefined;
+
+// @public (undocumented)
 export const useCarouselNavContextValues: (state: CarouselNavState) => CarouselNavContextValues;
 
 // @public
@@ -329,6 +336,9 @@ export const useCarouselNext: (props: CarouselDirectionButtonProps, ref: React_2
 
 // @public
 export const useCarouselPage: (props: CarouselPageProps, ref: React_2.Ref<HTMLElement>) => CarouselPageState;
+
+// @public (undocumented)
+export const useCarouselPageContext: () => CarouselPageContextValue | undefined;
 
 // @public (undocumented)
 export const useCarouselPageContextValues: (state: CarouselPageState) => CarouselPageContextValues;
