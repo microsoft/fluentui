@@ -11,6 +11,7 @@ export const isLineChartSceneEnabled = (props: LineChartProps): boolean => {
     props.xAxisLabelRows,
     props.onRenderAxisDecoration,
     props.onRenderPlotLayers,
+    props.onRenderInteractiveOverlay,
     props.onRenderSeries,
     props.onRenderMarker,
     props.interactionOptions,

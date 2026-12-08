@@ -27,6 +27,7 @@ import {
   calculateMarkerRadius,
   getColorFromToken,
   getNextColor,
+  getSecureProps,
   pointTypes,
   Points,
   useRtl,
@@ -471,7 +472,7 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
   }, [target]);
   const renderFrameId = React.useRef(0);
   const interactionFrame = { ...frame, frameId: ++renderFrameId.current };
-  const interaction = useLineChartSceneInteraction(activeProps, interactionFrame, svgRef);
+  const interaction = useLineChartSceneInteraction(activeProps, interactionFrame, svgRef, semanticPointKeys);
   const plot: LineChartPlotContext = {
     ...interactionFrame,
     interaction: interaction.state,
@@ -734,11 +735,14 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
       </g>
     );
   };
+  const keyboardMode = props.interactionOptions?.keyboardMode ?? 'points';
+  const rovingPoints = keyboardMode === 'roving-points';
+  const slotKeyboard = keyboardMode === 'slots';
   const markerHosts = (series: LineChartResolvedSeries): JSXElement => {
     const presentation = requireSeriesPresentation(series);
     const exit = series.phase === 'exit';
     const semanticKeys = semanticPointKeys.get(series.key);
-    const hasPoints = !exit && (semanticKeys?.size ?? 0) > 0;
+    const hasPoints = !exit && !slotKeyboard && (semanticKeys?.size ?? 0) > 0;
     return (
       <g
         key={`markers:${presentation.key}`}
@@ -746,36 +750,41 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
         opacity={recipes.get(presentation.key)?.opacity}
         role={hasPoints ? 'listbox' : undefined}
         aria-label={hasPoints ? series.data.legend : undefined}
-        aria-hidden={exit || undefined}
+        aria-hidden={exit || slotKeyboard || undefined}
         pointerEvents={exit ? 'none' : undefined}
       >
         {series.points.map(point => {
           const focused =
             !exit &&
+            !slotKeyboard &&
             interaction.inspection.focusedPoint?.seriesKey === series.key &&
             interaction.inspection.focusedPoint.pointKey === point.key;
           const reference = { seriesKey: series.key, pointKey: point.key };
-          const visible = semanticKeys?.has(point.key) ?? false;
+          const inPlotPoint = semanticKeys?.has(point.key) ?? false;
+          const focusable = !slotKeyboard && inPlotPoint;
+          const isRovingStop =
+            !rovingPoints ||
+            (interaction.rovingPoint?.seriesKey === series.key && interaction.rovingPoint.pointKey === point.key);
           return (
             <g
               key={point.key}
               data-line-chart-series-key={exit ? undefined : series.key}
               data-line-chart-point-key={exit ? undefined : point.key}
-              role={exit || !visible ? undefined : 'option'}
-              aria-hidden={exit || !visible || undefined}
-              aria-label={exit || !visible ? undefined : pointLabel(series, point, props)}
+              role={exit || !focusable ? undefined : 'option'}
+              aria-hidden={exit || !focusable || undefined}
+              aria-label={exit || !focusable ? undefined : pointLabel(series, point, props)}
               aria-selected={
-                exit || !visible
+                exit || !focusable
                   ? undefined
                   : interaction.state.activePoint?.seriesKey === series.key &&
                     interaction.state.activePoint.pointKey === point.key
               }
-              tabIndex={!exit && visible ? 0 : undefined}
-              onFocus={exit ? undefined : event => interaction.onPointFocus(reference, event)}
-              onBlur={exit ? undefined : interaction.onPointBlur}
+              tabIndex={!exit && focusable ? (isRovingStop ? 0 : -1) : undefined}
+              onFocus={exit || slotKeyboard ? undefined : event => interaction.onPointFocus(reference, event)}
+              onBlur={exit || slotKeyboard ? undefined : interaction.onPointBlur}
               onClick={exit ? undefined : point.data.onDataPointClick}
               onKeyDown={
-                exit || !point.data.onDataPointClick
+                exit || slotKeyboard || !point.data.onDataPointClick
                   ? undefined
                   : event => {
                       if (event.key === 'Enter' || event.key === ' ') {
@@ -792,7 +801,7 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
               >
                 {recipes.get(presentation.key)?.markers.get(point.key)}
               </g>
-              {!exit && visible && (
+              {!exit && inPlotPoint && (
                 <circle
                   cx={point.position.x}
                   cy={point.position.y}
@@ -823,15 +832,24 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
   };
 
   const layers = props.onRenderPlotLayers?.(plot);
+  const interactiveOverlay = props.onRenderInteractiveOverlay?.({
+    plot,
+    clientToSvg: interaction.clientToSvg,
+    svgToClient: interaction.svgToClient,
+  });
   const activeX = interaction.state.activeX;
   const activePoints =
     activeX === undefined
       ? []
-      : currentSeries.flatMap(series =>
-          supportsPointInteraction(series)
-            ? (getPointIndex(series.points).byX.get(xKey(activeX)) ?? []).map(point => ({ series, point }))
-            : [],
-        );
+      : currentSeries.flatMap(series => {
+          if (!supportsPointInteraction(series)) {
+            return [];
+          }
+          const eligibleKeys = semanticPointKeys.get(series.key);
+          return (getPointIndex(series.points).byX.get(xKey(activeX)) ?? [])
+            .filter(point => eligibleKeys?.has(point.key) ?? false)
+            .map(point => ({ series, point }));
+        });
   const selectedPoint =
     activePoints.find(
       ({ series, point }) =>
@@ -916,6 +934,47 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
     props.data.chartTitleAccessibilityData?.ariaLabel ??
     props.data.chartTitle ??
     legendItems.map(legend => legend.title).join(', ');
+  const slotStatusId = `${id}-slot-status`;
+  const slotInstructionsId = `${id}-slot-instructions`;
+  const formatCalloutY = (
+    value: LineChartResolvedPoint['data']['yAxisCalloutData'],
+    fallback: number,
+  ): string | number => {
+    if (typeof value === 'string') {
+      return value;
+    }
+    if (value && typeof value === 'object') {
+      return Object.entries(value)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join(', ');
+    }
+    return fallback;
+  };
+  const slotAnnouncement = React.useMemo(() => {
+    if (!slotKeyboard || activeX === undefined) {
+      return '';
+    }
+    const values = activePoints.map(({ series, point }) => ({
+      legend: series.data.legend,
+      y: formatCalloutY(point.data.yAxisCalloutData, point.data.y),
+    }));
+    if (props.interactionOptions?.formatSlotAnnouncement) {
+      return props.interactionOptions.formatSlotAnnouncement(activeX, values);
+    }
+    const xText =
+      activeX instanceof Date
+        ? formatDateToLocaleString(activeX, props.culture, props.useUTC === true || props.useUTC === 'utc')
+        : String(activeX);
+    if (!values.length) {
+      return `${xText}: no data`;
+    }
+    return `${xText}: ${values.map(entry => `${entry.legend} ${entry.y}`).join(', ')}`;
+  }, [slotKeyboard, activeX, activePoints, props.culture, props.useUTC, props.interactionOptions]);
+  const slotInstructionsText =
+    props.interactionOptions?.slotInstructions ??
+    'Use Left and Right arrow keys to inspect slots, Home and End to jump, and Escape to clear.';
+  const safeSvgProps = getSecureProps(props.svgProps);
+  const defaultSvgTabIndex = rovingPoints && interaction.rovingPoint ? -1 : 0;
   const visibleFillBars = React.useMemo(() => {
     const bars = props.colorFillBars ?? [];
     return legendProps?.canSelectMultipleLegends && titles.length
@@ -957,36 +1016,169 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
     >
       <div ref={wrapperRef} className={cartesianClasses.chartWrapper} style={{ position: 'relative' }}>
         <svg
-          {...props.svgProps}
-          style={{ ...props.svgProps?.style, display: props.svgProps?.style?.display ?? 'block' }}
+          {...safeSvgProps}
+          style={{ ...safeSvgProps?.style, display: safeSvgProps?.style?.display ?? 'block' }}
           ref={mergedSvgRef}
           width={size.width}
           height={size.height}
-          viewBox={props.svgProps?.viewBox ?? `0 0 ${size.width} ${size.height}`}
-          className={mergeClasses(cartesianClasses.chart, props.svgProps?.className)}
-          role={props.svgProps?.role ?? 'region'}
-          aria-label={props.svgProps?.['aria-label'] ?? chartLabel}
-          tabIndex={props.svgProps?.tabIndex ?? 0}
+          viewBox={safeSvgProps?.viewBox ?? `0 0 ${size.width} ${size.height}`}
+          className={mergeClasses(cartesianClasses.chart, safeSvgProps?.className)}
+          role={safeSvgProps?.role ?? 'region'}
+          aria-label={safeSvgProps?.['aria-label'] ?? chartLabel}
+          aria-describedby={
+            slotKeyboard
+              ? [safeSvgProps?.['aria-describedby'], slotInstructionsId, slotAnnouncement ? slotStatusId : undefined]
+                  .filter(Boolean)
+                  .join(' ')
+              : safeSvgProps?.['aria-describedby']
+          }
+          tabIndex={safeSvgProps?.tabIndex ?? defaultSvgTabIndex}
+          onPointerDownCapture={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onPointerDownCapture?.(event);
+          }}
+          onPointerDown={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onPointerDown?.(event);
+          }}
+          onPointerMoveCapture={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onPointerMoveCapture?.(event);
+          }}
           onPointerMove={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
             interaction.onPointerMove(event);
-            props.svgProps?.onPointerMove?.(event);
+            safeSvgProps?.onPointerMove?.(event);
+          }}
+          onPointerUpCapture={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onPointerUpCapture?.(event);
+          }}
+          onPointerUp={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onPointerUp?.(event);
+          }}
+          onPointerCancelCapture={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onPointerCancelCapture?.(event);
+          }}
+          onPointerCancel={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onPointerCancel?.(event);
+          }}
+          onGotPointerCaptureCapture={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onGotPointerCaptureCapture?.(event);
+          }}
+          onGotPointerCapture={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onGotPointerCapture?.(event);
+          }}
+          onLostPointerCaptureCapture={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onLostPointerCaptureCapture?.(event);
+          }}
+          onLostPointerCapture={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onLostPointerCapture?.(event);
+          }}
+          onPointerOverCapture={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onPointerOverCapture?.(event);
+          }}
+          onPointerOver={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onPointerOver?.(event);
+          }}
+          onPointerOutCapture={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onPointerOutCapture?.(event);
+          }}
+          onPointerOut={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onPointerOut?.(event);
           }}
           onPointerLeave={event => {
             interaction.onPointerLeave(event);
-            props.svgProps?.onPointerLeave?.(event);
+            safeSvgProps?.onPointerLeave?.(event);
+          }}
+          onKeyDownCapture={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onKeyDownCapture?.(event);
           }}
           onKeyDown={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
             interaction.onKeyDown(event);
-            props.svgProps?.onKeyDown?.(event);
+            safeSvgProps?.onKeyDown?.(event);
+          }}
+          onKeyUpCapture={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onKeyUpCapture?.(event);
+          }}
+          onKeyUp={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onKeyUp?.(event);
+          }}
+          onClickCapture={event => {
+            if (interaction.isOwnedOverlay(event.target as Node | null)) {
+              return;
+            }
+            safeSvgProps?.onClickCapture?.(event);
           }}
           onClick={event => {
-            const target = event.target as Element;
-            const pointHost =
-              typeof target.closest === 'function' ? target.closest('[data-line-chart-point-key]') : null;
-            if (!pointHost && interaction.inspection.hit?.withinRadius) {
-              currentSeries.find(series => series.key === interaction.inspection.hit?.seriesKey)?.data.onLineClick?.();
+            const clickTarget = event.target as Element;
+            if (interaction.isOwnedOverlay(clickTarget)) {
+              return;
             }
-            props.svgProps?.onClick?.(event);
+            const pointHost =
+              typeof clickTarget.closest === 'function' ? clickTarget.closest('[data-line-chart-point-key]') : null;
+            if (!pointHost) {
+              const hit = interaction.hitTestClient({ x: event.clientX, y: event.clientY });
+              if (hit?.withinRadius) {
+                currentSeries.find(series => series.key === hit.seriesKey)?.data.onLineClick?.();
+              }
+            }
+            safeSvgProps?.onClick?.(event);
           }}
         >
           <defs>
@@ -1070,6 +1262,9 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
           <g aria-hidden="true" pointerEvents="none">
             {layers?.aboveSeries}
           </g>
+          {interactiveOverlay !== undefined && interactiveOverlay !== null && (
+            <g data-line-chart-interactive-overlay="true">{interactiveOverlay}</g>
+          )}
           <g opacity={getLineChartMotionStage(frame, 'labels').revealProgress}>
             {frame.axes.map(axis => (
               <LineChartSceneAxis
@@ -1122,6 +1317,39 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
             className={mergeClasses(cartesianClasses.axisAnnotation, props.styles?.axisAnnotation)}
           />
         </svg>
+        {slotKeyboard && (
+          <>
+            <div
+              id={slotInstructionsId}
+              style={{
+                position: 'absolute',
+                width: 1,
+                height: 1,
+                overflow: 'hidden',
+                clipPath: 'inset(50%)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {slotInstructionsText}
+            </div>
+            <div
+              id={slotStatusId}
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              style={{
+                position: 'absolute',
+                width: 1,
+                height: 1,
+                overflow: 'hidden',
+                clipPath: 'inset(50%)',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {slotAnnouncement}
+            </div>
+          </>
+        )}
         <ChartAnnotationLayer
           annotations={annotations}
           context={{
@@ -1213,6 +1441,7 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
         <div data-line-chart-callout="true" className={lineClasses.tooltip}>
           <ChartPopover
             {...props.calloutProps}
+            disableAutoFocus
             isPopoverOpen
             clickPosition={{ x: interaction.inspection.anchor.client.x, y: interaction.inspection.anchor.client.y }}
             isCalloutForStack={props.isCalloutForStack ?? true}

@@ -4,6 +4,7 @@ import type {
   LineChartAxisDecorationProps,
   LineChartClipPadding,
   LineChartInteractionChange,
+  LineChartInteractiveOverlayProps,
   LineChartInteractionOptions,
   LineChartInteractionState,
   LineChartMarkerProps,
@@ -76,6 +77,7 @@ export type {
   LineChartAnchor,
   LineChartResolvedInspection,
   LineChartInteractionChange,
+  LineChartInteractiveOverlayProps,
   LineChartInteractionOptions,
   LineChartTimingOptions,
   LineChartMotionOptions,
@@ -161,6 +163,13 @@ export interface LineChartProps extends CartesianChartProps {
    * Defines custom measured annotation content while retaining native semantics.
    */
   onRenderAnnotationContent?: RenderFunction<LineChartAnnotationRenderProps>;
+
+  /**
+   * Renders interactive SVG controls (such as annotation range handles or interactive overlay targets)
+   * in the root SVG above series/highlights while preserving pointer events and keyboard accessibility.
+   * Controls inside this slot own their own semantics and must not duplicate core point hosts.
+   */
+  onRenderInteractiveOverlay?: (props: LineChartInteractiveOverlayProps) => JSXElement | null;
 
   /**
    * Defines a custom SVG decoration in the resolved axis layout band.

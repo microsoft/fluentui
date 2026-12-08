@@ -1073,4 +1073,23 @@ describe('LineChart - mouse events', () => {
     fireEvent.blur(dataPoint!, { relatedTarget: calloutAction });
     expect(screen.getByTestId('callout-action')).toBeInTheDocument();
   });
+
+  it('Should hide unselected line groups when only a colorFillBar legend is selected in multi-select mode', () => {
+    const { container } = render(
+      <LineChart
+        data={basicChartPoints}
+        colorFillBars={colorFillBarData}
+        legendProps={{ allowFocusOnLegends: true, canSelectMultipleLegends: true }}
+      />,
+      { container: root! },
+    );
+    const legends = screen.getAllByText((content, element) => element!.tagName.toLowerCase() === 'button');
+    expect(container.querySelectorAll('line[id^="lineID"]').length).toBeGreaterThan(0);
+    const rectsBefore = container.querySelectorAll('svg rect[fill-opacity]').length;
+    expect(rectsBefore).toBeGreaterThan(0);
+    fireEvent.click(legends[3]!);
+    expect(container.querySelectorAll('line[id^="lineID"]')).toHaveLength(0);
+    expect(container.querySelectorAll('svg rect[fill-opacity]').length).toBeGreaterThan(0);
+    expect(legends[3]).toHaveAttribute('aria-selected', 'true');
+  });
 });

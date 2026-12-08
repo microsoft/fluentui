@@ -522,6 +522,26 @@ export interface LineChartInteractionOptions {
    * Whether to render native highlight feedback; omission preserves native defaults.
    */
   showDefaultHighlight?: boolean;
+  /**
+   * Keyboard navigation model for the opted-in scene.
+   * - `'points'` (default): per-point `role="option"` hosts (all eligible points focusable).
+   * - `'roving-points'`: per-point `role="option"` hosts with roving `tabIndex` (single tab stop across eligible points;
+   *   root SVG remains programmatically focusable as fallback).
+   * - `'slots'`: single focusable plot (`<svg tabIndex={0}>`); Left/Right/Home/End step across in-plot `xValues` slots
+   *   (including slots with missing observations), Escape clears inspection while keeping focus on the plot, and a live
+   *   status region announces the inspected slot even when tooltips are hidden.
+   * @default 'points'
+   */
+  keyboardMode?: 'points' | 'roving-points' | 'slots';
+  /**
+   * Localized slot-navigation instructions associated with the plot via `aria-describedby` in `'slots'` mode
+   * before navigation begins.
+   */
+  slotInstructions?: string;
+  /**
+   * Localized formatter for the live status announcement in `'slots'` mode (including missing slots).
+   */
+  formatSlotAnnouncement?: (x: LineChartXValue, values: readonly { legend: string; y: string | number }[]) => string;
 }
 
 /**
@@ -619,6 +639,25 @@ export interface LineChartPlotLayers {
   readonly belowGrid?: JSXElement | null;
   readonly belowSeries?: JSXElement | null;
   readonly aboveSeries?: JSXElement | null;
+}
+/**
+ * Props passed to `onRenderInteractiveOverlay` for interactive SVG controls (for example draggable/keyboard-resizable
+ * annotation edge handles or interactive interval bands) aligned to the current root SVG coordinate frame.
+ * {@docCategory LineChart}
+ */
+export interface LineChartInteractiveOverlayProps {
+  /** Committed read-only plot snapshot for the current displayed frame. */
+  readonly plot: LineChartPlotContext;
+  /**
+   * Converts client viewport coordinates into root SVG coordinates using the committed SVG screen CTM.
+   * Safe to invoke from child `useLayoutEffect`/event handlers; returns `undefined` until a usable CTM exists.
+   */
+  readonly clientToSvg: (client: LineChartPosition) => LineChartPosition | undefined;
+  /**
+   * Converts root SVG coordinates into client viewport coordinates using the committed SVG screen CTM.
+   * Safe to invoke from child `useLayoutEffect`/event handlers; returns `undefined` until a usable CTM exists.
+   */
+  readonly svgToClient: (svg: LineChartPosition) => LineChartPosition | undefined;
 }
 /**
  * Resolved props passed to the series stroke render callback.

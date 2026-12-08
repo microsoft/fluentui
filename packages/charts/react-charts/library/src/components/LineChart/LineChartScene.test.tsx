@@ -430,3 +430,588 @@ it('adds frame-bound annotation actions without replacing the chart or changing 
   expect(screen.queryByRole('button', { name: 'Read interval details' })).not.toBeInTheDocument();
   expect(container.querySelector('svg')).toBe(svg);
 });
+
+it('supports roving-points keyboard navigation with a single tab stop across all eligible observations', () => {
+  const onChange = jest.fn();
+  const props = continuousProps();
+  props.data = {
+    lineChartData: [
+      {
+        legend: 'A',
+        color: 'red',
+        data: [
+          { x: 0, y: 1 },
+          { x: 1, y: 2 },
+          { x: 2, y: 3 },
+        ],
+      },
+      {
+        legend: 'B',
+        color: 'blue',
+        data: [
+          { x: 0, y: 2 },
+          { x: 2, y: 4 },
+        ],
+      },
+    ],
+  };
+  props.interactionOptions = { mode: 'nearest-x', keyboardMode: 'roving-points', xValues: [0, 1, 2] };
+  const { container } = render(<LineChart {...props} onInteractionChange={onChange} />);
+  const tabStops = container.querySelectorAll('[data-line-chart-point-key][tabindex="0"]');
+  const hiddenStops = container.querySelectorAll('[data-line-chart-point-key][tabindex="-1"]');
+  expect(tabStops).toHaveLength(1);
+  expect(hiddenStops).toHaveLength(4);
+  const first = tabStops[0] as SVGGElement;
+  act(() => first.focus());
+  fireEvent.keyDown(first, { key: 'ArrowRight' });
+  expect(document.activeElement?.getAttribute('data-line-chart-point-key')).toBe('1');
+  expect(container.querySelectorAll('[data-line-chart-point-key][tabindex="0"]')).toHaveLength(1);
+  expect(document.activeElement).toHaveAttribute('tabindex', '0');
+});
+
+it('supports slots keyboard mode with a single plot tab stop stepping across missing slots and Escape clearing', () => {
+  const changes: LineChartInteractionChange[] = [];
+  const props = continuousProps();
+  props.interactionOptions = { mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 1, 2] };
+  const { container } = render(<LineChart {...props} onInteractionChange={change => changes.push(change)} />);
+  expect(container.querySelectorAll('[data-line-chart-point-key][tabindex]')).toHaveLength(0);
+  expect(container.querySelectorAll('[role="option"]')).toHaveLength(0);
+  const svg = container.querySelector('svg')!;
+  act(() => svg.focus());
+  fireEvent.keyDown(svg, { key: 'ArrowRight' });
+  expect(changes[changes.length - 1]).toMatchObject({
+    reason: 'focus',
+    state: { activeX: 0, activePoint: { seriesKey: 'A', pointKey: '0' } },
+  });
+  fireEvent.keyDown(svg, { key: 'ArrowRight' });
+  expect(changes[changes.length - 1].reason).toBe('focus');
+  expect(changes[changes.length - 1].state.activeX).toBe(1);
+  expect(changes[changes.length - 1].state.activePoint).toBeUndefined();
+  expect(changes[changes.length - 1].inspection.anchor?.svg.x).toBeCloseTo(300);
+  fireEvent.keyDown(svg, { key: 'End' });
+  expect(changes[changes.length - 1].state.activeX).toBe(2);
+  fireEvent.keyDown(svg, { key: 'Home' });
+  expect(changes[changes.length - 1].state.activeX).toBe(0);
+  fireEvent.keyDown(svg, { key: 'Escape' });
+  expect(changes[changes.length - 1].reason).toBe('escape');
+  expect(changes[changes.length - 1].state.activeX).toBeUndefined();
+  expect(document.activeElement).toBe(svg);
+});
+
+it('renders interactive overlay handles with live coordinate helpers isolated from chart pointer and keyboard handlers', () => {
+  const onLineClick = jest.fn();
+  const onChange = jest.fn();
+  const onHandleKey = jest.fn();
+  const onHandleClick = jest.fn();
+  let mappedSvg: { x: number; y: number } | undefined;
+  const props = continuousProps();
+  props.data.lineChartData![0].onLineClick = onLineClick;
+  props.interactionOptions = { mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 1, 2] };
+  render(
+    <LineChart
+      {...props}
+      onInteractionChange={onChange}
+      onRenderInteractiveOverlay={({ plot, clientToSvg, svgToClient }) => {
+        const x = plot.projectX(1) ?? 0;
+        return (
+          <g
+            role="slider"
+            tabIndex={0}
+            aria-label="End date for test annotation"
+            aria-valuemin={0}
+            aria-valuemax={2}
+            aria-valuenow={1}
+            onPointerMove={event => {
+              mappedSvg = clientToSvg({ x: event.clientX, y: event.clientY });
+            }}
+            onClick={() => {
+              const client = svgToClient({ x, y: plot.plotRect.y });
+              onHandleClick(client);
+            }}
+            onKeyDown={event => {
+              onHandleKey(event.key);
+            }}
+          >
+            <rect x={x - 6} y={plot.plotRect.y} width={12} height={plot.plotRect.height} fill="transparent" />
+          </g>
+        );
+      }}
+    />,
+  );
+  const handle = screen.getByRole('slider', { name: 'End date for test annotation' });
+  expect(handle.closest('[aria-hidden="true"]')).toBeNull();
+  fireEvent(handle, new MouseEvent('pointermove', { bubbles: true, clientX: 300, clientY: 150 }));
+  expect(mappedSvg).toEqual({ x: 300, y: 150 });
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.click(handle);
+  expect(onHandleClick).toHaveBeenCalledWith({ x: 300, y: 10 });
+  expect(onLineClick).not.toHaveBeenCalled();
+  act(() => handle.focus());
+  fireEvent.keyDown(handle, { key: 'ArrowRight' });
+  expect(onHandleKey).toHaveBeenCalledWith('ArrowRight');
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+it('prevents inspection callout buttons from stealing focus on slot navigation or controlled selection', () => {
+  const props = continuousProps();
+  props.hideTooltip = false;
+  props.interactionOptions = { mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 1, 2] };
+  const { container, rerender } = render(
+    <div>
+      <button type="button">Outside trigger</button>
+      <LineChart {...props} onRenderCalloutPerStack={() => <button type="button">Callout action</button>} />
+    </div>,
+  );
+  const svg = container.querySelector('svg')!;
+  act(() => svg.focus());
+  fireEvent.keyDown(svg, { key: 'Home' });
+  expect(screen.getByRole('button', { name: 'Callout action' })).toBeInTheDocument();
+  expect(document.activeElement).toBe(svg);
+
+  const outside = screen.getByRole('button', { name: 'Outside trigger' });
+  act(() => outside.focus());
+  rerender(
+    <div>
+      <button type="button">Outside trigger</button>
+      <LineChart
+        {...props}
+        interactionState={{ activeX: 0 }}
+        onRenderCalloutPerStack={() => <button type="button">Callout action</button>}
+      />
+    </div>,
+  );
+  expect(screen.getByRole('button', { name: 'Callout action' })).toBeInTheDocument();
+  expect(document.activeElement).toBe(outside);
+});
+
+it('skips mode="none" series for roving-points nomination and exposes a single tab stop without extra SVG stop', () => {
+  const props = continuousProps();
+  props.data = {
+    lineChartData: [
+      {
+        legend: 'HiddenPoints',
+        color: 'gray',
+        lineOptions: { mode: 'none' },
+        data: [{ x: 0, y: 1 }],
+      },
+      {
+        legend: 'VisiblePoints',
+        color: 'blue',
+        data: [
+          { x: 0, y: 2 },
+          { x: 2, y: 4 },
+        ],
+      },
+    ],
+  };
+  props.interactionOptions = { mode: 'nearest-x', keyboardMode: 'roving-points' };
+  const { container } = render(<LineChart {...props} />);
+  const svg = container.querySelector('svg')!;
+  expect(svg).toHaveAttribute('tabindex', '-1');
+  const tabStops = container.querySelectorAll('[data-line-chart-point-key][tabindex="0"]');
+  expect(tabStops).toHaveLength(1);
+  expect(tabStops[0]).toHaveAttribute('data-line-chart-series-key', 'VisiblePoints');
+});
+
+it('announces measured and missing slots via polite live region in slots mode even with hideTooltip and keeps point click hits', () => {
+  const onPointClick = jest.fn();
+  const props = continuousProps();
+  props.data.lineChartData![0].data[0].onDataPointClick = onPointClick;
+  props.interactionOptions = { mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 1, 2] };
+  const { container } = render(<LineChart {...props} hideTooltip />);
+  const svg = container.querySelector('svg')!;
+  act(() => svg.focus());
+  fireEvent.keyDown(svg, { key: 'ArrowRight' });
+  const status = screen.getByRole('status');
+  expect(status.textContent).toContain('0');
+  expect(status.textContent).toContain('A');
+  fireEvent.keyDown(svg, { key: 'ArrowRight' });
+  expect(status.textContent).toContain('1');
+  expect(status.textContent).toContain('no data');
+  const hitCircle = container.querySelector('[data-line-chart-point-key="0"] circle');
+  expect(hitCircle).not.toBeNull();
+  fireEvent.click(hitCircle!);
+  expect(onPointClick).toHaveBeenCalledTimes(1);
+});
+
+it('allows overlay child useLayoutEffect to call svgToClient safely, isolates svgProps handlers, preserves inspection on point->overlay focus, and sanitizes dangerouslySetInnerHTML', () => {
+  const onSvgClick = jest.fn();
+  const onSvgKeyDown = jest.fn();
+  const onSvgPointerMove = jest.fn();
+  const onLineClick = jest.fn();
+  const onChange = jest.fn();
+  let mountClient: { x: number; y: number } | undefined;
+  const OverlayProbe: React.FC<{
+    svgToClient: (p: { x: number; y: number }) => { x: number; y: number } | undefined;
+  }> = ({ svgToClient }) => {
+    useIsomorphicLayoutEffect(() => {
+      mountClient = svgToClient({ x: 10, y: 20 });
+    }, [svgToClient]);
+    return (
+      <g role="slider" tabIndex={0} aria-label="Overlay slider" aria-valuenow={1}>
+        <rect x={0} y={0} width={20} height={20} fill="transparent" />
+      </g>
+    );
+  };
+  const props = continuousProps();
+  props.data.lineChartData![0].onLineClick = onLineClick;
+  const unsafeSvgProps = {
+    dangerouslySetInnerHTML: { __html: '<rect />' },
+    onClick: onSvgClick,
+    onKeyDown: onSvgKeyDown,
+    onPointerMove: onSvgPointerMove,
+  } as unknown as LineChartProps['svgProps'];
+  const { container } = render(
+    <LineChart
+      {...props}
+      svgProps={unsafeSvgProps}
+      onInteractionChange={onChange}
+      onRenderInteractiveOverlay={({ svgToClient }) => <OverlayProbe svgToClient={svgToClient} />}
+    />,
+  );
+  // Child useLayoutEffect runs before parent SVG ref attachment on initial mount: returns undefined without throwing.
+  expect(mountClient).toBeUndefined();
+  const firstPoint = container.querySelector('[data-line-chart-point-key="0"]') as SVGGElement;
+  const slider = screen.getByRole('slider', { name: 'Overlay slider' });
+  act(() => firstPoint.focus());
+  onChange.mockClear();
+  act(() => slider.focus());
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent(slider, new MouseEvent('pointermove', { bubbles: true, clientX: 50, clientY: 50 }));
+  fireEvent.click(slider);
+  fireEvent.keyDown(slider, { key: 'ArrowRight' });
+  expect(onSvgPointerMove).not.toHaveBeenCalled();
+  expect(onSvgClick).not.toHaveBeenCalled();
+  expect(onSvgKeyDown).not.toHaveBeenCalled();
+  expect(onLineClick).not.toHaveBeenCalled();
+});
+
+it('hit-tests line clicks at click coordinates rather than stale hover hits after moving over overlay', () => {
+  const onLineClick = jest.fn();
+  const changes: LineChartInteractionChange[] = [];
+  let committedPlot: LineChartPlotContext | undefined;
+  const props = continuousProps();
+  props.data.lineChartData![0].onLineClick = onLineClick;
+  const { container } = render(
+    <LineChart
+      {...props}
+      interactionOptions={{ mode: 'nearest-series', hitRadius: 12 }}
+      onInteractionChange={change => changes.push(change)}
+      onRenderInteractiveOverlay={({ plot }) => {
+        committedPlot = plot;
+        return (
+          <g role="button" tabIndex={0} aria-label="Overlay control">
+            <rect x={0} y={0} width={10} height={10} fill="transparent" />
+          </g>
+        );
+      }}
+    />,
+  );
+  const svg = container.querySelector('svg')!;
+  const p0 = committedPlot!.series[0].points[0].position;
+  fireEvent(svg, new MouseEvent('pointermove', { bubbles: true, clientX: p0.x, clientY: p0.y }));
+  expect(changes[changes.length - 1].inspection.hit?.withinRadius).toBe(true);
+  // Move onto overlay, then click empty background far from the line.
+  const overlay = screen.getByRole('button', { name: 'Overlay control' });
+  fireEvent(overlay, new MouseEvent('pointermove', { bubbles: true, clientX: 5, clientY: 5 }));
+  fireEvent(svg, new MouseEvent('click', { bubbles: true, clientX: p0.x, clientY: committedPlot!.plotRect.y + 5 }));
+  expect(onLineClick).not.toHaveBeenCalled();
+  // Clicking directly on the projected curve invokes onLineClick.
+  fireEvent(svg, new MouseEvent('click', { bubbles: true, clientX: p0.x, clientY: p0.y }));
+  expect(onLineClick).toHaveBeenCalledTimes(1);
+});
+
+it('applies render eligibility to slots mode, reverse handoff, callout policy, capture-phase overlay isolation, and formatted slot announcements', () => {
+  const onChange = jest.fn();
+  const onPointerDownCapture = jest.fn();
+  const onPointerUp = jest.fn();
+  const onKeyUp = jest.fn();
+  const onClickCapture = jest.fn();
+  const props = continuousProps();
+  props.hideTooltip = false;
+  props.data = {
+    chartTitle: 'Eligibility chart',
+    lineChartData: [
+      {
+        legend: 'HiddenMode',
+        color: 'gray',
+        lineOptions: { mode: 'none' },
+        data: [
+          { x: 0, y: 2 },
+          { x: 2, y: 2 },
+        ],
+      },
+      {
+        legend: 'ClippedFirst',
+        color: 'orange',
+        data: [
+          { x: 0, y: 10 },
+          { x: 2, y: 10 },
+        ],
+      },
+      {
+        legend: 'Visible',
+        color: 'blue',
+        data: [
+          { x: 0, y: 2, yAxisCalloutData: { Success: 1 } },
+          { x: 2, y: 3 },
+        ],
+      },
+    ],
+  };
+  props.interactionOptions = {
+    mode: 'nearest-x',
+    keyboardMode: 'slots',
+    xValues: [0, 1, 2],
+    slotInstructions: 'Custom slot help',
+  };
+  const { container, rerender } = render(
+    <div>
+      <button type="button">Outside</button>
+      <LineChart
+        {...props}
+        svgProps={{ onPointerDownCapture, onPointerUp, onKeyUp, onClickCapture }}
+        onInteractionChange={onChange}
+        onRenderCalloutPerStack={() => <button type="button">Callout btn</button>}
+        calloutPropsPerDataPoint={() => ({ disableAutoFocus: false })}
+        onRenderInteractiveOverlay={() => (
+          <g role="slider" tabIndex={0} aria-label="Capture probe" aria-valuenow={1}>
+            <rect x={0} y={0} width={12} height={12} fill="transparent" />
+          </g>
+        )}
+      />
+    </div>,
+  );
+  const svg = container.querySelector('svg')!;
+  // Instructions are associated via aria-describedby before navigation begins.
+  expect(svg.getAttribute('aria-describedby')).toBeTruthy();
+  expect(document.getElementById(svg.getAttribute('aria-describedby')!)?.textContent).toBe('Custom slot help');
+
+  act(() => svg.focus());
+  fireEvent.keyDown(svg, { key: 'Home' });
+  expect(onChange).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      state: expect.objectContaining({ activeX: 0, activePoint: { seriesKey: 'Visible', pointKey: '0' } }),
+    }),
+  );
+  // Object yAxisCalloutData announces readable key/value pairs rather than [object Object].
+  expect(screen.getByRole('status').textContent).toContain('Success: 1');
+  expect(screen.getByRole('status').textContent).not.toContain('[object Object]');
+  // Nested calloutPropsPerDataPoint disableAutoFocus:false cannot steal focus back from the plot SVG.
+  expect(document.activeElement).toBe(svg);
+
+  // Capture-phase and bubble-phase overlay events remain isolated from svgProps.
+  const slider = screen.getByRole('slider', { name: 'Capture probe' });
+  fireEvent(slider, new MouseEvent('pointerdown', { bubbles: true }));
+  fireEvent(slider, new MouseEvent('pointerup', { bubbles: true }));
+  fireEvent.keyUp(slider, { key: 'ArrowRight' });
+  fireEvent.click(slider);
+  expect(onPointerDownCapture).not.toHaveBeenCalled();
+  expect(onPointerUp).not.toHaveBeenCalled();
+  expect(onKeyUp).not.toHaveBeenCalled();
+  expect(onClickCapture).not.toHaveBeenCalled();
+
+  // Switch slots -> roving-points while SVG has focus: focus transfers to Visible:0 (skipping HiddenMode and ClippedFirst).
+  act(() => svg.focus());
+  rerender(
+    <div>
+      <button type="button">Outside</button>
+      <LineChart
+        {...props}
+        interactionOptions={{ mode: 'nearest-x', keyboardMode: 'roving-points', xValues: [0, 1, 2] }}
+        onInteractionChange={onChange}
+      />
+    </div>,
+  );
+  expect(document.activeElement?.getAttribute('data-line-chart-series-key')).toBe('Visible');
+  expect(document.activeElement?.getAttribute('data-line-chart-point-key')).toBe('0');
+});
+
+it('never lets a declined controlled slot proposal resurface on pointer leave or mode switch', () => {
+  const changes: LineChartInteractionChange[] = [];
+  const props = continuousProps();
+  props.interactionOptions = { mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 1, 2] };
+  const { container, rerender } = render(
+    <LineChart {...props} interactionState={{ activeX: 2 }} onInteractionChange={change => changes.push(change)} />,
+  );
+  const svg = container.querySelector('svg')!;
+  act(() => svg.focus());
+  // Propose Home (x=0), but parent declines and keeps activeX=2.
+  fireEvent.keyDown(svg, { key: 'Home' });
+  expect(changes[changes.length - 1].state.activeX).toBe(0);
+
+  // Pointer leave must preserve committed activeX=2, never resurface declined x=0.
+  changes.length = 0;
+  fireEvent.pointerLeave(svg);
+  for (const change of changes) {
+    expect(change.state.activeX).not.toBe(0);
+  }
+
+  // Switching to roving-points must physically focus committed activeX=2, not declined x=0.
+  changes.length = 0;
+  rerender(
+    <LineChart
+      {...props}
+      interactionOptions={{ mode: 'nearest-x', keyboardMode: 'roving-points', xValues: [0, 1, 2] }}
+      interactionState={{ activeX: 2 }}
+      onInteractionChange={change => changes.push(change)}
+    />,
+  );
+  expect(document.activeElement?.getAttribute('data-line-chart-point-key')).toBe('2');
+});
+
+it('skips hidden mode="none" series during nearest-x pointer hover and guards overlay pointerOver/Out/Capture handlers', () => {
+  const changes: LineChartInteractionChange[] = [];
+  const onPointerOver = jest.fn();
+  const onPointerOverCapture = jest.fn();
+  const onPointerOut = jest.fn();
+  const onPointerOutCapture = jest.fn();
+  const onGotPointerCaptureCapture = jest.fn();
+  const onLostPointerCaptureCapture = jest.fn();
+  let committedPlot: LineChartPlotContext | undefined;
+  const props = continuousProps();
+  props.data = {
+    chartTitle: 'Hidden pointer hover chart',
+    lineChartData: [
+      {
+        legend: 'HiddenMode',
+        color: 'gray',
+        lineOptions: { mode: 'none' },
+        data: [
+          { x: 0, y: 1 },
+          { x: 2, y: 1 },
+        ],
+      },
+      {
+        legend: 'Visible',
+        color: 'blue',
+        data: [
+          { x: 0, y: 3 },
+          { x: 2, y: 3 },
+        ],
+      },
+    ],
+  };
+  props.interactionOptions = { mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 1, 2] };
+  const { container } = render(
+    <LineChart
+      {...props}
+      svgProps={{
+        onPointerOver,
+        onPointerOverCapture,
+        onPointerOut,
+        onPointerOutCapture,
+        onGotPointerCaptureCapture,
+        onLostPointerCaptureCapture,
+      }}
+      onInteractionChange={change => changes.push(change)}
+      onRenderInteractiveOverlay={({ plot }) => {
+        committedPlot = plot;
+        return (
+          <g role="slider" tabIndex={0} aria-label="Hover isolation probe" aria-valuenow={0}>
+            <rect x={0} y={0} width={10} height={10} fill="transparent" />
+          </g>
+        );
+      }}
+    />,
+  );
+  const svg = container.querySelector('svg')!;
+  const hiddenPos = committedPlot!.series[0].points[0].position;
+  fireEvent(svg, new MouseEvent('pointermove', { bubbles: true, clientX: hiddenPos.x, clientY: hiddenPos.y }));
+  expect(changes[changes.length - 1].state.activePoint).toEqual({ seriesKey: 'Visible', pointKey: '0' });
+
+  const slider = screen.getByRole('slider', { name: 'Hover isolation probe' });
+  fireEvent(slider, new MouseEvent('pointerover', { bubbles: true }));
+  fireEvent(slider, new MouseEvent('pointerout', { bubbles: true }));
+  fireEvent(slider, new Event('gotpointercapture', { bubbles: true }));
+  fireEvent(slider, new Event('lostpointercapture', { bubbles: true }));
+  expect(onPointerOver).not.toHaveBeenCalled();
+  expect(onPointerOverCapture).not.toHaveBeenCalled();
+  expect(onPointerOut).not.toHaveBeenCalled();
+  expect(onPointerOutCapture).not.toHaveBeenCalled();
+  expect(onGotPointerCaptureCapture).not.toHaveBeenCalled();
+  expect(onLostPointerCaptureCapture).not.toHaveBeenCalled();
+});
+
+it('restores the accepted keyboard slot after an intervening pointer hover and leave in uncontrolled slots mode', () => {
+  const changes: LineChartInteractionChange[] = [];
+  let committedPlot: LineChartPlotContext | undefined;
+  const props = continuousProps();
+  props.interactionOptions = { mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 1, 2] };
+  const { container } = render(
+    <LineChart
+      {...props}
+      onInteractionChange={change => changes.push(change)}
+      onRenderInteractiveOverlay={({ plot }) => {
+        committedPlot = plot;
+        return null;
+      }}
+    />,
+  );
+  const svg = container.querySelector('svg')!;
+  act(() => svg.focus());
+  fireEvent.keyDown(svg, { key: 'ArrowRight' }); // x=0
+  fireEvent.keyDown(svg, { key: 'ArrowRight' }); // x=1 (missing)
+  expect(changes[changes.length - 1].state.activeX).toBe(1);
+
+  // Intervening pointer hover over x=2, then pointer leave without moving focus.
+  const p2 = committedPlot!.series[0].points[1].position;
+  fireEvent(svg, new MouseEvent('pointermove', { bubbles: true, clientX: p2.x, clientY: p2.y }));
+  expect(changes[changes.length - 1].state.activeX).toBe(2);
+  fireEvent.pointerLeave(svg);
+  expect(changes[changes.length - 1].reason).toBe('leave');
+  expect(changes[changes.length - 1].state.activeX).toBe(1);
+});
+
+it('invalidates saved keyboard slot when controlled state is externally cleared before hover and leave', () => {
+  const changes: LineChartInteractionChange[] = [];
+  let committedPlot: LineChartPlotContext | undefined;
+  const props = continuousProps();
+  props.interactionOptions = { mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 1, 2] };
+  const { container, rerender } = render(
+    <LineChart
+      {...props}
+      interactionState={{}}
+      onInteractionChange={change => changes.push(change)}
+      onRenderInteractiveOverlay={({ plot }) => {
+        committedPlot = plot;
+        return null;
+      }}
+    />,
+  );
+  const svg = container.querySelector('svg')!;
+  act(() => svg.focus());
+  // Keyboard selects x=0 and controlled parent accepts it.
+  fireEvent.keyDown(svg, { key: 'Home' });
+  expect(changes[changes.length - 1].state.activeX).toBe(0);
+  rerender(
+    <LineChart
+      {...props}
+      interactionState={{ activeX: 0, activePoint: { seriesKey: 'A', pointKey: '0' } }}
+      onInteractionChange={change => changes.push(change)}
+      onRenderInteractiveOverlay={({ plot }) => {
+        committedPlot = plot;
+        return null;
+      }}
+    />,
+  );
+  // Parent externally clears selection while SVG keeps focus.
+  rerender(
+    <LineChart
+      {...props}
+      interactionState={{}}
+      onInteractionChange={change => changes.push(change)}
+      onRenderInteractiveOverlay={({ plot }) => {
+        committedPlot = plot;
+        return null;
+      }}
+    />,
+  );
+  // Hover x=2, then leave the plot: leave must propose cleared state {}, never resurrect x=0.
+  changes.length = 0;
+  const p2 = committedPlot!.series[0].points[1].position;
+  fireEvent(svg, new MouseEvent('pointermove', { bubbles: true, clientX: p2.x, clientY: p2.y }));
+  fireEvent.pointerLeave(svg);
+  expect(changes[changes.length - 1].reason).toBe('leave');
+  expect(changes[changes.length - 1].state.activeX).toBeUndefined();
+});

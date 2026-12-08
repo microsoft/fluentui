@@ -19,6 +19,7 @@ import type {
   ChartProps,
   LineChartAnnotationRenderProps,
   LineChartInteractionChange,
+  LineChartInteractiveOverlayProps,
   LineChartPlotContext,
   LineChartPlotLayers,
   LineChartProps,
@@ -204,12 +205,32 @@ export const LineChartIntervalAnnotations = (): JSXElement => {
   const [activeX, setActiveX] = React.useState<LineChartXValue>();
   const [details, setDetails] = React.useState<GroupDetails>();
   const [invocations, setInvocations] = React.useState(0);
+  const [editableRange, setEditableRange] = React.useState<{ start: number; end: number }>({ start: 10, end: 11 });
+  const [dragState, setDragState] = React.useState<{ edge: 'start' | 'end'; pointerId: number } | undefined>();
   const [lastSource, setLastSource] = React.useState<'pointer' | 'keyboard'>();
   const loadButtonRef = React.useRef<HTMLButtonElement>(null);
   const openerRef = React.useRef<HTMLElement | null>(null);
   const family = useTime ? timeFamily : numericFamily;
-  const model = hasIntervals ? family.model : emptyModel;
+  const editableIntervals = React.useMemo(
+    () =>
+      intervalDefinitions.map(interval =>
+        interval.key === 'E'
+          ? { key: interval.key, start: family.toX(editableRange.start), end: family.toX(editableRange.end) }
+          : { key: interval.key, start: family.toX(interval.start), end: family.toX(interval.end) },
+      ),
+    [family, editableRange.end, editableRange.start],
+  );
+  const activeModel = React.useMemo(
+    () => createLineChartAnnotationIntervalModel(editableIntervals, { bounds: 'closed' }),
+    [editableIntervals],
+  );
+  const model = hasIntervals ? activeModel : emptyModel;
 
+  React.useEffect(() => {
+    if (!hasIntervals) {
+      setDragState(undefined);
+    }
+  }, [hasIntervals]);
   React.useEffect(() => {
     if (!request) {
       return;
@@ -301,6 +322,113 @@ export const LineChartIntervalAnnotations = (): JSXElement => {
     [model],
   );
 
+  const renderInteractiveOverlay = React.useCallback(
+    ({ plot, clientToSvg }: LineChartInteractiveOverlayProps): JSXElement | null => {
+      if (!hasIntervals) {
+        return null;
+      }
+      const startX = plot.projectX(family.toX(editableRange.start));
+      const endX = plot.projectX(family.toX(editableRange.end));
+      if (startX === undefined || endX === undefined) {
+        return null;
+      }
+      const snapToSlot = (svgX: number): number => {
+        let nearest = 0;
+        let best = Infinity;
+        for (const slot of slots) {
+          const pos = plot.projectX(family.toX(slot));
+          if (pos !== undefined) {
+            const distance = Math.abs(pos - svgX);
+            if (distance < best) {
+              best = distance;
+              nearest = slot;
+            }
+          }
+        }
+        return nearest;
+      };
+      const moveEdge = (edge: 'start' | 'end', nextSlot: number) => {
+        setEditableRange(previous =>
+          edge === 'start'
+            ? { start: Math.max(0, Math.min(previous.end, nextSlot)), end: previous.end }
+            : { start: previous.start, end: Math.min(12, Math.max(previous.start, nextSlot)) },
+        );
+      };
+      const handleEdge = (edge: 'start' | 'end', x: number, value: number, min: number, max: number) => (
+        <g
+          key={edge}
+          role="slider"
+          tabIndex={0}
+          aria-orientation="horizontal"
+          aria-label={`${edge === 'start' ? 'Start' : 'End'} slot for span E`}
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuenow={value}
+          aria-valuetext={formatX(family.toX(value))}
+          style={{ cursor: 'ew-resize' }}
+          onPointerDown={event => {
+            event.stopPropagation();
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+            setDragState({ edge, pointerId: event.pointerId });
+          }}
+          onPointerMove={event => {
+            if (!dragState || dragState.edge !== edge || dragState.pointerId !== event.pointerId) {
+              return;
+            }
+            event.stopPropagation();
+            const svgPoint = clientToSvg({ x: event.clientX, y: event.clientY });
+            if (svgPoint) {
+              moveEdge(edge, snapToSlot(svgPoint.x));
+            }
+          }}
+          onPointerUp={event => {
+            if (dragState && dragState.edge === edge && dragState.pointerId === event.pointerId) {
+              event.stopPropagation();
+              event.currentTarget.releasePointerCapture?.(event.pointerId);
+              setDragState(undefined);
+            }
+          }}
+          onPointerCancel={event => {
+            if (dragState && dragState.edge === edge && dragState.pointerId === event.pointerId) {
+              event.stopPropagation();
+              setDragState(undefined);
+            }
+          }}
+          onLostPointerCapture={event => {
+            if (dragState && dragState.edge === edge && dragState.pointerId === event.pointerId) {
+              setDragState(undefined);
+            }
+          }}
+          onKeyDown={event => {
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+              event.preventDefault();
+              event.stopPropagation();
+              const delta = (event.key === 'ArrowRight' ? 1 : -1) * (plot.isRtl ? -1 : 1);
+              moveEdge(edge, value + delta);
+            }
+          }}
+        >
+          <rect x={x - 8} y={plot.plotRect.y} width={16} height={plot.plotRect.height} fill="transparent" />
+          <rect
+            x={x - 2}
+            y={plot.plotRect.y + plot.plotRect.height / 2 - 18}
+            width={4}
+            height={36}
+            rx={2}
+            fill={tokens.colorBrandForeground1}
+          />
+        </g>
+      );
+      return (
+        <g>
+          {handleEdge('start', startX, editableRange.start, 0, editableRange.end)}
+          {handleEdge('end', endX, editableRange.end, editableRange.start, 12)}
+        </g>
+      );
+    },
+    [dragState, editableRange.end, editableRange.start, family, hasIntervals],
+  );
+
   const onInteractionChange = React.useCallback((change: LineChartInteractionChange) => {
     if (change.reason !== 'layout') {
       setActiveX(previous => (sameX(previous, change.state.activeX) ? previous : change.state.activeX));
@@ -313,6 +441,7 @@ export const LineChartIntervalAnnotations = (): JSXElement => {
   };
   const clearAnnotations = () => {
     setRequest(undefined);
+    setDragState(undefined);
     setHasIntervals(false);
     setAvailability('cleared');
   };
@@ -378,6 +507,7 @@ export const LineChartIntervalAnnotations = (): JSXElement => {
           getAnnotations={getAnnotations}
           onRenderAnnotationContent={renderAnnotationContent}
           onRenderPlotLayers={renderPlotLayers}
+          onRenderInteractiveOverlay={renderInteractiveOverlay}
         />
       </div>
       <p className={classes.text}>
@@ -391,6 +521,10 @@ export const LineChartIntervalAnnotations = (): JSXElement => {
         Native action invocations: {invocations}
         {lastSource ? ` (last: ${lastSource})` : ''}. One click, Enter, or Space activation should increment this count
         once.
+      </p>
+      <p className={classes.text}>
+        Editable span E (interactive overlay handles): {formatX(family.toX(editableRange.start))} to{' '}
+        {formatX(family.toX(editableRange.end))}. Drag or focus either handle and press ArrowLeft/ArrowRight to resize.
       </p>
       {details ? (
         <Dialog
@@ -412,10 +546,12 @@ export const LineChartIntervalAnnotations = (): JSXElement => {
                 <ul>
                   {details.intervalKeys.map(key => {
                     const interval = intervalsByKey.get(key)!;
+                    const startSlot = key === 'E' ? editableRange.start : interval.start;
+                    const endSlot = key === 'E' ? editableRange.end : interval.end;
                     return (
                       <li key={key}>
-                        {interval.key}: {interval.label} — {formatX(detailsFamily.toX(interval.start))} to{' '}
-                        {formatX(detailsFamily.toX(interval.end))}
+                        {interval.key}: {interval.label} — {formatX(detailsFamily.toX(startSlot))} to{' '}
+                        {formatX(detailsFamily.toX(endSlot))}
                       </li>
                     );
                   })}

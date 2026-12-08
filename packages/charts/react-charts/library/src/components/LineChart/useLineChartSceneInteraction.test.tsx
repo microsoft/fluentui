@@ -135,19 +135,40 @@ function Harness({ plot, options, state, onChange, customCallout, disabledPoints
           {plot.series
             .filter(item => item.phase !== 'exit')
             .flatMap(item =>
-              item.points.map(point => (
-                <g
-                  key={`${item.key}:${point.key}`}
-                  tabIndex={disabledPoints?.includes(`${item.key}:${point.key}`) ? -1 : 0}
-                  aria-hidden={hiddenPoints?.includes(`${item.key}:${point.key}`) || undefined}
-                  role="button"
-                  aria-label={`${item.key}:${point.key}`}
-                  data-line-chart-series-key={item.key}
-                  data-line-chart-point-key={point.key}
-                  onFocus={event => interaction.onPointFocus({ seriesKey: item.key, pointKey: point.key }, event)}
-                  onBlur={interaction.onPointBlur}
-                />
-              )),
+              item.points.map(point => {
+                const keyboardMode = options?.keyboardMode ?? 'points';
+                const isRoving =
+                  keyboardMode === 'roving-points' &&
+                  interaction.rovingPoint?.seriesKey === item.key &&
+                  interaction.rovingPoint?.pointKey === point.key;
+                const tabIndex =
+                  keyboardMode === 'slots'
+                    ? undefined
+                    : disabledPoints?.includes(`${item.key}:${point.key}`)
+                    ? -1
+                    : keyboardMode === 'roving-points'
+                    ? isRoving
+                      ? 0
+                      : -1
+                    : 0;
+                return (
+                  <g
+                    key={`${item.key}:${point.key}`}
+                    tabIndex={tabIndex}
+                    aria-hidden={hiddenPoints?.includes(`${item.key}:${point.key}`) || undefined}
+                    role={keyboardMode === 'slots' ? undefined : 'button'}
+                    aria-label={keyboardMode === 'slots' ? undefined : `${item.key}:${point.key}`}
+                    data-line-chart-series-key={item.key}
+                    data-line-chart-point-key={point.key}
+                    onFocus={
+                      keyboardMode === 'slots'
+                        ? undefined
+                        : event => interaction.onPointFocus({ seriesKey: item.key, pointKey: point.key }, event)
+                    }
+                    onBlur={keyboardMode === 'slots' ? undefined : interaction.onPointBlur}
+                  />
+                );
+              }),
             )}
         </svg>
         <output data-testid="state">{JSON.stringify(interaction.state)}</output>
@@ -899,5 +920,183 @@ describe('useLineChartSceneInteraction', () => {
       </div>,
     );
     expect(JSON.parse(view.getByTestId('inspection').textContent!).anchor.client).toEqual({ x: 100, y: 20 });
+  });
+
+  it('navigates explicit xValues slots including missing slots and respects RTL direction in slots keyboardMode', () => {
+    const onChange = jest.fn();
+    const rtlPlot = scene(
+      [
+        [0, 10],
+        [2, 20],
+        [4, 30],
+      ],
+      { rtl: true },
+    );
+    const view = render(
+      <Harness
+        plot={rtlPlot}
+        options={{ mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 1, 2, 3, 4] }}
+        onChange={onChange}
+      />,
+    );
+    const svg = view.getByLabelText('chart');
+    act(() => svg.focus());
+    // In RTL, ArrowLeft advances to the next x slot while ArrowRight moves to the previous slot.
+    fireEvent.keyDown(svg, { key: 'ArrowLeft' });
+    expect(lastChange(onChange)).toMatchObject({ reason: 'focus', state: { activeX: 0 } });
+    fireEvent.keyDown(svg, { key: 'ArrowLeft' });
+    expect(lastChange(onChange)).toMatchObject({ reason: 'focus', state: { activeX: 1 } });
+    expect(lastChange(onChange).state.activePoint).toBeUndefined();
+    fireEvent.keyDown(svg, { key: 'End' });
+    expect(lastChange(onChange)).toMatchObject({ reason: 'focus', state: { activeX: 4 } });
+    fireEvent.keyDown(svg, { key: 'ArrowRight' });
+    expect(lastChange(onChange)).toMatchObject({ reason: 'focus', state: { activeX: 3 } });
+    fireEvent.keyDown(svg, { key: 'Escape' });
+    expect(lastChange(onChange)).toMatchObject({ reason: 'escape', state: {} });
+  });
+
+  it('navigates across roving-points with ArrowRight and ArrowDown while keeping one tab stop', () => {
+    const onChange = jest.fn();
+    const base = scene();
+    const twoSeries: LineChartPlotContext = {
+      ...base,
+      series: [
+        ...base.series,
+        series(
+          'b',
+          [
+            [0, 30],
+            [2, 40],
+          ],
+          value => base.projectX(value) ?? 0,
+        ),
+      ],
+    };
+    const view = render(
+      <Harness plot={twoSeries} options={{ mode: 'nearest-x', keyboardMode: 'roving-points' }} onChange={onChange} />,
+    );
+    const tabStops = view.container.querySelectorAll('[data-line-chart-point-key][tabindex="0"]');
+    expect(tabStops).toHaveLength(1);
+    const initial = tabStops[0] as SVGGElement;
+    act(() => initial.focus());
+    fireEvent.keyDown(initial, { key: 'ArrowRight' });
+    expect(document.activeElement?.getAttribute('data-line-chart-point-key')).toBe('p1');
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+    expect(document.activeElement?.getAttribute('data-line-chart-series-key')).toBe('b');
+    expect(view.container.querySelectorAll('[data-line-chart-point-key][tabindex="0"]')).toHaveLength(1);
+  });
+
+  it('preserves slot keyboard cursor across pointer leave, allows repeated Escape after controlled restore, and orders arrow navigation by x', () => {
+    const onChange = jest.fn();
+    const unorderedPlot = scene([
+      [2, 20],
+      [0, 10],
+      [4, 30],
+    ]);
+    const view = render(
+      <Harness plot={unorderedPlot} options={{ mode: 'nearest-x', keyboardMode: 'points' }} onChange={onChange} />,
+    );
+    const pointAt2 = view.container.querySelector('[data-line-chart-point-key="p0"]') as SVGGElement;
+    act(() => pointAt2.focus());
+    fireEvent.keyDown(pointAt2, { key: 'ArrowRight' });
+    // Next visual x to the right of x=2 is x=4 (p2), not input-order p1 (x=0).
+    expect(document.activeElement?.getAttribute('data-line-chart-point-key')).toBe('p2');
+    view.unmount();
+
+    const slotChanges = jest.fn();
+    const slotView = render(
+      <Harness
+        plot={scene([
+          [0, 10],
+          [2, 20],
+          [4, 30],
+        ])}
+        options={{ mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 1, 2, 3, 4] }}
+        state={{ activeX: 1 }}
+        onChange={slotChanges}
+      />,
+    );
+    const svg = slotView.getByLabelText('chart');
+    act(() => svg.focus());
+    fireEvent.keyDown(svg, { key: 'Escape' });
+    expect(slotChanges).toHaveBeenCalledTimes(1);
+    expect(lastChange(slotChanges)).toMatchObject({ reason: 'escape', state: {} });
+    // Parent echoes cleared state, then restores { activeX: 1 } externally; a second Escape must still emit.
+    slotView.rerender(
+      <Harness
+        plot={scene([
+          [0, 10],
+          [2, 20],
+          [4, 30],
+        ])}
+        options={{ mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 1, 2, 3, 4] }}
+        state={{}}
+        onChange={slotChanges}
+      />,
+    );
+    slotView.rerender(
+      <Harness
+        plot={scene([
+          [0, 10],
+          [2, 20],
+          [4, 30],
+        ])}
+        options={{ mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 1, 2, 3, 4] }}
+        state={{ activeX: 1 }}
+        onChange={slotChanges}
+      />,
+    );
+    slotChanges.mockClear();
+    fireEvent.keyDown(svg, { key: 'Escape' });
+    expect(slotChanges).toHaveBeenCalledTimes(1);
+    expect(lastChange(slotChanges)).toMatchObject({ reason: 'escape', state: {} });
+  });
+
+  it('retains slot keyboard cursor across pointer leave and preserves activeX across point<->slots transitions', () => {
+    const onChange = jest.fn();
+    const plot = scene([
+      [0, 10],
+      [2, 20],
+      [4, 30],
+    ]);
+    const view = render(
+      <Harness
+        plot={plot}
+        options={{ mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 1, 2, 3, 4] }}
+        onChange={onChange}
+      />,
+    );
+    const svg = view.getByLabelText('chart');
+    act(() => svg.focus());
+    fireEvent.keyDown(svg, { key: 'ArrowRight' }); // x=0
+    fireEvent.keyDown(svg, { key: 'ArrowRight' }); // x=1 (missing)
+    expect(lastChange(onChange).state.activeX).toBe(1);
+    fireEvent.pointerLeave(svg);
+    expect(JSON.parse(view.getByTestId('state').textContent!).activeX).toBe(1);
+
+    // Switch slots -> points while SVG has focus at slot x=2: focus transfers to p1.
+    fireEvent.keyDown(svg, { key: 'ArrowRight' }); // x=2
+    onChange.mockClear();
+    view.rerender(
+      <Harness
+        plot={plot}
+        options={{ mode: 'nearest-x', keyboardMode: 'points', xValues: [0, 1, 2, 3, 4] }}
+        onChange={onChange}
+      />,
+    );
+    expect(document.activeElement?.getAttribute('data-line-chart-point-key')).toBe('p1');
+    expect(lastChange(onChange)).toMatchObject({ reason: 'focus-reconcile', state: { activeX: 2 } });
+
+    // Switch points -> slots while p1 (x=2) has focus: focus moves to SVG and preserves activeX=2.
+    onChange.mockClear();
+    view.rerender(
+      <Harness
+        plot={plot}
+        options={{ mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 1, 2, 3, 4] }}
+        onChange={onChange}
+      />,
+    );
+    expect(document.activeElement).toBe(svg);
+    expect(lastChange(onChange)).toMatchObject({ reason: 'focus-reconcile', state: { activeX: 2 } });
   });
 });

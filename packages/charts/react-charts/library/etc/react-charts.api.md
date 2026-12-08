@@ -484,6 +484,7 @@ export interface ChartPopoverProps {
     };
     // (undocumented)
     descriptionMessage?: string;
+    disableAutoFocus?: boolean;
     // (undocumented)
     hoverXValue?: string | number;
     // (undocumented)
@@ -1596,10 +1597,16 @@ export interface LineChartInteractionChange {
 
 // @public
 export interface LineChartInteractionOptions {
+    formatSlotAnnouncement?: (x: LineChartXValue, values: readonly {
+        legend: string;
+        y: string | number;
+    }[]) => string;
     hitRadius?: number;
+    keyboardMode?: 'points' | 'roving-points' | 'slots';
     mode?: 'nearest-x' | 'nearest-series';
     showDefaultGuide?: boolean;
     showDefaultHighlight?: boolean;
+    slotInstructions?: string;
     xValues?: LineChartXValue[];
 }
 
@@ -1611,6 +1618,13 @@ export interface LineChartInteractionState {
     readonly activeX?: LineChartXValue;
     // (undocumented)
     readonly emphasizedSeriesKeys?: readonly string[];
+}
+
+// @public
+export interface LineChartInteractiveOverlayProps {
+    readonly clientToSvg: (client: LineChartPosition) => LineChartPosition | undefined;
+    readonly plot: LineChartPlotContext;
+    readonly svgToClient: (svg: LineChartPosition) => LineChartPosition | undefined;
 }
 
 // @public
@@ -1802,6 +1816,7 @@ export interface LineChartProps extends CartesianChartProps {
     onRenderAxisDecoration?: (props: LineChartAxisDecorationProps) => JSXElement | null;
     onRenderCalloutPerDataPoint?: RenderFunction<CustomizedCalloutData>;
     onRenderCalloutPerStack?: RenderFunction<CustomizedCalloutData>;
+    onRenderInteractiveOverlay?: (props: LineChartInteractiveOverlayProps) => JSXElement | null;
     onRenderMarker?: RenderFunction<LineChartMarkerProps>;
     onRenderPlotLayers?: (context: LineChartPlotContext) => LineChartPlotLayers;
     onRenderSeries?: RenderFunction<LineChartSeriesProps>;

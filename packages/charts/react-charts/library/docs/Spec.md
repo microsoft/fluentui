@@ -45,18 +45,18 @@ https://microsoft.github.io/fluentui-charting-contrib/docs/Technical%20Details
 
 ### Opt-in LineChart scene
 
-`LineChart` keeps its existing renderer when all new capabilities are omitted. New optional fields select a shared scene; this does not add another chart component or extend every Cartesian chart family. Existing numeric point values, callout/click callbacks, styles, refs and SVG props remain supported.
+`LineChart` keeps its existing renderer when all new capabilities are omitted. New optional fields select a shared scene; this does not add another chart component or extend every Cartesian chart family. Existing numeric point values, callout/click callbacks, styles, refs and SVG props remain supported. Adding or removing the sole opt-in extension switches between the legacy and shared-scene renderers (remounting the chart); consumers that toggle an overlay while preserving focus or uncontrolled state should keep the scene opted in (e.g., pass `onRenderInteractiveOverlay={() => null}`).
 
-| Capability                                                 | Public entry points                                                                       |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Stable identity and independent raw-value scales           | `getSeriesKey`, `getPointKey`, `getSeriesYScaleKey`, `yScales`                            |
-| Exact domains, hidden axes, grid styling and scale insets  | `xAxis`, `yAxis`, `secondaryYScaleOptions`, keyed scale options                           |
-| Native gap segmentation and baseline areas                 | `lineOptions.connectGaps`, `baselineFill`                                                 |
-| Current-frame geometry and ordered visual layers           | `onRenderPlotLayers`, `onRenderSeries`, `onRenderMarker`, axis decoration hooks           |
-| One plotted x scale with extra label rows                  | `xAxisLabelRows`, measured or reserved layout                                             |
-| Controlled or uncontrolled inspection                      | `interactionOptions`, `interactionState`, `onInteractionChange`                           |
-| Shared geometry/reveal and retained exits                  | `motion`, including explicit reduced motion                                               |
-| Native annotation projection, actions and optional visuals | `yScaleKey` coordinates, `action`, `annotationLayout`, annotation content/connector hooks |
+| Capability                                                   | Public entry points                                                                                           |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Stable identity and independent raw-value scales             | `getSeriesKey`, `getPointKey`, `getSeriesYScaleKey`, `yScales`                                                |
+| Exact domains, hidden axes, grid styling and scale insets    | `xAxis`, `yAxis`, `secondaryYScaleOptions`, keyed scale options                                               |
+| Native gap segmentation and baseline areas                   | `lineOptions.connectGaps`, `baselineFill`                                                                     |
+| Current-frame geometry and ordered visual/interactive layers | `onRenderPlotLayers`, `onRenderInteractiveOverlay`, `onRenderSeries`, `onRenderMarker`, axis decoration hooks |
+| One plotted x scale with extra label rows                    | `xAxisLabelRows`, measured or reserved layout                                                                 |
+| Controlled or uncontrolled inspection & keyboard modes       | `interactionOptions` (`keyboardMode`), `interactionState`, `onInteractionChange`                              |
+| Shared geometry/reveal and retained exits                    | `motion`, including explicit reduced motion                                                                   |
+| Native annotation projection, actions and optional visuals   | `yScaleKey` coordinates, `action`, `annotationLayout`, annotation content/connector hooks                     |
 
 Use stable application identities rather than display labels when series or observations can be reordered. Callback indexes retain original input order. Caller-owned arrays, points and gap intervals are not mutated. Missing observations are not fabricated: declared gaps split native runs unless `connectGaps` is explicitly enabled.
 
@@ -64,9 +64,9 @@ Explicit continuous domains bypass automatic widening, marker padding and niceni
 
 Plot contexts are read-only snapshots in root SVG/viewBox units, not client pixels. Native paths, exact line/cubic pieces, axes, inspection and custom layers share the displayed frame. Curve direction reports unsupported non-monotone-x comparison construction explicitly; it does not remove native painting or exact hit testing. Applications own comparison/range intersections and business semantics.
 
-Layer order is definitions, below-grid, native grid, native baseline fills, below-series, current strokes and markers, retained exits, native inspection feedback, and above-series. The core owns clipping, reveal masks and point semantics; visual renderers must not introduce duplicate interactive or accessible point hosts. Callbacks are pure; returned components may load visual material in effects.
+Layer order is definitions, below-grid, native grid, native baseline fills, below-series, current strokes and markers, retained exits, native inspection feedback, above-series, and the optional interactive overlay (`onRenderInteractiveOverlay`). Decorative plot layers remain noninteractive (`pointerEvents="none"`, `aria-hidden="true"`); interactive SVG controls such as draggable or keyboard-resizable annotation edge handles belong in `onRenderInteractiveOverlay`, which receives committed root-SVG/client coordinate conversion helpers (`clientToSvg`/`svgToClient`, returning `undefined` until the SVG has a usable screen CTM) and is isolated from chart pointer/click/keyboard handlers. Callbacks are pure; returned components may load visual material in effects.
 
-Omitted `interactionState` is uncontrolled; `{}` is controlled cleared state. Connected-curve hits can identify a series/segment at an unavailable x without inventing a point. Controlled inspection does not move keyboard focus. Surviving target observations retain focus through animation, while removed observations reconcile to an eligible survivor or chart entry. Client anchors are refreshed after the SVG transform commits.
+Omitted `interactionState` is uncontrolled; `{}` is controlled cleared state. Connected-curve hits can identify a series/segment at an unavailable x without inventing a point. `interactionOptions.keyboardMode` selects `'points'` (default per-point focusable options), `'roving-points'` (single roving tab stop across render-eligible points; root SVG remains programmatically focusable as fallback), or `'slots'` (single plot SVG tab stop stepping across all in-plot `xValues` slots—including missing-observation slots—with `ArrowLeft`/`ArrowRight`/`Home`/`End`, `Escape`, and a live status announcement independent of tooltip visibility). Controlled inspection does not move keyboard focus and inspection popovers disable autofocus. Surviving target observations retain focus through animation, while removed observations reconcile to an eligible survivor or chart entry. Client anchors are refreshed after the SVG transform commits.
 
 Motion is absent by default. Supplied timings share one chart-local clock. Exiting series retain captured visuals but cannot receive focus or inspection and do not influence domains. A coordinate-basis/layout-epoch change drops obsolete exits; reduced motion settles immediately.
 

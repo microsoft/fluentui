@@ -25,6 +25,10 @@ export interface ChartPopoverProps {
   isCartesian?: boolean;
   styles?: Partial<PopoverComponentStyles>;
   positioning?: PositioningShorthand;
+  /**
+   * When true, opening the popover will not steal focus into popover content.
+   */
+  disableAutoFocus?: boolean;
 }
 
 export interface PopoverComponentStyles {

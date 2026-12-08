@@ -104,14 +104,14 @@ export const LineChartControlledInspection = (): JSXElement => {
   const [interactionState, setInteractionState] = React.useState<LineChartInteractionState>(emptyState);
   const [acceptPointer, setAcceptPointer] = React.useState(true);
   const [mode, setMode] = React.useState<'nearest-x' | 'nearest-series'>('nearest-series');
+  const [keyboardMode, setKeyboardMode] = React.useState<'points' | 'roving-points' | 'slots'>('slots');
   const [lastChange, setLastChange] = React.useState<LineChartInteractionChange>();
   const [lastAction, setLastAction] = React.useState('No interaction yet.');
   const lastSelection = React.useRef<LineChartInteractionState>(emptyState);
   const interactionOptions = React.useMemo<LineChartInteractionOptions>(
-    () => ({ mode, xValues, hitRadius: 12 }),
-    [mode],
+    () => ({ mode, keyboardMode, xValues, hitRadius: 12 }),
+    [mode, keyboardMode],
   );
-
   const onInteractionChange = React.useCallback(
     (change: LineChartInteractionChange) => {
       // Declining pointer proposals leaves keyboard inspection and physical focus independent.
@@ -173,6 +173,22 @@ export const LineChartControlledInspection = (): JSXElement => {
             <Radio value="nearest-series" label="Nearest series" />
           </RadioGroup>
         </Field>
+        <Field label="Keyboard navigation model">
+          <RadioGroup
+            layout="horizontal"
+            value={keyboardMode}
+            onChange={(_, next) => {
+              if (next.value === 'points' || next.value === 'roving-points' || next.value === 'slots') {
+                setKeyboardMode(next.value);
+                setLastAction(`Keyboard mode changed to ${next.value}.`);
+              }
+            }}
+          >
+            <Radio value="slots" label="Slots (1 plot stop)" />
+            <Radio value="roving-points" label="Roving points (1 stop)" />
+            <Radio value="points" label="All points" />
+          </RadioGroup>
+        </Field>
       </div>
       <div className={styles.controls}>
         <Button onClick={() => selectInspection(northPoint, 'Selected North at x = 2; focus stays on this button.')}>
@@ -188,11 +204,11 @@ export const LineChartControlledInspection = (): JSXElement => {
         </Button>
       </div>
       <p className={styles.text} id={instructionsId}>
-        Keyboard: Tab past these controls and the legend into the native chart. Left/Right moves between real
-        observations; Up/Down changes series; Home/End moves to the first/last observation. Missing x = 3 is not a focus
-        target. Escape clears inspection while the native point keeps physical focus. Tab leaves normally. The external
-        inspection buttons never move focus into the chart. Turning pointer acceptance off still accepts keyboard focus
-        proposals.
+        Keyboard: in <strong>slots</strong> mode, Tab lands on the plot SVG once and Left/Right/Home/End step across all
+        explicit x slots (including missing x = 3). In <strong>roving-points</strong> mode, one roving point stop enters
+        the series and arrows move between observations. In <strong>points</strong> mode, every eligible observation is
+        focusable. Escape clears inspection while keeping focus inside the chart. External inspection buttons never move
+        focus, and turning pointer acceptance off still accepts keyboard proposals.
       </p>
       <div className={styles.chart} role="group" aria-label="Observation chart" aria-describedby={instructionsId}>
         <LineChart
@@ -243,11 +259,11 @@ LineChartControlledInspection.parameters = {
     description: {
       story:
         'Controls interactionState through onInteractionChange with stable getSeriesKey/getPointKey accessors. ' +
-        'Toggle pointer acceptance to decline pointer and leave proposals while native keyboard focus remains active. ' +
-        'Choose a real point, choose unavailable x = 3 from explicit interactionOptions.xValues, or clear with {}. ' +
+        'Switch keyboardMode between slots (single plot tab stop across all xValues including missing x = 3), ' +
+        'roving-points (single roving tab stop across points), and points (every eligible point focusable). ' +
+        'Toggle pointer acceptance to decline pointer and leave proposals while keyboard navigation remains active. ' +
         'Nearest-series inspects rendered curves; connectGaps preserves a segment hit at x = 3 without inventing a point. ' +
-        'The live readout separates logical selection, callback proposals, physical focusedPoint and curve-hit metadata. ' +
-        'Use Tab, arrow keys, Home/End and Escape with native chart semantics; external selection never calls focus.',
+        'The readout separates logical selection, callback proposals, physical focusedPoint and curve-hit metadata.',
     },
   },
 };

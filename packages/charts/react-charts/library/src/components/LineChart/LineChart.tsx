@@ -478,10 +478,14 @@ const LegacyLineChart = React.forwardRef<HTMLDivElement, LineChartProps>(
             ? [props.legendProps.selectedLegend]
             : []
           : undefined);
-      const titles =
-        controlled ??
-        (isSelectedLegend ? selectedLegendPoints.map((series: LineChartDataWithIndex) => series.legend) : []);
-      return titles.length ? current.filter(series => titles.includes(series.legend)) : current;
+      if (controlled !== undefined) {
+        return controlled.length ? current.filter(series => controlled.includes(series.legend)) : current;
+      }
+      if (!isSelectedLegend) {
+        return current;
+      }
+      const titles = selectedLegendPoints.map((series: LineChartDataWithIndex) => series.legend);
+      return current.filter(series => titles.includes(series.legend));
     }
 
     function _createLines(xElement: SVGElement, containerHeight: number): JSXElement[] {
