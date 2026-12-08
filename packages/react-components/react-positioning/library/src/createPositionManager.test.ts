@@ -1,4 +1,5 @@
 import { computePosition } from './utils/computePosition';
+import type { ComputePositionResult } from './utils/computePosition';
 import { createPositionManager } from './createPositionManager';
 import { POSITIONING_END_EVENT } from './constants';
 import type { OnPositioningEndEvent, PositioningPlacement } from './types';
@@ -7,7 +8,18 @@ jest.mock('./utils/computePosition', () => ({
   computePosition: jest.fn(),
 }));
 
+jest.mock('./utils/createResizeObserver', () => ({
+  createResizeObserver: jest.fn((_: Window, callback: ResizeObserverCallback) => {
+    resizeObserverCallback = callback;
+    return { observe, unobserve: jest.fn(), disconnect: jest.fn() };
+  }),
+}));
+
 const computePositionMock = computePosition as jest.MockedFunction<typeof computePosition>;
+const observe = jest.fn();
+let resizeObserverCallback: ResizeObserverCallback;
+const notifyResize = () =>
+  resizeObserverCallback([{ contentRect: { width: 1, height: 1 } } as ResizeObserverEntry], {} as ResizeObserver);
 
 /**
  * Flush the microtask queue.
@@ -36,6 +48,7 @@ const mockVisibility = { intersecting: false, escaped: false, referenceHidden: f
 describe('createPositionManager', () => {
   beforeEach(() => {
     computePositionMock.mockReset();
+    observe.mockReset();
   });
 
   afterEach(() => {
@@ -254,5 +267,123 @@ describe('createPositionManager', () => {
     await flushMicrotasks();
 
     expect(listener).not.toHaveBeenCalled();
+  });
+  it('measures instead of computing and writing a position', async () => {
+    const { container, target } = createTestElements();
+    container.style.cssText = 'position: absolute; top: 5px';
+    const listener = jest.fn();
+    container.addEventListener(POSITIONING_END_EVENT, listener);
+    const measure = jest.fn(() => ({
+      x: 0,
+      y: 0,
+      placement: 'top-start' as PositioningPlacement,
+      escaped: true,
+      referenceHidden: false,
+      intersecting: false,
+    }));
+
+    createPositionManager({ container, target, arrow: null, strategy: 'fixed', measure });
+    await flushMicrotasks();
+
+    expect(computePositionMock).not.toHaveBeenCalled();
+    expect(measure).toHaveBeenCalledTimes(1);
+    expect(container.style.cssText).toBe('position: absolute; top: 5px;');
+    expect(container.getAttribute('data-popper-placement')).toBe('top-start');
+    expect(container.hasAttribute('data-popper-escaped')).toBe(true);
+    expect(listener).toHaveBeenCalledWith(
+      expect.objectContaining({ detail: { placement: 'top-start', escaped: true, referenceHidden: false } }),
+    );
+  });
+
+  it('writes the styles that it starts with and of an update through setStyle', async () => {
+    computePositionMock.mockResolvedValue({
+      x: 10,
+      y: 20,
+      placement: 'bottom',
+      ...mockVisibility,
+      arrow: { x: 3, y: 4 },
+    });
+    const { container, target } = createTestElements();
+    const arrow = container.appendChild(document.createElement('div'));
+    const setStyle = jest.fn();
+
+    createPositionManager({ container, target, arrow, strategy: 'absolute', setStyle });
+    await flushMicrotasks();
+
+    expect(setStyle.mock.calls).toEqual([
+      [container, 'position', 'fixed'],
+      [container, 'left', '0'],
+      [container, 'top', '0'],
+      [container, 'margin', '0'],
+      [container, 'position', 'absolute'],
+      [arrow, 'left', '3px'],
+      [arrow, 'top', '4px'],
+      [container, 'transform', expect.stringContaining('translate')],
+    ]);
+    expect(computePositionMock).toHaveBeenCalledWith(target, container, expect.objectContaining({ setStyle }));
+  });
+
+  it('skips an update that is not measured', async () => {
+    const { container, target } = createTestElements();
+    const listener = jest.fn();
+    container.addEventListener(POSITIONING_END_EVENT, listener);
+
+    createPositionManager({ container, target, arrow: null, strategy: 'fixed', measure: () => null });
+    await flushMicrotasks();
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(container.hasAttribute('data-popper-placement')).toBe(false);
+  });
+
+  it('observes the border box of measured elements', async () => {
+    computePositionMock.mockResolvedValue({ x: 0, y: 0, placement: 'bottom', ...mockVisibility });
+    const { container, target } = createTestElements();
+
+    createPositionManager({ container, target, arrow: null, strategy: 'fixed' });
+    await flushMicrotasks();
+    expect(observe.mock.calls).toEqual([
+      [container, undefined],
+      [target, undefined],
+    ]);
+
+    observe.mockReset();
+    createPositionManager({ container, target, arrow: null, strategy: 'fixed', measure: () => null });
+    await flushMicrotasks();
+    expect(observe.mock.calls).toEqual([
+      [container, { box: 'border-box' }],
+      [target, { box: 'border-box' }],
+    ]);
+  });
+
+  it('updates on the first resize notification only when the initial measure fails', async () => {
+    const { container, target } = createTestElements();
+    const listener = jest.fn();
+    container.addEventListener(POSITIONING_END_EVENT, listener);
+    const result = { x: 0, y: 0, placement: 'top' as PositioningPlacement, ...mockVisibility };
+    const measure = jest.fn<ComputePositionResult | null, []>(() => null);
+
+    const manager = createPositionManager({ container, target, arrow: null, strategy: 'fixed', measure });
+    await flushMicrotasks();
+    expect(measure).toHaveBeenCalledTimes(1);
+    expect(listener).not.toHaveBeenCalled();
+
+    measure.mockReturnValue(result);
+    notifyResize();
+    await flushMicrotasks();
+    expect(measure).toHaveBeenCalledTimes(2);
+    expect(container.getAttribute('data-popper-placement')).toBe('top');
+    expect(listener).toHaveBeenCalledTimes(1);
+    manager.dispose();
+
+    measure.mockClear();
+    createPositionManager({ container, target, arrow: null, strategy: 'fixed', measure });
+    await flushMicrotasks();
+    notifyResize();
+    await flushMicrotasks();
+    expect(measure).toHaveBeenCalledTimes(1);
+
+    notifyResize();
+    await flushMicrotasks();
+    expect(measure).toHaveBeenCalledTimes(2);
   });
 });

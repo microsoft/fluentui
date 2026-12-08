@@ -1,7 +1,11 @@
 import * as React from 'react';
 import type { RenderResult } from '@testing-library/react';
 import { fireEvent, render } from '@testing-library/react';
+import { renderHook } from '@testing-library/react-hooks';
+import { DEFAULT_DATE_FORMATTING, DayOfWeek, FirstWeekOfYear } from '@fluentui/react-calendar-compat';
 import { DatePicker } from './DatePicker';
+import { defaultDatePickerStrings } from './defaults';
+import { useDatePicker_unstable } from './useDatePicker';
 import { isConformant } from '../../testing/isConformant';
 import { datePickerClassNames } from './useDatePickerStyles.styles';
 import { resetIdsForTests } from '@fluentui/react-utilities';
@@ -179,5 +183,86 @@ describe('DatePicker', () => {
 
     expect(onSelectDate).toHaveBeenCalledTimes(1);
     expect(formatDate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('DatePicker DOM attributes', () => {
+  it('does not render component props as DOM attributes', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const date = new Date(2026, 0, 15);
+    const { container, getByRole } = render(
+      <DatePicker
+        allFocusable
+        allowTextInput
+        borderless
+        calendar={{ className: 'custom-calendar' }}
+        dateTimeFormatter={DEFAULT_DATE_FORMATTING}
+        disableAutoFocus
+        firstDayOfWeek={DayOfWeek.Monday}
+        firstWeekOfYear={FirstWeekOfYear.FirstFullWeek}
+        formatDate={() => 'formatted'}
+        highlightCurrentMonth
+        highlightSelectedMonth
+        initialPickerDate={date}
+        inlinePopup
+        isMonthPickerVisible
+        maxDate={date}
+        minDate={date}
+        mountNode={{ className: 'custom-mount-node' }}
+        onOpenChange={jest.fn()}
+        onSelectDate={jest.fn()}
+        onValidationResult={jest.fn()}
+        open
+        openOnClick
+        parseDateFromString={() => date}
+        popupSurface={{ className: 'custom-popup-surface' }}
+        positioning={{ position: 'below', align: 'start' }}
+        showCloseButton
+        showGoToToday
+        showMonthPickerAsOverlay
+        showWeekNumbers
+        strings={defaultDatePickerStrings}
+        today={date}
+        underlined
+        value={date}
+      />,
+    );
+
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+    expect((container.firstElementChild as HTMLElement).getAttributeNames().sort()).toEqual(['class']);
+    expect(getByRole('combobox').getAttributeNames().sort()).toEqual([
+      'aria-controls',
+      'aria-expanded',
+      'aria-haspopup',
+      'class',
+      'id',
+      'role',
+      'type',
+      'value',
+    ]);
+  });
+
+  it('does not forward its own props from the hook to the root Input', () => {
+    const { result } = renderHook(() =>
+      useDatePicker_unstable(
+        {
+          calendar: { className: 'custom-calendar' },
+          open: true,
+          placeholder: 'p',
+          popupSurface: { className: 'custom-popup-surface' },
+          positioning: { position: 'below', align: 'start' },
+        },
+        React.createRef(),
+      ),
+    );
+
+    expect(result.current.root.placeholder).toBe('p');
+    expect(result.current.calendar.className).toBe('custom-calendar');
+    expect(result.current.popupSurface?.className).toBe('custom-popup-surface');
+    expect(result.current.root).not.toHaveProperty('calendar');
+    expect(result.current.root).not.toHaveProperty('open');
+    expect(result.current.root).not.toHaveProperty('popupSurface');
+    expect(result.current.root).not.toHaveProperty('positioning');
   });
 });
