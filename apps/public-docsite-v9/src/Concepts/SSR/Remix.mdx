@@ -4,76 +4,50 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # React Router 7/Remix setup
 
-The entry-point and streaming examples below are version-sensitive; they are not a compatibility guarantee
-for every React Router/Remix, React, Vite, and Fluent UI combination. The build optimization requirements below
-do not establish hydration, streaming, or React Server Component support for a particular framework configuration.
+The Vite example below targets React Router 7 and uses packages that publish ES modules. The versions
+describe package exports and build-tool requirements, not a tested combination for hydration, streaming,
+or React Server Components.
 
 ## Installation
 
-1. Create a new React Router 7/Remix project or skip this step if you already have one:
+Start with a React Router 7 project in framework mode, or an existing Remix project. Install Fluent UI:
 
 ```bash
-npx create-remix@latest fluentui-remix
-
-# or
-npx create-react-router@latest fluentui-react-router
+npm install --save-exact @fluentui/react-components@9.75.3 @fluentui/react-icons@2.0.347
 ```
 
-2. Install dependencies:
+Both of these releases provide an ESM entry for `import` and a CommonJS entry for `require`.
+Start with your framework's existing Vite configuration. Griffel does not require a build plugin for runtime styling.
 
-```bash
-# Install Fluent UI core packages
-npm i @fluentui/react-components @fluentui/react-icons
-
-# Install CJS interop only if needed for your package versions
-npm i vite-plugin-cjs-interop -D
-
-# Optional production build optimization (see version requirements below)
-npm i @griffel/vite-plugin@1.0.1 -D
-```
-
-`@griffel/vite-plugin@1.0.1` requires Vite `^8.0.0`; Griffel's
+**Optional: extract CSS in a React Router production build.** For example, `@react-router/dev@7.18.7` accepts Vite 8,
+and `@griffel/vite-plugin@1.0.1` declares a Vite peer range of `^8.0.0`. Griffel's
 [Vite guide](https://griffel.js.org/react/build-optimization/with-vite/) also requires `@griffel/react` 1.7.7 or above.
-Check the versions actually resolved in your lockfile, including the Griffel version used by Fluent UI.
-For example, `@fluentui/react-components@9.75.3` declares `@griffel/react` `^1.5.32`, which permits versions
-below 1.7.7 and does not by itself satisfy the plugin's requirement. If your framework uses an incompatible
-Vite version, omit the optional Griffel plugin rather than installing it unconditionally: remove both its
-import and its entry in the `plugins` array below.
+Check the installed versions before adding the plugin:
+
+```bash
+npm ls @react-router/dev vite @griffel/react
+```
+
+Check the Griffel version Fluent UI actually resolves: the suite's `^1.5.32` dependency range permits versions
+below 1.7.7. If your versions meet the requirements and you want extraction, run
+`npm install --save-dev --save-exact @griffel/vite-plugin@1.0.1`.
+
+**Remix 2:** `@remix-run/dev@2.17.5` declares Vite `^5.1.0 || ^6.0.0`, which does not overlap this plugin's
+Vite range. Keep the Remix Vite configuration and skip the extraction plugin rather than forcing Vite 8.
 
 ## Configuration
 
-1. Update `vite.config.ts`:
+1. If using extraction with React Router 7, add `griffel()` alongside the existing plugins in `vite.config.ts`:
 
 ```ts
-// Import Vite plugins
-import { cjsInterop } from 'vite-plugin-cjs-interop';
 import { griffel } from '@griffel/vite-plugin';
+import { reactRouter } from '@react-router/dev/vite';
+import { defineConfig } from 'vite';
 
-export default defineConfig(({ command }) => ({
-  plugins: [
-    reactRouter(), // or remix(),
-    tsconfigPaths(),
-
-    // Keep only if your resolved package versions require CJS interop
-    cjsInterop({
-      dependencies: ['@fluentui/react-components'],
-    }),
-    // Optional: requires compatible Vite and Griffel versions
-    command === 'build' && griffel(),
-  ],
-  // Version-specific SSR workaround for Fluent UI icons
-  ssr: {
-    noExternal: ['@fluentui/react-icons'],
-  },
-}));
+export default defineConfig({
+  plugins: [reactRouter(), griffel()],
+});
 ```
-
-Fluent UI has ESM support: for example, `@fluentui/react-components@9.75.3` publishes separate ESM `import`
-and CommonJS `require` exports. CJS interop is therefore not a universal Fluent UI requirement. The
-`cjsInterop` and icons `ssr.noExternal` settings above are retained as version-specific workarounds;
-whether they are needed depends on your resolved packages and SSR bundler configuration. If CJS interop is
-not needed, omit its installation, import, and plugin entry. ESM packaging
-alone does not establish framework or RSC compatibility.
 
 2. Modify `app/root.tsx` to add Fluent UI providers:
 
@@ -234,7 +208,9 @@ Fix: Check style injection in `entry.server.tsx`.
 Error: No "exports" main defined in node_modules/@fluentui/react-icons/package.json
 ```
 
-For affected icon versions and SSR bundler configurations, the version-specific workaround is:
+Check the installed icon package first. If it lacks a usable ESM entry, prefer upgrading to an ESM release
+such as `@fluentui/react-icons@2.0.347`. If you must keep the affected version, try bundling the icons
+with Vite instead of externalizing them on the server:
 
 ```ts
 ssr: {
@@ -248,13 +224,20 @@ ssr: {
 Cannot use import statement outside a module
 ```
 
-Check the resolved package version and whether your SSR bundler selects its ESM or CommonJS entry.
-For versions that require CJS interop, the workaround is:
+Check the package named in the error and which entry your SSR bundler selected. If an older Fluent UI
+suite is the cause, prefer upgrading to a release with an ESM entry. If you must keep a version that
+requires CJS interop, install `vite-plugin-cjs-interop` as a dev dependency and add it to your Vite plugins:
 
 ```ts
-cjsInterop({
-  dependencies: ["@fluentui/react-components"],
-}),
+import { cjsInterop } from 'vite-plugin-cjs-interop';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [
+    // Keep your framework plugins here.
+    cjsInterop({ dependencies: ['@fluentui/react-components'] }),
+  ],
+});
 ```
 
 4. **Development Mode Warning**
