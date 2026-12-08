@@ -135,6 +135,12 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
     today,
     underlined = false,
     value,
+    // DatePicker reads these props from `props` below. They must not be forwarded to the root Input,
+    // which passes every prop it does not know to the `<input>` element.
+    calendar: _calendar,
+    open: _open,
+    popupSurface: _popupSurface,
+    positioning: _positioning,
     ...restOfProps
   } = props;
 
