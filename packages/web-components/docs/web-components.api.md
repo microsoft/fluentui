@@ -420,25 +420,49 @@ export class BaseAccordionItem extends FASTElement {
 // @public
 export class BaseAnchor extends FASTElement {
     constructor();
+    click(): void;
     // @internal
-    clickHandler(e: PointerEvent): boolean;
-    // (undocumented)
-    connectedCallback(): void;
-    // (undocumented)
-    disconnectedCallback(): void;
+    control?: HTMLAnchorElement & Omit<{
+        ariaControlsElements?: readonly Element[] | null;
+        ariaDescribedByElements?: readonly Element[] | null;
+        ariaDetailsElements?: readonly Element[] | null;
+        ariaFlowToElements?: readonly Element[] | null;
+        ariaLabelledByElements?: readonly Element[] | null;
+        ariaOwnsElements?: readonly Element[] | null;
+    }, keyof HTMLAnchorElement>;
+    controlAriaAtomic?: 'true' | 'false' | string | null;
+    controlAriaBraillelabel?: string | null;
+    controlAriaBrailleroledescription?: string | null;
+    controlAriaBusy?: 'true' | 'false' | string | null;
+    controlAriaControls?: string | null;
+    controlAriaCurrent?: 'page' | 'step' | 'location' | 'date' | 'time' | 'true' | 'false' | string | null;
+    controlAriaDescribedby?: string | null;
+    controlAriaDescription?: string | null;
+    controlAriaDetails?: string | null;
+    controlAriaFlowto?: string | null;
+    controlAriaKeyshortcuts?: string | null;
+    controlAriaLabel?: string | null;
+    controlAriaLabelledby?: string | null;
+    controlAriaLive?: 'assertive' | 'off' | 'polite' | string | null;
+    controlAriaOwns?: string | null;
+    controlAriaRelevant?: 'additions' | 'additions text' | 'all' | 'removals' | 'text' | string | null;
+    controlAriaRoledescription?: string | null;
     download?: string;
     // @internal
     elementInternals: ElementInternals;
     // @internal
-    handleChange(source: any, propertyName: string): void;
+    focusHandler(e: Event): boolean;
+    // @internal
+    handleChange(source?: this, property?: string): void;
     href?: string;
     hreflang?: string;
-    keydownHandler(e: KeyboardEvent): boolean | void;
     ping?: string;
     referrerpolicy?: string;
-    rel: string;
+    rel?: string;
     target?: AnchorTarget;
     type?: string;
+    // @internal
+    protected updateFocusVisibleState(showFocus?: boolean): void;
 }
 
 // @public
