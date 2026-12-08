@@ -207,6 +207,17 @@ describe('MessageBar', () => {
     expect(announce).toHaveBeenCalledWith(message, expect.anything());
   });
 
+  it('preserves the bottomReflowSpacer className in multiline layout', () => {
+    const { container } = render(
+      <MessageBar layout="multiline" bottomReflowSpacer={{ className: 'custom-spacer' }}>
+        <MessageBarBody>Some text</MessageBarBody>
+      </MessageBar>,
+    );
+
+    const spacer = container.querySelector(`.${messageBarClassNames.bottomReflowSpacer}`);
+    expect(spacer?.classList.contains('custom-spacer')).toBe(true);
+  });
+
   describe('should not flicker during reflow', () => {
     let originalResizeObserver: typeof ResizeObserver;
     let resizeCallback: ResizeObserverCallback | undefined;
