@@ -29,7 +29,7 @@ export function createMotionComponentVariant<MotionParams extends Record<string,
 // @public (undocumented)
 export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}>(value: PresenceMotion | PresenceMotionFn<MotionParams>): PresenceComponent<MotionParams>;
 
-// @public (undocumented)
+// @public
 export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}, InParams extends Record<string, MotionParam> = MotionParams, OutParams extends Record<string, MotionParam> = MotionParams>(value: PresenceMotionFn<MotionParams>, options: PresenceComponentOptions<MotionParams, InParams, OutParams>): PresenceComponent<MotionParams, InParams, OutParams>;
 
 // @public (undocumented)

@@ -367,4 +367,83 @@ describe('createPresenceComponent (type tests)', () => {
     };
     expect(_variantChecks).toBeDefined();
   });
+
+  it('documents single-explicit-generic inference limitation versus inferred and explicit directional calls', () => {
+    // Known TypeScript limitation (no partial type-argument inference): supplying only `<MotionParams>`
+    // defaults `InParams` and `OutParams` to `MotionParams` instead of inferring them from the adapters,
+    // so `.Out` keeps the broad `TemporalFadeParams` surface (not desired directional narrowing).
+    const SingleExplicitFn = createPresenceComponent<TemporalFadeParams>(fadeFn, {
+      mapInParams,
+      mapOutParams,
+    });
+    const SingleExplicitInline = createPresenceComponent<TemporalFadeParams>(() => staticMotion, {
+      mapInParams,
+      mapOutParams,
+    });
+
+    expect(expectTrue<Equal<typeof SingleExplicitFn, PresenceComponent<TemporalFadeParams>>>()).toBe(true);
+    expect(expectTrue<Equal<typeof SingleExplicitInline, PresenceComponent<TemporalFadeParams>>>()).toBe(true);
+
+    // Contrasting supported forms: omit explicit type args with a typed motion function,
+    // or supply all three explicit type arguments `<MotionParams, InParams, OutParams>`.
+    const InferredDirectional = createPresenceComponent(fadeFn, {
+      mapInParams,
+      mapOutParams,
+    });
+    const ExplicitAllThree = createPresenceComponent<TemporalFadeParams, TemporalFadeInParams, TemporalFadeOutParams>(
+      () => staticMotion,
+      {
+        mapInParams,
+        mapOutParams,
+      },
+    );
+
+    expect(
+      expectTrue<
+        Equal<
+          typeof InferredDirectional,
+          PresenceComponent<TemporalFadeParams, TemporalFadeInParams, TemporalFadeOutParams>
+        >
+      >(),
+    ).toBe(true);
+    expect(
+      expectTrue<
+        Equal<
+          typeof ExplicitAllThree,
+          PresenceComponent<TemporalFadeParams, TemporalFadeInParams, TemporalFadeOutParams>
+        >
+      >(),
+    ).toBe(true);
+
+    const _contrastJsx = () => (
+      <>
+        {/* Known limitation: single explicit generic leaves exitDuration accepted on .Out */}
+        <SingleExplicitFn.Out exitDuration={100}>
+          <div />
+        </SingleExplicitFn.Out>
+        <SingleExplicitInline.Out exitDuration={100}>
+          <div />
+        </SingleExplicitInline.Out>
+
+        {/* Supported forms reject exitDuration on .Out and toOpacity on .In */}
+        {/* @ts-expect-error inferred directional call rejects exitDuration on .Out */}
+        <InferredDirectional.Out exitDuration={100}>
+          <div />
+        </InferredDirectional.Out>
+        {/* @ts-expect-error inferred directional call rejects toOpacity on .In */}
+        <InferredDirectional.In toOpacity={0}>
+          <div />
+        </InferredDirectional.In>
+        {/* @ts-expect-error explicit 3-arg directional call rejects exitDuration on .Out */}
+        <ExplicitAllThree.Out exitDuration={100}>
+          <div />
+        </ExplicitAllThree.Out>
+        {/* @ts-expect-error explicit 3-arg directional call rejects toOpacity on .In */}
+        <ExplicitAllThree.In toOpacity={0}>
+          <div />
+        </ExplicitAllThree.In>
+      </>
+    );
+    expect(_contrastJsx).toBeDefined();
+  });
 });

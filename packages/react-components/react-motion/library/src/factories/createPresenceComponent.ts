@@ -46,6 +46,13 @@ export const PRESENCE_COMPONENT_CONFIG = Symbol('PRESENCE_COMPONENT_CONFIG');
  * is assignable to `MotionParams` and required otherwise. Own keys with `undefined` values in the
  * returned object are omitted so optional destructuring never masks variant defaults. Adapters should
  * act as pure mappers and not supply default values (defaults belong in the motion function or variant params).
+ *
+ * For directional prop narrowing on `.In` / `.Out`, annotate the `PresenceMotionFn<MotionParams>` and
+ * omit explicit type arguments on `createPresenceComponent(fn, options)` so TypeScript infers
+ * `MotionParams`, `InParams`, and `OutParams`, or pass all explicit directional type arguments
+ * (`createPresenceComponent<MotionParams, InParams, OutParams>(...)`). Supplying only `<MotionParams>`
+ * causes TypeScript to default `InParams` and `OutParams` to `MotionParams` instead of inferring them
+ * from the adapters.
  */
 export type PresenceComponentOptions<
   MotionParams extends Record<string, MotionParam>,
@@ -151,6 +158,14 @@ const INTERRUPTABLE_MOTION_SYMBOL = Symbol.for('interruptablePresence');
 export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}>(
   value: PresenceMotion | PresenceMotionFn<MotionParams>,
 ): PresenceComponent<MotionParams>;
+/**
+ * Creates a presence component with directional parameter adapters for `.In` and `.Out`.
+ *
+ * To preserve directional type inference for `.In` and `.Out`, type the motion function directly
+ * (`const fn: PresenceMotionFn<MotionParams> = ...`) and omit explicit type arguments on this call,
+ * or pass all three type arguments (`<MotionParams, InParams, OutParams>`). Passing only
+ * `<MotionParams>` defaults `InParams` and `OutParams` to `MotionParams`.
+ */
 export function createPresenceComponent<
   MotionParams extends Record<string, MotionParam> = {},
   InParams extends Record<string, MotionParam> = MotionParams,
