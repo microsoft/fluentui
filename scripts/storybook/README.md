@@ -6,37 +6,18 @@ Utils for storybook.
 
 ## Preview channel policy
 
-`getPreviewChannelGuardHead()` returns an inline script that authorizes production
-preview channel messages before Storybook deserializes them. Only the immediate
-parent may control a preview, from either the preview's own non-opaque origin or
-`https://react.fluentui.dev`, which composes the separately hosted charts docs.
-Other sites can still embed documentation and use iframe-resizer, but cannot
-control stories through the Storybook channel. Playground messages are unchanged.
-The development localhost policy is unchanged; `security.insecureIframeMessaging`
-does not bypass the production policy.
-
-The root `.storybook/main.js` installs the guard, so configs that spread it are
-covered. A Storybook config that does not spread a guarded config, or that
-overrides `previewHead`, must put the guard before any other head content:
+Production previews only act on Storybook channel messages from the immediate
+parent on the preview's own origin or `https://react.fluentui.dev`, which composes
+the charts docs. `getPreviewChannelGuardHead()` returns the inline script that
+enforces this. The root `.storybook/main.js` installs it; a config that doesn't
+spread a guarded config must put it before any other head content:
 
 ```js
-const { getPreviewChannelGuardHead } = require('@fluentui/scripts-storybook');
-
-module.exports = {
-  previewHead: head => getPreviewChannelGuardHead() + head,
-};
+previewHead: head => getPreviewChannelGuardHead() + head,
 ```
 
-The browser code lives in `src/preview-channel-guard.browser.js` and is inlined
-as text, because Storybook transpiles `main.js` dependencies (adding helpers such
-as `__name`) that would not exist in the preview. Keep that file self-contained.
-
-The tests run the guard against the installed Storybook channel transport and
-check that every Storybook config installs it. Run them after Storybook upgrades:
-
-```sh
-yarn nx run scripts-storybook:test --testPathPatterns=preview-channel
-```
+After Storybook upgrades, run
+`yarn nx run scripts-storybook:test --testPathPatterns=preview-channel`.
 
 # API
 

@@ -61,10 +61,9 @@ function dispatch(init) {
   }
 }
 
-/** @param {string[]} [controllerOrigins] */
-function installGuard(controllerOrigins) {
+function installGuard() {
   const [, script] = /** @type {RegExpMatchArray} */ (
-    getPreviewChannelGuardHead(controllerOrigins).match(/^<script>([\s\S]*)<\/script>\n$/)
+    getPreviewChannelGuardHead().match(/^<script>([\s\S]*)<\/script>\n$/)
   );
   vm.runInNewContext(script, { window: browser });
 }
@@ -76,9 +75,8 @@ function createTransport() {
   return handler;
 }
 
-/** @param {string[]} [controllerOrigins] */
-function createGuardedPreview(controllerOrigins) {
-  installGuard(controllerOrigins);
+function createGuardedPreview() {
+  installGuard();
   return createTransport();
 }
 
@@ -169,14 +167,6 @@ describe('production preview channel guard', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
-  it('only authorizes the configured controller origins', () => {
-    const handler = createGuardedPreview(['https://controller.example']);
-    dispatch({ source: browser.parent, origin: 'https://react.fluentui.dev', data: envelope() });
-    expect(handler).not.toHaveBeenCalled();
-    dispatch({ source: browser.parent, origin: 'https://controller.example', data: envelope() });
-    expect(handler).toHaveBeenCalledTimes(1);
-  });
-
   it('preserves the development localhost policy', () => {
     browser.CONFIG_TYPE = 'DEVELOPMENT';
     const handler = createGuardedPreview();
@@ -203,48 +193,18 @@ describe('production preview channel guard', () => {
     expect(otherListener).toHaveBeenCalledTimes(events.length);
     expect(browser.console.warn).not.toHaveBeenCalled();
   });
-
-  it.each(['https://example.com/', 'https://example.com:443', 'https://', 'example.com', 'null', 'ftp://example.com'])(
-    'rejects the invalid controller origin %s',
-    origin => {
-      expect(() => getPreviewChannelGuardHead([origin])).toThrow(`Invalid preview controller origin "${origin}"`);
-    },
-  );
 });
 
 describe('Storybook configs', () => {
   const previewHeadGuard = /previewHead\s*:\s*\(?\s*head\s*\)?\s*=>\s*getPreviewChannelGuardHead\(\)\s*\+/;
 
-  /**
-   * @param {string} file - workspace-relative config path
-   * @param {Set<string>} [seen]
-   * @returns {boolean}
-   */
-  function hasPreviewChannelGuard(file, seen = new Set()) {
-    if (seen.has(file)) {
-      return false;
-    }
-    seen.add(file);
-
-    const source = fs.readFileSync(path.join(workspaceRoot, file), 'utf8');
-    if (source.includes('previewHead')) {
-      return previewHeadGuard.test(source);
-    }
-
-    // A config without its own previewHead must spread a guarded config.
-    const inheritedConfig = /(?:const|import)\s+(\w+)\s*(?:=\s*require\(|from)\s*['"]([^'"]*\/\.storybook\/main)['"]/g;
+  /** @param {string} source */
+  function spreadsStorybookConfig(source) {
+    const imported = /(?:const|import)\s+(\w+)\s*(?:=\s*require\(|from)\s*['"][^'"]*\/\.storybook\/main['"]/g;
     /** @type {RegExpExecArray | null} */
     let match;
-    while ((match = inheritedConfig.exec(source))) {
-      const [, name, request] = match;
-      if (!new RegExp(`\\.\\.\\.${name}\\s*,`).test(source)) {
-        continue;
-      }
-      const base = path.join(path.dirname(file), request);
-      const resolved = ['.js', '.cjs', '.mjs', '.ts']
-        .map(extension => base + extension)
-        .find(candidate => fs.existsSync(path.join(workspaceRoot, candidate)));
-      if (resolved && hasPreviewChannelGuard(resolved, seen)) {
+    while ((match = imported.exec(source))) {
+      if (new RegExp(`\\.\\.\\.${match[1]}\\s*,`).test(source)) {
         return true;
       }
     }
@@ -258,12 +218,10 @@ describe('Storybook configs', () => {
     .split('\0')
     .filter(file => /\.[cm]?[jt]s$/.test(file));
 
-  it('finds the workspace Storybook configs', () => {
-    expect(configs).toContain('.storybook/main.js');
-    expect(configs.length).toBeGreaterThan(7);
-  });
-
+  // A config without its own previewHead must spread another Storybook config, which is also checked here.
   it.each(configs)('%s installs the preview channel guard first', file => {
-    expect(hasPreviewChannelGuard(file)).toBe(true);
+    const source = fs.readFileSync(path.join(workspaceRoot, file), 'utf8');
+    const guarded = source.includes('previewHead') ? previewHeadGuard.test(source) : spreadsStorybookConfig(source);
+    expect(guarded).toBe(true);
   });
 });

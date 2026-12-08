@@ -1,0 +1,50 @@
+<script>
+  (function () {
+    const controllerOrigins = ['https://react.fluentui.dev'];
+    const channelKey = 'storybook-channel';
+    const warnedOrigins = new Set();
+
+    // Capture listeners run before Storybook's bubble-phase listener, so rejected messages never reach it.
+    window.addEventListener(
+      'message',
+      event => {
+        if (window.CONFIG_TYPE !== 'PRODUCTION') {
+          return;
+        }
+
+        const origin = event.origin;
+        if (
+          event.source === window.parent &&
+          origin !== 'null' &&
+          (origin === window.location.origin || controllerOrigins.indexOf(origin) !== -1)
+        ) {
+          return;
+        }
+
+        const data = event.data;
+        let isChannelMessage = false;
+        if (typeof data === 'string') {
+          try {
+            // Re-serializing normalizes JSON escapes. Storybook's parser can only copy values that already exist in
+            // the message, so a message that resolves to the channel key must contain it somewhere.
+            isChannelMessage = JSON.stringify(JSON.parse(data)).indexOf(channelKey) !== -1;
+          } catch {
+            // Storybook cannot deserialize it either.
+          }
+        } else {
+          isChannelMessage = data !== null && typeof data === 'object' && data.key === channelKey;
+        }
+        if (!isChannelMessage) {
+          return;
+        }
+
+        event.stopImmediatePropagation();
+        if (!warnedOrigins.has(origin)) {
+          warnedOrigins.add(origin);
+          window.console.warn('Ignored Storybook channel message from an unauthorized preview controller: ' + origin);
+        }
+      },
+      true
+    );
+  })();
+</script>
