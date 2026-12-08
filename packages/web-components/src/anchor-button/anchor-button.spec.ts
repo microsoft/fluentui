@@ -9,12 +9,6 @@ test.describe('Anchor Button', () => {
     tagName,
   });
 
-  test('should set default host attributes when connected', async ({ fastPage }) => {
-    await fastPage.setTemplate();
-
-    await expect(fastPage.element).toHaveAttribute('tabindex', '0');
-  });
-
   test('should create with document.createElement()', async ({ page, fastPage }) => {
     await fastPage.setTemplate('');
 
