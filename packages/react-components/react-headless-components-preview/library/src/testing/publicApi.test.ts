@@ -70,6 +70,9 @@ const ADDITIONAL_EXPORTS: Record<string, string[]> = {
     'useMergedRefs',
     'useTimeout',
     'isHTMLElement',
+    'omit',
+    'elementContains',
+    'getTriggerChild',
     'ComponentProps',
     'ComponentState',
     'ForwardRefComponent',
@@ -82,6 +85,8 @@ const ADDITIONAL_EXPORTS: Record<string, string[]> = {
     'SlotClassNames',
     'SlotPropsRecord',
     'SlotRenderFunction',
+    'DistributiveOmit',
+    'FluentTriggerComponent',
   ],
 };
 

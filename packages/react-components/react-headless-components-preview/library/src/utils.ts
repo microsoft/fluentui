@@ -16,6 +16,9 @@ export {
   useMergedRefs,
   useTimeout,
   isHTMLElement,
+  omit,
+  elementContains,
+  getTriggerChild,
 } from '@fluentui/react-utilities';
 export type {
   ComponentProps,
@@ -30,4 +33,6 @@ export type {
   SlotClassNames,
   SlotPropsRecord,
   SlotRenderFunction,
+  DistributiveOmit,
+  FluentTriggerComponent,
 } from '@fluentui/react-utilities';

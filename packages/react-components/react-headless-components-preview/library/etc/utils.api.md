@@ -7,13 +7,18 @@
 import { assertSlots } from '@fluentui/react-utilities';
 import { ComponentProps } from '@fluentui/react-utilities';
 import { ComponentState } from '@fluentui/react-utilities';
+import { DistributiveOmit } from '@fluentui/react-utilities';
+import { elementContains } from '@fluentui/react-utilities';
+import { FluentTriggerComponent } from '@fluentui/react-utilities';
 import { ForwardRefComponent } from '@fluentui/react-utilities';
+import { getTriggerChild } from '@fluentui/react-utilities';
 import { IdPrefixProvider } from '@fluentui/react-utilities';
 import { isHTMLElement } from '@fluentui/react-utilities';
 import { JSXElement } from '@fluentui/react-utilities';
 import { JSXIntrinsicElement } from '@fluentui/react-utilities';
 import { JSXIntrinsicElementKeys } from '@fluentui/react-utilities';
 import { mergeCallbacks } from '@fluentui/react-utilities';
+import { omit } from '@fluentui/react-utilities';
 import { resetIdsForTests } from '@fluentui/react-utilities';
 import { Slot } from '@fluentui/react-utilities';
 import { slot } from '@fluentui/react-utilities';
@@ -38,7 +43,15 @@ export { ComponentProps }
 
 export { ComponentState }
 
+export { DistributiveOmit }
+
+export { elementContains }
+
+export { FluentTriggerComponent }
+
 export { ForwardRefComponent }
+
+export { getTriggerChild }
 
 export { IdPrefixProvider }
 
@@ -51,6 +64,8 @@ export { JSXIntrinsicElement }
 export { JSXIntrinsicElementKeys }
 
 export { mergeCallbacks }
+
+export { omit }
 
 export { resetIdsForTests }
 

@@ -15,18 +15,22 @@ Existing attributes retain their current names and value semantics. Visual axes 
 ## Shared utilities
 
 The package is self-contained: the runtime helpers needed to build on top of headless components are
-re-exported from dedicated subpaths, mirroring the curated surface of `@fluentui/react-components`
-(deprecated APIs are not re-exported):
+exposed from dedicated subpaths. Together, these subpaths expose selected non-deprecated APIs from
+the underlying packages and headless-specific helpers. Some of these APIs share names with
+`@fluentui/react-components` exports, but they are not guaranteed to match them, and some (for
+example `getTriggerChild`, `elementContains`, `omit`, `DistributiveOmit`, and
+`FluentTriggerComponent`) are not exported by `@fluentui/react-components` at all:
 
 - `@fluentui/react-headless-components-preview/utils` — slot and JSX helpers, SSR and ID providers,
-  and common hooks from `@fluentui/react-utilities` (`slot`, `assertSlots`, `useId`, `useMergedRefs`,
-  `ForwardRefComponent`, ...).
+  trigger and DOM helpers, and common hooks from `@fluentui/react-utilities` (`slot`, `assertSlots`,
+  `useId`, `useMergedRefs`, `getTriggerChild`, `elementContains`, `ForwardRefComponent`, ...).
 - `@fluentui/react-headless-components-preview/aria` — live-region announcement APIs from
   `@fluentui/react-aria` (`AriaLiveAnnouncer`, `useTypingAnnounce`, ...), plus the announce context
   from `@fluentui/react-shared-contexts` (`AnnounceProvider`, `useAnnounce`).
-- `@fluentui/react-headless-components-preview/positioning` — `usePositioning` and its helpers, plus
-  `PositioningConfigurationProvider` to override positioning options for every positioned component
-  in a subtree.
+- `@fluentui/react-headless-components-preview/positioning` — the headless `usePositioning`
+  implementation (CSS anchor positioning with a JavaScript fallback) and its helpers, plus
+  `PositioningConfigurationProvider` from `@fluentui/react-positioning` to override positioning
+  options for every positioned component in a subtree.
 
 ```tsx
 import { slot, assertSlots, useId } from '@fluentui/react-headless-components-preview/utils';
