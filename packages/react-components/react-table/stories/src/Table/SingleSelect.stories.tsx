@@ -151,7 +151,7 @@ export const SingleSelect = (): JSXElement => {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map(({ item, selected, onClick, onKeyDown, appearance }) => (
+        {rows.map(({ item, selected, onClick, onKeyDown, appearance }, index) => (
           <TableRow
             key={item.file.label}
             onClick={onClick}
@@ -159,7 +159,15 @@ export const SingleSelect = (): JSXElement => {
             aria-selected={selected}
             appearance={appearance}
           >
-            <TableSelectionCell checked={selected} type="radio" radioIndicator={{ 'aria-label': 'Select row' }} />
+            <TableSelectionCell
+              checked={selected}
+              type="radio"
+              radioIndicator={{
+                'aria-label': 'Select row',
+                'aria-posinset': index + 1,
+                'aria-setsize': rows.length,
+              }}
+            />
             <TableCell>
               <TableCellLayout media={item.file.icon}>{item.file.label}</TableCellLayout>
             </TableCell>
@@ -188,6 +196,9 @@ SingleSelect.parameters = {
         '[Checkbox](?path=/docs/components-checkbox--default) and [Radio](?path=/docs/components-radio--default)',
         'components. While the design recommendation is to use checkbox for multiselect and radio for single select.',
         'There is no obligation to do so.',
+        'Row selection radios have independent names to preserve table keyboard navigation.',
+        'Set `aria-posinset` and `aria-setsize` on `radioIndicator` so screen readers announce each radio',
+        'as part of the full set of selectable rows, rather than as a group of one.',
       ].join('\n'),
     },
   },
