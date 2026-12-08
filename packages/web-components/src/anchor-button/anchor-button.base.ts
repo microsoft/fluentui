@@ -1,5 +1,7 @@
-import { attr, FASTElement, Observable } from '@microsoft/fast-element';
-import { AnchorAttributes, type AnchorTarget } from './anchor-button.options.js';
+import { attr, FASTElement, observable } from '@microsoft/fast-element';
+import { getElementRefsByIds } from '../patterns/aria-globals.js';
+import { toggleState } from '../utils/element-internals.js';
+import { AnchorARIAElementMappings, type AnchorTarget } from './anchor-button.options.js';
 
 /**
  * An Anchor Custom HTML Element.
@@ -15,10 +17,11 @@ import { AnchorAttributes, type AnchorTarget } from './anchor-button.options.js'
  */
 export class BaseAnchor extends FASTElement {
   /**
-   * Holds a reference to the platform to manage ctrl+click on Windows and cmd+click on Mac
+   * Queue of attribute changes to be reflected to the control element once it becomes available.
+   *
    * @internal
    */
-  private readonly isMac = navigator.userAgent.includes('Mac');
+  private attributeQueue?: Set<string>;
 
   /**
    * The internal {@link https://developer.mozilla.org/docs/Web/API/ElementInternals | `ElementInternals`} instance for the component.
@@ -28,10 +31,300 @@ export class BaseAnchor extends FASTElement {
   public elementInternals: ElementInternals = this.attachInternals();
 
   /**
-   * The proxy anchor element
+   * A reference to the internal anchor element.
+   *
    * @internal
    */
-  private internalProxyAnchor: HTMLAnchorElement = this.createProxyElement();
+  @observable
+  public control?: HTMLAnchorElement &
+    Omit<
+      {
+        ariaControlsElements?: readonly Element[] | null;
+        ariaDescribedByElements?: readonly Element[] | null;
+        ariaDetailsElements?: readonly Element[] | null;
+        ariaFlowToElements?: readonly Element[] | null;
+        ariaLabelledByElements?: readonly Element[] | null;
+        ariaOwnsElements?: readonly Element[] | null;
+      },
+      keyof HTMLAnchorElement
+    >;
+
+  /**
+   * indicates whether assistive technologies such as a screen reader will present all, or only parts of, the changed
+   * region based on the change notifications defined by the `aria-relevant` attribute.
+   *
+   * @see The {@link https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-atomic | `aria-atomic`} attribute
+   *
+   * @public
+   *
+   * @remarks
+   * HTML attribute: `control-aria-atomic`
+   *
+   * @privateRemarks
+   * This attribute reflects the `aria-atomic` state of the internal anchor element.
+   */
+  @attr({ attribute: 'control-aria-atomic', mode: 'fromView' })
+  controlAriaAtomic?: 'true' | 'false' | string | null;
+
+  /**
+   * Defines a string value that labels the current element, which is intended to be converted into Braille.
+   *
+   * @see The {@link https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-braillelabel | `aria-braillelabel`} attribute
+   *
+   * @public
+   * @remarks
+   * HTML attribute: `control-aria-braillelabel`
+   *
+   * @privateRemarks
+   * This attribute reflects the `aria-braillelabel` state of the internal anchor element.
+   */
+  @attr({ attribute: 'control-aria-braillelabel', mode: 'fromView' })
+  controlAriaBraillelabel?: string | null;
+
+  /**
+   * Defines a human-readable, author-localized abbreviated description for the role of an element intended to be
+   * converted into Braille.
+   *
+   * @see The {@link https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-brailleroledescription | `aria-brailleroledescription`} attribute
+   *
+   * @public
+   *
+   * @remarks
+   * HTML attribute: `control-aria-brailleroledescription`
+   *
+   * @privateRemarks
+   * This attribute reflects the `aria-brailleroledescription` state of the internal anchor element.
+   */
+  @attr({ attribute: 'control-aria-brailleroledescription', mode: 'fromView' })
+  controlAriaBrailleroledescription?: string | null;
+
+  /**
+   * Indicates an element is being modified and that assistive technologies MAY want to wait until the modifications are
+   * complete before exposing them to the user.
+   *
+   * @see The {@link https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-busy | `aria-busy`} attribute
+   *
+   * @public
+   *
+   * @remarks
+   * HTML attribute: `control-aria-busy`
+   *
+   * @privateRemarks
+   * This attribute reflects the `aria-busy` state of the internal anchor element.
+   */
+  @attr({ attribute: 'control-aria-busy', mode: 'fromView' })
+  controlAriaBusy?: 'true' | 'false' | string | null;
+
+  /**
+   * Identifies the element (or elements) whose contents or presence are controlled by the current element.
+   *
+   * @see The {@link https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-controls | `aria-controls`} attribute
+   *
+   * @public
+   *
+   * @remarks
+   * HTML attribute: `control-aria-controls`
+   *
+   * @privateRemarks
+   * This attribute reflects the `aria-controls` state of the internal anchor element.
+   */
+  @attr({ attribute: 'control-aria-controls', mode: 'fromView' })
+  controlAriaControls?: string | null;
+
+  /**
+   * Indicates that this element represents the current item within a container or set of related elements.
+   *
+   * @see The {@link https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-current | `aria-current`} attribute
+   *
+   * @public
+   *
+   * @remarks
+   * HTML attribute: `control-aria-current`
+   *
+   * @privateRemarks
+   * This attribute reflects the `aria-current` state of the internal anchor element.
+   */
+  @attr({ attribute: 'control-aria-current', mode: 'fromView' })
+  controlAriaCurrent?: 'page' | 'step' | 'location' | 'date' | 'time' | 'true' | 'false' | string | null;
+
+  /**
+   * Identifies the element (or elements) that describes the element on which the attribute is set.
+   *
+   * @see The {@link https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-describedby | `aria-describedby`} attribute
+   *
+   * @public
+   *
+   * @remarks
+   * HTML attribute: `control-aria-describedby`
+   *
+   * @privateRemarks
+   * This attribute reflects the `aria-describedby` state of the internal anchor element.
+   */
+  @attr({ attribute: 'control-aria-describedby', mode: 'fromView' })
+  controlAriaDescribedby?: string | null;
+
+  /**
+   * Defines a string value that describes or annotates the current element.
+   *
+   * @see The {@link https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-description | `aria-description`} attribute
+   *
+   * @public
+   *
+   * @remarks
+   * HTML attribute: `control-aria-description`
+   *
+   * @privateRemarks
+   * This attribute reflects the `aria-description` state of the internal anchor element.
+   */
+  @attr({ attribute: 'control-aria-description', mode: 'fromView' })
+  controlAriaDescription?: string | null;
+
+  /**
+   * Identifies the element (or elements) that provide additional information related to the object.
+   *
+   * @see The {@link https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-details | `aria-details`} attribute
+   *
+   * @public
+   *
+   * @remarks
+   * HTML attribute: `control-aria-details`
+   *
+   * @privateRemarks
+   * This attribute reflects the `aria-details` state of the internal anchor element.
+   */
+  @attr({ attribute: 'control-aria-details', mode: 'fromView' })
+  controlAriaDetails?: string | null;
+
+  /**
+   * Identifies the next element (or elements) in an alternate reading order of content which, at the user's discretion,
+   * allows assistive technology to override the general default of reading in document source order.
+   *
+   * @see The {@link https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-flowto | `aria-flowto`} attribute
+   *
+   * @public
+   *
+   * @remarks
+   * HTML attribute: `control-aria-flowto`
+   *
+   * @privateRemarks
+   * This attribute reflects the `aria-flowto` state of the internal anchor element.
+   */
+  @attr({ attribute: 'control-aria-flowto', mode: 'fromView' })
+  controlAriaFlowto?: string | null;
+
+  /**
+   * Indicates keyboard shortcuts that an author has implemented to activate or give focus to an element.
+   *
+   * @see The {@link https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-keyshortcuts | `aria-keyshortcuts`} attribute
+   *
+   * @public
+   * @remarks
+   * HTML attribute: `control-aria-keyshortcuts`
+   *
+   * @privateRemarks
+   * This attribute reflects the `aria-keyshortcuts` state of the internal anchor element.
+   */
+  @attr({ attribute: 'control-aria-keyshortcuts', mode: 'fromView' })
+  controlAriaKeyshortcuts?: string | null;
+
+  /**
+   * Defines a string value that labels the current element.
+   *
+   * @see The {@link https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-label | `aria-label`} attribute
+   *
+   * @public
+   *
+   * @remarks
+   * HTML attribute: `control-aria-label`
+   *
+   * @privateRemarks
+   * This attribute reflects the `aria-label` state of the internal anchor element.
+   */
+  @attr({ attribute: 'control-aria-label', mode: 'fromView' })
+  controlAriaLabel?: string | null;
+
+  /**
+   * Identifies the element (or elements) that labels the current element.
+   *
+   * @see The {@link https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-labelledby | `aria-labelledby`} attribute
+   *
+   * @public
+   *
+   * @remarks
+   * HTML attribute: `control-aria-labelledby`
+   *
+   * @privateRemarks
+   * This attribute reflects the `aria-labelledby` state of the internal anchor element.
+   */
+  @attr({ attribute: 'control-aria-labelledby', mode: 'fromView' })
+  controlAriaLabelledby?: string | null;
+
+  /**
+   * Indicates that an element will be updated, and describes the types of updates the user agents, assistive
+   * technologies, and user can expect from the live region.
+   *
+   * @see The {@link https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-live | `aria-live`} attribute
+   *
+   * @public
+   *
+   * @remarks
+   * HTML attribute: `control-aria-live`
+   *
+   * @privateRemarks
+   * This attribute reflects the `aria-live` state of the internal anchor element.
+   */
+  @attr({ attribute: 'control-aria-live', mode: 'fromView' })
+  controlAriaLive?: 'assertive' | 'off' | 'polite' | string | null;
+
+  /**
+   * Identifies an element (or elements) in order to define a visual, functional, or contextual parent/child
+   * relationship between DOM elements where the DOM hierarchy cannot be used to represent the relationship.
+   *
+   * @see The {@link https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-owns | `aria-owns`} attribute
+   *
+   * @public
+   *
+   * @remarks
+   * HTML attribute: `control-aria-owns`
+   *
+   * @privateRemarks
+   * This attribute reflects the `aria-owns` state of the internal anchor element.
+   */
+  @attr({ attribute: 'control-aria-owns', mode: 'fromView' })
+  controlAriaOwns?: string | null;
+
+  /**
+   * Indicates what notifications the user agent will trigger when the accessibility tree within a live region is
+   * modified.
+   *
+   * @see The {@link https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-relevant | `aria-relevant`} attribute
+   *
+   * @public
+   *
+   * @remarks
+   * HTML attribute: `control-aria-relevant`
+   *
+   * @privateRemarks
+   * This attribute reflects the `aria-relevant` state of the internal anchor element.
+   */
+  @attr({ attribute: 'control-aria-relevant', mode: 'fromView' })
+  controlAriaRelevant?: 'additions' | 'additions text' | 'all' | 'removals' | 'text' | string | null;
+
+  /**
+   * Defines a human-readable, author-localized description for the role of an element.
+   *
+   * @see The {@link https://developer.mozilla.org/docs/Web/Accessibility/ARIA/Attributes/aria-roledescription | `aria-roledescription`} attribute
+   *
+   * @public
+   *
+   * @remarks
+   * HTML attribute: `control-aria-roledescription`
+   *
+   * @privateRemarks
+   * This attribute reflects the `aria-roledescription` state of the internal anchor element.
+   */
+  @attr({ attribute: 'control-aria-roledescription', mode: 'fromView' })
+  controlAriaRoledescription?: string | null;
 
   /**
    * Prompts the user to save the linked URL.
@@ -98,7 +391,7 @@ export class BaseAnchor extends FASTElement {
    * HTML Attribute: `rel`
    */
   @attr
-  public rel!: string;
+  public rel?: string;
 
   /**
    * The target attribute.
@@ -122,112 +415,89 @@ export class BaseAnchor extends FASTElement {
   @attr
   public type?: string;
 
+  /**
+   * Forwards programmatic activation to the native anchor when available.
+   *
+   * @public
+   */
+  public override click(): void {
+    if (this.control) {
+      this.control.click();
+      return;
+    }
+
+    super.click();
+  }
+
   constructor() {
     super();
 
-    this.elementInternals.role = 'link';
-  }
-
-  public connectedCallback() {
-    super.connectedCallback();
-
-    this.tabIndex = Number(this.getAttribute('tabindex') ?? 0) < 0 ? -1 : 0;
-
-    Observable.getNotifier(this).subscribe(this);
-
-    Object.keys(this.$fastController.definition.attributeLookup).forEach(key => {
-      this.handleChange(this, key);
-    });
-
-    this.append(this.internalProxyAnchor);
-  }
-
-  public disconnectedCallback(): void {
-    super.disconnectedCallback();
-
-    Observable.getNotifier(this).unsubscribe(this);
+    this.$fastController.subscribe(this);
   }
 
   /**
-   * Handles changes to observable properties
-   * @internal
-   * @param source - the source of the change
-   * @param propertyName - the property name being changed
-   */
-  public handleChange(source: any, propertyName: string) {
-    if (propertyName in AnchorAttributes) {
-      const attribute = this.$fastController.definition.attributeLookup[propertyName]?.attribute;
-      if (attribute) {
-        this.handleProxyAttributeChange(attribute, this[propertyName as AnchorAttributes]);
-      }
-    }
-  }
-
-  /**
-   * Handles the anchor click event.
+   * Sets the `focus-visible` state on the host element based on the internal anchor's `:focus-visible` state when
+   * the internal anchor receives focus or loses it.
    *
-   * @param e - The event object
+   * @param e - the focus event
    * @internal
    */
-  public clickHandler(e: PointerEvent): boolean {
-    if (e.composedPath()[0] === this.internalProxyAnchor) {
-      e.stopImmediatePropagation();
-      return true;
-    }
-
-    if (this.href) {
-      const newTab = e.ctrlKey || e.metaKey;
-      this.handleNavigation(newTab);
-    }
-
+  public focusHandler(e: Event): boolean {
+    this.updateFocusVisibleState(e.type !== 'focusout' && e.type !== 'pointerdown');
     return true;
   }
 
   /**
-   * Handles keydown events for the anchor.
+   * Sets reflected ARIA properties on the internal anchor when the corresponding properties on the host change.
    *
-   * @param e - the keyboard event
-   * @returns - the return value of the click handler
-   * @public
+   * @param source - The source object that triggered the change
+   * @param property - The property that changed
+   * @internal
    */
-  public keydownHandler(e: KeyboardEvent): boolean | void {
-    if (this.href) {
-      if (e.key === 'Enter') {
-        const newTab = !this.isMac ? e.ctrlKey : e.metaKey || e.ctrlKey;
-        this.handleNavigation(newTab);
-        return;
+  public handleChange(source?: this, property?: string) {
+    if (property === 'control') {
+      this.updateFocusVisibleState();
+
+      if (this.attributeQueue) {
+        // clone and clear the attribute queue before notifying each queued property, to avoid infinite loops if
+        // notifications trigger more changes or if the control itself is updated
+        const attributeQueue = new Set(this.attributeQueue);
+
+        this.attributeQueue?.clear();
+
+        attributeQueue.forEach(queuedProperty => {
+          this.$fastController.notify(queuedProperty);
+        });
       }
+
+      return;
     }
 
-    return true;
+    const mapping = AnchorARIAElementMappings.get(property!);
+    if (!mapping) {
+      return;
+    }
+
+    if (!this.control) {
+      (this.attributeQueue ??= new Set()).add(property!);
+      return;
+    }
+
+    const [sourceProperty, targetProperty] = mapping;
+    this.control[targetProperty] = getElementRefsByIds(this, this[sourceProperty]);
   }
 
   /**
-   * Handles navigation based on input
-   * If a modified activation requests a new tab, opens the href in a new window.
+   * Updates the custom `focus-visible` state.
+   *
+   * @param showFocus - whether to show focus-visible state
    * @internal
+   *
+   * @privateRemarks
+   * A state is used instead of `:focus-visible` itself because the host can't otherwise be conditionally styled based
+   * on the internal anchor's `:focus-visible` state. See https://github.com/w3c/csswg-drafts/issues/3080
    */
-  private handleNavigation(newTab: boolean): void {
-    newTab ? window.open(this.href, '_blank') : this.internalProxyAnchor.click();
-  }
-
-  /**
-   * A method for updating proxy attributes when attributes have changed
-   * @internal
-   * @param attribute - an attribute to set/remove
-   * @param value - the value of the attribute
-   */
-  private handleProxyAttributeChange(attribute: string, value: string | undefined): void {
-    if (value) {
-      this.internalProxyAnchor.setAttribute(attribute, value);
-    } else {
-      this.internalProxyAnchor.removeAttribute(attribute);
-    }
-  }
-
-  private createProxyElement(): HTMLAnchorElement {
-    const proxy = this.internalProxyAnchor ?? document.createElement('a');
-    proxy.inert = true;
-    return proxy;
+  protected updateFocusVisibleState(showFocus = true): void {
+    toggleState(this.elementInternals, 'focus-visible', showFocus && this.control?.matches(':focus-visible'));
   }
 }

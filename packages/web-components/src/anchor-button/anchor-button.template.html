@@ -1,10 +1,35 @@
-<f-template name="fluent-anchor-button" shadowrootmode="open">
-  <template @click="{clickHandler($e)}" @keydown="{keydownHandler($e)}">
+<f-template name="fluent-anchor-button" shadowrootmode="open" shadowrootdelegatesfocus>
+  <template @focusin="{focusHandler($e)}" @focusout="{focusHandler($e)}" @pointerdown="{focusHandler($e)}">
     {{styles}}
-    <slot name="start" f-ref="{start}"></slot>
-    <span class="content" part="content">
-      <slot></slot>
-    </span>
-    <slot name="end" f-ref="{end}"></slot>
+    <a
+      part="control"
+      tabindex="0"
+      aria-atomic="{{controlAriaAtomic}}"
+      aria-braillelabel="{{controlAriaBraillelabel}}"
+      aria-brailleroledescription="{{controlAriaBrailleroledescription}}"
+      aria-busy="{{controlAriaBusy}}"
+      aria-current="{{controlAriaCurrent}}"
+      aria-description="{{controlAriaDescription}}"
+      aria-keyshortcuts="{{controlAriaKeyshortcuts}}"
+      aria-label="{{controlAriaLabel}}"
+      aria-live="{{controlAriaLive}}"
+      aria-relevant="{{controlAriaRelevant}}"
+      aria-roledescription="{{controlAriaRoledescription}}"
+      download="{{download}}"
+      href="{{href}}"
+      hreflang="{{hreflang}}"
+      ping="{{ping}}"
+      referrerpolicy="{{referrerpolicy}}"
+      rel="{{rel}}"
+      target="{{target}}"
+      type="{{type}}"
+      f-ref="{control}"
+    >
+      <slot name="start" f-ref="{start}"></slot>
+      <span class="content" part="content">
+        <slot></slot>
+      </span>
+      <slot name="end" f-ref="{end}"></slot>
+    </a>
   </template>
 </f-template>
