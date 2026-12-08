@@ -30,7 +30,7 @@ export const dropdownInputTemplate = html<BaseDropdown>`
     aria-activedescendant="${x => x.activeDescendant}"
     aria-controls="${x => x.listbox?.id ?? null}"
     aria-labelledby="${x => x.ariaLabelledBy}"
-    aria-expanded="${x => x.open}"
+    aria-expanded="${x => !!x.open}"
     aria-haspopup="listbox"
     size="1"
     placeholder="${x => x.placeholder}"
@@ -55,7 +55,7 @@ export const dropdownButtonTemplate = html<BaseDropdown>`
   <button
     aria-activedescendant="${x => x.activeDescendant}"
     aria-controls="${x => x.listbox?.id ?? null}"
-    aria-expanded="${x => x.open}"
+    aria-expanded="${x => !!x.open}"
     aria-haspopup="listbox"
     role="combobox"
     ?disabled="${x => x.disabled}"
