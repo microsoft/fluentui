@@ -15,13 +15,6 @@ type PresenceComponentWithConfig<
   [PRESENCE_COMPONENT_CONFIG]?: PresenceComponentConfig<MotionParams, InParams, OutParams>;
 };
 
-function defaultMergeParams<MotionParams extends Record<string, MotionParam>>(
-  defaults: Partial<MotionParams>,
-  overrides: Partial<MotionParams>,
-): Partial<MotionParams> {
-  return { ...defaults, ...stripUndefined<MotionParams>(overrides) };
-}
-
 /**
  * Create a variant function that wraps a presence function to customize it.
  * The new presence function has the supplied variant params as defaults,
@@ -75,22 +68,10 @@ export function createPresenceComponentVariant<
   }
 
   const { baseFn, defaults, options } = config;
-  const merge = options.mergeParams ?? defaultMergeParams;
-  const nextDefaults = merge(defaults, stripUndefined<MotionParams>(variantParams));
+  const nextDefaults = { ...defaults, ...stripUndefined<MotionParams>(variantParams) };
+  const variantFn = createPresenceFnVariant(baseFn, nextDefaults);
 
-  const variantFn: PresenceMotionFn<MotionParams> = ({ element, ...runtimeParams }) =>
-    baseFn({
-      ...merge(nextDefaults, stripUndefined<MotionParams>(runtimeParams as unknown as Partial<MotionParams>)),
-      element,
-    } as { element: HTMLElement } & MotionParams);
-
-  // `variantFn` already applies `merge(nextDefaults, runtimeParams)`, so clear `mergeParams`
-  // when passing the snapshotted options to `createPresenceComponent` and attach the full flattened
-  // config for further variants.
-  const variantComponent = createPresenceComponent<MotionParams, InParams, OutParams>(variantFn, {
-    ...options,
-    mergeParams: undefined,
-  });
+  const variantComponent = createPresenceComponent<MotionParams, InParams, OutParams>(variantFn, options);
 
   (variantComponent as PresenceComponentWithConfig<MotionParams, InParams, OutParams>)[PRESENCE_COMPONENT_CONFIG] = {
     baseFn,

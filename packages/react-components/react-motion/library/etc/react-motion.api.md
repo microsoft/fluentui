@@ -152,9 +152,7 @@ export type PresenceComponentOptions<MotionParams extends Record<string, MotionP
     mapOutParams?: (params: OutParams) => Partial<MotionParams>;
 } : {
     mapOutParams: (params: OutParams) => Partial<MotionParams>;
-}) & {
-    mergeParams?: (defaults: Partial<MotionParams>, overrides: Partial<MotionParams>) => Partial<MotionParams>;
-};
+});
 
 // @public (undocumented)
 export type PresenceComponentProps = {

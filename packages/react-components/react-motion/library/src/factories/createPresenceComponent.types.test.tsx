@@ -70,9 +70,6 @@ describe('createPresenceComponent (type tests)', () => {
     const BothAdapters = createPresenceComponent(fadeFn, { mapInParams, mapOutParams });
     const InOnly = createPresenceComponent(fadeFn, { mapInParams });
     const OutOnly = createPresenceComponent(fadeFn, { mapOutParams });
-    const MergeOnly = createPresenceComponent(fadeFn, {
-      mergeParams: (defaults, overrides) => ({ ...defaults, ...overrides }),
-    });
     const EmptyOpts = createPresenceComponent(fadeFn, {});
 
     expect(
@@ -90,7 +87,6 @@ describe('createPresenceComponent (type tests)', () => {
         Equal<typeof OutOnly, PresenceComponent<TemporalFadeParams, TemporalFadeParams, TemporalFadeOutParams>>
       >(),
     ).toBe(true);
-    expect(expectTrue<Equal<typeof MergeOnly, PresenceComponent<TemporalFadeParams>>>()).toBe(true);
     expect(expectTrue<Equal<typeof EmptyOpts, PresenceComponent<TemporalFadeParams>>>()).toBe(true);
 
     // Concrete directional PresenceComponent upcasts cleanly to 1-arg PresenceComponent<FullParams>.

@@ -34,13 +34,12 @@ In the render, each of the 2 motions can be played separately:
 
 This can be useful when choreographing a series of motions, or mixing and matching the enter and exit animations from different presence components.
 
-## Directional Parameter Adapters and Custom Merging
+## Directional Parameter Adapters
 
-For function-based presence components, `createPresenceComponent` accepts an optional second argument (`PresenceComponentOptions`) with three optional hooks:
+For function-based presence components, `createPresenceComponent` accepts an optional second argument (`PresenceComponentOptions`) with two adapter hooks (`mapInParams` and `mapOutParams`). Each adapter is optional when its directional parameter type is assignable to `MotionParams` and required otherwise:
 
 - `mapInParams`: narrows the prop type of `.In` and maps `.In` runtime parameters into `MotionParams` before merging with variant defaults.
 - `mapOutParams`: narrows the prop type of `.Out` and maps `.Out` runtime parameters into `MotionParams` before merging with variant defaults (for example, mapping `.Out`'s `duration`, `easing`, and `delay` onto `exitDuration`, `exitEasing`, and `exitDelay`).
-- `mergeParams`: customizes how overriding parameters combine onto default parameters across `createPresenceComponentVariant` layers and runtime props (for example, replacing all axes of a coupled `(fromX, fromY)` pose atomically so overriding one axis resets omitted sibling axes to `'0px'`). Custom `mergeParams` functions must be associative.
 
 Own keys with `undefined` values returned by `mapInParams` or `mapOutParams` are omitted automatically before merging, so idiomatic object destructuring never masks variant defaults:
 
@@ -61,4 +60,4 @@ const Fade = createPresenceComponent(fadePresenceFn, {
 });
 ```
 
-Variants created with `createPresenceComponentVariant` automatically inherit the directional prop contracts and flatten accumulated defaults using `mergeParams`. Components created without options keep the full `MotionParams` surface on `.In` and `.Out`.
+Variants created with `createPresenceComponentVariant` automatically inherit the directional prop contracts and flatten accumulated defaults for configured presence components. Components created without options keep the full `MotionParams` surface on `.In` and `.Out`.

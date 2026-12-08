@@ -2,7 +2,8 @@ import * as React from 'react';
 import { render } from '@testing-library/react';
 
 import type { PresenceMotionFn } from '../types';
-import { createPresenceComponent } from './createPresenceComponent';
+import type { PresenceComponentConfig } from './createPresenceComponent';
+import { PRESENCE_COMPONENT_CONFIG, createPresenceComponent } from './createPresenceComponent';
 import { createPresenceComponentVariant } from './createPresenceComponentVariant';
 
 jest.mock('./createPresenceComponent', () => {
@@ -92,43 +93,51 @@ describe('createPresenceComponentVariant', () => {
   });
 
   it('propagates directional adapters and flattens nested variant defaults', () => {
-    const mergeParams = jest.fn(
-      (
-        defaults: Partial<{ fromScale?: number; toScale?: number; duration?: number; exitDuration?: number }>,
-        overrides: Partial<{ fromScale?: number; toScale?: number; duration?: number; exitDuration?: number }>,
-      ) => ({ ...defaults, ...overrides }),
-    );
+    type ScaleParams = { fromScale?: number; toScale?: number; duration?: number; exitDuration?: number };
+    type ScaleInParams = { fromScale?: number; duration?: number };
+    type ScaleOutParams = { toScale?: number; duration?: number };
+
     const scaleFn = jest.fn(
       ({
         fromScale = 0.9,
         toScale = fromScale,
         duration = 200,
         exitDuration = duration,
-      }: {
-        element: HTMLElement;
-        fromScale?: number;
-        toScale?: number;
-        duration?: number;
-        exitDuration?: number;
-      }) => ({
+      }: { element: HTMLElement } & ScaleParams) => ({
         enter: [{ keyframes: [{ scale: `${fromScale}` }, { scale: '1' }], duration }],
         exit: [{ keyframes: [{ scale: '1' }, { scale: `${toScale}` }], duration: exitDuration }],
       }),
     );
 
     const Scale = createPresenceComponent(scaleFn, {
-      mapInParams: ({ fromScale, duration }: { fromScale?: number; duration?: number }) => ({ fromScale, duration }),
-      mapOutParams: ({ toScale, duration }: { toScale?: number; duration?: number }) => ({
+      mapInParams: ({ fromScale, duration }: ScaleInParams) => ({ fromScale, duration }),
+      mapOutParams: ({ toScale, duration }: ScaleOutParams) => ({
         toScale,
         exitDuration: duration,
       }),
-      mergeParams,
     });
 
     const ScaleFast = createPresenceComponentVariant(Scale, { fromScale: 0.8, duration: 150 });
-    const ScaleFastSubtle = createPresenceComponentVariant(ScaleFast, { toScale: 0.95, exitDuration: 100 });
+    const ScaleFastSubtle = createPresenceComponentVariant(ScaleFast, {
+      toScale: 0.95,
+      duration: undefined,
+      exitDuration: 100,
+    });
 
-    mergeParams.mockClear();
+    // Nested configured variants retain the original baseFn and pre-merged defaults without stacking closures.
+    const nestedConfig = (
+      ScaleFastSubtle as typeof ScaleFastSubtle & {
+        [PRESENCE_COMPONENT_CONFIG]?: PresenceComponentConfig<ScaleParams, ScaleInParams, ScaleOutParams>;
+      }
+    )[PRESENCE_COMPONENT_CONFIG];
+    expect(nestedConfig?.baseFn).toBe(scaleFn);
+    expect(nestedConfig?.defaults).toEqual({
+      fromScale: 0.8,
+      toScale: 0.95,
+      duration: 150,
+      exitDuration: 100,
+    });
+
     scaleFn.mockClear();
 
     render(
@@ -137,8 +146,7 @@ describe('createPresenceComponentVariant', () => {
       </ScaleFastSubtle.Out>,
     );
 
-    // Pre-merged nested defaults invoke mergeParams once at render time, with .Out duration mapped to exitDuration.
-    expect(mergeParams).toHaveBeenCalledTimes(1);
+    expect(scaleFn).toHaveBeenCalledTimes(1);
     expect(scaleFn).toHaveBeenCalledWith(
       expect.objectContaining({
         element: expect.any(HTMLElement),

@@ -544,7 +544,7 @@ describe('createPresenceComponent', () => {
     });
   });
 
-  describe('directional parameter adapters and mergeParams', () => {
+  describe('directional parameter adapters', () => {
     type TemporalFadeParams = {
       fromOpacity?: number;
       inOpacity?: number;
@@ -773,7 +773,7 @@ describe('createPresenceComponent', () => {
       expect(outAnimate).toHaveBeenCalledWith([{ opacity: 1 }, { opacity: 0.2 }], { duration: 120, fill: 'forwards' });
     });
 
-    it('supports associative coupled multi-axis mergeParams (Slide pattern) across base, variants, .In, and .Out', () => {
+    it('composes multi-axis Slide props consistently across presence variants and motion variants of .In/.Out', () => {
       type SlideParams = {
         fromX?: string;
         fromY?: string;
@@ -785,45 +785,33 @@ describe('createPresenceComponent', () => {
       type SlideInParams = { fromX?: string; fromY?: string; duration?: number };
       type SlideOutParams = { toX?: string; toY?: string; duration?: number };
 
-      const mergeSlideParams = jest.fn(
-        (defaults: Partial<SlideParams>, overrides: Partial<SlideParams>): Partial<SlideParams> => {
-          const result: Partial<SlideParams> = { ...defaults };
-          for (const key of Object.keys(overrides) as (keyof SlideParams)[]) {
-            if (overrides[key] !== undefined) {
-              (result as Record<string, unknown>)[key] = overrides[key];
-            }
-          }
-          if (overrides.fromX !== undefined || overrides.fromY !== undefined) {
-            result.fromX = overrides.fromX ?? '0px';
-            result.fromY = overrides.fromY ?? '0px';
-          }
-          if (overrides.toX !== undefined || overrides.toY !== undefined) {
-            result.toX = overrides.toX ?? '0px';
-            result.toY = overrides.toY ?? '0px';
-          }
-          return result;
-        },
-      );
-
       const slideFn: PresenceMotionFn<SlideParams> = ({
         fromX = '0px',
         fromY = '0px',
-        toX = fromX,
-        toY = fromY,
+        toX,
+        toY,
         duration = 200,
         exitDuration = duration,
-      }) => ({
-        enter: { keyframes: [{ translate: `${fromX} ${fromY}` }, { translate: '0px 0px' }], duration },
-        exit: { keyframes: [{ translate: '0px 0px' }, { translate: `${toX} ${toY}` }], duration: exitDuration },
-      });
+      }) => {
+        const hasExplicitTo = toX !== undefined || toY !== undefined;
+        const resolvedToX = hasExplicitTo ? toX ?? '0px' : fromX;
+        const resolvedToY = hasExplicitTo ? toY ?? '0px' : fromY;
+
+        return {
+          enter: { keyframes: [{ translate: `${fromX} ${fromY}` }, { translate: '0px 0px' }], duration },
+          exit: {
+            keyframes: [{ translate: '0px 0px' }, { translate: `${resolvedToX} ${resolvedToY}` }],
+            duration: exitDuration,
+          },
+        };
+      };
 
       const Slide = createPresenceComponent(slideFn, {
         mapInParams: ({ fromX, fromY, duration }: SlideInParams) => ({ fromX, fromY, duration }),
         mapOutParams: ({ toX, toY, duration }: SlideOutParams) => ({ toX, toY, exitDuration: duration }),
-        mergeParams: mergeSlideParams,
       });
 
-      // Base component: authoring toX resets toY to '0px' instead of inheriting fromY='24px'.
+      // Base component: local hasExplicitTo prevents fromY from leaking into toY when toX is authored.
       const { animateMock: baseExit, ElementMock: BaseEl } = createElementMock();
       const { rerender } = render(
         <Slide visible fromX="16px" fromY="24px" toX="32px">
@@ -841,44 +829,81 @@ describe('createPresenceComponent', () => {
         fill: 'forwards',
       });
 
-      // Variant + nested variant: flatten defaults and prevent diagonal leakage on Root, .In, and .Out.
-      const SlideDown = createPresenceComponentVariant(Slide, { fromY: '-20px' });
-      const SlideDownRight = createPresenceComponentVariant(SlideDown, { fromX: '10px' });
+      // Split-axis composition matches between createPresenceComponentVariant(Slide, { fromY }).In
+      // and createMotionComponentVariant(Slide.In, { fromY }): overriding fromX composes diagonally.
+      const SlideUp = createPresenceComponentVariant(Slide, { fromY: '20px' });
+      const SlideUpInMotionVariant = createMotionComponentVariant(Slide.In, { fromY: '20px' });
 
-      mergeSlideParams.mockClear();
-      const { animateMock: nestedIn, ElementMock: NestedEl } = createElementMock();
+      const { animateMock: presenceIn, ElementMock: PresenceInEl } = createElementMock();
       render(
-        <SlideDownRight.In>
-          <NestedEl />
-        </SlideDownRight.In>,
+        <SlideUp.In fromX="10px">
+          <PresenceInEl />
+        </SlideUp.In>,
       );
-      // Flattened nested variant invokes mergeParams once at render time (not once per nesting layer).
-      expect(mergeSlideParams).toHaveBeenCalledTimes(1);
-      expect(nestedIn).toHaveBeenCalledWith([{ translate: '10px 0px' }, { translate: '0px 0px' }], {
+
+      const { animateMock: motionIn, ElementMock: MotionInEl } = createElementMock();
+      render(
+        <SlideUpInMotionVariant fromX="10px">
+          <MotionInEl />
+        </SlideUpInMotionVariant>,
+      );
+
+      expect(presenceIn).toHaveBeenCalledWith([{ translate: '10px 20px' }, { translate: '0px 0px' }], {
+        duration: 200,
+        fill: 'forwards',
+      });
+      expect(motionIn).toHaveBeenCalledWith([{ translate: '10px 20px' }, { translate: '0px 0px' }], {
         duration: 200,
         fill: 'forwards',
       });
 
-      // .Out on SlideDown mirrors fromY='-20px' when omitted, and resets toY='0px' when toX is authored.
+      // .Out on SlideUp mirrors fromY='20px' when omitted, and exits to '32px 0px' when toX is authored.
       const { animateMock: outMirror, ElementMock: MirrorEl } = createElementMock();
       render(
-        <SlideDown.Out>
+        <SlideUp.Out>
           <MirrorEl />
-        </SlideDown.Out>,
+        </SlideUp.Out>,
       );
-      expect(outMirror).toHaveBeenCalledWith([{ translate: '0px 0px' }, { translate: '0px -20px' }], {
+      expect(outMirror).toHaveBeenCalledWith([{ translate: '0px 0px' }, { translate: '0px 20px' }], {
         duration: 200,
         fill: 'forwards',
       });
 
       const { animateMock: outOverride, ElementMock: OverrideEl } = createElementMock();
       render(
-        <SlideDown.Out toX="32px">
+        <SlideUp.Out toX="32px">
           <OverrideEl />
-        </SlideDown.Out>,
+        </SlideUp.Out>,
       );
       expect(outOverride).toHaveBeenCalledWith([{ translate: '0px 0px' }, { translate: '32px 0px' }], {
         duration: 200,
+        fill: 'forwards',
+      });
+
+      // .Out motion variant matches presence variant with mapped exit defaults (toX + duration -> exitDuration).
+      const SlideOutPresenceVariant = createPresenceComponentVariant(Slide, { toX: '24px', exitDuration: 150 });
+      const SlideOutMotionVariant = createMotionComponentVariant(Slide.Out, { toX: '24px', duration: 150 });
+
+      const { animateMock: presenceOut, ElementMock: PresenceOutEl } = createElementMock();
+      render(
+        <SlideOutPresenceVariant.Out toY="12px">
+          <PresenceOutEl />
+        </SlideOutPresenceVariant.Out>,
+      );
+
+      const { animateMock: motionOut, ElementMock: MotionOutEl } = createElementMock();
+      render(
+        <SlideOutMotionVariant toY="12px">
+          <MotionOutEl />
+        </SlideOutMotionVariant>,
+      );
+
+      expect(presenceOut).toHaveBeenCalledWith([{ translate: '0px 0px' }, { translate: '24px 12px' }], {
+        duration: 150,
+        fill: 'forwards',
+      });
+      expect(motionOut).toHaveBeenCalledWith([{ translate: '0px 0px' }, { translate: '24px 12px' }], {
+        duration: 150,
         fill: 'forwards',
       });
     });
@@ -912,7 +937,7 @@ describe('createPresenceComponent', () => {
         return motion;
       };
 
-      // Configured with mapInParams only (no mergeParams): Root and unadapted .Out strip own undefined keys,
+      // Configured with mapInParams only: Root and unadapted .Out strip own undefined keys,
       // matching createPresenceComponentVariant(Base, {}) while keeping defined falsy values (0, "").
       const WithInOnly = createPresenceComponent(recordFn, {
         mapInParams: ({ duration, easing }: Pick<InspectParams, 'duration' | 'easing'>) => ({ duration, easing }),

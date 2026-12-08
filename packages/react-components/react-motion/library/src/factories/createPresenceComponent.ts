@@ -39,15 +39,13 @@ export const PRESENCE_MOTION_DEFINITION = Symbol('PRESENCE_MOTION_DEFINITION');
 export const PRESENCE_COMPONENT_CONFIG = Symbol('PRESENCE_COMPONENT_CONFIG');
 
 /**
- * Parameter adapters and merge policy for function-based presence components.
+ * Directional parameter adapters for function-based presence components.
  *
- * - `mapInParams` / `mapOutParams` narrow and map `.In` / `.Out` runtime props into `MotionParams`
- *   before merging with variant defaults. Each adapter is optional when its directional parameter type
- *   is assignable to `MotionParams` and required otherwise. Own keys with `undefined` values in the
- *   returned object are omitted so optional destructuring never masks variant defaults. Adapters should
- *   act as pure mappers and not supply default values (defaults belong in the motion function or variant params).
- * - `mergeParams` customizes how overriding parameters combine onto default parameters across
- *   variants and runtime props (for example, atomic multi-axis pose overrides). Must be associative.
+ * `mapInParams` / `mapOutParams` narrow and map `.In` / `.Out` runtime props into `MotionParams`
+ * before merging with variant defaults. Each adapter is optional when its directional parameter type
+ * is assignable to `MotionParams` and required otherwise. Own keys with `undefined` values in the
+ * returned object are omitted so optional destructuring never masks variant defaults. Adapters should
+ * act as pure mappers and not supply default values (defaults belong in the motion function or variant params).
  */
 export type PresenceComponentOptions<
   MotionParams extends Record<string, MotionParam>,
@@ -70,10 +68,7 @@ export type PresenceComponentOptions<
     : {
         /** Maps `.Out` runtime parameters into `MotionParams` before merging with variant defaults. */
         mapOutParams: (params: OutParams) => Partial<MotionParams>;
-      }) & {
-    /** Merges default parameters with overriding parameters across variants and runtime props. */
-    mergeParams?: (defaults: Partial<MotionParams>, overrides: Partial<MotionParams>) => Partial<MotionParams>;
-  };
+      });
 
 /**
  * @internal
@@ -178,22 +173,19 @@ export function createPresenceComponent<
 ): PresenceComponent<MotionParams, InParams, OutParams> {
   const mapInParams = options?.mapInParams;
   const mapOutParams = options?.mapOutParams;
-  const mergeParams = options?.mergeParams;
   const snapshotOptions =
     options !== undefined
-      ? ({ mapInParams, mapOutParams, mergeParams } as PresenceComponentOptions<MotionParams, InParams, OutParams>)
+      ? ({ mapInParams, mapOutParams } as PresenceComponentOptions<MotionParams, InParams, OutParams>)
       : undefined;
 
   const resolvedFn: PresenceMotionFn<MotionParams> | undefined =
     typeof value === 'function'
       ? snapshotOptions !== undefined
-        ? ({ element, ...params }) => {
-            const clean = stripUndefined<MotionParams>(params as unknown as Partial<MotionParams>);
-            return value({
-              ...(mergeParams ? mergeParams({}, clean) : clean),
+        ? ({ element, ...params }) =>
+            value({
+              ...stripUndefined<MotionParams>(params as unknown as Partial<MotionParams>),
               element,
-            } as { element: HTMLElement } & MotionParams);
-          }
+            } as { element: HTMLElement } & MotionParams)
         : value
       : undefined;
 
