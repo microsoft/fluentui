@@ -177,3 +177,24 @@ describe('useTagPickerControl_unstable', () => {
     expect(setOpen).not.toHaveBeenCalled();
   });
 });
+
+describe('useTagPickerControlBase_unstable root props', () => {
+  it('does not forward component props to the root slot', () => {
+    const ref = React.createRef<HTMLDivElement>();
+    const { result } = renderHook(
+      () => useTagPickerControlBase_unstable({ expandIcon: {}, secondaryAction: {}, toggleOn: 'click' }, ref),
+      { wrapper: wrap() },
+    );
+
+    expect(Object.keys(result.current.root).sort()).toEqual([
+      'aria-owns',
+      'onBlur',
+      'onClick',
+      'onMouseDown',
+      'onMouseDownCapture',
+      'onMouseLeave',
+      'onPointerCancel',
+      'ref',
+    ]);
+  });
+});
