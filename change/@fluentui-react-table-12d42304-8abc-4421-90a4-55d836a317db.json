@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix(react-table): provide radio positions and set sizes for single-select table rows",
+  "packageName": "@fluentui/react-table",
+  "email": "paulmardling@microsoft.com"
+}
