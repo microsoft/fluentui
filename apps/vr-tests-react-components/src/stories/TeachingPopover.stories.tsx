@@ -12,6 +12,7 @@ import {
   TeachingPopoverTrigger,
 } from '@fluentui/react-teaching-popover';
 import type { TeachingPopoverProps } from '@fluentui/react-teaching-popover';
+import { tokens } from '@fluentui/react-theme';
 
 import { DARK_MODE, HIGH_CONTRAST, getStoryVariant, TestWrapperDecoratorTallFixedWidth } from '../utilities';
 
@@ -60,7 +61,7 @@ const useStyles = makeStyles({
   wideContent: {
     boxSizing: 'border-box',
     width: '400px',
-    ...shorthands.border('1px', 'dashed', 'red'),
+    ...shorthands.border('1px', 'dashed', tokens.colorPaletteRedBorder2),
   },
   wideSurface: {
     width: '400px',
@@ -68,7 +69,7 @@ const useStyles = makeStyles({
   smallViewport: {
     width: '280px',
     height: '300px',
-    ...shorthands.border('2px', 'dashed', 'red'),
+    ...shorthands.border('2px', 'dashed', tokens.colorPaletteRedBorder2),
   },
 });
 
