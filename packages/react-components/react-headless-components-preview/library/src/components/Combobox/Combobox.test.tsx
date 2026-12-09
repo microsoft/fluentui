@@ -2,6 +2,7 @@ import * as React from 'react';
 import { fireEvent, render } from '@testing-library/react';
 import { Field } from '@fluentui/react-field';
 import { isConformant } from '../../testing/isConformant';
+import { pressTabWithTabsterMoveFocus } from '../../testing/pressTabWithTabsterMoveFocus';
 import { Combobox } from './Combobox';
 import { Option } from '../Dropdown/Option';
 
@@ -146,6 +147,38 @@ describe('Combobox', () => {
 
     expect(onOptionSelect).toHaveBeenCalledTimes(1);
     expect(onOptionSelect.mock.calls[0][1]).toMatchObject({ optionValue: 'Cat', selectedOptions: ['Cat'] });
+  });
+
+  describe('tabster:movefocus', () => {
+    it('selects the active option when the Tab keydown is stopped before React receives it', () => {
+      const onOptionSelect = jest.fn();
+      const { getByRole } = render(
+        <Combobox defaultOpen onOptionSelect={onOptionSelect}>
+          <Option>Cat</Option>
+          <Option>Dog</Option>
+        </Combobox>,
+      );
+
+      pressTabWithTabsterMoveFocus(getByRole('combobox'));
+
+      expect(onOptionSelect).toHaveBeenCalledTimes(1);
+      expect(onOptionSelect.mock.calls[0][1]).toMatchObject({ optionValue: 'Cat', selectedOptions: ['Cat'] });
+    });
+
+    it('selects once when both Tabster and React handle the same Tab keydown', () => {
+      const onOptionSelect = jest.fn();
+      const { getByRole } = render(
+        <Combobox defaultOpen onOptionSelect={onOptionSelect}>
+          <Option>Cat</Option>
+          <Option>Dog</Option>
+        </Combobox>,
+      );
+
+      pressTabWithTabsterMoveFocus(getByRole('combobox'), { propagateKeyDown: true });
+
+      expect(onOptionSelect).toHaveBeenCalledTimes(1);
+      expect(onOptionSelect.mock.calls[0][1]).toMatchObject({ optionValue: 'Cat', selectedOptions: ['Cat'] });
+    });
   });
 
   describe('inside Field', () => {

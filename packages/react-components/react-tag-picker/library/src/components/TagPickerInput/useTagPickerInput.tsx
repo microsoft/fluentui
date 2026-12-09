@@ -12,7 +12,7 @@ import { useActiveDescendantContext } from '@fluentui/react-aria';
 import { useTagPickerContext_unstable } from '../../contexts/TagPickerContext';
 import { useMergedRefs, useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import { ArrowLeft, Backspace, Enter, Space } from '@fluentui/keyboard-keys';
-import { useInputTriggerSlot, useSelectOptionOnMoveFocus } from '@fluentui/react-combobox';
+import { useInputTriggerSlot } from '@fluentui/react-combobox';
 import { useFieldControlProps_unstable } from '@fluentui/react-field';
 import { tagPickerInputCSSRules } from '../../utils/tokens';
 import { useFocusFinders } from '@fluentui/react-tabster';
@@ -158,18 +158,6 @@ export const useTagPickerInput_unstable = (
   const size = useTagPickerContext_unstable(ctx => ctx.size);
   const triggerRef = useTagPickerContext_unstable(ctx => ctx.triggerRef as React.RefObject<HTMLInputElement>);
   const selectedOptions = useTagPickerContext_unstable(ctx => ctx.selectedOptions);
-  const getOptionById = useTagPickerContext_unstable(ctx => ctx.getOptionById);
-  const selectOption = useTagPickerContext_unstable(ctx => ctx.selectOption);
-  const multiselect = useTagPickerContext_unstable(ctx => ctx.selectionMode === 'multiselect');
-  const { controller: activeDescendantController } = useActiveDescendantContext();
-  const selectOptionOnMoveFocusRef = useSelectOptionOnMoveFocus<HTMLInputElement>({
-    activeDescendantController,
-    getOptionById,
-    multiselect,
-    open,
-    selectOption,
-  });
-  const rootRef = useMergedRefs(baseState.root.ref, selectOptionOnMoveFocusRef);
 
   // Stretching the input while typing is a styling concern, so it lives here rather than in the base hook.
   useIsomorphicLayoutEffect(() => {
@@ -196,7 +184,6 @@ export const useTagPickerInput_unstable = (
     root: {
       ...useTabsterEscapeIgnore(baseState.root, open),
       ...baseState.root,
-      ref: rootRef,
     },
   };
 };

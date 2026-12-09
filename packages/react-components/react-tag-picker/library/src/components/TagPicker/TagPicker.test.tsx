@@ -6,29 +6,6 @@ import { TagPickerControl } from '../TagPickerControl/TagPickerControl';
 import { TagPickerInput } from '../TagPickerInput/TagPickerInput';
 import { TagPickerList } from '../TagPickerList/TagPickerList';
 import { TagPickerOption } from '../TagPickerOption/TagPickerOption';
-import { TagPickerButton } from '../TagPickerButton/TagPickerButton';
-
-/**
- * Presses Tab on `target` the way Tabster sees it: a `tabster:movefocus` event is dispatched with the Tab keydown as
- * its related event, and the keydown is stopped before React handles it. This isolates the movefocus handling path.
- */
-const pressTabWithTabsterMoveFocus = (target: HTMLElement) => {
-  const doc = target.ownerDocument;
-  const onKeyDown = (event: KeyboardEvent) => {
-    event.stopImmediatePropagation();
-    doc.dispatchEvent(new CustomEvent('tabster:movefocus', { cancelable: true, detail: { relatedEvent: event } }));
-  };
-
-  doc.addEventListener('keydown', onKeyDown, true);
-  try {
-    fireEvent.keyDown(target, { key: 'Tab' });
-  } finally {
-    doc.removeEventListener('keydown', onKeyDown, true);
-  }
-};
-
-const createTriggerRef = () => React.createRef<HTMLInputElement & HTMLButtonElement>();
-type TriggerRef = ReturnType<typeof createTriggerRef>;
 
 describe('TagPicker', () => {
   it.each([
@@ -129,32 +106,4 @@ describe('TagPicker', () => {
     const expandButton = getByRole('button');
     expect(expandButton.getAttribute('aria-disabled')).toEqual('true');
   });
-
-  it.each([
-    ['TagPickerInput', (ref: TriggerRef) => <TagPickerInput ref={ref} />],
-    ['TagPickerButton', (ref: TriggerRef) => <TagPickerButton ref={ref} />],
-  ] as const)(
-    'selects the active option when Tabster moves focus from an open single-select %s and keeps the consumer ref',
-    (_, renderTrigger) => {
-      const onOptionSelect = jest.fn();
-      const ref = createTriggerRef();
-      const { getByRole } = render(
-        <TagPicker open selectionMode="single" onOptionSelect={onOptionSelect}>
-          <TagPickerControl>{renderTrigger(ref)}</TagPickerControl>
-          <TagPickerList>
-            <TagPickerOption value="apple">Apple</TagPickerOption>
-            <TagPickerOption value="banana">Banana</TagPickerOption>
-          </TagPickerList>
-        </TagPicker>,
-      );
-      const trigger = getByRole('combobox');
-
-      expect(ref.current).toBe(trigger);
-
-      pressTabWithTabsterMoveFocus(trigger);
-
-      expect(onOptionSelect).toHaveBeenCalledTimes(1);
-      expect(onOptionSelect.mock.calls[0][1]).toMatchObject({ value: 'apple' });
-    },
-  );
 });

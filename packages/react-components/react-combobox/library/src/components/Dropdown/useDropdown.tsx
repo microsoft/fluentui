@@ -22,7 +22,6 @@ import { useButtonTriggerSlot } from './useButtonTriggerSlot';
 import type { ComboboxOpenEvents } from '../Combobox/Combobox.types';
 import { isComboboxOptionElement } from '../../utils/isComboboxOptionElement';
 import { useTabsterEscapeIgnore } from '../../hooks/useTabsterEscapeIgnore';
-import { useSelectOptionOnMoveFocus } from '../../hooks/useSelectOptionOnMoveFocus';
 
 /**
  * Create the base state required to render Dropdown, without design-only props.
@@ -176,15 +175,6 @@ export const useDropdown_unstable = (props: DropdownProps, ref: React.Ref<HTMLBu
     baseState.expandIcon.children ??= <ChevronDownIcon />;
   }
 
-  const selectOptionOnMoveFocusRef = useSelectOptionOnMoveFocus<HTMLButtonElement>({
-    activeDescendantController: baseState.activeDescendantController,
-    getOptionById: baseState.getOptionById,
-    multiselect: baseState.multiselect,
-    open: baseState.open,
-    selectOption: baseState.selectOption,
-  });
-  const buttonRef = useMergedRefs(baseState.button.ref, selectOptionOnMoveFocusRef);
-
   return {
     ...baseState,
     appearance,
@@ -192,7 +182,6 @@ export const useDropdown_unstable = (props: DropdownProps, ref: React.Ref<HTMLBu
     button: {
       ...useTabsterEscapeIgnore(baseState.button, baseState.open),
       ...baseState.button,
-      ref: buttonRef,
     },
   };
 };

@@ -833,7 +833,7 @@ describe('Dropdown', () => {
       expect(onOptionSelect.mock.calls[0][1]).toMatchObject({ optionValue: 'Red', selectedOptions: ['Red'] });
     });
 
-    it('is not handled by useDropdownBase_unstable', () => {
+    it('selects the active option when Tabster moves focus with useDropdownBase_unstable', () => {
       const onOptionSelect = jest.fn();
       const { getByRole } = render(
         <DropdownBase defaultOpen onOptionSelect={onOptionSelect}>
@@ -844,7 +844,8 @@ describe('Dropdown', () => {
 
       pressTabWithTabsterMoveFocus(getByRole('combobox'));
 
-      expect(onOptionSelect).not.toHaveBeenCalled();
+      expect(onOptionSelect).toHaveBeenCalledTimes(1);
+      expect(onOptionSelect.mock.calls[0][1]).toMatchObject({ optionValue: 'Red', selectedOptions: ['Red'] });
     });
 
     it('selects the active option on Tab keydown with useDropdownBase_unstable', () => {

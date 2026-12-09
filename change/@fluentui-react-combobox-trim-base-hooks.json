@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "perf: trim Combobox and Dropdown base hooks; tabster:movefocus Tab selection is wired in the styled hooks only",
+  "comment": "perf: trim Combobox, Dropdown and Listbox base hooks",
   "packageName": "@fluentui/react-combobox",
   "email": "dmytrokirpa@microsoft.com",
   "dependentChangeType": "patch"
