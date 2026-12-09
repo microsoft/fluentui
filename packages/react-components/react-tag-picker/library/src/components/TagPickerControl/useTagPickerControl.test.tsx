@@ -25,6 +25,7 @@ const makeContext = (overrides: Partial<TagPickerContextValue> = {}): TagPickerC
   value: undefined,
   popoverId: 'control-popover-id',
   size: 'medium',
+  selectionMode: 'multiselect',
   appearance: 'outline',
   disabled: false,
   ...overrides,
@@ -174,5 +175,26 @@ describe('useTagPickerControl_unstable', () => {
     } as unknown as React.MouseEvent<HTMLDivElement>);
 
     expect(setOpen).not.toHaveBeenCalled();
+  });
+});
+
+describe('useTagPickerControlBase_unstable root props', () => {
+  it('does not forward component props to the root slot', () => {
+    const ref = React.createRef<HTMLDivElement>();
+    const { result } = renderHook(
+      () => useTagPickerControlBase_unstable({ expandIcon: {}, secondaryAction: {}, toggleOn: 'click' }, ref),
+      { wrapper: wrap() },
+    );
+
+    expect(Object.keys(result.current.root).sort()).toEqual([
+      'aria-owns',
+      'onBlur',
+      'onClick',
+      'onMouseDown',
+      'onMouseDownCapture',
+      'onMouseLeave',
+      'onPointerCancel',
+      'ref',
+    ]);
   });
 });

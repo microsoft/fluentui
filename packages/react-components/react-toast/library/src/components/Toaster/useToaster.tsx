@@ -7,12 +7,52 @@ import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts
 import { useFocusableGroup } from '@fluentui/react-tabster';
 import { Escape } from '@fluentui/keyboard-keys';
 import type { ToasterProps, ToasterState } from './Toaster.types';
-import type { ToastPosition } from '../../state';
+import type { ToasterOptions, ToastOptions, ToastPosition } from '../../state';
 import { TOAST_POSITIONS, useToaster } from '../../state';
 import type { Announce } from '../AriaLive';
 import { ToastContainer } from '../ToastContainer';
 import { useToasterFocusManagement_unstable } from './useToasterFocusManagement';
 import { useToastAnnounce } from './useToastAnnounce';
+
+/**
+ * `createToaster` copies its options onto every toast and they are only read once, on mount.
+ * Toasts receive the Toaster settings, the toast lifecycle options and the Toaster props that are valid on a `div`.
+ * Other Toaster props are not forwarded to toasts, as they were previously filtered out of the toast root.
+ */
+const getToasterOptions = (
+  props: Omit<ToasterProps, 'offset' | 'announce' | 'mountNode' | 'inline'> &
+    Partial<Pick<ToastOptions, 'politeness' | 'intent' | 'onStatusChange'>>,
+  nativeProps: object,
+): Partial<ToasterOptions> => {
+  const {
+    position,
+    timeout,
+    pauseOnWindowBlur,
+    pauseOnHover,
+    priority,
+    toasterId,
+    limit,
+    shortcuts,
+    politeness,
+    intent,
+    onStatusChange,
+  } = props;
+
+  return {
+    ...nativeProps,
+    position,
+    timeout,
+    pauseOnWindowBlur,
+    pauseOnHover,
+    priority,
+    toasterId,
+    limit,
+    shortcuts,
+    politeness,
+    intent,
+    onStatusChange,
+  } as Partial<ToasterOptions>;
+};
 
 /**
  * Create the state required to render Toaster.
@@ -22,17 +62,15 @@ import { useToastAnnounce } from './useToastAnnounce';
 export const useToaster_unstable = (props: ToasterProps): ToasterState => {
   const { offset, announce: announceProp, mountNode, inline = false, ...rest } = props;
   const announceRef = React.useRef<Announce>(() => null);
+  const nativeProps = getIntrinsicElementProps<ExtractSlotProps<Slot<'div'>>>('div', rest);
   const { toastsToRender, isToastVisible, pauseAllToasts, playAllToasts, tryRestoreFocus, closeAllToasts } =
-    useToaster<HTMLDivElement>(rest);
+    useToaster<HTMLDivElement>(getToasterOptions(rest, nativeProps));
   const announce = React.useCallback<Announce>((message, options) => announceRef.current(message, options), []);
   const { dir } = useFluent();
 
-  const { onKeyDown: onKeyDownProp, ...rootProps } = slot.always(
-    getIntrinsicElementProps<ExtractSlotProps<Slot<'div'>>>('div', rest),
-    {
-      elementType: 'div',
-    },
-  );
+  const { onKeyDown: onKeyDownProp, ...rootProps } = slot.always(nativeProps, {
+    elementType: 'div',
+  });
   const focusableGroupAttr = useFocusableGroup({
     tabBehavior: 'limited-trap-focus',
     ignoreDefaultKeydown: { Escape: true },
