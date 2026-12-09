@@ -17,6 +17,7 @@ export type {
   CarouselPart,
 } from './carouselContext';
 export { useCarouselContext, useCarouselNavContext, useCarouselPageContext } from './carouselContext';
+export { markCarouselPart } from './carouselUtils';
 
 export { CarouselViewport, renderCarouselViewport, useCarouselViewport } from './CarouselViewport';
 export type { CarouselViewportProps, CarouselViewportSlots, CarouselViewportState } from './CarouselViewport';

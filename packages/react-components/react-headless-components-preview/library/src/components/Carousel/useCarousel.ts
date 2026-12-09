@@ -73,7 +73,7 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
             'CarouselPage for each child of CarouselViewport; only the first is used.',
         );
       }
-      return () => undefined;
+      return undefined;
     }
     pages.set(index, element);
     return () => {

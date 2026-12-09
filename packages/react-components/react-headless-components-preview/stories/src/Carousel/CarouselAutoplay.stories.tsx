@@ -50,9 +50,7 @@ export const Autoplay = (): React.ReactNode => (
   <div className={styles.example}>
     <Carousel aria-label="Featured workshops" className={styles.carousel} circular>
       <CarouselAutoplayButton className={`${styles.button} ${styles.playback}`} />
-      <CarouselPrevious>
-        <ChevronLeftRegular />
-      </CarouselPrevious>
+      <CarouselPrevious button={{ className: styles.button, children: <ChevronLeftRegular /> }} />
       <CarouselViewport className={styles.viewport}>
         {workshops.map(workshop => (
           <CarouselPage key={workshop.title}>
@@ -65,9 +63,7 @@ export const Autoplay = (): React.ReactNode => (
           </CarouselPage>
         ))}
       </CarouselViewport>
-      <CarouselNext>
-        <ChevronRightRegular />
-      </CarouselNext>
+      <CarouselNext button={{ className: styles.button, children: <ChevronRightRegular /> }} />
       <CarouselNav className={styles.nav}>
         {() => <CarouselNavButton className={styles.navButton} indicator={{ className: styles.indicator }} />}
       </CarouselNav>

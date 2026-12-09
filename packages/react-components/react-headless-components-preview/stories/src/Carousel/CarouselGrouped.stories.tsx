@@ -17,9 +17,7 @@ const CAROUSEL_PAGES = [{ slides: ['Woodland', 'Wetland'] }, { slides: ['Meadow'
 export const Grouped = (): React.ReactNode => (
   <div className={styles.example}>
     <Carousel aria-label="Field notes" className={styles.carousel} dir="rtl">
-      <CarouselPrevious>
-        <ChevronLeftRegular />
-      </CarouselPrevious>
+      <CarouselPrevious button={{ className: styles.button, children: <ChevronLeftRegular /> }} />
       <CarouselViewport className={`${styles.viewport} ${styles.grouped}`}>
         {CAROUSEL_PAGES.map((page, index) => (
           <CarouselPage key={index}>
@@ -35,9 +33,7 @@ export const Grouped = (): React.ReactNode => (
           </CarouselPage>
         ))}
       </CarouselViewport>
-      <CarouselNext>
-        <ChevronRightRegular />
-      </CarouselNext>
+      <CarouselNext button={{ className: styles.button, children: <ChevronRightRegular /> }} />
       <CarouselNav className={styles.nav}>
         {() => <CarouselNavButton className={styles.navButton} indicator={{ className: styles.indicator }} />}
       </CarouselNav>

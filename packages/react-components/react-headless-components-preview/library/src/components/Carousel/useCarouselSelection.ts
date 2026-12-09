@@ -12,6 +12,25 @@ const isFiniteAndRunning = (animation: Animation): boolean =>
   animation.playbackRate !== 0 &&
   Number.isFinite(animation.effect?.getComputedTiming().endTime);
 
+/** Milliseconds left until an animation ends at its current rate; Infinity when it isn't advancing. */
+const getRemainingTime = (animation: Animation): number => {
+  const endTime = Number(animation.effect?.getComputedTiming().endTime);
+  const rate = Math.abs(animation.playbackRate);
+  if (animation.playState !== 'running' || !rate || !Number.isFinite(endTime)) {
+    return Infinity;
+  }
+  return Math.max(0, endTime - Number(animation.currentTime ?? 0)) / rate;
+};
+
+/** Extra time a page animation gets past its planned end before the change settles without it. */
+const SETTLE_GRACE = 1000;
+
+/**
+ * A requested index as a whole page number. Fractions round down; NaN selects the first page, while Infinity still
+ * clamps to the last.
+ */
+const toPageIndex = (value: number): number => (Number.isNaN(value) ? 0 : Math.trunc(value));
+
 /** Animations on the page element itself; ones inside the slides (a looping spinner, a hover effect) don't count. */
 const getPageAnimations = (page: HTMLElement): Animation[] =>
   typeof page.getAnimations === 'function' ? page.getAnimations() : [];
@@ -63,9 +82,11 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
     defaultState: options.defaultActiveIndex,
     initialState: 0,
   });
-  const index = paged ? Math.min(Math.max(0, requested), Math.max(0, pageCount - 1)) : 0;
-  // Pages are counted after the first render; until then, keep `defaultActiveIndex` as requested.
-  const pagesKnown = React.useRef(false);
+  const target = toPageIndex(requested);
+  const index = paged ? Math.min(Math.max(0, target), Math.max(0, pageCount - 1)) : 0;
+  // The requested value that has been a rendered page. Only that one is clamped when pages go away: a
+  // `defaultActiveIndex` for pages that haven't arrived yet (a placeholder first, then the data) is kept.
+  const reached = React.useRef<number | undefined>(undefined);
   const [view, setView] = React.useState<CarouselView>({
     paged,
     index,
@@ -77,6 +98,36 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
   const pending = React.useRef<{ index: number; direction: 1 | -1 } | undefined>(undefined);
   const recovery = React.useRef<Element | null>(null);
   const skipMotion = React.useRef(false);
+  // The page that last held focus in this viewport. When it is removed, focus would otherwise drop to the body.
+  const focusedPage = React.useRef<Element | null>(null);
+
+  React.useEffect(() => {
+    if (!targetDocument) {
+      return;
+    }
+    const onFocusIn = (event: FocusEvent) => {
+      const viewport = viewportRef.current;
+      let node = event.target as Node | null;
+      while (node && node.parentNode !== viewport) {
+        node = node.parentNode;
+      }
+      focusedPage.current = viewport && node?.nodeType === 1 ? (node as Element) : null;
+    };
+    // Focus moving to nothing (a click on the page background) is not a removal: forget the page. Removing the focused
+    // element fires no focusout in some browsers, and when it does, the element is already disconnected.
+    const onFocusOut = (event: FocusEvent) => {
+      const blurred = event.target as Node | null;
+      if (!event.relatedTarget && blurred?.isConnected) {
+        focusedPage.current = null;
+      }
+    };
+    targetDocument.addEventListener('focusin', onFocusIn);
+    targetDocument.addEventListener('focusout', onFocusOut);
+    return () => {
+      targetDocument.removeEventListener('focusin', onFocusIn);
+      targetDocument.removeEventListener('focusout', onFocusOut);
+    };
+  }, [targetDocument, viewportRef]);
 
   const settle = useEventCallback((restoreFocus = true) => {
     // The animations belong to the page styles: removing `data-outgoing` and hiding the group in one commit ends them.
@@ -99,20 +150,27 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
   });
 
   useIsomorphicLayoutEffect(() => {
-    // Pages are counted after the first render, so clamp an uncontrolled selection only once they are known, even if
-    // the collection stops paging: shrinking to one page and growing back must not return to a removed page. Zero
-    // pages means the viewport is gone for now (unmounted, or hidden by Suspense), not that every page was removed,
-    // so it keeps the selection for when the pages come back.
-    pagesKnown.current ||= pageCount > 0;
-    const clamped = Math.min(Math.max(0, requested), Math.max(0, pageCount - 1));
-    if (pagesKnown.current && pageCount > 0 && requested !== clamped && options.activeIndex === undefined) {
-      setRequested(clamped);
+    // Clamp an uncontrolled selection once it has been a rendered page, even if the collection stops paging:
+    // shrinking to one page and growing back must not return to a removed page. A selection that was never rendered
+    // waits for its page. Zero pages means the viewport is gone for now (unmounted, or hidden by Suspense), not that
+    // every page was removed, so it keeps the selection for when the pages come back.
+    if (target >= 0 && target < pageCount) {
+      reached.current = requested;
+    }
+    if (reached.current === requested && pageCount > 0 && target >= pageCount && options.activeIndex === undefined) {
+      setRequested(pageCount - 1);
     }
     const viewport = viewportRef.current;
+    // The focused page was removed, so the browser moved focus to the body: give it to the selected page.
+    const removed = focusedPage.current;
+    const active = viewport ? getActiveElement(viewport) : null;
+    const lost = !!removed && !removed.isConnected && (!active || active === viewport?.ownerDocument.body);
+    if (lost) {
+      focusedPage.current = null;
+    }
     if (view.paged !== paged) {
       // The DOM still shows the static collection. Move only focus the upcoming hidden/inert update would displace.
       if (paged && viewport) {
-        const active = getActiveElement(viewport);
         const selected = getPage(index);
         if (selected && active && active !== viewport && viewport.contains(active) && !selected.contains(active)) {
           focusCarouselPage(selected);
@@ -124,9 +182,12 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
       return;
     }
     if (view.index === index) {
+      const page = lost && paged ? getPage(index) : undefined;
+      if (page) {
+        focusCarouselPage(page);
+      }
       return;
     }
-    const active = viewport ? getActiveElement(viewport) : null;
     // Only this carousel's own Previous/Next buttons anchor focus; a nested carousel's are content. Ownership comes
     // from the control registry, so an arrow a render function portals outside the root still counts.
     const action = getOwnCarouselAction(viewportRef, active);
@@ -137,8 +198,8 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
     const anchor = action === 'previous' || action === 'next' ? action : undefined;
     const boundary =
       !options.circular && ((anchor === 'previous' && index === 0) || (anchor === 'next' && index === pageCount - 1));
-    recovery.current = inContent || boundary ? focused : null;
-    skipMotion.current = inContent;
+    recovery.current = inContent || boundary ? focused : lost ? removed : null;
+    skipMotion.current = inContent || lost;
     const direction = pending.current?.index === index ? pending.current.direction : index > view.index ? 1 : -1;
     pending.current = undefined;
     setView({
@@ -156,6 +217,7 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
     options.circular,
     view.paged,
     view.index,
+    target,
     pageCount,
     paged,
     viewportRef,
@@ -194,8 +256,23 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
         settle();
       }
     });
+    // An animation that is paused or slowed after it started would hold the change, and autoplay with it, forever:
+    // past the planned end, settle unless one is still advancing toward its end.
+    const win = targetDocument?.defaultView;
+    let timer: number | undefined;
+    const check = () => {
+      const remaining = Math.max(...finite.map(getRemainingTime).filter(Number.isFinite), -1);
+      if (remaining < 0 || !finite.some(animation => animation.playState === 'running' && animation.playbackRate)) {
+        settle();
+      } else {
+        timer = win?.setTimeout(check, remaining + SETTLE_GRACE);
+      }
+    };
+    const planned = Math.max(...finite.map(getRemainingTime).filter(Number.isFinite), 0);
+    timer = win?.setTimeout(check, planned + SETTLE_GRACE);
     return () => {
       disposed = true;
+      win?.clearTimeout(timer);
     };
   }, [
     view.busy,

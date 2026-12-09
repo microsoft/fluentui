@@ -83,7 +83,7 @@ export type CarouselContextValue = {
     getSlideLabel: (position: number, total: number, name?: string) => string;
     register: (part: CarouselPart, available?: boolean) => () => void;
     setPageCount: (pageCount: number) => void;
-    registerPage: (index: number, element: HTMLElement) => () => void;
+    registerPage: (index: number, element: HTMLElement) => (() => void) | undefined;
     getPage: (index: number) => HTMLElement | undefined;
     select: (index: number, event: React_2.MouseEvent<HTMLElement> | React_2.KeyboardEvent<HTMLElement>) => void;
     previous: (event: React_2.MouseEvent<HTMLElement>) => void;
@@ -273,6 +273,9 @@ export type CarouselViewportState = ComponentState<CarouselViewportSlots> & {
     };
     pageCount: number;
 };
+
+// @public
+export const markCarouselPart: <T extends React_2.ElementType>(component: T, part: "page" | "card") => T;
 
 // @public
 export type NavButtonRenderFunction = (index: number) => React_2.ReactNode;

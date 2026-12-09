@@ -39,7 +39,13 @@ export const useCarouselViewport = (
     const slideTotal = known ? counts.reduce<number>((sum, count) => sum + (count ?? 0), 0) : undefined;
     const values: CarouselViewportContextValue[] = [];
     for (let pageIndex = 0, offset = 0; pageIndex < counts.length; offset += counts[pageIndex] ?? 0, pageIndex++) {
-      values.push({ pageCount, pageIndex, slideOffset: known ? offset : undefined, slideTotal });
+      values.push({
+        pageCount,
+        pageIndex,
+        slideOffset: known ? offset : undefined,
+        slideCount: known ? counts[pageIndex] : undefined,
+        slideTotal,
+      });
     }
     return values;
   }, [pageCount, slideCountKey]);
@@ -80,7 +86,6 @@ export const useCarouselViewport = (
         id: viewportId,
         // A static collection has nothing to announce; a paged one announces settled pages unless playing.
         'aria-live': paged && !playing ? ('polite' as const) : ('off' as const),
-        'aria-atomic': paged || undefined,
         'aria-busy': busy,
         'data-paged': toDataAttributeValue(paged),
         'data-buttons': toDataAttributeValue(buttons),

@@ -27,9 +27,7 @@ export const Controlled = (): React.ReactNode => {
         activeIndex={index}
         onActiveIndexChange={(_, data) => setIndex(data.index)}
       >
-        <CarouselPrevious>
-          <ChevronLeftRegular />
-        </CarouselPrevious>
+        <CarouselPrevious button={{ className: styles.button, children: <ChevronLeftRegular /> }} />
         <CarouselViewport className={styles.viewport}>
           {notes.map(note => (
             <CarouselPage key={note}>
@@ -42,9 +40,7 @@ export const Controlled = (): React.ReactNode => {
             </CarouselPage>
           ))}
         </CarouselViewport>
-        <CarouselNext>
-          <ChevronRightRegular />
-        </CarouselNext>
+        <CarouselNext button={{ className: styles.button, children: <ChevronRightRegular /> }} />
         <CarouselNav className={styles.nav}>
           {() => <CarouselNavButton className={styles.navButton} indicator={{ className: styles.indicator }} />}
         </CarouselNav>

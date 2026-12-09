@@ -39,28 +39,94 @@ export const flattenChildren = (children: React.ReactNode, path: readonly string
       : [{ key: JSON.stringify(childPath), node: child }];
   });
 
+const carouselPartKey = Symbol.for('fluentui.carouselPart');
+
 /**
- * The number of slides in a viewport child, when it is a `pageType` element whose children (fragments flattened) are
- * all `cardType` elements. Any other child might render slides of its own, so the count is unknown.
+ * Marks a component that renders `CarouselPage` or `CarouselCard`, like a styled wrapper built from `useCarouselPage`
+ * or `useCarouselCard`, so the carousel numbers its slides as it numbers the built-in ones. Returns the component.
+ */
+export const markCarouselPart = <T extends React.ElementType>(component: T, part: 'page' | 'card'): T => {
+  (component as unknown as Record<symbol, string>)[carouselPartKey] = part;
+  return component;
+};
+
+/** Whether a node is an element of the built-in part, or of a component marked as that part. */
+export const isCarouselPart = (
+  node: React.ReactNode,
+  builtIn: React.ElementType,
+  part: 'page' | 'card',
+): node is React.ReactElement<Record<string, unknown>> => {
+  if (!React.isValidElement(node)) {
+    return false;
+  }
+  const type = node.type as unknown as Record<symbol, unknown> | string | undefined;
+  return (
+    node.type === builtIn ||
+    (typeof type === 'object' || typeof type === 'function' ? type?.[carouselPartKey] === part : false)
+  );
+};
+
+/**
+ * Whether content shows text that names it, so a default `aria-label` would contradict the visible label. Text inside
+ * `aria-hidden` elements doesn't count, and components can't be inspected, so they don't either.
+ */
+export const hasVisibleText = (node: React.ReactNode): boolean =>
+  typeof node !== 'function' &&
+  flattenChildren(node).some(({ node: child }) => {
+    if (typeof child === 'string') {
+      return child.trim() !== '';
+    }
+    if (typeof child === 'number') {
+      return true;
+    }
+    if (!React.isValidElement<{ children?: React.ReactNode; 'aria-hidden'?: unknown }>(child)) {
+      return false;
+    }
+    const hidden = child.props['aria-hidden'];
+    return (
+      typeof child.type === 'string' && hidden !== true && hidden !== 'true' && hasVisibleText(child.props.children)
+    );
+  });
+
+/** A card that is hidden or inert is no slide a user can reach, so it gets no position. */
+export const isSlideHidden = (card: React.ReactElement<Record<string, unknown>>): boolean =>
+  isControlHidden(card.props as { hidden?: boolean; inert?: boolean });
+
+/** Content that can't render a slide: text, and plain elements whose own content can't either. */
+const isSlideFree = (node: React.ReactNode): boolean =>
+  !React.isValidElement<{ children?: unknown }>(node)
+    ? typeof node !== 'object' || node === null
+    : typeof node.type === 'string' &&
+      typeof node.props.children !== 'function' &&
+      flattenChildren(node.props.children as React.ReactNode).every(child => isSlideFree(child.node));
+
+/**
+ * The number of slides in a viewport child, when it is a page element whose children (fragments flattened) are cards,
+ * or content that can't contain a card, like a heading. Any other child might render slides of its own, so the count
+ * is unknown. Hidden and inert cards don't count.
  */
 export const countStaticSlides = (
   node: React.ReactNode,
   pageType: React.ElementType,
   cardType: React.ElementType,
 ): number | undefined => {
-  if (!React.isValidElement<{ children?: unknown }>(node) || node.type !== pageType) {
+  if (!isCarouselPart(node, pageType, 'page')) {
     return undefined;
   }
   const { children } = node.props;
   if (typeof children === 'function') {
     return undefined;
   }
-  const slides = flattenChildren(children as React.ReactNode);
-  return slides.every(slide => isElementOfType(slide.node, cardType)) ? slides.length : undefined;
+  let count = 0;
+  for (const { node: child } of flattenChildren(children as React.ReactNode)) {
+    if (isCarouselPart(child, cardType, 'card')) {
+      count += isSlideHidden(child) ? 0 : 1;
+    } else if (!isSlideFree(child)) {
+      return undefined;
+    }
+  }
+  return count;
 };
-
-export const isElementOfType = (node: React.ReactNode, type: React.ElementType): node is React.ReactElement =>
-  React.isValidElement(node) && node.type === type;
 
 const tabStops =
   'a[href], area[href], button, input:not([type="hidden"]), select, textarea, iframe, audio[controls], video[controls], ' +

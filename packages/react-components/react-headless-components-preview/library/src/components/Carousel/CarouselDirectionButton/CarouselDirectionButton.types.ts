@@ -8,7 +8,8 @@ export type CarouselDirectionButtonSlots = {
   root: Slot<'div'>;
   /**
    * Icon-only button, named "Previous" or "Next" through `aria-label` unless it has its own `aria-label` or
-   * `aria-labelledby`. Pass the chevron as its children and mirror it in RTL. While the arrow is unavailable it has
+   * `aria-labelledby`, or visible text in its children. Pass the chevron as its children (the component's own children
+   * are the button's children too) and mirror it in RTL. While the arrow is unavailable it has
    * `aria-disabled="true"`. To add a tooltip, wrap the button in a slot render function.
    */
   button: NonNullable<Slot<'button'>>;

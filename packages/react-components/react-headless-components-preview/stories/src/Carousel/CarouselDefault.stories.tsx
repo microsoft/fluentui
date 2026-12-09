@@ -36,9 +36,7 @@ const workshops = [
 export const Default = (): React.ReactNode => (
   <div className={styles.example}>
     <Carousel aria-label="Upcoming workshops" className={styles.carousel}>
-      <CarouselPrevious>
-        <ChevronLeftRegular />
-      </CarouselPrevious>
+      <CarouselPrevious button={{ className: styles.button, children: <ChevronLeftRegular /> }} />
       <CarouselViewport className={styles.viewport}>
         {workshops.map(workshop => (
           <CarouselPage key={workshop.title}>
@@ -52,9 +50,7 @@ export const Default = (): React.ReactNode => (
           </CarouselPage>
         ))}
       </CarouselViewport>
-      <CarouselNext>
-        <ChevronRightRegular />
-      </CarouselNext>
+      <CarouselNext button={{ className: styles.button, children: <ChevronRightRegular /> }} />
       <CarouselNav className={styles.nav}>
         {() => <CarouselNavButton className={styles.navButton} indicator={{ className: styles.indicator }} />}
       </CarouselNav>

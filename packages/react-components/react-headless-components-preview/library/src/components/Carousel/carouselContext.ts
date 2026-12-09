@@ -69,7 +69,11 @@ export type CarouselContextValue = {
   /** Reports the viewport's page count. */
   setPageCount: (pageCount: number) => void;
   /** Registers the element of the `CarouselPage` at a zero-based index; returns its cleanup. */
-  registerPage: (index: number, element: HTMLElement) => () => void;
+  /**
+   * Registers a page's element at its index. Returns the cleanup, or `undefined` when another connected page already
+   * holds that index, so the page renders without the carousel-managed attributes.
+   */
+  registerPage: (index: number, element: HTMLElement) => (() => void) | undefined;
   /** The element of the `CarouselPage` at a zero-based index, if rendered. */
   getPage: (index: number) => HTMLElement | undefined;
   select: (index: number, event: React.MouseEvent<HTMLElement> | React.KeyboardEvent<HTMLElement>) => void;
@@ -110,7 +114,7 @@ const defaultCarouselContextValue: CarouselContextValue = {
   getSlideLabel: defaultSlideLabel,
   register: () => noop,
   setPageCount: noop,
-  registerPage: () => noop,
+  registerPage: () => undefined,
   getPage: () => undefined,
   select: noop,
   previous: noop,
@@ -176,6 +180,8 @@ export type CarouselViewportContextValue = {
    * children (fragments flattened), so slide positions are known while rendering.
    */
   slideOffset: number | undefined;
+  /** Slides in this page, under the same condition as `slideOffset`. */
+  slideCount: number | undefined;
   /** Slides in the whole carousel, under the same condition as `slideOffset`. */
   slideTotal: number | undefined;
 };

@@ -5,7 +5,7 @@ import { slot, useMergedRefs } from '@fluentui/react-utilities';
 import { toDataAttributeValue } from '../../../utils/toDataAttributeValue';
 import { CarouselSlideProvider, useCarouselContext, useCarouselViewportContext } from '../carouselContext';
 import type { CarouselSlideContextValue } from '../carouselContext';
-import { flattenChildren, inertProps, isElementOfType } from '../carouselUtils';
+import { flattenChildren, inertProps, isCarouselPart, isSlideHidden } from '../carouselUtils';
 import { CarouselCard } from '../CarouselCard/CarouselCard';
 import type { CarouselPageProps, CarouselPageState } from './CarouselPage.types';
 
@@ -31,7 +31,9 @@ export const useCarouselPage = (props: CarouselPageProps, ref: React.Ref<HTMLEle
   } = useCarouselContext();
   const viewport = useCarouselViewportContext();
   const pageIndex = viewport?.pageIndex;
-  const inViewport = pageIndex !== undefined;
+  // Another page of the same viewport child holds this index: this one is ordinary content.
+  const [duplicate, setDuplicate] = React.useState(false);
+  const inViewport = pageIndex !== undefined && !duplicate;
   const totalPages = viewport ? viewport.pageCount : pageCount;
   const inactive = inViewport && paged && activeIndex !== pageIndex;
   // Before the parts register, every page is visible; mark the page that will be selected.
@@ -50,40 +52,48 @@ export const useCarouselPage = (props: CarouselPageProps, ref: React.Ref<HTMLEle
     (element: HTMLElement | null) => {
       unregister.current?.();
       unregister.current = element && pageIndex !== undefined ? registerPage(pageIndex, element) : undefined;
+      if (element && pageIndex !== undefined) {
+        setDuplicate(!unregister.current);
+      }
     },
     [registerPage, pageIndex],
   );
 
   const slideOffset = viewport?.slideOffset;
+  const slideCount = viewport?.slideCount;
   const slideTotal = viewport?.slideTotal;
   const slides = React.useMemo((): CarouselSlideContextValue[] => {
-    if (slideOffset === undefined || slideTotal === undefined) {
+    if (slideOffset === undefined || slideCount === undefined || slideTotal === undefined) {
       return [];
     }
-    return Array.from({ length: slideTotal - slideOffset }, (_, i) => ({
+    return Array.from({ length: slideCount }, (_, i) => ({
       position: slideOffset + i + 1,
       total: slideTotal,
       getSlideLabel,
     }));
-  }, [slideOffset, slideTotal, getSlideLabel]);
+  }, [slideOffset, slideCount, slideTotal, getSlideLabel]);
   const { children } = props;
-  // Wrap the direct cards the viewport counted with their positions. Keys are the same with and without positions,
-  // so children don't remount when positions become known.
-  const positioned =
-    inViewport && children !== undefined && typeof children !== 'function'
-      ? (() => {
-          let card = 0;
-          return flattenChildren(children).map(({ key, node }) =>
-            isElementOfType(node, CarouselCard) ? (
-              <CarouselSlideProvider key={key} value={slides[card++]}>
-                {node}
-              </CarouselSlideProvider>
-            ) : (
-              <React.Fragment key={key}>{node}</React.Fragment>
-            ),
-          );
-        })()
-      : children;
+  // Wrap the direct cards the viewport counted with their positions; hidden cards get none. Keys and wrapper types are
+  // the same with and without positions, so children don't remount when positions become known or a card hides.
+  let positioned = children;
+  if (inViewport && children !== undefined && typeof children !== 'function') {
+    const flat = flattenChildren(children);
+    const wrapped: React.ReactNode[] = [];
+    for (let i = 0, card = 0; i < flat.length; i++) {
+      const { key, node } = flat[i];
+      if (isCarouselPart(node, CarouselCard, 'card')) {
+        const slide = isSlideHidden(node) ? undefined : slides[card++];
+        wrapped.push(
+          <CarouselSlideProvider key={key} value={slide}>
+            {node}
+          </CarouselSlideProvider>,
+        );
+      } else {
+        wrapped.push(<React.Fragment key={key}>{node}</React.Fragment>);
+      }
+    }
+    positioned = wrapped;
+  }
 
   return {
     components: { root: 'div' },

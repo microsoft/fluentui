@@ -5,7 +5,7 @@ import { mergeCallbacks, slot, useIsomorphicLayoutEffect, useMergedRefs } from '
 import { getActiveElement } from '../../../hooks/top-layer/utils';
 import { useCarouselContext, useCarouselPartRegistration } from '../carouselContext';
 import { useCarouselControlRef } from '../carouselControls';
-import { focusSelectedPage, inertProps, isControlDisabled, isControlHidden } from '../carouselUtils';
+import { focusSelectedPage, hasVisibleText, inertProps, isControlDisabled, isControlHidden } from '../carouselUtils';
 import type { CarouselDirectionButtonProps, CarouselDirectionButtonState } from './CarouselDirectionButton.types';
 
 /**
@@ -19,9 +19,13 @@ export const useCarouselDirectionButton = (
   kind: 'previous' | 'next',
 ): CarouselDirectionButtonState => {
   const context = useCarouselContext();
-  const { button, ...rest } = props;
+  // The root only lays the arrow out, so its children are the button's content unless the button slot has its own.
+  const { button, children, ...rest } = props;
   const unavailable = kind === 'previous' ? context.previousUnavailable : context.nextUnavailable;
-  const buttonSlot = slot.always(button, { elementType: 'button' });
+  const buttonSlot = slot.always(button, {
+    defaultProps: children === undefined ? undefined : { children },
+    elementType: 'button',
+  });
   const present = !isControlHidden(props) && !isControlHidden(buttonSlot);
   const wrapperDisabled = isControlDisabled(rest);
   const enabled = !wrapperDisabled && !isControlDisabled(buttonSlot);
@@ -65,7 +69,11 @@ export const useCarouselDirectionButton = (
     }
   }, [retiring, context.activeIndex, context.getPage]);
   const rootRef = useMergedRefs(ref, wrapper);
-  const named = !!buttonSlot['aria-label'] || !!buttonSlot['aria-labelledby'];
+  // Visible text is the name: a default English label would hide it from speech input and from translation.
+  const named =
+    !!buttonSlot['aria-label'] ||
+    !!buttonSlot['aria-labelledby'] ||
+    hasVisibleText(buttonSlot.children as React.ReactNode);
   const navigate = kind === 'previous' ? context.previous : context.next;
   const control = {
     type: 'button' as const,

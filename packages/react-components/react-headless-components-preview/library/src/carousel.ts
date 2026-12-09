@@ -8,6 +8,7 @@ export {
   CarouselCard,
   CarouselPage,
   CarouselViewport,
+  markCarouselPart,
   renderCarousel,
   renderCarouselNext,
   renderCarouselNav,

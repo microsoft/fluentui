@@ -26,12 +26,16 @@ Import from `@fluentui/react-headless-components-preview/carousel` and compose t
 - Each child of `CarouselViewport` (fragments flattened) is one page, and the nav shows one button per page. Render
   a `CarouselPage` for each, directly or from your own component, and put that page's slides inside it. The carousel
   gives each `CarouselPage` its `id`, `role`, labels, `tabIndex`, `hidden`, `inert`, `aria-hidden` and page state
-  attributes, replacing any you pass. A child that doesn't render exactly one `CarouselPage` gets none of them, and
-  the carousel warns in development. A `CarouselPage` nested inside a page is an ordinary element.
+  attributes, replacing any you pass. A child that renders no `CarouselPage` gets none of them; one that renders
+  several gets them on the first only. Either way the carousel warns in development. A `CarouselPage` nested inside a
+  page is an ordinary element.
 - Cards are numbered across all pages: a card's name is `getSlideLabel(position, total, ariaLabel)`, by default
-  "2 of 5" or, with an `aria-label`, "2 of 5: Semantic HTML". This works on the server too, as long as each viewport
-  child is a `CarouselPage` element whose children are `CarouselCard` elements (fragments flattened). Otherwise the
-  carousel can't see every slide, numbers none of them, and you name the cards yourself. `aria-labelledby` on a card
+  "2 of 5" or, with an `aria-label`, "2 of 5: Semantic HTML". Hidden and inert cards get no position. Numbering works
+  on the server too, as long as each viewport child is a `CarouselPage` element whose children are `CarouselCard`
+  elements, text, or plain elements without cards, like a heading (fragments flattened). Any other child might render
+  slides of its own, so the carousel can't count them all: it numbers no card, and warns in development. Name the
+  cards yourself then. If you build your own page or card component from `useCarouselPage` or `useCarouselCard`, mark
+  it with `markCarouselPart(Component, 'page' | 'card')` so its slides are numbered too. `aria-labelledby` on a card
   always replaces the generated name.
 - With a `CarouselNav`, a page without a focusable card becomes a tab stop itself.
 - `useCarouselContext()`'s `pageCount` is 0 in the server render and the first client render, until the viewport
@@ -52,7 +56,9 @@ Import from `@fluentui/react-headless-components-preview/carousel` and compose t
 
 ## Selection
 
-- `activeIndex` / `defaultActiveIndex` are zero-based **page** indices. `onActiveIndexChange` reports the
+- `activeIndex` / `defaultActiveIndex` are zero-based **page** indices; fractions round down. A `defaultActiveIndex`
+  beyond the rendered pages waits for its page, so pages that arrive later (after a placeholder) still open there.
+  Selection follows the index, not the page: inserting a page before the selected one shows a different page. `onActiveIndexChange` reports the
   `index` and the `reason` (`previous`, `next`, `nav` or `autoplay`).
 - `circular` wraps navigation in both directions.
 - The nav is a tablist: Left/Right, Home and End move between pages. Set `dir="rtl"` on the carousel or an
@@ -60,9 +66,10 @@ Import from `@fluentui/react-headless-components-preview/carousel` and compose t
 
 ## Previous and Next
 
-The arrows are plain buttons named "Previous" and "Next". Localize them with `button={{ 'aria-label': 'Précédent' }}`,
-and pass your own chevron as the button's children, mirrored in RTL. At the first or last page (unless `circular`)
-the arrow is hidden.
+The arrows are plain buttons named "Previous" and "Next" unless they have their own `aria-label`, `aria-labelledby`
+or visible text. Localize them with `button={{ 'aria-label': 'Précédent' }}`, and pass your own chevron as the
+button's children (the arrow's own children work too), mirrored in RTL. At the first or last page (unless
+`circular`) the arrow is hidden.
 
 To add a tooltip, wrap the button through the slot render function, render the chevron inside it, and show its name:
 
@@ -79,7 +86,7 @@ const withTooltip: SlotRenderFunction<React.ComponentPropsWithRef<'button'>> = (
 ```
 
 While a page change runs at the first or last page, the arrow stays focusable with `aria-disabled="true"`. Keep
-the tooltip closed then; the examples do this with a controlled `visible`.
+the tooltip closed then, for example with a controlled `visible`.
 
 ## Autoplay
 
@@ -95,7 +102,8 @@ Animate page changes in CSS with keyframe `animation` on `[data-carousel-page]`.
 has `data-direction` (`next` or `previous`), the new page `data-incoming` and the old page `data-outgoing`; keep
 the outgoing page visible until its animation ends. The carousel waits for these animations before moving focus,
 so remove them under `prefers-reduced-motion` to make changes instant. Without animations, pages switch
-immediately. The carousel waits for animations you start with `element.animate()` but never cancels them; if a
+immediately. An animation that is paused or stops advancing holds a change only until a second past its planned
+end. The carousel waits for animations you start with `element.animate()` but never cancels them; if a
 change settles early (for example when focus is inside the old page), cancel your own animations when
 `data-incoming` and `data-outgoing` are removed.
 

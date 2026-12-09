@@ -25,6 +25,7 @@ type EntryPoint = {
 const ADDITIONAL_EXPORTS: Record<string, string[]> = {
   'avatar-group': ['partitionAvatarGroupItems'],
   calendar: ['calendarFormatters', 'createCalendarDateTimeFormatter'],
+  carousel: ['markCarouselPart'],
   combobox: ['useComboboxFilter'],
   'date-picker': ['defaultFormatDate', 'defaultParseDate'],
   field: ['useFieldControlProps'],

@@ -13,7 +13,6 @@ import type { CarouselCardProps, CarouselCardState } from './CarouselCard.types'
  */
 export const useCarouselCard = (props: CarouselCardProps, ref: React.Ref<HTMLDivElement>): CarouselCardState => {
   const registerCard = useCarouselPageContext()?.registerCard;
-  const slide = useCarouselSlideContext();
   // A card that can't take focus leaves the panel without a keyboard stop, so it doesn't count.
   const focusable =
     !props.hidden && !(props as { inert?: unknown }).inert && (props.tabIndex === undefined || props.tabIndex >= 0);
@@ -22,18 +21,20 @@ export const useCarouselCard = (props: CarouselCardProps, ref: React.Ref<HTMLDiv
 
   const labelledBy = props['aria-labelledby'];
   const name = props['aria-label'];
+  const slide = useCarouselSlideContext();
   if (process.env.NODE_ENV !== 'production') {
     // eslint-disable-next-line react-hooks/rules-of-hooks
     React.useEffect(() => {
-      if (registerCard && !slide && !name && !labelledBy) {
+      if (registerCard && !slide && focusable) {
         // eslint-disable-next-line no-console
         console.warn(
-          'CarouselCard: the carousel can only number slides that are direct children of a CarouselPage that is ' +
-            'itself a direct child of CarouselViewport. Name this card with aria-label or aria-labelledby, ' +
-            'including its position, like "1 of 5".',
+          'CarouselCard: this card has no slide position, so no card in the carousel is numbered. The carousel ' +
+            'numbers slides only when every child of CarouselViewport is a CarouselPage whose children are ' +
+            'CarouselCards, or content like headings and text. Mark custom page and card components with ' +
+            'markCarouselPart, or name every card with its position, like "1 of 5".',
         );
       }
-    }, [registerCard, slide, name, labelledBy]);
+    }, [registerCard, slide, focusable]);
   }
 
   return {
