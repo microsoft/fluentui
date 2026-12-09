@@ -40,7 +40,9 @@ export const useMenuItemRadioBase_unstable = (
   props: MenuItemRadioBaseProps,
   ref: React.Ref<ARIAButtonElement<'div'>>,
 ): MenuItemRadioBaseState => {
-  const { name, value } = props;
+  // `value` is component state, not a DOM attribute of the item's root
+  const { value, ...rest } = props;
+  const { name } = rest;
 
   const checked = useMenuListContext_unstable(context => {
     const checkedItems = context.checkedValues?.[name] || [];
@@ -52,7 +54,7 @@ export const useMenuItemRadioBase_unstable = (
   return {
     ...useMenuItemBase_unstable(
       {
-        ...props,
+        ...rest,
         role: 'menuitemradio',
         'aria-checked': checked,
         checkmark: slot.optional(props.checkmark, {
