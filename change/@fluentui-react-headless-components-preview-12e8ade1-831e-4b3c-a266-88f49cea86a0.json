@@ -1,6 +1,6 @@
 {
   "type": "minor",
-  "comment": "feat(Carousel): add CarouselPage for explicit pages. BREAKING (preview): CarouselViewport children are pages instead of slides grouped by `groupSize`, which is removed; CarouselCard is numbered across pages with the new `getSlideLabel(position, total, name)`; CarouselNavButton `index` is optional inside CarouselNav, whose children must be a render function; the `data-group-size` and `[data-carousel-slides]` styling hooks are removed. Also adds `data-pending` for the server render and reduced-motion handling for autoplay (`reducedMotionLabel`)",
+  "comment": "refactor Carousel components to improve slide grouping and semantic",
   "packageName": "@fluentui/react-headless-components-preview",
   "email": "dmytrokirpa@microsoft.com"
 }
