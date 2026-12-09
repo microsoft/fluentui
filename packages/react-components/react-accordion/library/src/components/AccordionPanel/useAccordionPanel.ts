@@ -1,6 +1,6 @@
 'use client';
 
-import type * as React from 'react';
+import * as React from 'react';
 import { slot } from '@fluentui/react-utilities';
 import { useTabsterAttributes } from '@fluentui/react-tabster';
 import { presenceMotionSlot } from '@fluentui/react-motion';
@@ -13,6 +13,11 @@ import type {
   AccordionPanelState,
 } from './AccordionPanel.types';
 import { useAccordionItemContext_unstable } from '../../contexts/accordionItem';
+
+// React 17 and 18 don't know `inert` as a boolean attribute: they warn and drop `inert: true`, which leaves a closed
+// panel's content focusable. They pass a string through, so use `inert=""` there; React 19 needs the boolean.
+// Both keep `inert` in server-rendered markup.
+const INERT_VALUE = (parseInt(React.version, 10) >= 19 ? true : '') as boolean;
 
 /**
  * Returns the props and state required to render the component
@@ -73,7 +78,7 @@ export const useAccordionPanelBase_unstable = (
         // Prevent keyboard focus from entering the panel while it is closed/collapsing.
         // tabIndex: -1 prevents the panel itself from being focused, and inert prevents
         // all focusable descendants from being reachable via keyboard navigation.
-        ...(open ? {} : { tabIndex: -1, inert: true }),
+        ...(open ? {} : { tabIndex: -1, inert: INERT_VALUE }),
       },
       { elementType: 'div' },
     ),
