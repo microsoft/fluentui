@@ -453,8 +453,18 @@ export interface LineChartLineOptions extends SVGProps<SVGPathElement> {
    * Defines the type of interpolation used to render the line.
    * @default 'linear'
    */
-  curve?: 'linear' | 'natural' | 'step' | 'stepAfter' | 'stepBefore' | CurveFactory;
-
+  curve?:
+    | 'linear'
+    | 'natural'
+    | 'step'
+    | 'stepAfter'
+    | 'stepBefore'
+    | 'monotoneX'
+    | 'catmullRom'
+    | 'cardinal'
+    | 'bumpX'
+    | 'basis'
+    | CurveFactory;
   /**
    * Defines the mode of points to be rendered.
    */

@@ -110,29 +110,37 @@ describe('LineChart shared geometry', () => {
     expect(geometry([source(), source()]).map(series => series.key)).toEqual(['series-0', 'series-1']);
   });
 
-  it.each(['linear', 'natural', 'step', 'stepAfter', 'stepBefore'] as const)(
-    'cuts original gap edges before %s interpolation and preserves every endpoint',
-    curve => {
-      const input = source([
-        [0, 10],
-        [25, 20],
-        [50, 30],
-        [75, 40],
-        [100, 50],
-      ]);
-      input.lineOptions = { curve, connectGaps: false };
-      input.gaps = [Object.freeze({ startIndex: 3, endIndex: 4 }), Object.freeze({ startIndex: 0, endIndex: 1 })];
-      Object.freeze(input.gaps);
-      const [result] = geometry([input], { optimizeLargeData: true });
-      expect(result.points).toHaveLength(5);
-      expect(result.segments.map(segment => segment.pointKeys)).toEqual([
-        ['point-0'],
-        ['point-1', 'point-2', 'point-3'],
-        ['point-4'],
-      ]);
-      expect(input.gaps.map(gap => gap.startIndex)).toEqual([3, 0]);
-    },
-  );
+  it.each([
+    'linear',
+    'natural',
+    'step',
+    'stepAfter',
+    'stepBefore',
+    'monotoneX',
+    'catmullRom',
+    'cardinal',
+    'bumpX',
+    'basis',
+  ] as const)('cuts original gap edges before %s interpolation and preserves every endpoint', curve => {
+    const input = source([
+      [0, 10],
+      [25, 20],
+      [50, 30],
+      [75, 40],
+      [100, 50],
+    ]);
+    input.lineOptions = { curve, connectGaps: false };
+    input.gaps = [Object.freeze({ startIndex: 3, endIndex: 4 }), Object.freeze({ startIndex: 0, endIndex: 1 })];
+    Object.freeze(input.gaps);
+    const [result] = geometry([input], { optimizeLargeData: true });
+    expect(result.points).toHaveLength(5);
+    expect(result.segments.map(segment => segment.pointKeys)).toEqual([
+      ['point-0'],
+      ['point-1', 'point-2', 'point-3'],
+      ['point-4'],
+    ]);
+    expect(input.gaps.map(gap => gap.startIndex)).toEqual([3, 0]);
+  });
 
   it('unions overlapping intervals, with start=end representing no cut', () => {
     const input = source([

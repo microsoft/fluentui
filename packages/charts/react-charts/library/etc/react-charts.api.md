@@ -1647,7 +1647,7 @@ export type LineChartKeyedAnnotationCoordinate = {
 // @public (undocumented)
 export interface LineChartLineOptions extends SVGProps<SVGPathElement> {
     connectGaps?: boolean;
-    curve?: 'linear' | 'natural' | 'step' | 'stepAfter' | 'stepBefore' | CurveFactory;
+    curve?: 'linear' | 'natural' | 'step' | 'stepAfter' | 'stepBefore' | 'monotoneX' | 'catmullRom' | 'cardinal' | 'bumpX' | 'basis' | CurveFactory;
     lineBorderColor?: string;
     lineBorderWidth?: string | number;
     mode?: 'lines' | 'markers' | 'text' | 'lines+markers' | 'text+markers' | 'text+lines' | 'text+lines+markers' | 'none' | 'gauge' | 'number' | 'delta' | 'number+delta' | 'gauge+number' | 'gauge+number+delta' | 'gauge+delta' | 'markers+text' | 'lines+text' | 'lines+markers+text';
