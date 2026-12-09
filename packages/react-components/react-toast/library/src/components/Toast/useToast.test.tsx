@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react-hooks';
 import * as React from 'react';
-import { useToast_unstable } from './useToast';
+import { useToastBase_unstable, useToast_unstable } from './useToast';
 import { ToastContainerContextProvider } from '../../contexts/toastContainerContext';
 import type { ToastContainerContextValue } from '../../contexts/toastContainerContext';
 
@@ -77,5 +77,23 @@ describe('useToast_unstable', () => {
     });
     expect(result.current.root.className).toBe('custom-class');
     expect(result.current.root['aria-label']).toBe('toast');
+  });
+});
+
+describe('useToastBase_unstable root props', () => {
+  it('does not forward design-only props from the styled hook to the root slot', () => {
+    const ref = React.createRef<HTMLElement>();
+    const { result } = renderHook(() => useToast_unstable({ appearance: 'inverted' }, ref), {
+      wrapper: makeWrapper(),
+    });
+
+    expect(Object.keys(result.current.root).sort()).toEqual(['ref']);
+  });
+
+  it('forwards only the ref when no DOM props are passed', () => {
+    const ref = React.createRef<HTMLElement>();
+    const { result } = renderHook(() => useToastBase_unstable({}, ref), { wrapper: makeWrapper() });
+
+    expect(Object.keys(result.current.root).sort()).toEqual(['ref']);
   });
 });
