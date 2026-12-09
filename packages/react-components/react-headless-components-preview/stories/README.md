@@ -72,7 +72,6 @@ The docsite's "Show code" panel is fully automatic — no manual wiring needed:
 import { MyComponent } from '@fluentui/react-headless-components-preview/my-component';
 
 import descriptionMd from './MyComponentDescription.md';
-import classes from './my-component.module.css';
 
 export { Default } from './MyComponentDefault.stories';
 

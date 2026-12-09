@@ -1,12 +1,11 @@
 import * as React from 'react';
-import { useId } from '@fluentui/react-components';
 import { Popover, PopoverTrigger, PopoverSurface } from '@fluentui/react-headless-components-preview/popover';
 
 import styles from './popover.module.css';
 
 export const Default = (): React.ReactNode => {
-  const headingId = useId('popover-heading-');
-  const bodyId = useId('popover-body-');
+  const headingId = 'popover-default-heading';
+  const bodyId = 'popover-default-body';
 
   return (
     <Popover>

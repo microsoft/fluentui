@@ -1,212 +1,238 @@
 # Dialog — Headless Spec
 
+> The source of truth for the full public API (every export, prop, and signature) is
+> [`library/etc/dialog.api.md`](../etc/dialog.api.md). This document describes the behavior behind it.
+
 ## Overview
 
-Dialog is a modal or non-modal overlay container that presents focused content or a confirmation action. It manages focus trapping, backdrop interaction, dismissal, and keyboard navigation. Dialog can operate in modal mode (blocking background interaction) or non-modal mode (allowing background interaction). It composes a header (optional with close button and optional subtitle/image), body (scrollable content area), and footer (action buttons).
+Dialog is an overlay container that presents focused content or asks for a decision. The headless Dialog is
+headless-native: instead of wrapping the styled `@fluentui/react-dialog` base hooks, it renders a native `<dialog>`
+element in the [top layer](./top-layer-spec.md) and lets the browser provide modality, inertness, the `::backdrop`, and
+focus restoration. React owns the open state: trigger clicks, Escape, and backdrop clicks go through `onOpenChange` as
+requests that can be vetoed. Opens and closes the browser performs itself are reported afterwards as `surfaceToggle`
+(see [Events](#events)).
+
+Dialog supports three modal types:
+
+- `modal` (default): the rest of the page is inert; the surface opens with `showModal()`.
+- `alert`: a modal dialog with `role="alertdialog"` that can't be dismissed by clicking the backdrop.
+- `non-modal`: the page stays interactive; the surface opens as a `popover="manual"` element with `showPopover()`.
 
 ## Composition
 
 ```
-Dialog
-├── DialogTrigger (optional — opens dialog)
-├── DialogSurface
-│   ├── DialogHeader
-│   │   ├── DialogTitle
-│   │   ├── DialogSubtitle (optional)
-│   │   ├── DialogImage (optional — can be thumbnail or full-width inset)
-│   │   └── DialogCloseButton (optional)
-│   ├── DialogBody
-│   │   └── children / content slots
-│   └── DialogActions
-│       └── action buttons (1–3 actions)
-└── DialogBackdrop (when modal)
+Dialog                (renders no DOM; provides context)
+├── DialogTrigger     (optional; clones its single child)
+└── DialogSurface     (<dialog>)
+    └── DialogBody    (<div>)
+        ├── DialogHeader   (<header>, optional)
+        │   └── DialogTitle  (<h2>)
+        ├── …content
+        └── DialogActions  (<div>, optional)
+            └── action buttons, optionally wrapped in DialogTrigger
 ```
 
-Dialog is a compound component. DialogTrigger is optional if opened programmatically via `open` prop.
+`Dialog` expects its children in order: `DialogTrigger` followed by `DialogSurface`, or only `DialogSurface` when the
+dialog is opened from outside. Any other child count logs a development warning. A triggerless dialog can be opened
+in two ways:
+
+- **Controlled React state**: set `open` to `true`. This works with the default `unmountOnClose`.
+- **A native invoker**: the invoker needs a mounted element to target, so set `unmountOnClose={false}` on `Dialog`
+  (the closed surface otherwise isn't rendered) and give `DialogSurface` an `id` that matches the invoker's target.
+  Which invoker works depends on `modalType`:
+  - `popovertarget` works only with `modalType="non-modal"`, which renders the surface with `popover="manual"`. Modal
+    and alert surfaces have no `popover` attribute, so `popovertarget` can't open them.
+  - `commandfor` with `command="show-modal"` opens a modal surface (`modalType="modal"` or `"alert"`) through the
+    browser's `showModal()`.
+
+There is no close-button, subtitle, image, or backdrop subcomponent. Render a close button as a `DialogTrigger` inside
+the surface (its `action` defaults to `close` there) and style the backdrop with the native `::backdrop` pseudo-element.
+
+The surface renders inline where it is declared; there is no portal. The top layer, not DOM position, puts it above
+the page.
 
 ## Props API
 
-| Prop             | Type                                                   | Default     | Description                                                                                          |
-| ---------------- | ------------------------------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------- |
-| `open`           | `boolean`                                              | `undefined` | Controlled: whether dialog is visible. Omit for uncontrolled.                                        |
-| `defaultOpen`    | `boolean`                                              | `false`     | Uncontrolled: initial visibility state.                                                              |
-| `onOpenChange`   | `(open: boolean, data?: DialogOpenChangeData) => void` | —           | Fires when open state changes (user action or programmatic).                                         |
-| `modal`          | `boolean`                                              | `true`      | If `true`, backdrop prevents background interaction. If `false`, non-modal (can interact with page). |
-| `inertTrapFocus` | `boolean`                                              | `true`      | When `true`, focus is trapped inside dialog (modal behaviour).                                       |
-| `onDismiss`      | `() => void`                                           | —           | Fires when dialog requests closure (Escape key, close button, backdrop click in modal mode).         |
+### Dialog
 
-## States
+| Prop             | Type                                 | Default   | Description                                                                                                                                                                                                                                                                                                |
+| ---------------- | ------------------------------------ | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `modalType`      | `'modal' \| 'non-modal' \| 'alert'`  | `'modal'` | Dialog variation. See [Overview](#overview).                                                                                                                                                                                                                                                               |
+| `open`           | `boolean`                            | —         | Controlled open state.                                                                                                                                                                                                                                                                                     |
+| `defaultOpen`    | `boolean`                            | `false`   | Uncontrolled initial open state.                                                                                                                                                                                                                                                                           |
+| `onOpenChange`   | `EventHandler<DialogOpenChangeData>` | —         | Called with `(event, data)` when a user interaction requests an open or close, or the browser opens or closes the surface. Not called when the controlled `open` prop changes. Call `event.preventDefault()` to veto a `triggerClick`, `escapeKeyDown`, or `backdropClick` request. See [Events](#events). |
+| `inertTrapFocus` | `boolean`                            | `false`   | Accepted for API parity with v9. Native `showModal()` always makes the rest of the page inert, so this prop doesn't change behavior.                                                                                                                                                                       |
+| `unmountOnClose` | `boolean`                            | `true`    | Remove the surface from the DOM after it closes. Removal waits for running, finite animations on the surface and its pseudo-elements.                                                                                                                                                                      |
 
-| State                  | Trigger                                                      | Behaviour                                                                                                                         | ARIA attribute                                                                                                                                           |
-| ---------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Rest**               | Dialog mounted with `open={true}` or `defaultOpen={true}`    | Dialog visible, focus initially set to first focusable element or explicitly via `initialFocusRef`. Backdrop rendered (if modal). | `role="dialog"` (or `alertdialog` for alerts); `aria-labelledby` points to DialogTitle; `aria-modal="true"` (modal) or `aria-modal="false"` (non-modal). |
-| **Closed**             | `open={false}` or user dismisses                             | Dialog removed from DOM or hidden; focus restored to trigger element (if DialogTrigger used).                                     | No dialog role attributes present.                                                                                                                       |
-| **Escape Pressed**     | User presses Escape key                                      | If `inertTrapFocus={true}`, `onDismiss()` fires → typically closes dialog. Non-modal dialogs do not close on Escape by default.   | No ARIA change; behaviour is prop-driven.                                                                                                                |
-| **Backdrop Click**     | User clicks backdrop overlay (modal only)                    | In modal mode, `onDismiss()` fires. Non-modal dialogs have no backdrop.                                                           | No ARIA change.                                                                                                                                          |
-| **Focus Trapped**      | Dialog is modal (`modal={true}` and `inertTrapFocus={true}`) | Tab/Shift+Tab wrap within dialog; focus cannot leave dialog boundary.                                                             | `aria-modal="true"`.                                                                                                                                     |
-| **Scrollable Content** | Body content exceeds container height                        | Body region becomes scrollable. Header and Footer remain fixed.                                                                   | Body container has `overflow: auto` (visual only). Announce scrollable region via `aria-live="polite"` if content changes dynamically.                   |
+### DialogTrigger
 
-## Keyboard Navigation
+| Prop     | Type                | Default                                              | Description                                                      |
+| -------- | ------------------- | ---------------------------------------------------- | ---------------------------------------------------------------- |
+| `action` | `'open' \| 'close'` | `'close'` inside `DialogSurface`, otherwise `'open'` | Whether clicking the child requests to open or close the dialog. |
 
-| Key               | Action                                                                                                                                               |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Tab**           | Move focus to next focusable element within dialog (or wrap to first if at last). Blocked from leaving dialog boundary when `inertTrapFocus={true}`. |
-| **Shift + Tab**   | Move focus to previous focusable element within dialog (or wrap to last if at first). Blocked from leaving dialog boundary.                          |
-| **Escape**        | Close dialog by triggering `onDismiss()` (if modal or if configured). Non-modal dialogs may not close on Escape depending on use case.               |
-| **Enter / Space** | Activate focused button in DialogActions. Standard button activation.                                                                                |
-| **Home / End**    | No special handling at dialog level. Passed through to content (e.g., list inside body).                                                             |
-
-## Content Slots
-
-### DialogHeader
-
-- **DialogTitle** (text slot) — primary heading. Required for accessibility (used in `aria-labelledby`).
-- **DialogSubtitle** (optional text slot) — secondary heading or description.
-- **DialogImage** (optional element slot) — image element. Can be thumbnail (start-aligned) or full-width inset (top-aligned, spans width).
-- **DialogCloseButton** (optional element) — typically an icon button with `aria-label="Close"`. Triggers `onDismiss()` on click.
-
-### DialogBody
-
-- **children** / **content** (element slot) — main content. Can include text, images, forms, lists. Scrollable if content exceeds container height.
-
-### DialogActions
-
-- **action buttons** (element slot(s)) — 1–3 button elements, typically:
-
-  - **1 action**: Single primary or dismiss button.
-  - **2 actions**: Primary + Secondary (e.g., "Confirm" + "Cancel").
-  - **3 actions**: Primary + Secondary + Tertiary (e.g., "Save" + "Discard" + "Cancel").
-
-  Button layout may reflow from row (≥480px) to column (<480px) based on viewport.
+`DialogSurface`, `DialogBody`, `DialogHeader`, `DialogTitle`, and `DialogActions` accept the native props of their
+root element.
 
 ## Events
 
-| Event          | Signature                                                                                                                      | When it fires                                                                                                                                                           |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `onOpenChange` | `(open: boolean, data?: { trigger?: 'trigger' \| 'escapeKey' \| 'backdropClick' \| 'closeButton' \| 'programmatic' }) => void` | When dialog open state changes. Fires on mount/unmount, Escape key, backdrop click, close button click, or programmatic `open` prop change.                             |
-| `onDismiss`    | `() => void`                                                                                                                   | When dialog receives a close request (Escape key, backdrop click in modal mode, or close button click). Does not close automatically; consumer must set `open={false}`. |
+`onOpenChange` receives `(event, data)`, where `data` is `DialogOpenChangeData`:
+
+| `data.type`     | `data.event`                             | When it fires                                                                                                                                             |
+| --------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `triggerClick`  | `React.MouseEvent`                       | A `DialogTrigger` child is clicked (keyboard activation of a button counts as a click).                                                                   |
+| `escapeKeyDown` | `React.KeyboardEvent<HTMLDialogElement>` | Escape is pressed inside the surface, for every modal type. See [Escape](#escape).                                                                        |
+| `backdropClick` | `React.MouseEvent<HTMLDialogElement>`    | A click lands outside the surface's box on a `modal` dialog. Not reported for `alert` or `non-modal`.                                                     |
+| `surfaceToggle` | `Event`                                  | The browser has already opened or closed the surface itself, for example through `popovertarget`, `commandfor`, or a `<form method="dialog">` submission. |
+
+For `triggerClick`, `escapeKeyDown`, and `backdropClick`, `data.open` is the requested state. Unless the handler calls
+`event.preventDefault()`, Dialog then updates its uncontrolled state; a controlled Dialog must update `open` itself.
+Dialog doesn't call `onOpenChange` when the controlled `open` prop changes.
+
+`surfaceToggle` is a notification, not a request: the native `toggle` or `close` event fires after the browser has
+changed the surface, so `event.preventDefault()` has no effect. A browser close can't be vetoed; keeping a controlled
+`open` at `true` leaves the surface hidden (with a development warning) until `open` changes. A browser open is undone
+when a controlled `open` stays `false`. To validate a `<form method="dialog">` before it closes the dialog, call
+`preventDefault()` on the form's `submit` event (or the submitter's `click`), not on the subsequent `surfaceToggle`.
+
+## States
+
+| State   | DOM and ARIA                                                                                                                                                                                                                       |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open    | `<dialog>` in the top layer with `data-open=""` and `data-modal-type="<modalType>"`. `modal` and `alert` add `aria-modal="true"` and lock document scroll; `alert` adds `role="alertdialog"`. `non-modal` adds `popover="manual"`. |
+| Exiting | `data-open` is removed. The surface stays mounted until its finite exit animations finish (when `unmountOnClose` is `true`).                                                                                                       |
+| Closed  | Not rendered when `unmountOnClose` is `true`; otherwise rendered as a closed `<dialog>`.                                                                                                                                           |
+
+Exit styles must keep the surface displayed and in the top layer, using `display` keyframes or a discrete `display`
+transition together with a discrete `overlay` transition.
 
 ## Accessibility
 
-### ARIA Pattern
+### ARIA pattern
 
-```tsx
-<div
-  role="dialog" // or "alertdialog" for alert dialogs
-  aria-modal={modal} // "true" (modal) or "false" (non-modal)
-  aria-labelledby="dialog-title-id" // required; points to DialogTitle
-  aria-describedby="dialog-description-id" // optional; points to DialogBody or subtitle
->
-  {/* header, body, footer */}
-</div>
+```html
+<!-- modal -->
+<dialog tabindex="-1" aria-modal="true" aria-labelledby="dialog-title-1" data-open="" data-modal-type="modal">
+  <div>
+    <header><h2 id="dialog-title-1">Title</h2></header>
+    …
+  </div>
+</dialog>
+
+<!-- alert -->
+<dialog role="alertdialog" aria-modal="true" …>…</dialog>
+
+<!-- non-modal -->
+<dialog popover="manual" …>…</dialog>
 ```
 
-### Role Selection
+- The native `<dialog>` element provides the `dialog` role; only `alert` sets an explicit role.
+- `DialogTitle` always uses the dialog's generated title id, and `DialogSurface` points `aria-labelledby` at it unless
+  you set `aria-label` on the surface. If you don't render a `DialogTitle`, give the surface an accessible name with
+  `aria-label` or your own `aria-labelledby`.
+- `aria-describedby` is not set automatically; add it to the surface when the dialog has a description.
+- A `DialogTrigger` that opens the dialog gets `aria-haspopup="dialog"`.
 
-- **dialog**: General-purpose dialog (confirmation, settings, input forms).
-- **alertdialog**: Alerts or warnings requiring immediate user acknowledgment (ARIA 1.2 spec).
+### Focus management
 
-### Focus Management
+- **On open**, the browser runs the native `<dialog>` focusing steps: focus moves to a descendant with the HTML
+  `autofocus` attribute, otherwise to the first focusable element in the surface, or to the surface itself
+  (`tabindex="-1"`) when it has none. This applies to `modal` and `alert` dialogs (`showModal()`) and to `non-modal`
+  ones (`showPopover()` on the `<dialog>` element). To choose the initial element, use the HTML `autofocus` attribute
+  (not React's `autoFocus` prop, which focuses on mount, before the surface is shown), or focus it from a `useEffect`
+  that runs when `open` becomes `true`.
+- **While open**, `modal` and `alert` dialogs keep focus inside the surface because the browser makes the rest of the
+  page inert. Tab can still reach the browser UI, as the HTML dialog spec defines. A `non-modal` dialog doesn't trap
+  focus; when the surface itself is focused, Tab moves to its first focusable descendant.
+- **On close**, focus returns to the element that was focused before the dialog opened, usually the trigger.
 
-- **Initial focus**: Set to first focusable element (button, input) or explicit `initialFocusRef` prop if provided.
-- **Focus trap**: When `inertTrapFocus={true}`, Tab/Shift+Tab wrap within dialog boundary; prevent focus escape.
-- **Restore focus**: On close, restore focus to DialogTrigger or document.activeElement predecessor.
+### Escape
 
-### Live Regions
+Escape is owned by React for every modal type. For `modal` and `alert`, the surface prevents the native `cancel`
+event so the browser doesn't close the dialog on its own. Escape pressed inside the surface then calls `onOpenChange`
+with `type: 'escapeKeyDown'` and `open: false`, which the consumer can veto.
 
-- If DialogBody contains dynamic content (e.g., async-loaded messages), wrap in `aria-live="polite" aria-atomic="false"` to announce changes.
+An Escape that a nested layer already handled (for example, an open `Tooltip`, `Popover`, or nested `Dialog`, or a
+control that prevents the event) doesn't close the dialog.
 
-### Close Button
+### Backdrop
 
-- DialogCloseButton must have `aria-label="Close"` or equivalent accessible name.
-- Keyboard-accessible: Enter/Space keys activate.
+`modal` dialogs request to close when a click lands outside the surface's bounding box, which is where the native
+`::backdrop` is. `alert` dialogs ignore backdrop clicks. `non-modal` dialogs open with `showPopover()` and don't
+report `backdropClick`; their `::backdrop` still exists but is transparent and non-interactive by default. Scope
+modal-only dimming styles to `dialog:modal::backdrop`.
 
-### Labeling
+## Keyboard Navigation
 
-- DialogTitle (`aria-labelledby`) is mandatory for accessible dialogs.
-- DialogSubtitle or additional context can use `aria-describedby` pointing to body or subtitle element.
+| Key               | Action                                                                                                               |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------- |
+| **Tab**           | Moves through focusable content. In `modal` and `alert` dialogs, focus can't reach the inert page behind the dialog. |
+| **Shift + Tab**   | Moves backward through focusable content.                                                                            |
+| **Escape**        | Requests to close the dialog (`escapeKeyDown`), unless a nested layer handled it.                                    |
+| **Enter / Space** | Activates the focused button. Activating a `DialogTrigger` reports `triggerClick`.                                   |
 
 ## Controlled vs Uncontrolled
 
-### Uncontrolled (recommended for simple cases)
-
-Dialog manages its own `open` state internally:
+### Uncontrolled
 
 ```tsx
-<Dialog defaultOpen={false}>
+<Dialog>
   <DialogTrigger>
-    <Button>Open Dialog</Button>
+    <button>Open dialog</button>
   </DialogTrigger>
   <DialogSurface>
-    <DialogHeader>
-      <DialogTitle>Confirm Action</DialogTitle>
-      <DialogCloseButton />
-    </DialogHeader>
-    <DialogBody>Are you sure?</DialogBody>
-    <DialogActions>
-      <Button onClick={() => /* handle confirm */}>Confirm</Button>
-      <Button onClick={() => /* dismiss will be called */}>Cancel</Button>
-    </DialogActions>
+    <DialogBody>
+      <DialogHeader>
+        <DialogTitle>Confirm action</DialogTitle>
+      </DialogHeader>
+      <p>Are you sure?</p>
+      <DialogActions>
+        <DialogTrigger>
+          <button>Cancel</button>
+        </DialogTrigger>
+        <button onClick={handleConfirm}>Confirm</button>
+      </DialogActions>
+    </DialogBody>
   </DialogSurface>
 </Dialog>
 ```
 
-### Controlled (when parent component manages state)
-
-Parent controls `open` prop and responds to `onOpenChange`:
+### Controlled
 
 ```tsx
-const [isOpen, setIsOpen] = useState(false);
+const [open, setOpen] = React.useState(false);
 
-<Dialog open={isOpen} onOpenChange={newOpen => setIsOpen(newOpen)} onDismiss={() => setIsOpen(false)}>
+<Dialog open={open} onOpenChange={(event, data) => setOpen(data.open)}>
   <DialogTrigger>
-    <Button onClick={() => setIsOpen(true)}>Open</Button>
+    <button>Open</button>
   </DialogTrigger>
   <DialogSurface>
-    <DialogHeader>
+    <DialogBody>
       <DialogTitle>Title</DialogTitle>
-    </DialogHeader>
-    <DialogBody>Content</DialogBody>
-    <DialogActions>
-      <Button onClick={() => setIsOpen(false)}>Close</Button>
-    </DialogActions>
+      <p>Content</p>
+      <DialogActions>
+        <button onClick={() => setOpen(false)}>Close</button>
+      </DialogActions>
+    </DialogBody>
   </DialogSurface>
 </Dialog>;
 ```
 
-## RTL Support
+To keep the dialog open after a `triggerClick`, `escapeKeyDown`, or `backdropClick` request, call
+`event.preventDefault()` in `onOpenChange` (uncontrolled) or don't update `open` (controlled). A `surfaceToggle` close
+can't be vetoed; see [Events](#events).
 
-Dialog layout mirrors in RTL (right-to-left) contexts:
+## Positioning and layout
 
-- **DialogHeader**: Close button moves from top-right to top-left.
-- **DialogActions**: Button order reverses (rightmost becomes leftmost).
-- **DialogImage**: Full-width inset images remain unaffected (visual content); thumbnails move from start to end position.
-- Implement via CSS `direction: rtl` or logical properties (`inset-inline-start`, `inset-inline-end`).
-
-## Positioning
-
-Dialog positioning is **not** a headless concern (purely visual). However, the component must:
-
-- Expose a `containerRef` or `dialogSurfaceRef` prop to allow consumers to position/portal the dialog via CSS or JS (e.g., centering, fixed overlay).
-- Support React `createPortal()` or custom mounting logic.
-- Manage **backdrop** (visual layer behind dialog preventing background interaction in modal mode) — backstop click triggers `onDismiss()` in modal dialogs.
-
-Example portal structure (visual rendering omitted):
-
-```tsx
-<Portal>
-  <DialogBackdrop onClick={onBackdropClick} />
-  <DialogSurface ref={dialogSurfaceRef} role="dialog" aria-modal={modal}>
-    {/* header, body, footer */}
-  </DialogSurface>
-</Portal>
-```
-
----
+Dialog layout is not a headless concern. The surface is a top-layer `<dialog>`, so the browser centers it by default
+(UA styles) and stacks it above the page without a portal or z-index. Size, placement, the `::backdrop`, the action
+layout, body scrolling, and RTL mirroring are consumer CSS; use logical properties so the layout mirrors in RTL.
 
 ## Notes
 
-- **Modal vs Non-Modal**: Modal dialogs block background interaction and trap focus. Non-modal dialogs allow background interaction but may still trap focus depending on `inertTrapFocus`.
-- **Dismissal**: Dialog does not auto-close on action button clicks; parent must call `setOpen(false)` or equivalent after receiving the action event.
-- **Scrolling**: Body content is independently scrollable when it exceeds container bounds. Header/Footer remain fixed (visual, not headless concern).
-- **Responsive**: Footer button layout (row vs column) is responsive and controlled via layout logic, not headless state.
+- **Nested dialogs**: a `Dialog` inside another dialog's surface opens on top of it in the top layer; Escape closes only
+  the topmost one.
+- **Action buttons**: plain buttons don't close the dialog. Wrap them in `DialogTrigger`, or update the controlled
+  `open` state.
+- **Browser support**: a `non-modal` surface needs the Popover API. Without it the surface doesn't open and a
+  development warning is logged, so load a Popover API polyfill for older browsers. `modal` and `alert` only need
+  `<dialog>` `showModal()`. See the [top-layer spec](./top-layer-spec.md).
