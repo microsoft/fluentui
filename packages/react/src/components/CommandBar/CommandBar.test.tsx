@@ -10,7 +10,6 @@ import type { ICommandBar, ICommandBarItemProps, ICommandBarProps } from './Comm
 import { isConformant } from '../../common/isConformant';
 import { resetIds } from '../../Utilities';
 import type { IContextualMenuItem } from '../../ContextualMenu';
-import type { ICommandBar, ICommandBarItemProps } from './CommandBar.types';
 
 describe('CommandBar', () => {
   beforeEach(() => {
