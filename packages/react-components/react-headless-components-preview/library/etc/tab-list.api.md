@@ -40,7 +40,8 @@ export { TabListSlots }
 // @public
 export type TabListState = TabListBaseState & {
     root: {
-        'data-orientation'?: 'vertical' | 'horizontal';
+        'data-disabled'?: string;
+        'data-orientation'?: string;
     };
 };
 

@@ -8,8 +8,8 @@ import type { AvatarGroupBaseState } from '@fluentui/react-avatar';
 import { AvatarGroupContextValue } from '@fluentui/react-avatar';
 import { AvatarGroupContextValues } from '@fluentui/react-avatar';
 import type { AvatarGroupItemBaseProps } from '@fluentui/react-avatar';
+import type { AvatarGroupItemBaseState } from '@fluentui/react-avatar';
 import { AvatarGroupItemSlots } from '@fluentui/react-avatar';
-import { AvatarGroupItemBaseState as AvatarGroupItemState } from '@fluentui/react-avatar';
 import { AvatarGroupBaseProps as AvatarGroupProps } from '@fluentui/react-avatar';
 import type { AvatarGroupProps as AvatarGroupProps_2 } from '@fluentui/react-avatar';
 import { AvatarGroupProvider } from '@fluentui/react-avatar';
@@ -23,8 +23,7 @@ import type { JSXElement } from '@fluentui/react-utilities';
 import { PartitionAvatarGroupItems } from '@fluentui/react-avatar';
 import { partitionAvatarGroupItems } from '@fluentui/react-avatar';
 import { PartitionAvatarGroupItemsOptions } from '@fluentui/react-avatar';
-import type { PositioningProps as PositioningProps_2 } from '@fluentui/react-positioning';
-import type { PositioningShorthandValue } from '@fluentui/react-positioning';
+import { PositioningShorthand } from '@fluentui/react-positioning';
 import type * as React_2 from 'react';
 import { renderAvatarGroup_unstable as renderAvatarGroup } from '@fluentui/react-avatar';
 import { renderAvatarGroupItem_unstable as renderAvatarGroupItem } from '@fluentui/react-avatar';
@@ -49,7 +48,12 @@ export type AvatarGroupItemProps = Omit<AvatarGroupItemBaseProps, 'color' | 'idF
 
 export { AvatarGroupItemSlots }
 
-export { AvatarGroupItemState }
+// @public (undocumented)
+export type AvatarGroupItemState = AvatarGroupItemBaseState & {
+    root: {
+        'data-overflow-item'?: string;
+    };
+};
 
 // @public
 export const AvatarGroupPopover: ComponentWithoutRef<AvatarGroupPopoverProps>;
@@ -75,6 +79,9 @@ export type AvatarGroupPopoverSlots = {
 // @public
 export type AvatarGroupPopoverState = ComponentState<AvatarGroupPopoverSlots> & Required<Pick<AvatarGroupPopoverProps, 'count' | 'indicator'>> & {
     popoverOpen: boolean;
+    triggerButton: {
+        'data-open'?: string;
+    };
     layout: AvatarGroupProps_2['layout'];
     popover: AvatarGroupPopoverPopoverProps;
 };

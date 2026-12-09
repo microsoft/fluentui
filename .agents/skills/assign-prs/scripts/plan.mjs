@@ -35,6 +35,8 @@ export function parseArguments(args) {
       account: { type: 'string' },
       reviewers: { type: 'string' },
       'stale-days': { type: 'string' },
+      apply: { type: 'boolean' },
+      'max-requests': { type: 'string' },
     },
     strict: true,
   });
@@ -53,14 +55,24 @@ export function parseArguments(args) {
   if (values.account === '') {
     throw new Error('Invalid --account: empty login');
   }
-  for (const flag of ['reviewers', 'stale-days']) {
+  for (const flag of ['reviewers', 'stale-days', 'max-requests']) {
     const value = values[flag];
     if (
       value !== undefined &&
-      (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || (flag === 'reviewers' && Number(value) < 1))
+      (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || (flag !== 'stale-days' && Number(value) < 1))
     ) {
       throw new Error(`Invalid --${flag}: ${value}`);
     }
+  }
+  const apply = values.apply === true;
+  if (apply && values.account === undefined) {
+    throw new Error('--apply requires --account');
+  }
+  if (apply && !repos.length) {
+    throw new Error('--apply requires --repo');
+  }
+  if (!apply && values['max-requests'] !== undefined) {
+    throw new Error('--max-requests requires --apply');
   }
   return {
     repos,
@@ -68,6 +80,8 @@ export function parseArguments(args) {
     account: values.account,
     reviewers: values.reviewers === undefined ? undefined : Number(values.reviewers),
     staleDays: values['stale-days'] === undefined ? undefined : Number(values['stale-days']),
+    apply,
+    maxRequests: apply ? Number(values['max-requests'] ?? 20) : undefined,
   };
 }
 
@@ -174,7 +188,7 @@ async function main() {
     }
     profiles[0] = { ...profiles[0], queues: [...new Set(args.teams)] };
   }
-  gh(['auth', 'status', '--active']);
+  gh(['auth', 'status', '--active', '--hostname', 'github.com']);
   const account = api('user').login;
   if (args.account && args.account.toLowerCase() !== account.toLowerCase()) {
     throw new Error(`Active gh account ${account} does not match --account ${args.account}`);
@@ -266,12 +280,16 @@ async function main() {
       const issue = issues.find(entry => entry.repo === item.repo && entry.number === item.number);
       return { ...item, author: issue.author, title: issue.title, requestedReviewers: issue.requestedReviewers };
     });
+  const requests = actionable.reduce((total, item) => total + item.selected.length, 0);
   console.log(
     JSON.stringify(
       {
         account,
         snapshotAt: new Date().toISOString(),
         fingerprint,
+        apply: args.apply,
+        requests,
+        ...(args.apply && { maxRequests: args.maxRequests, exceedsMaxRequests: requests > args.maxRequests }),
         repositories,
         queues,
         drift,
