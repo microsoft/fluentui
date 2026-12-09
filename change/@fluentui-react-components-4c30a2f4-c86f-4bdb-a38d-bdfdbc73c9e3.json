@@ -1,0 +1,6 @@
+{
+  "type": "minor",
+  "comment": "Expose managed single-selection table body",
+  "packageName": "@fluentui/react-components",
+  "email": "paulmardling@microsoft.com"
+}

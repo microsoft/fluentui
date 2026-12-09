@@ -11,6 +11,8 @@ import type { CheckboxProps } from '@fluentui/react-checkbox';
 import type { ComponentProps } from '@fluentui/react-utilities';
 import type { ComponentState } from '@fluentui/react-utilities';
 import type { ContextSelector } from '@fluentui/react-context-selector';
+import type { EventData } from '@fluentui/react-utilities';
+import type { EventHandler } from '@fluentui/react-utilities';
 import { FC } from 'react';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
@@ -650,6 +652,25 @@ export interface TableSelectionState {
     toggleAllRows: (e: React_2.SyntheticEvent) => void;
     toggleRow: (e: React_2.SyntheticEvent, rowId: TableRowId) => void;
 }
+
+// @public
+export const TableSingleSelectionBody: ForwardRefComponent<TableSingleSelectionBodyProps<unknown>> & (<TItem>(props: TableSingleSelectionBodyProps<TItem>) => JSXElement);
+
+// @public (undocumented)
+export type TableSingleSelectionBodyOnSelectionChangeData = EventData<'click', React_2.SyntheticEvent> & {
+    selectedItems: Set<TableRowId>;
+};
+
+// @public
+export type TableSingleSelectionBodyProps<TItem> = Omit<TableBodyProps, 'children'> & {
+    items: TItem[];
+    columns: TableColumnDefinition<TItem>[];
+    getRowId: (item: TItem) => TableRowId;
+    getSelectionLabel: (item: TItem) => string;
+    selectedItems?: Iterable<TableRowId>;
+    defaultSelectedItems?: Iterable<TableRowId>;
+    onSelectionChange?: EventHandler<TableSingleSelectionBodyOnSelectionChangeData>;
+};
 
 // @public (undocumented)
 export type TableSlots = {

@@ -12,15 +12,12 @@ import {
 } from '@fluentui/react-icons';
 import {
   Avatar,
-  TableBody,
-  TableCell,
   TableRow,
   Table,
   TableHeader,
   TableHeaderCell,
   TableSelectionCell,
-  useTableFeatures,
-  useTableSelection,
+  TableSingleSelectionBody,
   TableCellLayout,
   createTableColumn,
 } from '@fluentui/react-components';
@@ -94,51 +91,27 @@ const items: Item[] = [
 const columns: TableColumnDefinition<Item>[] = [
   createTableColumn<Item>({
     columnId: 'file',
+    renderCell: item => <TableCellLayout media={item.file.icon}>{item.file.label}</TableCellLayout>,
   }),
   createTableColumn<Item>({
     columnId: 'author',
+    renderCell: item => (
+      <TableCellLayout media={<Avatar aria-label={item.author.label} badge={{ status: item.author.status }} />}>
+        {item.author.label}
+      </TableCellLayout>
+    ),
   }),
   createTableColumn<Item>({
     columnId: 'lastUpdated',
+    renderCell: item => item.lastUpdated.label,
   }),
   createTableColumn<Item>({
     columnId: 'lastUpdate',
+    renderCell: item => <TableCellLayout media={item.lastUpdate.icon}>{item.lastUpdate.label}</TableCellLayout>,
   }),
 ];
 
 export const SingleSelect = (): JSXElement => {
-  const {
-    getRows,
-    selection: { toggleRow, isRowSelected },
-  } = useTableFeatures(
-    {
-      columns,
-      items,
-    },
-    [
-      useTableSelection({
-        selectionMode: 'single',
-        defaultSelectedItems: new Set([1]),
-      }),
-    ],
-  );
-
-  const rows = getRows(row => {
-    const selected = isRowSelected(row.rowId);
-    return {
-      ...row,
-      onClick: (e: React.MouseEvent) => toggleRow(e, row.rowId),
-      onKeyDown: (e: React.KeyboardEvent) => {
-        if (e.key === ' ') {
-          e.preventDefault();
-          toggleRow(e, row.rowId);
-        }
-      },
-      selected,
-      appearance: selected ? ('brand' as const) : ('none' as const),
-    };
-  });
-
   return (
     <Table aria-label="Table with single selection" style={{ minWidth: '550px' }}>
       <TableHeader>
@@ -150,39 +123,13 @@ export const SingleSelect = (): JSXElement => {
           <TableHeaderCell>Last update</TableHeaderCell>
         </TableRow>
       </TableHeader>
-      <TableBody>
-        {rows.map(({ item, selected, onClick, onKeyDown, appearance }, index) => (
-          <TableRow
-            key={item.file.label}
-            onClick={onClick}
-            onKeyDown={onKeyDown}
-            aria-selected={selected}
-            appearance={appearance}
-          >
-            <TableSelectionCell
-              checked={selected}
-              type="radio"
-              radioIndicator={{
-                'aria-label': 'Select row',
-                'aria-posinset': index + 1,
-                'aria-setsize': rows.length,
-              }}
-            />
-            <TableCell>
-              <TableCellLayout media={item.file.icon}>{item.file.label}</TableCellLayout>
-            </TableCell>
-            <TableCell>
-              <TableCellLayout media={<Avatar aria-label={item.author.label} badge={{ status: item.author.status }} />}>
-                {item.author.label}
-              </TableCellLayout>
-            </TableCell>
-            <TableCell>{item.lastUpdated.label}</TableCell>
-            <TableCell>
-              <TableCellLayout media={item.lastUpdate.icon}>{item.lastUpdate.label}</TableCellLayout>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
+      <TableSingleSelectionBody
+        items={items}
+        columns={columns}
+        getRowId={item => item.file.label}
+        getSelectionLabel={item => `Select ${item.file.label}`}
+        defaultSelectedItems={new Set([items[1].file.label])}
+      />
     </Table>
   );
 };
@@ -197,8 +144,8 @@ SingleSelect.parameters = {
         'components. While the design recommendation is to use checkbox for multiselect and radio for single select.',
         'There is no obligation to do so.',
         'Row selection radios have independent names to preserve table keyboard navigation.',
-        'Set `aria-posinset` and `aria-setsize` on `radioIndicator` so screen readers announce each radio',
-        'as part of the full set of selectable rows, rather than as a group of one.',
+        '`TableSingleSelectionBody` sets each radio position and set size from the complete ordered item collection.',
+        'For a custom low-level `TableBody`, set these attributes on each `radioIndicator` yourself.',
       ].join('\n'),
     },
   },

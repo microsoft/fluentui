@@ -12,15 +12,12 @@ import {
 } from '@fluentui/react-icons';
 import {
   Avatar,
-  TableBody,
-  TableCell,
   TableRow,
   Table,
   TableHeader,
   TableHeaderCell,
   TableSelectionCell,
-  useTableFeatures,
-  useTableSelection,
+  TableSingleSelectionBody,
   TableCellLayout,
   createTableColumn,
 } from '@fluentui/react-components';
@@ -94,52 +91,32 @@ const items: Item[] = [
 const columns: TableColumnDefinition<Item>[] = [
   createTableColumn<Item>({
     columnId: 'file',
+    renderCell: item => <TableCellLayout media={item.file.icon}>{item.file.label}</TableCellLayout>,
   }),
   createTableColumn<Item>({
     columnId: 'author',
+    renderCell: item => (
+      <TableCellLayout
+        media={
+          <Avatar aria-label={item.author.label} name={item.author.label} badge={{ status: item.author.status }} />
+        }
+      >
+        {item.author.label}
+      </TableCellLayout>
+    ),
   }),
   createTableColumn<Item>({
     columnId: 'lastUpdated',
+    renderCell: item => item.lastUpdated.label,
   }),
   createTableColumn<Item>({
     columnId: 'lastUpdate',
+    renderCell: item => <TableCellLayout media={item.lastUpdate.icon}>{item.lastUpdate.label}</TableCellLayout>,
   }),
 ];
 
 export const SingleSelectControlled = (): JSXElement => {
-  const [selectedRows, setSelectedRows] = React.useState(() => new Set<TableRowId>([1]));
-  const {
-    getRows,
-    selection: { toggleRow, isRowSelected },
-  } = useTableFeatures(
-    {
-      columns,
-      items,
-    },
-    [
-      useTableSelection({
-        selectionMode: 'single',
-        selectedItems: selectedRows,
-        onSelectionChange: (e, data) => setSelectedRows(data.selectedItems),
-      }),
-    ],
-  );
-
-  const rows = getRows(row => {
-    const selected = isRowSelected(row.rowId);
-    return {
-      ...row,
-      onClick: (e: React.MouseEvent) => toggleRow(e, row.rowId),
-      onKeyDown: (e: React.KeyboardEvent) => {
-        if (e.key === ' ') {
-          e.preventDefault();
-          toggleRow(e, row.rowId);
-        }
-      },
-      selected,
-      appearance: selected ? ('brand' as const) : ('none' as const),
-    };
-  });
+  const [selectedRows, setSelectedRows] = React.useState(() => new Set<TableRowId>([items[1].file.label]));
 
   return (
     <Table aria-label="Table with controlled single selection" style={{ minWidth: '550px' }}>
@@ -152,47 +129,14 @@ export const SingleSelectControlled = (): JSXElement => {
           <TableHeaderCell>Last update</TableHeaderCell>
         </TableRow>
       </TableHeader>
-      <TableBody>
-        {rows.map(({ item, selected, onClick, onKeyDown, appearance }, index) => (
-          <TableRow
-            key={item.file.label}
-            onClick={onClick}
-            onKeyDown={onKeyDown}
-            aria-selected={selected}
-            appearance={appearance}
-          >
-            <TableSelectionCell
-              checked={selected}
-              type="radio"
-              radioIndicator={{
-                'aria-label': 'Select row',
-                'aria-posinset': index + 1,
-                'aria-setsize': rows.length,
-              }}
-            />
-            <TableCell>
-              <TableCellLayout media={item.file.icon}>{item.file.label}</TableCellLayout>
-            </TableCell>
-            <TableCell>
-              <TableCellLayout
-                media={
-                  <Avatar
-                    aria-label={item.author.label}
-                    name={item.author.label}
-                    badge={{ status: item.author.status }}
-                  />
-                }
-              >
-                {item.author.label}
-              </TableCellLayout>
-            </TableCell>
-            <TableCell>{item.lastUpdated.label}</TableCell>
-            <TableCell>
-              <TableCellLayout media={item.lastUpdate.icon}>{item.lastUpdate.label}</TableCellLayout>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
+      <TableSingleSelectionBody
+        items={items}
+        columns={columns}
+        getRowId={item => item.file.label}
+        getSelectionLabel={item => `Select ${item.file.label}`}
+        selectedItems={selectedRows}
+        onSelectionChange={(_event, data) => setSelectedRows(data.selectedItems)}
+      />
     </Table>
   );
 };
@@ -201,9 +145,8 @@ SingleSelectControlled.parameters = {
   docs: {
     description: {
       story: [
-        'By default the `useTableFeatures` hook is uncontrolled. ',
-        'However, it is possible to control selection features with external',
-        'user state.',
+        '`TableSingleSelectionBody` supports controlled selection with `selectedItems` and `onSelectionChange`.',
+        'It owns the rows and selection cells and supplies radio position and set-size metadata.',
       ].join('\n'),
     },
   },
