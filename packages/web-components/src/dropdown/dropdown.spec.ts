@@ -110,6 +110,38 @@ test.describe('Dropdown', () => {
     await expect(input).toHaveCount(1);
   });
 
+  test('should set `aria-expanded` to "false" on the button control before it is first opened', async ({
+    fastPage,
+  }) => {
+    const { element } = fastPage;
+    const control = element.locator('[role=combobox]');
+
+    await fastPage.setTemplate();
+
+    await expect(control).toHaveAttribute('aria-expanded', 'false');
+
+    await control.click();
+
+    await expect(control).toHaveAttribute('aria-expanded', 'true');
+
+    await control.click();
+
+    await expect(control).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('should set `aria-expanded` to "false" on the input control before it is first opened', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const control = element.locator('[role=combobox]');
+
+    await fastPage.setTemplate({ attributes: { type: 'combobox' } });
+
+    await expect(control).toHaveAttribute('aria-expanded', 'false');
+
+    await control.click();
+
+    await expect(control).toHaveAttribute('aria-expanded', 'true');
+  });
+
   test('should open the dropdown on click', async ({ fastPage }) => {
     const { element } = fastPage;
     const listbox = element.locator(ListboxTagName);
@@ -161,6 +193,24 @@ test.describe('Dropdown', () => {
     await button.press('a');
 
     await expect(listbox).toBeVisible();
+  });
+
+  test('should update the active option attribute during keyboard navigation', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const options = element.locator(OptionTagName);
+
+    await fastPage.setTemplate();
+
+    await element.click();
+    await element.press('ArrowDown');
+
+    await expect(options.nth(0)).toHaveAttribute('active');
+    await expect(options.nth(1)).not.toHaveAttribute('active');
+
+    await element.press('ArrowDown');
+
+    await expect(options.nth(0)).not.toHaveAttribute('active');
+    await expect(options.nth(1)).toHaveAttribute('active');
   });
 
   test('should not open the dropdown when a character is pressed with Meta, Alt, or Ctrl', async ({ fastPage }) => {

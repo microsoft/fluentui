@@ -1,5 +1,5 @@
 import {
-  CreateNodesContext,
+  CreateNodesContextV2,
   CreateNodesResultV2,
   PostTasksExecutionContext,
   ProjectConfiguration,
@@ -33,7 +33,7 @@ const postTasksExecutionContext: PostTasksExecutionContext = {
 describe(`workspace-plugin`, () => {
   const [, createNodesFunction] = createNodesV2;
   const originalEnv = process.env;
-  let context: CreateNodesContext;
+  let context: CreateNodesContextV2;
   let tempFs: TempFs;
   let cwd: string;
   const options: WorkspacePluginOptions = {
@@ -58,8 +58,6 @@ describe(`workspace-plugin`, () => {
         },
       },
       workspaceRoot: tempFs.tempDir,
-
-      configFiles: [],
     };
   });
 
@@ -153,6 +151,32 @@ describe(`workspace-plugin`, () => {
     expect(getTargetsNames(commonjsFirst, 'commonjs-first')).not.toContain('attw');
   });
 
+  it.each([
+    ['array', ['packages/*', '!packages/excluded']],
+    ['object', { packages: ['packages/*', '!packages/excluded'] }],
+  ])('should hash workspace manifests from %s patterns without component builds', async (_format, workspaces) => {
+    await tempFs.createFiles({
+      'package.json': serializeJson({ workspaces }),
+      'proj/project.json': serializeJson({}),
+      'proj/package.json': serializeJson({}),
+      'proj/eslint.config.js': 'module.exports = {}',
+    });
+    const results = await createNodesFunction(['proj/project.json'], options, context);
+    const lint = getTargets(results)?.lint;
+
+    expect(lint?.inputs).toEqual([
+      'default',
+      '{projectRoot}/eslint.{js,cjs,mjs}',
+      '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
+      '{workspaceRoot}/packages/eslint-plugin/src/**/*.js',
+      '{workspaceRoot}/package.json',
+      '{workspaceRoot}/packages/*/package.json',
+      '!{workspaceRoot}/packages/excluded/package.json',
+      { externalDependencies: ['eslint', 'eslint-plugin-import', 'minimatch'] },
+    ]);
+    expect(lint?.dependsOn).toBeUndefined();
+  });
+
   it('should add lint,test task only if configuration exists', async () => {
     await tempFs.createFiles({
       'proj/project.json': serializeJson({}),
@@ -172,9 +196,13 @@ describe(`workspace-plugin`, () => {
           "default",
           "{projectRoot}/eslint.{js,cjs,mjs}",
           "{workspaceRoot}/eslint.config.{js,cjs,mjs}",
+          "{workspaceRoot}/packages/eslint-plugin/src/**/*.js",
+          "{workspaceRoot}/package.json",
           Object {
             "externalDependencies": Array [
               "eslint",
+              "eslint-plugin-import",
+              "minimatch",
             ],
           },
         ],
@@ -201,6 +229,8 @@ describe(`workspace-plugin`, () => {
         ],
       }
     `);
+
+    expect(targets?.lint?.dependsOn).toBeUndefined();
 
     expect(targets?.test).toMatchInlineSnapshot(`
       Object {
@@ -1087,13 +1117,48 @@ describe(`workspace-plugin`, () => {
           metadata = getMetadata(results, 'proj/library');
         });
 
+        it.each(['react-compiler-analyzer--lint', 'react-compiler-analyzer--analyze'])(
+          'should build the workspace analyzer before %s',
+          targetName => {
+            expect(targets?.[targetName].dependsOn).toEqual([{ target: 'build', projects: 'react-compiler-analyzer' }]);
+          },
+        );
+
+        it.each(['react-compiler-analyzer--lint', 'react-compiler-analyzer--analyze', 'react-compiler-analyzer'])(
+          'should invalidate %s when the workspace analyzer changes',
+          targetName => {
+            expect(targets?.[targetName].inputs).toEqual(
+              expect.arrayContaining([
+                '{workspaceRoot}/tools/react-compiler-analyzer/src/**/*',
+                '{workspaceRoot}/tools/react-compiler-analyzer/bin/**/*',
+                '{workspaceRoot}/tools/react-compiler-analyzer/esbuild.config.mjs',
+                '{workspaceRoot}/tools/react-compiler-analyzer/package.json',
+                '{workspaceRoot}/tools/react-compiler-analyzer/project.json',
+                '{workspaceRoot}/tools/react-compiler-analyzer/rca*.schema.json',
+              ]),
+            );
+          },
+        );
+
         it('should add react-compiler-analyzer target group', async () => {
           expect(targets?.['react-compiler-analyzer--lint']).toMatchInlineSnapshot(`
             Object {
               "cache": true,
               "command": "yarn run -T react-compiler-analyzer lint ./src",
+              "dependsOn": Array [
+                Object {
+                  "projects": "react-compiler-analyzer",
+                  "target": "build",
+                },
+              ],
               "inputs": Array [
                 "default",
+                "{workspaceRoot}/tools/react-compiler-analyzer/src/**/*",
+                "{workspaceRoot}/tools/react-compiler-analyzer/bin/**/*",
+                "{workspaceRoot}/tools/react-compiler-analyzer/esbuild.config.mjs",
+                "{workspaceRoot}/tools/react-compiler-analyzer/package.json",
+                "{workspaceRoot}/tools/react-compiler-analyzer/project.json",
+                "{workspaceRoot}/tools/react-compiler-analyzer/rca*.schema.json",
                 Object {
                   "externalDependencies": Array [
                     "babel-plugin-react-compiler",
@@ -1124,8 +1189,20 @@ describe(`workspace-plugin`, () => {
             Object {
               "cache": true,
               "command": "yarn run -T react-compiler-analyzer analyze ./src",
+              "dependsOn": Array [
+                Object {
+                  "projects": "react-compiler-analyzer",
+                  "target": "build",
+                },
+              ],
               "inputs": Array [
                 "default",
+                "{workspaceRoot}/tools/react-compiler-analyzer/src/**/*",
+                "{workspaceRoot}/tools/react-compiler-analyzer/bin/**/*",
+                "{workspaceRoot}/tools/react-compiler-analyzer/esbuild.config.mjs",
+                "{workspaceRoot}/tools/react-compiler-analyzer/package.json",
+                "{workspaceRoot}/tools/react-compiler-analyzer/project.json",
+                "{workspaceRoot}/tools/react-compiler-analyzer/rca*.schema.json",
                 Object {
                   "externalDependencies": Array [
                     "babel-plugin-react-compiler",
@@ -1161,6 +1238,12 @@ describe(`workspace-plugin`, () => {
               "executor": "nx:noop",
               "inputs": Array [
                 "default",
+                "{workspaceRoot}/tools/react-compiler-analyzer/src/**/*",
+                "{workspaceRoot}/tools/react-compiler-analyzer/bin/**/*",
+                "{workspaceRoot}/tools/react-compiler-analyzer/esbuild.config.mjs",
+                "{workspaceRoot}/tools/react-compiler-analyzer/package.json",
+                "{workspaceRoot}/tools/react-compiler-analyzer/project.json",
+                "{workspaceRoot}/tools/react-compiler-analyzer/rca*.schema.json",
                 Object {
                   "externalDependencies": Array [
                     "babel-plugin-react-compiler",

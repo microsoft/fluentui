@@ -12,6 +12,7 @@ import { ColorAreaSlots } from '@fluentui/react-color-picker';
 import { ColorAreaBaseState as ColorAreaState } from '@fluentui/react-color-picker';
 import type { ColorChannel } from '@fluentui/react-color-picker';
 import { ColorPickerContextValue } from '@fluentui/react-color-picker';
+import { ColorPickerContextValues } from '@fluentui/react-color-picker';
 import { ColorPickerBaseProps as ColorPickerProps } from '@fluentui/react-color-picker';
 import { ColorPickerSlots } from '@fluentui/react-color-picker';
 import { ColorPickerBaseState as ColorPickerState } from '@fluentui/react-color-picker';
@@ -40,7 +41,7 @@ export { AlphaSliderSlots }
 export type AlphaSliderState = AlphaSliderBaseState & {
     root: {
         'data-channel'?: AlphaSliderBaseState['channel'];
-        'data-orientation'?: 'horizontal' | 'vertical';
+        'data-orientation'?: string;
         'data-transparency'?: string;
     };
 };
@@ -59,6 +60,8 @@ export const ColorPicker: ForwardRefComponent<ColorPickerProps>;
 
 export { ColorPickerContextValue }
 
+export { ColorPickerContextValues }
+
 export { ColorPickerProps }
 
 export { ColorPickerSlots }
@@ -76,7 +79,7 @@ export { ColorSliderSlots }
 export type ColorSliderState = ColorSliderBaseState & {
     root: {
         'data-channel'?: ColorChannel;
-        'data-orientation'?: 'horizontal' | 'vertical';
+        'data-orientation'?: string;
     };
 };
 

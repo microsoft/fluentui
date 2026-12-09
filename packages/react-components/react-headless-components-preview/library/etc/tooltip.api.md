@@ -6,8 +6,7 @@
 
 import type { JSXElement } from '@fluentui/react-utilities';
 import { OnVisibleChangeData } from '@fluentui/react-tooltip';
-import type { PositioningProps as PositioningProps_2 } from '@fluentui/react-positioning';
-import type { PositioningShorthandValue } from '@fluentui/react-positioning';
+import { PositioningShorthand } from '@fluentui/react-positioning';
 import type * as React_2 from 'react';
 import type { TooltipBaseProps } from '@fluentui/react-tooltip';
 import type { TooltipBaseState } from '@fluentui/react-tooltip';
@@ -21,10 +20,7 @@ export { OnVisibleChangeData }
 export const renderTooltip: (state: TooltipState) => JSXElement;
 
 // @public
-export const Tooltip: {
-    (props: TooltipProps): JSXElement;
-    displayName: string;
-};
+export const Tooltip: ComponentWithoutRef<TooltipProps>;
 
 // @public
 export type TooltipProps = Omit<TooltipBaseProps, 'children' | 'mountNode' | 'positioning'> & TriggerProps<TooltipTriggerProps> & {

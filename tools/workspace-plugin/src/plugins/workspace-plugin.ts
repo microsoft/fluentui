@@ -342,11 +342,22 @@ function buildReactCompilerAnalyzerTargets(
   const groupName = 'React Compiler Analyzer';
   const metadata = { targetGroups: { [groupName]: [] as string[] } };
 
-  const inputs = ['default', { externalDependencies: ['babel-plugin-react-compiler'] }];
+  const inputs = [
+    'default',
+    '{workspaceRoot}/tools/react-compiler-analyzer/src/**/*',
+    '{workspaceRoot}/tools/react-compiler-analyzer/bin/**/*',
+    '{workspaceRoot}/tools/react-compiler-analyzer/esbuild.config.mjs',
+    '{workspaceRoot}/tools/react-compiler-analyzer/package.json',
+    '{workspaceRoot}/tools/react-compiler-analyzer/project.json',
+    '{workspaceRoot}/tools/react-compiler-analyzer/rca*.schema.json',
+    { externalDependencies: ['babel-plugin-react-compiler'] },
+  ];
+  const dependsOn = [{ target: 'build', projects: 'react-compiler-analyzer' }];
 
   targets['react-compiler-analyzer--lint'] = {
     command: `${config.pmc.exec} react-compiler-analyzer lint ./src`,
     options: { cwd: projectRoot },
+    dependsOn,
     cache: true,
     inputs,
     metadata: {
@@ -366,6 +377,7 @@ function buildReactCompilerAnalyzerTargets(
   targets['react-compiler-analyzer--analyze'] = {
     command: `${config.pmc.exec} react-compiler-analyzer analyze ./src`,
     options: { cwd: projectRoot },
+    dependsOn,
     cache: true,
     inputs,
     metadata: {
@@ -518,6 +530,17 @@ function buildLintTarget(
     return null;
   }
 
+  const rootManifest = join(context.workspaceRoot, 'package.json');
+  const { workspaces } = existsSync(rootManifest)
+    ? readJsonFile<{ workspaces?: string[] | { packages: string[] } }>(rootManifest)
+    : {};
+  const workspacePatterns = Array.isArray(workspaces) ? workspaces : workspaces?.packages ?? [];
+  const workspaceManifestInputs = workspacePatterns.map(pattern =>
+    pattern.startsWith('!')
+      ? `!{workspaceRoot}/${pattern.slice(1)}/package.json`
+      : `{workspaceRoot}/${pattern}/package.json`,
+  );
+
   return {
     executor: 'nx:run-commands',
     cache: true,
@@ -526,7 +549,10 @@ function buildLintTarget(
       'default',
       '{projectRoot}/eslint.{js,cjs,mjs}',
       '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
-      { externalDependencies: ['eslint'] },
+      '{workspaceRoot}/packages/eslint-plugin/src/**/*.js',
+      '{workspaceRoot}/package.json',
+      ...workspaceManifestInputs,
+      { externalDependencies: ['eslint', 'eslint-plugin-import', 'minimatch'] },
     ],
     outputs: ['{options.outputFile}'],
     metadata: {

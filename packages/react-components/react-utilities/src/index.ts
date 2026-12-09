@@ -44,6 +44,7 @@ export {
   IdPrefixProvider,
   resetIdsForTests,
   useAnimationFrame,
+  useCallbackRef,
   useApplyScrollbarWidth,
   useControllableState,
   useEventCallback,
@@ -64,6 +65,7 @@ export { canUseDOM, useIsSSR, SSRProvider } from './ssr/index';
 
 export {
   clamp,
+  getPercentInRange,
   // eslint-disable-next-line @typescript-eslint/no-deprecated
   getNativeElementProps,
   getPartitionedNativeProps,
