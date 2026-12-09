@@ -38,6 +38,11 @@ export const usePopover = (props: PopoverProps): PopoverState => {
   const setOpen = useEventCallback((e: OpenChangeEvent, shouldOpen: boolean) => {
     clearOpenTimeout();
 
+    if (!(e instanceof Event) && 'persist' in e && typeof e.persist === 'function') {
+      // < React 17 still uses pooled synthetic events
+      e.persist();
+    }
+
     if (shouldOpen && e.type === 'contextmenu') {
       const mouseEvent = e as React.MouseEvent<HTMLElement>;
       setContextTarget({ x: mouseEvent.clientX, y: mouseEvent.clientY });
@@ -156,6 +161,12 @@ export const usePopoverContextValues = (state: PopoverState): PopoverContextValu
     surfaceId,
   } = state;
 
+  // Stable, so the trigger and surface selecting `context.positioning` don't re-render on every Popover render.
+  const positioningContext = React.useMemo(
+    () => ({ targetRef: positioning.targetRef, containerRef: positioning.containerRef }),
+    [positioning.targetRef, positioning.containerRef],
+  );
+
   return {
     popover: {
       open,
@@ -168,10 +179,7 @@ export const usePopoverContextValues = (state: PopoverState): PopoverContextValu
       openOnContext,
       withArrow,
       inertTrapFocus,
-      positioning: {
-        targetRef: positioning.targetRef,
-        containerRef: positioning.containerRef,
-      },
+      positioning: positioningContext,
       surfaceId,
     },
   };

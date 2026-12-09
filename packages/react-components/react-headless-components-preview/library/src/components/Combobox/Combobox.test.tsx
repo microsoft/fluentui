@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { isConformant } from '../../testing/isConformant';
 import { Combobox } from './Combobox';
 import { Option } from '../Dropdown/Option';
@@ -39,7 +39,72 @@ describe('Combobox', () => {
     expect(getAllByRole('option')).toHaveLength(3);
   });
 
-  it('sets data-selected="true" on the selected option', () => {
+  it('hides the clear icon and ignores clicks when not clearable', () => {
+    const { getByRole, getByTestId } = render(
+      <Combobox
+        defaultSelectedOptions={['Cat']}
+        defaultValue="Cat"
+        clearIcon={{ 'data-testid': 'clear' } as React.HTMLAttributes<HTMLSpanElement>}
+      >
+        <Option>Cat</Option>
+      </Combobox>,
+    );
+    expect(getByTestId('clear')).toHaveAttribute('hidden');
+
+    fireEvent.click(getByTestId('clear'));
+
+    expect(getByRole('combobox')).toHaveValue('Cat');
+  });
+
+  it('hides the clear icon when clearable but nothing is selected', () => {
+    const { getByRole, getByTestId } = render(
+      <Combobox clearable clearIcon={{ 'data-testid': 'clear' } as React.HTMLAttributes<HTMLSpanElement>}>
+        <Option>Cat</Option>
+      </Combobox>,
+    );
+    expect(getByTestId('clear')).toHaveAttribute('hidden');
+
+    fireEvent.click(getByTestId('clear'));
+
+    expect(getByRole('combobox')).toHaveValue('');
+  });
+
+  it('shows the clear icon and clears when clearable with a selection', () => {
+    const { getByRole, getByTestId } = render(
+      <Combobox
+        clearable
+        defaultSelectedOptions={['Cat']}
+        defaultValue="Cat"
+        clearIcon={{ 'data-testid': 'clear' } as React.HTMLAttributes<HTMLSpanElement>}
+      >
+        <Option>Cat</Option>
+      </Combobox>,
+    );
+    expect(getByTestId('clear')).not.toHaveAttribute('hidden');
+    expect(getByRole('combobox')).toHaveValue('Cat');
+
+    fireEvent.click(getByTestId('clear'));
+
+    expect(getByRole('combobox')).toHaveValue('');
+    expect(getByTestId('clear')).toHaveAttribute('hidden');
+  });
+
+  it('keeps a consumer-hidden clear icon hidden when clearable with a selection', () => {
+    const { getByTestId } = render(
+      <Combobox
+        clearable
+        defaultSelectedOptions={['Cat']}
+        defaultValue="Cat"
+        clearIcon={{ 'data-testid': 'clear', hidden: true } as React.HTMLAttributes<HTMLSpanElement>}
+      >
+        <Option>Cat</Option>
+      </Combobox>,
+    );
+
+    expect(getByTestId('clear')).toHaveAttribute('hidden');
+  });
+
+  it('sets data-selected on the selected option', () => {
     const { getAllByRole } = render(
       <Combobox open defaultSelectedOptions={['Dog']} placeholder="Select">
         <Option>Cat</Option>
@@ -53,7 +118,7 @@ describe('Combobox', () => {
     expect(options[2]).not.toHaveAttribute('data-selected');
   });
 
-  it('sets data-disabled="true" on disabled options', () => {
+  it('sets data-disabled on disabled options', () => {
     const { getAllByRole } = render(
       <Combobox open placeholder="Select">
         <Option>Cat</Option>
@@ -65,5 +130,53 @@ describe('Combobox', () => {
     expect(options[0]).not.toHaveAttribute('data-disabled');
     expect(options[1]).toHaveAttribute('data-disabled');
     expect(options[2]).not.toHaveAttribute('data-disabled');
+  });
+});
+
+describe('Combobox DOM attributes', () => {
+  it('does not render component props on the root or the input', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { container, getByRole } = render(
+      <Combobox
+        aria-label="Options"
+        className="custom"
+        clearable
+        defaultOpen={false}
+        defaultSelectedOptions={['1']}
+        defaultValue="Option 1"
+        disableAutoFocus
+        freeform
+        name="choice"
+        onActiveOptionChange={jest.fn()}
+        onOpenChange={jest.fn()}
+        onOptionSelect={jest.fn()}
+        placeholder="Pick one"
+        positioning="below"
+        style={{ width: 100 }}
+      >
+        <Option value="1">Option 1</Option>
+      </Combobox>,
+    );
+
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+
+    const root = container.firstElementChild as HTMLElement;
+    expect(
+      root
+        .getAttributeNames()
+        .filter(name => !name.startsWith('data-'))
+        .sort(),
+    ).toEqual(['class', 'style']);
+    // an input takes the placeholder as an attribute
+    expect(getByRole('combobox').getAttributeNames().sort()).toEqual([
+      'aria-expanded',
+      'aria-label',
+      'name',
+      'placeholder',
+      'role',
+      'type',
+      'value',
+    ]);
   });
 });

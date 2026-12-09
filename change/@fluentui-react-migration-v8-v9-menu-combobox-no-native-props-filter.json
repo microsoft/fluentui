@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: forward only native DOM props from MenuItemShim to avoid leaking v8 item fields to the DOM",
+  "packageName": "@fluentui/react-migration-v8-v9",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}
