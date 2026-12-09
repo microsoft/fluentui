@@ -14,10 +14,19 @@ import type {
 } from './AccordionPanel.types';
 import { useAccordionItemContext_unstable } from '../../contexts/accordionItem';
 
-// React 17 and 18 don't know `inert` as a boolean attribute: they warn and drop `inert: true`, which leaves a closed
-// panel's content focusable. They pass a string through, so use `inert=""` there; React 19 needs the boolean.
-// Both keep `inert` in server-rendered markup.
-const INERT_VALUE = (parseInt(React.version, 10) >= 19 ? true : '') as boolean;
+const IS_REACT_19_OR_HIGHER = parseInt(React.version, 10) >= 19;
+
+/**
+ * React 17 and 18 don't know `inert` as a boolean attribute: they warn and drop a boolean, which leaves a closed
+ * panel's content focusable. They pass a string through, so render `inert=""` for `true` and omit it for `false`;
+ * React 19 needs the boolean. Both keep `inert` in server-rendered markup.
+ */
+const toInertAttribute = (inert: boolean | undefined): boolean | undefined => {
+  if (IS_REACT_19_OR_HIGHER || typeof inert !== 'boolean') {
+    return inert;
+  }
+  return (inert ? '' : undefined) as boolean | undefined;
+};
 
 /**
  * Returns the props and state required to render the component
@@ -65,6 +74,7 @@ export const useAccordionPanelBase_unstable = (
   ref: React.Ref<HTMLElement>,
 ): AccordionPanelBaseState => {
   const { open } = useAccordionItemContext_unstable();
+  const inert = toInertAttribute(open ? props.inert : true);
 
   return {
     open,
@@ -78,7 +88,9 @@ export const useAccordionPanelBase_unstable = (
         // Prevent keyboard focus from entering the panel while it is closed/collapsing.
         // tabIndex: -1 prevents the panel itself from being focused, and inert prevents
         // all focusable descendants from being reachable via keyboard navigation.
-        ...(open ? {} : { tabIndex: -1, inert: INERT_VALUE }),
+        ...(open ? {} : { tabIndex: -1 }),
+        // Always set, so a consumer `inert={false}` that React 17 and 18 would warn about is replaced too.
+        inert,
       },
       { elementType: 'div' },
     ),
