@@ -8,7 +8,7 @@ import {
   useTabsterAttributes,
   useMergedTabsterAttributes_unstable,
 } from '@fluentui/react-tabster';
-import { getIntrinsicElementProps, useEventCallback, useMergedRefs, slot, useTimeout } from '@fluentui/react-utilities';
+import { useEventCallback, useMergedRefs, slot, useTimeout } from '@fluentui/react-utilities';
 import * as React from 'react';
 
 import { useMenuContext_unstable } from '../../contexts/menuContext';
@@ -75,14 +75,14 @@ export const useMenuPopoverBase_unstable = (props: MenuPopoverProps, ref: React.
   const mountNode = useMenuContext_unstable(context => context.mountNode);
 
   const rootProps = slot.always(
-    getIntrinsicElementProps('div', {
+    {
       role: 'presentation',
       ...props,
       // FIXME:
       // `ref` is wrongly assigned to be `HTMLElement` instead of `HTMLDivElement`
       // but since it would be a breaking change to fix it, we are casting ref to it's proper type
       ref: useMergedRefs(ref, popoverRef, mouseOverListenerCallbackRef) as React.Ref<HTMLDivElement>,
-    }),
+    },
     { elementType: 'div' },
   );
 

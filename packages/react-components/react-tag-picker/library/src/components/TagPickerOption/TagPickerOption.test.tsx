@@ -118,3 +118,24 @@ describe('TagPickerOption', () => {
     expect(input.getAttribute('aria-expanded')).toBe('false');
   });
 });
+
+describe('TagPickerOption DOM attributes', () => {
+  it('does not render the media and secondaryContent slots as DOM attributes', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { getByTestId } = render(
+      <TagPickerOption data-testid="option" media={<span>M</span>} secondaryContent="Secondary" value="value">
+        Option
+      </TagPickerOption>,
+    );
+
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+
+    const option = getByTestId('option');
+    expect(option.hasAttribute('media')).toBe(false);
+    expect(option.hasAttribute('secondarycontent')).toBe(false);
+    expect(option.hasAttribute('secondaryContent')).toBe(false);
+    expect(option.textContent).toContain('M');
+    expect(option.textContent).toContain('Secondary');
+  });
+});

@@ -295,6 +295,71 @@ describe('positioning engine browser regressions', () => {
     });
   }
 
+  it('updates an auto-sized list whose content grows without a ResizeObserver loop error', () => {
+    // Window error events, e.g. "ResizeObserver loop completed with undelivered notifications"
+    const errors: string[] = [];
+    const onError = (event: ErrorEvent) => errors.push(event.message);
+    // Owns its results, so showing them doesn't render the component that positions the list, and only the resize
+    // notification updates the position
+    const Results = () => {
+      const [count, setCount] = React.useState(1);
+      return (
+        <>
+          <button onClick={() => setCount(30)}>Show all</button>
+          {Array.from({ length: count }, (_, index) => (
+            <div key={index} style={{ height: 20 }}>
+              Result {index + 1}
+            </div>
+          ))}
+        </>
+      );
+    };
+    const Search = () => {
+      const { targetRef, containerRef } = usePositioning({ position: 'below', align: 'start', autoSize: true });
+      return (
+        <>
+          <div ref={targetRef} style={{ position: 'fixed', left: 100, top: 400, width: 200, height: 32 }}>
+            Search
+          </div>
+          <div ref={containerRef} data-results="" style={{ width: 200, overflow: 'auto' }}>
+            <Results />
+          </div>
+        </>
+      );
+    };
+    cy.window().then(win => {
+      win.addEventListener('error', onError);
+      return mount(
+        createPortal(
+          <FluentProvider>
+            <Search />
+          </FluentProvider>,
+          root,
+        ),
+      );
+    });
+    cy.get('[data-results]').should('have.attr', 'data-popper-placement', 'bottom-start');
+    // The results no longer fit below the target, so the update that follows the resize moves the list above it and
+    // resizes it again
+    cy.contains('button', 'Show all').click();
+    cy.get('[data-results]').should($list => {
+      expect($list).to.have.attr('data-popper-placement', 'top-start');
+      const { y, height } = $list[0].getBoundingClientRect();
+      expect({ y, height }).to.deep.equal({ y: 0, height: 400 });
+    });
+    // The notifications of the last update are delivered in the next frames
+    cy.window().then(
+      win =>
+        new Cypress.Promise<void>(resolve => {
+          win.requestAnimationFrame(() => win.requestAnimationFrame(() => resolve()));
+        }),
+    );
+    cy.window().then(win => {
+      win.removeEventListener('error', onError);
+      expect(errors, 'window errors').to.deep.equal([]);
+    });
+  });
+
   it('ignores positioned display: contents ancestors in a scrolled document', () => {
     cy.document().then(async doc => {
       const win = doc.defaultView!;
