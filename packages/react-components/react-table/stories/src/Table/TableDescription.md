@@ -17,8 +17,9 @@ to use. Please consult the usage examples below for more details.
 `TableBody` supplies `aria-posinset` and `aria-setsize` automatically when its children are direct `TableRow` elements
 (or fragments containing them) and each selectable row has one visible `TableSelectionCell` with `type="radio"`.
 Rows without a radio are excluded from the set. This leaves radio names and keyboard behavior unchanged.
+Nested tables and grids do not inherit the surrounding row's position.
 
-Custom row or cell components and custom radio indicators do not provide enough information to derive a complete set
+Custom row or cell components, render functions, and replaced radio inputs do not provide enough information to derive a complete set
 safely. In those cases, pass the correct position and set size through `radioIndicator`. For virtualized bodies,
 automatic values describe only mounted rows, so override them with the logical item index and total.
 

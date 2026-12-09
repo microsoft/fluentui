@@ -4,41 +4,49 @@ import { assertSlots } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
 import type { TableBodyState, TableBodySlots } from './TableBody.types';
 import * as React from 'react';
-import { TableCell } from '../TableCell/TableCell';
-import { TableRow } from '../TableRow/TableRow';
+import type { TableRowProps } from '../TableRow/TableRow.types';
+import type { TableSelectionCellProps } from '../TableSelectionCell/TableSelectionCell.types';
 import { TableRadioSetContextProvider } from '../../contexts/tableRadioSetContext';
+import { isTableComponent } from '../../utils/tableComponentTypes';
 
-const tableSelectionCellMarker = Symbol.for('@fluentui/react-table/table-selection-cell');
+const isFragment = (
+  child: React.ReactElement,
+): child is React.ReactElement<React.ComponentProps<typeof React.Fragment>> => child.type === React.Fragment;
 
-type ElementWithChildren = React.ReactElement<{ children?: React.ReactNode }>;
-type TableSelectionCellProps = {
-  type?: 'checkbox' | 'radio';
-  hidden?: boolean;
-  invisible?: boolean;
-  radioIndicator?: unknown;
-};
+const hasCustomSlot = (value: unknown): boolean =>
+  value !== undefined &&
+  (value === null ||
+    typeof value !== 'object' ||
+    React.isValidElement(value) ||
+    Array.isArray(value) ||
+    'as' in value ||
+    ('children' in value && typeof value.children === 'function'));
 
-const isElementWithChildren = (child: React.ReactNode): child is ElementWithChildren =>
-  React.isValidElement<{ children?: React.ReactNode }>(child);
-
-const isTableSelectionCell = (
-  child: ElementWithChildren,
-): child is React.ReactElement<TableSelectionCellProps & { children?: React.ReactNode }> =>
-  typeof child.type === 'object' && child.type !== null && tableSelectionCellMarker in child.type;
-
-const hasCustomRadioIndicator = (radioIndicator: unknown): boolean => {
+const hasCustomRadioIndicator = (radioIndicator: TableSelectionCellProps['radioIndicator']): boolean => {
   if (radioIndicator === undefined) {
     return false;
   }
 
-  if (radioIndicator === null || React.isValidElement(radioIndicator)) {
+  if (
+    radioIndicator === null ||
+    hasCustomSlot(radioIndicator) ||
+    hasCustomSlot(radioIndicator.root) ||
+    hasCustomSlot(radioIndicator.input)
+  ) {
     return true;
   }
 
-  return typeof radioIndicator !== 'object' || 'as' in radioIndicator;
+  const { input } = radioIndicator;
+  const type = input && 'type' in input ? input.type : 'type' in radioIndicator ? radioIndicator.type : 'radio';
+  const role = input && 'role' in input ? input.role : radioIndicator.role;
+  return type !== 'radio' || (role !== undefined && role !== 'radio');
 };
 
-const getRowRadioCount = (children: React.ReactNode): number | undefined => {
+const getRowRadioCount = (children: TableRowProps['children']): number | undefined => {
+  if (typeof children === 'function') {
+    return undefined;
+  }
+
   let radioCount = 0;
   let isSupported = true;
 
@@ -48,21 +56,30 @@ const getRowRadioCount = (children: React.ReactNode): number | undefined => {
         return;
       }
 
-      if (!isElementWithChildren(child)) {
+      if (!React.isValidElement(child)) {
         isSupported = false;
         return;
       }
 
-      if (child.type === React.Fragment) {
+      if (isFragment(child)) {
         visit(child.props.children);
         return;
       }
 
-      if (child.type === TableCell) {
+      if (isTableComponent(child, 'cell')) {
+        if (typeof child.props.children === 'function') {
+          isSupported = false;
+        }
         return;
       }
 
-      if (isTableSelectionCell(child)) {
+      if (isTableComponent(child, 'selectionCell')) {
+        if (typeof child.props.children === 'function') {
+          isSupported = false;
+          return;
+        }
+
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- preserve the legacy visibility prop
         if (child.props.type !== 'radio' || child.props.invisible || child.props.hidden) {
           return;
         }
@@ -95,17 +112,17 @@ const getRowsMetadata = (children: React.ReactNode): Array<number | undefined> |
         return;
       }
 
-      if (!isElementWithChildren(child)) {
+      if (!React.isValidElement(child)) {
         isSupported = false;
         return;
       }
 
-      if (child.type === React.Fragment) {
+      if (isFragment(child)) {
         visit(child.props.children);
         return;
       }
 
-      if (child.type !== TableRow) {
+      if (!isTableComponent(child, 'row')) {
         isSupported = false;
         return;
       }
@@ -131,25 +148,33 @@ const getRowsMetadata = (children: React.ReactNode): Array<number | undefined> |
   return rows.map(radioCount => (radioCount === 1 ? ++position : undefined));
 };
 
-const wrapRowsWithMetadata = (children: React.ReactNode, positions: Array<number | undefined>): React.ReactNode => {
+const wrapRowsWithMetadata = (
+  children: React.ReactNode,
+  positions: Array<number | undefined> | undefined,
+): React.ReactNode => {
   let rowIndex = 0;
-  const setSize = positions.filter(position => position !== undefined).length;
+  const setSize = positions?.filter(position => position !== undefined).length ?? 0;
 
-  const wrap = (nodes: React.ReactNode): React.ReactNode =>
-    React.Children.map(nodes, child => {
-      if (!isElementWithChildren(child)) {
+  const wrap = (nodes: React.ReactNode): React.ReactNode => {
+    // Children.map assigns keys to fragments, which would break transparent-fragment reconciliation.
+    if (React.isValidElement(nodes) && isFragment(nodes) && nodes.key === null) {
+      return React.cloneElement(nodes, {}, wrap(nodes.props.children));
+    }
+
+    return React.Children.map(nodes, child => {
+      if (!React.isValidElement(child)) {
         return child;
       }
 
-      if (child.type === React.Fragment) {
+      if (isFragment(child)) {
         return React.cloneElement(child, {}, wrap(child.props.children));
       }
 
-      if (child.type === TableRow) {
-        const position = positions[rowIndex++];
+      if (isTableComponent(child, 'row')) {
+        const position = positions?.[rowIndex++];
         return (
           <TableRadioSetContextProvider
-            key={child.key ?? `table-row-${rowIndex}`}
+            key={child.key}
             value={position === undefined ? undefined : { position, setSize }}
           >
             {child}
@@ -159,6 +184,7 @@ const wrapRowsWithMetadata = (children: React.ReactNode, positions: Array<number
 
       return child;
     });
+  };
 
   return wrap(children);
 };
@@ -170,7 +196,7 @@ export const renderTableBody_unstable = (state: TableBodyState): JSXElement => {
   assertSlots<TableBodySlots>(state);
 
   const positions = getRowsMetadata(state.root.children);
-  const children = positions === undefined ? state.root.children : wrapRowsWithMetadata(state.root.children, positions);
+  const children = wrapRowsWithMetadata(state.root.children, positions);
 
   return (
     <TableRadioSetContextProvider value={undefined}>

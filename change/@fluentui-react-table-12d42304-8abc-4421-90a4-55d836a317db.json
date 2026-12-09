@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix(react-table): provide radio positions and set sizes for single-select table rows",
+  "comment": "fix(react-table): provide automatic single-selection radio positions while preserving row state and isolating nested tables",
   "packageName": "@fluentui/react-table",
   "email": "paulmardling@microsoft.com"
 }

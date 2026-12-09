@@ -159,13 +159,7 @@ export const SingleSelect = (): JSXElement => {
             aria-selected={selected}
             appearance={appearance}
           >
-            <TableSelectionCell
-              checked={selected}
-              type="radio"
-              radioIndicator={{
-                'aria-label': 'Select row',
-              }}
-            />
+            <TableSelectionCell checked={selected} type="radio" radioIndicator={{ 'aria-label': 'Select row' }} />
             <TableCell>
               <TableCellLayout media={item.file.icon}>{item.file.label}</TableCellLayout>
             </TableCell>

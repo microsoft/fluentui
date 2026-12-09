@@ -30,7 +30,6 @@ export const useTableSelectionCell_unstable = (
   props: TableSelectionCellProps,
   ref: React.Ref<HTMLElement>,
 ): TableSelectionCellState => {
-  const radioSetMetadata = useTableRadioSetMetadata();
   // The Fluent indicators replace the native ones that the base hook renders
   const { checkboxIndicator, radioIndicator, ...baseProps } = props;
   const baseState = useTableSelectionCellBase_unstable(
@@ -58,8 +57,8 @@ export const useTableSelectionCell_unstable = (
       renderByDefault: type === 'radio' && !invisible,
       defaultProps: {
         checked: !!checked,
-        'aria-posinset': type === 'radio' ? radioSetMetadata?.position : undefined,
-        'aria-setsize': type === 'radio' ? radioSetMetadata?.setSize : undefined,
+        'aria-posinset': baseState.radioIndicator?.['aria-posinset'],
+        'aria-setsize': baseState.radioIndicator?.['aria-setsize'],
         input: { name: baseState.radioIndicator?.name },
       },
       elementType: Radio,

@@ -7,6 +7,7 @@ import { useTableRowStyles_unstable } from './useTableRowStyles.styles';
 import type { TableRowProps } from './TableRow.types';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
 import { useCustomStyleHook_unstable } from '@fluentui/react-shared-contexts';
+import { tableComponentType } from '../../utils/tableComponentTypes';
 
 /**
  * TableRow component
@@ -22,3 +23,4 @@ export const TableRow: ForwardRefComponent<TableRowProps> = React.forwardRef((pr
 });
 
 TableRow.displayName = 'TableRow';
+Object.defineProperty(TableRow, tableComponentType, { value: 'row' });
