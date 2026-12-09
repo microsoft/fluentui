@@ -55,6 +55,7 @@ export function useListboxSlot(
       id: listboxId,
       multiselect,
       tabIndex: undefined,
+      popover: 'auto',
       ...defaultProps,
     },
   });
@@ -101,7 +102,7 @@ export function useListboxSlot(
     listboxSlot.onClick = onClick;
   }
 
-  // Focus stays on the trigger (`aria-activedescendant`). The render function unmounts the listbox when closed.
+  // Focus stays on the trigger (`aria-activedescendant`).
   useLayerOpenState(popoverRef, {
     open,
     mode: 'auto',

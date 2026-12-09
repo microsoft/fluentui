@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: selectable Card no longer toggles when its inner controls are activated; interactive Card is focusable",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "vgenaev@gmail.com"
+}
