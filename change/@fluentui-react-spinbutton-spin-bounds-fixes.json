@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: SpinButton clamps the spin delay, spins only with the primary button, stops and cleans up spins at bounds and on release, and handles fractional bounds",
+  "packageName": "@fluentui/react-spinbutton",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}

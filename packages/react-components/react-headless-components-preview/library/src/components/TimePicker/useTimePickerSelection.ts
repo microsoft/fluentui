@@ -119,11 +119,21 @@ export const useTimePickerSelection = (props: TimePickerProps): TimePickerSelect
   const [typedText, setTypedText] = React.useState<string | undefined>(undefined);
   const [failedCommit, setFailedCommit] = React.useState<FailedCommit | undefined>(undefined);
   const [previousValueKey, setPreviousValueKey] = React.useState(valueKey);
+  // The value key produced by the last failed commit (emptying a `required` input clears the value). The value
+  // changing to it in the render after that commit is its outcome, not a new value, so it keeps the typed text and
+  // the error. A controlled value that rejects the commit does not change in that render, and the marker is dropped,
+  // so a later external change to the same value still resets the input.
+  const [failedCommitValueKey, setFailedCommitValueKey] = React.useState<string | undefined>(undefined);
   const valueChanged = previousValueKey !== valueKey;
   if (valueChanged) {
     setPreviousValueKey(valueKey);
-    setTypedText(undefined);
-    setFailedCommit(undefined);
+    if (valueKey !== failedCommitValueKey) {
+      setTypedText(undefined);
+      setFailedCommit(undefined);
+    }
+  }
+  if (failedCommitValueKey !== undefined) {
+    setFailedCommitValueKey(undefined);
   }
 
   const [suppressAutoActivate, setSuppressAutoActivate] = React.useState(false);
@@ -207,6 +217,7 @@ export const useTimePickerSelection = (props: TimePickerProps): TimePickerSelect
       const nextValue = text.trim() ? value : null;
       if (nextValue !== value) {
         setValue(nextValue);
+        setFailedCommitValueKey(dateToKey(nextValue));
       }
       setTypedText(text);
       setFailedCommit({ text, errorType: data.errorType });
@@ -225,6 +236,7 @@ export const useTimePickerSelection = (props: TimePickerProps): TimePickerSelect
     setValue(data.value);
     setTypedText(undefined);
     setFailedCommit(undefined);
+    setFailedCommitValueKey(undefined);
     reportChange(event, { ...data, displayValue: nextDisplayValue });
   });
 
@@ -236,6 +248,7 @@ export const useTimePickerSelection = (props: TimePickerProps): TimePickerSelect
 
     setTypedText(undefined);
     setFailedCommit(undefined);
+    setFailedCommitValueKey(undefined);
     if (errorType) {
       reportChange(event, { value, displayValue: formattedValue, errorType: undefined });
     }
@@ -297,6 +310,7 @@ export const useTimePickerSelection = (props: TimePickerProps): TimePickerSelect
       ? options.length === 0
       : !allOptions.some(option => option.searchText.startsWith(toSearchText(displayValue))));
 
+  const inputSlot = slot.resolveShorthand(rest.input);
   const comboboxProps: ComboboxProps = {
     autoComplete: 'off',
     ...rest,
@@ -315,6 +329,10 @@ export const useTimePickerSelection = (props: TimePickerProps): TimePickerSelect
     disableAutoFocus: matchesNoOption || suppressAutoActivate,
     value: displayValue,
     onBlur: mergeCallbacks(rest.onBlur, discardTypedText),
+    // An `input` slot `onBlur` replaces the root `onBlur` passed to the input, so it is composed there as well.
+    input: inputSlot?.onBlur
+      ? { ...inputSlot, onBlur: mergeCallbacks(inputSlot.onBlur, discardTypedText) }
+      : rest.input,
     selectedOptions,
     onOptionSelect,
   };
