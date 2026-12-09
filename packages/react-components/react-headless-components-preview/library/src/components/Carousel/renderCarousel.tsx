@@ -8,10 +8,14 @@ import type { CarouselContextValues, CarouselSlots, CarouselState } from './Caro
 
 export const renderCarousel = (state: CarouselState, contextValues: CarouselContextValues): JSXElement => {
   assertSlots<CarouselSlots>(state);
+  const { carousel, card } = contextValues;
+  // Custom context values may omit `card`, or spread the hook's values and then override `carousel` fields.
+  // Use the narrow slice only while it matches the final carousel value; otherwise cards read `carousel`.
+  const cardValue =
+    card && card.getSlideLabel === carousel.getSlideLabel && card.slideCount === carousel.slideCount ? card : carousel;
   return (
-    <CarouselContext.Provider value={contextValues.carousel}>
-      {/* Custom context values may omit `card`; cards then read the full carousel value. */}
-      <CarouselCardContext.Provider value={contextValues.card ?? contextValues.carousel}>
+    <CarouselContext.Provider value={carousel}>
+      <CarouselCardContext.Provider value={cardValue}>
         <state.root />
       </CarouselCardContext.Provider>
     </CarouselContext.Provider>

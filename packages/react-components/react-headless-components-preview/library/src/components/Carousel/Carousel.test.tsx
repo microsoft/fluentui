@@ -1164,4 +1164,22 @@ describe('focusCarouselPage', () => {
       container.remove();
     }
   });
+
+  it('keeps a tabindex that a focus handler set before redirecting focus', () => {
+    const page = document.createElement('div');
+    const other = document.createElement('button');
+    page.addEventListener('focus', () => {
+      page.setAttribute('tabindex', '0');
+      other.focus();
+    });
+    document.body.append(page, other);
+    try {
+      focusCarouselPage(page);
+      expect(other).toHaveFocus();
+      expect(page).toHaveAttribute('tabindex', '0');
+    } finally {
+      page.remove();
+      other.remove();
+    }
+  });
 });

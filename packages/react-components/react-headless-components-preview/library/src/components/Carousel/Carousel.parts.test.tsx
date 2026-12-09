@@ -103,4 +103,26 @@ describe('render fan-out', () => {
     const cards = Array.from(document.querySelectorAll('[data-carousel-card]'));
     expect(cards.map(card => card.getAttribute('aria-label'))).toEqual(['Item 1 / 2', 'Item 2 / 2']);
   });
+
+  it('gives cards a getSlideLabel override applied after spreading the context values', () => {
+    // A recomposed Carousel that localizes labels by overriding the spread hook values.
+    const LocalizedCarousel = React.forwardRef<HTMLDivElement, CarouselProps>((props, ref) => {
+      const state = useCarousel(props, ref);
+      const values = useCarouselContextValues(state);
+      return renderCarousel(state, {
+        ...values,
+        carousel: { ...values.carousel, getSlideLabel: (position, total) => `Élément ${position} sur ${total}` },
+      });
+    });
+    render(
+      <LocalizedCarousel aria-label="Notes">
+        <CarouselViewport>
+          <CarouselCard>A</CarouselCard>
+          <CarouselCard>B</CarouselCard>
+        </CarouselViewport>
+      </LocalizedCarousel>,
+    );
+    const cards = Array.from(document.querySelectorAll('[data-carousel-card]'));
+    expect(cards.map(card => card.getAttribute('aria-label'))).toEqual(['Élément 1 sur 2', 'Élément 2 sur 2']);
+  });
 });

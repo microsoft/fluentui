@@ -43,9 +43,10 @@ export function focusCarouselPage(page: HTMLElement): void {
   };
   page.addEventListener('blur', onBlur, { once: true });
   if (!tryFocus(page)) {
-    // No blur will follow (e.g. an inert ancestor), so undo the temporary focus stop now.
+    // No blur may follow (e.g. an inert ancestor), so undo the temporary focus stop now. A focus handler may have
+    // replaced it with a persistent one before redirecting focus; `onBlur` keeps that.
     page.removeEventListener('blur', onBlur);
-    page.removeAttribute('tabindex');
+    onBlur();
   }
 }
 
