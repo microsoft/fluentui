@@ -1256,9 +1256,6 @@ import { TableSelectionCellProps } from '@fluentui/react-table';
 import { TableSelectionCellSlots } from '@fluentui/react-table';
 import { TableSelectionCellState } from '@fluentui/react-table';
 import { TableSelectionState } from '@fluentui/react-table';
-import { TableSingleSelectionBody } from '@fluentui/react-table';
-import { TableSingleSelectionBodyOnSelectionChangeData } from '@fluentui/react-table';
-import { TableSingleSelectionBodyProps } from '@fluentui/react-table';
 import { TableSlots } from '@fluentui/react-table';
 import { TableSortState } from '@fluentui/react-table';
 import { TableState } from '@fluentui/react-table';
@@ -4554,12 +4551,6 @@ export { TableSelectionCellSlots }
 export { TableSelectionCellState }
 
 export { TableSelectionState }
-
-export { TableSingleSelectionBody }
-
-export { TableSingleSelectionBodyOnSelectionChangeData }
-
-export { TableSingleSelectionBodyProps }
 
 export { TableSlots }
 

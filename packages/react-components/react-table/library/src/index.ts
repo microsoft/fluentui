@@ -53,12 +53,6 @@ export {
 } from './TableBody';
 export type { TableBodyProps, TableBodyState, TableBodySlots } from './TableBody';
 
-export { TableSingleSelectionBody } from './TableSingleSelectionBody';
-export type {
-  TableSingleSelectionBodyOnSelectionChangeData,
-  TableSingleSelectionBodyProps,
-} from './TableSingleSelectionBody';
-
 export {
   Table,
   tableClassName,

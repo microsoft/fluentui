@@ -1,6 +1,0 @@
-{
-  "type": "minor",
-  "comment": "Add managed single-selection table body",
-  "packageName": "@fluentui/react-table",
-  "email": "paulmardling@microsoft.com"
-}

@@ -12,31 +12,15 @@ plugins hooks such as `useTableSort` and `useTableSelection` as a part of `useTa
 that as the feature set expands, users will not need to pay the bundle size price for features that they do not intend
 to use. Please consult the usage examples below for more details.
 
-## Managed single selection
+## Single-selection radio positions
 
-`TableSingleSelectionBody` manages the rows, selection cells, and radio set-position metadata for a complete ordered
-collection. Provide stable unique row IDs, a selection label for each item, and the columns to render. Apply sorting
-and filtering before passing `items`. The body does not support virtualized subsets or remote totals; for those cases,
-use a component that owns the logical collection and can provide its complete membership.
+`TableBody` supplies `aria-posinset` and `aria-setsize` automatically when its children are direct `TableRow` elements
+(or fragments containing them) and each selectable row has one visible `TableSelectionCell` with `type="radio"`.
+Rows without a radio are excluded from the set. This leaves radio names and keyboard behavior unchanged.
 
-The selection header cell remains part of the caller-owned header:
-
-```tsx
-<Table aria-label="Files">
-  <TableHeader>
-    <TableRow>
-      <TableSelectionCell type="radio" invisible />
-      <TableHeaderCell>File</TableHeaderCell>
-    </TableRow>
-  </TableHeader>
-  <TableSingleSelectionBody
-    items={items}
-    columns={columns}
-    getRowId={item => item.id}
-    getSelectionLabel={item => `Select ${item.name}`}
-  />
-</Table>
-```
+Custom row or cell components and custom radio indicators do not provide enough information to derive a complete set
+safely. In those cases, pass the correct position and set size through `radioIndicator`. For virtualized bodies,
+automatic values describe only mounted rows, so override them with the logical item index and total.
 
 > ⚠️ Once there is any kind of keyboard navigation on the component it must follow the
 > [aria role="grid" pattern](https://www.w3.org/WAI/ARIA/apg/patterns/grid/examples/data-grids/)

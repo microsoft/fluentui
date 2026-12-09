@@ -12,6 +12,7 @@ import type {
 } from './TableSelectionCell.types';
 import { useTableCellBase_unstable } from '../TableCell/useTableCell';
 import { useFocusWithin } from '@fluentui/react-tabster';
+import { useTableRadioSetMetadata } from '../../contexts/tableRadioSetContext';
 
 // The selection is toggled by the row or the cell, the native inputs only reflect it
 const noop = () => undefined;
@@ -29,6 +30,7 @@ export const useTableSelectionCell_unstable = (
   props: TableSelectionCellProps,
   ref: React.Ref<HTMLElement>,
 ): TableSelectionCellState => {
+  const radioSetMetadata = useTableRadioSetMetadata();
   // The Fluent indicators replace the native ones that the base hook renders
   const { checkboxIndicator, radioIndicator, ...baseProps } = props;
   const baseState = useTableSelectionCellBase_unstable(
@@ -54,7 +56,12 @@ export const useTableSelectionCell_unstable = (
     }),
     radioIndicator: slot.optional(radioIndicator, {
       renderByDefault: type === 'radio' && !invisible,
-      defaultProps: { checked: !!checked, input: { name: baseState.radioIndicator?.name } },
+      defaultProps: {
+        checked: !!checked,
+        'aria-posinset': type === 'radio' ? radioSetMetadata?.position : undefined,
+        'aria-setsize': type === 'radio' ? radioSetMetadata?.setSize : undefined,
+        input: { name: baseState.radioIndicator?.name },
+      },
       elementType: Radio,
     }),
   };
@@ -72,6 +79,7 @@ export const useTableSelectionCellBase_unstable = (
   ref: React.Ref<HTMLElement>,
 ): TableSelectionCellBaseState => {
   const tableCellState = useTableCellBase_unstable(props, ref);
+  const radioSetMetadata = useTableRadioSetMetadata();
   const {
     type = 'checkbox',
     checked = false,
@@ -112,7 +120,14 @@ export const useTableSelectionCellBase_unstable = (
     checkboxIndicator,
     radioIndicator: slot.optional(props.radioIndicator, {
       renderByDefault: type === 'radio' && !invisible,
-      defaultProps: { type: 'radio', checked: !!checked, name: radioName, onChange: noop },
+      defaultProps: {
+        type: 'radio',
+        checked: !!checked,
+        name: radioName,
+        onChange: noop,
+        'aria-posinset': type === 'radio' ? radioSetMetadata?.position : undefined,
+        'aria-setsize': type === 'radio' ? radioSetMetadata?.setSize : undefined,
+      },
       elementType: 'input',
     }),
     type,

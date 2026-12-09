@@ -22,3 +22,4 @@ export const TableSelectionCell: ForwardRefComponent<TableSelectionCellProps> = 
 });
 
 TableSelectionCell.displayName = 'TableSelectionCell';
+Object.defineProperty(TableSelectionCell, Symbol.for('@fluentui/react-table/table-selection-cell'), { value: true });
