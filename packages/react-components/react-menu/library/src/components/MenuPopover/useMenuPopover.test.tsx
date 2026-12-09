@@ -1,7 +1,9 @@
 import * as React from 'react';
 import { renderHook } from '@testing-library/react-hooks';
+import { fireEvent, render } from '@testing-library/react';
 import * as ReactSharedContexts from '@fluentui/react-shared-contexts';
-import { useMenuPopover_unstable } from './useMenuPopover';
+import { useMenuPopover_unstable, useMenuPopoverBase_unstable } from './useMenuPopover';
+import { MENU_ENTER_EVENT } from '../../utils/useOnMenuEnter';
 import { MenuProvider } from '../../contexts/menuContext';
 import { MenuListProvider } from '../../contexts/menuListContext';
 import type { MenuContextValue } from '../../contexts/menuContext';
@@ -9,6 +11,11 @@ import type { MenuListContextValue } from '../../contexts/menuListContext';
 import type { MenuPopoverProps } from './MenuPopover.types';
 
 type MutableRef<T> = { current: T | null };
+
+// `React.Activity` is only available in React 19.2+
+const Activity = (
+  React as { Activity?: React.ComponentType<{ mode: 'visible' | 'hidden'; children?: React.ReactNode }> }
+).Activity;
 
 function makeRef<T>(value: T | null = null): MutableRef<T> {
   return { current: value };
@@ -360,6 +367,136 @@ describe('useMenuPopover_unstable', () => {
 
       expect(setOpen).toHaveBeenCalledTimes(1);
       expect(focusSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('safe zone and menu enter event', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const renderPopover = (useHook: typeof useMenuPopover_unstable) => {
+      const safeZone = <div key="safe-zone" />;
+      const { wrapper } = makeWrapper({ menu: { safeZone } });
+      const { result } = renderHook(() => useHook({}, null), { wrapper });
+      const node = document.createElement('div');
+      (result.current.root.ref as React.RefCallback<HTMLDivElement>)(node);
+
+      const onMenuEnter = jest.fn();
+      node.addEventListener(MENU_ENTER_EVENT, onMenuEnter);
+
+      return { result, node, safeZone, onMenuEnter };
+    };
+
+    it('forwards safeZone and dispatches a throttled menu enter event on mouse over', () => {
+      jest.useFakeTimers();
+      const { result, node, safeZone, onMenuEnter } = renderPopover(useMenuPopover_unstable);
+
+      expect(result.current.safeZone).toBe(safeZone);
+
+      const mouseOver = new MouseEvent('mouseover');
+      node.dispatchEvent(mouseOver);
+      node.dispatchEvent(new MouseEvent('mouseover'));
+
+      expect(onMenuEnter).toHaveBeenCalledTimes(1);
+      expect(onMenuEnter.mock.calls[0][0].detail.nativeEvent).toBe(mouseOver);
+
+      jest.advanceTimersByTime(250);
+      node.dispatchEvent(new MouseEvent('mouseover'));
+
+      expect(onMenuEnter).toHaveBeenCalledTimes(2);
+    });
+
+    it('is not handled by useMenuPopoverBase_unstable', () => {
+      const { result, node, onMenuEnter } = renderPopover(useMenuPopoverBase_unstable);
+
+      node.dispatchEvent(new MouseEvent('mouseover'));
+
+      expect(result.current.safeZone).toBeUndefined();
+      expect(onMenuEnter).not.toHaveBeenCalled();
+    });
+
+    it('moves the mouseover listener when the root node is detached and replaced', () => {
+      jest.useFakeTimers();
+      const { wrapper } = makeWrapper();
+      const { result } = renderHook(() => useMenuPopover_unstable({}, null), { wrapper });
+      const rootRef = result.current.root.ref as React.RefCallback<HTMLDivElement>;
+
+      const oldNode = document.createElement('div');
+      const newNode = document.createElement('div');
+      const onOldMenuEnter = jest.fn();
+      const onNewMenuEnter = jest.fn();
+      oldNode.addEventListener(MENU_ENTER_EVENT, onOldMenuEnter);
+      newNode.addEventListener(MENU_ENTER_EVENT, onNewMenuEnter);
+      const addListenerSpy = jest.spyOn(newNode, 'addEventListener');
+
+      rootRef(oldNode);
+      rootRef(null);
+      rootRef(newNode);
+      rootRef(newNode);
+
+      expect(addListenerSpy.mock.calls.filter(([type]) => type === 'mouseover')).toHaveLength(1);
+
+      oldNode.dispatchEvent(new MouseEvent('mouseover'));
+
+      expect(onOldMenuEnter).not.toHaveBeenCalled();
+      expect(onNewMenuEnter).not.toHaveBeenCalled();
+
+      newNode.dispatchEvent(new MouseEvent('mouseover'));
+
+      expect(onNewMenuEnter).toHaveBeenCalledTimes(1);
+      expect(onOldMenuEnter).not.toHaveBeenCalled();
+    });
+
+    (Activity ? it : it.skip)(
+      'keeps dispatching the menu enter event when effects are torn down and restored during the throttle window',
+      () => {
+        if (!Activity) {
+          return;
+        }
+
+        jest.useFakeTimers();
+        const { wrapper: Wrapper } = makeWrapper();
+        const PopoverRoot = () => {
+          const state = useMenuPopover_unstable({}, null);
+          return <div data-testid="popover" {...state.root} />;
+        };
+        const Example = ({ mode }: { mode: 'visible' | 'hidden' }) => (
+          <React.StrictMode>
+            <Wrapper>
+              <Activity mode={mode}>
+                <PopoverRoot />
+              </Activity>
+            </Wrapper>
+          </React.StrictMode>
+        );
+
+        const { getByTestId, rerender } = render(<Example mode="visible" />);
+        const node = getByTestId('popover');
+        const onMenuEnter = jest.fn();
+        node.addEventListener(MENU_ENTER_EVENT, onMenuEnter);
+
+        fireEvent.mouseOver(node);
+        expect(onMenuEnter).toHaveBeenCalledTimes(1);
+
+        rerender(<Example mode="hidden" />);
+        rerender(<Example mode="visible" />);
+
+        fireEvent.mouseOver(node);
+        expect(onMenuEnter).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it('removes the mouseover listener on unmount', () => {
+      const { wrapper } = makeWrapper();
+      const { result, unmount } = renderHook(() => useMenuPopover_unstable({}, null), { wrapper });
+      const node = document.createElement('div');
+      const removeListenerSpy = jest.spyOn(node, 'removeEventListener');
+      (result.current.root.ref as React.RefCallback<HTMLDivElement>)(node);
+
+      unmount();
+
+      expect(removeListenerSpy).toHaveBeenCalledWith('mouseover', expect.any(Function));
     });
   });
 

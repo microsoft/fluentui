@@ -11,7 +11,7 @@ import {
   useTimeout,
 } from '@fluentui/react-utilities';
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
-import { MENU_ENTER_EVENT } from '@fluentui/react-menu';
+import { createVirtualElementFromClick } from '@fluentui/react-positioning';
 import type {
   PositioningShorthandValue,
   PositioningVirtualElement,
@@ -154,35 +154,12 @@ const useIsSubmenu = (): boolean => {
 const useContextTargetState = (): [PositioningVirtualElement | undefined, SetVirtualMouseTarget] => {
   const [virtualElement, setVirtualElement] = React.useState<PositioningVirtualElement | undefined>(undefined);
   const setContextTarget: SetVirtualMouseTarget = useEventCallback(event => {
-    if (event === undefined || event === null) {
-      setVirtualElement(undefined);
-      return;
-    }
-
-    const mouseEvent = event instanceof MouseEvent ? event : event.nativeEvent;
-
-    if (process.env.NODE_ENV !== 'production' && !(mouseEvent instanceof MouseEvent)) {
-      // eslint-disable-next-line no-console
-      console.error('Menu contextTarget should only be set from a MouseEvent');
-    }
-
-    setVirtualElement(createVirtualElementFromClick(mouseEvent));
+    setVirtualElement(
+      event ? createVirtualElementFromClick('nativeEvent' in event ? event.nativeEvent : event) : undefined,
+    );
   });
 
   return [virtualElement, setContextTarget];
-};
-
-const createVirtualElementFromClick = (nativeEvent: MouseEvent): PositioningVirtualElement => {
-  const left = nativeEvent.clientX;
-  const top = nativeEvent.clientY;
-  const right = left + 1;
-  const bottom = top + 1;
-
-  return {
-    getBoundingClientRect() {
-      return { left, top, right, bottom, x: left, y: top, height: 1, width: 1 };
-    },
-  };
 };
 
 const useMenuSelectableState = (
@@ -218,9 +195,6 @@ const useMenuOpenState = (
 ) => {
   const { targetDocument } = useFluent();
   const parentSetOpen = useMenuContext(ctx => ctx.setOpen);
-  const onOpenChange: MenuProps['onOpenChange'] = useEventCallback((e, data) => state.onOpenChange?.(e, data));
-
-  const enteringTriggerRef = React.useRef(false);
 
   const [open, setOpenState] = useControllableState({
     state: state.open,
@@ -229,8 +203,7 @@ const useMenuOpenState = (
   });
 
   const trySetOpen = useEventCallback((e: MenuOpenEvent, data: MenuOpenChangeData) => {
-    const event = e instanceof CustomEvent && e.type === MENU_ENTER_EVENT ? e.detail.nativeEvent : e;
-    onOpenChange?.(event, { ...data });
+    state.onOpenChange?.(e, { ...data });
     if (data.open && e.type === 'contextmenu') {
       state.setContextTarget(e as React.MouseEvent);
     }
@@ -247,28 +220,70 @@ const useMenuOpenState = (
   });
 
   const [setOpenTimeout, clearOpenTimeout] = useTimeout();
+  const cancelPendingContextMenuRef = React.useRef<(() => void) | null>(null);
 
   const setOpen = useEventCallback((e: MenuOpenEvent, data: MenuOpenChangeData & { ignoreHoverDelay?: boolean }) => {
     clearOpenTimeout();
+    cancelPendingContextMenuRef.current?.();
+    cancelPendingContextMenuRef.current = null;
+
     if (!(e instanceof Event) && e.persist) {
       // < React 17 still uses pooled synthetic events
       e.persist();
     }
 
-    const shouldUseDelay =
-      !data.ignoreHoverDelay &&
-      (e.type === 'mouseleave' || e.type === 'mouseover' || e.type === 'mousemove' || e.type === MENU_ENTER_EVENT);
+    if (data.type === 'menuTriggerContextMenu' && data.open && targetDocument) {
+      // Custom triggers may pass any event, so only read the fields that are present.
+      const nativeEvent: Partial<Pick<PointerEvent, 'buttons' | 'eventPhase' | 'pointerId'>> =
+        'nativeEvent' in e ? e.nativeEvent : e;
+      // Where `contextmenu` fires while the secondary button is still down (e.g. macOS), opening right away would let
+      // the following `pointerup` light-dismiss the `popover="auto"` surface, so wait for it. Where it fires after the
+      // button is released (e.g. Windows), or the event is no longer being dispatched, there is no pending `pointerup`
+      // for it and the menu opens right away.
+      const isRightButtonHeld =
+        typeof nativeEvent.buttons === 'number' &&
+        // eslint-disable-next-line no-bitwise -- `buttons` is a bitmask, 2 is the secondary button
+        (nativeEvent.buttons & 2) !== 0 &&
+        nativeEvent.eventPhase !== 0;
 
-    if (shouldUseDelay) {
-      if (state.triggerRef.current?.contains(e.target as HTMLElement)) {
-        enteringTriggerRef.current = e.type === 'mouseover' || e.type === 'mousemove';
+      if (isRightButtonHeld) {
+        // Only the pointer that opened the context menu may complete or cancel it; -1 means no specific pointer.
+        const contextPointerId =
+          typeof nativeEvent.pointerId === 'number' && nativeEvent.pointerId >= 0 ? nativeEvent.pointerId : undefined;
+        const isContextPointer = (pointerEvent: PointerEvent) =>
+          contextPointerId === undefined || pointerEvent.pointerId === contextPointerId;
+
+        const handlePointerUp = (pointerEvent: PointerEvent) => {
+          if (isContextPointer(pointerEvent)) {
+            cancelPendingPointerUp();
+            trySetOpen(e, data);
+          }
+        };
+        const handlePointerCancel = (pointerEvent: PointerEvent) => {
+          if (isContextPointer(pointerEvent)) {
+            cancelPendingPointerUp();
+          }
+        };
+        const cancelPendingPointerUp = () => {
+          cancelPendingContextMenuRef.current = null;
+          targetDocument.removeEventListener('pointerup', handlePointerUp, { capture: true });
+          targetDocument.removeEventListener('pointercancel', handlePointerCancel, { capture: true });
+        };
+        targetDocument.addEventListener('pointerup', handlePointerUp, { capture: true });
+        targetDocument.addEventListener('pointercancel', handlePointerCancel, { capture: true });
+        cancelPendingContextMenuRef.current = cancelPendingPointerUp;
+        return;
       }
+    }
 
+    if (!data.ignoreHoverDelay && (e.type === 'mouseleave' || e.type === 'mouseover' || e.type === 'mousemove')) {
       setOpenTimeout(() => trySetOpen(e, data), state.hoverDelay);
     } else {
       trySetOpen(e, data);
     }
   });
+
+  React.useEffect(() => () => cancelPendingContextMenuRef.current?.(), []);
 
   const closeOnScroll = open && !!state.closeOnScroll;
 

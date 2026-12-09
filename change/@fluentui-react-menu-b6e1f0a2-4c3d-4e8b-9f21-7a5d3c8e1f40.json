@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix(react-menu): keep safe zone wiring out of the MenuTrigger and MenuPopover base hooks, detach the MenuPopover mouseover listener when its node changes or unmounts, and re-enable its throttled menu enter event when effects are restored",
+  "packageName": "@fluentui/react-menu",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}
