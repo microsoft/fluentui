@@ -73,18 +73,40 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
   }
 
   let observed = !measure;
+  // An update that a resize notification starts can resize the container, and a size that changes while the
+  // notifications are delivered raises a "ResizeObserver loop completed with undelivered notifications" error. So the
+  // container is not observed during that update, and is observed again in the next frame. Observing it again
+  // reports its size, which needs no update when it is the size that was reported before. An update doesn't write
+  // the styles of a measured container, so it stays observed.
+  let reobserveFrame = 0;
+  let reobserved = false;
+  let containerSize = '';
   // When the dimensions of the target or the container change - trigger a position update,
   // unless disabled by the `disableUpdateOnResize` option
   const resizeObserver = disableUpdateOnResize
     ? null
     : createResizeObserver(targetWindow, entries => {
+        const containerEntry = entries.find(entry => entry.target === container);
+        const size = containerEntry && `${containerEntry.contentRect.width}x${containerEntry.contentRect.height}`;
+        const unchanged = reobserved && entries.length === 1 && size === containerSize;
+        reobserved = false;
+        containerSize = size ?? containerSize;
         // If content rect dimensions to go 0 -> very likely that `display: none` is being used to hide the element
         // In this case don't update and let users update imperatively
         // A measured container is measured before the first notification, and measures hidden elements too
         if (
+          !unchanged &&
           observed &&
           (measure || entries.every(entry => entry.contentRect.width > 0 && entry.contentRect.height > 0))
         ) {
+          if (!measure && !reobserveFrame) {
+            resizeObserver?.unobserve(container);
+            reobserveFrame = targetWindow.requestAnimationFrame(() => {
+              reobserveFrame = 0;
+              reobserved = true;
+              resizeObserver?.observe(container);
+            });
+          }
           updatePosition();
         }
         observed = true;
@@ -202,6 +224,9 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
     scrollTargets.clear();
 
     resizeObserver && resizeObserver.disconnect();
+    if (reobserveFrame) {
+      targetWindow.cancelAnimationFrame(reobserveFrame);
+    }
   };
 
   listenToScroll(targetWindow);
