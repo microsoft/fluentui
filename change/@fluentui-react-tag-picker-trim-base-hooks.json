@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "perf: wire tabster:movefocus Tab selection in TagPickerInput and TagPickerButton styled hooks",
+  "packageName": "@fluentui/react-tag-picker",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}

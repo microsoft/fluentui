@@ -76,5 +76,6 @@ export { useButtonTriggerSlot } from './components/Dropdown/useButtonTriggerSlot
 export { useInputTriggerSlot } from './components/Combobox/useInputTriggerSlot';
 export { useComboboxExpandIconSlot } from './components/Combobox/useComboboxExpandIconSlot';
 export { useListboxSlot } from './utils/useListboxSlot';
+export { useSelectOptionOnMoveFocus } from './hooks/useSelectOptionOnMoveFocus';
 export type { ComboboxBaseState, ComboboxBaseProps } from './utils/ComboboxBase.types';
 export { isComboboxOptionElement } from './utils/isComboboxOptionElement';

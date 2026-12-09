@@ -85,7 +85,7 @@ export const useOptionBase_unstable = (props: OptionProps, ref: React.Ref<HTMLEl
   const selected = useListboxContext_unstable(ctx => {
     const selectedOptions = ctx.selectedOptions;
 
-    return optionValue !== undefined && selectedOptions.find(o => o === optionValue) !== undefined;
+    return optionValue !== undefined && selectedOptions.includes(optionValue);
   });
   const selectOption = useListboxContext_unstable(ctx => ctx.selectOption);
   const onOptionClick = useListboxContext_unstable(ctx => ctx.onOptionClick);

@@ -3,11 +3,15 @@ import { act, fireEvent, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Field } from '@fluentui/react-field';
 import { Dropdown } from './Dropdown';
+import { useDropdownBase_unstable } from './useDropdown';
+import { renderDropdown_unstable } from './renderDropdown';
+import { useComboboxContextValues } from '../../contexts/useComboboxContextValues';
+import { pressTabWithTabsterMoveFocus } from '../../testing/pressTabWithTabsterMoveFocus';
 import { Option } from '../Option/index';
 import { isConformant } from '../../testing/isConformant';
 import { resetIdsForTests } from '@fluentui/react-utilities';
 import { dropdownClassNames } from './useDropdownStyles.styles';
-import type { DropdownProps } from '@fluentui/react-combobox';
+import type { DropdownProps, DropdownState } from '@fluentui/react-combobox';
 
 describe('Dropdown', () => {
   beforeEach(() => {
@@ -805,6 +809,57 @@ describe('Dropdown', () => {
       expect(activeOptionText).toBe('Green');
       userEvent.keyboard('{ArrowUp}');
       expect(activeOptionText).toBe('Red');
+    });
+  });
+
+  describe('tabster:movefocus', () => {
+    const DropdownBase = React.forwardRef<HTMLButtonElement, DropdownProps>((props, ref) => {
+      const state = useDropdownBase_unstable(props, ref) as DropdownState;
+      return renderDropdown_unstable(state, useComboboxContextValues(state));
+    });
+
+    it('selects the active option when Tabster moves focus from an open single-select dropdown', () => {
+      const onOptionSelect = jest.fn();
+      const { getByRole } = render(
+        <Dropdown defaultOpen onOptionSelect={onOptionSelect}>
+          <Option>Red</Option>
+          <Option>Green</Option>
+        </Dropdown>,
+      );
+
+      pressTabWithTabsterMoveFocus(getByRole('combobox'));
+
+      expect(onOptionSelect).toHaveBeenCalledTimes(1);
+      expect(onOptionSelect.mock.calls[0][1]).toMatchObject({ optionValue: 'Red', selectedOptions: ['Red'] });
+    });
+
+    it('is not handled by useDropdownBase_unstable', () => {
+      const onOptionSelect = jest.fn();
+      const { getByRole } = render(
+        <DropdownBase defaultOpen onOptionSelect={onOptionSelect}>
+          <Option>Red</Option>
+          <Option>Green</Option>
+        </DropdownBase>,
+      );
+
+      pressTabWithTabsterMoveFocus(getByRole('combobox'));
+
+      expect(onOptionSelect).not.toHaveBeenCalled();
+    });
+
+    it('selects the active option on Tab keydown with useDropdownBase_unstable', () => {
+      const onOptionSelect = jest.fn();
+      const { getByRole } = render(
+        <DropdownBase defaultOpen onOptionSelect={onOptionSelect}>
+          <Option>Red</Option>
+          <Option>Green</Option>
+        </DropdownBase>,
+      );
+
+      fireEvent.keyDown(getByRole('combobox'), { key: 'Tab' });
+
+      expect(onOptionSelect).toHaveBeenCalledTimes(1);
+      expect(onOptionSelect.mock.calls[0][1]).toMatchObject({ optionValue: 'Red', selectedOptions: ['Red'] });
     });
   });
 });

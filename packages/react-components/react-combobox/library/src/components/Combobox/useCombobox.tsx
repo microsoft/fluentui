@@ -27,6 +27,7 @@ import { useListboxSlot } from '../../utils/useListboxSlot';
 import { useInputTriggerSlot } from './useInputTriggerSlot';
 import { isComboboxOptionElement } from '../../utils/isComboboxOptionElement';
 import { useTabsterEscapeIgnore } from '../../hooks/useTabsterEscapeIgnore';
+import { useSelectOptionOnMoveFocus } from '../../hooks/useSelectOptionOnMoveFocus';
 import { useComboboxExpandIconSlot } from './useComboboxExpandIconSlot';
 
 /**
@@ -250,6 +251,15 @@ export const useCombobox_unstable = (props: ComboboxProps, ref: React.Ref<HTMLIn
     baseState.expandIcon.children ??= <ChevronDownIcon />;
   }
 
+  const selectOptionOnMoveFocusRef = useSelectOptionOnMoveFocus<HTMLInputElement>({
+    activeDescendantController: baseState.activeDescendantController,
+    getOptionById: baseState.getOptionById,
+    multiselect: baseState.multiselect,
+    open: baseState.open,
+    selectOption: baseState.selectOption,
+  });
+  const inputRef = useMergedRefs(baseState.input.ref, selectOptionOnMoveFocusRef);
+
   return {
     ...baseState,
     appearance,
@@ -257,6 +267,7 @@ export const useCombobox_unstable = (props: ComboboxProps, ref: React.Ref<HTMLIn
     input: {
       ...useTabsterEscapeIgnore(baseState.input, baseState.open),
       ...baseState.input,
+      ref: inputRef,
     },
   };
 };
