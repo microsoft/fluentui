@@ -4,53 +4,49 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # React Router 7/Remix setup
 
+The Vite example below targets React Router 7 and uses packages that publish ES modules. The versions
+describe package exports and build-tool requirements, not a tested combination for hydration, streaming,
+or React Server Components.
+
 ## Installation
 
-1. Create a new React Router 7/Remix project or skip this step if you already have one:
+Start with a React Router 7 project in framework mode, or an existing Remix project. Install Fluent UI:
 
 ```bash
-npx create-remix@latest fluentui-remix
-
-# or
-npx create-react-router@latest fluentui-react-router
+npm install --save-exact @fluentui/react-components@9.75.3 @fluentui/react-icons@2.0.347
 ```
 
-2. Install dependencies:
+Both of these releases provide an ESM entry for `import` and a CommonJS entry for `require`.
+Start with your framework's existing Vite configuration. Griffel does not require a build plugin for runtime styling.
+
+**Optional: extract CSS in a React Router production build.** For example, `@react-router/dev@7.18.7` accepts Vite 8,
+and `@griffel/vite-plugin@1.0.1` declares a Vite peer range of `^8.0.0`. Griffel's
+[Vite guide](https://griffel.js.org/react/build-optimization/with-vite/) also requires `@griffel/react` 1.7.7 or above.
+Check the installed versions before adding the plugin:
 
 ```bash
-# Install Fluent UI core packages
-npm i @fluentui/react-components @fluentui/react-icons
-
-# Install required Vite plugins
-npm i vite-plugin-cjs-interop @griffel/vite-plugin -D
+npm ls @react-router/dev vite @griffel/react
 ```
+
+Check the Griffel version Fluent UI actually resolves: the suite's `^1.5.32` dependency range permits versions
+below 1.7.7. If your versions meet the requirements and you want extraction, run
+`npm install --save-dev --save-exact @griffel/vite-plugin@1.0.1`.
+
+**Remix 2:** `@remix-run/dev@2.17.5` declares Vite `^5.1.0 || ^6.0.0`, which does not overlap this plugin's
+Vite range. Keep the Remix Vite configuration and skip the extraction plugin rather than forcing Vite 8.
 
 ## Configuration
 
-1. Update `vite.config.ts`:
+1. If using extraction with React Router 7, add `griffel()` alongside the existing plugins in `vite.config.ts`:
 
 ```ts
-// Import Vite plugins
-import { cjsInterop } from 'vite-plugin-cjs-interop';
-import griffel from '@griffel/vite-plugin';
+import { griffel } from '@griffel/vite-plugin';
+import { reactRouter } from '@react-router/dev/vite';
+import { defineConfig } from 'vite';
 
-export default defineConfig(({ command }) => ({
-  plugins: [
-    reactRouter(), // or remix(),
-    tsconfigPaths(),
-
-    // Add CJS interop plugin for Fluent UI packages until they are ESM compatible
-    cjsInterop({
-      dependencies: ['@fluentui/react-components'],
-    }),
-    // Add Griffel plugin for production optimization
-    command === 'build' && griffel(),
-  ],
-  // Required for Fluent UI icons in SSR
-  ssr: {
-    noExternal: ['@fluentui/react-icons'],
-  },
-}));
+export default defineConfig({
+  plugins: [reactRouter(), griffel()],
+});
 ```
 
 2. Modify `app/root.tsx` to add Fluent UI providers:
@@ -212,7 +208,9 @@ Fix: Check style injection in `entry.server.tsx`.
 Error: No "exports" main defined in node_modules/@fluentui/react-icons/package.json
 ```
 
-Fix: Add to `vite.config.ts`:
+Check the installed icon package first. If it lacks a usable ESM entry, prefer upgrading to an ESM release
+such as `@fluentui/react-icons@2.0.347`. If you must keep the affected version, try bundling the icons
+with Vite instead of externalizing them on the server:
 
 ```ts
 ssr: {
@@ -226,12 +224,20 @@ ssr: {
 Cannot use import statement outside a module
 ```
 
-Fix: Add to `vite.config.ts`:
+Check the package named in the error and which entry your SSR bundler selected. If an older Fluent UI
+suite is the cause, prefer upgrading to a release with an ESM entry. If you must keep a version that
+requires CJS interop, install `vite-plugin-cjs-interop` as a dev dependency and add it to your Vite plugins:
 
 ```ts
-cjsInterop({
-  dependencies: ["@fluentui/react-components"],
-}),
+import { cjsInterop } from 'vite-plugin-cjs-interop';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [
+    // Keep your framework plugins here.
+    cjsInterop({ dependencies: ['@fluentui/react-components'] }),
+  ],
+});
 ```
 
 4. **Development Mode Warning**
@@ -246,4 +252,8 @@ This warning occurs in development due to [React's StrictMode double rendering](
 
 ### Production Build Optimization
 
-For production builds, install and configure [`@griffel/vite-plugin`](https://griffel.js.org/react/ahead-of-time-compilation/with-vite) to enable build time pre-computing and transforming styles.
+For compatible production builds, [`@griffel/vite-plugin`](https://griffel.js.org/react/build-optimization/with-vite/)
+combines AOT compilation with CSS extraction. Use the named `griffel` export and satisfy the version requirements
+in the installation section. The plugin extracts CSS only from ES modules; development mode and non-ESM files
+retain runtime styling. Ensure that the application loads the generated CSS assets, and keep the provider/theme
+setup and any SSR handling needed for runtime styles. Extraction alone does not guarantee correct hydration or streaming.
