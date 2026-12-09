@@ -140,17 +140,60 @@ describe('Option', () => {
     expect(getByText('one').getAttribute('aria-selected')).toEqual('true');
   });
 
-  it('calls console.warn if the text prop is absent and the children is not a string', () => {
-    const warnFn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    render(
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore
-      <Option>
-        <b>Some text content</b>
-      </Option>,
-    );
+  describe('missing text prop warning', () => {
+    let warnFn: jest.SpyInstance;
 
-    expect(warnFn).toHaveBeenCalledTimes(1);
+    beforeEach(() => {
+      warnFn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      warnFn.mockRestore();
+    });
+
+    it('calls console.warn if the text prop is absent and the children is not a string', () => {
+      render(
+        // @ts-expect-error - intentionally omitting the required `text` prop for non-string children
+        <Option>
+          <b>Some text content</b>
+        </Option>,
+      );
+
+      expect(warnFn).toHaveBeenCalledTimes(1);
+      expect(warnFn).toHaveBeenCalledWith(
+        'Provide a `text` prop to Option components when they contain non-string children.',
+      );
+    });
+
+    it('does not call console.warn if the text prop is provided or the children is a string', () => {
+      render(
+        <>
+          <Option text="Some text content">
+            <b>Some text content</b>
+          </Option>
+          <Option>Some text content</Option>
+        </>,
+      );
+
+      expect(warnFn).not.toHaveBeenCalled();
+    });
+
+    it('does not call console.warn in production', () => {
+      const nodeEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = 'production';
+      try {
+        render(
+          // @ts-expect-error - intentionally omitting the required `text` prop for non-string children
+          <Option>
+            <b>Some text content</b>
+          </Option>,
+        );
+      } finally {
+        process.env.NODE_ENV = nodeEnv;
+      }
+
+      expect(warnFn).not.toHaveBeenCalled();
+    });
   });
 
   it('calls onClick', () => {
