@@ -161,6 +161,12 @@ export const usePopoverContextValues = (state: PopoverState): PopoverContextValu
     surfaceId,
   } = state;
 
+  // Stable, so the trigger and surface selecting `context.positioning` don't re-render on every Popover render.
+  const positioningContext = React.useMemo(
+    () => ({ targetRef: positioning.targetRef, containerRef: positioning.containerRef }),
+    [positioning.targetRef, positioning.containerRef],
+  );
+
   return {
     popover: {
       open,
@@ -173,10 +179,7 @@ export const usePopoverContextValues = (state: PopoverState): PopoverContextValu
       openOnContext,
       withArrow,
       inertTrapFocus,
-      positioning: {
-        targetRef: positioning.targetRef,
-        containerRef: positioning.containerRef,
-      },
+      positioning: positioningContext,
       surfaceId,
     },
   };

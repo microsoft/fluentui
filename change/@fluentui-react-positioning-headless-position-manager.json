@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat: add exports for headless positioning; update the position when an ancestor that hides its overflow scrolls",
+  "packageName": "@fluentui/react-positioning",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}

@@ -84,7 +84,7 @@ describe('Dropdown', () => {
     expect(queryByRole('button', { name: 'Clear selection' })).toBeNull();
   });
 
-  it('sets data-selected="true" on the selected option', () => {
+  it('sets data-selected on the selected option', () => {
     const { getAllByRole } = render(
       <Dropdown open defaultSelectedOptions={['Dog']} placeholder="Select">
         <Option>Cat</Option>
@@ -98,7 +98,7 @@ describe('Dropdown', () => {
     expect(options[2]).not.toHaveAttribute('data-selected');
   });
 
-  it('sets data-disabled="true" on disabled options', () => {
+  it('sets data-disabled on disabled options', () => {
     const { getAllByRole } = render(
       <Dropdown open placeholder="Select">
         <Option>Cat</Option>
@@ -110,5 +110,50 @@ describe('Dropdown', () => {
     expect(options[0]).not.toHaveAttribute('data-disabled');
     expect(options[1]).toHaveAttribute('data-disabled');
     expect(options[2]).not.toHaveAttribute('data-disabled');
+  });
+});
+
+describe('Dropdown DOM attributes', () => {
+  it('does not render component props on the root or the button', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { container, getByRole } = render(
+      <Dropdown
+        aria-label="Options"
+        className="custom"
+        clearable
+        defaultOpen={false}
+        defaultSelectedOptions={['1']}
+        disableAutoFocus
+        name="choice"
+        onActiveOptionChange={jest.fn()}
+        onOpenChange={jest.fn()}
+        onOptionSelect={jest.fn()}
+        placeholder="Pick one"
+        positioning="below"
+        style={{ width: 100 }}
+      >
+        <Option value="1">Option 1</Option>
+      </Dropdown>,
+    );
+
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+
+    const root = container.firstElementChild as HTMLElement;
+    expect(
+      root
+        .getAttributeNames()
+        .filter(name => !name.startsWith('data-'))
+        .sort(),
+    ).toEqual(['class', 'style']);
+    // the placeholder is the button's content, not an attribute
+    expect(getByRole('combobox').getAttributeNames().sort()).toEqual([
+      'aria-expanded',
+      'aria-label',
+      'name',
+      'role',
+      'tabindex',
+      'type',
+    ]);
   });
 });

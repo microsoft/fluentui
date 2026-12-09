@@ -10,12 +10,7 @@ import type {
 } from './TagPickerInput.types';
 import { useActiveDescendantContext } from '@fluentui/react-aria';
 import { useTagPickerContext_unstable } from '../../contexts/TagPickerContext';
-import {
-  useMergedRefs,
-  getIntrinsicElementProps,
-  useEventCallback,
-  useIsomorphicLayoutEffect,
-} from '@fluentui/react-utilities';
+import { useMergedRefs, useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import { ArrowLeft, Backspace, Enter, Space } from '@fluentui/keyboard-keys';
 import { useInputTriggerSlot } from '@fluentui/react-combobox';
 import { useFieldControlProps_unstable } from '@fluentui/react-field';
@@ -39,7 +34,12 @@ export const useTagPickerInputBase_unstable = (
 ): TagPickerInputBaseState => {
   // NOTE: `supportsSize` is intentionally not used here. `TagPickerInput` has no `size` prop, its size comes from
   // `TagPickerContext` and uses a different scale (`'medium' | 'large' | 'extra-large'`) than `Field` size.
-  const fieldProps = useFieldControlProps_unstable(props, {
+  const {
+    clearable: _clearable,
+    // `input` is a void element and cannot have inner HTML
+    dangerouslySetInnerHTML: _dangerouslySetInnerHTML,
+    ...fieldProps
+  } = useFieldControlProps_unstable(props, {
     supportsLabelFor: true,
     supportsRequired: true,
   });
@@ -58,24 +58,6 @@ export const useTagPickerInputBase_unstable = (
   const contextValue = useTagPickerContext_unstable(ctx => ctx.value);
   const multiselect = useTagPickerContext_unstable(ctx => ctx.selectionMode === 'multiselect');
 
-  useIsomorphicLayoutEffect(() => {
-    if (!triggerRef.current) {
-      return;
-    }
-    setTagPickerInputStretchStyle(triggerRef.current);
-  }, [selectedOptions, triggerRef]);
-
-  useIsomorphicLayoutEffect(() => {
-    if (triggerRef.current) {
-      const input = triggerRef.current;
-      const cb = () => setTagPickerInputStretchStyle(input);
-      input.addEventListener('input', cb);
-      return () => {
-        input.removeEventListener('input', cb);
-      };
-    }
-  }, [triggerRef]);
-
   const { value = contextValue, disabled = contextDisabled } = fieldProps;
 
   const isTypingRef = React.useRef(false);
@@ -86,7 +68,7 @@ export const useTagPickerInputBase_unstable = (
       value: value ?? '',
       'aria-controls': open ? popoverId : undefined,
       disabled,
-      ...getIntrinsicElementProps('input', fieldProps),
+      ...fieldProps,
       onKeyDown: useEventCallback((event: React.KeyboardEvent<HTMLInputElement>) => {
         fieldProps.onKeyDown?.(event);
         const activeOptionId = activeDescendantController.active();
@@ -170,9 +152,31 @@ export const useTagPickerInput_unstable = (
     }
   });
 
-  const baseState = useTagPickerInputBase_unstable({ ...props, onKeyDown }, ref);
+  const { appearance: _appearance, ...baseProps } = props;
+  const baseState = useTagPickerInputBase_unstable({ ...baseProps, onKeyDown }, ref);
   const open = useTagPickerContext_unstable(ctx => ctx.open);
   const size = useTagPickerContext_unstable(ctx => ctx.size);
+  const triggerRef = useTagPickerContext_unstable(ctx => ctx.triggerRef as React.RefObject<HTMLInputElement>);
+  const selectedOptions = useTagPickerContext_unstable(ctx => ctx.selectedOptions);
+
+  // Stretching the input while typing is a styling concern, so it lives here rather than in the base hook.
+  useIsomorphicLayoutEffect(() => {
+    if (!triggerRef.current) {
+      return;
+    }
+    setTagPickerInputStretchStyle(triggerRef.current);
+  }, [selectedOptions, triggerRef]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (triggerRef.current) {
+      const input = triggerRef.current;
+      const cb = () => setTagPickerInputStretchStyle(input);
+      input.addEventListener('input', cb);
+      return () => {
+        input.removeEventListener('input', cb);
+      };
+    }
+  }, [triggerRef]);
 
   return {
     ...baseState,

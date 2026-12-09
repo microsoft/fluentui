@@ -18,6 +18,15 @@ export type AutoSize = 'height' | 'height-always' | 'width' | 'width-always' | '
 // @public @deprecated (undocumented)
 export type Boundary = PositioningBoundary;
 
+// @internal (undocumented)
+export type ComputePositionResult = Coords & {
+    placement: PositioningPlacement;
+    arrow?: Partial<Coords>;
+    escaped: boolean;
+    referenceHidden: boolean;
+    intersecting: boolean;
+};
+
 // @internal
 export function createArrowHeightStyles(arrowHeight: number): GriffelStyle;
 
@@ -32,11 +41,23 @@ export type CreateArrowStylesOptions = {
     borderColor?: GriffelStyle['borderBottomColor'];
 };
 
+// @internal (undocumented)
+export function createPositionManager(managerOptions: PositionManagerOptions): PositionManager;
+
 // @public @deprecated
 export function createSlideStyles(mainAxis: number): GriffelStyle;
 
 // @public
 export function createVirtualElementFromClick(nativeEvent: MouseEvent): PositioningVirtualElement;
+
+// @internal
+export const fromPhysicalPlacement: (side: Side, alignment?: "start" | "end") => {
+    position: Position;
+    alignment?: Alignment;
+};
+
+// @internal
+export const getClippingRect: (element: Element, boundary: ClippingBoundary, floatingWindow?: Window, strategy?: Strategy) => PositioningRect;
 
 // @internal
 export function mergeArrowOffset(userOffset: Offset | undefined | null, arrowHeight: number): Offset;
@@ -67,6 +88,24 @@ export type OffsetShorthand = number;
 // @public (undocumented)
 export type Position = 'above' | 'below' | 'before' | 'after';
 
+// @internal (undocumented)
+export const POSITIONING_END_EVENT = "fui-positioningend";
+
+// @internal (undocumented)
+export const POSITIONING_ESCAPED_ATTRIBUTE = "data-popper-escaped";
+
+// @internal (undocumented)
+export const POSITIONING_HIDDEN_ATTRIBUTE = "data-popper-reference-hidden";
+
+// @internal (undocumented)
+export const POSITIONING_INTERSECTING_ATTRIBUTE = "data-popper-is-intersecting";
+
+// @internal
+export const POSITIONING_OPTION_KEYS: (keyof PositioningOptions)[];
+
+// @internal (undocumented)
+export const POSITIONING_PLACEMENT_ATTRIBUTE = "data-popper-placement";
+
 // @public
 export const POSITIONING_SLIDE_DIRECTION_VAR_X = "--fui-positioning-slide-direction-x";
 
@@ -94,6 +133,42 @@ export type PositioningImperativeRef = {
     updatePosition: () => void;
     setTarget: (target: TargetElement | null) => void;
 };
+
+// @public
+export interface PositioningOptions {
+    align?: Alignment;
+    arrowPadding?: number;
+    autoSize?: AutoSize;
+    coverTarget?: boolean;
+    disableUpdateOnResize?: boolean;
+    enabled?: boolean;
+    fallbackPositions?: PositioningShorthandValue[];
+    flipBoundary?: PositioningBoundary | null;
+    flipBoundaryPadding?: number | Partial<{
+        top: number;
+        end: number;
+        bottom: number;
+        start: number;
+    }>;
+    matchTargetSize?: 'width';
+    offset?: Offset;
+    onPositioningEnd?: (e: OnPositioningEndEvent) => void;
+    overflowBoundary?: PositioningBoundary | null;
+    overflowBoundaryPadding?: number | Partial<{
+        top: number;
+        end: number;
+        bottom: number;
+        start: number;
+    }>;
+    pinned?: boolean;
+    position?: Position;
+    // @deprecated
+    positionFixed?: boolean;
+    shiftToCoverTarget?: boolean;
+    strategy?: 'absolute' | 'fixed';
+    unstable_disableTether?: boolean | 'all';
+    useTransform?: boolean;
+}
 
 // @public
 export interface PositioningProps extends Pick<PositioningOptions, 'align' | 'arrowPadding' | 'autoSize' | 'coverTarget' | 'fallbackPositions' | 'flipBoundary' | 'flipBoundaryPadding' | 'offset' | 'overflowBoundary' | 'overflowBoundaryPadding' | 'pinned' | 'position' | 'strategy' | 'useTransform' | 'matchTargetSize' | 'onPositioningEnd' | 'disableUpdateOnResize' | 'shiftToCoverTarget'> {
@@ -130,17 +205,47 @@ export type PositioningVirtualElement = {
     contextElement?: Element;
 };
 
+// @internal (undocumented)
+export interface PositionManagerOptions {
+    arrow: HTMLElement | null;
+    container: HTMLElement;
+    // (undocumented)
+    isRtl?: boolean;
+    measure?: () => ComputePositionResult | null;
+    options?: PositioningOptions;
+    placement?: PositioningPlacement;
+    setStyle?: (element: HTMLElement, property: string, value: string) => void;
+    strategy: Strategy;
+    target: TargetElement;
+}
+
 // @public (undocumented)
 export function resolvePositioningShorthand(shorthand: PositioningShorthand | undefined | null): Readonly<PositioningProps>;
 
 // @public (undocumented)
 export type SetVirtualMouseTarget = (event: React_2.MouseEvent | MouseEvent | undefined | null) => void;
 
+// @internal
+export const toPhysicalPlacement: (align?: Alignment, position?: Position, rtl?: boolean) => PositioningPlacement | undefined;
+
 // @internal (undocumented)
 export function usePositioning(options: PositioningProps & PositioningOptions): UsePositioningReturn;
 
+// @internal (undocumented)
+export const usePositioningConfiguration: () => PositioningConfigurationFn;
+
 // @internal
 export const usePositioningMouseTarget: (initialState?: PositioningVirtualElement | (() => PositioningVirtualElement)) => readonly [PositioningVirtualElement | undefined, SetVirtualMouseTarget];
+
+// @public (undocumented)
+export interface UsePositioningReturn {
+    // (undocumented)
+    arrowRef: React_2.MutableRefObject<any>;
+    // (undocumented)
+    containerRef: React_2.MutableRefObject<any>;
+    // (undocumented)
+    targetRef: React_2.MutableRefObject<any>;
+}
 
 // @public
 export function usePositioningSlideDirection(options: UsePositioningSlideDirectionOptions): NonNullable<PositioningProps['onPositioningEnd']>;

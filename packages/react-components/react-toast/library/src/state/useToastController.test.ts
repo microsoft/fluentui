@@ -58,6 +58,7 @@ describe('useToastController', () => {
         expect.objectContaining({ data: { root: { className: 'foo' } } }),
         document,
       );
+      expect((dispatchToastVanilla as jest.Mock).mock.calls[0][1]).not.toHaveProperty('root');
     });
   });
 
@@ -71,6 +72,7 @@ describe('useToastController', () => {
         expect.objectContaining({ data: { root: { className: 'foo' } } }),
         document,
       );
+      expect((updateToastVanilla as jest.Mock).mock.calls[0][0]).not.toHaveProperty('root');
     });
   });
 });
