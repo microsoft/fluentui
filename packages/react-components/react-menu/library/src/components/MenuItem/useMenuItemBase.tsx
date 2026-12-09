@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { useEventCallback, useMergedRefs, getIntrinsicElementProps, slot } from '@fluentui/react-utilities';
+import { useEventCallback, useMergedRefs, slot } from '@fluentui/react-utilities';
 import { useCharacterSearch } from './useCharacterSearch';
 import { useMenuTriggerContext_unstable } from '../../contexts/menuTriggerContext';
 import { useMenuListContext_unstable } from '../../contexts/menuListContext';
@@ -30,6 +30,11 @@ export const useMenuItemBase_unstable = (
     hasSubmenu = isSubmenuTrigger,
     persistOnClick = persistOnClickContext,
     content: _content, // `content` is a slot and it's type clashes with the HTMLElement `content` attribute
+    icon,
+    checkmark,
+    submenuIndicator,
+    secondaryContent,
+    subText,
     ...rest
   } = props;
   const { hasIcons, hasCheckmarks } = useIconAndCheckmarkAlignment({ hasSubmenu });
@@ -54,51 +59,48 @@ export const useMenuItemBase_unstable = (
       subText: 'span',
     },
     root: slot.always(
-      getIntrinsicElementProps(
-        as,
-        useARIAButtonProps<'div', ARIAButtonProps<'div'>>(as, {
-          role: 'menuitem',
-          ...rest,
-          disabled: false,
-          disabledFocusable: disabled,
-          ref: useMergedRefs(ref, innerRef) as React.Ref<ARIAButtonElementIntersection<'div'>>,
-          onKeyDown: useEventCallback(event => {
-            props.onKeyDown?.(event);
-            if (!event.isDefaultPrevented() && (event.key === Space || event.key === Enter)) {
-              dismissedWithKeyboardRef.current = true;
-            }
-          }),
-          onMouseMove: useEventCallback(event => {
-            if (event.currentTarget.ownerDocument.activeElement !== event.currentTarget) {
-              innerRef.current?.focus();
-            }
-
-            props.onMouseMove?.(event);
-          }),
-          onClick: useEventCallback(event => {
-            if (!hasSubmenu && !persistOnClick) {
-              setOpen(event, {
-                open: false,
-                keyboard: dismissedWithKeyboardRef.current,
-                bubble: true,
-                type: 'menuItemClick',
-                event,
-              });
-              dismissedWithKeyboardRef.current = false;
-            }
-
-            props.onClick?.(event);
-          }),
+      useARIAButtonProps<'div', ARIAButtonProps<'div'>>(as, {
+        role: 'menuitem',
+        ...rest,
+        disabled: false,
+        disabledFocusable: disabled,
+        ref: useMergedRefs(ref, innerRef) as React.Ref<ARIAButtonElementIntersection<'div'>>,
+        onKeyDown: useEventCallback(event => {
+          props.onKeyDown?.(event);
+          if (!event.isDefaultPrevented() && (event.key === Space || event.key === Enter)) {
+            dismissedWithKeyboardRef.current = true;
+          }
         }),
-      ),
+        onMouseMove: useEventCallback(event => {
+          if (event.currentTarget.ownerDocument.activeElement !== event.currentTarget) {
+            innerRef.current?.focus();
+          }
+
+          props.onMouseMove?.(event);
+        }),
+        onClick: useEventCallback(event => {
+          if (!hasSubmenu && !persistOnClick) {
+            setOpen(event, {
+              open: false,
+              keyboard: dismissedWithKeyboardRef.current,
+              bubble: true,
+              type: 'menuItemClick',
+              event,
+            });
+            dismissedWithKeyboardRef.current = false;
+          }
+
+          props.onClick?.(event);
+        }),
+      }),
       { elementType: 'div' },
     ),
-    icon: slot.optional(props.icon, { renderByDefault: hasIcons, elementType: 'span' }),
-    checkmark: slot.optional(props.checkmark, {
+    icon: slot.optional(icon, { renderByDefault: hasIcons, elementType: 'span' }),
+    checkmark: slot.optional(checkmark, {
       renderByDefault: hasCheckmarks,
       elementType: 'span',
     }),
-    submenuIndicator: slot.optional(props.submenuIndicator, {
+    submenuIndicator: slot.optional(submenuIndicator, {
       renderByDefault: hasSubmenu,
       elementType: 'span',
     }),
@@ -107,8 +109,8 @@ export const useMenuItemBase_unstable = (
       defaultProps: { children: props.children },
       elementType: 'span',
     }),
-    secondaryContent: slot.optional(props.secondaryContent, { elementType: 'span' }),
-    subText: slot.optional(props.subText, { elementType: 'span' }),
+    secondaryContent: slot.optional(secondaryContent, { elementType: 'span' }),
+    subText: slot.optional(subText, { elementType: 'span' }),
   };
   useCharacterSearch(state, innerRef);
   return state;
