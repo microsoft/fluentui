@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { render, fireEvent, waitFor, act } from '@testing-library/react';
 import { renderHook } from '@testing-library/react-hooks';
 import userEvent from '@testing-library/user-event';
@@ -8,8 +9,50 @@ import { PopoverTrigger } from './PopoverTrigger/PopoverTrigger';
 import { PopoverSurface } from './PopoverSurface/PopoverSurface';
 import { usePopoverContext } from './popoverContext';
 import { usePopover, usePopoverContextValues } from './usePopover';
+import { renderPopover } from './renderPopover';
+import type { PopoverProps, PopoverState } from './Popover.types';
+import { createPositionManager } from '@fluentui/react-positioning';
+import { isConformant } from '../../testing/isConformant';
+
+jest.mock('@fluentui/react-positioning', () => {
+  const actual = jest.requireActual('@fluentui/react-positioning');
+  return {
+    ...actual,
+    createPositionManager: jest.fn((options: Parameters<typeof actual.createPositionManager>[0]) =>
+      actual.createPositionManager(options),
+    ),
+  };
+});
+
+const createPositionManagerMock = createPositionManager as jest.MockedFunction<typeof createPositionManager>;
+const lastPositionManagerOptions = () => {
+  const { calls } = createPositionManagerMock.mock;
+  return calls[calls.length - 1][0];
+};
 
 describe('Popover', () => {
+  isConformant({
+    Component: Popover,
+    displayName: 'Popover',
+    requiredProps: {
+      open: true,
+      children: [
+        <PopoverTrigger key="trigger">
+          <button>Trigger</button>
+        </PopoverTrigger>,
+        <PopoverSurface key="surface">Surface</PopoverSurface>,
+      ],
+    },
+    disabledTests: [
+      // Popover does not render DOM elements of its own
+      'component-handles-ref',
+      'component-has-root-ref',
+      'component-handles-classname',
+      'make-styles-overrides-win',
+      'consistent-callback-args',
+    ],
+  });
+
   it('ignores the removed trapFocus prop and opens non-modally', () => {
     const showModal = jest.spyOn(HTMLDialogElement.prototype, 'showModal');
     try {
@@ -649,5 +692,310 @@ describe('Popover', () => {
 
     rerender({ open: true });
     expect(result.current).toBe(first);
+  });
+
+  it('wires the positioning arrow ref through context to the surface arrow', () => {
+    let captured: PopoverState | undefined;
+    const CapturingPopover = (props: PopoverProps) => {
+      const state = usePopover(props);
+      captured = state;
+      return renderPopover(state, usePopoverContextValues(state));
+    };
+
+    const { getByRole } = render(
+      <CapturingPopover open withArrow>
+        <PopoverTrigger>
+          <button>Trigger</button>
+        </PopoverTrigger>
+        <PopoverSurface>Content</PopoverSurface>
+      </CapturingPopover>,
+    );
+
+    const arrow = getByRole('group', { hidden: true }).querySelector('[data-arrow]');
+    expect(arrow).not.toBeNull();
+    expect(captured?.arrowRef).toBe(captured?.positioning.arrowRef);
+    expect(captured?.arrowRef.current).toBe(arrow);
+    expect(lastPositionManagerOptions().arrow).toBe(arrow);
+  });
+
+  it('positions an openOnContext surface at the contextmenu coordinates', () => {
+    const { getByText } = render(
+      <Popover openOnContext>
+        <PopoverTrigger disableButtonEnhancement>
+          <button>Trigger</button>
+        </PopoverTrigger>
+        <PopoverSurface>Content</PopoverSurface>
+      </Popover>,
+    );
+
+    fireEvent.contextMenu(getByText('Trigger'), { button: 0, clientX: 123, clientY: 45 });
+
+    const { target } = lastPositionManagerOptions();
+    expect(target).not.toBe(getByText('Trigger'));
+    expect(target.getBoundingClientRect()).toEqual(
+      expect.objectContaining({ left: 123, top: 45, right: 124, bottom: 46, width: 1, height: 1 }),
+    );
+  });
+
+  describe('contextTarget lifecycle', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('keeps the context target during the mouseleave delay and clears it once closed', () => {
+      const { result } = renderHook(() =>
+        usePopover({ openOnContext: true, openOnHover: true, mouseLeaveDelay: 100, children: <div /> }),
+      );
+
+      act(() => {
+        result.current.setOpen({ type: 'contextmenu', clientX: 10, clientY: 20 } as unknown as MouseEvent, true);
+      });
+      expect(result.current.contextTarget).toEqual({ x: 10, y: 20 });
+
+      act(() => {
+        result.current.setOpen({ type: 'mouseleave' } as unknown as MouseEvent, false);
+      });
+      expect(result.current.open).toBe(true);
+      expect(result.current.contextTarget).toEqual({ x: 10, y: 20 });
+
+      act(() => {
+        jest.advanceTimersByTime(100);
+      });
+      expect(result.current.open).toBe(false);
+      expect(result.current.contextTarget).toBeUndefined();
+    });
+
+    it('keeps the coordinates while a controlled parent accepts the opening on a later render', () => {
+      const ControlledExample = () => {
+        const [open, setOpen] = React.useState(false);
+        return (
+          <Popover
+            openOnContext
+            open={open}
+            onOpenChange={(_e, data) => {
+              setTimeout(() => setOpen(data.open), 0);
+            }}
+          >
+            <PopoverTrigger disableButtonEnhancement>
+              <button>Trigger</button>
+            </PopoverTrigger>
+            <PopoverSurface>Content</PopoverSurface>
+          </Popover>
+        );
+      };
+      const { getByText } = render(<ControlledExample />);
+
+      fireEvent.contextMenu(getByText('Trigger'), { button: 0, clientX: 123, clientY: 45 });
+      act(() => {
+        jest.runAllTimers();
+      });
+
+      expect(getByText('Trigger')).toHaveAttribute('aria-expanded', 'true');
+      expect(lastPositionManagerOptions().target.getBoundingClientRect()).toEqual(
+        expect.objectContaining({ left: 123, top: 45 }),
+      );
+    });
+  });
+
+  it('keeps the context target while the surface animates out, and clears it once the exit ends', async () => {
+    let captured: PopoverState | undefined;
+    const CapturingPopover = (props: PopoverProps) => {
+      const state = usePopover(props);
+      captured = state;
+      return renderPopover(state, usePopoverContextValues(state));
+    };
+    const { getByText, queryByText } = render(
+      <CapturingPopover openOnContext>
+        <PopoverTrigger disableButtonEnhancement>
+          <button>Trigger</button>
+        </PopoverTrigger>
+        <PopoverSurface>Content</PopoverSurface>
+      </CapturingPopover>,
+    );
+
+    fireEvent.contextMenu(getByText('Trigger'), { button: 0, clientX: 123, clientY: 45 });
+    const surface = getByText('Content');
+    let finish: () => void = () => undefined;
+    const finished = new Promise<void>(resolve => {
+      finish = resolve;
+    });
+    surface.getAnimations = () => [
+      {
+        effect: { target: surface, getComputedTiming: () => ({ endTime: 100 }) },
+        playState: 'running',
+        finished,
+      } as unknown as Animation,
+    ];
+
+    act(() => {
+      captured!.setOpen({ type: 'click' } as unknown as MouseEvent, false);
+    });
+    await act(
+      () =>
+        new Promise<void>(resolve => {
+          setTimeout(resolve);
+        }),
+    );
+
+    expect(surface).toBeInTheDocument();
+    expect(captured!.open).toBe(false);
+    expect(captured!.contextTarget).toEqual({ x: 123, y: 45 });
+    expect(lastPositionManagerOptions().target.getBoundingClientRect()).toEqual(
+      expect.objectContaining({ left: 123, top: 45 }),
+    );
+
+    await act(async () => finish());
+    await waitFor(() => expect(queryByText('Content')).toBeNull());
+    expect(captured!.contextTarget).toBeUndefined();
+  });
+
+  describe('surface id', () => {
+    it('does not reuse the id of an element wrapping PopoverSurface', () => {
+      const markup = (
+        <Popover open>
+          <PopoverTrigger>
+            <button>Trigger</button>
+          </PopoverTrigger>
+          <div id="wrapper">
+            <PopoverSurface>Surface</PopoverSurface>
+          </div>
+        </Popover>
+      );
+
+      const html = renderToStaticMarkup(markup);
+      expect(html.match(/id="wrapper"/g)).toHaveLength(1);
+      expect(html).not.toContain('aria-controls="wrapper"');
+
+      const { getByRole, getByText } = render(markup);
+      const surfaceId = getByText('Surface').id;
+      expect(surfaceId).toBeTruthy();
+      expect(surfaceId).not.toBe('wrapper');
+      expect(getByRole('button')).toHaveAttribute('aria-controls', surfaceId);
+    });
+
+    it('references an id set on PopoverSurface from the trigger when rendered on the server', () => {
+      const html = renderToStaticMarkup(
+        <Popover open>
+          <PopoverTrigger>
+            <button>Trigger</button>
+          </PopoverTrigger>
+          <PopoverSurface id="custom-ssr">Surface</PopoverSurface>
+        </Popover>,
+      );
+
+      expect(html).toContain('id="custom-ssr"');
+      expect(html).toContain('aria-controls="custom-ssr"');
+      expect(html).toContain('aria-details="custom-ssr"');
+    });
+
+    it('keeps referencing an id set on PopoverSurface after closing and reopening', () => {
+      const { getByRole } = render(
+        <Popover>
+          <PopoverTrigger>
+            <button>Trigger</button>
+          </PopoverTrigger>
+          <PopoverSurface id="custom">Surface</PopoverSurface>
+        </Popover>,
+      );
+
+      const trigger = getByRole('button');
+      fireEvent.click(trigger);
+      expect(trigger).toHaveAttribute('aria-controls', 'custom');
+      fireEvent.click(trigger);
+      fireEvent.click(trigger);
+      expect(trigger).toHaveAttribute('aria-controls', 'custom');
+      expect(getByRole('group', { hidden: true })).toHaveAttribute('id', 'custom');
+    });
+  });
+
+  describe('redundant open changes', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('does not report opening again when the pointer moves between trigger and surface', () => {
+      const onOpenChange = jest.fn();
+      const { getByText } = render(
+        <Popover openOnHover mouseLeaveDelay={100} onOpenChange={onOpenChange}>
+          <PopoverTrigger>
+            <button>Trigger</button>
+          </PopoverTrigger>
+          <PopoverSurface>Content</PopoverSurface>
+        </Popover>,
+      );
+
+      fireEvent.mouseEnter(getByText('Trigger'));
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+
+      fireEvent.mouseLeave(getByText('Trigger'));
+      fireEvent.mouseEnter(getByText('Content'));
+      fireEvent.mouseLeave(getByText('Content'));
+      fireEvent.mouseEnter(getByText('Trigger'));
+      act(() => {
+        jest.advanceTimersByTime(200);
+      });
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(getByText('Trigger')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('does not report closing when already closed, but still cancels a pending close', () => {
+      const onOpenChange = jest.fn();
+      const { result } = renderHook(() =>
+        usePopover({ defaultOpen: true, mouseLeaveDelay: 100, onOpenChange, children: <div /> }),
+      );
+
+      act(() => {
+        result.current.setOpen({ type: 'mouseleave' } as unknown as MouseEvent, false);
+        result.current.setOpen({ type: 'click' } as unknown as MouseEvent, true);
+      });
+      act(() => {
+        jest.advanceTimersByTime(100);
+      });
+
+      expect(result.current.open).toBe(true);
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      act(() => {
+        result.current.setOpen({ type: 'click' } as unknown as MouseEvent, false);
+        result.current.setOpen({ type: 'click' } as unknown as MouseEvent, false);
+      });
+
+      expect(result.current.open).toBe(false);
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('accepts native events from another realm without treating them as synthetic events', () => {
+    const iframe = document.createElement('iframe');
+    document.body.appendChild(iframe);
+    try {
+      const FrameMouseEvent = (iframe.contentWindow as unknown as { MouseEvent: typeof MouseEvent }).MouseEvent;
+      const nativeEvent = new FrameMouseEvent('click');
+      expect(nativeEvent instanceof Event).toBe(false);
+
+      const onOpenChange = jest.fn();
+      const { result } = renderHook(() => usePopover({ onOpenChange, children: <div /> }));
+
+      act(() => {
+        result.current.setOpen(nativeEvent, true);
+      });
+
+      expect(result.current.open).toBe(true);
+      expect(onOpenChange).toHaveBeenCalledWith(
+        nativeEvent,
+        expect.objectContaining({ event: nativeEvent, open: true }),
+      );
+    } finally {
+      iframe.remove();
+    }
   });
 });

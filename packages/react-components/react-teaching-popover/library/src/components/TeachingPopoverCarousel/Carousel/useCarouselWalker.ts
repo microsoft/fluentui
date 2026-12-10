@@ -24,15 +24,13 @@ export const useCarouselWalker_unstable = (): {
 
   const ref = React.useCallback(
     (el: HTMLDivElement | null) => {
-      if (!targetDocument) {
-        return;
-      }
-
-      if (!el) {
-        return;
-      }
-
       htmlRef.current = el;
+      if (!el || !targetDocument) {
+        // A detached root must not stay navigable.
+        treeWalkerRef.current = undefined;
+        return;
+      }
+
       treeWalkerRef.current = targetDocument.createTreeWalker(el, NodeFilter.SHOW_ELEMENT, {
         acceptNode(node) {
           if (!isHTMLElement(node)) {

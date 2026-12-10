@@ -9,7 +9,8 @@ import type { PositioningShorthand } from '../../positioning';
 
 export type { OnVisibleChangeData, TooltipSlots } from '@fluentui/react-tooltip';
 
-export type TooltipTriggerProps = BaseTooltipTriggerProps & Pick<React.HTMLAttributes<HTMLElement>, 'onPointerUp'>;
+export type TooltipTriggerProps = BaseTooltipTriggerProps &
+  Pick<React.HTMLAttributes<HTMLElement>, 'onPointerUp' | 'onPointerDown'>;
 
 /**
  * Props for the Tooltip component.

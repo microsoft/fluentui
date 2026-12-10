@@ -1,13 +1,29 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
-import { render, waitFor } from '@testing-library/react';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createPositionManager } from '@fluentui/react-positioning';
 import { isConformant } from '../../testing/isConformant';
 import { TeachingPopover } from './TeachingPopover';
 import { TeachingPopoverHeader } from './TeachingPopoverHeader';
 import { TeachingPopoverTrigger } from './TeachingPopoverTrigger';
 import { TeachingPopoverSurface } from './TeachingPopoverSurface';
 import { TeachingPopoverTitle } from './TeachingPopoverTitle';
+import { TeachingPopoverCarousel } from './TeachingPopoverCarousel';
+import { TeachingPopoverCarouselCard } from './TeachingPopoverCarouselCard';
+import { TeachingPopoverCarouselFooter } from './TeachingPopoverCarouselFooter';
+
+jest.mock('@fluentui/react-positioning', () => {
+  const actual = jest.requireActual('@fluentui/react-positioning');
+  return {
+    ...actual,
+    createPositionManager: jest.fn((options: Parameters<typeof actual.createPositionManager>[0]) =>
+      actual.createPositionManager(options),
+    ),
+  };
+});
+
+const createPositionManagerMock = createPositionManager as jest.MockedFunction<typeof createPositionManager>;
 
 describe('TeachingPopover', () => {
   isConformant({
@@ -105,6 +121,24 @@ describe('TeachingPopover', () => {
     expect(getByRole('group', { hidden: true }).querySelector('[data-arrow]')).toBeInTheDocument();
   });
 
+  it('passes the rendered default arrow to the positioning engine', () => {
+    createPositionManagerMock.mockClear();
+    const { getByRole } = render(
+      <TeachingPopover defaultOpen>
+        <TeachingPopoverTrigger>
+          <button>Trigger</button>
+        </TeachingPopoverTrigger>
+        <TeachingPopoverSurface>Surface</TeachingPopoverSurface>
+      </TeachingPopover>,
+    );
+
+    const arrow = getByRole('group', { hidden: true }).querySelector('[data-arrow]');
+    const { calls } = createPositionManagerMock.mock;
+    expect(arrow).not.toBeNull();
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls[calls.length - 1][0].arrow).toBe(arrow);
+  });
+
   it('allows opting out of the arrow with withArrow={false}', () => {
     const { getByRole } = render(
       <TeachingPopover defaultOpen withArrow={false}>
@@ -162,6 +196,181 @@ describe('TeachingPopover', () => {
 
     expect(getByText('Surface')).toBeInTheDocument();
     expect(onOpenChange).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ open: true }));
+  });
+
+  describe('header dismiss button', () => {
+    const renderWithHeader = (
+      dismissButton?: React.ComponentProps<typeof TeachingPopoverHeader>['dismissButton'],
+      onOpenChange = jest.fn(),
+    ) => {
+      const result = render(
+        <TeachingPopover defaultOpen onOpenChange={onOpenChange}>
+          <TeachingPopoverTrigger>
+            <button>Trigger</button>
+          </TeachingPopoverTrigger>
+          <TeachingPopoverSurface>
+            <TeachingPopoverHeader dismissButton={dismissButton}>Tips</TeachingPopoverHeader>
+          </TeachingPopoverSurface>
+        </TeachingPopover>,
+      );
+      const dismiss = result.getByRole('button', { name: 'dismiss', hidden: true });
+      return { ...result, dismiss, onOpenChange };
+    };
+
+    it('is a type="button" that closes the popover and restores focus to the trigger', () => {
+      const { dismiss, getByText, onOpenChange } = renderWithHeader();
+
+      expect(dismiss).toHaveAttribute('type', 'button');
+      fireEvent.click(dismiss);
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onOpenChange).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ open: false }));
+      expect(getByText('Trigger')).toHaveFocus();
+    });
+
+    it('runs a consumer onClick and still dismisses', () => {
+      const onClick = jest.fn();
+      const { dismiss, onOpenChange } = renderWithHeader({ onClick });
+
+      fireEvent.click(dismiss);
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(onOpenChange).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ open: false }));
+    });
+
+    it('lets a consumer onClick prevent dismissal and focus restoration', () => {
+      const { dismiss, getByText, onOpenChange } = renderWithHeader({
+        onClick: (e: React.MouseEvent) => e.preventDefault(),
+      });
+      dismiss.focus();
+
+      fireEvent.click(dismiss);
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(getByText('Trigger')).not.toHaveFocus();
+      expect(dismiss).toHaveFocus();
+    });
+  });
+
+  describe('carousel', () => {
+    type FooterButtonProps = {
+      children: string;
+      altText: string;
+      onClick?: (e: React.MouseEvent<HTMLButtonElement & HTMLAnchorElement>) => void;
+    };
+
+    const renderCarousel = ({
+      defaultValue,
+      onFinish = jest.fn(),
+      next = { children: 'Next', altText: 'Finish' },
+      previous = { children: 'Back', altText: 'Close' },
+    }: {
+      defaultValue: string;
+      onFinish?: jest.Mock;
+      next?: FooterButtonProps;
+      previous?: FooterButtonProps;
+    }) => {
+      const onOpenChange = jest.fn();
+      const result = render(
+        <TeachingPopover defaultOpen onOpenChange={onOpenChange}>
+          <TeachingPopoverTrigger>
+            <button>Trigger</button>
+          </TeachingPopoverTrigger>
+          <TeachingPopoverSurface>
+            <TeachingPopoverCarousel defaultValue={defaultValue} onFinish={onFinish}>
+              <TeachingPopoverCarouselCard value="one">Step one</TeachingPopoverCarouselCard>
+              <TeachingPopoverCarouselCard value="two">Step two</TeachingPopoverCarouselCard>
+              <TeachingPopoverCarouselFooter
+                next={{ navType: 'next', ...next }}
+                previous={{ navType: 'prev', ...previous }}
+              />
+            </TeachingPopoverCarousel>
+          </TeachingPopoverSurface>
+        </TeachingPopover>,
+      );
+      return { ...result, onOpenChange, onFinish };
+    };
+
+    it('renders footer buttons as type="button"', () => {
+      const { getByRole } = renderCarousel({ defaultValue: 'two' });
+
+      expect(getByRole('button', { name: 'Finish', hidden: true })).toHaveAttribute('type', 'button');
+      expect(getByRole('button', { name: 'Back', hidden: true })).toHaveAttribute('type', 'button');
+    });
+
+    it('closes the popover exactly once on finish', () => {
+      const { getByRole, onOpenChange, onFinish } = renderCarousel({ defaultValue: 'two' });
+
+      fireEvent.click(getByRole('button', { name: 'Finish', hidden: true }));
+
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onOpenChange).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ open: false }));
+    });
+
+    it('lets a footer button onClick block navigation with preventDefault()', () => {
+      const { getByRole, getByText, onFinish, onOpenChange } = renderCarousel({
+        defaultValue: 'one',
+        next: { children: 'Next', altText: 'Finish', onClick: e => e.preventDefault() },
+      });
+
+      fireEvent.click(getByRole('button', { name: 'Next', hidden: true }));
+
+      expect(getByText('Step one')).toBeInTheDocument();
+      expect(onFinish).not.toHaveBeenCalled();
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+
+    it('does not finish or close from an empty trailing previous button without altText', () => {
+      const { container, onFinish, onOpenChange } = renderCarousel({
+        defaultValue: 'one',
+        previous: { children: 'Back', altText: '' },
+      });
+      const previous = container.ownerDocument.querySelector('button[type="button"]:empty') as HTMLButtonElement;
+      expect(previous).not.toBeNull();
+
+      expect(previous).toBeEmptyDOMElement();
+      fireEvent.click(previous);
+
+      expect(onFinish).not.toHaveBeenCalled();
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+
+    it('stays closed when a controlled onFinish closes the popover itself', () => {
+      const onOpenChange = jest.fn();
+      const Example = () => {
+        const [open, setOpen] = React.useState(true);
+        return (
+          <TeachingPopover
+            open={open}
+            onOpenChange={(_e, data) => {
+              onOpenChange(data.open);
+              setOpen(data.open);
+            }}
+          >
+            <TeachingPopoverTrigger>
+              <button>Trigger</button>
+            </TeachingPopoverTrigger>
+            <TeachingPopoverSurface>
+              <TeachingPopoverCarousel defaultValue="two" onFinish={() => setOpen(false)}>
+                <TeachingPopoverCarouselCard value="one">Step one</TeachingPopoverCarouselCard>
+                <TeachingPopoverCarouselCard value="two">Step two</TeachingPopoverCarouselCard>
+                <TeachingPopoverCarouselFooter
+                  next={{ navType: 'next', children: 'Next', altText: 'Finish' }}
+                  previous={{ navType: 'prev', children: 'Back', altText: 'Close' }}
+                />
+              </TeachingPopoverCarousel>
+            </TeachingPopoverSurface>
+          </TeachingPopover>
+        );
+      };
+      const { getByRole } = render(<Example />);
+
+      fireEvent.click(getByRole('button', { name: 'Finish', hidden: true }));
+
+      expect(getByRole('button', { name: 'Trigger' })).toHaveAttribute('aria-expanded', 'false');
+      expect(onOpenChange).not.toHaveBeenCalledWith(true);
+    });
   });
 
   describe('close focus restoration', () => {

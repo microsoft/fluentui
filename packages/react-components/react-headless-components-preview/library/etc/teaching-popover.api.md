@@ -260,6 +260,7 @@ export type TeachingPopoverState = Required<Pick<TeachingPopoverProps, 'open' | 
     } | undefined) => void;
     positioning: UsePositioningReturn;
     surfaceId: string;
+    registerSurfaceId?: (id: string | undefined) => void;
     shouldRenderSurface: boolean;
 };
 

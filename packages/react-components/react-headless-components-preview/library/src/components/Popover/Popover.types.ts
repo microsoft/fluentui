@@ -118,6 +118,8 @@ export type PopoverState = Required<Pick<PopoverProps, 'open' | 'inertTrapFocus'
     setContextTarget: (target: { x: number; y: number } | undefined) => void;
     positioning: UsePositioningReturn;
     surfaceId: string;
+    /** Registers the `id` passed to `PopoverSurface`, which takes precedence over `surfaceId`'s defaults. */
+    registerSurfaceId?: (id: string | undefined) => void;
     /** Determines whether the surface is present in the DOM. */
     shouldRenderSurface: boolean;
   };
@@ -138,9 +140,10 @@ export type PopoverContextValue = Pick<
   | 'withArrow'
   | 'surfaceId'
   | 'inertTrapFocus'
-> & {
-  positioning: Pick<UsePositioningReturn, 'targetRef' | 'containerRef'>;
-};
+> &
+  Partial<Pick<PopoverState, 'registerSurfaceId'>> & {
+    positioning: Pick<UsePositioningReturn, 'targetRef' | 'containerRef'>;
+  };
 
 /**
  * Context values provided by Popover to its children.

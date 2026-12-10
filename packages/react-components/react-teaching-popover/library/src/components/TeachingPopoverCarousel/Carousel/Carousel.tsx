@@ -43,6 +43,7 @@ export function useCarousel_unstable(options: UseCarouselOptions): {
     initialState: null,
   });
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const releaseRootRef = React.useRef<(() => void) | undefined>(undefined);
 
   const { announce } = useAnnounce();
 
@@ -94,71 +95,73 @@ export function useCarousel_unstable(options: UseCarouselOptions): {
     }, [value]);
   }
 
-  React.useEffect(() => {
-    const allItems = rootRef.current?.querySelectorAll(`[${CAROUSEL_ITEM}]`)!;
-
-    for (let i = 0; i < allItems.length; i++) {
-      store.addValue(allItems.item(i).getAttribute(CAROUSEL_ITEM)!);
-    }
-
-    return () => {
-      store.clear();
-    };
-  }, [store]);
-
-  React.useEffect(() => {
-    if (!win) {
-      return;
-    }
-
-    const config: MutationObserverInit = {
-      attributes: true,
-      attributeFilter: [CAROUSEL_ITEM, CAROUSEL_ACTIVE_ITEM],
-      childList: true,
-      subtree: true,
-    };
-
-    // Callback function to execute when mutations are observed
-    const callback: MutationCallback = mutationList => {
-      for (const mutation of mutationList) {
-        for (const addedNode of Array.from(mutation.addedNodes)) {
-          if (isHTMLElement(addedNode) && addedNode.hasAttribute(CAROUSEL_ITEM)) {
-            const newValue = addedNode.getAttribute(CAROUSEL_ITEM)!;
-            const newNode = carouselWalker.find(newValue);
-            if (!newNode?.value) {
-              return;
-            }
-
-            const previousNode = carouselWalker.prevPage(newNode?.value);
-            store.insertValue(newValue, previousNode?.value ?? null);
-          }
-        }
-
-        for (const removedNode of Array.from(mutation.removedNodes)) {
-          if (isHTMLElement(removedNode) && removedNode?.hasAttribute(CAROUSEL_ITEM)) {
-            const removedValue = removedNode.getAttribute(CAROUSEL_ITEM)!;
-
-            store.removeValue(removedValue);
-          }
-        }
+  // A callback ref rather than an effect, so a root attached after the first render (or replaced) still gets
+  // scanned and observed, without an extra render.
+  const observeRoot = React.useCallback(
+    (root: HTMLDivElement | null) => {
+      releaseRootRef.current?.();
+      releaseRootRef.current = undefined;
+      if (!root) {
+        return;
       }
 
-      // Selector-based context updates can commit cards after the carousel's layout effect.
-      announcePage();
-    };
+      const allItems = root.querySelectorAll(`[${CAROUSEL_ITEM}]`);
+      for (let i = 0; i < allItems.length; i++) {
+        store.addValue(allItems[i].getAttribute(CAROUSEL_ITEM)!);
+      }
 
-    // Create an observer instance linked to the callback function
-    const observer = new win.MutationObserver(callback);
+      if (!win) {
+        releaseRootRef.current = () => store.clear();
+        return;
+      }
 
-    // Start observing the target node for configured mutations
-    observer.observe(rootRef.current!, config);
+      const config: MutationObserverInit = {
+        attributes: true,
+        attributeFilter: [CAROUSEL_ITEM, CAROUSEL_ACTIVE_ITEM],
+        childList: true,
+        subtree: true,
+      };
 
-    // Later, you can stop observing
-    return () => {
-      observer.disconnect();
-      pendingAnnouncementRef.current = null;
-    };
-  }, [announcePage, carouselWalker, store, win]);
+      // Callback function to execute when mutations are observed
+      const callback: MutationCallback = mutationList => {
+        for (const mutation of mutationList) {
+          for (const addedNode of Array.from(mutation.addedNodes)) {
+            if (isHTMLElement(addedNode) && addedNode.hasAttribute(CAROUSEL_ITEM)) {
+              const newValue = addedNode.getAttribute(CAROUSEL_ITEM)!;
+              const newNode = carouselWalker.find(newValue);
+              if (!newNode?.value) {
+                return;
+              }
+
+              const previousNode = carouselWalker.prevPage(newNode?.value);
+              store.insertValue(newValue, previousNode?.value ?? null);
+            }
+          }
+
+          for (const removedNode of Array.from(mutation.removedNodes)) {
+            if (isHTMLElement(removedNode) && removedNode?.hasAttribute(CAROUSEL_ITEM)) {
+              const removedValue = removedNode.getAttribute(CAROUSEL_ITEM)!;
+
+              store.removeValue(removedValue);
+            }
+          }
+        }
+
+        // Selector-based context updates can commit cards after the carousel's layout effect.
+        announcePage();
+      };
+
+      const observer = new win.MutationObserver(callback);
+      observer.observe(root, config);
+
+      releaseRootRef.current = () => {
+        observer.disconnect();
+        pendingAnnouncementRef.current = null;
+        store.clear();
+      };
+    },
+    [announcePage, carouselWalker, store, win],
+  );
 
   const updateSlide = useEventCallback(
     (event: React.MouseEvent<HTMLButtonElement | HTMLAnchorElement>, newValue: string) => {
@@ -166,6 +169,13 @@ export function useCarousel_unstable(options: UseCarouselOptions): {
       onValueChange?.(event, { event, type: 'click', value: newValue });
     },
   );
+
+  // A detached carousel has no slides to select.
+  const selectPageByValue: CarouselContextValue['selectPageByValue'] = useEventCallback((event, newValue) => {
+    if (rootRef.current) {
+      updateSlide(event, newValue);
+    }
+  });
 
   const selectPageByDirection: CarouselContextValue['selectPageByDirection'] = useEventCallback((event, direction) => {
     const active = carouselWalker.active();
@@ -185,12 +195,12 @@ export function useCarousel_unstable(options: UseCarouselOptions): {
   });
 
   return {
-    carouselRef: useMergedRefs(rootRef, carouselRef),
+    carouselRef: useMergedRefs(rootRef, carouselRef, observeRoot),
     carousel: {
       store,
       value,
       selectPageByDirection,
-      selectPageByValue: updateSlide,
+      selectPageByValue,
     },
   };
 }
