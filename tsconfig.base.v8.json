@@ -3,6 +3,7 @@
     "module": "commonjs",
     "moduleResolution": "node10",
     "ignoreDeprecations": "6.0",
+    "esModuleInterop": false,
     "pretty": true,
     "sourceMap": true,
     "skipLibCheck": true,

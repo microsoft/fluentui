@@ -65,9 +65,10 @@ dependency graph is therefore unchanged from before the migration.
 
 ### 2. `esModuleInterop` is unchanged for v8
 
-`esModuleInterop` is **not** implied by `module: commonjs`, so v8's CommonJS emit is unchanged: v8
-packages never set `esModuleInterop` and still do not, so `import * as React from 'react'` keeps
-emitting the plain `var React = require('react')` form it always did.
+TypeScript 6 defaults `esModuleInterop` to `true`, including for `module: commonjs`. The v8 base
+explicitly sets it to `false` under the same scoped `ignoreDeprecations: "6.0"` exemption as its
+legacy resolver. This preserves the plain `require('react')` form and module identity of
+`import * as React from 'react'` instead of introducing a namespace wrapper.
 
 The v9 base sets `esModuleInterop: true` explicitly because the Nx SWC loader otherwise defaults it
 to `false`. That setting only affects v9 declaration/type-checking, not the v8 CJS emit.

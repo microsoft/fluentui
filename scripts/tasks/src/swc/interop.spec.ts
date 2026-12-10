@@ -1,14 +1,15 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vm from 'node:vm';
+import * as ts from 'typescript';
 
 import { transpileEmittedJs } from './transpile';
 
 /**
  * Smoke tests for the module interoperability shape of the published v8 artifacts.
  *
- * v8 packages never set `esModuleInterop`, so their CommonJS emit is the plain `require` form and
- * is unchanged by the migration. The AMD output, however, is produced by the SWC module transform
+ * v8 packages explicitly disable `esModuleInterop`, preserving the plain `require` form used before
+ * TypeScript 6 changed its default. The AMD output, however, is produced by the SWC module transform
  * (TypeScript 6 removed `module: amd`), which wraps namespace/default imports with
  * `_interop_require_wildcard`. That helper is **inlined** into the emitted file (SWC
  * `externalHelpers: false`), so the artifact carries no `@swc/helpers` runtime dependency.
@@ -76,6 +77,33 @@ describe(`esModuleInterop`, () => {
 
     return exports;
   }
+
+  it(`should preserve CommonJS dependency identity with the v8 compiler configuration`, async () => {
+    const configPath = path.resolve(__dirname, '../../../../tsconfig.base.v8.json');
+    const config = ts.readConfigFile(configPath, ts.sys.readFile);
+    const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, path.dirname(configPath));
+    const { outputText } = ts.transpileModule(
+      `import * as dep from 'dep'; export function getNamespace() { return dep; }`,
+      { compilerOptions: options },
+    );
+
+    fs.mkdirSync(path.join(root, 'lib-commonjs'));
+    fs.writeFileSync(path.join(root, 'lib-commonjs/index.js'), outputText);
+    await transpileEmittedJs({
+      root,
+      inputPath: 'lib-commonjs',
+      outputPath: 'lib-commonjs',
+      module: 'commonjs',
+      target: 'es5',
+    });
+
+    const dep = { value: 'named export' };
+    const exports: Record<string, unknown> = {};
+    const code = fs.readFileSync(path.join(root, 'lib-commonjs/index.js'), 'utf-8');
+    vm.runInNewContext(code, { exports, require: () => dep });
+
+    expect((exports.getNamespace as () => unknown)()).toBe(dep);
+  });
 
   it(`should wrap namespace and default imports of the AMD output`, async () => {
     await transpileEmittedJs({ root, inputPath: 'lib', outputPath: 'lib-amd', module: 'amd', target: 'es5' });
