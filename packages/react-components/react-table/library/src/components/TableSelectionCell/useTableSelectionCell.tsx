@@ -31,7 +31,7 @@ export const useTableSelectionCell_unstable = (
 ): TableSelectionCellState => {
   // The Fluent indicators replace the native ones that the base hook renders
   const { checkboxIndicator, radioIndicator, ...baseProps } = props;
-  const baseState = useTableSelectionCellBase(
+  const baseState = useTableSelectionCellBase_unstable(
     { ...baseProps, checkboxIndicator: undefined, radioIndicator: undefined },
     useMergedRefs(ref, useFocusWithin()),
   );
@@ -54,10 +54,7 @@ export const useTableSelectionCell_unstable = (
     }),
     radioIndicator: slot.optional(radioIndicator, {
       renderByDefault: type === 'radio' && !invisible,
-      defaultProps: {
-        checked: !!checked,
-        input: { name: baseState.radioIndicator?.name },
-      },
+      defaultProps: { checked: !!checked, input: { name: baseState.radioIndicator?.name } },
       elementType: Radio,
     }),
   };
@@ -71,11 +68,6 @@ export const useTableSelectionCell_unstable = (
  * @param ref - reference to root HTMLElement of TableSelectionCell
  */
 export const useTableSelectionCellBase_unstable = (
-  props: TableSelectionCellBaseProps,
-  ref: React.Ref<HTMLElement>,
-): TableSelectionCellBaseState => useTableSelectionCellBase(props, ref);
-
-const useTableSelectionCellBase = (
   props: TableSelectionCellBaseProps,
   ref: React.Ref<HTMLElement>,
 ): TableSelectionCellBaseState => {
@@ -120,12 +112,7 @@ const useTableSelectionCellBase = (
     checkboxIndicator,
     radioIndicator: slot.optional(props.radioIndicator, {
       renderByDefault: type === 'radio' && !invisible,
-      defaultProps: {
-        type: 'radio',
-        checked: !!checked,
-        name: radioName,
-        onChange: noop,
-      },
+      defaultProps: { type: 'radio', checked: !!checked, name: radioName, onChange: noop },
       elementType: 'input',
     }),
     type,

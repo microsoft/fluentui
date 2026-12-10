@@ -9,5 +9,6 @@ import type { TableBodyState, TableBodySlots } from './TableBody.types';
  */
 export const renderTableBody_unstable = (state: TableBodyState): JSXElement => {
   assertSlots<TableBodySlots>(state);
+
   return <state.root />;
 };

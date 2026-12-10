@@ -122,7 +122,7 @@ describe('DataGridSelectionCell', () => {
     expect(radios.map(radio => radio.getAttribute('aria-setsize'))).toEqual(['10', '3', '3']);
   });
 
-  it('sorts the rows once for all selection cells sharing a context value', () => {
+  it('reuses row positions across selection updates that do not change row order', () => {
     const rows: TableRowData<unknown>[] = ['row-1', 'row-2', 'row-3'].map(rowId => ({ item: rowId, rowId }));
     const calls = { getRows: 0, sort: 0 };
     const getRows = <TRowState extends TableRowData<unknown>>() => {
@@ -137,17 +137,23 @@ describe('DataGridSelectionCell', () => {
       { items: ['row-1', 'row-2', 'row-3'], getRows },
       { selection: { selectionMode: 'single' }, sort: { sort } },
     );
-    const { getAllByRole } = render(
+    const renderCells = (contextValue: typeof ctx) => (
       <TableContextProvider value={{ ...tableContextDefaultValue, sortable: true }}>
-        <DataGridContextProvider value={ctx}>
+        <DataGridContextProvider value={contextValue}>
           {rows.map(({ rowId }) => (
             <TableRowIdContextProvider key={rowId} value={rowId}>
               <DataGridSelectionCell />
             </TableRowIdContextProvider>
           ))}
         </DataGridContextProvider>
-      </TableContextProvider>,
+      </TableContextProvider>
     );
+    const { getAllByRole, rerender } = render(renderCells(ctx));
+
+    expect(getAllByRole('radio').map(radio => radio.getAttribute('aria-posinset'))).toEqual(['3', '2', '1']);
+    expect(calls).toEqual({ getRows: 1, sort: 1 });
+
+    rerender(renderCells({ ...ctx, selection: { ...ctx.selection, isRowSelected: () => true } }));
 
     expect(getAllByRole('radio').map(radio => radio.getAttribute('aria-posinset'))).toEqual(['3', '2', '1']);
     expect(calls).toEqual({ getRows: 1, sort: 1 });

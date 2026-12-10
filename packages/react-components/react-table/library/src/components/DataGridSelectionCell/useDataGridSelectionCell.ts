@@ -110,25 +110,27 @@ function useDataGridSelectionCellProps<TProps extends DataGridSelectionCellBaseP
   };
 }
 
-type RowPositions = { sortable: boolean; positions: Map<TableRowId, number> };
+type SortRows = DataGridContextValue['sort']['sort'];
+type RowPositions = { sort: SortRows | undefined; positions: Map<TableRowId, number> };
 
-// Every cell selector receives the same context value for an update, so the rendered row order is computed once.
-const rowPositionsCache = new WeakMap<DataGridContextValue, RowPositions>();
+// getRows and sort are stable until their inputs change, unlike the DataGrid context object.
+const rowPositionsCache = new WeakMap<DataGridContextValue['getRows'], RowPositions>();
 
 function getRowPositions(ctx: DataGridContextValue, sortable: boolean): Map<TableRowId, number> {
-  const cached = rowPositionsCache.get(ctx);
-  if (cached?.sortable === sortable) {
+  const sort = sortable ? ctx.sort.sort : undefined;
+  const cached = rowPositionsCache.get(ctx.getRows);
+  if (cached && cached.sort === sort) {
     return cached.positions;
   }
 
   const rows = ctx.getRows();
   const positions = new Map<TableRowId, number>();
-  (sortable ? ctx.sort.sort(rows) : rows).forEach((row, index) => {
+  (sort ? sort(rows) : rows).forEach((row, index) => {
     if (!positions.has(row.rowId)) {
       positions.set(row.rowId, index);
     }
   });
-  rowPositionsCache.set(ctx, { sortable, positions });
+  rowPositionsCache.set(ctx.getRows, { sort, positions });
 
   return positions;
 }

@@ -9,5 +9,6 @@ import type { TableCellBaseState, TableCellSlots } from './TableCell.types';
  */
 export const renderTableCell_unstable = (state: TableCellBaseState): JSXElement => {
   assertSlots<TableCellSlots>(state);
+
   return <state.root />;
 };
