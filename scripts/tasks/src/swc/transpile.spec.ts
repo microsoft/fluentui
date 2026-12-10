@@ -191,6 +191,7 @@ describe(`transpileEmittedJs`, () => {
          export class Child extends Base { value = 'child'; }
          export const spread = value => ({ ...value, extra: true });
          export const computed = key => ({ [key]: 'value' });
+         export const defaultValue = (value = 'default') => value;
          export const iterate = input => { const values = []; for (const value of input) values.push(value); return values; };`,
       );
       await transpileEmittedJs({ root, inputPath: 'lib', outputPath: 'lib', module, target: 'es5' });
@@ -210,7 +211,7 @@ describe(`transpileEmittedJs`, () => {
           '-e',
           `import assert from 'node:assert/strict';
            import { createRequire } from 'node:module';
-           const { Child, spread, computed, iterate } = ${load};
+           const { Child, spread, computed, defaultValue, iterate } = ${load};
            assert.equal(new Child().greet(), 'hello');
            assert.equal(new Child().value, 'child');
            assert.equal(Object.prototype.propertyIsEnumerable.call(Object.getPrototypeOf(Child.prototype), 'greet'), true);
@@ -218,6 +219,8 @@ describe(`transpileEmittedJs`, () => {
            Object.defineProperty(Object.prototype, 'legacyComputedSetter', { configurable: true, set(value) { this.observed = value; } });
            assert.equal(computed('legacyComputedSetter').observed, 'value');
            delete Object.prototype.legacyComputedSetter;
+           assert.equal(defaultValue(), 'default');
+           assert.equal(defaultValue.length, 1);
            assert.deepEqual(iterate(String.fromCharCode(0xd83d, 0xde00)), [String.fromCharCode(0xd83d), String.fromCharCode(0xde00)]);`,
         ],
         { encoding: 'utf-8' },

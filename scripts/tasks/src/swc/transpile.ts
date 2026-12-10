@@ -3,6 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
+import { transformAsync } from '@babel/core';
 import { type JscTarget, parseSync, transform } from '@swc/core';
 import glob from 'glob';
 
@@ -126,7 +127,7 @@ const sourceMappingUrlRegex = /\n?\/\/# sourceMappingURL=\S*/g;
  * Bump whenever the emitted output changes (swc options, postprocessing, ...) so that stale
  * manifests never mark outdated output as up to date.
  */
-const manifestVersion = 7;
+const manifestVersion = 8;
 
 interface ManifestEntry {
   /** hash of the compiler emitted input (`.js` + `.js.map`) the output was created from */
@@ -257,7 +258,27 @@ async function transpileFile(options: {
     }
   }
 
-  const result = await transform(sourceCode, {
+  let transformedCode = sourceCode;
+  let transformedSourceMap = inputSourceMap;
+  if (target === 'es5') {
+    // SWC's setComputedProperties assumption requires global loose mode, which overrides
+    // iterableIsArray. Lower this feature separately to preserve TypeScript's ES5 assignments.
+    const computed = await transformAsync(sourceCode, {
+      filename: inputFilePath,
+      babelrc: false,
+      configFile: false,
+      plugins: [[require.resolve('@babel/plugin-transform-computed-properties'), { loose: true }]],
+      sourceMaps: Boolean(inputSourceMap),
+      inputSourceMap: inputSourceMap ? JSON.parse(inputSourceMap) : undefined,
+    });
+    if (computed?.code == null) {
+      throw new Error(`swc: cannot lower computed properties in "${inputFilePath}".`);
+    }
+    transformedCode = computed.code;
+    transformedSourceMap = computed.map ? JSON.stringify(computed.map) : undefined;
+  }
+
+  const result = await transform(transformedCode, {
     filename: inputFilePath,
     // the configuration is fully defined here - `.swcrc` of the package (if any) configures the source -> `lib` compilation, which is a different transformation
     swcrc: false,
@@ -271,7 +292,7 @@ async function transpileFile(options: {
         noClassCalls: true,
         setClassMethods: true,
         setPublicClassFields: true,
-        setComputedProperties: true,
+        ignoreFunctionLength: true,
         constantSuper: true,
         superIsCallableConstructor: true,
         iterableIsArray: true,
@@ -280,7 +301,7 @@ async function transpileFile(options: {
       externalHelpers: module !== 'amd',
     },
     sourceMaps: Boolean(inputSourceMap),
-    inputSourceMap,
+    inputSourceMap: transformedSourceMap,
     outputPath: absoluteOutputPath,
   });
 
