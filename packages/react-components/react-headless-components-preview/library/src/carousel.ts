@@ -27,7 +27,6 @@ export {
   useCarouselViewport,
 } from './components/Carousel/index';
 export type {
-  CarouselCardContextValue,
   CarouselContextValue,
   CarouselContextValues,
   CarouselIndexChangeData,

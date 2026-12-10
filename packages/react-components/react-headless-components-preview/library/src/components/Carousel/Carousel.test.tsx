@@ -1131,17 +1131,9 @@ describe('Carousel', () => {
     expect(() => render(<Carousel />)).not.toThrow();
   });
 
-  it('clamps autoplayInterval to its documented range', () => {
+  it.each([0, -1, NaN, Infinity])('uses the default autoplayInterval for %s', autoplayInterval => {
     jest.useFakeTimers();
-    const first = render(example({ autoplay: true, circular: true, autoplayInterval: 0 }));
-    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
-    act(() => jest.advanceTimersByTime(999));
-    expect(selected()).toHaveAttribute('aria-label', 'Page 1 of 3');
-    act(() => jest.advanceTimersByTime(1));
-    expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
-    first.unmount();
-
-    render(example({ autoplay: true, circular: true, autoplayInterval: NaN }));
+    render(example({ autoplay: true, circular: true, autoplayInterval }));
     fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     act(() => jest.advanceTimersByTime(3999));
     expect(selected()).toHaveAttribute('aria-label', 'Page 1 of 3');

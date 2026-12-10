@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import type { CarouselCardContextValue, CarouselContextValue } from './carouselContext';
+import type { CarouselContextValue } from './carouselContext';
 import type { CarouselContextValues, CarouselState } from './Carousel.types';
 
 export const useCarouselContextValues = (state: CarouselState): CarouselContextValues => {
@@ -97,9 +97,5 @@ export const useCarouselContextValues = (state: CarouselState): CarouselContextV
       onNavKeyDown,
     ],
   );
-  const card: CarouselCardContextValue = React.useMemo(
-    () => ({ getSlideLabel, slideCount }),
-    [getSlideLabel, slideCount],
-  );
-  return { carousel, card };
+  return { carousel };
 };

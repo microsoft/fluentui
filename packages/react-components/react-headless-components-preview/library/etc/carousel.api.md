@@ -41,9 +41,6 @@ export type CarouselAutoplayButtonState = ComponentState<CarouselAutoplayButtonS
 // @public
 export const CarouselCard: ForwardRefComponent<CarouselCardProps>;
 
-// @public
-export type CarouselCardContextValue = Pick<CarouselContextValue, 'getSlideLabel' | 'slideCount'>;
-
 // @public (undocumented)
 export type CarouselCardProps = ComponentProps<CarouselCardSlots>;
 
@@ -90,7 +87,6 @@ export type CarouselContextValue = {
 // @public (undocumented)
 export type CarouselContextValues = {
     carousel: CarouselContextValue;
-    card?: CarouselCardContextValue;
 };
 
 // @public (undocumented)
@@ -238,6 +234,7 @@ export type CarouselViewportState = ComponentState<CarouselViewportSlots> & {
     focusablePages: boolean[];
     registerCard: (slide: number) => () => void;
     getPageLabel: (position: number, total: number) => string;
+    getSlideLabel: (position: number, total: number) => string;
 };
 
 // @public
