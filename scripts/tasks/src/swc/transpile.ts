@@ -126,7 +126,7 @@ const sourceMappingUrlRegex = /\n?\/\/# sourceMappingURL=\S*/g;
  * Bump whenever the emitted output changes (swc options, postprocessing, ...) so that stale
  * manifests never mark outdated output as up to date.
  */
-const manifestVersion = 6;
+const manifestVersion = 7;
 
 interface ManifestEntry {
   /** hash of the compiler emitted input (`.js` + `.js.map`) the output was created from */
@@ -271,6 +271,7 @@ async function transpileFile(options: {
         noClassCalls: true,
         setClassMethods: true,
         setPublicClassFields: true,
+        setComputedProperties: true,
         constantSuper: true,
         superIsCallableConstructor: true,
         iterableIsArray: true,
