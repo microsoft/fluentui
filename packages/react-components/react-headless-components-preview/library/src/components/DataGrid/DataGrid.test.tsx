@@ -10,9 +10,12 @@ import { DataGridCell } from './DataGridCell/DataGridCell';
 import { DataGridHeader } from './DataGridHeader/DataGridHeader';
 import { DataGridHeaderCell } from './DataGridHeaderCell/DataGridHeaderCell';
 import { DataGridRow } from './DataGridRow/DataGridRow';
+import { renderDataGridRow } from './DataGridRow/renderDataGridRow';
+import { useDataGridRow } from './DataGridRow/useDataGridRow';
+import type { CellRenderFunction, DataGridRowProps, DataGridRowState } from './DataGridRow/DataGridRow.types';
 import { isConformant } from '../../testing/isConformant';
 import { DataGrid } from './DataGrid';
-import type { DataGridProps } from './DataGrid.types';
+import type { DataGridContextValue, DataGridProps } from './DataGrid.types';
 
 describe('DataGrid', () => {
   isConformant<DataGridProps>({
@@ -264,6 +267,95 @@ describe('DataGrid family', () => {
       }
     });
 
+    it('leaves the vertical arrow keys to nested focusgroups and opted-out elements in the cells', () => {
+      const { getAllByRole } = renderGrid();
+      const cell = getAllByRole('gridcell')[2];
+      const doc = cell.ownerDocument;
+      const toolbar = doc.createElement('div');
+      toolbar.setAttribute('focusgroup', 'toolbar block');
+      const toolbarButton = doc.createElement('button');
+      toolbar.appendChild(toolbarButton);
+      const optedOutButton = doc.createElement('button');
+      optedOutButton.setAttribute('focusgroup', 'none');
+      const optedOutWrapper = doc.createElement('div');
+      optedOutWrapper.setAttribute('focusgroup', 'none');
+      const wrappedButton = doc.createElement('button');
+      optedOutWrapper.appendChild(wrappedButton);
+      cell.append(toolbar, optedOutButton, optedOutWrapper);
+
+      for (const control of [toolbarButton, optedOutButton, wrappedButton]) {
+        for (const key of ['ArrowUp', 'ArrowDown']) {
+          control.focus();
+          expect(fireEvent.keyDown(control, { key })).toBe(true);
+          expect(document.activeElement).toBe(control);
+        }
+      }
+    });
+
+    it('moves past nested focusgroups and opted-out elements in the cells with the vertical arrow keys and End', () => {
+      const { getAllByRole } = renderGrid();
+      const cells = getAllByRole('gridcell');
+      const doc = cells[3].ownerDocument;
+      // Like a cell with `focusMode="none"`, the cell itself is not focusable
+      cells[3].removeAttribute('tabindex');
+      const optedOutButton = doc.createElement('button');
+      optedOutButton.setAttribute('focusgroup', 'none');
+      const optedOutWrapper = doc.createElement('div');
+      optedOutWrapper.setAttribute('focusgroup', 'none');
+      optedOutWrapper.appendChild(doc.createElement('button'));
+      const toolbar = doc.createElement('div');
+      toolbar.setAttribute('focusgroup', 'toolbar');
+      toolbar.appendChild(doc.createElement('button'));
+      const ownedButton = doc.createElement('button');
+      cells[3].append(optedOutButton, optedOutWrapper, toolbar, ownedButton);
+
+      cells[1].focus();
+      expect(fireEvent.keyDown(cells[1], { key: 'ArrowDown' })).toBe(false);
+      expect(document.activeElement).toBe(ownedButton);
+      expect(fireEvent.keyDown(ownedButton, { key: 'ArrowDown' })).toBe(false);
+      expect(document.activeElement).toBe(cells[5]);
+
+      cells[2].focus();
+      expect(fireEvent.keyDown(cells[2], { key: 'End' })).toBe(false);
+      expect(document.activeElement).toBe(ownedButton);
+    });
+
+    it('leaves the keys of the cell focus mode to cells that opt out, and keeps Home and End from moving past the current cell', () => {
+      const { getAllByRole } = renderGrid();
+      const cells = getAllByRole('gridcell');
+      cells[3].setAttribute('focusgroup', 'none');
+
+      for (const key of ['Home', 'End', 'ArrowUp', 'ArrowDown']) {
+        cells[3].focus();
+        expect(fireEvent.keyDown(cells[3], { key })).toBe(true);
+        expect(document.activeElement).toBe(cells[3]);
+      }
+
+      cells[2].focus();
+      expect(fireEvent.keyDown(cells[2], { key: 'End' })).toBe(false);
+      expect(document.activeElement).toBe(cells[2]);
+    });
+
+    it('moves only to the elements that the grid owns with Ctrl+Home and Ctrl+End, also from the elements it does not own', () => {
+      const { getAllByRole } = renderGrid();
+      const cells = getAllByRole('gridcell');
+      const headers = getAllByRole('columnheader');
+      const optedOutButton = cells[5].ownerDocument.createElement('button');
+      optedOutButton.setAttribute('focusgroup', 'none');
+      cells[5].appendChild(optedOutButton);
+      // Like a cell with `focusMode="none"`, the cell itself is not focusable
+      cells[5].removeAttribute('tabindex');
+      headers[0].setAttribute('focusgroup', 'none');
+
+      cells[2].focus();
+      expect(fireEvent.keyDown(cells[2], { key: 'End', ctrlKey: true })).toBe(false);
+      expect(document.activeElement).toBe(cells[4]);
+
+      optedOutButton.focus();
+      expect(fireEvent.keyDown(optedOutButton, { key: 'Home', ctrlKey: true })).toBe(false);
+      expect(document.activeElement).toBe(headers[1]);
+    });
+
     it('moves focus once with the arrow keys and Home and End in a shadow root', () => {
       const host = document.createElement('div');
       document.body.appendChild(host);
@@ -482,6 +574,42 @@ describe('DataGrid family', () => {
     );
 
     expect(getAllByRole('gridcell').map(cell => cell.textContent)).toEqual(['CHARLIE', '30']);
+  });
+
+  // Also a type test: the cell render function and the state of the row used to type the context with the focus modes
+  // of the styled grid, which the headless grid does not accept
+  it('passes the context of the headless grid to the cell render functions and the state of the rows', () => {
+    const toFocusMode = (dataGrid: DataGridContextValue): DataGridProps['focusMode'] => dataGrid.focusMode;
+    const focusModes = new Set<DataGridProps['focusMode']>();
+    const HeaderRow = React.forwardRef<HTMLElement, DataGridRowProps>((props, ref) => {
+      const state: DataGridRowState = useDataGridRow(props, ref);
+      focusModes.add(toFocusMode(state.dataGridContextValue));
+      return renderDataGridRow(state);
+    });
+    const renderCellOf =
+      (item: Item): CellRenderFunction<Item> =>
+      ({ renderCell }, dataGrid) => {
+        focusModes.add(toFocusMode(dataGrid));
+        return <DataGridCell>{renderCell(item)}</DataGridCell>;
+      };
+
+    render(
+      <DataGrid items={items.slice(0, 1)} columns={columns} aria-label="People" focusMode="row_unstable">
+        <DataGridHeader>
+          <HeaderRow>
+            {({ renderHeaderCell }, dataGrid) => {
+              focusModes.add(toFocusMode(dataGrid));
+              return <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>;
+            }}
+          </HeaderRow>
+        </DataGridHeader>
+        <DataGridBody<Item>>
+          {({ item, rowId }) => <DataGridRow<Item> key={rowId}>{renderCellOf(item)}</DataGridRow>}
+        </DataGridBody>
+      </DataGrid>,
+    );
+
+    expect([...focusModes]).toEqual(['row_unstable']);
   });
 
   describe('sorting', () => {

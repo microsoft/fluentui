@@ -9,6 +9,7 @@ import { Provider } from '../Provider';
 import { DataGrid } from './DataGrid';
 import { DataGridBody } from './DataGridBody/DataGridBody';
 import { DataGridCell } from './DataGridCell/DataGridCell';
+import type { DataGridCellProps } from './DataGridCell/DataGridCell.types';
 import { DataGridHeader } from './DataGridHeader/DataGridHeader';
 import { DataGridHeaderCell } from './DataGridHeaderCell/DataGridHeaderCell';
 import type { DataGridHeaderCellProps } from './DataGridHeaderCell/DataGridHeaderCell.types';
@@ -94,14 +95,25 @@ const SortableSelectableGrid = (props: { sortButton?: DataGridHeaderCellProps['b
   </DataGrid>
 );
 
-const GridWithCustomLastCell = (props: { lastCell: (item: Item) => React.ReactNode; lastCellDir?: 'ltr' | 'rtl' }) => (
+const GridWithCustomLastCell = (props: {
+  lastCell: (item: Item) => React.ReactNode;
+  lastCellDir?: 'ltr' | 'rtl';
+  lastCellFocusMode?: DataGridCellProps['focusMode'];
+  lastCellOptOut?: boolean;
+}) => (
   <DataGrid items={items} columns={columns} aria-label="People">
     <DataGridBody<Item>>
       {({ item, rowId }) => (
         <DataGridRow<Item> key={rowId}>
           {({ renderCell, columnId }) =>
             columnId === 'age' ? (
-              <DataGridCell dir={props.lastCellDir}>{props.lastCell(item)}</DataGridCell>
+              <DataGridCell
+                dir={props.lastCellDir}
+                focusMode={props.lastCellFocusMode}
+                {...(props.lastCellOptOut ? { focusgroup: 'none' } : {})}
+              >
+                {props.lastCell(item)}
+              </DataGridCell>
             ) : (
               <DataGridCell>{renderCell(item)}</DataGridCell>
             )
@@ -153,6 +165,24 @@ const ShadowRootHost = (props: { children: React.ReactNode }) => {
       {shadowRoot && createPortal(props.children, shadowRoot)}
     </>
   );
+};
+
+// A host with an open shadow root that delegates focus. Like a custom element, its shadow root is filled before it is
+// attached, so that the focusgroup polyfill sets up the content.
+const DelegatingHost = (props: { html: string }) => {
+  const ref = React.useCallback(
+    (element: HTMLSpanElement | null) => {
+      if (element && !element.firstChild) {
+        const host = element.ownerDocument.createElement('div');
+        host.tabIndex = 0;
+        host.attachShadow({ mode: 'open', delegatesFocus: true }).innerHTML = props.html;
+        element.appendChild(host);
+      }
+    },
+    [props.html],
+  );
+
+  return <span ref={ref} />;
 };
 
 // The navigation that does not rely on the focusgroup is tested in shadow roots, where the polyfill does not set up
@@ -1340,6 +1370,230 @@ describe('DataGrid', () => {
 
     cy.contains('button', 'Share Bob').focus().realPress('Home');
     cy.contains('button', 'Share Bob').should('be.focused');
+  });
+
+  it('leaves the vertical arrow keys to the buttons of nested focusgroups and of elements that opt out of the focusgroup', () => {
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            <Toolbar vertical aria-label={`Actions for ${item.name}`}>
+              <ToolbarButton>Edit {item.name}</ToolbarButton>
+              <ToolbarButton>Delete {item.name}</ToolbarButton>
+            </Toolbar>
+            {/* Without wrapping, the focusgroup does not handle the keys at its edges */}
+            <div role="toolbar" aria-label={`Sharing for ${item.name}`} {...{ focusgroup: 'toolbar block' }}>
+              <button>Copy {item.name}</button>
+              <button>Share {item.name}</button>
+            </div>
+            <div {...{ focusgroup: 'none' }}>
+              <button>Archive {item.name}</button>
+            </div>
+            <button>Open {item.name}</button>
+          </>
+        )}
+      />,
+    );
+
+    cy.contains('button', 'Edit Alice').focus().realPress('ArrowDown');
+    cy.contains('button', 'Delete Alice').should('be.focused');
+    cy.realPress('ArrowDown');
+    cy.contains('button', 'Edit Alice').should('be.focused');
+    cy.realPress('ArrowUp');
+    cy.contains('button', 'Delete Alice').should('be.focused');
+
+    cy.contains('button', 'Share Alice').focus().realPress('ArrowDown');
+    cy.contains('button', 'Share Alice').should('be.focused');
+    cy.contains('button', 'Copy Bob').focus().realPress('ArrowUp');
+    cy.contains('button', 'Copy Bob').should('be.focused');
+
+    cy.contains('button', 'Archive Alice').focus().realPress('ArrowDown');
+    cy.contains('button', 'Archive Alice').should('be.focused');
+    cy.contains('button', 'Archive Bob').focus().realPress('ArrowUp');
+    cy.contains('button', 'Archive Bob').should('be.focused');
+
+    // The buttons that the focusgroup of the grid owns still move to the adjacent row
+    cy.contains('button', 'Open Alice').focus().realPress('ArrowDown');
+    cy.focused().should('have.attr', 'role', 'gridcell').and('contain.text', 'Open Bob');
+  });
+
+  it('moves past the buttons of nested focusgroups and of elements that opt out with the vertical arrow keys and End', () => {
+    mount(
+      <GridWithCustomLastCell
+        lastCellFocusMode="none"
+        lastCell={item => (
+          <>
+            <button {...{ focusgroup: 'none' }}>Share {item.name}</button>
+            <div {...{ focusgroup: 'none' }}>
+              <button>Archive {item.name}</button>
+            </div>
+            <Toolbar aria-label={`Actions for ${item.name}`}>
+              <ToolbarButton>Edit {item.name}</ToolbarButton>
+            </Toolbar>
+            <button>Open {item.name}</button>
+          </>
+        )}
+      />,
+    );
+
+    // Like the horizontal arrow keys, the keys move to the buttons that the focusgroup of the grid owns, from which the
+    // vertical arrow keys move on
+    cy.contains('button', 'Open Alice').focus().realPress('ArrowDown');
+    cy.contains('button', 'Open Bob').should('be.focused').realPress('ArrowUp');
+    cy.contains('button', 'Open Alice').should('be.focused');
+
+    cy.contains('[role="gridcell"]', 'Bob').focus().realPress('End');
+    cy.contains('button', 'Open Bob').should('be.focused');
+  });
+
+  it('moves to the focusable owners of nested focusgroups with the vertical arrow keys', () => {
+    mount(
+      <GridWithCustomLastCell
+        lastCellFocusMode="none"
+        lastCell={item => (
+          <div role="listbox" tabIndex={0} aria-label={`Tags for ${item.name}`} {...{ focusgroup: 'listbox' }}>
+            <div role="option" aria-selected="false" tabIndex={-1}>
+              Tag {item.name}
+            </div>
+          </div>
+        )}
+      />,
+    );
+
+    cy.get('[aria-label="Tags for Alice"]').focus().realPress('ArrowDown');
+    cy.get('[aria-label="Tags for Bob"]').should('be.focused').realPress('ArrowUp');
+    cy.get('[aria-label="Tags for Alice"]').should('be.focused');
+  });
+
+  it('leaves Home, End and the vertical arrow keys to cells that opt out of the focusgroup, and keeps Home and End in the row', () => {
+    mount(<GridWithCustomLastCell lastCell={item => String(item.age)} lastCellOptOut />);
+
+    for (const key of ['Home', 'End', 'ArrowDown'] as const) {
+      cy.contains('[role="gridcell"]', '25').focus().realPress(key);
+      cy.contains('[role="gridcell"]', '25').should('be.focused');
+    }
+
+    // End moves to the last cell that the grid owns, but not past the current cell
+    cy.contains('[role="gridcell"]', 'Alice').focus().realPress('End');
+    cy.contains('[role="gridcell"]', 'Alice').should('be.focused');
+
+    // Ctrl+End explicitly moves across the grid, also from the cells that opt out, but only to the cells it owns
+    cy.contains('[role="gridcell"]', '25').focus().realPress(['Control', 'End']);
+    cy.contains('[role="gridcell"]', 'Bob').should('be.focused');
+  });
+
+  it('moves past shadow hosts that delegate focus to elements that the focusgroup of the grid does not own', () => {
+    mount(
+      <GridWithCustomLastCell
+        lastCellFocusMode="none"
+        lastCell={item => (
+          <>
+            <DelegatingHost
+              html={
+                item.name === 'Alice'
+                  ? '<button>Copy Alice</button>'
+                  : '<button focusgroup="none">Share Bob</button><div focusgroup="toolbar"><button>Edit Bob</button></div>'
+              }
+            />
+            <button>Open {item.name}</button>
+          </>
+        )}
+      />,
+    );
+
+    cy.contains('button', 'Open Alice').focus().realPress('ArrowDown');
+    cy.contains('button', 'Open Bob').should('be.focused').realPress('ArrowUp');
+    // The elements of shadow roots that the grid owns are focused
+    cy.document().should(doc =>
+      expect(doc.activeElement?.shadowRoot?.activeElement?.textContent).to.equal('Copy Alice'),
+    );
+    cy.realPress('ArrowDown');
+    cy.contains('button', 'Open Bob').should('be.focused');
+
+    cy.contains('[role="gridcell"]', 'Bob').focus().realPress('End');
+    cy.contains('button', 'Open Bob').should('be.focused');
+  });
+
+  it('moves only to the elements that the focusgroup of the grid owns with Ctrl+Home and Ctrl+End in the cell focus mode', () => {
+    mount(
+      <GridWithCustomLastCell
+        lastCellFocusMode="none"
+        lastCell={item => (
+          <>
+            <button>Open {item.name}</button>
+            <div {...{ focusgroup: 'none' }}>
+              <button>Archive {item.name}</button>
+            </div>
+            <Toolbar aria-label={`Actions for ${item.name}`}>
+              <ToolbarButton>Edit {item.name}</ToolbarButton>
+            </Toolbar>
+          </>
+        )}
+      />,
+    );
+
+    cy.contains('[role="gridcell"]', 'Alice').focus().realPress(['Control', 'End']);
+    cy.contains('button', 'Open Bob').should('be.focused').realPress('ArrowUp');
+    cy.contains('button', 'Open Alice').should('be.focused');
+
+    // Ctrl+End explicitly moves across the grid, also from the elements that the grid does not own
+    cy.contains('button', 'Archive Alice').focus().realPress(['Control', 'End']);
+    cy.contains('button', 'Open Bob').should('be.focused');
+  });
+
+  // The polyfill takes every element with the attribute as a focusgroup, and only opts out a lowercase `none`
+  it('parses the focusgroup attribute like the browser for the vertical arrow keys with native focusgroup support', function () {
+    if (!supportsFocusGroup()) {
+      this.skip();
+    }
+
+    // The values that the types of the attribute do not allow
+    const setFocusgroup = (value: string) => (element: HTMLElement | null) =>
+      element?.setAttribute('focusgroup', value);
+
+    mount(
+      <GridWithCustomLastCell
+        lastCell={item => (
+          <>
+            <button ref={setFocusgroup('NONE')}>Share {item.name}</button>
+            {/* Without a behavior, the attribute makes no focusgroup */}
+            <div ref={setFocusgroup('')}>
+              <button>Open {item.name}</button>
+            </div>
+            {/* Chromium skips an unsupported feed behavior for the next behavior, but not an unsupported grid */}
+            <div ref={setFocusgroup('grid toolbar')}>
+              <button>Copy {item.name}</button>
+            </div>
+            <div ref={setFocusgroup('feed toolbar')}>
+              <button>Archive {item.name}</button>
+            </div>
+          </>
+        )}
+      />,
+    );
+
+    cy.contains('button', 'Share Alice').focus().realPress('ArrowDown');
+    cy.contains('button', 'Share Alice').should('be.focused');
+
+    cy.contains('button', 'Open Alice').focus().realPress('ArrowDown');
+    cy.focused().should('have.attr', 'role', 'gridcell').and('contain.text', 'Open Bob');
+
+    cy.contains('button', 'Archive Alice').focus().realPress('ArrowDown');
+    cy.contains('button', 'Archive Alice').should('be.focused');
+
+    // Chromium only supports the grid behavior with a later version of the feature, which its token list reports
+    cy.window().then(win => {
+      const element = win.document.createElement('div');
+      const tokenList = 'focusGroup' in element ? element.focusGroup : undefined;
+      const supportsGrid = tokenList instanceof win.DOMTokenList && tokenList.supports('grid');
+
+      cy.contains('button', 'Copy Alice').focus().realPress('ArrowDown');
+      if (supportsGrid) {
+        cy.contains('button', 'Copy Alice').should('be.focused');
+      } else {
+        cy.focused().should('have.attr', 'role', 'gridcell').and('contain.text', 'Copy Bob');
+      }
+    });
   });
 
   const resizeHandleSources: Record<ResizeHandleSource, string> = {

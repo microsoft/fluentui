@@ -227,17 +227,83 @@ const getFlatTreeDescendants = (root: Element): HTMLElement[] => {
 };
 
 /**
- * Gets the closest focusgroup ancestor of the element in the flat tree, so that a focusgroup in a shadow root owns
- * the elements slotted into it.
+ * Whether the browser implements the `focusgroup` attribute, which makes the focusgroup polyfill a no-op.
  */
-const getFocusgroupAncestor = (element: Element): Element | null => {
-  for (let current = getFlatTreeParent(element); current; current = getFlatTreeParent(current)) {
-    if (current.hasAttribute('focusgroup')) {
-      return current;
+const supportsNativeFocusgroup = (element: HTMLElement): boolean => 'focusgroup' in element || 'focusGroup' in element;
+
+/**
+ * The behavior tokens that make a native focusgroup, in which the browser looks for the first one in the value.
+ */
+const NATIVE_FOCUSGROUP_BEHAVIORS = ['toolbar', 'tablist', 'radiogroup', 'listbox', 'menu', 'menubar', 'feed', 'grid'];
+
+/**
+ * The behavior tokens that every native focusgroup implementation supports. Chromium only supports `feed` and `grid`
+ * with a later version of the feature, which its `focusGroup` token list reports.
+ */
+const BASELINE_FOCUSGROUP_BEHAVIORS = ['toolbar', 'tablist', 'radiogroup', 'listbox', 'menu', 'menubar'];
+
+/**
+ * Gets the `focusGroup` token list of the element, through which the browser reports the tokens that it supports.
+ */
+const getFocusgroupTokenList = (element: Element): DOMTokenList | undefined => {
+  const TokenList = element.ownerDocument.defaultView?.DOMTokenList;
+  const tokenList = 'focusGroup' in element ? element.focusGroup : undefined;
+  return TokenList && tokenList instanceof TokenList ? tokenList : undefined;
+};
+
+/**
+ * Whether the browser supports the behavior token, as its `focusGroup` token list reports, or else whether it is one
+ * that every implementation supports.
+ */
+const isSupportedFocusgroupBehavior = (tokenList: DOMTokenList | undefined, token: string): boolean => {
+  if (tokenList) {
+    try {
+      return tokenList.supports(token);
+    } catch {
+      // A token list without supported tokens throws
     }
   }
 
-  return null;
+  return BASELINE_FOCUSGROUP_BEHAVIORS.includes(token);
+};
+
+/**
+ * Parses the `focusgroup` attribute of the element like the implementation that the grid uses. The browser lowercases
+ * its ASCII letters and splits it at ASCII whitespace: a `none` token opts the element and its subtree out, and the
+ * first behavior token that it supports makes a focusgroup, so other values, including an empty one, make nothing.
+ * Like Chromium, an unsupported `feed` token is skipped for the next behavior token, while an unsupported `grid` token
+ * makes nothing. The polyfill takes every element with the attribute as a focusgroup, and opts out those whose value
+ * contains `none`.
+ */
+const getFocusgroupKind = (element: Element, native: boolean): 'focusgroup' | 'optOut' | undefined => {
+  const value = element.getAttribute('focusgroup');
+  if (value === null) {
+    return undefined;
+  }
+
+  if (!native) {
+    return value.includes('none') ? 'optOut' : 'focusgroup';
+  }
+
+  const tokens = value.replace(/[A-Z]+/g, letters => letters.toLowerCase()).split(/[\t\n\f\r ]+/);
+  if (tokens.includes('none')) {
+    return 'optOut';
+  }
+
+  const tokenList = getFocusgroupTokenList(element);
+  for (const token of tokens) {
+    if (NATIVE_FOCUSGROUP_BEHAVIORS.includes(token)) {
+      if (isSupportedFocusgroupBehavior(tokenList, token)) {
+        return 'focusgroup';
+      }
+
+      if (token !== 'feed') {
+        return undefined;
+      }
+    }
+  }
+
+  return undefined;
 };
 
 /**
@@ -376,12 +442,39 @@ const focusElement = (element: HTMLElement): boolean => {
 };
 
 /**
- * Whether the focusgroup of the grid owns the element, so it navigates from it: the closest focusgroup ancestor of the
- * element in the flat tree is the grid. The owner of a nested focusgroup belongs to the grid unless it opts out with `none`, but its
- * descendants belong to the nested focusgroup.
+ * Whether the element hosts an open shadow root that delegates focus, so that focusing it focuses an element in its
+ * shadow root instead, which may not belong to the grid. Those elements follow it in the order of the flat tree.
  */
-const isOwnedByGrid = (element: HTMLElement, grid: HTMLElement): boolean =>
-  getFocusgroupAncestor(element) === grid && !/(^|\s)none(\s|$)/.test(element.getAttribute('focusgroup') ?? '');
+const delegatesFocus = (element: HTMLElement): boolean => !!element.shadowRoot?.delegatesFocus;
+
+/**
+ * Whether the focusgroup of the grid owns the element, so it navigates from and to it: the closest focusgroup ancestor
+ * of the element in the flat tree is the grid, so that a focusgroup in a shadow root owns the elements slotted into it,
+ * and neither the element nor an ancestor before the grid opts out. The owner of a nested focusgroup belongs to the
+ * grid unless it opts out, but its descendants belong to the nested focusgroup.
+ */
+const isOwnedByGrid = (element: HTMLElement, grid: HTMLElement): boolean => {
+  const native = supportsNativeFocusgroup(grid);
+  if (getFocusgroupKind(element, native) === 'optOut') {
+    return false;
+  }
+
+  for (let current = getFlatTreeParent(element); current; current = getFlatTreeParent(current)) {
+    const kind = getFocusgroupKind(current, native);
+    if (kind) {
+      return kind === 'focusgroup' && current === grid;
+    }
+  }
+
+  return false;
+};
+
+/**
+ * Whether focusing the element keeps the focus on an element that the focusgroup of the grid owns, so that the keys of
+ * the cell focus mode move to it. Shadow hosts that delegate focus are skipped for the elements of their shadow roots.
+ */
+const isOwnedDestination = (element: HTMLElement, grid: HTMLElement): boolean =>
+  !delegatesFocus(element) && isOwnedByGrid(element, grid);
 
 /**
  * Whether the focusgroup polyfill sets up the focusgroup of the grid, marking its items with `data-fg-item`. Without
@@ -389,7 +482,7 @@ const isOwnedByGrid = (element: HTMLElement, grid: HTMLElement): boolean =>
  */
 const isPolyfilled = (grid: HTMLElement): boolean =>
   // Like the polyfill, which does not set up focusgroups where the browser supports them
-  !('focusgroup' in grid || 'focusGroup' in grid) &&
+  !supportsNativeFocusgroup(grid) &&
   // The polyfill also marks the items in open shadow roots, which a query of the grid does not reach
   (!!grid.querySelector('[data-fg-item]') ||
     getFlatTreeDescendants(grid).some(element => element.hasAttribute('data-fg-item')));
@@ -398,7 +491,8 @@ const isPolyfilled = (grid: HTMLElement): boolean =>
  * Whether the element is an item of the focusgroup of the grid, that is, an element it owns in the sequential focus
  * order. With the polyfill, these are the elements it marks, which exclude some focusable elements, such as links
  * without an `href` even with a `tabindex`. Without it, editing hosts and scroll containers that the browser makes
- * focusable are in the sequential focus order without a `tabindex` even though their `tabIndex` is `-1`.
+ * focusable are in the sequential focus order without a `tabindex` even though their `tabIndex` is `-1`. Shadow hosts
+ * that delegate focus are not items, like with native focusgroup support, but the elements of their shadow roots are.
  */
 const isFocusgroupItem = (
   element: HTMLElement,
@@ -406,7 +500,7 @@ const isFocusgroupItem = (
   polyfilled: boolean,
   check: FocusCandidateCheck,
 ): boolean =>
-  isOwnedByGrid(element, grid) &&
+  isOwnedDestination(element, grid) &&
   isFocusable(element) &&
   (polyfilled
     ? element.hasAttribute('data-fg-item')
@@ -455,20 +549,24 @@ const getRowFocusables = (row: HTMLElement): HTMLElement[] => [
 ];
 
 /**
- * The elements to try to focus for a cell: the cell itself when it is focusable, then its focusable children.
+ * The elements to try to focus for a cell: the cell itself when it is focusable, or else its focusable children. Like
+ * the focusgroup, only the elements that the grid owns count, without the items of nested focusgroups and the elements
+ * that opt out, from which the keys of the cell focus mode would not move on, and without the shadow hosts that would
+ * delegate focus to them.
  */
-const getCellFocusables = (cell: HTMLElement): HTMLElement[] =>
-  isOwnTabStop(cell) && isFocusable(cell) ? [cell] : getFocusableElements(cell);
+const getCellFocusables = (cell: HTMLElement, grid: HTMLElement): HTMLElement[] =>
+  (isOwnTabStop(cell) && isFocusable(cell) && !delegatesFocus(cell) ? [cell] : getFocusableElements(cell)).filter(
+    element => isOwnedDestination(element, grid),
+  );
 
 /**
- * Focuses the cell, or its first focusable child, at the given column of a row. When it cannot receive focus, the
- * closest cell before it is tried, or the closest cell after it when `direction` is `'forward'`.
+ * Focuses the first cell from `from` to `to`, inclusive, that can receive focus: the cell itself, or its first focusable
+ * child that the grid owns.
  */
-const focusCellAt = (row: HTMLElement, columnIndex: number, direction: 'backward' | 'forward' = 'backward') => {
-  const cells = getCells(row);
-  const step = direction === 'forward' ? 1 : -1;
-  for (let index = Math.min(columnIndex, cells.length - 1); index >= 0 && index < cells.length; index += step) {
-    if (getCellFocusables(cells[index]).some(focusElement)) {
+const focusCellInRange = (cells: HTMLElement[], from: number, to: number, grid: HTMLElement): boolean => {
+  const step = from <= to ? 1 : -1;
+  for (let index = from; index >= 0 && index < cells.length && index !== to + step; index += step) {
+    if (getCellFocusables(cells[index], grid).some(focusElement)) {
       return true;
     }
   }
@@ -483,10 +581,13 @@ const focusCellAt = (row: HTMLElement, columnIndex: number, direction: 'backward
  * - `Home` and `End` move to the first or last cell of the row in the cell focus mode
  * - `Ctrl+Home` and `Ctrl+End` move to the first or last focusable element of the grid
  *
- * Elements that are not rendered are skipped, and the events of nested grids are left to them. The arrow keys of media
- * players with controls are left to them. The focusgroup handles
- * `Home` and `End` itself, so they are handled in the capture phase, and only on cells and rows. The other keys are
- * handled in the bubble phase, after the content of the cells.
+ * Elements that are not rendered are skipped, and the events of nested grids are left to them. The vertical arrow keys,
+ * `Home` and `End` of media players with controls, of the items of nested focusgroups and of elements that opt out of
+ * the focusgroup of the grid are left to them, and the keys of the cell focus mode, including `Ctrl+Home` and
+ * `Ctrl+End`, only move to elements that the grid owns. `Ctrl+Home` and `Ctrl+End` explicitly move across the whole
+ * grid, so they also move from elements that the grid does not own. The focusgroup handles `Home` and `End` itself, so
+ * they are handled in the capture phase, and only on cells and rows. The other keys are handled in the bubble phase,
+ * after the content of the cells.
  */
 export const handleGridNavigationKeyDown = (
   event: React.KeyboardEvent<HTMLElement>,
@@ -522,7 +623,10 @@ export const handleGridNavigationKeyDown = (
     return;
   }
 
-  if (!isEdgeKey && target.matches(MEDIA_CONTROLS_SELECTOR)) {
+  // Like the horizontal arrow keys, the keys of the cell focus mode are left to the media players with controls, to the
+  // items of nested focusgroups, such as a vertical toolbar, and to elements that opt out of the focusgroup of the
+  // grid, also through an ancestor with `focusgroup="none"`
+  if (!event.ctrlKey && (target.matches(MEDIA_CONTROLS_SELECTOR) || !isOwnedByGrid(target, grid))) {
     return;
   }
 
@@ -534,7 +638,11 @@ export const handleGridNavigationKeyDown = (
     const rows = getRows(grid);
     const toEnd = event.key === 'End';
     handled = (toEnd ? [...rows].reverse() : rows).some(row => {
-      const focusables = getRowFocusables(row);
+      // The rows are the items of the row focus mode, so only the cell focus mode skips the elements of the rows that
+      // the grid does not own, from which its keys would not move on
+      const focusables = options.cellNavigation
+        ? getRowFocusables(row).filter(element => isOwnedDestination(element, grid))
+        : getRowFocusables(row);
       return (toEnd ? focusables.reverse() : focusables).some(focusElement);
     });
   } else {
@@ -548,6 +656,9 @@ export const handleGridNavigationKeyDown = (
 
     const cells = getCells(currentRow);
     const columnIndex = cells.indexOf(currentCell);
+    if (columnIndex === -1) {
+      return;
+    }
 
     switch (event.key) {
       case 'ArrowUp':
@@ -555,17 +666,20 @@ export const handleGridNavigationKeyDown = (
         const rows = getRows(grid);
         const rowIndex = rows.indexOf(currentRow);
         const step = event.key === 'ArrowUp' ? -1 : 1;
-        // Rows without a focusable cell are skipped
+        // Rows without a focusable cell are skipped. In shorter rows, or when the cell in the column cannot receive
+        // focus, the closest cell before it is focused.
         for (let index = rowIndex + step; !handled && index >= 0 && index < rows.length; index += step) {
-          handled = focusCellAt(rows[index], columnIndex);
+          const rowCells = getCells(rows[index]);
+          handled = focusCellInRange(rowCells, Math.min(columnIndex, rowCells.length - 1), 0, grid);
         }
         break;
       }
       case 'Home':
-        handled = focusCellAt(currentRow, 0, 'forward');
-        break;
       case 'End':
-        handled = focusCellAt(currentRow, cells.length - 1);
+        // The keys stay in the row: they move to the first or last cell that can receive focus, but not past the
+        // current cell
+        focusCellInRange(cells, event.key === 'Home' ? 0 : cells.length - 1, columnIndex, grid);
+        handled = true;
         break;
     }
   }

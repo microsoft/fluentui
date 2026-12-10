@@ -4,7 +4,6 @@
 
 ```ts
 
-import { CellRenderBaseFunction as CellRenderFunction } from '@fluentui/react-table';
 import type { ComponentState } from '@fluentui/react-utilities';
 import { createTableColumn } from '@fluentui/react-table';
 import { CreateTableColumnOptions } from '@fluentui/react-table';
@@ -47,7 +46,8 @@ import type { TableContextValue as TableContextValue_2 } from '@fluentui/react-t
 import { TableRowData } from '@fluentui/react-table';
 import { TableRowId } from '@fluentui/react-table';
 
-export { CellRenderFunction }
+// @public
+export type CellRenderFunction<TItem = unknown> = (column: TableColumnDefinition<TItem>, dataGridContextValue: DataGridContextValue) => React_2.ReactNode;
 
 export { createTableColumn }
 
@@ -138,7 +138,8 @@ export type DataGridProps = Omit<DataGridBaseProps, 'focusMode'> & {
 export const DataGridRow: ForwardRefComponent<DataGridRowProps> & (<TItem>(props: DataGridRowProps<TItem> & RefAttributes<InferredElementRefType<DataGridRowProps<TItem>>>) => JSXElement);
 
 // @public (undocumented)
-export type DataGridRowProps<TItem = unknown> = Omit<DataGridRowBaseProps<TItem>, 'selectionCell'> & {
+export type DataGridRowProps<TItem = unknown> = Omit<DataGridRowBaseProps<TItem>, 'children' | 'selectionCell'> & {
+    children: CellRenderFunction<TItem>;
     selectionCell?: Slot<typeof DataGridSelectionCell>;
 };
 
@@ -148,7 +149,9 @@ export type DataGridRowSlots = DataGridRowBaseSlots & {
 };
 
 // @public (undocumented)
-export type DataGridRowState = DataGridRowBaseState & Pick<ComponentState<DataGridRowSlots>, 'selectionCell'> & {
+export type DataGridRowState = Omit<DataGridRowBaseState, 'renderCell' | 'dataGridContextValue'> & Pick<ComponentState<DataGridRowSlots>, 'selectionCell'> & {
+    renderCell: CellRenderFunction;
+    dataGridContextValue: DataGridContextValue;
     components: {
         selectionCell: typeof DataGridSelectionCell;
     };
