@@ -23,9 +23,9 @@ import type { MenuPopoverProps, MenuPopoverState } from './MenuPopover.types';
  * `@fluentui/react-motion` ref-forwarding APIs internally; the wrapper
  * `useMenuPopover_unstable` layers those on top.
  *
- * Forwards the menu context `safeZone` in the returned state and dispatches the throttled
- * `MENU_ENTER_EVENT` on `mouseover` of the popover root, so nested menus and the safe zone
- * behave the same as with `useMenuPopover_unstable`.
+ * Also does not forward the context `safeZone` or dispatch the throttled `MENU_ENTER_EVENT`
+ * on `mouseover`; both live in `useMenuPopover_unstable`, so consumers of this hook that need
+ * safe-zone or nested-menu mouse-enter handling must provide their own.
  *
  * @param props - props from this instance of MenuPopover
  * @param ref - reference to root HTMLElement of MenuPopover
@@ -33,7 +33,6 @@ import type { MenuPopoverProps, MenuPopoverState } from './MenuPopover.types';
 export const useMenuPopoverBase_unstable = (props: MenuPopoverProps, ref: React.Ref<HTMLElement>): MenuPopoverState => {
   'use no memo'; // justified: compiler would optimize useMenuPopoverBase_unstable — manual opt-out to preserve runtime behavior
 
-  const safeZone = useMenuContext_unstable(context => context.safeZone);
   const popoverRef = useMenuContext_unstable(context => context.menuPopoverRef);
   const setOpen = useMenuContext_unstable(context => context.setOpen);
   const open = useMenuContext_unstable(context => context.open);
@@ -43,12 +42,91 @@ export const useMenuPopoverBase_unstable = (props: MenuPopoverProps, ref: React.
   const isSubmenu = useIsSubmenu();
   const shouldCloseOnArrowLeft = useMenuListContext_unstable(ctx => ctx.shouldCloseOnArrowLeft ?? true);
 
+  const { dir } = useFluent();
+  const CloseArrowKey = dir === 'ltr' ? ArrowLeft : ArrowRight;
+
+  const inline = useMenuContext_unstable(context => context.inline) ?? false;
+  const mountNode = useMenuContext_unstable(context => context.mountNode);
+
+  const rootProps = slot.always(
+    {
+      role: 'presentation',
+      ...props,
+      // FIXME:
+      // `ref` is wrongly assigned to be `HTMLElement` instead of `HTMLDivElement`
+      // but since it would be a breaking change to fix it, we are casting ref to it's proper type
+      ref: useMergedRefs(ref, popoverRef) as React.Ref<HTMLDivElement>,
+    },
+    { elementType: 'div' },
+  );
+
+  const { onMouseEnter: onMouseEnterOriginal, onKeyDown: onKeyDownOriginal } = rootProps;
+  rootProps.onMouseEnter = useEventCallback((event: React.MouseEvent<HTMLDivElement>) => {
+    if (openOnHover || isSubmenu) {
+      setOpen(event, { open: true, keyboard: false, type: 'menuPopoverMouseEnter', event });
+    }
+    onMouseEnterOriginal?.(event);
+  });
+
+  rootProps.onKeyDown = useEventCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    const key = event.key;
+    if (key === Escape || (isSubmenu && shouldCloseOnArrowLeft && key === CloseArrowKey)) {
+      if (open && popoverRef.current?.contains(event.target as HTMLElement) && !event.isDefaultPrevented()) {
+        setOpen(event, { open: false, keyboard: true, type: 'menuPopoverKeyDown', event });
+        // stop propagation to avoid conflicting with other elements that listen for `Escape`
+        // e,g: Dialog, Popover, Menu and Tooltip
+        event.preventDefault();
+      }
+    }
+    if (key === Tab) {
+      setOpen(event, { open: false, keyboard: true, type: 'menuPopoverKeyDown', event });
+      if (!isSubmenu) {
+        triggerRef.current?.focus();
+      }
+    }
+    onKeyDownOriginal?.(event);
+  });
+
+  return {
+    inline,
+    mountNode,
+    components: { root: 'div' },
+    root: rootProps,
+  };
+};
+
+/**
+ * Create the state required to render MenuPopover.
+ *
+ * The returned state can be modified with hooks such as useMenuPopoverStyles_unstable,
+ * before being passed to renderMenuPopover_unstable.
+ *
+ * Composes with `useMenuPopoverBase_unstable` and layers on Tabster focus restoration, motion ref
+ * forwarding, the menu context `safeZone`, and the throttled `MENU_ENTER_EVENT` dispatched on
+ * `mouseover` of the popover root (used by nested menus).
+ *
+ * @param props - props from this instance of MenuPopover
+ * @param ref - reference to root HTMLElement of MenuPopover
+ */
+export const useMenuPopover_unstable = (props: MenuPopoverProps, ref: React.Ref<HTMLElement>): MenuPopoverState => {
+  const restoreFocusSourceAttributes = useRestoreFocusSource();
+
+  // Opt the menu's popover out of tabster's Escape handling. The menu closes itself on
+  // Escape; without this tabster would also act on Escape (e.g. escaping a parent
+  // groupper/modalizer) and move focus away from the trigger instead of restoring it.
+  const ignoreEscapeKeyAttribute = useTabsterAttributes({
+    focusable: { ignoreKeydown: { Escape: true } },
+  });
+
+  const tabsterAttributes = useMergedTabsterAttributes_unstable(restoreFocusSourceAttributes, ignoreEscapeKeyAttribute);
+
+  const motionRef = useMotionForwardedRef();
+  const safeZone = useMenuContext_unstable(context => context.safeZone);
+  const popoverRef = useMenuContext_unstable(context => context.menuPopoverRef);
+
   const canDispatchCustomEventRef = React.useRef(true);
   const mouseOverListenerRef = React.useRef<{ node: HTMLElement; listener: (e: MouseEvent) => void } | null>(null);
   const [setThrottleTimeout, clearThrottleTimeout] = useTimeout();
-
-  const { dir } = useFluent();
-  const CloseArrowKey = dir === 'ltr' ? ArrowLeft : ArrowRight;
 
   // use DOM listener since react events propagate up the react tree
   // no need to do `contains` logic as menus are all positioned in different portals
@@ -98,87 +176,15 @@ export const useMenuPopoverBase_unstable = (props: MenuPopoverProps, ref: React.
     };
   }, [clearThrottleTimeout]);
 
-  const inline = useMenuContext_unstable(context => context.inline) ?? false;
-  const mountNode = useMenuContext_unstable(context => context.mountNode);
-
-  const rootProps = slot.always(
-    {
-      role: 'presentation',
-      ...props,
-      // FIXME:
-      // `ref` is wrongly assigned to be `HTMLElement` instead of `HTMLDivElement`
-      // but since it would be a breaking change to fix it, we are casting ref to it's proper type
-      ref: useMergedRefs(ref, popoverRef, mouseOverListenerCallbackRef) as React.Ref<HTMLDivElement>,
-    },
-    { elementType: 'div' },
-  );
-
-  const { onMouseEnter: onMouseEnterOriginal, onKeyDown: onKeyDownOriginal } = rootProps;
-  rootProps.onMouseEnter = useEventCallback((event: React.MouseEvent<HTMLDivElement>) => {
-    if (openOnHover || isSubmenu) {
-      setOpen(event, { open: true, keyboard: false, type: 'menuPopoverMouseEnter', event });
-    }
-    onMouseEnterOriginal?.(event);
-  });
-
-  rootProps.onKeyDown = useEventCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
-    const key = event.key;
-    if (key === Escape || (isSubmenu && shouldCloseOnArrowLeft && key === CloseArrowKey)) {
-      if (open && popoverRef.current?.contains(event.target as HTMLElement) && !event.isDefaultPrevented()) {
-        setOpen(event, { open: false, keyboard: true, type: 'menuPopoverKeyDown', event });
-        // stop propagation to avoid conflicting with other elements that listen for `Escape`
-        // e,g: Dialog, Popover, Menu and Tooltip
-        event.preventDefault();
-      }
-    }
-    if (key === Tab) {
-      setOpen(event, { open: false, keyboard: true, type: 'menuPopoverKeyDown', event });
-      if (!isSubmenu) {
-        triggerRef.current?.focus();
-      }
-    }
-    onKeyDownOriginal?.(event);
-  });
-
-  return {
-    inline,
-    mountNode,
-    safeZone,
-    components: { root: 'div' },
-    root: rootProps,
-  };
-};
-
-/**
- * Create the state required to render MenuPopover.
- *
- * The returned state can be modified with hooks such as useMenuPopoverStyles_unstable,
- * before being passed to renderMenuPopover_unstable.
- *
- * @param props - props from this instance of MenuPopover
- * @param ref - reference to root HTMLElement of MenuPopover
- */
-export const useMenuPopover_unstable = (props: MenuPopoverProps, ref: React.Ref<HTMLElement>): MenuPopoverState => {
-  const restoreFocusSourceAttributes = useRestoreFocusSource();
-
-  // Opt the menu's popover out of tabster's Escape handling. The menu closes itself on
-  // Escape; without this tabster would also act on Escape (e.g. escaping a parent
-  // groupper/modalizer) and move focus away from the trigger instead of restoring it.
-  const ignoreEscapeKeyAttribute = useTabsterAttributes({
-    focusable: { ignoreKeydown: { Escape: true } },
-  });
-
-  const tabsterAttributes = useMergedTabsterAttributes_unstable(restoreFocusSourceAttributes, ignoreEscapeKeyAttribute);
-
-  const motionRef = useMotionForwardedRef();
   const baseState = useMenuPopoverBase_unstable(props, ref);
 
   return {
     ...baseState,
+    safeZone,
     root: {
       ...tabsterAttributes,
       ...baseState.root,
-      ref: useMergedRefs(baseState.root.ref, motionRef) as React.Ref<HTMLDivElement>,
+      ref: useMergedRefs(baseState.root.ref, motionRef, mouseOverListenerCallbackRef) as React.Ref<HTMLDivElement>,
     },
   };
 };

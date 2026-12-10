@@ -424,17 +424,17 @@ describe('Menu', () => {
   });
 
   describe('renderMenuPopover', () => {
-    it('renders a supplied safeZone alongside the root', () => {
+    it('renders only the root and ignores safeZone', () => {
       const state = {
         components: { root: 'div' },
         root: slot.always({ 'data-testid': 'root' } as React.HTMLAttributes<HTMLDivElement>, { elementType: 'div' }),
         safeZone: <span data-testid="safe-zone" />,
       } as unknown as MenuPopoverState;
 
-      const { getByTestId } = render(renderMenuPopover(state));
+      const { getByTestId, queryByTestId } = render(renderMenuPopover(state));
 
       expect(getByTestId('root')).toBeInTheDocument();
-      expect(getByTestId('safe-zone')).toBeInTheDocument();
+      expect(queryByTestId('safe-zone')).not.toBeInTheDocument();
     });
   });
 

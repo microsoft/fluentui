@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix(react-menu): detach the MenuPopover mouseover listener when its node changes or unmounts, re-enable its throttled menu enter event when effects are restored, and deduplicate MenuItemLink state construction",
+  "comment": "fix(react-menu): move safe zone handling and the throttled menu enter event out of the MenuTrigger and MenuPopover base hooks into useMenuTrigger_unstable and useMenuPopover_unstable, detach the MenuPopover mouseover listener when its node changes or unmounts, re-enable its throttled menu enter event when effects are restored, and deduplicate MenuItemLink state construction",
   "packageName": "@fluentui/react-menu",
   "email": "dmytrokirpa@microsoft.com",
   "dependentChangeType": "patch"
