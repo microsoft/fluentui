@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "chore: support TypeScript 6 - bump @typescript-eslint/utils to 8.64.0, bound the \"typescript\" peerDependency to \">=5.0.0 <7.0.0\", export the `RuleOptions` type and annotate the flat config `plugins` map",
+  "packageName": "@fluentui/eslint-plugin-react-components",
+  "email": "vgenaev@gmail.com"
+}

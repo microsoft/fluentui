@@ -9,13 +9,14 @@ import type { ComponentState } from '@fluentui/react-utilities';
 import type { ContextSelector } from '@fluentui/react-context-selector';
 import type { DistributiveOmit } from '@fluentui/react-utilities';
 import type { EventData } from '@fluentui/react-utilities';
-import { EventHandler } from '@fluentui/react-utilities';
+import type { EventHandler } from '@fluentui/react-utilities';
 import { FC } from 'react';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
 import { Provider } from 'react';
 import { ProviderProps } from 'react';
 import * as React_2 from 'react';
+import type { RefAttributes } from '@fluentui/react-utilities';
 import type { Slot } from '@fluentui/react-utilities';
 import type { SlotClassNames } from '@fluentui/react-utilities';
 
@@ -88,21 +89,7 @@ export type CalendarDateLabelData = {
 export type CalendarDateTimeFormat = 'day' | 'month' | 'shortMonth' | 'year' | 'monthDayYear' | 'dayMonthYear' | 'monthYear' | 'weekday' | 'shortWeekday';
 
 // @public
-export const CalendarDay: React_2.ForwardRefExoticComponent<Omit<Partial<CalendarDaySlots>, "root"> & Omit<{
-    as?: "div" | undefined;
-} & Omit<React_2.DetailedHTMLProps<React_2.HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "children"> & {
-    children?: any;
-}, "ref"> & Pick<Partial<DayGridOptions>, "daysToSelectInDayView" | "markedDays"> & {
-    navigatedDate?: Date;
-    onNavigateDate?: EventHandler<CalendarDayNavigateData>;
-    onDismiss?: EventHandler<CalendarDayDismissData>;
-    onHeaderSelect?: EventHandler<CalendarDayHeaderSelectData>;
-    weeksToShow?: number;
-    lightenDaysOutsideNavigatedMonth?: boolean;
-    getMarkedDays?: (startingDate: Date, endingDate: Date) => Date[];
-    getDayCellProps?: (date: Date) => CalendarDayCellProps;
-    renderDay?: (day: CalendarDayCell, defaultContent: React_2.ReactNode) => React_2.ReactNode;
-} & React_2.RefAttributes<CalendarDayHandle>>;
+export const CalendarDay: React_2.ForwardRefExoticComponent<CalendarDayProps & RefAttributes<CalendarDayHandle>>;
 
 // @public (undocumented)
 export type CalendarDayBaseProps = CalendarDayProps;
@@ -267,18 +254,7 @@ export type CalendarGridRow<TCell> = {
 export type CalendarLayout = 'auto' | 'sideBySide' | 'overlay';
 
 // @public
-export const CalendarMonth: React_2.ForwardRefExoticComponent<Omit<Partial<CalendarMonthSlots>, "root"> & Omit<{
-    as?: "div" | undefined;
-} & Omit<React_2.DetailedHTMLProps<React_2.HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "children"> & {
-    children?: any;
-}, "ref"> & {
-    navigatedDate?: Date;
-    selectedDate?: Date | null;
-    onSelectDate?: EventHandler<CalendarMonthSelectData>;
-    onNavigateDate?: EventHandler<CalendarMonthNavigateData>;
-    onHeaderSelect?: EventHandler<CalendarMonthHeaderSelectData>;
-    yearPickerHidden?: boolean;
-} & React_2.RefAttributes<CalendarMonthHandle>>;
+export const CalendarMonth: React_2.ForwardRefExoticComponent<CalendarMonthProps & RefAttributes<CalendarMonthHandle>>;
 
 // @public (undocumented)
 export type CalendarMonthBaseProps = CalendarMonthProps;
@@ -437,18 +413,7 @@ export type CalendarViewChangeData = EventData<'click' | 'keydown', React_2.Synt
 };
 
 // @public
-export const CalendarYear: React_2.ForwardRefExoticComponent<Omit<Partial<CalendarYearSlots>, "root"> & Omit<{
-    as?: "div" | undefined;
-} & Omit<React_2.DetailedHTMLProps<React_2.HTMLAttributes<HTMLDivElement>, HTMLDivElement>, "children"> & {
-    children?: any;
-}, "ref"> & {
-    navigatedYear?: number;
-    selectedYear?: number | null;
-    renderYear?: (year: number) => React_2.ReactNode;
-    onSelectYear?: EventHandler<CalendarYearSelectData>;
-    onNavigateDate?: EventHandler<CalendarYearNavigateData>;
-    onHeaderSelect?: EventHandler<CalendarYearHeaderSelectData>;
-} & React_2.RefAttributes<CalendarYearHandle>>;
+export const CalendarYear: React_2.ForwardRefExoticComponent<CalendarYearProps & RefAttributes<CalendarYearHandle>>;
 
 // @public (undocumented)
 export type CalendarYearBaseProps = CalendarYearProps;

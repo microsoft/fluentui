@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "chore: migrate TypeScript configuration and build to TypeScript 6",
+  "packageName": "@fluentui/foundation-legacy",
+  "email": "vgenaev@gmail.com"
+}

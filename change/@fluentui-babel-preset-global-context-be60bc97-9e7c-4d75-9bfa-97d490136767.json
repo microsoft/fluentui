@@ -1,0 +1,6 @@
+{
+  "type": "prerelease",
+  "comment": "chore: migrate TypeScript configuration and build to TypeScript 6",
+  "packageName": "@fluentui/babel-preset-global-context",
+  "email": "vgenaev@gmail.com"
+}

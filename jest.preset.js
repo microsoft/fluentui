@@ -5,9 +5,15 @@ const { pathsToModuleNameMapper } = require('ts-jest');
 
 const tsConfig = require('./tsconfig.base.json');
 
-const tsPathAliases = pathsToModuleNameMapper(tsConfig.compilerOptions.paths, {
-  prefix: `${__dirname}/`,
-});
+/**
+ * `paths` entries are `./`-prefixed (TypeScript 6 resolves them relative to the declaring config, no `baseUrl`),
+ * so normalize the mapped targets to plain absolute paths.
+ */
+const tsPathAliases = Object.fromEntries(
+  Object.entries(pathsToModuleNameMapper(tsConfig.compilerOptions.paths, { prefix: `${__dirname}/` })).map(
+    ([alias, target]) => [alias, Array.isArray(target) ? target.map(t => path.normalize(t)) : path.normalize(target)],
+  ),
+);
 
 /**
  * NOTE: this is necessary because react-button (v9) uses v0 a11y-testing package which uses react 17 and RTL v12

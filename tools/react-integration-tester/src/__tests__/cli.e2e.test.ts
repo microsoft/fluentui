@@ -205,12 +205,11 @@ describe('rit CLI e2e', () => {
     const projectRelativePath = join('..', '..', '..', '..', 'proj');
     expect(tsconfig).toEqual({
       compilerOptions: {
-        baseUrl: '.',
         isolatedModules: true,
         jsx: 'react',
         lib: ['ES2019', 'DOM'],
         module: 'esnext',
-        moduleResolution: 'node',
+        moduleResolution: 'bundler',
         noEmit: true,
         paths: {
           react: ['../node_modules/@types/react/index.d.ts'],
