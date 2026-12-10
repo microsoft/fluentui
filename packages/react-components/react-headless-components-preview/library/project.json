@@ -185,6 +185,11 @@
         "entryPoint": "./positioning",
         "name": "@fluentui/react-headless-components-preview/positioning"
       },
+      "PositioningJs.fixture.js": {
+        "kind": "entryPoint",
+        "entryPoint": "./positioning-js",
+        "name": "@fluentui/react-headless-components-preview/positioning-js"
+      },
       "ProgressBar.fixture.js": {
         "kind": "entryPoint",
         "entryPoint": "./progress-bar",

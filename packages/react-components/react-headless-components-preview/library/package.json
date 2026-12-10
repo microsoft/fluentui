@@ -434,6 +434,16 @@
         "default": "./lib-commonjs/positioning.cjs"
       }
     },
+    "./positioning-js": {
+      "import": {
+        "types": "./dist/positioning-js.d.ts",
+        "default": "./lib/positioning-js.js"
+      },
+      "require": {
+        "types": "./dist/positioning-js.d.cts",
+        "default": "./lib-commonjs/positioning-js.cjs"
+      }
+    },
     "./progress-bar": {
       "import": {
         "types": "./dist/progress-bar.d.ts",

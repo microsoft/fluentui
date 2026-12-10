@@ -3,10 +3,15 @@ import { createPortal } from 'react-dom';
 import { mount } from '@fluentui/scripts-cypress';
 import { FluentProvider } from '@fluentui/react-provider';
 import { computePosition as computeOracle, hide, shift, offset, limitShift } from '@floating-ui/dom';
-import { computePosition } from './utils/computePosition';
+import { computePosition as computePositionOrNull } from './utils/computePosition';
+import type { ComputePositionResult } from './utils/features/types';
 import { getClippingRect } from './utils/domGeometry';
 import { usePositioning } from './usePositioning';
 import type { OnPositioningEndEventDetail, TargetElement } from './types';
+
+// Only stopped computations resolve to `null`, and these tests never stop them
+const computePosition = (...args: Parameters<typeof computePositionOrNull>) =>
+  computePositionOrNull(...args) as Promise<ComputePositionResult>;
 
 // These dimensions are geometry inputs, not product styling.
 function element(doc: Document, tag: string, css: Partial<CSSStyleDeclaration>, parent: Node): HTMLElement {

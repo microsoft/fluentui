@@ -13,6 +13,7 @@ import { OffsetObject } from '@fluentui/react-positioning';
 import { OffsetShorthand } from '@fluentui/react-positioning';
 import { Position } from '@fluentui/react-positioning';
 import { PositioningBoundary } from '@fluentui/react-positioning';
+import type { PositioningConfigurationFnOptions } from '@fluentui/react-positioning';
 import { PositioningImperativeRef } from '@fluentui/react-positioning';
 import { PositioningOptions } from '@fluentui/react-positioning';
 import { PositioningProps } from '@fluentui/react-positioning';
@@ -20,6 +21,7 @@ import { PositioningRect } from '@fluentui/react-positioning';
 import { PositioningShorthand } from '@fluentui/react-positioning';
 import { PositioningShorthandValue } from '@fluentui/react-positioning';
 import { PositioningVirtualElement } from '@fluentui/react-positioning';
+import * as React_2 from 'react';
 import { UsePositioningReturn } from '@fluentui/react-positioning';
 
 export { Alignment }
@@ -50,9 +52,65 @@ export { Position }
 
 export { PositioningBoundary }
 
+// @public
+export interface PositioningEngineConfig {
+    fallback?: PositioningJsFallback;
+    forceFallback?: boolean;
+    measurePlacement?: PositioningMeasurePlugin;
+    snapshot?: PositioningSnapshotPlugin;
+}
+
+// @public
+export const PositioningEngineProvider: ({ children, fallback, measurePlacement, snapshot, forceFallback, }: PositioningEngineProviderProps) => React_2.ReactElement;
+
+// @public (undocumented)
+export type PositioningEngineProviderProps = PositioningEngineConfig & {
+    children?: React_2.ReactNode;
+};
+
 export { PositioningImperativeRef }
 
+// @public
+export type PositioningJsFallback = (context: PositioningPluginContext) => PositioningPluginInstance;
+
+// @public
+export interface PositioningMeasureContext extends PositioningPluginContext {
+    crossAxis: number;
+    mainAxis: number;
+    // (undocumented)
+    target: HTMLElement;
+}
+
+// @public
+export type PositioningMeasurePlugin = (context: PositioningMeasureContext) => PositioningPluginInstance;
+
 export { PositioningOptions }
+
+// @public
+export interface PositioningPluginContext {
+    // (undocumented)
+    arrow: HTMLElement | null;
+    // (undocumented)
+    container: HTMLElement;
+    // (undocumented)
+    isRtl: boolean;
+    options: PositioningConfigurationFnOptions & Required<Pick<PositioningConfigurationFnOptions, 'position'>>;
+    setAttribute: (name: string, value: string | null) => void;
+    setPlacement: (placement: PositioningShorthandValue) => void;
+    setStyle: (element: HTMLElement, property: string, value: string) => void;
+    // (undocumented)
+    strategy: 'absolute' | 'fixed';
+    // (undocumented)
+    target: PositioningTarget;
+}
+
+// @public
+export interface PositioningPluginInstance {
+    // (undocumented)
+    dispose: () => void;
+    // (undocumented)
+    updatePosition: () => void;
+}
 
 export { PositioningProps }
 
@@ -61,6 +119,9 @@ export { PositioningRect }
 export { PositioningShorthand }
 
 export { PositioningShorthandValue }
+
+// @public
+export type PositioningSnapshotPlugin = (element: HTMLElement, attributes?: boolean) => [record: <T>(names: string[], write: () => T) => T, restore: () => void];
 
 export { PositioningVirtualElement }
 
@@ -76,7 +137,18 @@ export const POSITIONS: {
 export const resolvePositioningShorthand: ResolvePositioningShorthand;
 
 // @public
-export function usePositioning(options: PositioningProps & PositioningOptions): UsePositioningReturn;
+export function useCssPositioning(options: PositioningProps & PositioningOptions): UsePositioningReturn;
+
+// @public
+export function usePositioning(options: UsePositioningOptions): UsePositioningReturn;
+
+// @public
+export const usePositioningEngine: () => PositioningEngineConfig;
+
+// @public
+export type UsePositioningOptions = PositioningProps & PositioningOptions & {
+    engine?: PositioningEngineConfig;
+};
 
 export { UsePositioningReturn }
 

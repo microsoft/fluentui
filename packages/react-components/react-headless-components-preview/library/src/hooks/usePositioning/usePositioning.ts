@@ -4,18 +4,11 @@ import * as React from 'react';
 import { useCallbackRef, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import {
-  createPositionManager,
-  POSITIONING_ESCAPED_ATTRIBUTE,
-  POSITIONING_HIDDEN_ATTRIBUTE,
-  POSITIONING_INTERSECTING_ATTRIBUTE,
-  POSITIONING_PLACEMENT_ATTRIBUTE,
   POSITIONING_END_EVENT,
   POSITIONING_OPTION_KEYS as OPTION_KEYS,
-  toPhysicalPlacement,
   usePositioningConfiguration,
 } from '@fluentui/react-positioning';
 import type {
-  ComputePositionResult,
   OffsetObject,
   PositioningConfigurationFnOptions,
   PositioningImperativeRef,
@@ -26,17 +19,33 @@ import type {
 } from '@fluentui/react-positioning';
 import type { PositioningTarget } from './types';
 import { ABOVE, BEFORE, CENTER, END, PHYSICAL_SIDES, START } from './constants';
-import { fromFloatingPlacement, isBlockPosition, normalizeAlign, normalizeFloatingAlign } from './utils/placement';
+import { usePositioningEngine } from './PositioningEngineContext';
+import type {
+  PositioningEngineConfig,
+  PositioningPluginContext,
+  PositioningPluginInstance,
+  PositioningSnapshotPlugin,
+} from './PositioningEngineContext';
 import {
-  createPlacementMeasure,
   getPlacementString,
   getPositionArea,
+  isBlockPosition,
+  normalizeAlign,
+  normalizeFloatingAlign,
   shorthandToPositionArea,
-  snapshot,
-  writeStyle,
-} from './utils';
+} from './utils/placement';
 
 export type TargetElement = HTMLElement | PositioningVirtualElement;
+
+/** The options of `usePositioning()` */
+export type UsePositioningOptions = PositioningProps &
+  PositioningOptions & {
+    /**
+     * The opt-in parts of the positioning, which override the ones of a `PositioningEngineProvider`: e.g. the JavaScript
+     * fallback of `@fluentui/react-headless-components-preview/positioning-js`
+     */
+    engine?: PositioningEngineConfig;
+  };
 
 type PositioningEndEvent = Parameters<NonNullable<PositioningOptions['onPositioningEnd']>>[0];
 
@@ -49,15 +58,6 @@ const MARGINS = PHYSICAL_SIDES.map(side => `margin-${side}`);
 /** The physical placement of the container, in the format of the `position` and `align` options */
 const DATA_PLACEMENT = 'data-placement';
 
-/** The attributes that either engine writes, restored when it stops positioning the container */
-const ATTRIBUTES = [
-  DATA_PLACEMENT,
-  POSITIONING_PLACEMENT_ATTRIBUTE,
-  POSITIONING_INTERSECTING_ATTRIBUTE,
-  POSITIONING_ESCAPED_ATTRIBUTE,
-  POSITIONING_HIDDEN_ATTRIBUTE,
-];
-
 /**
  * The prefix of the anchor names of this copy of the module: its token keeps the names of separately bundled copies
  * (e.g. of two apps on one page) apart, each instance appends its count
@@ -66,19 +66,25 @@ const ANCHOR_NAME_PREFIX = `--popover-anchor-${Math.random().toString(36).slice(
 let anchorCount = 0;
 
 /**
+ * Whether CSS can't anchor to the target: it can only anchor to an element, whose anchor name is in the tree scope
+ * (document or shadow root) of the container
+ */
+const cannotAnchor = (target: PositioningTarget | null, container: HTMLElement): boolean =>
+  !!target &&
+  (!('nodeType' in target) ||
+    (target.isConnected && container.isConnected && target.getRootNode() !== container.getRootNode()));
+
+/**
  * Whether the options need JavaScript: CSS anchor positioning can't express them.
  */
-const needsJavaScript = (
+export const needsJavaScript = (
   options: PositioningConfigurationFnOptions,
   target: PositioningTarget | null,
   arrow: HTMLElement | null,
   container: HTMLElement,
   padding = options.flipBoundaryPadding,
 ): boolean =>
-  // CSS can only anchor to an element, whose anchor name is in the tree scope (document or shadow root) of the container
-  (!!target &&
-    (!('nodeType' in target) ||
-      (target.isConnected && container.isConnected && target.getRootNode() !== container.getRootNode()))) ||
+  cannotAnchor(target, container) ||
   // The arrow points to the center of the target
   !!(
     arrow ||
@@ -91,6 +97,44 @@ const needsJavaScript = (
   ) ||
   typeof options.offset === 'function' ||
   (typeof padding === 'object' ? Object.values(padding).some(Boolean) : !!padding);
+
+/**
+ * Records the inline declarations or (with `attributes`) the attributes that are written to an element, and removes
+ * them when restored: the lightweight alternative of the `snapshot` plugin, which restores what the element had. A
+ * declaration (its value and priority) or an attribute is only removed while it is still as it was last written, so
+ * that changes since (e.g. by a consumer) are kept. A write records its property and, for a shorthand, the longhands
+ * that follow it: the shorthand is only removed while all of its longhands are unchanged too, as removing it would
+ * remove a longhand that changed.
+ */
+const track: PositioningSnapshotPlugin = (element, attributes) => {
+  const { style } = element;
+  const read = (name: string) =>
+    attributes ? element.getAttribute(name) : `${style.getPropertyValue(name)}!${style.getPropertyPriority(name)}`;
+  // The value of each written declaration or attribute after its last write
+  const values = new Map<string, string | null>();
+  const longhandsOf = new Map<string, string[]>();
+  return [
+    (names, write) => {
+      const result = write();
+      const [property, ...longhands] = names;
+      if (longhands.length) {
+        longhandsOf.set(property, longhands);
+      }
+      names.forEach(name => values.set(name, read(name)));
+      return result;
+    },
+    () => {
+      const unchanged = [...values.keys()].filter(name => read(name) === values.get(name));
+      unchanged.forEach(name => {
+        if (attributes) {
+          element.removeAttribute(name);
+        } else if (!longhandsOf.get(name)?.some(longhand => !unchanged.includes(longhand))) {
+          style.removeProperty(name);
+        }
+      });
+    },
+  ];
+};
 
 const ANCHOR_NAME = 'anchor-name';
 
@@ -116,20 +160,16 @@ const addAnchorName = (target: HTMLElement, name: string) => {
 };
 
 /**
- * Positions an element next to a target with CSS anchor positioning. Falls back to the position manager of
- * `@fluentui/react-positioning` when the browser doesn't support anchor positioning, or when an option can't be
- * expressed with CSS: `autoSize`, `shiftToCoverTarget`, `unstable_disableTether`, function offsets, boundaries, nonzero
- * `flipBoundaryPadding`, arrows, virtual element targets and targets in another tree (e.g. shadow root) than the
- * container.
- * Both engines dispatch `fui-positioningend` on the container and deliver `onPositioningEnd` through its listener.
- * A `PositioningConfigurationProvider` is applied to the committed elements, with the options in the format of
- * `@fluentui/react-positioning`. Its result selects the engine and is what the selected engine positions with: e.g. a
- * configured `autoSize` positions in JavaScript.
- * Each change of the options or the elements positions again. Engine changes, disabling and unmounting restore the
- * inline styles and attributes that the engine wrote to what the container (and the arrow) had before, unless they were
- * changed since the engine last wrote them (e.g. by a consumer `style` that changes in the same commit).
+ * Positions an element next to a target with CSS anchor positioning. The opt-in parts, of a `PositioningEngineProvider`
+ * or the `engine` option, add the JavaScript fallback (when the browser doesn't support anchor positioning, or when an
+ * option can't be expressed in CSS), the placement measurement and the precise restore of the styles: e.g.
+ * `<PositioningEngineProvider {...createFullPositioningEngine()}>` of
+ * `@fluentui/react-headless-components-preview/positioning-js`. Without a fallback, a container that CSS can't
+ * position only gets its `data-placement`: e.g. next to a virtual element (a `target` or `setTarget()` without
+ * `nodeType`, as of a context menu), which CSS can't anchor to, so it needs a `PositioningEngineProvider` with a
+ * JavaScript fallback such as `createJsPositioningFallback()`.
  */
-export function usePositioning(options: PositioningProps & PositioningOptions): UsePositioningReturn {
+export function usePositioning(options: UsePositioningOptions): UsePositioningReturn {
   const { target: customTarget = null, positioningRef, onPositioningEnd, enabled = true } = options;
 
   // The options in the format of `@fluentui/react-positioning`: the defaults are different, and it centers `before` and
@@ -159,21 +199,46 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
   const target: PositioningTarget | null = imperativeTarget ?? customTarget ?? triggerEl;
 
   const configure = usePositioningConfiguration();
+  const contextEngine = usePositioningEngine();
+  const { fallback, measurePlacement, snapshot, forceFallback } = { ...contextEngine, ...options.engine };
   // Only written in layout effects, never rendered, so it doesn't need to match between the server and the client
   const [anchorName] = React.useState(() => ANCHOR_NAME_PREFIX + ++anchorCount);
-  // Updates the position with the engine that positions the container, a disposed manager doesn't update anymore
+  // Updates the position with the plugin that positions the container, a disposed plugin doesn't update anymore
   const updateRef = React.useRef<(() => void) | undefined>(undefined);
   // The latest callback, the listener of the container calls it
   const onPositioningEndRef = React.useRef(onPositioningEnd);
+  // An update requested before the plugin exists (e.g. by a callback `positioningRef` or a synchronous
+  // `onPositioningEnd` while the plugin starts) is applied once it exists. Reset on every commit, so that a request of a
+  // previous commit or of a disabled state isn't applied later.
+  const pendingUpdateRef = React.useRef(false);
   useIsomorphicLayoutEffect(() => {
     onPositioningEndRef.current = onPositioningEnd;
+    pendingUpdateRef.current = false;
   });
+
+  // Assigned before the layout effect that starts the plugins: a plugin can complete synchronously, and the callback of
+  // the completion can update the position with a new `positioningRef`
+  React.useImperativeHandle<PositioningImperativeRef, PositioningImperativeRef>(
+    positioningRef,
+    () => ({
+      setTarget: setImperativeTarget,
+      updatePosition: () => {
+        if (updateRef.current) {
+          updateRef.current();
+        } else {
+          pendingUpdateRef.current = true;
+        }
+      },
+    }),
+    [],
+  );
 
   // The configuration can read the committed elements (e.g. their attributes), so it is applied after the commit
   useIsomorphicLayoutEffect(() => {
     const container = containerEl;
     const win = container?.ownerDocument.defaultView;
     if (!enabled || !container || !win) {
+      pendingUpdateRef.current = false;
       return;
     }
 
@@ -182,47 +247,52 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
       arrow: arrowEl,
       options: Object.fromEntries(OPTION_KEYS.map((key, index) => [key, requestedValues[index]])),
     });
-    // A configuration may return options without a position, both engines must then use the same default
+    // A configuration may return options without a position, all engines must then use the same default
     const resolved = { ...configured, position: configured.position ?? ABOVE };
     const { position, offset, coverTarget, matchTargetSize } = resolved;
     // Literal, as a configuration may leave it out: then it is `absolute`, as for `@fluentui/react-positioning`
     const strategy = resolved.strategy === 'fixed' ? 'fixed' : 'absolute';
     // As the JavaScript engine does, e.g. a configuration that changes only `above` with `start` to `before` centers it
     const align = normalizeFloatingAlign(position, resolved.align ?? CENTER);
+    const supported = !!win.CSS?.supports?.('(anchor-name: --a) and (position-area: top)');
     const javascript =
-      !win.CSS?.supports?.('(anchor-name: --a) and (position-area: top)') ||
-      needsJavaScript(resolved, target, arrowEl, container);
-    // What is restored once the engine stops positioning: the styles of the container and the arrow, recorded when
-    // either engine writes them (the JavaScript engine through `setStyle`, also while an update is still measuring), and
-    // the attributes, recorded after each update too
-    const [recordStyles, restoreStyles] = snapshot(container);
-    const [recordAttributes, restoreAttributes] = snapshot(container, true);
-    const arrowSnapshot = arrowEl && snapshot(arrowEl);
+      !!fallback && (!!forceFallback || !supported || needsJavaScript(resolved, target, arrowEl, container));
+    // Without a fallback, CSS positions what it can express: an option that needs JavaScript is ignored
+    const css = !javascript && supported && !cannotAnchor(target, container);
+    // Whether a plugin positions the container or measures its placement
+    const plugin = !!target && (javascript || (css && !!measurePlacement && 'nodeType' in target));
+    // What is restored once the engine stops positioning: the styles of the container and the arrow, and its attributes,
+    // recorded when they are written (by a plugin through `setStyle` and `setAttribute`, also while an update is still
+    // measuring). The `snapshot` plugin restores what they were, otherwise what is still as written is removed. What is
+    // never written (e.g. a visibility attribute that a consumer sets) isn't restored.
+    const recorder = snapshot ?? track;
+    const [recordStyles, restoreStyles] = recorder(container);
+    const [recordAttributes, restoreAttributes] = recorder(container, true);
+    const arrowRecorder = arrowEl && recorder(arrowEl);
     const stops: (() => void)[] = [];
-    // An empty value removes the property
+    // An empty value removes the property. The snapshot restores the longhands, the removal the shorthand too while its
+    // longhands are unchanged (not every implementation removes a shorthand with its longhands, e.g. jsdom).
     const set = (property: string, value: string, longhands = [property]) =>
-      recordStyles(longhands, () => container.style.setProperty(property, value));
-    const setPlacement = (placement: string) =>
-      recordAttributes(ATTRIBUTES, () => container.setAttribute(DATA_PLACEMENT, placement));
+      recordStyles(snapshot || longhands.includes(property) ? longhands : [property, ...longhands], () =>
+        container.style.setProperty(property, value),
+      );
+    const setAttribute = (name: string, value: string | null) =>
+      recordAttributes([name], () =>
+        value === null ? container.removeAttribute(name) : container.setAttribute(name, value),
+      );
+    const setPlacement = (placement: string) => setAttribute(DATA_PLACEMENT, placement);
 
-    const onEnd = (event: PositioningEndEvent) => {
-      setPlacement(fromFloatingPlacement(event.detail.placement, win.getComputedStyle(container).direction === 'rtl'));
-      onPositioningEndRef.current?.(event);
-    };
-    container.addEventListener(POSITIONING_END_EVENT, onEnd as EventListener);
     setPlacement(getPlacementString(position, align));
-    if (!javascript || target) {
+    if (css || (javascript && target)) {
       // Reset by both engines, the user agent styles of `[popover]` and `<dialog>` set `inset: 0`. Written as longhands:
       // restoring the `inset` shorthand would also remove a side that a consumer changed since.
       PHYSICAL_SIDES.forEach(side => set(side, 'auto'));
     }
 
-    // Measures what CSS positions instead of positioning it in JavaScript
-    let measure: (() => ComputePositionResult | null) | undefined;
-    if (!javascript) {
-      // The function form of the offset positions in JavaScript
-      const mainAxis = typeof offset === 'number' ? offset : (offset as OffsetObject | undefined)?.mainAxis || 0;
-      const crossAxis = (offset as OffsetObject | undefined)?.crossAxis || 0;
+    // The function form of the offset positions in JavaScript
+    const mainAxis = typeof offset === 'number' ? offset : (offset as OffsetObject | undefined)?.mainAxis || 0;
+    const crossAxis = (offset as OffsetObject | undefined)?.crossAxis || 0;
+    if (css) {
       const blockPosition = isBlockPosition(position);
 
       set('position', strategy);
@@ -261,55 +331,79 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
       );
 
       if (target && 'nodeType' in target) {
-        measure = createPlacementMeasure(container, target, { ...resolved, mainAxis, crossAxis, strategy });
         stops.push(addAnchorName(target, anchorName));
       }
     }
 
-    // The position manager updates both engines: on scroll, resize and `updatePosition()`, and it writes the
-    // visibility attributes and dispatches the completion
-    if (target && (javascript || measure)) {
-      const isRtl = dir === 'rtl';
-      const manager = createPositionManager({
+    // Added before the plugin starts, which can complete synchronously (e.g. a custom fallback). A plugin writes
+    // `data-placement` and the visibility attributes before it dispatches the completion that the callback reads.
+    const onEnd = (event: PositioningEndEvent) => onPositioningEndRef.current?.(event);
+    container.addEventListener(POSITIONING_END_EVENT, onEnd as EventListener);
+
+    // The plugin updates the position or the placement: on scroll, resize and `updatePosition()`, and it writes the
+    // visibility attributes, and dispatches the completion after updating `data-placement`
+    let instance: PositioningPluginInstance | undefined;
+    if (target && plugin) {
+      const context: PositioningPluginContext = {
         container,
         target,
         arrow: arrowEl,
-        strategy,
-        isRtl,
         options: resolved,
-        placement: toPhysicalPlacement(resolved.align, position, isRtl),
-        measure,
+        strategy,
+        isRtl: dir === 'rtl',
         setStyle: (element, property, value) =>
           element !== container
-            ? arrowSnapshot![0]([property], () => writeStyle(element.style, property, value))
+            ? arrowRecorder?.[0]([property], () => element.style.setProperty(property, value))
             : set(property, value, property === 'margin' ? MARGINS : [property]),
-      });
-      updateRef.current = manager.updatePosition;
-      stops.push(manager.dispose);
+        setPlacement,
+        setAttribute,
+      };
+      if (javascript) {
+        instance = fallback!(context);
+      } else if (measurePlacement && 'nodeType' in target) {
+        instance = measurePlacement({ ...context, target, mainAxis, crossAxis });
+      }
+    }
+    // `updateRef` is unset while the plugin starts, so an update requested meanwhile is pending
+    const pendingUpdate = pendingUpdateRef.current;
+    pendingUpdateRef.current = false;
+    if (instance) {
+      const pluginInstance = instance;
+      updateRef.current = () => pluginInstance.updatePosition();
+      stops.push(() => pluginInstance.dispose());
+      if (pendingUpdate) {
+        pluginInstance.updatePosition();
+      }
+    } else {
+      updateRef.current = undefined;
     }
 
     return () => {
       stops.forEach(stop => stop());
       updateRef.current = undefined;
+      pendingUpdateRef.current = false;
       container.removeEventListener(POSITIONING_END_EVENT, onEnd as EventListener);
       restoreStyles();
       restoreAttributes();
-      arrowSnapshot?.[1]();
+      arrowRecorder?.[1]();
     };
     // `requestedValues` has a fixed length, so the dependencies are still the individual option values
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, containerEl, arrowEl, target, configure, dir, anchorName, ...requestedValues]);
-
-  React.useImperativeHandle<PositioningImperativeRef, PositioningImperativeRef>(
-    positioningRef,
-    () => ({
-      setTarget: setImperativeTarget,
-      updatePosition: () => {
-        updateRef.current?.();
-      },
-    }),
-    [],
-  );
+    /* eslint-disable react-hooks/exhaustive-deps */
+  }, [
+    enabled,
+    containerEl,
+    arrowEl,
+    target,
+    configure,
+    dir,
+    anchorName,
+    fallback,
+    measurePlacement,
+    snapshot,
+    forceFallback,
+    ...requestedValues,
+  ]);
+  /* eslint-enable react-hooks/exhaustive-deps */
 
   // Refs that are objects, as the refs of `usePositioning()` from `@fluentui/react-positioning`, whose `current` setter
   // promotes the element to state. Closed overlays don't promote their trigger until a container exists.
@@ -325,4 +419,19 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
   const arrowRef = useCallbackRef<HTMLElement>(null, setArrowEl);
 
   return { targetRef, containerRef, arrowRef };
+}
+
+const CSS_ONLY_ENGINE: PositioningEngineConfig = {
+  fallback: undefined,
+  measurePlacement: undefined,
+  snapshot: undefined,
+  forceFallback: false,
+};
+
+/**
+ * Positions an element next to a target with CSS anchor positioning only, ignoring the plugins of a
+ * `PositioningEngineProvider`.
+ */
+export function useCssPositioning(options: PositioningProps & PositioningOptions): UsePositioningReturn {
+  return usePositioning({ ...options, engine: CSS_ONLY_ENGINE });
 }

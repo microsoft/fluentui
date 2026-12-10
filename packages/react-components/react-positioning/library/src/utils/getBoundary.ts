@@ -1,5 +1,5 @@
 import type { ClippingBoundary, PositioningBoundary } from '../types';
-import { getRoot } from './domGeometry';
+import { getRoot } from './geometry/domHelpers';
 import { listScrollParents } from './listScrollParents';
 
 /**

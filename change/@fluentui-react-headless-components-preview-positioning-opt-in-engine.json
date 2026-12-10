@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat: make usePositioning CSS-only by default and move the JS fallback, placement measurement and snapshot into opt-in plugins (positioning-js entry)",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}

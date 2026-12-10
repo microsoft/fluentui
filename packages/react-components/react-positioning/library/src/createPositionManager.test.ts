@@ -330,7 +330,10 @@ describe('createPositionManager', () => {
       [arrow, 'top', '4px'],
       [container, 'transform', expect.stringContaining('translate')],
     ]);
-    expect(computePositionMock).toHaveBeenCalledWith(target, container, expect.objectContaining({ setStyle }));
+    // The computation writes through the passed setStyle, while it is the latest one
+    const computeOptions = computePositionMock.mock.calls[0][2];
+    computeOptions.setStyle!(container, 'max-height', '10px');
+    expect(setStyle).toHaveBeenLastCalledWith(container, 'max-height', '10px');
   });
 
   it('skips an update that is not measured', async () => {

@@ -203,8 +203,9 @@ export { MenuPopoverSlots }
 export { MenuPopoverState }
 
 // @public (undocumented)
-export type MenuProps = Omit<MenuBaseProps, 'positioning'> & {
+export type MenuProps = Omit<MenuBaseProps, 'positioning' | 'openOnContext'> & {
     positioning?: PositioningShorthand;
+    openOnContext?: boolean;
 };
 
 // @public (undocumented)

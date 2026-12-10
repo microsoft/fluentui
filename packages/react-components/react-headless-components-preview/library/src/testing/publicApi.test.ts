@@ -40,7 +40,34 @@ const ADDITIONAL_EXPORTS: Record<string, string[]> = {
     'DATA_OVERFLOW_MENU',
     'DATA_OVERFLOW_DIVIDER',
   ],
-  positioning: ['usePositioning', 'POSITIONS', 'ALIGNMENTS', 'getPlacementString', 'resolvePositioningShorthand'],
+  positioning: [
+    'usePositioning',
+    'useCssPositioning',
+    'usePositioningEngine',
+    'PositioningEngineProvider',
+    'POSITIONS',
+    'ALIGNMENTS',
+    'getPlacementString',
+    'resolvePositioningShorthand',
+  ],
+  'positioning-js': [
+    'allPositioningFeatures',
+    'corePositioningFeatures',
+    'createFullPositioningEngine',
+    'createJsPositioningFallback',
+    'createPlacementMeasure',
+    'measurePlacementPlugin',
+    'snapshot',
+    'useJsPositioning',
+    'usePositioningWithFallback',
+    'arrowFeature',
+    'autoSizeFeature',
+    'coverTargetFeature',
+    'flipFeature',
+    'hideFeature',
+    'matchTargetSizeFeature',
+    'shiftFeature',
+  ],
   'tag-picker': ['useTagPickerFilter'],
   'time-picker': [
     'createTimeFormat',
@@ -62,6 +89,14 @@ const KNOWN_VIOLATIONS: Record<string, Partial<Record<Rule, string[]>>> = {
   // Removing these exports is a breaking change.
   nav: {
     unnecessaryExports: ['NavCategoryContextValue'],
+  },
+  // `PositioningEngineProvider` provides the opt-in plugins of `usePositioning()`, it isn't a slot component.
+  positioning: {
+    buildingBlocks: [
+      'usePositioningEngineProvider',
+      'renderPositioningEngineProvider',
+      'PositioningEngineProviderState',
+    ],
   },
   // The base packages don't export consumer hooks for these contexts.
   combobox: {

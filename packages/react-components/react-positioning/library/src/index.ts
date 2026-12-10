@@ -21,6 +21,26 @@ export { usePositioning } from './usePositioning';
 export { createPositionManager } from './createPositionManager';
 export type { PositionManagerOptions } from './createPositionManager';
 export type { ComputePositionResult } from './utils/computePosition';
+export { createPositionManagerBase } from './createPositionManagerBase';
+export type { PositionManagerBaseOptions } from './createPositionManagerBase';
+export { createComputePosition } from './utils/createComputePosition';
+export type {
+  ComputePositionContext,
+  ComputePositionFn,
+  ComputePositionMeasureContext,
+  ComputePositionOptions,
+  ComputePositionSetupContext,
+  PositioningFeature,
+  PositioningFeatureHooks,
+  PositioningPhaseHook,
+} from './utils/features/types';
+export { arrowFeature } from './utils/features/arrowFeature';
+export { autoSizeFeature } from './utils/features/autoSizeFeature';
+export { coverTargetFeature } from './utils/features/coverTargetFeature';
+export { flipFeature } from './utils/features/flipFeature';
+export { hideFeature } from './utils/features/hideFeature';
+export { matchTargetSizeFeature } from './utils/features/matchTargetSizeFeature';
+export { shiftFeature } from './utils/features/shiftFeature';
 export { getClippingRect } from './utils/domGeometry';
 export { fromPhysicalPlacement } from './utils/fromPhysicalPlacement';
 export { toPhysicalPlacement } from './utils/toPhysicalPlacement';

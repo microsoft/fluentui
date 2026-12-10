@@ -1,4 +1,5 @@
-import { findAncestor, getDocument } from './domGeometry';
+import { findAncestor } from './geometry/ancestors';
+import { getDocument } from './geometry/domHelpers';
 
 /**
  * Lists the scroll parents of the node, the closest first, up to and including the body of its document. With

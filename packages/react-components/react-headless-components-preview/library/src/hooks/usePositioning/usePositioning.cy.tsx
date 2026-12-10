@@ -1,11 +1,20 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
-import { mount } from '@fluentui/scripts-cypress';
+import { mount as mountComponent } from '@fluentui/scripts-cypress';
 import { Provider_unstable as Provider } from '@fluentui/react-shared-contexts';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
 import { PositioningConfigurationProvider } from '@fluentui/react-positioning';
 import type { Alignment, Position, PositioningImperativeRef } from '@fluentui/react-positioning';
 import { usePositioning } from './usePositioning';
+import { PositioningEngineProvider } from './PositioningEngineContext';
+import { createFullPositioningEngine } from './jsPositioning';
+
+/**
+ * Mounts with every opt-in part of the positioning engine (the JavaScript fallback, the placement measurement and the
+ * snapshot), for the parity of the engines that these tests verify.
+ */
+const mount = (element: React.ReactElement) =>
+  mountComponent(<PositioningEngineProvider {...createFullPositioningEngine()}>{element}</PositioningEngineProvider>);
 
 type UsePositioningOptions = Parameters<typeof usePositioning>[0];
 

@@ -12,11 +12,66 @@ import type { RefObjectFunction } from '@fluentui/react-utilities';
 // @public (undocumented)
 export type Alignment = 'top' | 'bottom' | 'start' | 'end' | 'center';
 
+// @internal
+export const arrowFeature: PositioningFeature;
+
 // @public (undocumented)
 export type AutoSize = 'height' | 'height-always' | 'width' | 'width-always' | 'always' | boolean;
 
+// @internal
+export const autoSizeFeature: PositioningFeature;
+
 // @public @deprecated (undocumented)
 export type Boundary = PositioningBoundary;
+
+// @internal
+export interface ComputePositionContext extends ComputePositionMeasureContext {
+    align?: 'start' | 'end';
+    alignsToStart: boolean;
+    // (undocumented)
+    arrowData?: Partial<Coords>;
+    cross: Axis;
+    isStart: boolean;
+    keepCoords: boolean;
+    main: Axis;
+    resetsLeft: number;
+    shifted?: Partial<Record<Axis, boolean>>;
+    side: Side;
+}
+
+// @internal
+export type ComputePositionFn = (target: TargetElement, container: HTMLElement, options: ComputePositionOptions) => Promise<ComputePositionResult | null>;
+
+// @internal
+export interface ComputePositionMeasureContext extends ComputePositionSetupContext {
+    clips: {
+        flip?: PositioningRect;
+        shift?: PositioningRect;
+        visibility?: PositioningRect;
+    };
+    // (undocumented)
+    coords: Coords;
+    delta: Coords;
+    floating: PositioningRect;
+    overflow: (bounds: PositioningRect, box?: PositioningRect, inset?: SideObject) => SideObject;
+    reference: PositioningRect;
+    referenceElement: Element;
+    remeasure: () => void;
+    rtl: boolean;
+    // (undocumented)
+    space: CoordinateSpace;
+}
+
+// @internal (undocumented)
+export type ComputePositionOptions = {
+    placement?: PositioningPlacement;
+    strategy: Strategy;
+    options?: PositioningOptions;
+    isRtl?: boolean;
+    arrow?: HTMLElement | null;
+    setStyle?: (element: HTMLElement, property: string, value: string) => void;
+    stopped?: () => boolean;
+};
 
 // @internal (undocumented)
 export type ComputePositionResult = Coords & {
@@ -26,6 +81,28 @@ export type ComputePositionResult = Coords & {
     referenceHidden: boolean;
     intersecting: boolean;
 };
+
+// @internal
+export interface ComputePositionSetupContext {
+    // (undocumented)
+    arrow: HTMLElement | null | undefined;
+    // (undocumented)
+    container: HTMLElement;
+    // (undocumented)
+    isRtl: boolean | undefined;
+    // (undocumented)
+    options: PositioningOptions;
+    placement: PositioningPlacement;
+    resets: number;
+    setStyle: (property: string, value?: string) => void;
+    // (undocumented)
+    strategy: Strategy;
+    // (undocumented)
+    target: TargetElement;
+}
+
+// @internal
+export const coverTargetFeature: PositioningFeature;
 
 // @internal
 export function createArrowHeightStyles(arrowHeight: number): GriffelStyle;
@@ -41,14 +118,23 @@ export type CreateArrowStylesOptions = {
     borderColor?: GriffelStyle['borderBottomColor'];
 };
 
+// @internal
+export const createComputePosition: (features?: readonly PositioningFeature[]) => ComputePositionFn;
+
 // @internal (undocumented)
 export function createPositionManager(managerOptions: PositionManagerOptions): PositionManager;
+
+// @internal
+export function createPositionManagerBase(managerOptions: PositionManagerBaseOptions): PositionManager;
 
 // @public @deprecated
 export function createSlideStyles(mainAxis: number): GriffelStyle;
 
 // @public
 export function createVirtualElementFromClick(nativeEvent: MouseEvent): PositioningVirtualElement;
+
+// @internal
+export const flipFeature: PositioningFeature;
 
 // @internal
 export const fromPhysicalPlacement: (side: Side, alignment?: "start" | "end") => {
@@ -58,6 +144,12 @@ export const fromPhysicalPlacement: (side: Side, alignment?: "start" | "end") =>
 
 // @internal
 export const getClippingRect: (element: Element, boundary: ClippingBoundary, floatingWindow?: Window, strategy?: Strategy) => PositioningRect;
+
+// @internal
+export const hideFeature: PositioningFeature;
+
+// @internal
+export const matchTargetSizeFeature: PositioningFeature;
 
 // @internal
 export function mergeArrowOffset(userOffset: Offset | undefined | null, arrowHeight: number): Offset;
@@ -128,6 +220,31 @@ export type PositioningConfigurationFnOptions = Omit<PositioningOptions, 'enable
 // @public
 export const PositioningConfigurationProvider: React_2.Provider<PositioningConfigurationFn | undefined>;
 
+// @internal
+export type PositioningFeature = (context: ComputePositionSetupContext) => PositioningFeatureHooks;
+
+// @internal
+export interface PositioningFeatureHooks {
+    // (undocumented)
+    arrow?: PositioningPhaseHook;
+    // (undocumented)
+    base?: PositioningPhaseHook;
+    // (undocumented)
+    cover?: PositioningPhaseHook;
+    // (undocumented)
+    flip?: PositioningPhaseHook;
+    // (undocumented)
+    hide?: PositioningPhaseHook;
+    measure?: (context: ComputePositionMeasureContext) => void;
+    // (undocumented)
+    offset?: PositioningPhaseHook;
+    result?: (context: ComputePositionContext, result: ComputePositionResult) => void;
+    // (undocumented)
+    shift?: PositioningPhaseHook;
+    // (undocumented)
+    size?: PositioningPhaseHook;
+}
+
 // @public (undocumented)
 export type PositioningImperativeRef = {
     updatePosition: () => void;
@@ -170,6 +287,9 @@ export interface PositioningOptions {
     useTransform?: boolean;
 }
 
+// @internal
+export type PositioningPhaseHook = (context: ComputePositionContext) => boolean | void;
+
 // @public
 export interface PositioningProps extends Pick<PositioningOptions, 'align' | 'arrowPadding' | 'autoSize' | 'coverTarget' | 'fallbackPositions' | 'flipBoundary' | 'flipBoundaryPadding' | 'offset' | 'overflowBoundary' | 'overflowBoundaryPadding' | 'pinned' | 'position' | 'strategy' | 'useTransform' | 'matchTargetSize' | 'onPositioningEnd' | 'disableUpdateOnResize' | 'shiftToCoverTarget'> {
     positioningRef?: React_2.Ref<PositioningImperativeRef>;
@@ -206,24 +326,32 @@ export type PositioningVirtualElement = {
 };
 
 // @internal (undocumented)
-export interface PositionManagerOptions {
+export interface PositionManagerBaseOptions {
     arrow: HTMLElement | null;
+    compute?: ComputePositionFn;
     container: HTMLElement;
     // (undocumented)
     isRtl?: boolean;
     measure?: () => ComputePositionResult | null;
     options?: PositioningOptions;
     placement?: PositioningPlacement;
+    setAttribute?: (element: HTMLElement, name: string, value: string | null) => void;
     setStyle?: (element: HTMLElement, property: string, value: string) => void;
     strategy: Strategy;
     target: TargetElement;
 }
+
+// @internal (undocumented)
+export type PositionManagerOptions = Omit<PositionManagerBaseOptions, 'compute'>;
 
 // @public (undocumented)
 export function resolvePositioningShorthand(shorthand: PositioningShorthand | undefined | null): Readonly<PositioningProps>;
 
 // @public (undocumented)
 export type SetVirtualMouseTarget = (event: React_2.MouseEvent | MouseEvent | undefined | null) => void;
+
+// @internal
+export const shiftFeature: PositioningFeature;
 
 // @internal
 export const toPhysicalPlacement: (align?: Alignment, position?: Position, rtl?: boolean) => PositioningPlacement | undefined;
