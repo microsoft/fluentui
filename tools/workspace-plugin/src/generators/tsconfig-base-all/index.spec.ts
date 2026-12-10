@@ -1,5 +1,7 @@
 import { createTreeWithEmptyWorkspace } from '@nx/devkit/testing';
 import { Tree, writeJson, readJson, updateJson } from '@nx/devkit';
+import path from 'path';
+import * as ts from 'typescript';
 
 import generator from './index';
 import { TsconfigBaseAllGeneratorSchema } from './schema';
@@ -64,6 +66,7 @@ describe('tsconfig-base-all generator', () => {
           "rootDir": ".",
           "skipLibCheck": true,
           "sourceMap": true,
+          "strict": false,
           "typeRoots": Array [
             "node_modules/@types",
             "./typings",
@@ -87,6 +90,21 @@ describe('tsconfig-base-all generator', () => {
         expect(target.startsWith('./') || target.startsWith('../')).toBe(true);
       }
     }
+  });
+
+  it('should preserve the previous callback variance checks for inheriting projects', async () => {
+    await generator(tree, options);
+    const config = readJson(tree, '/tsconfig.base.all.json');
+    const { options: compilerOptions } = ts.convertCompilerOptionsFromJson(config.compilerOptions, __dirname);
+    const fileName = path.join(__dirname, 'compiler-defaults.ts');
+    const source = `export const handler: (value: string | number) => void = (value: string) => {};`;
+    const host = ts.createCompilerHost(compilerOptions);
+    const getSourceFile = host.getSourceFile;
+    host.getSourceFile = (name, ...args) =>
+      name === fileName ? ts.createSourceFile(name, source, ts.ScriptTarget.Latest) : getSourceFile(name, ...args);
+
+    const program = ts.createProgram([fileName], compilerOptions, host);
+    expect(ts.getPreEmitDiagnostics(program).map(diagnostic => diagnostic.messageText)).toEqual([]);
   });
 
   describe(`--verify`, () => {

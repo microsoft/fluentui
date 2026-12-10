@@ -19,6 +19,7 @@ export function createPathAliasesConfig(tree: Tree) {
     compilerOptions: {
       moduleResolution: 'bundler',
       module: 'esnext',
+      strict: false,
       skipLibCheck: true,
       typeRoots: ['node_modules/@types', './typings'],
       isolatedModules: true,
