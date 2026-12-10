@@ -47,16 +47,16 @@ https://microsoft.github.io/fluentui-charting-contrib/docs/Technical%20Details
 
 `LineChart` keeps its existing renderer when all new capabilities are omitted. New optional fields select a shared scene; this does not add another chart component or extend every Cartesian chart family. Existing numeric point values, callout/click callbacks, styles, refs and SVG props remain supported. Adding or removing the sole opt-in extension switches between the legacy and shared-scene renderers (remounting the chart); consumers that toggle an overlay while preserving focus or uncontrolled state should keep the scene opted in (e.g., pass `onRenderInteractiveOverlay={() => null}`).
 
-| Capability                                                   | Public entry points                                                                                           |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| Stable identity and independent raw-value scales             | `getSeriesKey`, `getPointKey`, `getSeriesYScaleKey`, `yScales`                                                |
-| Exact domains, hidden axes, grid styling and scale insets    | `xAxis`, `yAxis`, `secondaryYScaleOptions`, keyed scale options                                               |
-| Native gap segmentation and baseline areas                   | `lineOptions.connectGaps`, `baselineFill`                                                                     |
-| Current-frame geometry and ordered visual/interactive layers | `onRenderPlotLayers`, `onRenderInteractiveOverlay`, `onRenderSeries`, `onRenderMarker`, axis decoration hooks |
-| One plotted x scale with extra label rows                    | `xAxisLabelRows`, measured or reserved layout                                                                 |
-| Controlled or uncontrolled inspection & keyboard modes       | `interactionOptions` (`keyboardMode`), `interactionState`, `onInteractionChange`                              |
-| Shared geometry/reveal and retained exits                    | `motion`, including explicit reduced motion                                                                   |
-| Native annotation projection, actions and optional visuals   | `yScaleKey` coordinates, `action`, `annotationLayout`, annotation content/connector hooks                     |
+| Capability                                                       | Public entry points                                                                                                                                                              |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stable identity and independent raw-value scales                 | `getSeriesKey`, `getPointKey`, `getSeriesYScaleKey`, `yScales`                                                                                                                   |
+| Exact domains, hidden axes, grid styling and scale insets        | `xAxis`, `yAxis`, `secondaryYScaleOptions`, keyed scale options                                                                                                                  |
+| Native gap segmentation, named curve presets, and baseline areas | `lineOptions.connectGaps`, `lineOptions.curve` (`linear`, `natural`, `step`, `stepAfter`, `stepBefore`, `monotoneX`, `catmullRom`, `cardinal`, `bumpX`, `basis`), `baselineFill` |
+| Current-frame geometry and ordered visual/interactive layers     | `onRenderPlotLayers`, `onRenderInteractiveOverlay`, `onRenderSeries`, `onRenderMarker`, axis decoration hooks                                                                    |
+| One plotted x scale with extra label rows                        | `xAxisLabelRows`, measured or reserved layout                                                                                                                                    |
+| Controlled or uncontrolled inspection & keyboard modes           | `interactionOptions` (`keyboardMode`), `interactionState`, `onInteractionChange`                                                                                                 |
+| Shared geometry/reveal and retained exits                        | `motion`, including explicit reduced motion                                                                                                                                      |
+| Native annotation projection, actions and optional visuals       | `yScaleKey` coordinates, `action`, `annotationLayout`, annotation content/connector hooks                                                                                        |
 
 Use stable application identities rather than display labels when series or observations can be reordered. Callback indexes retain original input order. Caller-owned arrays, points and gap intervals are not mutated. Missing observations are not fabricated: declared gaps split native runs unless `connectGaps` is explicitly enabled.
 
