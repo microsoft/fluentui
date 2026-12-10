@@ -4,6 +4,45 @@
     const channelKey = 'storybook-channel';
     const warnedOrigins = new Set();
 
+    // Telejson can encode the envelope key as a reference to another value in the message.
+    function resolveTelejsonReference(root, reference) {
+      let path;
+      try {
+        path = JSON.parse(reference);
+      } catch {
+        path = reference.split('.');
+      }
+
+      if (Array.isArray(path)) {
+        return path.reduce(
+          (value, part) => (value === null || typeof value === 'undefined' ? undefined : value[part]),
+          root
+        );
+      }
+      if (typeof path !== 'string') {
+        return undefined;
+      }
+      if (root && Object.prototype.hasOwnProperty.call(root, path)) {
+        return root[path];
+      }
+
+      const parts = [];
+      if (path.charAt(0) === '.') {
+        parts.push('');
+      }
+      path.replace(
+        /[^.[\]]+|\[(?:(-?\d+(?:\.\d+)?)|(["'])((?:(?!\2)[^\\]|\\.)*?)\2)\]|(?=(?:\.|\[\])(?:\.|\[\]|$))/g,
+        (match, number, quote, subString) => {
+          parts.push(quote ? subString.replace(/\\(\\)?/g, '$1') : number || match);
+          return match;
+        }
+      );
+      return parts.reduce(
+        (value, part) => (value === null || typeof value === 'undefined' ? undefined : value[part]),
+        root
+      );
+    }
+
     // Capture listeners run before Storybook's bubble-phase listener, so rejected messages never reach it.
     window.addEventListener(
       'message',
@@ -24,13 +63,22 @@
         const data = event.data;
         let isChannelMessage = false;
         if (typeof data === 'string') {
+          let parsedData;
           try {
-            // Re-serializing normalizes JSON escapes. Storybook's parser can only copy values that already exist in
-            // the message, so a message that resolves to the channel key must contain it somewhere.
-            isChannelMessage = JSON.stringify(JSON.parse(data)).indexOf(channelKey) !== -1;
+            parsedData = JSON.parse(data);
           } catch {
             // Storybook cannot deserialize it either.
           }
+          let message = parsedData;
+          if (message && message.__isConvertedError__) {
+            message = message.errorProperties;
+          }
+          let key = message && message.key;
+          const duplicatePrefix = '_duplicate_';
+          if (typeof key === 'string' && key.indexOf(duplicatePrefix) === 0) {
+            key = resolveTelejsonReference(parsedData, key.slice(duplicatePrefix.length));
+          }
+          isChannelMessage = key === channelKey;
         } else {
           isChannelMessage = data !== null && typeof data === 'object' && data.key === channelKey;
         }

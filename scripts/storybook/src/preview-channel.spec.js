@@ -96,6 +96,33 @@ const encodings = [
     encode: () => JSON.stringify({ ...envelope(), channelKey: 'storybook-channel', key: '_duplicate_["channelKey"]' }),
   },
   {
+    name: 'Telejson string reference',
+    encode: () =>
+      JSON.stringify({
+        ...envelope(),
+        reference: { channelKey: 'storybook-channel' },
+        key: '_duplicate_"reference.channelKey"',
+      }),
+  },
+  {
+    name: 'Telejson bracket reference',
+    encode: () =>
+      JSON.stringify({
+        ...envelope(),
+        reference: ['storybook-channel'],
+        key: '_duplicate_"reference[0]"',
+      }),
+  },
+  {
+    name: 'Telejson empty path segment reference',
+    encode: () =>
+      JSON.stringify({
+        ...envelope(),
+        reference: { nested: { '': { channelKey: 'storybook-channel' } } },
+        key: '_duplicate_"reference.nested..channelKey"',
+      }),
+  },
+  {
     name: 'Telejson error',
     encode: () =>
       JSON.stringify({ __isConvertedError__: true, errorProperties: { message: 'Example', ...envelope() } }),
@@ -184,6 +211,11 @@ describe('production preview channel guard', () => {
       { source: browser.parent, origin: 'https://website.example', data: '[iFrameSizer]preview:0:0:init' },
       { source: {}, origin: 'null', data: { source: 'fluentui-playground', type: 'ready', token: 'example' } },
       { source: {}, origin: 'https://website.example', data: JSON.stringify({ type: 'resize', height: 10 }) },
+      {
+        source: {},
+        origin: 'https://website.example',
+        data: JSON.stringify({ type: 'status', detail: 'storybook-channel' }),
+      },
       { source: {}, origin: 'https://website.example', data: '{"unterminated": storybook-channel' },
     ];
     for (const event of events) {
