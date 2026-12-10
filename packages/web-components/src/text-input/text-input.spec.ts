@@ -570,6 +570,24 @@ test.describe('TextInput', () => {
     expect(errors).toEqual([]);
   });
 
+  test('should set and clear custom validity when the `disabled` attribute is present', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate({ attributes: { disabled: true } });
+
+    await element.evaluate((node: TextInput) => {
+      node.setCustomValidity('Custom error');
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', true);
+
+    await element.evaluate((node: TextInput) => {
+      node.setCustomValidity('');
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', false);
+  });
+
   test('should not accept user input when the `readonly` attribute is present', async ({ fastPage }) => {
     const { element } = fastPage;
     const control = element.locator('input');

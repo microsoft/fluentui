@@ -682,6 +682,38 @@ test.describe('RadioGroup', () => {
     }
   });
 
+  test('should preserve required validity when a radio clears its custom validity', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const radios = element.locator(RadioTagName);
+
+    await fastPage.setTemplate({
+      innerHTML: /* html */ `
+        <${RadioTagName} value="foo"></${RadioTagName}>
+        <${RadioTagName} value="bar"></${RadioTagName}>
+      `,
+    });
+
+    await element.evaluate((node: RadioGroup) => {
+      node.required = true;
+    });
+
+    await expect(radios.nth(0)).toHaveJSProperty('validity.valueMissing', true);
+
+    await radios.nth(0).evaluate((node: Radio) => {
+      node.setCustomValidity('Custom error');
+    });
+
+    await expect(radios.nth(0)).toHaveJSProperty('validity.customError', true);
+
+    await radios.nth(0).evaluate((node: Radio) => {
+      node.setCustomValidity('');
+    });
+
+    await expect(radios.nth(0)).toHaveJSProperty('validity.customError', false);
+    await expect(radios.nth(0)).toHaveJSProperty('validity.valueMissing', true);
+    await expect(radios.nth(0)).toHaveJSProperty('validity.valid', false);
+  });
+
   test('should submit the value of the checked radio when the radio group is in a form and the form is submitted', async ({
     fastPage,
     page,

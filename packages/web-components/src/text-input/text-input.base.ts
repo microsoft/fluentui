@@ -608,10 +608,12 @@ export class BaseTextInput extends FASTElement {
    * @public
    */
   public setCustomValidity(message: string): void {
-    if (this.control) {
-      this.setValidity(message ? { customError: true } : undefined, message || this.control.validationMessage);
+    if (message) {
+      this.elementInternals.setValidity({ customError: true }, message, this.control);
+    } else if (this.control) {
+      this.setValidity(undefined, this.control.validationMessage);
     } else {
-      this.elementInternals.setValidity({ customError: !!message }, message);
+      this.elementInternals.setValidity({});
     }
 
     this.reportValidity();

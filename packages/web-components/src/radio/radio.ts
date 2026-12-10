@@ -1,4 +1,5 @@
 import { BaseCheckbox } from '../checkbox/checkbox.base.js';
+import type { BaseRadioGroup } from '../radio-group/radio-group.base.js';
 
 /**
  * A Radio Custom HTML Element.
@@ -85,6 +86,18 @@ export class Radio extends BaseCheckbox {
    */
   public setCustomValidity(message: string): void {
     this.elementInternals.setValidity({ customError: !!message }, message);
+
+    if (!message) {
+      // Restore any validity owned by the parent radio group, such as `valueMissing`.
+      let parent = this.parentElement;
+      while (parent) {
+        if ((parent.constructor as { elementIdentity?: string }).elementIdentity === 'radio-group') {
+          (parent as BaseRadioGroup).setValidity();
+          break;
+        }
+        parent = parent.parentElement;
+      }
+    }
   }
 
   /**
