@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
@@ -23,17 +24,19 @@ const isShallowEqualValue = (a: unknown, b: unknown): boolean => {
 };
 
 /**
- * Keeps each previous option value when its plain-object entries or array items are shallowly equal.
+ * Keeps each committed option value when its plain-object entries or array items are shallowly equal.
  * Functions and non-plain objects, including elements, are compared by identity.
  */
 export const useStableOptionValues = <T extends readonly unknown[]>(values: T): T => {
   const ref = React.useRef(values);
-  /* eslint-disable react-hooks/refs -- stable values are derived during render, like a memo keyed on equality */
+  /* eslint-disable react-hooks/refs -- compare against the committed cache without changing it during render */
   const previous = ref.current;
   const next = values.map((value, index) =>
     isShallowEqualValue(previous[index], value) ? previous[index] : value,
   ) as unknown as T;
-  ref.current = next;
   /* eslint-enable react-hooks/refs */
+  useIsomorphicLayoutEffect(() => {
+    ref.current = next;
+  });
   return next;
 };

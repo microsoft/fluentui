@@ -556,6 +556,62 @@ describe('usePositioning with options that need JavaScript', () => {
   };
 
   describe('stable inline options', () => {
+    const startTransition = (React as { startTransition?: (callback: () => void) => void }).startTransition;
+
+    (startTransition ? it : it.skip)(
+      'keeps the committed options after an interrupted render (React 18+)',
+      async () => {
+        const suspended = jest.fn();
+        const pending = new Promise<void>(() => {
+          // Keep this render suspended until a later update abandons it.
+        });
+        const Test = ({ offset, suspend = false }: { offset: number; suspend?: boolean }) => {
+          const { targetRef, containerRef } = usePositioning({ autoSize: true, offset: { mainAxis: offset } });
+          if (suspend) {
+            suspended();
+            throw pending;
+          }
+          return (
+            <>
+              <div ref={targetRef} />
+              <div ref={containerRef} />
+            </>
+          );
+        };
+        const view = render(
+          <React.Suspense fallback={null}>
+            <Test offset={4} />
+          </React.Suspense>,
+        );
+        await flushPositioning();
+        const before = jsManagers().length;
+        const instance = lastManagerInstance();
+
+        await act(async () => {
+          startTransition!(() =>
+            view.rerender(
+              <React.Suspense fallback={null}>
+                <Test offset={8} suspend />
+              </React.Suspense>,
+            ),
+          );
+        });
+        expect(suspended).toHaveBeenCalled();
+        expect(jsManagers()).toHaveLength(before);
+        expect(instance.dispose).not.toHaveBeenCalled();
+
+        view.rerender(
+          <React.Suspense fallback={null}>
+            <Test offset={4} />
+          </React.Suspense>,
+        );
+        await flushPositioning();
+
+        expect(jsManagers()).toHaveLength(before);
+        expect(instance.dispose).not.toHaveBeenCalled();
+      },
+    );
+
     it('keeps the JavaScript manager for equal inline objects and arrays', async () => {
       const { result, target, container } = mountWithTargets({
         autoSize: true,
