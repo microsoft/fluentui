@@ -6,8 +6,9 @@
 
 import type { ComponentProps } from '@fluentui/react-utilities';
 import type { ComponentState } from '@fluentui/react-utilities';
+import type { FluentProviderProps } from '@fluentui/react-provider';
 import type { JSXElement } from '@fluentui/react-utilities';
-import type { ProviderContextValue_unstable } from '@fluentui/react-shared-contexts';
+import { FluentProviderContextValues as ProviderContextValues } from '@fluentui/react-provider';
 import type * as React_2 from 'react';
 import type { Slot } from '@fluentui/react-utilities';
 import { useFluent_unstable as useProviderContext } from '@fluentui/react-shared-contexts';
@@ -15,16 +16,10 @@ import { useFluent_unstable as useProviderContext } from '@fluentui/react-shared
 // @public
 export const Provider: ComponentWithoutRef<ProviderProps>;
 
-// @public
-export type ProviderContextValues = {
-    provider: ProviderContextValue_unstable;
-};
+export { ProviderContextValues }
 
 // @public
-export type ProviderProps = ComponentProps<ProviderSlots> & {
-    dir?: ProviderContextValue_unstable['dir'];
-    targetDocument?: ProviderContextValue_unstable['targetDocument'];
-};
+export type ProviderProps = ComponentProps<ProviderSlots> & Pick<FluentProviderProps, 'dir' | 'targetDocument'>;
 
 // @public (undocumented)
 export type ProviderSlots = {
@@ -34,7 +29,7 @@ export type ProviderSlots = {
 };
 
 // @public
-export type ProviderState = ComponentState<ProviderSlots> & ProviderContextValue_unstable;
+export type ProviderState = ComponentState<ProviderSlots> & Pick<FluentProviderProps, 'dir' | 'targetDocument'>;
 
 // @public
 export const renderProvider: (state: ProviderState, contextValues: ProviderContextValues) => JSXElement;
