@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { useControllableState, useEventCallback } from '@fluentui/react-utilities';
+import { useControllableState, useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import type {
   TableColumnId,
   TableRowData,
@@ -48,12 +48,23 @@ export function useTableSortState<TItem>(
 
   const onSortChange = useEventCallback(onSortChangeProp);
 
+  // The sort state of the latest toggleColumnSort or setColumnSort call, until the next render.
+  const latestSortedRef = React.useRef(sorted);
+  useIsomorphicLayoutEffect(() => {
+    latestSortedRef.current = sorted;
+  }, [sorted]);
+
   const toggleColumnSort = useEventCallback((e: React.SyntheticEvent, columnId: TableColumnId | undefined) => {
+    // Without a sortState prop, toggle from the state of the latest call, so that two calls before a render chain as
+    // state updaters do.
+    const current = sortState ?? latestSortedRef.current;
     const newState: SortState = {
       sortColumn: columnId,
-      sortDirection: sortColumn === columnId && sortDirection === 'ascending' ? 'descending' : 'ascending',
+      sortDirection:
+        current.sortColumn === columnId && current.sortDirection === 'ascending' ? 'descending' : 'ascending',
     };
 
+    latestSortedRef.current = newState;
     // Call onSortChange outside of the state updater, as setColumnSort does. React can run an updater while it
     // renders, and runs it twice in StrictMode.
     onSortChange?.(e, newState);
@@ -62,6 +73,7 @@ export function useTableSortState<TItem>(
 
   const setColumnSort: TableSortState<TItem>['setColumnSort'] = (e, nextSortColumn, nextSortDirection) => {
     const newState = { sortColumn: nextSortColumn, sortDirection: nextSortDirection };
+    latestSortedRef.current = newState;
     onSortChange?.(e, newState);
     setSorted(newState);
   };

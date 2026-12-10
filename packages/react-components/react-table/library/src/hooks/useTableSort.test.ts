@@ -112,6 +112,50 @@ describe('useTableSortState', () => {
         sortDirection: 'descending',
       });
     });
+
+    it('should toggle sort direction twice before a render', () => {
+      const columnDefinition = [createTableColumn({ columnId: 1 }), createTableColumn({ columnId: 2 })];
+      const onSortChange = jest.fn();
+      const { result } = renderHook(() =>
+        useTableSortState(mockTableState({ columns: columnDefinition }), { onSortChange }),
+      );
+      act(() => {
+        result.current.sort.toggleColumnSort(mockSyntheticEvent(), 1);
+        result.current.sort.toggleColumnSort(mockSyntheticEvent(), 1);
+      });
+
+      expect(result.current.sort.sortColumn).toBe(1);
+      expect(result.current.sort.sortDirection).toBe('descending');
+      expect(onSortChange).toHaveBeenCalledTimes(2);
+      expect(onSortChange).toHaveBeenNthCalledWith(1, mockSyntheticEvent(), {
+        sortColumn: 1,
+        sortDirection: 'ascending',
+      });
+      expect(onSortChange).toHaveBeenNthCalledWith(2, mockSyntheticEvent(), {
+        sortColumn: 1,
+        sortDirection: 'descending',
+      });
+    });
+
+    it('should toggle from the sort state set by setColumnSort before a render', () => {
+      const columnDefinition = [createTableColumn({ columnId: 1 }), createTableColumn({ columnId: 2 })];
+      const onSortChange = jest.fn();
+      const { result } = renderHook(() =>
+        useTableSortState(mockTableState({ columns: columnDefinition }), { onSortChange }),
+      );
+      act(() => {
+        result.current.sort.setColumnSort(mockSyntheticEvent(), 1, 'ascending');
+        result.current.sort.toggleColumnSort(mockSyntheticEvent(), 1);
+      });
+
+      expect(result.current.sort.sortColumn).toBe(1);
+      expect(result.current.sort.sortDirection).toBe('descending');
+      expect(onSortChange).toHaveBeenCalledTimes(2);
+      expect(onSortChange).toHaveBeenNthCalledWith(2, mockSyntheticEvent(), {
+        sortColumn: 1,
+        sortDirection: 'descending',
+      });
+    });
   });
 
   describe('setColumnSort', () => {
