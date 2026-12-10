@@ -4,14 +4,13 @@
 import { assertSlots } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
 import { Provider_unstable as Provider } from '@fluentui/react-shared-contexts';
-import type { FluentProviderContextValues, FluentProviderSlots } from '@fluentui/react-provider';
-import type { ProviderState } from './Provider.types';
+import type { ProviderContextValues, ProviderSlots, ProviderState } from './Provider.types';
 
 /**
  * Render the final JSX of Provider
  */
-export const renderProvider = (state: ProviderState, contextValues: FluentProviderContextValues): JSXElement => {
-  assertSlots<FluentProviderSlots>(state);
+export const renderProvider = (state: ProviderState, contextValues: ProviderContextValues): JSXElement => {
+  assertSlots<ProviderSlots>(state);
 
   return (
     <Provider value={contextValues.provider}>
