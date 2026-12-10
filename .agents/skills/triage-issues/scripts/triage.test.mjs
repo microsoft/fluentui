@@ -218,7 +218,7 @@ function planFrom(client, configure = () => {}, selectedOptions = options) {
       classification: 'bug',
       product: 'v9',
       needs_human_followup: [],
-      validation: { result: 'not_selected', reason: 'Report already contains a root-cause diff.' },
+      validation: { result: 'not_selected', reason: 'Requires Safari; headless Chrome cannot establish this.' },
       actions: normalActions(),
     });
     configure(item);
@@ -934,6 +934,123 @@ test('unknown labels and non-user owners become follow-ups while independent saf
   assert.ok(fixture.state.issues[0].labels.some(label => label.name === triageLabel));
   assert.ok(fixture.state.issues[0].labels.some(label => label.name === 'Type: Bug :bug:'));
   assert.deepEqual(fixture.state.issues[0].assignees, [{ login: 'owner' }]);
+});
+
+test('team-only routing removes triage with an existing or newly applied verified routing label', () => {
+  for (const label of ['Component: TeachingPopover', 'Fluent UI react-components (v9)']) {
+    for (const existing of [false, true]) {
+      const fixture = fakeGitHub([
+        issue(1, { labels: [{ name: triageLabel }, ...(existing ? [{ name: label }] : [])] }),
+      ]);
+      fixture.state.labels.push(label);
+      const client = fixture.client();
+      const plan = planFrom(client, item => {
+        item.owner_team = '@microsoft/cxe-prg';
+        item.actions = [action('remove_label', triageLabel), ...(existing ? [] : [action('add_label', label)])];
+      });
+      const report = apply(client, options, plan);
+      assert.equal(report.status, 'complete');
+      assert.equal(report.results[0].owner_team, '@microsoft/cxe-prg');
+      assert.deepEqual(report.results[0].followups, []);
+      assert.deepEqual(fixture.state.issues[0].labels, [{ name: label }]);
+      assert.deepEqual(fixture.state.issues[0].assignees, []);
+      assert.equal(fixture.state.writes.at(-1).method, 'DELETE');
+    }
+  }
+});
+
+test('team routing retains triage without a verified component or product label', () => {
+  for (const label of ['Type: Bug :bug:', 'Component: Unknown']) {
+    const fixture = fakeGitHub([issue(1, { labels: [{ name: triageLabel }, { name: label }] })]);
+    const client = fixture.client();
+    const plan = planFrom(client, item => {
+      item.owner_team = '@microsoft/cxe-prg';
+      item.actions = [action('remove_label', triageLabel)];
+    });
+    const report = apply(client, options, plan);
+    assert.equal(report.status, 'followup');
+    assert.match(report.results[0].followups.join('\n'), /verified component or product label/);
+    assert.equal(fixture.state.writes.length, 0);
+    assert.ok(fixture.state.issues[0].labels.some(label => label.name === triageLabel));
+  }
+});
+
+test('team routing with another follow-up or a failed routing label retains triage', () => {
+  for (const failure of ['followup', 'unknown label', 'write rejected']) {
+    const fixture = fakeGitHub();
+    const label = 'Component: TeachingPopover';
+    if (failure !== 'unknown label') {
+      fixture.state.labels.push(label);
+    }
+    const client = fixture.client();
+    const plan = planFrom(client, item => {
+      item.owner_team = '@microsoft/cxe-prg';
+      item.actions = [action('add_label', label), action('remove_label', triageLabel)];
+      if (failure === 'followup') {
+        item.needs_human_followup.push('On-duty maintainer: post the P1 notice in Teams.');
+      }
+    });
+    if (failure === 'write rejected') {
+      fixture.state.hook = (phase, call) => {
+        if (phase === 'before' && call.method === 'POST' && call.path.endsWith('/labels')) {
+          throw new Error('422 label write rejected');
+        }
+      };
+    }
+    const report = apply(client, options, plan);
+    assert.equal(report.status, 'followup');
+    assert.ok(report.results[0].followups.length);
+    assert.ok(fixture.state.issues[0].labels.some(label => label.name === triageLabel));
+    assert.ok(!fixture.state.writes.some(call => call.method === 'DELETE'));
+  }
+});
+
+test('team ownership never permits a team in planned assignees', () => {
+  const fixture = fakeGitHub([issue(1, { labels: [{ name: triageLabel }, { name: 'Package: charting' }] })]);
+  fixture.state.labels.push('Package: charting');
+  const client = fixture.client();
+  const plan = planFrom(client, item => {
+    item.owner_team = '@microsoft/cxe-prg';
+    item.actions = [action('assign', item.owner_team), action('remove_label', triageLabel)];
+  });
+  const report = apply(client, options, plan);
+  assert.equal(report.status, 'followup');
+  assert.match(report.results[0].followups.join('\n'), /Not an individual login: @microsoft\/cxe-prg/);
+  assert.deepEqual(fixture.state.issues[0].assignees, []);
+  assert.equal(fixture.state.writes.length, 0);
+});
+
+test('independent validation comments post with follow-ups, read back and deduplicate on resume', () => {
+  for (const result of ['repros', 'does_not_repro']) {
+    const fixture = fakeGitHub();
+    fixture.state.labels.push('Needs: Author Feedback');
+    const client = fixture.client();
+    const draft =
+      result === 'repros'
+        ? 'Confirmed in headless Chrome at 1280x720 on https://react.fluentui.dev/example: clicked the button; its label disappeared.'
+        : 'Tried clicking the button in headless Chrome at 1280x720 on https://react.fluentui.dev/example. The label stayed visible, so this did not show the problem. Could you share more detail or a minimal repro?';
+    const plan = planFrom(client, item => {
+      item.validation = { result, reason: 'Observed the button after clicking in headless Chrome.' };
+      item.needs_human_followup.push('On-duty maintainer: verify partner status.');
+      item.actions = [
+        action('comment', draft, true),
+        action('remove_label', triageLabel),
+        ...(result === 'does_not_repro' ? [action('add_label', 'Needs: Author Feedback')] : []),
+      ];
+    });
+    const report = apply(client, options, plan);
+    assert.equal(report.status, 'followup');
+    assert.equal(report.results[0].actions.find(action => action.kind === 'comment').status, 'verified');
+    assert.equal(fixture.state.comments.get(1)[0].body, publishedComment(draft));
+    assert.equal(plan.issues[0].comment_progress[0].verified_body, publishedComment(draft));
+    assert.deepEqual(fixture.state.issues[0].labels, [{ name: triageLabel }]);
+    assert.equal(fixture.state.writes.length, 1);
+    assert.equal(apply(client, options, plan).status, 'followup');
+    assert.equal(fixture.state.writes.length, 1);
+    if (result === 'does_not_repro') {
+      assert.match(report.results[0].followups.join('\n'), /Needs: Author Feedback triggers its removal/);
+    }
+  }
 });
 
 test('uncertain, unsupported and non-reproducing evidence retains triage and never closes unattended', () => {

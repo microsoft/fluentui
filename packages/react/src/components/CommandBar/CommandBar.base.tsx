@@ -9,7 +9,7 @@ import {
   initializeComponentRef,
 } from '../../Utilities';
 import { OverflowSet } from '../../OverflowSet';
-import { ResizeGroup } from '../../ResizeGroup';
+import { MeasuredContext, ResizeGroup } from '../../ResizeGroup';
 import { FocusZone, FocusZoneDirection } from '../../FocusZone';
 import { CommandBarButton } from '../../Button';
 import { TooltipHost } from '../../Tooltip';
@@ -123,9 +123,18 @@ export class CommandBarBase extends React.Component<ICommandBarProps, {}> implem
     this._resizeGroup.current && this._resizeGroup.current.remeasure();
   }
 
-  private _onRenderData = (data: ICommandBarData): JSXElement => {
+  // After its first layout, ResizeGroup measures new data in a hidden copy next to the bar and removes that copy
+  // again. A ref that the copy takes is cleared when the copy is removed, while the bar on screen is still there.
+  // So the copy does not get the ref that focus() uses, or the refs of the buttons and tooltip hosts that this
+  // component renders.
+  private _onRenderData = (data: ICommandBarData): JSXElement => (
+    <MeasuredContext.Consumer>{({ isMeasured }) => this._renderData(data, isMeasured)}</MeasuredContext.Consumer>
+  );
+
+  private _renderData(data: ICommandBarData, isMeasured: boolean): JSXElement {
     const { ariaLabel, primaryGroupAriaLabel, farItemsGroupAriaLabel } = this.props;
     const hasSecondSet = data.farItems && data.farItems.length > 0;
+    const onRenderItem = isMeasured ? this._onRenderMeasuredItem : this._onRenderItem;
 
     return (
       <FocusZone
@@ -138,12 +147,12 @@ export class CommandBarBase extends React.Component<ICommandBarProps, {}> implem
         <OverflowSet
           role={hasSecondSet ? 'group' : 'none'}
           aria-label={hasSecondSet ? primaryGroupAriaLabel : undefined}
-          componentRef={this._overflowSet}
+          componentRef={isMeasured ? undefined : this._overflowSet}
           className={css(this._classNames.primarySet)}
           items={data.primaryItems}
           overflowItems={data.overflowItems.length ? data.overflowItems : undefined}
-          onRenderItem={this._onRenderItem}
-          onRenderOverflowButton={this._onRenderOverflowButton}
+          onRenderItem={onRenderItem}
+          onRenderOverflowButton={isMeasured ? this._onRenderMeasuredOverflowButton : this._onRenderOverflowButton}
         />
 
         {/*Secondary Items*/}
@@ -153,18 +162,25 @@ export class CommandBarBase extends React.Component<ICommandBarProps, {}> implem
             aria-label={farItemsGroupAriaLabel}
             className={css(this._classNames.secondarySet)}
             items={data.farItems}
-            onRenderItem={this._onRenderItem}
+            onRenderItem={onRenderItem}
             onRenderOverflowButton={nullRender}
           />
         )}
       </FocusZone>
     );
-  };
+  }
 
-  private _onRenderItem = (item: ICommandBarItemProps): JSXElement | React.ReactNode => {
+  private _onRenderItem = (item: ICommandBarItemProps): JSXElement | React.ReactNode => this._renderItem(item, false);
+
+  private _onRenderMeasuredItem = (item: ICommandBarItemProps): JSXElement | React.ReactNode =>
+    this._renderItem(item, true);
+
+  private _renderItem(item: ICommandBarItemProps, isMeasured: boolean): JSXElement | React.ReactNode {
     if (item.onRender) {
       // These are the top level items, there is no relevant menu dismissing function to
       // provide for the IContextualMenuItem onRender function. Pass in a no op function instead.
+      // A custom renderer gets the item itself in the hidden copy too, with its refs. It can read MeasuredContext
+      // to leave them out there.
       return item.onRender(item, () => undefined);
     }
 
@@ -174,6 +190,7 @@ export class CommandBarBase extends React.Component<ICommandBarProps, {}> implem
       allowDisabledFocus: true,
       role: 'menuitem',
       ...item,
+      ...(isMeasured && { componentRef: undefined, elementRef: undefined }),
       styles: getCommandButtonStyles(item.buttonStyles),
       className: css('ms-CommandBarItem-link', item.className),
       text: !item.iconOnly ? itemText : undefined,
@@ -189,6 +206,7 @@ export class CommandBarBase extends React.Component<ICommandBarProps, {}> implem
           // eslint-disable-next-line @typescript-eslint/no-deprecated
           setAriaDescribedBy={false}
           {...item.tooltipHostProps}
+          componentRef={isMeasured ? undefined : item.tooltipHostProps?.componentRef}
         >
           {this._commandButton(item, commandButtonProps)}
         </TooltipHost>
@@ -196,7 +214,7 @@ export class CommandBarBase extends React.Component<ICommandBarProps, {}> implem
     }
 
     return this._commandButton(item, commandButtonProps);
-  };
+  }
 
   private _commandButton = (item: ICommandBarItemProps, props: ICommandBarItemProps): JSXElement => {
     const ButtonAs = this.props.buttonAs as IComponentAs<ICommandBarItemProps> | undefined;
@@ -231,7 +249,13 @@ export class CommandBarBase extends React.Component<ICommandBarProps, {}> implem
     };
   }
 
-  private _onRenderOverflowButton = (overflowItems: ICommandBarItemProps[]): JSXElement => {
+  private _onRenderOverflowButton = (overflowItems: ICommandBarItemProps[]): JSXElement =>
+    this._renderOverflowButton(overflowItems, false);
+
+  private _onRenderMeasuredOverflowButton = (overflowItems: ICommandBarItemProps[]): JSXElement =>
+    this._renderOverflowButton(overflowItems, true);
+
+  private _renderOverflowButton(overflowItems: ICommandBarItemProps[], isMeasured: boolean): JSXElement {
     const {
       overflowButtonProps = {}, // assure that props is not empty
     } = this.props;
@@ -244,6 +268,7 @@ export class CommandBarBase extends React.Component<ICommandBarProps, {}> implem
     const overflowProps: IButtonProps = {
       role: 'menuitem',
       ...overflowButtonProps,
+      ...(isMeasured && { componentRef: undefined, elementRef: undefined }),
       styles: { menuIcon: { fontSize: '17px' }, ...overflowButtonProps.styles },
       className: css('ms-CommandBar-overflowButton', overflowButtonProps.className),
       menuProps: { ...overflowButtonProps.menuProps, items: combinedOverflowItems },
@@ -255,7 +280,7 @@ export class CommandBarBase extends React.Component<ICommandBarProps, {}> implem
       : CommandBarButton;
 
     return <OverflowButtonType {...(overflowProps as IButtonProps)} />;
-  };
+  }
 
   private _computeCacheKey(data: {
     primaryItems?: ICommandBarItemProps[];

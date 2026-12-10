@@ -17,7 +17,11 @@ export enum ResizeGroupDirection {
  */
 export interface IResizeGroup {
   /**
-   * Remeasures the available space.
+   * Remeasures the available space. The cached measurements of the data are kept. To have the data measured again
+   * when something other than the data has changed the size of the content, for example a style sheet or a font,
+   * provide `data` with a `cacheKey` that has not been used before, also in the data that `onReduceData` and
+   * `onGrowData` return from it. Do that while the group has a size: inside `display: none` the content measures
+   * 0, and the group keeps that.
    */
   remeasure(): void;
 }
