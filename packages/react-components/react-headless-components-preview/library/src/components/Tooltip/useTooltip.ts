@@ -191,6 +191,7 @@ export const useTooltip = (props: TooltipProps, ref?: React.Ref<HTMLElement>): T
     showDelay = 250,
     hideDelay = 250,
     visible: _visible,
+    escapeScope,
     ...forwardedProps
   } = props;
 
@@ -278,6 +279,7 @@ export const useTooltip = (props: TooltipProps, ref?: React.Ref<HTMLElement>): T
     open: visible,
     listen: 'document',
     when: 'always',
+    scope: escapeScope,
     onEscape: () => setVisible(undefined, { visible: false }),
   });
 

@@ -26,6 +26,7 @@ export const Tooltip: React_2.ForwardRefExoticComponent<TooltipProps & RefAttrib
 // @public
 export type TooltipProps = Omit<TooltipBaseProps, 'children' | 'mountNode' | 'positioning'> & TriggerProps<TooltipTriggerProps> & {
     positioning?: PositioningShorthand;
+    escapeScope?: (event: KeyboardEvent) => boolean;
 };
 
 export { TooltipSlots }
