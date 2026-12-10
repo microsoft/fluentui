@@ -72,6 +72,9 @@ export const usePopover = (props: PopoverProps): PopoverState => {
     if (shouldOpen && e.type === 'contextmenu') {
       const mouseEvent = e as React.MouseEvent<HTMLElement>;
       setContextTarget({ x: mouseEvent.clientX, y: mouseEvent.clientY });
+    } else if (shouldOpen && !openRef.current) {
+      // A new non-context opening (e.g. hover while the surface is exiting) anchors to the trigger again.
+      setContextTarget(undefined);
     }
 
     if (e.type === 'mouseleave') {
@@ -91,10 +94,14 @@ export const usePopover = (props: PopoverProps): PopoverState => {
   const triggerRef = React.useRef<HTMLElement>(null);
   const contentRef = React.useRef<HTMLElement>(null);
 
-  const virtualTarget = React.useMemo(
-    () => (contextTarget ? createVirtualElementFromPoint(contextTarget.x, contextTarget.y) : undefined),
-    [contextTarget],
-  );
+  const virtualTarget = React.useMemo(() => {
+    if (!contextTarget) {
+      return undefined;
+    }
+    // The trigger is mounted once right-clicked; boundaries clip the point against its ancestors.
+    // eslint-disable-next-line react-hooks/refs
+    return createVirtualElementFromPoint(contextTarget.x, contextTarget.y, triggerRef.current ?? undefined);
+  }, [contextTarget]);
 
   const positioning = usePositioning({
     target: openOnContext ? virtualTarget : undefined,
@@ -113,19 +120,16 @@ export const usePopover = (props: PopoverProps): PopoverState => {
 
   const { shouldRender: shouldRenderSurface } = useLayerPresence(contentRef, { open });
 
-  // Keep the click coordinates until the surface is gone, so a delayed or animated close doesn't reposition it.
-  // Only clear them once a committed present surface goes away: an opening request still pending (e.g. a controlled
-  // parent accepting it on a later render) must keep the coordinates it was made with, and a render that briefly
-  // reports the surface as absent before its exit animation is tracked mustn't drop them either.
+  // Keep the click coordinates until a present surface is gone, so a delayed or animated close doesn't reposition it,
+  // and an opening a controlled parent accepts on a later render still uses them.
   const present = open || shouldRenderSurface;
   const wasPresentRef = React.useRef(present);
   React.useEffect(() => {
-    const wasPresent = wasPresentRef.current;
-    wasPresentRef.current = present;
-    if (wasPresent && !present && !open) {
+    if (wasPresentRef.current && !present) {
       setContextTarget(undefined);
     }
-  }, [present, open]);
+    wasPresentRef.current = present;
+  }, [present]);
 
   useDialogLayerOpenState(contentRef, {
     open,
@@ -159,12 +163,10 @@ export const usePopover = (props: PopoverProps): PopoverState => {
     popoverSurface = children[0];
   }
 
-  // `PopoverSurface` registers its own `id` so the trigger's ARIA references follow it. The `id` of a direct surface
-  // child is read during render too, so server-rendered markup references it before any effect runs.
+  // `PopoverSurface` registers its own `id` so the trigger's ARIA references follow it. A direct `PopoverSurface` child's
+  // `id` is also read during render so server-rendered markup references it; a wrapper's `id` isn't the surface's.
   const [registeredSurfaceId, registerSurfaceId] = React.useState<string | undefined>(undefined);
   const generatedSurfaceId = useId('fui-popover-surface-');
-  // Only a direct `PopoverSurface` (also exported as `TeachingPopoverSurface`) renders its `id`: a wrapper's `id`
-  // belongs to the wrapper, not to the surface.
   const childSurfaceId =
     React.isValidElement<{ id?: string }>(popoverSurface) && popoverSurface.type === PopoverSurface
       ? popoverSurface.props.id
@@ -241,8 +243,13 @@ export const usePopoverContextValues = (state: PopoverState): PopoverContextValu
 const isPersistableSyntheticEvent = (e: OpenChangeEvent): e is React.SyntheticEvent =>
   'nativeEvent' in e && 'persist' in e && typeof e.persist === 'function';
 
-const createVirtualElementFromPoint = (left: number, top: number): PositioningVirtualElement => ({
+const createVirtualElementFromPoint = (
+  left: number,
+  top: number,
+  contextElement: Element | undefined,
+): PositioningVirtualElement => ({
   getBoundingClientRect() {
     return { left, top, right: left + 1, bottom: top + 1, x: left, y: top, width: 1, height: 1 };
   },
+  contextElement,
 });

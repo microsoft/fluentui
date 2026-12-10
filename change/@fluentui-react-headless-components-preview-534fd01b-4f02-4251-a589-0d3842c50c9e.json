@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix: resolve Tooltip trigger composition/visibility and Popover arrow, context-menu, trigger click, and surface ID bugs",
+  "comment": "fix(Popover): wire arrow and context-menu positioning, fix trigger click and context-menu races, and honor PopoverSurface id",
   "packageName": "@fluentui/react-headless-components-preview",
   "email": "dmytrokirpa@microsoft.com"
 }

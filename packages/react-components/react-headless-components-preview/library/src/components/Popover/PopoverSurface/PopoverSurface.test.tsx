@@ -31,6 +31,7 @@ describe('PopoverSurface', () => {
 
     expect(getByText('Surface content')).toHaveAttribute('id', 'custom');
   });
+
   it('renders surface content', () => {
     const { getByText } = render(
       <Popover defaultOpen>

@@ -4,11 +4,10 @@ import { mount as mountBase } from '@fluentui/scripts-cypress';
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import { FluentProvider } from '@fluentui/react-provider';
 import { Tooltip } from './Tooltip';
+import { Dialog } from '../Dialog/Dialog';
+import { DialogSurface } from '../Dialog/DialogSurface/DialogSurface';
 import type { TooltipProps } from './Tooltip.types';
 import type { JSXElement } from '@fluentui/react-utilities';
-import { Popover, PopoverSurface, PopoverTrigger } from '../Popover';
-import { Dialog, DialogSurface, DialogTrigger } from '../Dialog';
-import { Menu, MenuItem, MenuList, MenuPopover, MenuTrigger } from '../Menu';
 
 const mount = (element: JSXElement) => mountBase(element);
 
@@ -339,91 +338,6 @@ describe('Tooltip', () => {
         </Tooltip>,
       );
       cy.get(tooltipSelector).should('exist');
-    });
-  });
-
-  describe('inside an outer trigger', () => {
-    const tooltip = (
-      <Tooltip content="Tooltip content" relationship="description" showDelay={50} hideDelay={0}>
-        <button id="trigger">Trigger</button>
-      </Tooltip>
-    );
-
-    const scenarios: { name: string; popupSelector: string; element: JSXElement }[] = [
-      {
-        name: 'PopoverTrigger',
-        popupSelector: '[role="group"]',
-        element: (
-          <Popover>
-            <PopoverTrigger disableButtonEnhancement>{tooltip}</PopoverTrigger>
-            <PopoverSurface>Popover content</PopoverSurface>
-          </Popover>
-        ),
-      },
-      {
-        name: 'DialogTrigger',
-        popupSelector: 'dialog[data-open]',
-        element: (
-          <Dialog>
-            <DialogTrigger>{tooltip}</DialogTrigger>
-            <DialogSurface>
-              <button>Dialog action</button>
-            </DialogSurface>
-          </Dialog>
-        ),
-      },
-      {
-        name: 'MenuTrigger',
-        popupSelector: '[role="menu"]',
-        element: (
-          <Menu>
-            <MenuTrigger>{tooltip}</MenuTrigger>
-            <MenuPopover>
-              <MenuList>
-                <MenuItem>Item</MenuItem>
-              </MenuList>
-            </MenuPopover>
-          </Menu>
-        ),
-      },
-    ];
-
-    // A tooltip whose trigger controls an expanded popup isn't rendered at all; otherwise it stays mounted but hidden.
-    const assertTooltipHidden = () =>
-      cy.get('body').should($body => {
-        const $tooltip = $body.find(tooltipSelector);
-        expect($tooltip.length === 0 || !$tooltip.is(':visible'), 'tooltip hidden').to.equal(true);
-      });
-
-    scenarios.forEach(({ name, popupSelector, element }) => {
-      describe(name, () => {
-        it('shows on hover, then hides once a click opens the popup', () => {
-          mount(element);
-          cy.get('#trigger').trigger('pointerover');
-          cy.get(tooltipSelector).should('be.visible');
-
-          // The unstyled tooltip may overlap the trigger, so dispatch the click on the trigger itself.
-          cy.get('#trigger').click({ force: true });
-          cy.get(popupSelector).should('be.visible');
-          assertTooltipHidden();
-        });
-
-        it('hides once Enter opens the popup, and does not reappear when Escape closes it', () => {
-          mount(element);
-          cy.get('#trigger').focus();
-          cy.get(tooltipSelector).should('be.visible');
-
-          cy.get('#trigger').realPress('Enter');
-          cy.get(popupSelector).should('be.visible');
-          assertTooltipHidden();
-
-          cy.realPress('Escape');
-          cy.get(popupSelector).should('not.exist');
-          // Well past showDelay.
-          cy.wait(200);
-          assertTooltipHidden();
-        });
-      });
     });
   });
 });

@@ -30,6 +30,14 @@ const lastPositionManagerOptions = () => {
   return calls[calls.length - 1][0];
 };
 
+// Renders a Popover while exposing its latest state.
+let captured: PopoverState | undefined;
+const CapturingPopover = (props: PopoverProps) => {
+  const state = usePopover(props);
+  captured = state;
+  return renderPopover(state, usePopoverContextValues(state));
+};
+
 describe('Popover', () => {
   isConformant({
     Component: Popover,
@@ -695,13 +703,6 @@ describe('Popover', () => {
   });
 
   it('wires the positioning arrow ref through context to the surface arrow', () => {
-    let captured: PopoverState | undefined;
-    const CapturingPopover = (props: PopoverProps) => {
-      const state = usePopover(props);
-      captured = state;
-      return renderPopover(state, usePopoverContextValues(state));
-    };
-
     const { getByRole } = render(
       <CapturingPopover open withArrow>
         <PopoverTrigger>
@@ -769,6 +770,25 @@ describe('Popover', () => {
       expect(result.current.contextTarget).toBeUndefined();
     });
 
+    it('drops the context target when reopened by hover before the surface is gone', () => {
+      const { result } = renderHook(() => usePopover({ openOnContext: true, openOnHover: true, children: <div /> }));
+
+      act(() => {
+        result.current.setOpen({ type: 'contextmenu', clientX: 10, clientY: 20 } as unknown as MouseEvent, true);
+      });
+      act(() => {
+        result.current.setOpen({ type: 'mouseenter' } as unknown as MouseEvent, true);
+      });
+      expect(result.current.contextTarget).toEqual({ x: 10, y: 20 });
+
+      act(() => {
+        result.current.setOpen({ type: 'click' } as unknown as MouseEvent, false);
+        result.current.setOpen({ type: 'mouseenter' } as unknown as MouseEvent, true);
+      });
+      expect(result.current.open).toBe(true);
+      expect(result.current.contextTarget).toBeUndefined();
+    });
+
     it('keeps the coordinates while a controlled parent accepts the opening on a later render', () => {
       const ControlledExample = () => {
         const [open, setOpen] = React.useState(false);
@@ -802,12 +822,6 @@ describe('Popover', () => {
   });
 
   it('keeps the context target while the surface animates out, and clears it once the exit ends', async () => {
-    let captured: PopoverState | undefined;
-    const CapturingPopover = (props: PopoverProps) => {
-      const state = usePopover(props);
-      captured = state;
-      return renderPopover(state, usePopoverContextValues(state));
-    };
     const { getByText, queryByText } = render(
       <CapturingPopover openOnContext>
         <PopoverTrigger disableButtonEnhancement>

@@ -6,6 +6,7 @@ import {
   getTriggerChild,
   getReactElementRef,
   mergeCallbacks,
+  useMergedRefs,
   useEventCallback,
   useTimeout,
 } from '@fluentui/react-utilities';
@@ -15,70 +16,6 @@ import { Escape } from '@fluentui/keyboard-keys';
 import { usePopoverContext } from '../popoverContext';
 import { toDataAttributeValue } from '../../../utils';
 import type { PopoverTriggerChildProps, PopoverTriggerProps, PopoverTriggerState } from './PopoverTrigger.types';
-
-// Grace period for the `click` that may follow a touch or pen release in a later task.
-const TOUCH_CLICK_TIMEOUT = 1000;
-
-/**
- * Whether a document-level event happened on `trigger`. The event target is retargeted to a shadow host outside the
- * trigger's shadow tree, so this checks the composed path; a closed shadow root inside the trigger hides the inner
- * nodes from it, so a closed root's host being in the path counts too.
- */
-const isEventOnElement = (ev: Event, trigger: Element | null): boolean => {
-  if (!trigger) {
-    return false;
-  }
-  const path = ev.composedPath?.() ?? [];
-  if (path.length === 0) {
-    return trigger.contains(ev.target as Node | null);
-  }
-  if (path.includes(trigger)) {
-    return true;
-  }
-  let root = trigger.getRootNode() as Node & Partial<ShadowRoot>;
-  while (root.host) {
-    if (root.mode === 'closed' && path.includes(root.host)) {
-      return true;
-    }
-    root = root.host.getRootNode() as Node & Partial<ShadowRoot>;
-  }
-  return false;
-};
-
-/**
- * Merges refs, keeping the cleanup a callback ref returns (React 19), and calling callback refs without one with
- * `null` on detach (React 17/18). The merged ref is stable while the given refs are.
- */
-const useMergedRefsWithCleanup = <T>(...refs: (React.Ref<T> | undefined)[]): React.RefCallback<T> =>
-  React.useMemo(
-    () => {
-      let cleanups: (() => void)[] = [];
-
-      return (node: T | null) => {
-        const previousCleanups = cleanups;
-        cleanups = [];
-        previousCleanups.forEach(cleanup => cleanup());
-
-        if (node === null) {
-          return;
-        }
-
-        for (const ref of refs) {
-          if (typeof ref === 'function') {
-            const cleanup = (ref as (instance: T | null) => unknown)(node);
-            cleanups.push(typeof cleanup === 'function' ? (cleanup as () => void) : () => ref(null));
-          } else if (ref) {
-            (ref as React.RefObject<T | null>).current = node;
-            cleanups.push(() => {
-              (ref as React.RefObject<T | null>).current = null;
-            });
-          }
-        }
-      };
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/use-memo -- already exhaustive
-    [...refs],
-  );
 
 /**
  * Returns the state for a PopoverTrigger component.
@@ -103,154 +40,112 @@ export const usePopoverTrigger = (props: PopoverTriggerProps): PopoverTriggerSta
 
   const { targetDocument } = useFluent();
 
-  // Cancels an `openOnContext` opening that waits for the trailing `pointerup`.
-  const cancelPendingOpenRef = React.useRef<(() => void) | undefined>(undefined);
-  const releaseSecondaryButtonRef = React.useRef<(() => void) | undefined>(undefined);
-  // The secondary (right) button pressed on the trigger while it is still down, and the pointer that pressed it.
-  const secondaryButtonDownRef = React.useRef(false);
-  const secondaryPointerIdRef = React.useRef<number | undefined>(undefined);
+  // Document listeners that track a press until it ends; `secondaryButton` is present while that button is down.
+  const listenersRef = React.useRef<Partial<Record<'contextOpen' | 'secondaryButton' | 'press', () => void>>>({});
   // `open` as it was when the current primary press started, before a light-dismiss could close the surface.
   const openOnPressRef = React.useRef<boolean | undefined>(undefined);
-  const releasePressRef = React.useRef<(() => void) | undefined>(undefined);
-  const [setPressTimeout, clearPressTimeout] = useTimeout();
-
+  // The pointer holding the secondary button; releases of other pointers don't end that press.
+  const secondaryPointerIdRef = React.useRef<number | undefined>(undefined);
   React.useEffect(
     () => () => {
-      cancelPendingOpenRef.current?.();
-      releaseSecondaryButtonRef.current?.();
-      releasePressRef.current?.();
+      Object.values(listenersRef.current).forEach(remove => remove?.());
+      listenersRef.current = {};
+      secondaryPointerIdRef.current = undefined;
+      openOnPressRef.current = undefined;
     },
     [],
   );
 
-  const clearPress = () => {
-    clearPressTimeout();
-    releasePressRef.current?.();
-    openOnPressRef.current = undefined;
+  const unlisten = (key: keyof typeof listenersRef.current) => {
+    listenersRef.current[key]?.();
+    delete listenersRef.current[key];
   };
-
-  // Forgets the press once it ends without a `click` on the trigger (released elsewhere, cancelled, window blurred),
-  // so a later click without a press (e.g. `element.click()` or assistive technology) toggles from the current state.
-  const trackPress = (upType: 'pointerup' | 'mouseup', cancelType?: 'pointercancel') => {
-    const win = targetDocument?.defaultView;
+  // `onBlur` runs when the window loses focus, since a press released outside it never reaches the document.
+  const listen = (
+    key: keyof typeof listenersRef.current,
+    listeners: Record<string, (ev: Event) => void>,
+    onBlur?: () => void,
+  ) => {
+    unlisten(key);
     if (!targetDocument) {
       return;
     }
-
-    const onUp = (ev: MouseEvent) => {
-      releasePressRef.current?.();
-      const pointerType = (ev as Partial<PointerEvent>).pointerType;
-      if (!isEventOnElement(ev, triggerRef.current)) {
-        openOnPressRef.current = undefined;
-        return;
-      }
-      // A mouse `click` follows its `mouseup` in the same task; touch and pen may dispatch it in a later one. Either
-      // way, a release that isn't followed by a `click` expires.
-      setPressTimeout(
-        () => {
-          openOnPressRef.current = undefined;
-        },
-        pointerType === 'touch' || pointerType === 'pen' ? TOUCH_CLICK_TIMEOUT : 0,
-      );
-    };
-    const onCancel = () => clearPress();
-
-    targetDocument.addEventListener(upType, onUp, { capture: true });
-    if (cancelType) {
-      targetDocument.addEventListener(cancelType, onCancel, { capture: true });
+    const win = targetDocument.defaultView;
+    const entries = Object.entries(listeners);
+    entries.forEach(([type, listener]) => targetDocument.addEventListener(type, listener, { capture: true }));
+    if (onBlur) {
+      win?.addEventListener('blur', onBlur);
     }
-    win?.addEventListener('blur', onCancel);
-    releasePressRef.current = () => {
-      releasePressRef.current = undefined;
-      targetDocument.removeEventListener(upType, onUp, { capture: true });
-      if (cancelType) {
-        targetDocument.removeEventListener(cancelType, onCancel, { capture: true });
+    listenersRef.current[key] = () => {
+      entries.forEach(([type, listener]) => targetDocument.removeEventListener(type, listener, { capture: true }));
+      if (onBlur) {
+        win?.removeEventListener('blur', onBlur);
       }
-      win?.removeEventListener('blur', onCancel);
     };
   };
 
-  const trackSecondaryButton = (e: React.PointerEvent<HTMLElement>) => {
-    if (!openOnContext || e.button !== 2 || !targetDocument) {
-      return;
-    }
+  const [setPressTimeout, clearPressTimeout] = useTimeout();
 
-    releaseSecondaryButtonRef.current?.();
-    secondaryButtonDownRef.current = true;
-    secondaryPointerIdRef.current = e.pointerId;
-    const win = targetDocument.defaultView;
+  const clearPress = () => {
+    clearPressTimeout();
+    unlisten('press');
+    openOnPressRef.current = undefined;
+  };
 
-    const onRelease = (ev: Event) => {
-      if (ev.type === 'pointerup' && (ev as PointerEvent).button !== 2) {
-        return;
-      }
-      secondaryButtonDownRef.current = false;
-      releaseSecondaryButtonRef.current?.();
-    };
-    targetDocument.addEventListener('pointerup', onRelease, { capture: true });
-    targetDocument.addEventListener('pointercancel', onRelease, { capture: true });
-    win?.addEventListener('blur', onRelease);
-    releaseSecondaryButtonRef.current = () => {
-      releaseSecondaryButtonRef.current = undefined;
-      targetDocument.removeEventListener('pointerup', onRelease, { capture: true });
-      targetDocument.removeEventListener('pointercancel', onRelease, { capture: true });
-      win?.removeEventListener('blur', onRelease);
-    };
+  // The trigger's `click` follows its release in the same task; a press released elsewhere or cancelled is forgotten,
+  // so a later click without a press (e.g. `element.click()`) toggles from the current state.
+  const startPress = (upType: 'pointerup' | 'mouseup') => {
+    clearPress();
+    openOnPressRef.current = open;
+    listen(
+      'press',
+      {
+        [upType]: (ev: Event) => {
+          const trigger = triggerRef.current;
+          if (trigger && (ev.composedPath?.().includes(trigger) ?? trigger.contains(ev.target as Node | null))) {
+            unlisten('press');
+            setPressTimeout(() => {
+              openOnPressRef.current = undefined;
+            }, 0);
+          } else {
+            clearPress();
+          }
+        },
+        pointercancel: clearPress,
+      },
+      clearPress,
+    );
+  };
+
+  const matchesPointer = (ev: Event, expectedId: number | undefined) => {
+    const { pointerId } = ev as PointerEvent;
+    return pointerId === undefined || expectedId === undefined || pointerId === expectedId;
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
-    clearPress();
     if (e.button === 0 || e.button === undefined) {
-      openOnPressRef.current = open;
-      trackPress('pointerup', 'pointercancel');
+      startPress('pointerup');
+    } else if (openOnContext && e.button === 2) {
+      const pointerId = e.pointerId;
+      secondaryPointerIdRef.current = pointerId;
+      const clearSecondaryButton = () => {
+        secondaryPointerIdRef.current = undefined;
+        unlisten('secondaryButton');
+      };
+      const release = (ev: Event) => {
+        if (matchesPointer(ev, pointerId)) {
+          clearSecondaryButton();
+        }
+      };
+      listen('secondaryButton', { pointerup: release, pointercancel: release }, clearSecondaryButton);
     }
-    trackSecondaryButton(e);
   };
 
   const onMouseDown = (e: React.MouseEvent<HTMLElement>) => {
     // Fallback for environments without pointer events; a preceding `pointerdown` already captured this press.
     if (openOnPressRef.current === undefined && (e.button === 0 || e.button === undefined)) {
-      clearPress();
-      openOnPressRef.current = open;
-      trackPress('mouseup');
+      startPress('mouseup');
     }
-  };
-
-  // Defers opening to the trailing `pointerup` of the pointer that pressed the secondary button, so popover="auto"
-  // light-dismiss doesn't treat it as an outside click. Cancelled if that press is cancelled or the window blurs.
-  const deferOpen = (nativeEvent: MouseEvent, doc: Document) => {
-    const pointerId = secondaryPointerIdRef.current;
-    const win = doc.defaultView;
-    const isOriginatingPointer = (ev: PointerEvent) =>
-      pointerId === undefined || ev.pointerId === undefined || ev.pointerId === pointerId;
-
-    const onPointerUp = (ev: PointerEvent) => {
-      if (!isOriginatingPointer(ev)) {
-        return;
-      }
-      // The originating pointer's sequence ends here even if it's released with another button (e.g. a chorded
-      // right+left press), so retire the listener and only open on a secondary-button release.
-      cancel();
-      if (ev.button === 2) {
-        setOpen(nativeEvent, true);
-      }
-    };
-    const onPointerCancel = (ev: PointerEvent) => {
-      if (isOriginatingPointer(ev)) {
-        cancel();
-      }
-    };
-    const cancel = () => {
-      cancelPendingOpenRef.current = undefined;
-      doc.removeEventListener('pointerup', onPointerUp, { capture: true });
-      doc.removeEventListener('pointercancel', onPointerCancel, { capture: true });
-      win?.removeEventListener('blur', cancel);
-    };
-
-    doc.addEventListener('pointerup', onPointerUp, { capture: true });
-    doc.addEventListener('pointercancel', onPointerCancel, { capture: true });
-    win?.addEventListener('blur', cancel);
-    cancelPendingOpenRef.current = cancel;
   };
 
   const onContextMenu = useEventCallback((e: React.MouseEvent<HTMLElement>) => {
@@ -260,17 +155,39 @@ export const usePopoverTrigger = (props: PopoverTriggerProps): PopoverTriggerSta
 
     e.preventDefault();
     const nativeEvent = e.nativeEvent;
-    cancelPendingOpenRef.current?.();
+    unlisten('contextOpen');
 
     // Keyboard context menus (Menu key, Shift+F10) have no trailing pointerup, and on Windows `contextmenu` fires
     // after the button is released, so only defer while the secondary button is still pressed.
     // eslint-disable-next-line no-bitwise
-    if (e.button !== 2 || !(secondaryButtonDownRef.current || (nativeEvent.buttons & 2) !== 0)) {
+    if (e.button !== 2 || !(listenersRef.current.secondaryButton || (nativeEvent.buttons & 2) !== 0)) {
       setOpen(nativeEvent, true);
       return;
     }
 
-    deferOpen(nativeEvent, targetDocument);
+    // Defer to the trailing `pointerup` so popover="auto" light-dismiss doesn't treat it as an outside click.
+    // A chorded press ends with a release of another button; that retires the pending opening without opening.
+    const pointerId = secondaryPointerIdRef.current ?? (nativeEvent as Partial<PointerEvent>).pointerId;
+    listen(
+      'contextOpen',
+      {
+        pointerup: ev => {
+          if (!matchesPointer(ev, pointerId)) {
+            return;
+          }
+          unlisten('contextOpen');
+          if ((ev as PointerEvent).button === 2) {
+            setOpen(nativeEvent, true);
+          }
+        },
+        pointercancel: ev => {
+          if (matchesPointer(ev, pointerId)) {
+            unlisten('contextOpen');
+          }
+        },
+      },
+      () => unlisten('contextOpen'),
+    );
   });
 
   const onClick = (e: React.MouseEvent<HTMLElement>) => {
@@ -323,7 +240,7 @@ export const usePopoverTrigger = (props: PopoverTriggerProps): PopoverTriggerSta
     onClick: useEventCallback(mergeCallbacks(child?.props.onClick, onClick)),
     // eslint-disable-next-line react-hooks/refs
     onKeyDown: useEventCallback(mergeCallbacks(child?.props.onKeyDown, onKeyDown)),
-    ref: useMergedRefsWithCleanup(triggerRef, positioningCtx.targetRef, getReactElementRef(child)),
+    ref: useMergedRefs(triggerRef, positioningCtx.targetRef, getReactElementRef(child)),
   };
 
   const ariaButtonProps = useARIAButtonProps(

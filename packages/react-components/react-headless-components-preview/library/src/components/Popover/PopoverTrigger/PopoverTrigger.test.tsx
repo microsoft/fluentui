@@ -1,30 +1,21 @@
 import * as React from 'react';
-import { createPortal } from 'react-dom';
 import { act, render, fireEvent, waitFor } from '@testing-library/react';
 import { Popover } from '../Popover';
 import { PopoverTrigger } from './PopoverTrigger';
 import { PopoverSurface } from '../PopoverSurface/PopoverSurface';
-import { Tooltip } from '../../Tooltip/Tooltip';
 
-// jsdom has no `PointerEvent`, so `fireEvent.pointerDown` drops `button`.
+// jsdom has no `PointerEvent`, so `fireEvent` drops `pointerId` (and `button` for pointer events).
 const firePointer =
   (type: string) =>
-  (
-    target: Element | Document,
-    { pointerType, pointerId, ...init }: MouseEventInit & { pointerType?: string; pointerId?: number } = {},
-  ) => {
-    const event = new MouseEvent(type, { bubbles: true, cancelable: true, ...init });
-    if (pointerType) {
-      Object.defineProperty(event, 'pointerType', { value: pointerType });
-    }
-    if (pointerId !== undefined) {
-      Object.defineProperty(event, 'pointerId', { value: pointerId });
-    }
-    return fireEvent(target, event);
+  (target: Element | Document, { pointerId, ...init }: MouseEventInit & { pointerId?: number } = {}) => {
+    const ev = new MouseEvent(type, { bubbles: true, cancelable: true, ...init });
+    Object.defineProperty(ev, 'pointerId', { value: pointerId });
+    return fireEvent(target, ev);
   };
 const firePointerDown = firePointer('pointerdown');
 const firePointerUp = firePointer('pointerup');
 const firePointerCancel = firePointer('pointercancel');
+const fireContextMenu = firePointer('contextmenu');
 
 describe('PopoverTrigger', () => {
   it('renders the child element', () => {
@@ -205,6 +196,80 @@ describe('PopoverTrigger', () => {
       expect(onOpenChange).toHaveBeenCalledTimes(1);
     });
 
+    it('waits for the originating pointer to release the right button', () => {
+      const onOpenChange = jest.fn();
+      const { getByText } = renderContext(onOpenChange);
+      const trigger = getByText('Trigger');
+
+      firePointerDown(trigger, { button: 2, pointerId: 1 });
+      fireContextMenu(trigger, { button: 2, pointerId: 1 });
+      firePointerUp(document, { button: 2, pointerId: 7 });
+      firePointerCancel(document, { pointerId: 7 });
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      firePointerUp(document, { button: 2, pointerId: 1 });
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onOpenChange).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ open: true }));
+    });
+
+    it('drops the pending opening when a chorded press ends with another button', () => {
+      const onOpenChange = jest.fn();
+      const { getByText } = renderContext(onOpenChange);
+      const trigger = getByText('Trigger');
+
+      firePointerDown(trigger, { button: 2, pointerId: 1 });
+      fireContextMenu(trigger, { button: 2, pointerId: 1 });
+      firePointerUp(document, { button: 0, pointerId: 1 });
+      firePointerUp(document, { button: 2, pointerId: 1 });
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      fireContextMenu(trigger, { button: 2, buttons: 0, pointerId: 1 });
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops the pending opening and secondary button tracking when the window loses focus', () => {
+      const onOpenChange = jest.fn();
+      const { getByText } = renderContext(onOpenChange);
+      const trigger = getByText('Trigger');
+
+      firePointerDown(trigger, { button: 2, pointerId: 1 });
+      fireContextMenu(trigger, { button: 2, pointerId: 1 });
+      fireEvent.blur(window);
+      firePointerUp(document, { button: 2, pointerId: 1 });
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      firePointerDown(trigger, { button: 2, pointerId: 1 });
+      fireEvent.blur(window);
+      fireContextMenu(trigger, { button: 2, buttons: 0, pointerId: 1 });
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits for the releasing pointer of a later contextmenu that skipped pointerdown', () => {
+      const onOpenChange = jest.fn();
+      const { getByText } = render(
+        <Popover openOnContext open={false} onOpenChange={onOpenChange}>
+          <PopoverTrigger disableButtonEnhancement>
+            <button>Trigger</button>
+          </PopoverTrigger>
+          <PopoverSurface>Content</PopoverSurface>
+        </Popover>,
+      );
+      const trigger = getByText('Trigger');
+
+      firePointerDown(trigger, { button: 2, pointerId: 1 });
+      fireContextMenu(trigger, { button: 2, pointerId: 1 });
+      firePointerUp(document, { button: 2, pointerId: 1 });
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+
+      fireContextMenu(trigger, { button: 2, buttons: 2, pointerId: 7 });
+      firePointerUp(document, { button: 2, pointerId: 1 });
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+
+      firePointerUp(document, { button: 2, pointerId: 7 });
+      expect(onOpenChange).toHaveBeenCalledTimes(2);
+    });
+
     it('keeps at most one pending pointerup listener', () => {
       const onOpenChange = jest.fn();
       const { getByText } = renderContext(onOpenChange);
@@ -237,51 +302,8 @@ describe('PopoverTrigger', () => {
       firePointerDown(trigger, { button: 2 });
       fireEvent.contextMenu(trigger, { button: 2 });
       firePointerCancel(document);
-      firePointerUp(document, { button: 0 });
       firePointerUp(document, { button: 2 });
 
-      expect(onOpenChange).not.toHaveBeenCalled();
-    });
-
-    it('drops the pending opening when the window loses focus', () => {
-      const onOpenChange = jest.fn();
-      const { getByText } = renderContext(onOpenChange);
-      const trigger = getByText('Trigger');
-
-      firePointerDown(trigger, { button: 2 });
-      fireEvent.contextMenu(trigger, { button: 2 });
-      fireEvent.blur(window);
-      firePointerUp(document, { button: 2 });
-
-      expect(onOpenChange).not.toHaveBeenCalled();
-    });
-
-    it('does not open on a primary button release from another pointer', () => {
-      const onOpenChange = jest.fn();
-      const { getByText } = renderContext(onOpenChange);
-      const trigger = getByText('Trigger');
-
-      firePointerDown(trigger, { button: 2, pointerId: 1 });
-      fireEvent.contextMenu(trigger, { button: 2 });
-      firePointerUp(document, { button: 0, pointerId: 2 });
-      expect(onOpenChange).not.toHaveBeenCalled();
-
-      firePointerUp(document, { button: 2, pointerId: 1 });
-      expect(onOpenChange).toHaveBeenCalledTimes(1);
-    });
-
-    it('drops the pending opening when the right-click ends with a chorded primary button release', () => {
-      const onOpenChange = jest.fn();
-      const { getByText } = renderContext(onOpenChange);
-      const trigger = getByText('Trigger');
-
-      firePointerDown(trigger, { button: 2, pointerId: 1 });
-      fireEvent.contextMenu(trigger, { button: 2 });
-      firePointerUp(document, { button: 0, pointerId: 1 });
-      expect(onOpenChange).not.toHaveBeenCalled();
-
-      // A later, unrelated secondary release must not open it at the stale coordinates.
-      firePointerUp(document, { button: 2, pointerId: 1 });
       expect(onOpenChange).not.toHaveBeenCalled();
     });
   });
@@ -349,7 +371,6 @@ describe('PopoverTrigger', () => {
           firePointerCancel(document);
         },
       ],
-      ['made with the secondary button', (trigger: HTMLElement) => firePointerDown(trigger, { button: 2 })],
     ])('forgets a press %s, so a later click without a press toggles from the current state', (_, press) => {
       const onOpenChange = jest.fn();
       const Example = ({ open }: { open: boolean }) => (
@@ -371,131 +392,6 @@ describe('PopoverTrigger', () => {
 
       expect(onOpenChange).toHaveBeenCalledTimes(1);
       expect(onOpenChange).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ open: false }));
-    });
-
-    it.each(['mouse', 'touch', 'pen'])('forgets a %s press released on the trigger without a click', pointerType => {
-      jest.useFakeTimers();
-      try {
-        const onOpenChange = jest.fn();
-        const Example = ({ open }: { open: boolean }) => (
-          <Popover open={open} onOpenChange={onOpenChange}>
-            <PopoverTrigger>
-              <button>Trigger</button>
-            </PopoverTrigger>
-            <PopoverSurface>Content</PopoverSurface>
-          </Popover>
-        );
-        const { getByText, rerender } = render(<Example open={false} />);
-        const trigger = getByText('Trigger');
-
-        firePointerDown(trigger, { button: 0, pointerType });
-        firePointerUp(trigger, { button: 0, pointerType });
-        act(() => {
-          jest.runAllTimers();
-        });
-        rerender(<Example open />);
-        act(() => {
-          trigger.click();
-        });
-
-        expect(onOpenChange).toHaveBeenCalledTimes(1);
-        expect(onOpenChange).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ open: false }));
-      } finally {
-        jest.useRealTimers();
-      }
-    });
-
-    it('still toggles from the pressed state when a touch release dispatches its click in a later task', () => {
-      jest.useFakeTimers();
-      try {
-        const onOpenChange = jest.fn();
-        const { getByText } = render(
-          <Popover defaultOpen onOpenChange={onOpenChange}>
-            <PopoverTrigger>
-              <button>Trigger</button>
-            </PopoverTrigger>
-            <PopoverSurface>Content</PopoverSurface>
-          </Popover>,
-        );
-        const trigger = getByText('Trigger');
-
-        firePointerDown(trigger, { button: 0, pointerType: 'touch' });
-        act(() => {
-          getByText('Content').hidePopover();
-        });
-        firePointerUp(trigger, { button: 0, pointerType: 'touch' });
-        act(() => {
-          jest.advanceTimersByTime(50);
-        });
-        fireEvent.click(trigger);
-
-        expect(trigger).toHaveAttribute('aria-expanded', 'false');
-        expect(onOpenChange).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ open: true }));
-      } finally {
-        jest.useRealTimers();
-      }
-    });
-
-    it('recognizes a release on a trigger inside a shadow root', async () => {
-      const host = document.createElement('div');
-      document.body.appendChild(host);
-      const shadowRoot = host.attachShadow({ mode: 'open' });
-      const onOpenChange = jest.fn();
-      try {
-        const { unmount } = render(
-          createPortal(
-            <Popover defaultOpen onOpenChange={onOpenChange}>
-              <PopoverTrigger>
-                <button>Trigger</button>
-              </PopoverTrigger>
-              <PopoverSurface>Content</PopoverSurface>
-            </Popover>,
-            shadowRoot,
-          ),
-        );
-        const trigger = shadowRoot.querySelector('button')!;
-
-        firePointerDown(trigger, { button: 0, composed: true });
-        act(() => {
-          shadowRoot.querySelector<HTMLElement>('[popover]')!.hidePopover();
-        });
-        await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
-        firePointerUp(trigger, { button: 0, composed: true });
-        fireEvent.click(trigger);
-
-        expect(trigger).toHaveAttribute('aria-expanded', 'false');
-        expect(onOpenChange).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ open: true }));
-        unmount();
-      } finally {
-        host.remove();
-      }
-    });
-
-    it('keeps the cleanup returned by a callback ref on a child nested in a Tooltip', () => {
-      const cleanup = jest.fn();
-      const ref = jest.fn((_node: HTMLButtonElement | null) => cleanup);
-      const Example = ({ label }: { label: string }) => (
-        <Popover>
-          <PopoverTrigger>
-            <Tooltip content="Tooltip" relationship="description">
-              <button ref={ref}>{label}</button>
-            </Tooltip>
-          </PopoverTrigger>
-          <PopoverSurface>Content</PopoverSurface>
-        </Popover>
-      );
-      const { getByRole, rerender, unmount } = render(<Example label="Trigger" />);
-
-      expect(ref).toHaveBeenCalledTimes(1);
-      expect(ref).toHaveBeenCalledWith(getByRole('button'));
-
-      rerender(<Example label="Trigger 2" />);
-      expect(ref).toHaveBeenCalledTimes(1);
-      expect(cleanup).not.toHaveBeenCalled();
-
-      unmount();
-      expect(cleanup).toHaveBeenCalledTimes(1);
-      expect(ref).not.toHaveBeenCalledWith(null);
     });
 
     it('does not toggle when the child onClick prevents default', () => {
