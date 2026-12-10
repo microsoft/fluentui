@@ -3,10 +3,9 @@ import { act, fireEvent, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Field } from '@fluentui/react-field';
 import { Combobox } from './Combobox';
-import { useComboboxBase_unstable, useCombobox_unstable } from './useCombobox';
+import { useCombobox_unstable } from './useCombobox';
 import { renderCombobox_unstable } from './renderCombobox';
 import { useComboboxContextValues } from '../../contexts/useComboboxContextValues';
-import { pressTabWithTabsterMoveFocus } from '../../testing/pressTabWithTabsterMoveFocus';
 import { Option } from '../Option/index';
 import { isConformant } from '../../testing/isConformant';
 import { resetIdsForTests } from '@fluentui/react-utilities';
@@ -1389,77 +1388,18 @@ describe('Combobox', () => {
     });
   });
 
-  describe('tabster:movefocus', () => {
-    const ComboboxBase = React.forwardRef<HTMLInputElement, ComboboxProps>((props, ref) => {
-      const state = useComboboxBase_unstable(props, ref) as ComboboxState;
-      return renderCombobox_unstable(state, useComboboxContextValues(state));
-    });
+  it('assigns both ref and input.ref to the input element', () => {
+    const ref = React.createRef<HTMLInputElement>();
+    const inputRef = React.createRef<HTMLInputElement>();
+    const { getByRole } = render(
+      <Combobox ref={ref} input={{ ref: inputRef }}>
+        <Option>Red</Option>
+      </Combobox>,
+    );
+    const combobox = getByRole('combobox');
 
-    it('selects the active option when Tabster moves focus from an open single-select combobox', () => {
-      const onOptionSelect = jest.fn();
-      const { getByRole } = render(
-        <Combobox defaultOpen onOptionSelect={onOptionSelect}>
-          <Option>Red</Option>
-          <Option>Green</Option>
-        </Combobox>,
-      );
-
-      pressTabWithTabsterMoveFocus(getByRole('combobox'));
-
-      expect(onOptionSelect).toHaveBeenCalledTimes(1);
-      expect(onOptionSelect.mock.calls[0][1]).toMatchObject({ optionValue: 'Red', selectedOptions: ['Red'] });
-    });
-
-    it('selects the active option when Tabster moves focus with useComboboxBase_unstable', () => {
-      const onOptionSelect = jest.fn();
-      const { getByRole } = render(
-        <ComboboxBase defaultOpen onOptionSelect={onOptionSelect}>
-          <Option>Red</Option>
-          <Option>Green</Option>
-        </ComboboxBase>,
-      );
-
-      pressTabWithTabsterMoveFocus(getByRole('combobox'));
-
-      expect(onOptionSelect).toHaveBeenCalledTimes(1);
-      expect(onOptionSelect.mock.calls[0][1]).toMatchObject({ optionValue: 'Red', selectedOptions: ['Red'] });
-    });
-
-    it('selects the active option on Tab keydown with useComboboxBase_unstable', () => {
-      const onOptionSelect = jest.fn();
-      const { getByRole } = render(
-        <ComboboxBase defaultOpen onOptionSelect={onOptionSelect}>
-          <Option>Red</Option>
-          <Option>Green</Option>
-        </ComboboxBase>,
-      );
-
-      fireEvent.keyDown(getByRole('combobox'), { key: 'Tab' });
-
-      expect(onOptionSelect).toHaveBeenCalledTimes(1);
-      expect(onOptionSelect.mock.calls[0][1]).toMatchObject({ optionValue: 'Red', selectedOptions: ['Red'] });
-    });
-
-    it('selects once when both Tabster and React handle the same Tab keydown, and keeps consumer refs', () => {
-      const onOptionSelect = jest.fn();
-      const ref = React.createRef<HTMLInputElement>();
-      const inputRef = React.createRef<HTMLInputElement>();
-      const { getByRole } = render(
-        <Combobox defaultOpen onOptionSelect={onOptionSelect} ref={ref} input={{ ref: inputRef }}>
-          <Option>Red</Option>
-          <Option>Green</Option>
-        </Combobox>,
-      );
-      const combobox = getByRole('combobox');
-
-      expect(ref.current).toBe(combobox);
-      expect(inputRef.current).toBe(combobox);
-
-      pressTabWithTabsterMoveFocus(combobox, { propagateKeyDown: true });
-
-      expect(onOptionSelect).toHaveBeenCalledTimes(1);
-      expect(onOptionSelect.mock.calls[0][1]).toMatchObject({ optionValue: 'Red', selectedOptions: ['Red'] });
-    });
+    expect(ref.current).toBe(combobox);
+    expect(inputRef.current).toBe(combobox);
   });
 
   /* eslint-disable @typescript-eslint/no-deprecated -- verifies backwards compatibility of deprecated state */

@@ -5,8 +5,15 @@ import { FluentProvider } from '@fluentui/react-provider';
 import { teamsLightTheme } from '@fluentui/react-theme';
 import { useTabsterAttributes } from '@fluentui/react-tabster';
 
-import { Combobox, Dropdown, Option } from '@fluentui/react-combobox';
-import type { ComboboxProps } from '@fluentui/react-combobox';
+import {
+  Combobox,
+  Dropdown,
+  Option,
+  renderCombobox_unstable,
+  useComboboxBase_unstable,
+  useComboboxContextValues,
+} from '@fluentui/react-combobox';
+import type { ComboboxProps, ComboboxState, OptionOnSelectData, SelectionEvents } from '@fluentui/react-combobox';
 
 import { triggerSelector, listboxSelector, triggerId } from '../../testing/selectors';
 import type { JSXElement } from '@fluentui/react-utilities';
@@ -132,6 +139,21 @@ describe('Combobox controlling open/close state', () => {
 });
 
 describe('Combobox tab selection', () => {
+  let cleanupMoveFocus: (() => void) | undefined;
+
+  afterEach(() => {
+    const cleanup = cleanupMoveFocus;
+    cleanupMoveFocus = undefined;
+    cleanup?.();
+  });
+
+  const listenForMoveFocus = (onMoveFocus: EventListener) => {
+    cy.document().then(doc => {
+      doc.addEventListener('tabster:movefocus', onMoveFocus);
+      cleanupMoveFocus = () => doc.removeEventListener('tabster:movefocus', onMoveFocus);
+    });
+  };
+
   it('commits once before leaving a real Tabster root', () => {
     const onMoveFocus = cy.stub().as('onMoveFocus');
     const onOptionSelect = cy
@@ -149,7 +171,7 @@ describe('Combobox tab selection', () => {
         <button id="after">After</button>
       </>,
     );
-    cy.document().then(doc => doc.addEventListener('tabster:movefocus', onMoveFocus));
+    listenForMoveFocus(onMoveFocus);
     cy.get('#combobox').focus().realPress('ArrowDown');
     cy.get('#combobox').should('have.attr', 'aria-activedescendant').realPress('Tab');
 
@@ -157,7 +179,45 @@ describe('Combobox tab selection', () => {
     cy.get('@onOptionSelect').should('have.been.calledOnce');
     cy.focused().should('have.id', 'after');
     cy.get('#combobox').should('have.value', 'Cat').and('have.attr', 'aria-expanded', 'false');
-    cy.document().then(doc => doc.removeEventListener('tabster:movefocus', onMoveFocus));
+  });
+
+  it('commits once before leaving a real Tabster root with useComboboxBase_unstable', () => {
+    const ComboboxBase = React.forwardRef<HTMLInputElement, ComboboxProps>((props, ref) => {
+      const state = useComboboxBase_unstable(props, ref) as ComboboxState;
+      return renderCombobox_unstable(state, useComboboxContextValues(state));
+    });
+    const onMoveFocus = cy.stub().as('onMoveFocus');
+    const onOptionSelect = cy
+      .stub()
+      .callsFake((event: SelectionEvents, data: OptionOnSelectData) => {
+        expect(event.type).to.equal('keydown');
+        expect((event as React.KeyboardEvent<HTMLElement>).key).to.equal('Tab');
+        expect(event.currentTarget.ownerDocument.activeElement).to.equal(event.currentTarget);
+        expect(data.optionValue).to.equal('Cat');
+        expect(data.selectedOptions).to.deep.equal(['Cat']);
+      })
+      .as('onOptionSelect');
+
+    mount(
+      <>
+        <TabsterRoot>
+          <ComboboxBase id="combobox" expandIcon={{ tabIndex: -1 }} onOptionSelect={onOptionSelect}>
+            {['Cat', 'Dog', 'Ferret'].map(option => (
+              <Option key={option}>{option}</Option>
+            ))}
+          </ComboboxBase>
+        </TabsterRoot>
+        <button id="after">After</button>
+      </>,
+    );
+    listenForMoveFocus(onMoveFocus);
+    cy.get('#combobox').focus().realPress('ArrowDown');
+    cy.get('#combobox').should('have.attr', 'aria-activedescendant').realPress('Tab');
+
+    cy.get('@onMoveFocus').should('have.been.called');
+    cy.get('@onOptionSelect').should('have.been.calledOnce');
+    cy.focused().should('have.id', 'after');
+    cy.get('#combobox').should('have.value', 'Cat').and('have.attr', 'aria-expanded', 'false');
   });
 
   (['Tab', ['Shift', 'Tab'] as ['Shift', 'Tab']] as const).forEach(keypress => {
