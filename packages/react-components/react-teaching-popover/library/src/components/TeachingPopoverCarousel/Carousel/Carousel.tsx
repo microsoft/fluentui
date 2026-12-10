@@ -2,7 +2,6 @@
 
 import * as React from 'react';
 import {
-  isHTMLElement,
   useMergedRefs,
   useControllableState,
   useEventCallback,
@@ -12,9 +11,22 @@ import { useAnnounce, useFluent_unstable as useFluent } from '@fluentui/react-sh
 
 import { CAROUSEL_ACTIVE_ITEM, CAROUSEL_ITEM } from './constants';
 import { useCarouselWalker_unstable } from './useCarouselWalker';
-import { createCarouselStore } from './createCarouselStore';
+import { createCarouselStore, type InternalCarouselStore } from './createCarouselStore';
 import type { CarouselStore, UseCarouselOptions } from './Carousel.types';
 import type { CarouselContextValue } from './CarouselContext';
+
+const syncStoreWithRoot = (store: InternalCarouselStore, root: HTMLElement | null): void => {
+  const values: string[] = [];
+  if (root) {
+    const items = root.querySelectorAll(`[${CAROUSEL_ITEM}]`);
+    for (let i = 0; i < items.length; i++) {
+      values.push(items[i].getAttribute(CAROUSEL_ITEM)!);
+    }
+  }
+
+  // A single atomic update: subscribers never observe an intermediate empty snapshot.
+  store.setValues(values);
+};
 
 // TODO: Migrate this into an external @fluentui/carousel component
 // For now, we won't export this publicly, is only for internal TeachingPopover use until stabilized.
@@ -43,6 +55,8 @@ export function useCarousel_unstable(options: UseCarouselOptions): {
     initialState: null,
   });
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const releaseRootRef = React.useRef<(() => void) | undefined>(undefined);
+  const isMountedRef = React.useRef(false);
 
   const { announce } = useAnnounce();
 
@@ -94,71 +108,88 @@ export function useCarousel_unstable(options: UseCarouselOptions): {
     }, [value]);
   }
 
-  React.useEffect(() => {
-    const allItems = rootRef.current?.querySelectorAll(`[${CAROUSEL_ITEM}]`)!;
-
-    for (let i = 0; i < allItems.length; i++) {
-      store.addValue(allItems.item(i).getAttribute(CAROUSEL_ITEM)!);
-    }
-
-    return () => {
-      store.clear();
-    };
-  }, [store]);
-
-  React.useEffect(() => {
-    if (!win) {
-      return;
-    }
-
-    const config: MutationObserverInit = {
-      attributes: true,
-      attributeFilter: [CAROUSEL_ITEM, CAROUSEL_ACTIVE_ITEM],
-      childList: true,
-      subtree: true,
-    };
-
-    // Callback function to execute when mutations are observed
-    const callback: MutationCallback = mutationList => {
-      for (const mutation of mutationList) {
-        for (const addedNode of Array.from(mutation.addedNodes)) {
-          if (isHTMLElement(addedNode) && addedNode.hasAttribute(CAROUSEL_ITEM)) {
-            const newValue = addedNode.getAttribute(CAROUSEL_ITEM)!;
-            const newNode = carouselWalker.find(newValue);
-            if (!newNode?.value) {
-              return;
-            }
-
-            const previousNode = carouselWalker.prevPage(newNode?.value);
-            store.insertValue(newValue, previousNode?.value ?? null);
+  // A callback ref rather than an effect, so a root attached after the first render (or replaced) still gets
+  // scanned and observed, without an extra render.
+  const observeRoot = React.useCallback(
+    (root: HTMLDivElement | null) => {
+      releaseRootRef.current?.();
+      releaseRootRef.current = undefined;
+      if (!root) {
+        // The store is not cleared synchronously: a callback ref that changes identity detaches and re-attaches the
+        // same root in one commit, and an intermediate empty snapshot would re-render store subscribers forever.
+        // An owner commit syncs the store in the layout effect below, a root detached by a child's own state is
+        // cleared once the commit is over unless a root was attached in the meantime.
+        Promise.resolve().then(() => {
+          if (!rootRef.current) {
+            syncStoreWithRoot(store, null);
           }
-        }
-
-        for (const removedNode of Array.from(mutation.removedNodes)) {
-          if (isHTMLElement(removedNode) && removedNode?.hasAttribute(CAROUSEL_ITEM)) {
-            const removedValue = removedNode.getAttribute(CAROUSEL_ITEM)!;
-
-            store.removeValue(removedValue);
-          }
-        }
+        });
+        return;
       }
 
-      // Selector-based context updates can commit cards after the carousel's layout effect.
-      announcePage();
-    };
+      syncStoreWithRoot(store, root);
 
-    // Create an observer instance linked to the callback function
-    const observer = new win.MutationObserver(callback);
+      if (pendingAnnouncementRef.current !== null) {
+        // The owner's layout effect does not run when a child mounts the root from its own state. Deferred so the
+        // event callback is never invoked from a mounting ref callback, it is a no-op once the announcement is made.
+        Promise.resolve().then(() => {
+          if (isMountedRef.current && rootRef.current === root) {
+            announcePage();
+          }
+        });
+      }
 
-    // Start observing the target node for configured mutations
-    observer.observe(rootRef.current!, config);
+      // `targetDocument` can be omitted from the provider context, the mounted root still has a window.
+      const observerWin = win ?? root.ownerDocument?.defaultView;
+      if (!observerWin) {
+        return;
+      }
 
-    // Later, you can stop observing
+      const config: MutationObserverInit = {
+        attributes: true,
+        attributeFilter: [CAROUSEL_ITEM, CAROUSEL_ACTIVE_ITEM],
+        childList: true,
+        subtree: true,
+      };
+
+      // Rescanning (rather than patching the store per mutation) also covers a mounted card whose `value` changes
+      // in place, which keeps the store in the same order the carousel walker navigates.
+      const callback: MutationCallback = () => {
+        syncStoreWithRoot(store, root);
+        // Selector-based context updates can commit cards after the carousel's layout effect.
+        announcePage();
+      };
+
+      const observer = new observerWin.MutationObserver(callback);
+      observer.observe(root, config);
+
+      // A pending announcement survives a detach: a callback ref that changes identity re-attaches the same root.
+      releaseRootRef.current = () => observer.disconnect();
+    },
+    [announcePage, store, win],
+  );
+
+  // Runs after every carousel commit, once cards are committed and the root is (re-)attached. It keeps the store in
+  // sync before the observer's microtask, and announces a destination card whose mutation records were dropped by
+  // re-attaching the root.
+  useIsomorphicLayoutEffect(() => {
+    syncStoreWithRoot(store, rootRef.current);
+    announcePage();
+  });
+
+  useIsomorphicLayoutEffect(() => {
+    isMountedRef.current = true;
     return () => {
-      observer.disconnect();
-      pendingAnnouncementRef.current = null;
+      isMountedRef.current = false;
     };
-  }, [announcePage, carouselWalker, store, win]);
+  }, []);
+
+  React.useEffect(
+    () => () => {
+      pendingAnnouncementRef.current = null;
+    },
+    [],
+  );
 
   const updateSlide = useEventCallback(
     (event: React.MouseEvent<HTMLButtonElement | HTMLAnchorElement>, newValue: string) => {
@@ -166,6 +197,13 @@ export function useCarousel_unstable(options: UseCarouselOptions): {
       onValueChange?.(event, { event, type: 'click', value: newValue });
     },
   );
+
+  // A detached carousel has no slides to select.
+  const selectPageByValue: CarouselContextValue['selectPageByValue'] = useEventCallback((event, newValue) => {
+    if (rootRef.current) {
+      updateSlide(event, newValue);
+    }
+  });
 
   const selectPageByDirection: CarouselContextValue['selectPageByDirection'] = useEventCallback((event, direction) => {
     const active = carouselWalker.active();
@@ -185,12 +223,12 @@ export function useCarousel_unstable(options: UseCarouselOptions): {
   });
 
   return {
-    carouselRef: useMergedRefs(rootRef, carouselRef),
+    carouselRef: useMergedRefs(rootRef, carouselRef, observeRoot),
     carousel: {
       store,
       value,
       selectPageByDirection,
-      selectPageByValue: updateSlide,
+      selectPageByValue,
     },
   };
 }

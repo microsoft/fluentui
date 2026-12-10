@@ -22,10 +22,10 @@ export const useTeachingPopoverCarouselBase_unstable = (
   ref: React.Ref<HTMLDivElement>,
 ): TeachingPopoverCarouselBaseState => {
   const { announcement, defaultValue, value, onValueChange, onFinish, ...rest } = props;
-  const toggleOpen = usePopoverContext_unstable(c => c.toggleOpen);
+  const setOpen = usePopoverContext_unstable(c => c.setOpen);
   const handleFinish: TeachingPopoverCarouselProps['onFinish'] = useEventCallback((event, data) => {
     onFinish?.(event, data);
-    toggleOpen(event as React.MouseEvent<HTMLElement>);
+    setOpen(event as React.MouseEvent<HTMLElement>, false);
   });
 
   const { carousel, carouselRef } = useCarousel_unstable({
