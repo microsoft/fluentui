@@ -16,7 +16,8 @@ export function useLineChartSceneMotion(
 ): LineChartPlotContext {
   const chartWindow = getWindow();
   const media = React.useMemo(() => chartWindow?.matchMedia?.('(prefers-reduced-motion: reduce)'), [chartWindow]);
-  const [osReducedMotion, setOsReducedMotion] = React.useState(() => media?.matches ?? false);
+  // Initialize to false so SSR and initial hydration match; layout effect syncs OS preference before paint.
+  const [osReducedMotion, setOsReducedMotion] = React.useState(false);
   const [state, setState] = React.useState<LineChartMotionState>(() =>
     advanceLineChartMotion(undefined, target, motion, 0, osReducedMotion),
   );

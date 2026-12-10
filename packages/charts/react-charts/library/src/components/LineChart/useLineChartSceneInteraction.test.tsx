@@ -1099,4 +1099,35 @@ describe('useLineChartSceneInteraction', () => {
     expect(document.activeElement).toBe(svg);
     expect(lastChange(onChange)).toMatchObject({ reason: 'focus-reconcile', state: { activeX: 2 } });
   });
+
+  it('sorts unsorted continuous xValues without mutating caller input for pointer hit and keyboard slot order', () => {
+    const onChange = jest.fn();
+    const plot = scene([
+      [0, 10],
+      [5, 20],
+      [10, 30],
+    ]);
+    const callerSlots = [10, 0, 5];
+    const view = render(
+      <Harness
+        plot={plot}
+        options={{ mode: 'nearest-x', keyboardMode: 'slots', xValues: callerSlots }}
+        onChange={onChange}
+      />,
+    );
+    expect(callerSlots).toEqual([10, 0, 5]);
+    const svg = view.getByLabelText('chart') as unknown as SVGSVGElement;
+    // Harness CTM maps clientX = svgX * 2 (scale = 2, offset = 0).
+    pointer(svg, plot.projectX(10)! * 2, 50);
+    expect(lastChange(onChange).state.activeX).toBe(10);
+
+    // Keyboard navigation walks sorted slots ascending: 0 -> 5 -> 10.
+    act(() => svg.focus());
+    fireEvent.keyDown(svg, { key: 'Home' });
+    expect(lastChange(onChange).state.activeX).toBe(0);
+    fireEvent.keyDown(svg, { key: 'ArrowRight' });
+    expect(lastChange(onChange).state.activeX).toBe(5);
+    fireEvent.keyDown(svg, { key: 'ArrowRight' });
+    expect(lastChange(onChange).state.activeX).toBe(10);
+  });
 });

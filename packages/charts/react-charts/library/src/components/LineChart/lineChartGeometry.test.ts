@@ -536,4 +536,27 @@ describe('LineChart exact clipped hits', () => {
     const inside = geometry([source([[0, 50]])]);
     expect(hitTestLineChart(inside, { x: 0, y: 50 }, 0, plotRect)).toMatchObject({ withinRadius: true, distance: 0 });
   });
+
+  it('skips baseline fill projection when plotRect has zero drawable size while still validating fill options', () => {
+    const zeroLayout: LineChartPlotContext = {
+      ...layout(),
+      plotRect: { x: 0, y: 0, width: 0, height: 0 },
+      projectX: () => undefined,
+      projectY: () => undefined,
+    };
+    const valid = source([
+      [0, 10],
+      [100, 20],
+    ]);
+    valid.baselineFill = { value: 0, opacity: 0.4 };
+    const [resolved] = createLineChartGeometry({ data: { lineChartData: [valid] } }, zeroLayout, 'zero');
+    expect(resolved.baselineFill?.geometry).toEqual({ status: 'empty', reason: 'no-observations' });
+
+    const invalid = source([
+      [0, 10],
+      [100, 20],
+    ]);
+    invalid.baselineFill = { value: Number.NaN };
+    expect(() => createLineChartGeometry({ data: { lineChartData: [invalid] } }, zeroLayout, 'zero')).toThrow();
+  });
 });

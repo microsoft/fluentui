@@ -671,4 +671,29 @@ describe('useLineChartSceneMotion', () => {
     view.unmount();
     expect(preferenceChange).toBeUndefined();
   });
+
+  it('initializes reduced-motion consistently with SSR before layout effect syncs OS preference', () => {
+    window.matchMedia = jest.fn().mockReturnValue({
+      matches: true,
+      addEventListener: (_event: string, callback: (event: MediaQueryListEvent) => void) => {
+        preferenceChange = callback;
+      },
+      removeEventListener: () => {
+        preferenceChange = undefined;
+      },
+    });
+    const target = scene([line('a')]);
+    const renderSnapshots: { reducedMotion: boolean; phase: string }[] = [];
+    const Probe = (): null => {
+      const displayed = useLineChartSceneMotion(target, motion);
+      renderSnapshots.push({ reducedMotion: displayed.reducedMotion, phase: displayed.series[0].phase });
+      return null;
+    };
+    const view = render(React.createElement(Probe));
+    // First render matches SSR (reducedMotion: false), then layout effect settles before paint.
+    expect(renderSnapshots[0]).toEqual({ reducedMotion: false, phase: 'enter' });
+    expect(renderSnapshots[renderSnapshots.length - 1]).toEqual({ reducedMotion: true, phase: 'present' });
+    expect(frames.size).toBe(0);
+    view.unmount();
+  });
 });

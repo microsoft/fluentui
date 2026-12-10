@@ -1015,3 +1015,131 @@ it('invalidates saved keyboard slot when controlled state is externally cleared 
   expect(changes[changes.length - 1].reason).toBe('leave');
   expect(changes[changes.length - 1].state.activeX).toBeUndefined();
 });
+
+it('measures xAxisLabelRows using untransformed layout dimensions rather than transformed bounding rects', () => {
+  let committedPlot: LineChartPlotContext | undefined;
+  const scrollHeightDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight');
+  const offsetHeightDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+  Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => 20 });
+  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => 20 });
+  jest.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+    x: 0,
+    y: 0,
+    width: 400,
+    height: 40,
+    top: 0,
+    left: 0,
+    right: 400,
+    bottom: 40,
+    toJSON: () => ({}),
+  });
+  try {
+    const props = continuousProps();
+    render(
+      <LineChart
+        {...props}
+        xAxisLabelRows={[
+          {
+            key: 'summary',
+            layout: 'measured',
+            minHeight: 12,
+            onRender: ({ plot }) => {
+              committedPlot = plot;
+              return <div>Row</div>;
+            },
+          },
+        ]}
+      />,
+    );
+    expect(committedPlot?.xAxisLabelRows[0]?.rect.height).toBe(20);
+  } finally {
+    if (scrollHeightDescriptor) {
+      Object.defineProperty(HTMLElement.prototype, 'scrollHeight', scrollHeightDescriptor);
+    } else {
+      delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
+    }
+    if (offsetHeightDescriptor) {
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', offsetHeightDescriptor);
+    } else {
+      delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight;
+    }
+  }
+});
+
+it('applies React-style px units to numeric CSS lengths in tickLabelStyle while keeping unitless properties unitless', () => {
+  const props = continuousProps();
+  props.xAxis = {
+    axis: {
+      tickLabelStyle: {
+        fontSize: 20,
+        fontWeight: 600,
+        opacity: 0.75,
+        letterSpacing: 1.5,
+      },
+    },
+  };
+  const { container } = render(<LineChart {...props} />);
+  const tickText = container.querySelector<SVGTextElement>('.tick text');
+  expect(tickText).not.toBeNull();
+  expect(tickText!.style.fontSize).toBe('20px');
+  expect(tickText!.style.fontWeight).toBe('600');
+  expect(tickText!.style.opacity).toBe('0.75');
+  expect(tickText!.style.letterSpacing).toBe('1.5px');
+});
+
+it('keeps color-fill bars visible in the scene renderer when only a colorFillBar legend is selected in multi-select mode', () => {
+  // Override the default 300px global getBoundingClientRect mock for the legend container so svg keeps drawable height.
+  jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const isLegend = this.className?.toString().includes('legendContainer');
+    const height = isLegend ? 24 : 300;
+    return { x: 0, y: 0, width: 600, height, top: 0, left: 0, right: 600, bottom: height, toJSON: () => ({}) };
+  });
+  const props = continuousProps();
+  props.hideLegend = false;
+  const { container } = render(
+    <LineChart
+      {...props}
+      colorFillBars={[
+        {
+          legend: 'Alert Window',
+          color: 'red',
+          data: [{ startX: 0, endX: 2 }],
+        },
+      ]}
+      legendProps={{ canSelectMultipleLegends: true, allowFocusOnLegends: true }}
+    />,
+  );
+  const barOption = screen.getByRole('option', { name: 'Alert Window' });
+  fireEvent.click(barOption);
+  // Line strokes are hidden when only the fill-bar legend is selected, while the fill bar remains visible.
+  expect(container.querySelectorAll('[data-line-chart-series-paint="true"] path')).toHaveLength(0);
+  const fillRects = Array.from(container.querySelectorAll('svg rect')).filter(
+    rect => rect.getAttribute('fill') === 'red' && Number(rect.getAttribute('height')) > 0,
+  );
+  expect(fillRects.length).toBeGreaterThan(0);
+});
+
+it('renders a responsive chart with baselineFill without throwing before container measurement', () => {
+  jest.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    toJSON: () => ({}),
+  });
+  const props = continuousProps();
+  props.width = undefined;
+  props.data = {
+    lineChartData: [
+      {
+        ...props.data.lineChartData![0],
+        baselineFill: { value: 0 },
+      },
+    ],
+  };
+  expect(() => render(<LineChart {...props} />)).not.toThrow();
+});

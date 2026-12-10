@@ -50,6 +50,73 @@ function createAxisProjection(axis: LineChartResolvedAxis, plot: LineChartPlotCo
   return scale;
 }
 
+// CSS properties whose numeric values are unitless (matching React's style conversion).
+const UNITLESS_CSS_PROPERTIES = new Set([
+  'animationIterationCount',
+  'aspectRatio',
+  'borderImageOutset',
+  'borderImageSlice',
+  'borderImageWidth',
+  'boxFlex',
+  'boxFlexGroup',
+  'boxOrdinalGroup',
+  'columnCount',
+  'columns',
+  'fillOpacity',
+  'flex',
+  'flexGrow',
+  'flexNegative',
+  'flexOrder',
+  'flexPositive',
+  'flexShrink',
+  'floodOpacity',
+  'fontWeight',
+  'gridArea',
+  'gridColumn',
+  'gridColumnEnd',
+  'gridColumnSpan',
+  'gridColumnStart',
+  'gridRow',
+  'gridRowEnd',
+  'gridRowSpan',
+  'gridRowStart',
+  'lineClamp',
+  'lineHeight',
+  'opacity',
+  'order',
+  'orphans',
+  'scale',
+  'stopOpacity',
+  'strokeDashoffset',
+  'strokeMiterlimit',
+  'strokeOpacity',
+  'strokeWidth',
+  'tabSize',
+  'widows',
+  'zIndex',
+  'zoom',
+]);
+
+function applyCssProperties(element: SVGTextElement, style: React.CSSProperties): void {
+  const targetStyle = element.style as unknown as Record<string, string>;
+  for (const [key, rawValue] of Object.entries(style)) {
+    if (rawValue === undefined || rawValue === null) {
+      continue;
+    }
+    const value =
+      typeof rawValue === 'number'
+        ? rawValue === 0 || UNITLESS_CSS_PROPERTIES.has(key) || key.startsWith('--')
+          ? String(rawValue)
+          : `${rawValue}px`
+        : String(rawValue);
+    if (key.startsWith('--')) {
+      element.style.setProperty(key, value);
+    } else {
+      targetStyle[key] = value;
+    }
+  }
+}
+
 /** Native D3 tick generation/label wrapping consumes only the committed scene projection. */
 export const LineChartSceneAxis = ({
   axis,
@@ -94,7 +161,7 @@ export const LineChartSceneAxis = ({
     text.attr('fill', tokens.colorNeutralForeground1).attr('style', null);
     if (presentation?.tickLabelStyle) {
       for (const element of text.nodes()) {
-        Object.assign(element.style, presentation.tickLabelStyle);
+        applyCssProperties(element, presentation.tickLabelStyle);
       }
     }
     // These helpers are the same native label layout paths used by CartesianChart.

@@ -117,6 +117,9 @@ function createIndex(plot: LineChartPlotContext, xValues: LineChartXValue[] | un
   let slots: LineChartXValue[];
   if (xValues !== undefined) {
     slots = xValues.filter(slot => isSlotInPlot(plot, slot));
+    if (plot.xScale.kind !== 'category') {
+      slots.sort((a, b) => Number(a) - Number(b));
+    }
   } else if (plot.xScale.kind === 'category') {
     slots = plot.xScale.domain.filter(value => observations.has(xKey(value)) && isSlotInPlot(plot, value));
   } else {

@@ -25,11 +25,13 @@ export const LineChartSceneColorFillBars = ({
   plot,
   id,
   baseline,
+  fallbackTop,
 }: {
   bars: ColorFillBarsProps[];
   plot: LineChartPlotContext;
   id: string;
   baseline: number;
+  fallbackTop?: number;
 }): JSXElement => {
   if (!bars.length) {
     return <></>;
@@ -40,7 +42,7 @@ export const LineChartSceneColorFillBars = ({
       position = Math.min(position, topPosition(series.points));
     }
   }
-  const top = Number.isFinite(position) ? position : undefined;
+  const top = Number.isFinite(position) ? position : fallbackTop;
   const bottom = plot.projectY('y', baseline);
   if (top === undefined || bottom === undefined) {
     return <></>;

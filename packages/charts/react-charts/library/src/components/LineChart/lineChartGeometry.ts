@@ -453,8 +453,11 @@ function resolveBaselineFill(
   if (!fill) {
     return undefined;
   }
-  const baseline = layout.projectY(scaleKey, fill.value);
-  if (!Number.isFinite(fill.value) || baseline === undefined || !Number.isFinite(baseline)) {
+  if (!Number.isFinite(fill.value)) {
+    throw new Error('LineChart baseline fill must have a finite value valid for its y scale.');
+  }
+  const yScale = layout.yScales.find(scale => scale.key === scaleKey);
+  if (!yScale || (yScale.scaleType === 'log' && fill.value <= 0)) {
     throw new Error('LineChart baseline fill must have a finite value valid for its y scale.');
   }
   if (fill.opacity !== undefined && (!Number.isFinite(fill.opacity) || fill.opacity < 0 || fill.opacity > 1)) {
@@ -480,6 +483,23 @@ function resolveBaselineFill(
       }
       previous = stop.offset;
     }
+  }
+  if (layout.plotRect.width <= 0 || layout.plotRect.height <= 0) {
+    return {
+      baselineValue: fill.value,
+      baselinePosition: layout.plotRect.y + layout.plotRect.height,
+      color: fill.color === undefined ? color : getColorFromToken(fill.color),
+      opacity: fill.opacity ?? 0.2,
+      gradientId: fill.gradient ? gradientId : undefined,
+      geometry: {
+        status: 'empty',
+        reason: points.length ? 'zero-width' : 'no-observations',
+      },
+    };
+  }
+  const baseline = layout.projectY(scaleKey, fill.value);
+  if (baseline === undefined || !Number.isFinite(baseline)) {
+    throw new Error('LineChart baseline fill must have a finite value valid for its y scale.');
   }
   const runs = segments
     .filter(segment => segment.screenXBounds[0] !== segment.screenXBounds[1])
