@@ -270,8 +270,10 @@ async function transpileFile(options: {
       plugins: [
         (): PluginObj => ({
           visitor: {
-            ArrowFunctionExpression: (arrow: NodePath<types.ArrowFunctionExpression>) => {
-              arrow.ensureBlock();
+            ArrowFunctionExpression: {
+              enter(arrow: NodePath<types.ArrowFunctionExpression>) {
+                arrow.ensureBlock();
+              },
             },
           },
         }),
