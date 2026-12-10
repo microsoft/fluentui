@@ -10,6 +10,39 @@ import { usePopoverContext } from './popoverContext';
 import { usePopover, usePopoverContextValues } from './usePopover';
 
 describe('Popover', () => {
+  describe('surface id', () => {
+    it.each([
+      { name: 'uses the surface id', surfaceId: 'help', popoverId: undefined, expectedId: 'help' },
+      { name: 'falls back to the Popover id', surfaceId: undefined, popoverId: 'outer', expectedId: 'outer' },
+      { name: 'prefers the surface id over the Popover id', surfaceId: 'help', popoverId: 'outer', expectedId: 'help' },
+      {
+        name: 'generates an id when neither is given',
+        surfaceId: undefined,
+        popoverId: undefined,
+        expectedId: undefined,
+      },
+    ])('$name', ({ surfaceId, popoverId, expectedId }) => {
+      const { getByRole } = render(
+        <Popover open id={popoverId}>
+          <PopoverTrigger>
+            <button>Trigger</button>
+          </PopoverTrigger>
+          <PopoverSurface id={surfaceId}>Body</PopoverSurface>
+        </Popover>,
+      );
+      const surface = getByRole('group', { hidden: true });
+      const trigger = getByRole('button', { name: 'Trigger' });
+
+      if (expectedId) {
+        expect(surface).toHaveAttribute('id', expectedId);
+      } else {
+        expect(surface.id).toMatch(/^fui-popover-surface-/);
+      }
+      expect(trigger).toHaveAttribute('aria-controls', surface.id);
+      expect(trigger).toHaveAttribute('aria-details', surface.id);
+    });
+  });
+
   it('ignores the removed trapFocus prop and opens non-modally', () => {
     const showModal = jest.spyOn(HTMLDialogElement.prototype, 'showModal');
     try {
