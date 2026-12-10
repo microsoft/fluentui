@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic */
 /** @jsxImportSource @fluentui/react-jsx-runtime */
-import { assertSlots } from '@fluentui/react-utilities';
+import { jsxs } from 'react/jsx-runtime';
+import { assertSlots, isResolvedShorthand } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
 import type { TableBodyState, TableBodySlots } from './TableBody.types';
 import * as React from 'react';
@@ -13,33 +14,49 @@ const isFragment = (
   child: React.ReactElement,
 ): child is React.ReactElement<React.ComponentProps<typeof React.Fragment>> => child.type === React.Fragment;
 
-const hasCustomSlot = (value: unknown): boolean =>
-  value !== undefined &&
-  (value === null ||
-    typeof value !== 'object' ||
-    React.isValidElement(value) ||
-    Array.isArray(value) ||
-    'as' in value ||
-    ('children' in value && typeof value.children === 'function'));
+const isCollection = (child: React.ReactNode): child is Iterable<React.ReactNode> =>
+  typeof child === 'object' &&
+  child !== null &&
+  Symbol.iterator in child &&
+  typeof child[Symbol.iterator] === 'function';
 
-const hasCustomRadioIndicator = (radioIndicator: TableSelectionCellProps['radioIndicator']): boolean => {
+type RadioIndicator = NonNullable<TableSelectionCellProps['radioIndicator']>;
+
+const hasCustomSlot = (slot: RadioIndicator | RadioIndicator['root'] | RadioIndicator['input']): boolean =>
+  slot !== undefined && (!isResolvedShorthand(slot) || 'as' in slot || typeof slot.children === 'function');
+
+const isAriaHidden = (value: React.AriaAttributes['aria-hidden']): boolean => value === true || value === 'true';
+
+const getSelectionCellRadioCount = (props: TableSelectionCellProps): 0 | 1 | undefined => {
+  const { radioIndicator } = props;
+  if (props.type !== 'radio' || radioIndicator === null || isAriaHidden(props['aria-hidden'])) {
+    return 0;
+  }
+  // Author styles on the cell can override the native hidden attribute.
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- preserve the legacy visibility prop
+  if (props.hidden) {
+    return undefined;
+  }
   if (radioIndicator === undefined) {
-    return false;
+    return props.invisible ? 0 : 1;
   }
 
-  if (
-    radioIndicator === null ||
-    hasCustomSlot(radioIndicator) ||
-    hasCustomSlot(radioIndicator.root) ||
-    hasCustomSlot(radioIndicator.input)
-  ) {
-    return true;
+  if (hasCustomSlot(radioIndicator) || hasCustomSlot(radioIndicator.root) || hasCustomSlot(radioIndicator.input)) {
+    return undefined;
   }
-
-  const { input } = radioIndicator;
-  const type = input && 'type' in input ? input.type : 'type' in radioIndicator ? radioIndicator.type : 'radio';
-  const role = input && 'role' in input ? input.role : radioIndicator.role;
-  return type !== 'radio' || (role !== undefined && role !== 'radio');
+  // Match Radio's native input defaults and slot override order (including explicit undefined).
+  const input = { type: 'radio', ...radioIndicator, ...radioIndicator.input };
+  if (input.type !== 'radio' || (input.role !== undefined && input.role !== 'radio')) {
+    return undefined;
+  }
+  const root = isResolvedShorthand(radioIndicator.root) ? radioIndicator.root : undefined;
+  if (isAriaHidden(root?.['aria-hidden']) || isAriaHidden(input['aria-hidden'])) {
+    return 0;
+  }
+  if (root?.hidden || (input.hidden && (radioIndicator.input?.style || radioIndicator.input?.className))) {
+    return undefined;
+  }
+  return input.hidden ? 0 : 1;
 };
 
 const getRowRadioCount = (children: TableRowProps['children']): number | undefined => {
@@ -79,17 +96,13 @@ const getRowRadioCount = (children: TableRowProps['children']): number | undefin
           return;
         }
 
-        // eslint-disable-next-line @typescript-eslint/no-deprecated -- preserve the legacy visibility prop
-        if (child.props.type !== 'radio' || child.props.invisible || child.props.hidden) {
-          return;
-        }
-
-        if (hasCustomRadioIndicator(child.props.radioIndicator)) {
+        const count = getSelectionCellRadioCount(child.props);
+        if (count === undefined) {
           isSupported = false;
           return;
         }
 
-        radioCount++;
+        radioCount += count;
         return;
       }
 
@@ -127,13 +140,13 @@ const getRowsMetadata = (children: React.ReactNode): Array<number | undefined> |
         return;
       }
 
-      const radioCount = getRowRadioCount(child.props.children);
+      const radioCount = child.props.hidden ? undefined : getRowRadioCount(child.props.children);
       if (radioCount === undefined) {
         isSupported = false;
         return;
       }
 
-      rows.push(radioCount);
+      rows.push(isAriaHidden(child.props['aria-hidden']) ? 0 : radioCount);
     });
   };
 
@@ -155,35 +168,32 @@ const wrapRowsWithMetadata = (
   let rowIndex = 0;
   const setSize = positions?.filter(position => position !== undefined).length ?? 0;
 
-  const wrap = (nodes: React.ReactNode): React.ReactNode => {
-    // Children.map assigns keys to fragments, which would break transparent-fragment reconciliation.
-    if (React.isValidElement(nodes) && isFragment(nodes) && nodes.key === null) {
-      return React.cloneElement(nodes, {}, wrap(nodes.props.children));
+  const wrap = (child: React.ReactNode): React.ReactNode => {
+    const fragment = React.isValidElement(child) && isFragment(child) ? child : undefined;
+    const contents = fragment ? fragment.props.children : child;
+    if (isCollection(contents)) {
+      // Emit static siblings at this level, preserving nested collections and holes without inventing keys.
+      return jsxs(
+        React.Fragment,
+        { ...fragment?.props, children: Array.from(contents, wrap) },
+        fragment?.key ?? undefined,
+      );
     }
-
-    return React.Children.map(nodes, child => {
-      if (!React.isValidElement(child)) {
-        return child;
-      }
-
-      if (isFragment(child)) {
-        return React.cloneElement(child, {}, wrap(child.props.children));
-      }
-
-      if (isTableComponent(child, 'row')) {
-        const position = positions?.[rowIndex++];
-        return (
-          <TableRadioSetContextProvider
-            key={child.key}
-            value={position === undefined ? undefined : { position, setSize }}
-          >
-            {child}
-          </TableRadioSetContextProvider>
-        );
-      }
-
-      return child;
-    });
+    if (fragment) {
+      return React.cloneElement(fragment, {}, wrap(contents));
+    }
+    if (React.isValidElement(child) && isTableComponent(child, 'row')) {
+      const position = positions?.[rowIndex++];
+      return (
+        <TableRadioSetContextProvider
+          key={child.key ?? undefined}
+          value={position === undefined ? undefined : { position, setSize }}
+        >
+          {child}
+        </TableRadioSetContextProvider>
+      );
+    }
+    return child;
   };
 
   return wrap(children);

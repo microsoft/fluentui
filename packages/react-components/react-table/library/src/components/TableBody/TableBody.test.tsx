@@ -112,6 +112,54 @@ describe('TableBody', () => {
     expect(radio.getAttribute('aria-setsize')).toBe('10');
   });
 
+  it('counts an invisible cell only when its explicit indicator still renders a radio', () => {
+    const body = (radioIndicator?: TableSelectionCellProps['radioIndicator']) => (
+      <TableBody>
+        <TableRow>
+          <TableSelectionCell type="radio" invisible radioIndicator={radioIndicator} />
+        </TableRow>
+        <TableRow>
+          <TableSelectionCell type="radio" />
+        </TableRow>
+      </TableBody>
+    );
+    const { getByRole, getAllByRole, rerender } = render(body(), { container: table });
+    expect(getByRole('radio').getAttribute('aria-setsize')).toBe('1');
+
+    rerender(body({ 'aria-label': 'Select first row' }));
+    const [first, second] = getAllByRole('radio');
+    expect(first.getAttribute('aria-posinset')).toBe('1');
+    expect(second.getAttribute('aria-posinset')).toBe('2');
+    expect(second.getAttribute('aria-setsize')).toBe('2');
+  });
+
+  it('uses the effective input visibility when numbering the remaining radios', () => {
+    const body = (radioIndicator: TableSelectionCellProps['radioIndicator']) => (
+      <TableBody>
+        <TableRow>
+          <TableSelectionCell type="radio" radioIndicator={radioIndicator} />
+        </TableRow>
+        <TableRow>
+          <TableSelectionCell type="radio" />
+        </TableRow>
+      </TableBody>
+    );
+    const { getByRole, getAllByRole, rerender } = render(body({ input: { hidden: true } }), { container: table });
+    expect(getByRole('radio').getAttribute('aria-posinset')).toBe('1');
+    expect(getByRole('radio').getAttribute('aria-setsize')).toBe('1');
+
+    rerender(body({ 'aria-hidden': 'true' }));
+    expect(getByRole('radio').getAttribute('aria-setsize')).toBe('1');
+
+    rerender(body({ hidden: true, 'aria-hidden': true, input: { hidden: undefined, 'aria-hidden': false } }));
+    const second = getAllByRole('radio')[1];
+    expect(second.getAttribute('aria-posinset')).toBe('2');
+    expect(second.getAttribute('aria-setsize')).toBe('2');
+
+    rerender(body({ input: { hidden: true, style: { display: 'block' } } }));
+    expect(second.hasAttribute('aria-setsize')).toBe(false);
+  });
+
   it('preserves nested input overrides without disabling automatic positions on other rows', () => {
     const { getAllByRole } = render(
       <TableBody>
@@ -224,6 +272,23 @@ describe('TableBody', () => {
     expect(radios.map(radio => radio.getAttribute('name'))).toEqual(names);
     expect(radios.map(radio => radio.getAttribute('aria-posinset'))).toEqual(['1', '2']);
     expect(radios.map(radio => radio.getAttribute('aria-setsize'))).toEqual(['2', '2']);
+  });
+
+  it('preserves the keyed editor when nested fragments become nested arrays', () => {
+    const editor = (
+      <TableRow key="editor">
+        <TableCell>
+          <input defaultValue="initial" />
+        </TableCell>
+      </TableRow>
+    );
+
+    expectEditorToSurvive(
+      <>
+        <>{editor}</>
+      </>,
+      [[editor]],
+    );
   });
 
   it.each([
