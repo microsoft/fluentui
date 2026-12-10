@@ -15,6 +15,7 @@
     "strictBindCallApply": true,
     "noImplicitAny": true,
     "moduleResolution": "node10",
+    "esModuleInterop": false,
     "ignoreDeprecations": "6.0",
     "preserveConstEnums": true,
     "skipLibCheck": true,

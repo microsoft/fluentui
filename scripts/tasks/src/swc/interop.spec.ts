@@ -78,8 +78,13 @@ describe(`esModuleInterop`, () => {
     return exports;
   }
 
-  it(`should preserve CommonJS dependency identity with the v8 compiler configuration`, async () => {
-    const configPath = path.resolve(__dirname, '../../../../tsconfig.base.v8.json');
+  it.each([
+    'tsconfig.base.v8.json',
+    'packages/react/tsconfig.json',
+    'packages/utilities/tsconfig.json',
+    'packages/merge-styles/tsconfig.json',
+  ])(`should preserve CommonJS dependency identity with %s`, async configFile => {
+    const configPath = path.resolve(__dirname, '../../../..', configFile);
     const config = ts.readConfigFile(configPath, ts.sys.readFile);
     const { options } = ts.parseJsonConfigFileContent(config.config, ts.sys, path.dirname(configPath));
     const { outputText } = ts.transpileModule(

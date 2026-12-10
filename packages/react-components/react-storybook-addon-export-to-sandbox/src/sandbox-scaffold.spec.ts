@@ -32,7 +32,7 @@ describe(`sabdbox-scaffold`, () => {
           \\"devDependencies\\": {
             \\"@types/react\\": \\"^17\\",
             \\"@types/react-dom\\": \\"^17\\",
-            \\"typescript\\": \\"~6.0.0\\",
+            \\"typescript\\": \\"~4.7.0\\",
             \\"react-scripts\\": \\"^5.0.0\\",
             \\"@babel/plugin-proposal-private-property-in-object\\": \\"latest\\"
           },
@@ -149,7 +149,7 @@ describe(`sabdbox-scaffold`, () => {
           \\"devDependencies\\": {
             \\"@types/react\\": \\"^17\\",
             \\"@types/react-dom\\": \\"^17\\",
-            \\"typescript\\": \\"~6.0.0\\",
+            \\"typescript\\": \\"~4.7.0\\",
             \\"react-scripts\\": \\"^5.0.0\\",
             \\"@babel/plugin-proposal-private-property-in-object\\": \\"latest\\"
           },
@@ -232,7 +232,7 @@ describe(`sabdbox-scaffold`, () => {
           \\"devDependencies\\": {
             \\"@types/react\\": \\"^17\\",
             \\"@types/react-dom\\": \\"^17\\",
-            \\"typescript\\": \\"~6.0.0\\",
+            \\"typescript\\": \\"~4.7.0\\",
             \\"react-scripts\\": \\"^5.0.0\\",
             \\"@babel/plugin-proposal-private-property-in-object\\": \\"latest\\"
           },
@@ -383,7 +383,7 @@ describe(`sabdbox-scaffold`, () => {
           \\"devDependencies\\": {
             \\"@types/react\\": \\"^17\\",
             \\"@types/react-dom\\": \\"^17\\",
-            \\"typescript\\": \\"~6.0.0\\",
+            \\"typescript\\": \\"~6.0.3\\",
             \\"@vitejs/plugin-react\\": \\"^4.2.0\\",
             \\"vite\\": \\"^5.0.0\\"
           }
@@ -509,7 +509,7 @@ describe(`sabdbox-scaffold`, () => {
           \\"devDependencies\\": {
             \\"@types/react\\": \\"^17\\",
             \\"@types/react-dom\\": \\"^17\\",
-            \\"typescript\\": \\"~6.0.0\\",
+            \\"typescript\\": \\"~6.0.3\\",
             \\"@vitejs/plugin-react\\": \\"^4.2.0\\",
             \\"vite\\": \\"^5.0.0\\"
           }

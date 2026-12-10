@@ -12,6 +12,7 @@
     "importHelpers": true,
     "strict": true,
     "moduleResolution": "node10",
+    "esModuleInterop": false,
     "ignoreDeprecations": "6.0",
     "preserveConstEnums": true,
     "isolatedModules": true,

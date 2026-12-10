@@ -12,6 +12,7 @@
     "strict": false,
     "strictNullChecks": true,
     "moduleResolution": "node10",
+    "esModuleInterop": false,
     "ignoreDeprecations": "6.0",
     "isolatedModules": true,
     "types": ["jest"]

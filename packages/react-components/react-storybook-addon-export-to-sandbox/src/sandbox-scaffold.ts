@@ -4,7 +4,7 @@ import type { SandboxContext } from './public-types';
 import type { Data } from './sandbox-utils';
 import { serializeJson } from './utils';
 
-const commonDevDeps = { '@types/react': '^17', '@types/react-dom': '^17', typescript: '~6.0.0' };
+const commonDevDeps = { '@types/react': '^17', '@types/react-dom': '^17' };
 
 export const scaffold = {
   vite: (data: Data): Record<string, string> => {
@@ -198,6 +198,7 @@ const Vite = {
       },
       devDependencies: {
         ...commonDevDeps,
+        typescript: '~6.0.3',
         '@vitejs/plugin-react': '^4.2.0',
         vite: '^5.0.0',
         ...data.devDependencies,
@@ -229,6 +230,7 @@ const CRA = {
       },
       devDependencies: {
         ...commonDevDeps,
+        typescript: '~4.7.0',
         'react-scripts': '^5.0.0',
         '@babel/plugin-proposal-private-property-in-object': 'latest',
         ...data.devDependencies,

@@ -16,6 +16,7 @@
     "noImplicitThis": true,
     "skipLibCheck": true,
     "moduleResolution": "node10",
+    "esModuleInterop": false,
     "ignoreDeprecations": "6.0",
     "preserveConstEnums": true,
     "lib": ["es2017"],

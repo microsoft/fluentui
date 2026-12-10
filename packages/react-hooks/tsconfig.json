@@ -14,6 +14,7 @@
     "strictNullChecks": true,
     "noImplicitAny": true,
     "moduleResolution": "node10",
+    "esModuleInterop": false,
     "ignoreDeprecations": "6.0",
     "preserveConstEnums": true,
     "lib": ["es5", "dom", "ES2015.Iterable", "ES2015.Symbol.WellKnown"],

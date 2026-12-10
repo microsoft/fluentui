@@ -8,6 +8,7 @@
     "declaration": true,
     "sourceMap": true,
     "moduleResolution": "node10",
+    "esModuleInterop": false,
     "ignoreDeprecations": "6.0",
     "preserveConstEnums": true,
     "strict": true,
