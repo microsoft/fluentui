@@ -127,7 +127,7 @@ const sourceMappingUrlRegex = /\n?\/\/# sourceMappingURL=\S*/g;
  * Bump whenever the emitted output changes (swc options, postprocessing, ...) so that stale
  * manifests never mark outdated output as up to date.
  */
-const manifestVersion = 9;
+const manifestVersion = 10;
 
 interface ManifestEntry {
   /** hash of the compiler emitted input (`.js` + `.js.map`) the output was created from */
@@ -267,7 +267,7 @@ async function transpileFile(options: {
       filename: inputFilePath,
       babelrc: false,
       configFile: false,
-      assumptions: { iterableIsArray: true },
+      assumptions: { iterableIsArray: true, ignoreFunctionLength: true, setSpreadProperties: true },
       plugins: [
         (): PluginObj => ({
           visitor: {
@@ -280,6 +280,7 @@ async function transpileFile(options: {
         }),
         require.resolve('@babel/plugin-transform-object-rest-spread'),
         [require.resolve('@babel/plugin-transform-computed-properties'), { loose: true }],
+        require.resolve('@babel/plugin-transform-parameters'),
         require.resolve('@babel/plugin-transform-destructuring'),
       ],
       sourceMaps: Boolean(inputSourceMap),

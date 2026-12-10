@@ -146,9 +146,9 @@ describe(`transpileEmittedJs`, () => {
     expect(actual.match(/\/\/# sourceMappingURL/g)).toHaveLength(1);
     expect(actual.endsWith('//# sourceMappingURL=index.js.map')).toBe(true);
 
-    expect(actualSourceMap.sources.map((source: string) => path.posix.join(actualSourceMap.sourceRoot || '', source))).toEqual([
-      '../src/index.ts',
-    ]);
+    expect(
+      actualSourceMap.sources.map((source: string) => path.posix.join(actualSourceMap.sourceRoot || '', source)),
+    ).toEqual(['../src/index.ts']);
     expect(actualSourceMap.sourcesContent[0]).toContain('const greet');
   });
 
@@ -193,8 +193,10 @@ describe(`transpileEmittedJs`, () => {
          export const spread = value => ({ ...value, extra: true });
          export const computed = key => ({ [key]: 'value' });
          export const mixed = (value, key) => ({ ...value, [key]: 'value' });
+         export const spreadIntoProto = (proto, value) => ({ __proto__: proto, ...value });
          export const defaultValue = (value = 'default') => value;
          export const destructure = input => { const [first, second] = input; return [first, second]; };
+         export const parameter = ([first, second]) => [first, second];
          export const iterate = input => { const values = []; for (const value of input) values.push(value); return values; };`,
       );
       await transpileEmittedJs({ root, inputPath: 'lib', outputPath: 'lib', module, target: 'es5' });
@@ -214,7 +216,7 @@ describe(`transpileEmittedJs`, () => {
           '-e',
           `import assert from 'node:assert/strict';
            import { createRequire } from 'node:module';
-           const { Child, spread, computed, mixed, defaultValue, destructure, iterate } = ${load};
+           const { Child, spread, computed, mixed, spreadIntoProto, defaultValue, destructure, parameter, iterate } = ${load};
            assert.equal(new Child().greet(), 'hello');
            assert.equal(new Child().value, 'child');
            assert.equal(Object.prototype.propertyIsEnumerable.call(Object.getPrototypeOf(Child.prototype), 'greet'), true);
@@ -224,11 +226,16 @@ describe(`transpileEmittedJs`, () => {
            Object.defineProperty(Object.prototype, 'legacyComputedSetter', { configurable: true, set(value) { this.observed = value; } });
            assert.equal(computed('legacyComputedSetter').observed, 'value');
            delete Object.prototype.legacyComputedSetter;
+           const proto = { set key(value) { this.observed = value; } };
+           const spreadResult = spreadIntoProto(proto, { key: 'value' });
+           assert.equal(spreadResult.observed, 'value');
+           assert.equal(Object.prototype.hasOwnProperty.call(spreadResult, 'key'), false);
            assert.equal(defaultValue(), 'default');
            assert.equal(defaultValue.length, 1);
            const indexed = ['first', 'second'];
            indexed[Symbol.iterator] = function* () { yield 'changed'; };
            assert.deepEqual(destructure(indexed), ['first', 'second']);
+           assert.deepEqual(parameter(indexed), ['first', 'second']);
            assert.deepEqual(iterate(String.fromCharCode(0xd83d, 0xde00)), [String.fromCharCode(0xd83d), String.fromCharCode(0xde00)]);`,
         ],
         { encoding: 'utf-8' },
