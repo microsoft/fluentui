@@ -3,6 +3,7 @@ export {
   renderTagPicker,
   useTagPicker,
   useTagPickerFilter,
+  useTagPickerContext,
   useTagPickerContextValues,
   TagPickerControl,
   renderTagPickerControl,
@@ -31,6 +32,7 @@ export type {
   TagPickerProps,
   TagPickerSlots,
   TagPickerState,
+  TagPickerContextValue,
   TagPickerContextValues,
   TagPickerSize,
   TagPickerOnOpenChangeData,
@@ -58,6 +60,3 @@ export type {
   TagPickerOptionGroupSlots,
   TagPickerOptionGroupState,
 } from './components/TagPicker';
-
-export { useTagPickerContext_unstable } from '@fluentui/react-tag-picker';
-export type { TagPickerContextValue } from '@fluentui/react-tag-picker';

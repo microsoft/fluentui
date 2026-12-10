@@ -14,7 +14,10 @@ const useStyles = makeStyles({
   root: {
     padding: `${tokens.spacingVerticalL} ${tokens.spacingVerticalL}`,
     borderRadius: tokens.borderRadiusXLarge,
-    minWidth: '320px',
+    width: '320px',
+    // Text wraps at the width above. Content that cannot get narrower, such as the media or a carousel footer with
+    // many pages, still makes the surface wider.
+    minWidth: 'min-content',
     boxSizing: 'border-box',
   },
 });
