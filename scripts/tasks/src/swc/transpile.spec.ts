@@ -324,6 +324,22 @@ describe(`transpileEmittedJs`, () => {
       expect((await transpileEmittedJs({ ...options, downlevelIteration: true })).transpiled).toEqual(['index.js']);
     });
 
+    it(`should accept unchanged compiler input when iteration settings change`, async () => {
+      const source = '"use strict";\nexports.answer = 42;\n';
+      createFile('lib-commonjs/index.js', source);
+      const options = {
+        root,
+        inputPath: 'lib-commonjs',
+        outputPath: 'lib-commonjs',
+        module: 'commonjs',
+        target: 'es5',
+      } as const;
+      await transpileEmittedJs(options);
+      expect(readFile('lib-commonjs/index.js')).toEqual(source);
+
+      await expect(transpileEmittedJs({ ...options, downlevelIteration: true })).resolves.not.toThrow();
+    });
+
     it(`should not transpile already transpiled in place output again`, async () => {
       createFile('lib/index.js', esmOutput);
       createFile('lib/index.js.map', sourceMap);

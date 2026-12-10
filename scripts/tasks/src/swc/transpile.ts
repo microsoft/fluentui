@@ -264,7 +264,7 @@ async function transpileFile(options: {
   if (previousEntry) {
     // in place output: the file we just read is the output of a previous invocation
     if (isInPlace && previousEntry.output === sourceHash) {
-      if (iterationPolicyChanged) {
+      if (iterationPolicyChanged && previousEntry.source !== sourceHash) {
         throw new Error(
           `swc: iteration settings changed for "${inputFilePath}". Rebuild the output with tsc before downleveling.`,
         );
