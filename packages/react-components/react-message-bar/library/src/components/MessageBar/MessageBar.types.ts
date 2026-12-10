@@ -10,7 +10,7 @@ export type MessageBarSlots = {
    * over this element
    *
    * NOTE: If you are using this slot, this probably means that you are using the MessageBar without
-   * actions, this is not recommended from an accesibility point of view
+   * actions, this is not recommended from an accessibility point of view
    */
   bottomReflowSpacer?: Slot<'div'>;
 };
