@@ -31,6 +31,7 @@ import { execSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { glob, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import chalk from 'chalk';
 import prettier from 'prettier';
@@ -68,6 +69,11 @@ async function main() {
       distDir: tempDir,
       outDir,
       tagPrefix: 'fluent',
+      resolveShadowOptions: async templatePath => {
+        const definitionPath = templatePath.replace(/\.template\.js$/, '.definition-async.js');
+        const { declarativeDefinition } = await import(pathToFileURL(definitionPath).href);
+        return declarativeDefinition.shadowOptions;
+      },
       format: content =>
         prettier.format(content, { ...prettierConfig, parser: 'html', htmlWhitespaceSensitivity: 'ignore' }),
     });

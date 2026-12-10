@@ -19,10 +19,26 @@ const storyTemplate = html<StoryArgs<FluentAnchorButton>>`
     shape="${story => story.shape}"
     size="${story => story.size}"
     ?icon-only="${story => story['icon-only']}"
+    control-aria-atomic="${story => story['control-aria-atomic']}"
+    control-aria-braillelabel="${story => story['control-aria-braillelabel']}"
+    control-aria-brailleroledescription="${story => story['control-aria-brailleroledescription']}"
+    control-aria-busy="${story => story['control-aria-busy']}"
+    control-aria-controls="${story => story['control-aria-controls']}"
+    control-aria-current="${story => story['control-aria-current']}"
+    control-aria-describedby="${story => story['control-aria-describedby']}"
+    control-aria-description="${story => story['control-aria-description']}"
+    control-aria-details="${story => story['control-aria-details']}"
+    control-aria-flowto="${story => story['control-aria-flowto']}"
+    control-aria-keyshortcuts="${story => story['control-aria-keyshortcuts']}"
+    control-aria-label="${story => story['control-aria-label']}"
+    control-aria-labelledby="${story => story['control-aria-labelledby']}"
+    control-aria-live="${story => story['control-aria-live']}"
+    control-aria-owns="${story => story['control-aria-owns']}"
+    control-aria-relevant="${story => story['control-aria-relevant']}"
+    control-aria-roledescription="${story => story['control-aria-roledescription']}"
+    >${story => story.startSlottedContent?.()}${story => story.slottedContent?.()}${story =>
+      story.endSlottedContent?.()}</fluent-anchor-button
   >
-    ${story => story.startSlottedContent?.()} ${story => story.slottedContent?.()}
-    ${story => story.endSlottedContent?.()}
-  </fluent-anchor-button>
 `;
 
 export default {
@@ -75,7 +91,7 @@ export const Size: Story = {
       </svg>
       Small with calendar icon
     </fluent-anchor-button>
-    <fluent-anchor-button href="#" size="small" icon-only aria-label="Small icon only button"
+    <fluent-anchor-button href="#" size="small" icon-only control-aria-label="Small icon only button"
       ><svg
         fill="currentColor"
         aria-hidden="true"
@@ -108,7 +124,7 @@ export const Size: Story = {
       </svg>
       Medium with calendar icon
     </fluent-anchor-button>
-    <fluent-anchor-button href="#" size="medium" icon-only aria-label="Medium icon only button"
+    <fluent-anchor-button href="#" size="medium" icon-only control-aria-label="Medium icon only button"
       ><svg
         fill="currentColor"
         aria-hidden="true"
@@ -141,7 +157,7 @@ export const Size: Story = {
       </svg>
       Large with calendar icon
     </fluent-anchor-button>
-    <fluent-anchor-button href="#" size="large" icon-only aria-label="Large icon only button"
+    <fluent-anchor-button href="#" size="large" icon-only control-aria-label="Large icon only button"
       ><svg
         fill="currentColor"
         aria-hidden="true"
