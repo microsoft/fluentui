@@ -230,11 +230,11 @@ export class ARIAGlobalStatesAndProperties {
 }
 
 /**
- * Converts a string of space-separated IDs into an array of HTMLElements within the given root.
+ * Converts a string of space-separated IDs into an array of Elements within the given root.
  *
  * @param node The node whose root will be used to search for elements by ID.
  * @param newValue A string of space-separated IDs to look up within the root.
- * @returns An array of HTMLElements corresponding to the IDs, or null if none are found.
+ * @returns An array of Elements corresponding to the IDs, or null if none are found.
  */
 export function getElementRefsByIds(node: Node, newValue?: string | null) {
   const root = node.getRootNode();
@@ -242,7 +242,9 @@ export function getElementRefsByIds(node: Node, newValue?: string | null) {
     newValue
       ?.trim()
       .split(/\s+/)
-      .map(id => (root instanceof ShadowRoot ? root.getElementById(id) : node.ownerDocument?.getElementById(id)))
-      .filter((element): element is HTMLElement => element instanceof HTMLElement) ?? null
+      .map((id): Element | null | undefined =>
+        root instanceof ShadowRoot ? root.getElementById(id) : node.ownerDocument?.getElementById(id),
+      )
+      .filter((element): element is Element => element instanceof Element) ?? null
   );
 }
