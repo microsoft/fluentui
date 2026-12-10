@@ -18,7 +18,9 @@ test.describe('TextInput', () => {
     });
 
     await page.evaluate(tagName => {
-      document.createElement(tagName);
+      const element = document.createElement(tagName) as TextInput;
+      element.setCustomValidity('Custom error');
+      element.setCustomValidity('');
     }, tagName);
 
     expect(hasError).toBe(false);
@@ -521,6 +523,51 @@ test.describe('TextInput', () => {
     await expect(element).toHaveJSProperty('validity.valid', false);
 
     await expect(element).toHaveJSProperty('validity.typeMismatch', true);
+  });
+
+  test('should clear custom validity while preserving native validity', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate({ attributes: { type: 'email', value: 'not an email' } });
+
+    await element.evaluate((node: TextInput) => {
+      node.setCustomValidity('Custom error');
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', true);
+
+    await element.evaluate((node: TextInput) => {
+      node.setCustomValidity('');
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', false);
+    await expect(element).toHaveJSProperty('validity.typeMismatch', true);
+    await expect(element).toHaveJSProperty('validity.valid', false);
+  });
+
+  test('should clear custom validity when the `readonly` attribute is present with an invalid value', async ({
+    fastPage,
+    page,
+  }) => {
+    const { element } = fastPage;
+    const errors: Error[] = [];
+
+    page.on('pageerror', error => errors.push(error));
+
+    await fastPage.setTemplate({ attributes: { type: 'email', value: 'not an email', readonly: true } });
+
+    await element.evaluate((node: TextInput) => {
+      node.setCustomValidity('Custom error');
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', true);
+
+    await element.evaluate((node: TextInput) => {
+      node.setCustomValidity('');
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', false);
+    expect(errors).toEqual([]);
   });
 
   test('should not accept user input when the `readonly` attribute is present', async ({ fastPage }) => {

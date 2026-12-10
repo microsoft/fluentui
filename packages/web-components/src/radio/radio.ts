@@ -77,6 +77,17 @@ export class Radio extends BaseCheckbox {
   }
 
   /**
+   * Sets a custom validity message.
+   *
+   * @param message - The message to set
+   * @public
+   * @override
+   */
+  public setCustomValidity(message: string): void {
+    this.elementInternals.setValidity({ customError: !!message }, message);
+  }
+
+  /**
    * Toggles the checked state of the control.
    *
    * @param force - Forces the element to be checked or unchecked
