@@ -1,5 +1,7 @@
 import * as React from 'react';
 import { render, fireEvent } from '@testing-library/react';
+import { useARIAButtonProps } from '@fluentui/react-aria';
+import type { ARIAButtonProps } from '@fluentui/react-aria';
 import { PopoverTrigger } from './PopoverTrigger';
 import { mockPopoverContext } from '../../testing/mockUsePopoverContext';
 import { isConformant } from '../../testing/isConformant';
@@ -184,6 +186,34 @@ describe('PopoverTrigger', () => {
     const { getByRole } = render(
       <PopoverTrigger disableButtonEnhancement>
         <button>Popover trigger</button>
+      </PopoverTrigger>,
+    );
+
+    expect(JSON.parse(getByRole('button').getAttribute('data-tabster') ?? '{}')).toEqual({
+      restorer: { type: 1 },
+      focusable: { ignoreKeydown: { Escape: false } },
+    });
+  });
+
+  it('should leave Escape to tabster on a trigger that becomes disabledFocusable, which drops the Escape handler', () => {
+    // As in Button, useARIAButtonProps drops onKeyDown from a disabledFocusable button.
+    const TestButton = React.forwardRef<HTMLButtonElement, React.PropsWithChildren<ARIAButtonProps<'button'>>>(
+      (props, ref) => <button {...useARIAButtonProps('button', props)} ref={ref} />,
+    );
+    mockPopoverContext({ open: true });
+    const { getByRole, rerender } = render(
+      <PopoverTrigger>
+        <TestButton>Popover trigger</TestButton>
+      </PopoverTrigger>,
+    );
+    expect(JSON.parse(getByRole('button').getAttribute('data-tabster') ?? '{}')).toEqual({
+      restorer: { type: 1 },
+      focusable: { ignoreKeydown: { Escape: true } },
+    });
+
+    rerender(
+      <PopoverTrigger>
+        <TestButton disabledFocusable>Popover trigger</TestButton>
       </PopoverTrigger>,
     );
 
