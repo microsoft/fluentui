@@ -122,6 +122,37 @@ describe('DataGridSelectionCell', () => {
     expect(radios.map(radio => radio.getAttribute('aria-setsize'))).toEqual(['10', '3', '3']);
   });
 
+  it('sorts the rows once for all selection cells sharing a context value', () => {
+    const rows: TableRowData<unknown>[] = ['row-1', 'row-2', 'row-3'].map(rowId => ({ item: rowId, rowId }));
+    const calls = { getRows: 0, sort: 0 };
+    const getRows = <TRowState extends TableRowData<unknown>>() => {
+      calls.getRows++;
+      return rows as unknown as TRowState[];
+    };
+    const sort = <TRowState extends TableRowData<unknown>>(unsorted: TRowState[]) => {
+      calls.sort++;
+      return [...unsorted].reverse();
+    };
+    const ctx = mockDataGridContext(
+      { items: ['row-1', 'row-2', 'row-3'], getRows },
+      { selection: { selectionMode: 'single' }, sort: { sort } },
+    );
+    const { getAllByRole } = render(
+      <TableContextProvider value={{ ...tableContextDefaultValue, sortable: true }}>
+        <DataGridContextProvider value={ctx}>
+          {rows.map(({ rowId }) => (
+            <TableRowIdContextProvider key={rowId} value={rowId}>
+              <DataGridSelectionCell />
+            </TableRowIdContextProvider>
+          ))}
+        </DataGridContextProvider>
+      </TableContextProvider>,
+    );
+
+    expect(getAllByRole('radio').map(radio => radio.getAttribute('aria-posinset'))).toEqual(['3', '2', '1']);
+    expect(calls).toEqual({ getRows: 1, sort: 1 });
+  });
+
   it.each([
     { rowId: 'row-1', radioIndicator: undefined, position: '1', setSize: '1' },
     { rowId: 'missing-row', radioIndicator: undefined, position: null, setSize: null },

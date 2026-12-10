@@ -6,6 +6,8 @@ import { useDataGridContext_unstable } from '../../contexts/dataGridContext';
 import { useTableRowIdContext } from '../../contexts/rowIdContext';
 import { useIsInTableHeader } from '../../contexts/tableHeaderContext';
 import { useTableContext } from '../../contexts/tableContext';
+import type { TableRowId } from '../../hooks';
+import type { DataGridContextValue } from '../DataGrid/DataGrid.types';
 import {
   useTableSelectionCell_unstable,
   useTableSelectionCellBase_unstable,
@@ -70,8 +72,7 @@ function useDataGridSelectionCellProps<TProps extends DataGridSelectionCellBaseP
       return -1;
     }
 
-    const rows = ctx.getRows();
-    return (sortable ? ctx.sort.sort(rows) : rows).findIndex(row => row.rowId === rowId);
+    return getRowPositions(ctx, !!sortable).get(rowId) ?? -1;
   });
   const rowCount = useDataGridContext_unstable(ctx => ctx.items.length);
   const checked = useDataGridContext_unstable(ctx => {
@@ -107,6 +108,29 @@ function useDataGridSelectionCellProps<TProps extends DataGridSelectionCellBaseP
     rowIndex,
     rowCount,
   };
+}
+
+type RowPositions = { sortable: boolean; positions: Map<TableRowId, number> };
+
+// Every cell selector receives the same context value for an update, so the rendered row order is computed once.
+const rowPositionsCache = new WeakMap<DataGridContextValue, RowPositions>();
+
+function getRowPositions(ctx: DataGridContextValue, sortable: boolean): Map<TableRowId, number> {
+  const cached = rowPositionsCache.get(ctx);
+  if (cached?.sortable === sortable) {
+    return cached.positions;
+  }
+
+  const rows = ctx.getRows();
+  const positions = new Map<TableRowId, number>();
+  (sortable ? ctx.sort.sort(rows) : rows).forEach((row, index) => {
+    if (!positions.has(row.rowId)) {
+      positions.set(row.rowId, index);
+    }
+  });
+  rowPositionsCache.set(ctx, { sortable, positions });
+
+  return positions;
 }
 
 const applyRadioPosition = <TState extends DataGridSelectionCellBaseState | DataGridSelectionCellState>(
