@@ -168,6 +168,41 @@ describe('Popover', () => {
     });
   });
 
+  describe('in a scrolled container', () => {
+    // A computed `scale` makes the container the containing block of fixed-position descendants, as the open motion
+    // of a DialogSurface does. Until it is positioned, a menu or popover mounted in the container starts at the top
+    // of the scrolled content.
+    it('keeps the scroll position of the container when an inline popover opens and focuses its content', () => {
+      mount(
+        <div id="scrolled-container" style={{ height: '200px', overflowY: 'auto', scale: '1' }}>
+          <div style={{ height: '600px' }} />
+          <Popover inline trapFocus>
+            <PopoverTrigger disableButtonEnhancement>
+              <button id="scrolled-trigger">Open popover</button>
+            </PopoverTrigger>
+            <PopoverSurface aria-label="Details">
+              <button id="scrolled-popover-button">Popover button</button>
+            </PopoverSurface>
+          </Popover>
+        </div>,
+      );
+      cy.get('#scrolled-container').then($container => {
+        $container[0].scrollTop = $container[0].scrollHeight;
+      });
+      cy.get('#scrolled-trigger').focus();
+      cy.get('#scrolled-container')
+        .invoke('scrollTop')
+        .then(scrollTop => {
+          expect(scrollTop).to.be.greaterThan(0);
+          cy.get('#scrolled-trigger').realPress('Enter');
+          cy.get('#scrolled-popover-button').should('be.focused');
+          // A scroll caused by the focus happens at once. The wait also catches a later one.
+          cy.wait(200);
+          cy.get('#scrolled-container').invoke('scrollTop').should('equal', scrollTop);
+        });
+    });
+  });
+
   describe('Nested', () => {
     const PopoverL1 = () => {
       const id = 'first';

@@ -402,7 +402,9 @@ const useMenuOpenState = (
   const { findFirstFocusable } = useFocusFinders();
   const focusFirst = React.useCallback(() => {
     const firstFocusable = findFirstFocusable(state.menuPopoverRef.current);
-    firstFocusable?.focus();
+    // The menu gets focus before its first positioning pass, while it still has its start position, so scrolling to
+    // it could scroll a container the menu is mounted in. Positioning then places it next to the trigger.
+    firstFocusable?.focus({ preventScroll: true });
   }, [findFirstFocusable, state.menuPopoverRef]);
 
   const firstMount = useFirstMount();

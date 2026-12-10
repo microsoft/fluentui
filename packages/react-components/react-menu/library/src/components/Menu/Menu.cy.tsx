@@ -1436,3 +1436,97 @@ describe('safeZone', () => {
     });
   });
 });
+
+describe('Menu in a scrolled container', () => {
+  // A computed `scale` makes the container the containing block of fixed-position descendants, as the open motion
+  // of a DialogSurface does. Until it is positioned, a menu or popover mounted in the container starts at the top
+  // of the scrolled content.
+  const containerStyle: React.CSSProperties = { height: '200px', overflowY: 'auto', scale: '1' };
+
+  const InlineMenu = () => (
+    <div id="scrolled-container" style={containerStyle}>
+      <div style={{ height: '600px' }} />
+      <Menu inline>
+        <MenuTrigger disableButtonEnhancement>
+          <button id="scrolled-trigger">Open menu</button>
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            <MenuItem id="scrolled-item-0">Action 1</MenuItem>
+            <MenuItem>Action 2</MenuItem>
+          </MenuList>
+        </MenuPopover>
+      </Menu>
+    </div>
+  );
+
+  const SubmenuMountedInContainer = () => {
+    const [mountNode, setMountNode] = React.useState<HTMLDivElement | null>(null);
+
+    return (
+      <div id="scrolled-container" style={containerStyle}>
+        <div style={{ height: '600px' }} />
+        <Menu>
+          <MenuTrigger disableButtonEnhancement>
+            <button id="scrolled-trigger">Open menu</button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <Menu mountNode={mountNode}>
+                <MenuTrigger disableButtonEnhancement>
+                  <MenuItem id="scrolled-submenu-trigger">More actions</MenuItem>
+                </MenuTrigger>
+                <MenuPopover>
+                  <MenuList>
+                    <MenuItem id="scrolled-subitem-0">Sub action 1</MenuItem>
+                  </MenuList>
+                </MenuPopover>
+              </Menu>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+        <div ref={setMountNode} />
+      </div>
+    );
+  };
+
+  const scrollContainerToBottom = () => {
+    cy.get('#scrolled-container').then($container => {
+      $container[0].scrollTop = $container[0].scrollHeight;
+    });
+  };
+
+  for (const key of ['ArrowDown', 'Enter'] as const) {
+    it(`keeps the scroll position of the container when ${key} opens an inline menu`, () => {
+      mount(<InlineMenu />);
+      scrollContainerToBottom();
+      cy.get('#scrolled-trigger').focus();
+      cy.get('#scrolled-container')
+        .invoke('scrollTop')
+        .then(scrollTop => {
+          expect(scrollTop).to.be.greaterThan(0);
+          cy.get('#scrolled-trigger').realPress(key);
+          cy.get('#scrolled-item-0').should('be.focused');
+          // A scroll caused by the focus happens at once. The wait also catches a later one.
+          cy.wait(200);
+          cy.get('#scrolled-container').invoke('scrollTop').should('equal', scrollTop);
+        });
+    });
+  }
+
+  it('keeps the scroll position of the container when ArrowRight opens a submenu mounted in it', () => {
+    mount(<SubmenuMountedInContainer />);
+    scrollContainerToBottom();
+    cy.get('#scrolled-trigger').focus().realPress('Enter');
+    cy.get('#scrolled-submenu-trigger').should('be.focused');
+    cy.get('#scrolled-container')
+      .invoke('scrollTop')
+      .then(scrollTop => {
+        expect(scrollTop).to.be.greaterThan(0);
+        cy.realPress('ArrowRight');
+        cy.get('#scrolled-subitem-0').should('be.focused');
+        cy.wait(200);
+        cy.get('#scrolled-container').invoke('scrollTop').should('equal', scrollTop);
+      });
+  });
+});

@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: opening a Popover focuses its content without scrolling a container the popover is mounted in",
+  "packageName": "@fluentui/react-popover",
+  "email": "171317405+jakesalvesen@users.noreply.github.com",
+  "dependentChangeType": "patch"
+}
