@@ -1077,3 +1077,86 @@ describe('Render empty chart calling with respective to props', () => {
     expect(htmlAfter).not.toBe(htmlBefore);
   });
 });
+
+describe('VerticalBarChart histogram layout', () => {
+  beforeEach(sharedBeforeEach);
+  afterEach(sharedAfterEach);
+
+  const binCenters = [1550, 1650, 1750, 1850];
+  const cases: {
+    name: string;
+    centers: (number | Date)[];
+    width: number;
+    maxBarWidth?: number;
+    dir?: 'ltr' | 'rtl';
+  }[] = [
+    { name: 'issue reproduction', centers: binCenters, width: 350 },
+    { name: 'wide container', centers: binCenters, width: 650 },
+    { name: 'narrow container', centers: binCenters, width: 120 },
+    { name: 'two bins', centers: [1550, 1650], width: 350 },
+    { name: 'one bin', centers: [1550], width: 350 },
+    { name: 'twelve bins', centers: Array.from({ length: 12 }, (_, index) => index * 100), width: 350 },
+    { name: 'restricted bar width', centers: binCenters, width: 350, maxBarWidth: 12 },
+    { name: 'uneven, unsorted bins', centers: [40, 0, 15, 10], width: 350 },
+    { name: 'RTL', centers: binCenters, width: 350, dir: 'rtl' },
+    {
+      name: 'date bins',
+      centers: Array.from({ length: 7 }, (_, index) => new Date(Date.UTC(2026, 0, index + 1))),
+      width: 350,
+    },
+  ];
+
+  it.each(cases)('does not overlap bars for $name', async ({ centers, width, maxBarWidth = 24, dir = 'ltr' }) => {
+    jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: width,
+      bottom: 150,
+      width,
+      height: 150,
+      toJSON: () => ({}),
+    });
+    const data: VerticalBarChartDataPoint[] = centers.map((x, index) => ({
+      x,
+      y: [5, 19, 6, 3][index % 4],
+      legend: 'Frequency',
+    }));
+    const { container } = render(
+      <FluentProvider dir={dir}>
+        <VerticalBarChart
+          data={data}
+          mode="histogram"
+          barWidth="auto"
+          maxBarWidth={maxBarWidth}
+          hideLegend
+          hideLabels
+        />
+      </FluentProvider>,
+    );
+
+    await waitFor(() => {
+      const bars = Array.from(container.querySelectorAll<SVGRectElement>('rect[id*="_VBC_bar"]'), bar => {
+        expect(bar).toHaveAttribute('x');
+        expect(bar).toHaveAttribute('width');
+        return {
+          x: Number(bar.getAttribute('x')),
+          width: Number(bar.getAttribute('width')),
+        };
+      });
+      expect(bars).toHaveLength(data.length);
+      bars.sort((a, b) => a.x - b.x);
+      for (const bar of bars) {
+        expect(Number.isFinite(bar.x)).toBe(true);
+        expect(bar.width).toBeGreaterThan(0);
+        expect(bar.x).toBeGreaterThanOrEqual(0);
+        expect(bar.x + bar.width).toBeLessThanOrEqual(width);
+        expect(bar.width).toBeLessThanOrEqual(maxBarWidth);
+      }
+      for (let index = 1; index < bars.length; index++) {
+        expect(bars[index - 1].x + bars[index - 1].width).toBeLessThanOrEqual(bars[index].x + 0.000001);
+      }
+    });
+  });
+});
