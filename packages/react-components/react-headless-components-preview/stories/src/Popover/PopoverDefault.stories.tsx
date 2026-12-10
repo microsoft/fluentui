@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useId } from '@fluentui/react-components';
+import { useId } from '@fluentui/react-headless-components-preview/utils';
 import { Popover, PopoverTrigger, PopoverSurface } from '@fluentui/react-headless-components-preview/popover';
 
 import styles from './popover.module.css';

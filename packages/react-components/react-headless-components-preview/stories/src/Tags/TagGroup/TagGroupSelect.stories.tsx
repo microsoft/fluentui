@@ -2,9 +2,10 @@ import * as React from 'react';
 import { TagGroup } from '@fluentui/react-headless-components-preview/tag-group';
 import type { TagGroupProps } from '@fluentui/react-headless-components-preview/tag-group';
 import { InteractionTag, InteractionTagPrimary } from '@fluentui/react-headless-components-preview/interaction-tag';
-import type { TagValue } from '@fluentui/react-components';
 
 import styles from './tagGroup.module.css';
+
+type TagValue = Parameters<NonNullable<TagGroupProps['onTagSelect']>>[1]['value'];
 
 const tags: Array<{ value: string; children: string }> = [
   { value: '1', children: 'Tag 1' },
