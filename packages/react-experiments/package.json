@@ -37,6 +37,7 @@
     "@fluentui/theme": "^2.7.4",
     "@fluentui/utilities": "^8.17.4",
     "@microsoft/load-themed-styles": "^1.10.26",
+    "@swc/helpers": "^0.5.23",
     "deep-assign": "^2.0.0",
     "prop-types": "^15.7.2",
     "tslib": "^2.1.0"

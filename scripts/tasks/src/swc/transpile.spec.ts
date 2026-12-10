@@ -1,5 +1,7 @@
+import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { findSyntaxAboveTarget } from '../ecma-syntax';
 
@@ -134,6 +136,7 @@ describe(`transpileEmittedJs`, () => {
     createFile('lib/index.js', esmOutput);
     createFile('lib/index.js.map', sourceMap);
 
+    await transpileEmittedJs({ root, inputPath: 'lib', outputPath: 'lib', module: 'es6', target: 'es5' });
     await transpileEmittedJs({ root, inputPath: 'lib', outputPath: 'lib-amd', module: 'amd', target: 'es5' });
 
     const actual = readFile('lib-amd/index.js');
@@ -164,11 +167,7 @@ describe(`transpileEmittedJs`, () => {
   });
 
   describe(`helpers`, () => {
-    /**
-     * v8 packages are maintenance-only, so the pipeline inlines the downlevel/module helpers
-     * rather than adding `@swc/helpers` as a new runtime dependency to every published package.
-     */
-    it(`should inline helpers instead of importing them from @swc/helpers`, async () => {
+    it(`should share helpers across ESM files instead of duplicating them`, async () => {
       const files = ['a.js', 'b.js', 'c.js'];
 
       for (const fileName of files) {
@@ -180,10 +179,44 @@ describe(`transpileEmittedJs`, () => {
       for (const fileName of files) {
         const actual = readFile(`lib/${fileName}`);
 
-        // helper is inlined as a local function, not imported from `@swc/helpers`
-        expect(actual).not.toMatch(/from ["']@swc\/helpers/);
-        expect(actual).toMatch(/function _class_call_check\(/);
+        expect(actual).toMatch(/from ["']@swc\/helpers\/_\/_class_call_check/);
+        expect(actual).not.toMatch(/function _class_call_check\(/);
       }
+    });
+
+    it.each(['es6', 'commonjs'] as const)(`should execute %s output with the real shared helpers`, async module => {
+      createFile(
+        'lib/index.js',
+        `class Base { greet() { return 'hello'; } }
+         export class Child extends Base { value = 'child'; }
+         export const spread = value => ({ ...value, extra: true });`,
+      );
+      await transpileEmittedJs({ root, inputPath: 'lib', outputPath: 'lib', module, target: 'es5' });
+      const filePath = path.join(root, 'lib', module === 'es6' ? 'index.mjs' : 'index.js');
+      if (module === 'es6') {
+        fs.copyFileSync(path.join(root, 'lib/index.js'), filePath);
+      }
+
+      const load =
+        module === 'es6'
+          ? `await import(${JSON.stringify(pathToFileURL(filePath).href)})`
+          : `createRequire(${JSON.stringify(filePath)})(${JSON.stringify(filePath)})`;
+      const result = spawnSync(
+        process.execPath,
+        [
+          '--input-type=module',
+          '-e',
+          `import assert from 'node:assert/strict';
+           import { createRequire } from 'node:module';
+           const { Child, spread } = ${load};
+           assert.equal(new Child().greet(), 'hello');
+           assert.equal(new Child().value, 'child');
+           assert.deepEqual(spread({ value: 1 }), { value: 1, extra: true });`,
+        ],
+        { encoding: 'utf-8' },
+      );
+
+      expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: '' });
     });
 
     it(`should inline helpers in AMD output as well`, async () => {
@@ -197,6 +230,42 @@ describe(`transpileEmittedJs`, () => {
       const amdDependencies = actual.slice(0, actual.indexOf(']'));
       expect(amdDependencies).not.toContain('@swc/helpers');
       expect(actual).toMatch(/function _class_call_check\(/);
+    });
+
+    it.each(['missing', 'missing-original', 'changed-map', 'changed-output-map', 'changed-output'])(
+      `should reject AMD generation with %s cached compiler input`,
+      async state => {
+        createFile('lib/index.js', esmOutput);
+        await transpileEmittedJs({ root, inputPath: 'lib', outputPath: 'lib', module: 'es6', target: 'es5' });
+        const manifestPath = path.join(root, 'node_modules/.cache/fluentui-swc-transpile/lib.json');
+        if (state === 'missing') {
+          fs.rmSync(manifestPath);
+        } else if (state === 'missing-original' || state === 'changed-map') {
+          const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
+          if (state === 'missing-original') {
+            delete manifest.files['index.js'].original;
+          } else {
+            manifest.files['index.js'].original.sourceMap = 'corrupt map';
+          }
+          fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+        } else if (state === 'changed-output-map') {
+          createFile('lib/index.js.map', sourceMap);
+        } else {
+          fs.appendFileSync(path.join(root, 'lib/index.js'), '\n// changed');
+        }
+
+        await expect(
+          transpileEmittedJs({ root, inputPath: 'lib', outputPath: 'lib-amd', module: 'amd', target: 'es5' }),
+        ).rejects.toThrow(/Rebuild the ESM output with tsc/);
+      },
+    );
+
+    it(`should allow helper paths in strings without external helper imports`, async () => {
+      createFile('lib/index.js', `export const message = 'from "@swc/helpers/_/_class_call_check"';`);
+
+      await transpileEmittedJs({ root, inputPath: 'lib', outputPath: 'lib-amd', module: 'amd', target: 'es5' });
+
+      expect(readFile('lib-amd/index.js')).toContain('message');
     });
   });
 

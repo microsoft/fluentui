@@ -12,8 +12,8 @@ import { transpileEmittedJs } from './transpile';
  * v8 packages explicitly disable `esModuleInterop`, preserving the plain `require` form used before
  * TypeScript 6 changed its default. The AMD output, however, is produced by the SWC module transform
  * (TypeScript 6 removed `module: amd`), which wraps namespace/default imports with
- * `_interop_require_wildcard`. That helper is **inlined** into the emitted file (SWC
- * `externalHelpers: false`), so the artifact carries no `@swc/helpers` runtime dependency.
+ * `_interop_require_wildcard`. AMD helpers remain inlined for browser loaders, while ESM and
+ * CommonJS downleveling share helpers from `@swc/helpers`.
  *
  * @see ../../../../docs/architecture/v8-published-artifacts.md
  */
@@ -112,6 +112,21 @@ describe(`esModuleInterop`, () => {
   });
 
   it(`should wrap namespace and default imports of the AMD output`, async () => {
+    fs.writeFileSync(
+      path.join(root, 'lib/index.js'),
+      `${esmOutput}
+       class Base { inherited() { return 'base'; } }
+       export class Child extends Base { copy() { return { ...dep }; } }`,
+    );
+    await transpileEmittedJs({ root, inputPath: 'lib', outputPath: 'lib', module: 'es6', target: 'es5' });
+    const repeated = await transpileEmittedJs({
+      root,
+      inputPath: 'lib',
+      outputPath: 'lib',
+      module: 'es6',
+      target: 'es5',
+    });
+    expect(repeated.transpiled).toEqual([]);
     await transpileEmittedJs({ root, inputPath: 'lib', outputPath: 'lib-amd', module: 'amd', target: 'es5' });
 
     const code = fs.readFileSync(path.join(root, 'lib-amd/index.js'), 'utf-8');
@@ -120,6 +135,7 @@ describe(`esModuleInterop`, () => {
     // the interop helper is inlined, so the AMD dependency list declares no `@swc/helpers` module
     const amdDependencies = code.slice(0, code.indexOf(']'));
     expect(amdDependencies).not.toContain('@swc/helpers');
+    expect(code).not.toContain('@swc/helpers/');
     expect(code).toContain('function _interop_require_wildcard');
 
     // a CommonJS style dependency, ie one without `__esModule`
@@ -129,6 +145,7 @@ describe(`esModuleInterop`, () => {
     const module = loadAmd(code, dependencies) as {
       getNamespace: () => Record<string, unknown>;
       getDefault: () => unknown;
+      Child: new () => { copy: () => unknown; inherited: () => string };
     };
 
     const namespace = module.getNamespace();
@@ -141,6 +158,8 @@ describe(`esModuleInterop`, () => {
     expect(namespace).not.toBe(dep);
     // ...and it is stable - every access returns the very same namespace object
     expect(module.getNamespace()).toBe(namespace);
+    expect(new module.Child().copy()).toEqual(namespace);
+    expect(new module.Child().inherited()).toBe('base');
   });
 
   it(`should pass ESM dependencies through untouched`, async () => {

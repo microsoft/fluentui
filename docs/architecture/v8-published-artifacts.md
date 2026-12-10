@@ -51,17 +51,23 @@ ECMAScript baseline, declaration counterparts, `lib-amd`/`lib` parity).
 
 ## Behaviour changes for consumers
 
-### 1. SWC downlevel helpers are inlined (no new runtime dependency)
+### 1. SWC downlevel helpers are shared in ESM and CommonJS
 
 TypeScript 6 removed `target: es5`, so the ES5/AMD downlevel moved out of the compiler into SWC.
-SWC's downlevel and module-interop helpers are **inlined** into each emitted file rather than
-imported from `@swc/helpers`.
+ESM and CommonJS artifacts import shared helpers from `@swc/helpers` instead of duplicating their
+implementations in every file. Packages tagged `ships-es5` declare `@swc/helpers: ^0.5.23` as a
+runtime dependency. The packaging check verifies the dependency's minimum version and helper paths.
 
-Inlining is deliberate: external helpers would add `@swc/helpers` as a new runtime dependency to
-every `ships-es5` v8 package. v8 is maintenance-only, and adding a runtime dependency to ~40
-published maintenance packages is a contract change we avoid. The cost is a small size increase
-(~13% of `lib`, ~21% of `lib-amd`), which is immaterial for frozen legacy artifacts. The v8
-dependency graph is therefore unchanged from before the migration.
+AMD artifacts keep their helpers inline: the shared helper package provides ESM/CommonJS entry
+points, not AMD modules that existing browser loaders can load. Before downleveling ESM in place,
+the build retains its original compiler output and source maps in the existing build manifest.
+AMD generation uses that snapshot only when its input and output hashes match, preserving source
+maps and preventing shared-helper imports from leaking into AMD.
+
+The snapshot is a build cache under the package's `node_modules/.cache`, not a published artifact.
+Removing it, or restoring only `lib` from another cache, requires fresh TypeScript ESM emit before
+AMD generation. If helper imports remain without a matching snapshot, the build fails with a
+rebuild instruction rather than publishing AMD that would fail in a browser.
 
 ### 2. `esModuleInterop` is unchanged for v8
 

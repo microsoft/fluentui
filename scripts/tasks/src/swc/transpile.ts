@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import { type JscTarget, transform } from '@swc/core';
+import { type JscTarget, parseSync, transform } from '@swc/core';
 import glob from 'glob';
 
 import { postprocessOutput } from './utils';
@@ -91,6 +91,10 @@ export async function transpileEmittedJs(options: TranspileEmittedOptions): Prom
 
   const manifestPath = getManifestPath({ root, outputPath });
   const previousManifest = readManifest({ manifestPath, module, target });
+  const originalInputs =
+    module === 'amd'
+      ? readManifest({ manifestPath: getManifestPath({ root, outputPath: inputPath }), module: 'es6' })
+      : undefined;
   const manifest: Manifest = { version: manifestVersion, module, target, files: {} };
   const transpiled: string[] = [];
 
@@ -102,6 +106,7 @@ export async function transpileEmittedJs(options: TranspileEmittedOptions): Prom
       module,
       target,
       previousEntry: previousManifest?.files[fileName],
+      originalInput: originalInputs?.files[fileName],
       onTranspiled: () => transpiled.push(fileName),
     });
 
@@ -121,13 +126,15 @@ const sourceMappingUrlRegex = /\n?\/\/# sourceMappingURL=\S*/g;
  * Bump whenever the emitted output changes (swc options, postprocessing, ...) so that stale
  * manifests never mark outdated output as up to date.
  */
-const manifestVersion = 2;
+const manifestVersion = 3;
 
 interface ManifestEntry {
   /** hash of the compiler emitted input (`.js` + `.js.map`) the output was created from */
   source: string;
   /** hash of the transpiled output (`.js` + `.js.map`) */
   output: string;
+  /** Compiler output retained before in-place ESM downleveling, for legacy AMD without helper imports. */
+  original?: { code: string; sourceMap?: string };
 }
 interface Manifest {
   version: number;
@@ -146,14 +153,14 @@ function getManifestPath(options: { root: string; outputPath: string }) {
   return path.join(options.root, 'node_modules', '.cache', 'fluentui-swc-transpile', fileName);
 }
 
-function readManifest(options: { manifestPath: string; module: string; target: string }): Manifest | undefined {
+function readManifest(options: { manifestPath: string; module: string; target?: string }): Manifest | undefined {
   try {
     const manifest: Manifest = JSON.parse(fs.readFileSync(options.manifestPath, 'utf-8'));
 
     if (
       manifest.version !== manifestVersion ||
       manifest.module !== options.module ||
-      manifest.target !== options.target
+      (options.target !== undefined && manifest.target !== options.target)
     ) {
       return undefined;
     }
@@ -184,17 +191,46 @@ async function transpileFile(options: {
   module: TranspileEmittedOptions['module'];
   target: JscTarget;
   previousEntry: ManifestEntry | undefined;
+  originalInput: ManifestEntry | undefined;
   onTranspiled: () => void;
 }): Promise<ManifestEntry> {
-  const { fileName, absoluteInputPath, absoluteOutputPath, module, target, previousEntry, onTranspiled } = options;
+  const { fileName, absoluteInputPath, absoluteOutputPath, module, target, previousEntry, originalInput, onTranspiled } =
+    options;
 
   const inputFilePath = path.join(absoluteInputPath, fileName);
   const outputFilePath = path.join(absoluteOutputPath, fileName);
   const isInPlace = inputFilePath === outputFilePath;
 
-  const sourceCode = await fs.promises.readFile(inputFilePath, 'utf-8');
-  const inputSourceMap = await readIfExists(`${inputFilePath}.map`);
+  let sourceCode = await fs.promises.readFile(inputFilePath, 'utf-8');
+  let inputSourceMap = await readIfExists(`${inputFilePath}.map`);
+
+  if (module === 'amd') {
+    const original = originalInput?.original;
+    if (
+      typeof original?.code === 'string' &&
+      (original.sourceMap === undefined || typeof original.sourceMap === 'string') &&
+      originalInput?.output === hashContent(sourceCode, inputSourceMap) &&
+      originalInput.source === hashContent(original.code, original.sourceMap)
+    ) {
+      sourceCode = original.code;
+      inputSourceMap = original.sourceMap;
+    }
+
+    if (
+      sourceCode.includes('@swc/helpers/') &&
+      parseSync(sourceCode, { syntax: 'ecmascript' }).body.some(
+        node => node.type === 'ImportDeclaration' && node.source.value.startsWith('@swc/helpers/'),
+      )
+    ) {
+      throw new Error(
+        `swc: cannot create legacy AMD from "${inputFilePath}" without its original compiler output. ` +
+          `Rebuild the ESM output with tsc before creating AMD output.`,
+      );
+    }
+  }
+
   const sourceHash = hashContent(sourceCode, inputSourceMap);
+  const original = isInPlace && module === 'es6' ? { code: sourceCode, sourceMap: inputSourceMap } : undefined;
 
   if (previousEntry) {
     // in place output: the file we just read is the output of a previous invocation
@@ -222,16 +258,8 @@ async function transpileFile(options: {
     jsc: {
       parser: { syntax: 'ecmascript' },
       target,
-      /**
-       * Helpers are inlined into every emitted file rather than imported from `@swc/helpers`.
-       *
-       * External helpers would add `@swc/helpers` as a new runtime dependency to every v8
-       * (`ships-es5`) package. v8 is maintenance-only, and adding a runtime dependency to ~40
-       * published maintenance packages is a contract change we deliberately avoid; inlining keeps
-       * the dependency graph unchanged at the cost of a small size increase (~13% of `lib`,
-       * ~21% of `lib-amd`) that is immaterial for frozen legacy artifacts.
-       */
-      externalHelpers: false,
+      // Share helpers in bundled/Node output; legacy AMD loaders cannot load their ESM/CJS entry points.
+      externalHelpers: module !== 'amd',
     },
     sourceMaps: Boolean(inputSourceMap),
     inputSourceMap,
@@ -250,7 +278,7 @@ async function transpileFile(options: {
     // a previous invocation might have emitted a map for this file
     await fs.promises.rm(`${outputFilePath}.map`, { force: true });
 
-    return { source: sourceHash, output: hashContent(code, undefined) };
+    return { source: sourceHash, output: hashContent(code, undefined), original };
   }
 
   const sourceMapFileName = `${path.basename(fileName)}.map`;
@@ -259,7 +287,7 @@ async function transpileFile(options: {
   await fs.promises.writeFile(outputFilePath, outputCode);
   await fs.promises.writeFile(`${outputFilePath}.map`, result.map);
 
-  return { source: sourceHash, output: hashContent(outputCode, result.map) };
+  return { source: sourceHash, output: hashContent(outputCode, result.map), original };
 }
 
 /**
