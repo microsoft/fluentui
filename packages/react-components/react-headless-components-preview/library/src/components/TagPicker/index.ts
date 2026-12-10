@@ -2,7 +2,11 @@ export { TagPicker } from './TagPicker';
 export { renderTagPicker } from './renderTagPicker';
 export { useTagPicker } from './useTagPicker';
 export { useComboboxFilter as useTagPickerFilter } from '../Combobox/useComboboxFilter';
-export { useTagPickerContextValues } from '@fluentui/react-tag-picker';
+export {
+  useTagPickerContext_unstable as useTagPickerContext,
+  useTagPickerContextValues,
+} from '@fluentui/react-tag-picker';
+export type { TagPickerContextValue } from '@fluentui/react-tag-picker';
 export type {
   TagPickerProps,
   TagPickerSlots,
