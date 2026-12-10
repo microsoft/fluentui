@@ -1,4 +1,5 @@
 export type {
+  DialogBackdropMotionParams,
   DialogBackdropSlotProps,
   DialogSurfaceContextValues,
   DialogSurfaceElement,

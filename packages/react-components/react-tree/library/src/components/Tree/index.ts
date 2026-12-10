@@ -5,6 +5,7 @@ export type {
   TreeBaseState,
   TreeCheckedChangeData,
   TreeCheckedChangeEvent,
+  TreeCollapseMotionParams,
   TreeContextValues,
   TreeNavigationData_unstable,
   TreeNavigationEvent_unstable,

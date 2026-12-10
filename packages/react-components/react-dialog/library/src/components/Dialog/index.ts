@@ -8,6 +8,7 @@ export type {
   DialogProps,
   DialogSlots,
   DialogState,
+  DialogSurfaceMotionParams,
   InternalDialogSlots,
 } from './Dialog.types';
 export { renderDialog_unstable } from './renderDialog';

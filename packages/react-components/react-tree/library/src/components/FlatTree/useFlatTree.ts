@@ -9,8 +9,8 @@ import { useSubtree } from '../../hooks/useSubtree';
 import { ImmutableSet } from '../../utils/ImmutableSet';
 import { ImmutableMap } from '../../utils/ImmutableMap';
 import { SubtreeContext } from '../../contexts/subtreeContext';
-import { Collapse } from '@fluentui/react-motion-components-preview';
 import { presenceMotionSlot } from '@fluentui/react-motion';
+import { TreeCollapseMotion } from '../Tree/TreeCollapseMotion';
 
 export const useFlatTree_unstable: (props: FlatTreeProps, ref: React.Ref<HTMLElement>) => FlatTreeState = (
   props,
@@ -43,7 +43,7 @@ function useRootFlatTree(props: FlatTreeProps, ref: React.Ref<HTMLElement>): Fla
     appearance,
     size,
     // eslint-disable-next-line @typescript-eslint/no-deprecated
-    components: { ...state.components, collapseMotion: Collapse },
+    components: { ...state.components, collapseMotion: TreeCollapseMotion },
     collapseMotion: undefined,
     treeType: 'flat',
     forceUpdateRovingTabIndex: navigation.forceUpdateRovingTabIndex,
@@ -63,9 +63,9 @@ function useSubFlatTree(props: FlatTreeProps, ref: React.Ref<HTMLElement>): Flat
   return {
     ...state,
     // eslint-disable-next-line @typescript-eslint/no-deprecated
-    components: { ...state.components, collapseMotion: Collapse },
+    components: { ...state.components, collapseMotion: TreeCollapseMotion },
     collapseMotion: presenceMotionSlot(collapseMotion, {
-      elementType: Collapse,
+      elementType: TreeCollapseMotion,
       defaultProps: {
         visible: state.open,
         unmountOnExit: true,
