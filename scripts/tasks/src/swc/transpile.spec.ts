@@ -194,6 +194,7 @@ describe(`transpileEmittedJs`, () => {
          export const computed = key => ({ [key]: 'value' });
          export const mixed = (value, key) => ({ ...value, [key]: 'value' });
          export const defaultValue = (value = 'default') => value;
+         export const destructure = input => { const [first, second] = input; return [first, second]; };
          export const iterate = input => { const values = []; for (const value of input) values.push(value); return values; };`,
       );
       await transpileEmittedJs({ root, inputPath: 'lib', outputPath: 'lib', module, target: 'es5' });
@@ -213,7 +214,7 @@ describe(`transpileEmittedJs`, () => {
           '-e',
           `import assert from 'node:assert/strict';
            import { createRequire } from 'node:module';
-           const { Child, spread, computed, mixed, defaultValue, iterate } = ${load};
+           const { Child, spread, computed, mixed, defaultValue, destructure, iterate } = ${load};
            assert.equal(new Child().greet(), 'hello');
            assert.equal(new Child().value, 'child');
            assert.equal(Object.prototype.propertyIsEnumerable.call(Object.getPrototypeOf(Child.prototype), 'greet'), true);
@@ -225,6 +226,9 @@ describe(`transpileEmittedJs`, () => {
            delete Object.prototype.legacyComputedSetter;
            assert.equal(defaultValue(), 'default');
            assert.equal(defaultValue.length, 1);
+           const indexed = ['first', 'second'];
+           indexed[Symbol.iterator] = function* () { yield 'changed'; };
+           assert.deepEqual(destructure(indexed), ['first', 'second']);
            assert.deepEqual(iterate(String.fromCharCode(0xd83d, 0xde00)), [String.fromCharCode(0xd83d), String.fromCharCode(0xde00)]);`,
         ],
         { encoding: 'utf-8' },

@@ -60,8 +60,8 @@ runtime dependency. The packaging check verifies the dependency's minimum versio
 The downlevel transform matches TypeScript's previous ES5 method assignments
 instead of adding ES2015 constructor checks and property descriptors.
 Public fields and computed properties retain assignment semantics, and default parameters retain the
-previous function arity. Computed properties are lowered first with Babel's existing transform because
-SWC only enables this behavior through global loose mode, which overrides its array-iteration setting.
+previous function arity. Computed properties and array destructuring are lowered first with Babel's
+existing transforms because SWC's assumptions do not independently preserve their legacy semantics.
 It also retains index-based iteration, matching the previous builds' disabled `downlevelIteration`.
 
 AMD artifacts keep their helpers inline: the shared helper package provides ESM/CommonJS entry

@@ -127,7 +127,7 @@ const sourceMappingUrlRegex = /\n?\/\/# sourceMappingURL=\S*/g;
  * Bump whenever the emitted output changes (swc options, postprocessing, ...) so that stale
  * manifests never mark outdated output as up to date.
  */
-const manifestVersion = 8;
+const manifestVersion = 9;
 
 interface ManifestEntry {
   /** hash of the compiler emitted input (`.js` + `.js.map`) the output was created from */
@@ -261,12 +261,13 @@ async function transpileFile(options: {
   let transformedCode = sourceCode;
   let transformedSourceMap = inputSourceMap;
   if (target === 'es5') {
-    // SWC's setComputedProperties assumption requires global loose mode, which overrides
-    // iterableIsArray. Lower this feature separately to preserve TypeScript's ES5 assignments.
-    const computed = await transformAsync(sourceCode, {
+    // SWC's assumptions do not independently preserve computed-property assignments and indexed
+    // destructuring, and global loose mode changes for-of. Lower these two features separately.
+    const legacy = await transformAsync(sourceCode, {
       filename: inputFilePath,
       babelrc: false,
       configFile: false,
+      assumptions: { iterableIsArray: true },
       plugins: [
         (): PluginObj => ({
           visitor: {
@@ -279,15 +280,16 @@ async function transpileFile(options: {
         }),
         require.resolve('@babel/plugin-transform-object-rest-spread'),
         [require.resolve('@babel/plugin-transform-computed-properties'), { loose: true }],
+        require.resolve('@babel/plugin-transform-destructuring'),
       ],
       sourceMaps: Boolean(inputSourceMap),
       inputSourceMap: inputSourceMap ? JSON.parse(inputSourceMap) : undefined,
     });
-    if (typeof computed?.code !== 'string') {
-      throw new Error(`swc: cannot lower computed properties in "${inputFilePath}".`);
+    if (typeof legacy?.code !== 'string') {
+      throw new Error(`swc: cannot lower legacy syntax in "${inputFilePath}".`);
     }
-    transformedCode = computed.code;
-    transformedSourceMap = computed.map ? JSON.stringify(computed.map) : undefined;
+    transformedCode = legacy.code;
+    transformedSourceMap = legacy.map ? JSON.stringify(legacy.map) : undefined;
   }
 
   const result = await transform(transformedCode, {
