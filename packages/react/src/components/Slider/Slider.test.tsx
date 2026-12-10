@@ -131,6 +131,35 @@ describe('Slider', () => {
     expect(onChanged.mock.calls[0][1]).toEqual(0);
   });
 
+  it('keeps the decimals of min when the step is a whole number', () => {
+    const onChange = jest.fn();
+    const slider = React.createRef<ISlider>();
+    const { container, getByRole } = render(
+      <Slider onChange={onChange} min={0.5} max={10.5} step={1} defaultValue={0.5} componentRef={slider} />,
+    );
+
+    const sliderLine = container.getElementsByClassName('ms-Slider-line')[0];
+    const sliderThumb = getByRole('slider');
+
+    sliderLine.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, right: 100, bottom: 40, width: 100, height: 40 } as DOMRect);
+
+    // Halfway along the line is 0.5 + 5 * 1 = 5.5, not 6
+    fireEvent.mouseDown(sliderThumb, { clientX: 50, clientY: 0 });
+    expect(slider.current!.value).toBe(5.5);
+    expect(onChange.mock.calls[0][0]).toEqual(5.5);
+  });
+
+  it('keeps the decimals of min when stepping with the keyboard', () => {
+    const slider = React.createRef<ISlider>();
+    render(<Slider min={0.5} max={10.5} step={1} defaultValue={0.5} componentRef={slider} />);
+
+    userEvent.tab();
+    userEvent.keyboard(`{${UP}}{${UP}}{${DOWN}}{${UP}}`);
+
+    expect(slider.current!.value).toBe(2.5);
+  });
+
   it('calls onChange and onChanged when range slider range changes with mouse', () => {
     const onChange = jest.fn();
     const onChanged = jest.fn();
