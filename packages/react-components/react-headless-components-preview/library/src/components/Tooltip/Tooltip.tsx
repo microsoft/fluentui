@@ -1,20 +1,18 @@
 'use client';
 
-import type { FluentTriggerComponent } from '@fluentui/react-utilities';
+import type * as React from 'react';
+import type { FluentTriggerComponent, RefAttributes } from '@fluentui/react-utilities';
 import { useTooltip } from './useTooltip';
 import { renderTooltip } from './renderTooltip';
-import { composeComponentWithoutRef } from '../../utils/composeComponent';
-import type { ComponentWithoutRef } from '../../utils/composeComponent';
+import { composeComponent } from '../../utils/composeComponent';
 import type { TooltipProps } from './Tooltip.types';
 
 /**
  * Tooltip renders a non-modal floating label or description anchored to a trigger element.
+ * Its ref, and the props an outer trigger component forwards to it, are applied to the trigger child.
  */
-export const Tooltip: ComponentWithoutRef<TooltipProps> = /*#__PURE__*/ composeComponentWithoutRef(
-  'Tooltip',
-  useTooltip,
-  renderTooltip,
-);
+export const Tooltip: React.ForwardRefExoticComponent<TooltipProps & RefAttributes<HTMLElement>> =
+  /*#__PURE__*/ composeComponent('Tooltip', useTooltip, renderTooltip);
 
 /**
  * Marks the Tooltip component as a FluentTriggerComponent by setting the isFluentTriggerComponent flag.
