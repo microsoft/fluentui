@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import { type PluginObj, transformAsync } from '@babel/core';
+import { type NodePath, type PluginObj, transformAsync, type types } from '@babel/core';
 import { type JscTarget, parseSync, transform } from '@swc/core';
 import glob from 'glob';
 
@@ -270,7 +270,7 @@ async function transpileFile(options: {
       plugins: [
         (): PluginObj => ({
           visitor: {
-            ArrowFunctionExpression(arrow) {
+            ArrowFunctionExpression: (arrow: NodePath<types.ArrowFunctionExpression>) => {
               arrow.ensureBlock();
             },
           },
