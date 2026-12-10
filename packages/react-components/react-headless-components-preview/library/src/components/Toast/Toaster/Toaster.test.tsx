@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { useToastController } from '@fluentui/react-toast';
 import { isConformant } from '../../../testing/isConformant';
 import { Toaster } from './Toaster';
@@ -137,5 +137,33 @@ describe('Toaster', () => {
       }),
     );
     expect(onStatusChange.mock.calls[0][1]).not.toHaveProperty('offset');
+  });
+
+  it('keeps internal position props and gives each position its own id', () => {
+    let dispatchToast: ReturnType<typeof useToastController>['dispatchToast'];
+    const toasterId = 'root-props-toaster';
+    const onKeyDown = jest.fn();
+    const rootProps = { id: 'toaster', role: 'region', popover: 'auto', 'data-toaster-position': 'custom', onKeyDown };
+    const Test = () => {
+      dispatchToast = useToastController(toasterId).dispatchToast;
+      return <Toaster toasterId={toasterId} {...(rootProps as {})} />;
+    };
+    const { container } = render(<Test />);
+
+    act(() => {
+      dispatchToast('top toast', { toastId: 'top', position: 'top', timeout: -1 });
+      dispatchToast('bottom toast', { toastId: 'bottom', position: 'bottom', timeout: -1 });
+    });
+
+    const positions = Array.from(container.querySelectorAll<HTMLElement>('[data-toaster-position]'));
+    expect(positions.map(position => position.dataset.toasterPosition).sort()).toEqual(['bottom', 'top']);
+    expect(positions.map(position => position.id).sort()).toEqual(['toaster-bottom', 'toaster-top']);
+    for (const position of positions) {
+      expect(position).toHaveAttribute('role', 'list');
+      expect(position).toHaveAttribute('popover', 'manual');
+    }
+
+    fireEvent.keyDown(positions[0], { key: 'a' });
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
   });
 });

@@ -21,6 +21,23 @@ export type DialogContextValue = {
   requestOpenChange: (data: DialogOpenChangeData) => void;
 };
 
+/**
+ * The headless Dialog context value, with fields the headless parts share beyond `DialogContextValue`.
+ * @internal
+ */
+export type DialogInternalContextValue = DialogContextValue & {
+  /** The id `DialogSurface` points `aria-labelledby` at: a `DialogTitle`'s custom `id`, else `dialogTitleId`. */
+  labelledById?: string;
+  /** Registers the custom `id` of a mounted `DialogTitle`; returns its unregistration. */
+  registerTitleId?: (id: string) => () => void;
+};
+
+/**
+ * The headless Dialog state, with fields the headless context shares beyond `DialogState`.
+ * @internal
+ */
+export type DialogInternalStateFields = Pick<DialogInternalContextValue, 'labelledById' | 'registerTitleId'>;
+
 export type DialogSurfaceContextValue = boolean;
 
 const defaultDialogContextValue: DialogContextValue = {
@@ -40,5 +57,8 @@ export const DialogContext = React.createContext<DialogContextValue | undefined>
 export const DialogSurfaceContext = React.createContext<DialogSurfaceContextValue | undefined>(undefined);
 
 export const useDialogContext = (): DialogContextValue => React.useContext(DialogContext) ?? defaultDialogContextValue;
+
+/** @internal */
+export const useDialogInternalContext = (): DialogInternalContextValue => useDialogContext();
 
 export const useDialogSurfaceContext = (): DialogSurfaceContextValue => React.useContext(DialogSurfaceContext) ?? false;

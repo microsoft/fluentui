@@ -5,22 +5,30 @@ export const log = (level: 'warn' | 'error', message: string): void => {
   console[level](`@fluentui/react-headless-components-preview [top layer]: ${message}`);
 };
 
+const isDocument = (target: Document | Element): target is Document => target.nodeType === 9;
+
 /**
- * The focused element in the element's own root. Inside a shadow root, `document.activeElement` is only the host.
+ * The focused element in the shadow root the element is in, even a closed one, or null when focus is outside it.
  */
-export const getActiveElement = (element: Element): Element | null => {
+const getShadowRootActiveElement = (element: Element): Element | null => {
   const root = element.getRootNode();
   const ShadowRootConstructor = element.ownerDocument.defaultView?.ShadowRoot;
-  const shadowActiveElement =
-    ShadowRootConstructor && root instanceof ShadowRootConstructor ? root.activeElement : null;
-  return shadowActiveElement ?? element.ownerDocument.activeElement;
+  return ShadowRootConstructor && root instanceof ShadowRootConstructor ? root.activeElement : null;
 };
 
 /**
- * The focused element, followed into open shadow roots: the control itself rather than its shadow host.
+ * The focused element in the element's own root. Inside a shadow root, `document.activeElement` is only the host.
  */
-export const getDeepActiveElement = (targetDocument: Document): Element | null => {
-  let activeElement = targetDocument.activeElement;
+export const getActiveElement = (element: Element): Element | null =>
+  getShadowRootActiveElement(element) ?? element.ownerDocument.activeElement;
+
+/**
+ * The focused element, followed into open shadow roots: the control itself rather than its shadow host. Pass an element
+ * to also read its own shadow root, which `document.activeElement` can't follow into when it is closed.
+ */
+export const getDeepActiveElement = (target: Document | Element): Element | null => {
+  const targetDocument = isDocument(target) ? target : target.ownerDocument;
+  let activeElement = (isDocument(target) ? null : getShadowRootActiveElement(target)) ?? targetDocument.activeElement;
   while (activeElement?.shadowRoot?.activeElement) {
     activeElement = activeElement.shadowRoot.activeElement;
   }

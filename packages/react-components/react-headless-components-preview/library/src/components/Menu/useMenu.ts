@@ -5,8 +5,8 @@ import {
   elementContains,
   useControllableState,
   useEventCallback,
-  useFirstMount,
   useId,
+  useIsomorphicLayoutEffect,
   useMergedRefs,
   useTimeout,
 } from '@fluentui/react-utilities';
@@ -19,9 +19,9 @@ import type {
 } from '@fluentui/react-positioning';
 
 import { useMenuContext } from './menuContext';
+import { MENU_ITEM_SELECTOR } from './menuItemSelector';
 import { useHasParentMenuList } from './menuListPresenceContext';
 import { usePositioning, resolvePositioningShorthand } from '../../positioning';
-import { getActiveElement } from '../../hooks/top-layer/utils';
 import { useLayerPresence } from '../../hooks/top-layer';
 import type { MenuOpenChangeData, MenuOpenEvent, MenuProps, MenuState } from './Menu.types';
 
@@ -69,7 +69,7 @@ export const useMenu = (props: MenuProps): MenuState => {
     menuPopover = children[0];
   }
 
-  const [open, setOpen] = useMenuOpenState({
+  const [open, setOpen, focusFirstItemOnShowRef] = useMenuOpenState({
     hoverDelay,
     setContextTarget,
     // eslint-disable-next-line @typescript-eslint/no-deprecated
@@ -81,6 +81,7 @@ export const useMenu = (props: MenuProps): MenuState => {
     onOpenChange: props.onOpenChange,
     closeOnScroll,
     openOnContext,
+    isSubmenu,
   });
 
   // Like Popover: the popover (list + items) renders only while open or animating out, so a closed Menu costs only
@@ -133,8 +134,18 @@ export const useMenu = (props: MenuProps): MenuState => {
     checkedValues,
     onCheckedValueChange,
     persistOnItemClick,
+    focusFirstItemOnShowRef,
   } as MenuState;
 };
+
+const HOVER_OPEN_TYPES = new Set<MenuOpenChangeData['type']>([
+  'menuTriggerMouseEnter',
+  'menuTriggerMouseMove',
+  'menuSafeZoneMouseEnter',
+  'menuSafeZoneTimeout',
+  'menuPopoverMouseEnter',
+  'menuMouseEnter',
+]);
 
 const SUBMENU_FALLBACK_POSITIONS: PositioningShorthandValue[] = [
   'after',
@@ -159,9 +170,10 @@ const useContextTargetState = (): [PositioningVirtualElement | undefined, SetVir
       return;
     }
 
-    const mouseEvent = event instanceof MouseEvent ? event : event.nativeEvent;
+    // Structural checks instead of `instanceof`: events from another realm (e.g. an iframe) fail `instanceof MouseEvent`.
+    const mouseEvent = ('nativeEvent' in event ? event.nativeEvent : event) as MouseEvent;
 
-    if (process.env.NODE_ENV !== 'production' && !(mouseEvent instanceof MouseEvent)) {
+    if (process.env.NODE_ENV !== 'production' && typeof mouseEvent?.clientX !== 'number') {
       // eslint-disable-next-line no-console
       console.error('Menu contextTarget should only be set from a MouseEvent');
     }
@@ -214,13 +226,15 @@ const useMenuOpenState = (
     triggerRef: React.MutableRefObject<HTMLElement | null>;
     // eslint-disable-next-line @typescript-eslint/no-deprecated
     menuPopoverRef: React.MutableRefObject<HTMLElement | null>;
+    isSubmenu: boolean;
   } & Pick<MenuProps, 'open' | 'defaultOpen' | 'onOpenChange' | 'closeOnScroll' | 'openOnContext'>,
 ) => {
   const { targetDocument } = useFluent();
   const parentSetOpen = useMenuContext(ctx => ctx.setOpen);
   const onOpenChange: MenuProps['onOpenChange'] = useEventCallback((e, data) => state.onOpenChange?.(e, data));
 
-  const enteringTriggerRef = React.useRef(false);
+  // Whether the popover should move focus to its first item once shown: not when a hover opened it.
+  const focusFirstItemOnShowRef = React.useRef(true);
 
   const [open, setOpenState] = useControllableState({
     state: state.open,
@@ -229,8 +243,11 @@ const useMenuOpenState = (
   });
 
   const trySetOpen = useEventCallback((e: MenuOpenEvent, data: MenuOpenChangeData) => {
-    const event = e instanceof CustomEvent && e.type === MENU_ENTER_EVENT ? e.detail.nativeEvent : e;
+    const event = e.type === MENU_ENTER_EVENT && 'detail' in e ? (e as unknown as CustomEvent).detail.nativeEvent : e;
     onOpenChange?.(event, { ...data });
+    if (data.open) {
+      focusFirstItemOnShowRef.current = !HOVER_OPEN_TYPES.has(data.type);
+    }
     if (data.open && e.type === 'contextmenu') {
       state.setContextTarget(e as React.MouseEvent);
     }
@@ -250,7 +267,7 @@ const useMenuOpenState = (
 
   const setOpen = useEventCallback((e: MenuOpenEvent, data: MenuOpenChangeData & { ignoreHoverDelay?: boolean }) => {
     clearOpenTimeout();
-    if (!(e instanceof Event) && e.persist) {
+    if ('persist' in e && typeof e.persist === 'function') {
       // < React 17 still uses pooled synthetic events
       e.persist();
     }
@@ -260,13 +277,14 @@ const useMenuOpenState = (
       (e.type === 'mouseleave' || e.type === 'mouseover' || e.type === 'mousemove' || e.type === MENU_ENTER_EVENT);
 
     if (shouldUseDelay) {
-      if (state.triggerRef.current?.contains(e.target as HTMLElement)) {
-        enteringTriggerRef.current = e.type === 'mouseover' || e.type === 'mousemove';
-      }
-
       setOpenTimeout(() => trySetOpen(e, data), state.hoverDelay);
     } else {
+      // A keyboard open of a root menu that is already open, e.g. by hover, has no show to move focus into the menu.
+      const focusFirstItem = open && data.open && data.type === 'menuTriggerKeyDown' && !state.isSubmenu;
       trySetOpen(e, data);
+      if (focusFirstItem) {
+        state.menuPopoverRef.current?.querySelector<HTMLElement>(MENU_ITEM_SELECTOR)?.focus();
+      }
     }
   });
 
@@ -285,57 +303,58 @@ const useMenuOpenState = (
     }
   });
 
-  const scrollSubscription = React.useRef<{ roots: (Document | ShadowRoot)[]; unsubscribe: () => void } | null>(null);
-
   // A document listener sees only the host of a closed shadow root in `composedPath()`. Each shadow root that holds
   // the menu therefore listens too: it runs first and checks the real target, and the document skips that event.
-  // Runs after every render so the shadow roots follow replaced elements; it re-subscribes only when they change.
-  React.useEffect(() => {
-    const roots: (Document | ShadowRoot)[] = [];
-    if (closeOnScroll && targetDocument) {
-      roots.push(targetDocument);
-      for (const element of getInsideElements()) {
-        const root = element?.getRootNode();
-        if (root && 'host' in root && !roots.includes(root as ShadowRoot)) {
-          roots.push(root as ShadowRoot);
-        }
-      }
+  // The roots are resolved from the committed trigger and popover, and the listeners move only when they change, e.g.
+  // when the popover is replaced inside another (closed) shadow root or document while the menu stays open.
+  const [scrollRoots, setScrollRoots] = React.useState<ScrollRoot[]>(NO_SCROLL_ROOTS);
+  // Runs after every render to notice replaced elements; the state only changes when the roots do.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useIsomorphicLayoutEffect(() => {
+    const nextRoots = closeOnScroll ? getScrollRoots(getInsideElements(), targetDocument) : NO_SCROLL_ROOTS;
+    if (nextRoots.length !== scrollRoots.length || nextRoots.some((root, index) => root !== scrollRoots[index])) {
+      setScrollRoots(nextRoots);
     }
-
-    const current = scrollSubscription.current;
-    if (current && current.roots.length === roots.length && current.roots.every(root => roots.includes(root))) {
-      return;
-    }
-
-    current?.unsubscribe();
-    scrollSubscription.current = roots.length > 0 ? { roots, unsubscribe: subscribeToScroll(roots, onScroll) } : null;
   });
 
-  React.useEffect(
-    () => () => {
-      scrollSubscription.current?.unsubscribe();
-      scrollSubscription.current = null;
-    },
-    [],
-  );
-
-  const firstMount = useFirstMount();
-
   React.useEffect(() => {
-    if (open || firstMount) {
+    if (scrollRoots.length === 0) {
       return;
     }
+    return subscribeToScroll(scrollRoots, onScroll);
+  }, [scrollRoots, onScroll]);
 
-    const surface = state.menuPopoverRef.current;
-    const activeElement = surface ? getActiveElement(surface) : targetDocument?.activeElement;
+  return [open, setOpen, focusFirstItemOnShowRef] as const;
+};
 
-    if (targetDocument?.activeElement === targetDocument?.body || surface?.contains(activeElement ?? null)) {
-      state.triggerRef.current?.focus();
+type ScrollRoot = Document | ShadowRoot;
+
+const NO_SCROLL_ROOTS: ScrollRoot[] = [];
+
+/**
+ * The documents and shadow roots of the menu elements, falling back to `targetDocument` when none is mounted.
+ */
+const getScrollRoots = (elements: (HTMLElement | null)[], targetDocument: Document | undefined): ScrollRoot[] => {
+  const roots: ScrollRoot[] = [];
+  const add = (root: ScrollRoot) => {
+    if (!roots.includes(root)) {
+      roots.push(root);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, targetDocument, state.menuPopoverRef, state.triggerRef]);
-
-  return [open, setOpen] as const;
+  };
+  for (const element of elements) {
+    if (!element) {
+      continue;
+    }
+    add(element.ownerDocument);
+    const root = element.getRootNode();
+    if ('host' in root) {
+      add(root as ShadowRoot);
+    }
+  }
+  if (roots.length === 0 && targetDocument) {
+    add(targetDocument);
+  }
+  return roots;
 };
 
 /**

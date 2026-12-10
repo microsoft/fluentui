@@ -141,6 +141,30 @@ const Handoff: ForwardRefComponent<{ sizing: 'match' | 'auto' }> = React.forward
   );
 });
 
+/** A container that is static until it is positioned, in a static RTL table cell */
+const TableCell: ForwardRefComponent<{ onPositioningEnd: () => void }> = React.forwardRef(
+  ({ onPositioningEnd }, ref) => {
+    const { targetRef, containerRef } = usePositioning({
+      position: 'below',
+      align: 'start',
+      strategy: 'absolute',
+      onPositioningEnd,
+    });
+    return (
+      <table ref={ref}>
+        <tbody>
+          <tr>
+            <td style={{ direction: 'rtl', width: 600 }}>
+              <div ref={targetRef} data-testid="anchor" style={{ width: 100, height: 40, marginInlineStart: 50 }} />
+              <div ref={containerRef} data-testid="popup" style={{ width: 200, height: 100 }} />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    );
+  },
+);
+
 /** Positions with each of the options in turn, "Next step" moves to the next ones */
 const Steps: ForwardRefComponent<{
   steps: UsePositioningOptions[];
@@ -727,6 +751,46 @@ describe('usePositioning', () => {
       expect([popupRect.right, popupRect.top]).to.deep.equal([anchorRect.left, anchorRect.top]);
       expect(placements[placements.length - 1]).to.equal('left-start');
       expect($popup[0].getAttribute('data-placement')).to.equal('before-top');
+    });
+  });
+
+  it('settles an absolute container that is static in a static RTL table cell of an LTR document', () => {
+    const onPositioningEnd = cy.spy().as('onPositioningEnd');
+    mount(<TableCell onPositioningEnd={onPositioningEnd} />);
+    cy.get('[data-testid="popup"]').should($popup => {
+      const popupRect = $popup[0].getBoundingClientRect();
+      const anchorRect = anchor().getBoundingClientRect();
+      expect($popup[0].style.position).to.equal('absolute');
+      // The RTL start: the right edges are aligned
+      expect(popupRect.right).to.be.closeTo(anchorRect.right, 0.5);
+      expect(popupRect.top).to.be.closeTo(anchorRect.bottom, 0.5);
+      expect($popup[0].getAttribute('data-placement')).to.equal('below-end');
+    });
+    // Positioning settles: the initial updates of the JavaScript engine end, and it doesn't restart again and again
+    cy.wait(300);
+    cy.get('@onPositioningEnd').then(spy => {
+      const settledCount = (spy as unknown as { callCount: number }).callCount;
+      expect(settledCount).to.be.greaterThan(0);
+      cy.wait(500);
+      cy.get('@onPositioningEnd').should('have.callCount', settledCount);
+      cy.get('[data-testid="popup"]').should($popup => expect($popup[0].style.position).to.equal('absolute'));
+    });
+  });
+
+  it('aligns the RTL start of a fixed container under an RTL inline-size query container of an LTR document', () => {
+    mount(
+      <Steps
+        steps={[{ position: 'below', align: 'start', strategy: 'fixed' }]}
+        wrapperStyle={{ containerType: 'inline-size', direction: 'rtl' }}
+      />,
+    );
+    cy.get('[data-testid="popup"]').should($popup => {
+      const popupRect = $popup[0].getBoundingClientRect();
+      const anchorRect = anchor().getBoundingClientRect();
+      expect($popup[0].style.position).to.equal('fixed');
+      expect(popupRect.right).to.be.closeTo(anchorRect.right, 0.5);
+      expect(popupRect.top).to.be.closeTo(anchorRect.bottom, 0.5);
+      expect($popup[0].getAttribute('data-placement')).to.equal('below-end');
     });
   });
 

@@ -235,6 +235,106 @@ describe('useLayerEscape', () => {
     expect(notCancelled).toBe(false);
   });
 
+  it("lets Escape through once a layer with listen: 'document' stays open after handling one", () => {
+    const onEscape = jest.fn();
+    const onOuterKeyDown = jest.fn();
+    const { getByText, rerender } = render(
+      <div onKeyDown={onOuterKeyDown}>
+        <Example onEscape={onEscape} listen="document" />
+      </div>,
+    );
+
+    expect(fireEvent.keyDown(getByText('Outside'), { key: 'Escape' })).toBe(false);
+    expect(onEscape).toHaveBeenCalledTimes(1);
+
+    // A controlled layer that its consumer kept open doesn't keep Escape from the page.
+    expect(fireEvent.keyDown(getByText('Outside'), { key: 'Escape' })).toBe(true);
+    expect(onEscape).toHaveBeenCalledTimes(1);
+    expect(onOuterKeyDown).toHaveBeenLastCalledWith(expect.objectContaining({ defaultPrevented: false }));
+
+    // The next open handles Escape again.
+    rerender(
+      <div onKeyDown={onOuterKeyDown}>
+        <Example onEscape={onEscape} listen="document" open={false} />
+      </div>,
+    );
+    rerender(
+      <div onKeyDown={onOuterKeyDown}>
+        <Example onEscape={onEscape} listen="document" />
+      </div>,
+    );
+    expect(fireEvent.keyDown(getByText('Outside'), { key: 'Escape' })).toBe(false);
+    expect(onEscape).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets an older layer with listen: 'document' handle Escape once the newest one stayed open", () => {
+    const onFirst = jest.fn();
+    const onSecond = jest.fn();
+    const { getAllByText, rerender } = render(
+      <>
+        <Example onEscape={onFirst} listen="document" />
+        <Example onEscape={onSecond} listen="document" open={false} />
+      </>,
+    );
+    rerender(
+      <>
+        <Example onEscape={onFirst} listen="document" />
+        <Example onEscape={onSecond} listen="document" />
+      </>,
+    );
+
+    fireEvent.keyDown(getAllByText('Outside')[0], { key: 'Escape' });
+    fireEvent.keyDown(getAllByText('Outside')[0], { key: 'Escape' });
+
+    expect(onSecond).toHaveBeenCalledTimes(1);
+    expect(onFirst).toHaveBeenCalledTimes(1);
+  });
+
+  it("listens on the document of the element with listen: 'document', not only on the target document", () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    const frameDocument = iframe.contentDocument!;
+    const onEscape = jest.fn();
+    const FrameLayer = () => {
+      const ref = React.useRef<HTMLDivElement>(null);
+      useLayerEscape(ref, { open: true, onEscape, listen: 'document', when: 'always' });
+      return createPortal(<div ref={ref} popover="manual" className=":popover-open" />, frameDocument.body);
+    };
+    // No Provider: the target document is the main document.
+    const { unmount } = render(<FrameLayer />);
+
+    fireEvent.keyDown(frameDocument.body, { key: 'Escape' });
+    expect(onEscape).toHaveBeenCalledTimes(1);
+
+    unmount();
+    iframe.remove();
+  });
+
+  it("moves the listener to an iframe document an element mounts into after open with listen: 'document'", () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    const frameDocument = iframe.contentDocument!;
+    const onEscape = jest.fn();
+    const LateFrameLayer = ({ mounted }: { mounted: boolean }) => {
+      const ref = React.useRef<HTMLDivElement>(null);
+      useLayerEscape(ref, { open: true, onEscape, listen: 'document', when: 'always' });
+      return mounted
+        ? createPortal(<div ref={ref} popover="manual" className=":popover-open" />, frameDocument.body)
+        : null;
+    };
+    const { rerender, unmount } = render(<LateFrameLayer mounted={false} />);
+    rerender(<LateFrameLayer mounted />);
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onEscape).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(frameDocument.body, { key: 'Escape' });
+    expect(onEscape).toHaveBeenCalledTimes(1);
+
+    unmount();
+    iframe.remove();
+  });
+
   it("leaves Escape alone when no layer with listen: 'document' is shown", () => {
     const onEscape = jest.fn();
     const onOuterKeyDown = jest.fn();

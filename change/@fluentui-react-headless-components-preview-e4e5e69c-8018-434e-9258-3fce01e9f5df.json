@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: harden top-layer Dialog, Menu and Toast open state, focus return, Escape and light dismiss handling, and usePositioning containing block detection",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}

@@ -27,6 +27,8 @@ export interface MeasurePlacementOptions {
   /** The fallbacks, without them the configured placement flips on both axes */
   fallbackPositions?: PositioningShorthandValue[];
   strategy: 'absolute' | 'fixed';
+  /** Whether the placement is resolved for RTL, by default the direction of the container */
+  rtl?: boolean;
 }
 
 /** Subpixel layout differences between the edges of the target and the container */
@@ -110,7 +112,17 @@ const detectPlacement = (
 export function createPlacementMeasure(
   container: HTMLElement,
   target: HTMLElement,
-  { position, align, coverTarget, mainAxis, crossAxis, pinned, fallbackPositions, strategy }: MeasurePlacementOptions,
+  {
+    position,
+    align,
+    coverTarget,
+    mainAxis,
+    crossAxis,
+    pinned,
+    fallbackPositions,
+    strategy,
+    rtl: rtlOption,
+  }: MeasurePlacementOptions,
 ): () => ComputePositionResult | null {
   let last: FloatingPlacement | undefined;
 
@@ -119,7 +131,7 @@ export function createPlacementMeasure(
     if (!win || !isRendered(container)) {
       return null;
     }
-    const rtl = win.getComputedStyle(container).direction === 'rtl';
+    const rtl = rtlOption ?? win.getComputedStyle(container).direction === 'rtl';
     const targetHidden = !isRendered(target);
     const configured = toPhysicalPlacement(align, position, rtl)!;
     // The placements that CSS can place the container at: the configured one and the fallbacks, or its flips

@@ -62,6 +62,19 @@ export function getPositionArea(position: Position, align: LogicalAlignment): st
   return align === CENTER ? area : `${area} span-${block ? 'inline' : 'block'}-${opposite(align)}`;
 }
 
+/**
+ * Swaps the `start` and `end` alignment of a placement or shorthand on the block axis (e.g. `bottom-start` or
+ * `below-start`), to resolve it against the other inline direction. Other placements are returned as they are.
+ */
+export function mirrorInlineAlignment<T extends string>(placement: T): T {
+  const [side, align] = placement.split('-');
+  return (
+    (align === START || align === END) && /^(top|bottom|above|below)$/.test(side)
+      ? `${side}-${opposite(align)}`
+      : placement
+  ) as T;
+}
+
 type Side = 'top' | 'right' | 'bottom' | 'left';
 type FloatingPlacement = Parameters<NonNullable<PositioningProps['onPositioningEnd']>>[0]['detail']['placement'];
 

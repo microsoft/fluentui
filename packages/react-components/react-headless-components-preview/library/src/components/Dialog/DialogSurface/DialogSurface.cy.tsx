@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { mount as mountBase } from '@fluentui/scripts-cypress';
-import { webLightTheme } from '@fluentui/react-theme';
 
 import { Dialog, DialogSurface, DialogTrigger } from '..';
 import type { DialogProps } from '..';
@@ -11,7 +10,9 @@ import { Provider } from '../../Provider';
 import { Tooltip } from '../../Tooltip';
 
 const surfaceSelector = '#animated-surface';
-const exitDuration = `calc(${webLightTheme.durationUltraSlow} * 20)`;
+// Test fixture styles; the headless package ships no theme.
+const slowDuration = '300ms';
+const exitDuration = 'calc(500ms * 20)';
 const exitStyles = `
   @keyframes surfaceExit {
     from { display: block; opacity: 1; }
@@ -40,7 +41,7 @@ const exitStyles = `
     pointer-events: none;
   }
   ${surfaceSelector}::backdrop {
-    background: ${webLightTheme.colorBackgroundOverlay};
+    background: rgba(0, 0, 0, 0.4);
     transition: overlay ${exitDuration} allow-discrete;
   }
   ${surfaceSelector}.with-backdrop:not([data-open])::backdrop {
@@ -76,10 +77,10 @@ const exitStyles = `
     transition: none;
   }
   ${surfaceSelector}.natural-finish {
-    transition-duration: ${webLightTheme.durationSlow};
+    transition-duration: ${slowDuration};
   }
   ${surfaceSelector}.natural-finish:not([data-open]) {
-    animation-duration: ${webLightTheme.durationSlow};
+    animation-duration: ${slowDuration};
   }
   ${surfaceSelector}.with-descendant {
     display: block;

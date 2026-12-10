@@ -45,26 +45,37 @@ export const useMenuPopoverBase_unstable = (props: MenuPopoverProps, ref: React.
   const { dir } = useFluent();
   const CloseArrowKey = dir === 'ltr' ? ArrowLeft : ArrowRight;
 
+  // Dispatches the custom menu mouse enter event with throttling
+  // Needs to trigger on mouseover to support keyboard + mouse together
+  // i.e. keyboard opens submenus while cursor is still on the parent
+  const onMouseOverListener = useEventCallback((e: MouseEvent) => {
+    if (canDispatchCustomEventRef.current) {
+      canDispatchCustomEventRef.current = false;
+      dispatchMenuEnterEvent(popoverRef.current as HTMLElement, e);
+      setThrottleTimeout(() => {
+        canDispatchCustomEventRef.current = true;
+      }, 250);
+    }
+  });
+
+  // The element the `mouseover` listener is attached to. Tracked in a ref (rather than relying on callback ref
+  // cleanups, which are React 19+ only) so the listener is removed when the ref detaches or moves to another element.
+  const mouseOverListenerNodeRef = React.useRef<HTMLElement | null>(null);
+
   // use DOM listener since react events propagate up the react tree
   // no need to do `contains` logic as menus are all positioned in different portals
   const mouseOverListenerCallbackRef = React.useCallback(
-    (node: HTMLElement) => {
-      if (node) {
-        // Dispatches the custom menu mouse enter event with throttling
-        // Needs to trigger on mouseover to support keyboard + mouse together
-        // i.e. keyboard opens submenus while cursor is still on the parent
-        node.addEventListener('mouseover', e => {
-          if (canDispatchCustomEventRef.current) {
-            canDispatchCustomEventRef.current = false;
-            dispatchMenuEnterEvent(popoverRef.current as HTMLElement, e);
-            setThrottleTimeout(() => {
-              canDispatchCustomEventRef.current = true;
-            }, 250);
-          }
-        });
+    (node: HTMLElement | null) => {
+      const previousNode = mouseOverListenerNodeRef.current;
+      if (previousNode === node) {
+        return;
       }
+
+      previousNode?.removeEventListener('mouseover', onMouseOverListener);
+      mouseOverListenerNodeRef.current = node;
+      node?.addEventListener('mouseover', onMouseOverListener);
     },
-    [popoverRef, setThrottleTimeout],
+    [onMouseOverListener],
   );
 
   React.useEffect(() => {

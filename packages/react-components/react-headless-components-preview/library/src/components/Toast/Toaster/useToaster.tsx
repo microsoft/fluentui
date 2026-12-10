@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useToaster as useToasterState, useToastAnnounce } from '@fluentui/react-toast';
-import type { ToastAnnounce, ToastPosition } from '@fluentui/react-toast';
+import type { ToastAnnounce, ToastPosition, useToaster as useToasterStateType } from '@fluentui/react-toast';
 import type { ToasterProps, ToasterState } from './Toaster.types';
 import type { ExtractSlotProps, Slot } from '@fluentui/react-utilities';
 import { slot, useEventCallback, useIsomorphicLayoutEffect, useMergedRefs } from '@fluentui/react-utilities';
@@ -76,46 +76,20 @@ export const useToaster = (props: ToasterProps): ToasterState => {
     onKeyDownProp?.(e);
   });
 
-  const usePositionSlot = (toastPosition: ToastPosition) => {
-    const { announceToast, toasterRef } = useToastAnnounce(announceProp ?? announce);
-    const popoverRef = React.useRef<HTMLDivElement>(null);
-    const positionHasToasts = toastsToRender.has(toastPosition);
-
-    // Unmounted when the position has no toasts. Toasts restore focus themselves.
-    useLayerOpenState(popoverRef, { open: positionHasToasts, mode: 'manual' });
-
-    return slot.optional<ExtractSlotProps<Slot<'div'>>>(positionHasToasts ? {} : null, {
-      defaultProps: {
-        ref: useMergedRefs(toasterRef, popoverRef),
-        children: toastsToRender.get(toastPosition)?.map(toast => (
-          <ToastContainer
-            {...toast}
-            tryRestoreFocus={tryRestoreFocus}
-            intent={toast.intent}
-            announce={announceToast}
-            key={toast.toastId}
-            visible={isToastVisible(toast.toastId)}
-          >
-            {toast.content as React.ReactNode}
-          </ToastContainer>
-        )),
-        focusgroup: 'toolbar block itemcontrols',
-        onKeyDown,
-        popover: 'manual' as const,
-        'data-toaster-position': toastPosition,
-        role: 'list',
-        ...rootProps,
-      } as ExtractSlotProps<Slot<'div'>>,
-      elementType: 'div',
-    });
+  const positionSlotOptions: PositionSlotOptions = {
+    toastsToRender,
+    isToastVisible,
+    tryRestoreFocus,
+    announce: announceProp ?? announce,
+    onKeyDown,
+    rootProps,
   };
-
-  const bottomStart = usePositionSlot('bottom-start');
-  const bottomEnd = usePositionSlot('bottom-end');
-  const topStart = usePositionSlot('top-start');
-  const topEnd = usePositionSlot('top-end');
-  const top = usePositionSlot('top');
-  const bottom = usePositionSlot('bottom');
+  const bottomStart = usePositionSlot('bottom-start', positionSlotOptions);
+  const bottomEnd = usePositionSlot('bottom-end', positionSlotOptions);
+  const topStart = usePositionSlot('top-start', positionSlotOptions);
+  const topEnd = usePositionSlot('top-end', positionSlotOptions);
+  const top = usePositionSlot('top', positionSlotOptions);
+  const bottom = usePositionSlot('bottom', positionSlotOptions);
 
   return {
     dir,
@@ -140,4 +114,64 @@ export const useToaster = (props: ToasterProps): ToasterState => {
     announce: announceProp ?? announce,
     renderAriaLive: !announceProp,
   };
+};
+
+type PositionSlotOptions = Pick<
+  ReturnType<typeof useToasterStateType<HTMLDivElement>>,
+  'toastsToRender' | 'isToastVisible' | 'tryRestoreFocus'
+> & {
+  announce: ToastAnnounce;
+  onKeyDown: React.KeyboardEventHandler<HTMLDivElement>;
+  rootProps: ExtractSlotProps<Slot<'div'>>;
+};
+
+/**
+ * Creates the slot for one toaster position, rendered in the top layer while the position has toasts.
+ */
+const usePositionSlot = (
+  toastPosition: ToastPosition,
+  { toastsToRender, isToastVisible, tryRestoreFocus, announce, onKeyDown, rootProps }: PositionSlotOptions,
+) => {
+  const { announceToast, toasterRef } = useToastAnnounce(announce);
+  const popoverRef = React.useRef<HTMLDivElement>(null);
+  const positionHasToasts = toastsToRender.has(toastPosition);
+  const {
+    ref: rootRef,
+    id,
+    ...restRootProps
+  } = rootProps as ExtractSlotProps<Slot<'div'>> & {
+    ref?: React.Ref<HTMLDivElement>;
+  };
+
+  // Unmounted when the position has no toasts. Toasts restore focus themselves.
+  useLayerOpenState(popoverRef, { open: positionHasToasts, mode: 'manual' });
+
+  const ref = useMergedRefs(rootRef, toasterRef, popoverRef);
+
+  return slot.optional<ExtractSlotProps<Slot<'div'>>>(positionHasToasts ? {} : null, {
+    defaultProps: {
+      ...restRootProps,
+      // Every position renders at once, so each gets its own id.
+      id: id ? `${id}-${toastPosition}` : undefined,
+      ref,
+      children: toastsToRender.get(toastPosition)?.map(toast => (
+        <ToastContainer
+          {...toast}
+          tryRestoreFocus={tryRestoreFocus}
+          intent={toast.intent}
+          announce={announceToast}
+          key={toast.toastId}
+          visible={isToastVisible(toast.toastId)}
+        >
+          {toast.content as React.ReactNode}
+        </ToastContainer>
+      )),
+      focusgroup: 'toolbar block itemcontrols',
+      onKeyDown,
+      popover: 'manual' as const,
+      'data-toaster-position': toastPosition,
+      role: 'list',
+    } as ExtractSlotProps<Slot<'div'>>,
+    elementType: 'div',
+  });
 };

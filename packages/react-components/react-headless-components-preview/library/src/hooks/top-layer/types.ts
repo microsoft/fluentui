@@ -77,6 +77,12 @@ export type LayerLifecycleCallbacks = {
    */
   onBeforeHide: (element: HTMLElement) => void;
   /**
+   * When a shown element unmounts, which may be a StrictMode remount: called while the element is still in the
+   * document, it returns what to run in place of `onBeforeHide` once the unmount is confirmed, before `onHide`. Without
+   * it, `onBeforeHide` runs then, after the element has been removed.
+   */
+  prepareBeforeHide?: (element: HTMLElement) => () => void;
+  /**
    * Once per close, after the element has left the top layer, whether React or the browser closed it.
    */
   onHide: (element: HTMLElement) => void;

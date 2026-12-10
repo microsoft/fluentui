@@ -166,6 +166,72 @@ describe('useDialogLayerOpenState returnFocus', () => {
     expect(getByText('Trigger')).toHaveFocus();
   });
 
+  it.each(['modal', 'manual'] as const)(
+    'returns focus to the element focused before opening when an open %s layer unmounts',
+    async mode => {
+      const Layer = () => {
+        const ref = React.useRef<HTMLDialogElement>(null);
+        useDialogLayerOpenState(ref, { open: true, mode, returnFocus: {} });
+        return (
+          <dialog ref={ref} popover={mode === 'modal' ? undefined : mode}>
+            <button>Inside</button>
+          </dialog>
+        );
+      };
+      const App = ({ mounted }: { mounted: boolean }) => (
+        <>
+          <button>Trigger</button>
+          {mounted && <Layer />}
+        </>
+      );
+      const { getByText, rerender } = render(<App mounted={false} />);
+      getByText('Trigger').focus();
+      rerender(<App mounted />);
+      getByText('Inside').focus();
+
+      rerender(<App mounted={false} />);
+      await act(async () => undefined);
+
+      expect(getByText('Trigger')).toHaveFocus();
+    },
+  );
+
+  it('returns focus to a trigger in a closed shadow root when an open modal layer there unmounts', async () => {
+    const Layer = () => {
+      const ref = React.useRef<HTMLDialogElement>(null);
+      useDialogLayerOpenState(ref, { open: true, mode: 'modal', returnFocus: {} });
+      return (
+        <dialog ref={ref}>
+          <button>Inside</button>
+        </dialog>
+      );
+    };
+    const App = ({ mounted }: { mounted: boolean }) => (
+      <>
+        <button>Trigger</button>
+        {mounted && <Layer />}
+      </>
+    );
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadowRoot = host.attachShadow({ mode: 'closed' });
+    const container = shadowRoot.appendChild(document.createElement('div'));
+
+    const { getByText, rerender, unmount } = render(<App mounted={false} />, { container });
+    const trigger = getByText('Trigger');
+    trigger.focus();
+    expect(shadowRoot.activeElement).toBe(trigger);
+    rerender(<App mounted />);
+    getByText('Inside').focus();
+
+    rerender(<App mounted={false} />);
+    await act(async () => undefined);
+
+    expect(shadowRoot.activeElement).toBe(trigger);
+    unmount();
+    host.remove();
+  });
+
   it('returns focus to a control inside another shadow root, not to its host', () => {
     const host = document.createElement('div');
     document.body.append(host);

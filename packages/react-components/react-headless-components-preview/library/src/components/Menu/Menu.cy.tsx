@@ -219,6 +219,44 @@ describe('Menu', () => {
     cy.get('#item-1').should('not.exist');
   });
 
+  it('opens a submenu on hover without moving focus away from its trigger', () => {
+    mount(
+      <Menu>
+        <MenuTrigger>
+          <button id="trigger">Options</button>
+        </MenuTrigger>
+        <MenuPopover id="surface">
+          <MenuList>
+            <MenuItem id="item">Action</MenuItem>
+            <Menu hoverDelay={0}>
+              <MenuTrigger>
+                <MenuItem id="child-trigger" hasSubmenu>
+                  More actions
+                </MenuItem>
+              </MenuTrigger>
+              <MenuPopover id="child-surface">
+                <MenuList>
+                  <MenuItem id="child-item">Nested action</MenuItem>
+                </MenuList>
+              </MenuPopover>
+            </Menu>
+          </MenuList>
+        </MenuPopover>
+      </Menu>,
+    );
+
+    cy.get('#trigger').realClick();
+    cy.get('#item').should('be.focused');
+    cy.get('#child-trigger').realHover();
+    cy.get('#child-surface').should('match', ':popover-open');
+    cy.get('#child-item').should('be.visible');
+    // Let any deferred open focus run before checking that focus stayed on the submenu trigger.
+    cy.wait(100);
+    cy.get('#child-trigger').should('be.focused');
+    cy.get('#child-item').should('not.be.focused');
+    cy.get('#surface').should('match', ':popover-open');
+  });
+
   describe('with Tooltip wrapping MenuTrigger', () => {
     const TooltipWrappedMenuExample = () => (
       <Menu>

@@ -24,13 +24,18 @@ export const useLayerFocusReturn = (
 
   const onBeforeShow = useEventCallback((element: HTMLElement) => {
     // The focused control itself, even when it is in another shadow root than the element.
-    previouslyFocused.current = getDeepActiveElement(element.ownerDocument) as HTMLElement | null;
+    previouslyFocused.current = getDeepActiveElement(element) as HTMLElement | null;
     focusWasInside.current = null;
   });
 
-  const onBeforeHide = useEventCallback((element: HTMLElement) => {
-    focusWasInside.current = element.contains(getActiveElement(element));
+  const prepareBeforeHide = useEventCallback((element: HTMLElement) => {
+    const wasInside = element.contains(getActiveElement(element));
+    return () => {
+      focusWasInside.current = wasInside;
+    };
   });
+
+  const onBeforeHide = useEventCallback((element: HTMLElement) => prepareBeforeHide(element)());
 
   const onHide = useEventCallback((element: HTMLElement) => {
     const wasInside = focusWasInside.current;
@@ -61,5 +66,5 @@ export const useLayerFocusReturn = (
     when && isDialogElement(element) && !element.hasAttribute('popover') ? FOCUSOUT : NO_EVENTS,
   );
 
-  return { onBeforeShow, onBeforeHide, onHide };
+  return { onBeforeShow, onBeforeHide, prepareBeforeHide, onHide };
 };

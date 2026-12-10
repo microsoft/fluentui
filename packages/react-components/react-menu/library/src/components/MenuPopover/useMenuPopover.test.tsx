@@ -7,6 +7,7 @@ import { MenuListProvider } from '../../contexts/menuListContext';
 import type { MenuContextValue } from '../../contexts/menuContext';
 import type { MenuListContextValue } from '../../contexts/menuListContext';
 import type { MenuPopoverProps } from './MenuPopover.types';
+import { MENU_ENTER_EVENT } from '../../utils/index';
 
 type MutableRef<T> = { current: T | null };
 
@@ -370,6 +371,46 @@ describe('useMenuPopover_unstable', () => {
       const { unmount } = renderHook(() => useMenuPopover_unstable({}, null), { wrapper });
 
       expect(() => unmount()).not.toThrow();
+    });
+
+    it('removes the mouseover listener when the root ref detaches or moves to another element', () => {
+      jest.useFakeTimers();
+      const container = document.createElement('div');
+      const first = document.createElement('div');
+      const second = document.createElement('div');
+      container.append(first, second);
+      document.body.append(container);
+      const onMenuEnter = jest.fn();
+      container.addEventListener(MENU_ENTER_EVENT, onMenuEnter);
+      const { wrapper } = makeWrapper({
+        menu: { menuPopoverRef: makeRef<HTMLElement>() as MenuContextValue['menuPopoverRef'] },
+      });
+      const { result } = renderHook(() => useMenuPopover_unstable({}, null), { wrapper });
+      // The root ref also sets the context `menuPopoverRef`, the element the menu enter event is dispatched on.
+      const rootRef = result.current.root.ref as (node: HTMLElement | null) => void;
+
+      try {
+        rootRef(first);
+        rootRef(second);
+        first.dispatchEvent(new MouseEvent('mouseover'));
+        expect(onMenuEnter).not.toHaveBeenCalled();
+
+        second.dispatchEvent(new MouseEvent('mouseover'));
+        expect(onMenuEnter).toHaveBeenCalledTimes(1);
+
+        // Let the dispatch throttle expire, so only the removed listener can explain a missing event.
+        jest.advanceTimersByTime(250);
+        rootRef(null);
+        rootRef(first);
+        second.dispatchEvent(new MouseEvent('mouseover'));
+        expect(onMenuEnter).toHaveBeenCalledTimes(1);
+
+        first.dispatchEvent(new MouseEvent('mouseover'));
+        expect(onMenuEnter).toHaveBeenCalledTimes(2);
+      } finally {
+        jest.useRealTimers();
+        container.remove();
+      }
     });
   });
 });

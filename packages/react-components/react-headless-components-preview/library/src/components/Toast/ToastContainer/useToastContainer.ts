@@ -14,6 +14,7 @@ import { Delete } from '@fluentui/keyboard-keys';
 import type { ToastPoliteness, ToastStatus, ToasterOptions } from '@fluentui/react-toast';
 import type { ToastContainerProps, ToastContainerState } from './ToastContainer.types';
 import { usePausableTimer } from './usePausableTimer';
+import { getActiveElement } from '../../../hooks/top-layer/utils';
 
 const intentPolitenessMap: Record<NonNullable<ToastContainerProps['intent']>, ToastPoliteness> = {
   success: 'assertive',
@@ -66,8 +67,8 @@ export const useToastContainer = (props: ToastContainerProps, ref: React.Ref<HTM
   const focusedToastBeforeClose = React.useRef(false);
 
   const close = useEventCallback(() => {
-    const activeElement = targetDocument?.activeElement;
-    if (activeElement && toastRef.current?.contains(activeElement)) {
+    const toast = toastRef.current;
+    if (toast?.contains(getActiveElement(toast))) {
       focusedToastBeforeClose.current = true;
     }
 
@@ -86,9 +87,8 @@ export const useToastContainer = (props: ToastContainerProps, ref: React.Ref<HTM
       return;
     }
 
-    const activeElement = targetDocument?.activeElement;
-    const containsActive = !!(activeElement && toastRef.current?.parentElement?.contains(activeElement));
-    if (!containsActive) {
+    const stack = toastRef.current?.parentElement;
+    if (!stack?.contains(getActiveElement(stack))) {
       setRunning(true);
     }
   });
@@ -147,7 +147,7 @@ export const useToastContainer = (props: ToastContainerProps, ref: React.Ref<HTM
       return;
     }
 
-    if (isHTMLElement(targetDocument?.activeElement) && stack.contains(targetDocument.activeElement)) {
+    if (stack.contains(getActiveElement(stack))) {
       setIsFocusWithinStack(true);
       pause();
     }
@@ -168,7 +168,7 @@ export const useToastContainer = (props: ToastContainerProps, ref: React.Ref<HTM
       stack.removeEventListener('focusin', onFocusIn);
       stack.removeEventListener('focusout', onFocusOut);
     };
-  }, [pause, targetDocument]);
+  }, [pause]);
 
   React.useEffect(() => {
     if (!visible) {
@@ -206,12 +206,19 @@ export const useToastContainer = (props: ToastContainerProps, ref: React.Ref<HTM
   }, [announce, politeness, intent, visible, updateId]);
 
   const userRootSlot = (data as { root?: React.HTMLAttributes<HTMLDivElement> } | undefined)?.root;
+  // A consumer `root.ref` is merged, as overwriting the ref would detach `toastRef`
+  const mergedRef = useMergedRefs(ref, toastRef, (userRootSlot as { ref?: React.Ref<HTMLElement> } | undefined)?.ref);
+  const restHandlers = rest as Pick<
+    React.HTMLAttributes<HTMLDivElement>,
+    'onMouseEnter' | 'onMouseLeave' | 'onKeyDown'
+  >;
 
   const onMouseEnter = useEventCallback((e: React.MouseEvent<HTMLDivElement>) => {
     if (pauseOnHover) {
       hoverPauseRef.current = true;
       pause();
     }
+    restHandlers.onMouseEnter?.(e);
     userRootSlot?.onMouseEnter?.(e);
   });
 
@@ -220,32 +227,61 @@ export const useToastContainer = (props: ToastContainerProps, ref: React.Ref<HTM
       hoverPauseRef.current = false;
       play();
     }
+    restHandlers.onMouseLeave?.(e);
     userRootSlot?.onMouseLeave?.(e);
   });
 
+  // Consumer handlers run first, so they can prevent the dismiss.
   const onKeyDown = useEventCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === Delete) {
+    restHandlers.onKeyDown?.(e);
+    userRootSlot?.onKeyDown?.(e);
+
+    if (e.key === Delete && !e.isDefaultPrevented() && !isEditableEvent(e)) {
       e.preventDefault();
       close();
     }
-
-    userRootSlot?.onKeyDown?.(e);
   });
 
-  return {
+  // Reference the title and body only while an element with their id is mounted in the toast, so the toast never
+  // points at a missing element. Watching the DOM also covers custom parts that render `titleId` or `bodyId` and
+  // descendants that mount or unmount them without the toast rendering.
+  const [parts, setParts] = React.useState({ title: false, body: false });
+  useIsomorphicLayoutEffect(() => {
+    const toast = toastRef.current;
+    if (!toast) {
+      return;
+    }
+
+    const update = () => {
+      const title = containsId(toast, titleId);
+      const body = containsId(toast, bodyId);
+      setParts(current => (current.title === title && current.body === body ? current : { title, body }));
+    };
+    update();
+
+    const MutationObserverConstructor = toast.ownerDocument.defaultView?.MutationObserver;
+    if (!MutationObserverConstructor) {
+      return;
+    }
+    const observer = new MutationObserverConstructor(update);
+    observer.observe(toast, { childList: true, subtree: true, attributes: true, attributeFilter: ['id'] });
+    return () => observer.disconnect();
+  }, [titleId, bodyId]);
+
+  const state: ToastContainerState = {
     components: {
       root: 'div',
     },
     root: slot.always(
       {
-        ref: useMergedRefs(ref, toastRef),
         children,
         tabIndex: 0,
         role: 'listitem',
-        'aria-labelledby': titleId,
-        'aria-describedby': bodyId,
+        'aria-labelledby': parts.title ? titleId : undefined,
+        'aria-describedby': parts.body ? bodyId : undefined,
         ...rest,
         ...userRootSlot,
+        ref: mergedRef,
         onMouseEnter,
         onMouseLeave,
         onKeyDown,
@@ -262,4 +298,76 @@ export const useToastContainer = (props: ToastContainerProps, ref: React.Ref<HTM
     titleId,
     bodyId,
   };
+
+  return state;
 };
+
+/**
+ * Whether an element with the id is in the toast. `aria-labelledby` and `aria-describedby` resolve ids in the tree
+ * (document or shadow root) of the toast.
+ */
+const containsId = (toast: HTMLElement, id: string): boolean => {
+  const root = toast.getRootNode() as Partial<Pick<Document, 'getElementById'>>;
+  const element = root.getElementById?.(id);
+  return !!element && element !== toast && toast.contains(element);
+};
+
+/**
+ * Whether a keydown comes from an editable element, including one in a shadow root inside the toast, where
+ * `event.target` is retargeted to the shadow host. A closed shadow root hides where the keydown comes from, so a
+ * keydown that a descendant of the toast which may host one receives is treated as editable too.
+ */
+const isEditableEvent = (event: React.KeyboardEvent<HTMLElement>): boolean => {
+  const path = event.nativeEvent.composedPath?.() ?? [];
+  for (const target of path) {
+    if (target === event.currentTarget) {
+      break;
+    }
+    if (isEditableTarget(target)) {
+      return true;
+    }
+  }
+  const origin = path[0] ?? event.target;
+  return isEditableTarget(event.target) || (origin !== event.currentTarget && isOpaqueShadowHost(origin));
+};
+
+const isEditableTarget = (target: EventTarget): boolean =>
+  isHTMLElement(target) &&
+  (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
+    target.isContentEditable ||
+    !!target.closest('[contenteditable]:not([contenteditable="false"])'));
+
+/**
+ * The elements that `attachShadow()` accepts besides custom elements
+ * (https://dom.spec.whatwg.org/#dom-element-attachshadow).
+ */
+const SHADOW_HOST_TAGS = new Set([
+  'ARTICLE',
+  'ASIDE',
+  'BLOCKQUOTE',
+  'BODY',
+  'DIV',
+  'FOOTER',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'HEADER',
+  'MAIN',
+  'NAV',
+  'P',
+  'SECTION',
+  'SPAN',
+]);
+
+/**
+ * Whether a keyboard event target may be the host of a closed shadow root, whose focused element (e.g. an input) is
+ * hidden: an element that can host a shadow root, without an open one. Whether it is focusable doesn't tell, a
+ * focusable host (e.g. `<div tabindex="0">`) can delegate the keyboard to an input in its shadow root too.
+ */
+const isOpaqueShadowHost = (target: EventTarget): boolean =>
+  isHTMLElement(target) &&
+  !target.shadowRoot &&
+  (target.tagName.includes('-') || SHADOW_HOST_TAGS.has(target.tagName.toUpperCase()));

@@ -212,7 +212,11 @@ export const useLayerOpenStateWith = (
       }
 
       if (isPopoverOpen(element)) {
-        element.hidePopover();
+        try {
+          element.hidePopover();
+        } catch {
+          // Already hidden or disconnected; the checks below settle the phase.
+        }
       } else {
         dialog?.hide(element);
       }
@@ -247,4 +251,38 @@ export const useLayerOpenStateWith = (
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ref, open, mode, syncToken]);
+
+  // Unmounting while shown removes the element from the top layer without a close, so finish the hide here, e.g. to
+  // return focus. Before the element is removed, let the lifecycle note what it needs; once it is, and only if the hook
+  // stayed unmounted (not a StrictMode remount), call the hide callbacks.
+  const mounted = React.useRef(false);
+  const handleUnmount = useEventCallback(() => {
+    const element = shownElement.current;
+    if (!element || phase.current === 'hidden') {
+      return;
+    }
+
+    const beforeHide =
+      phase.current === 'shown'
+        ? lifecycle?.prepareBeforeHide?.(element) ?? (() => lifecycle?.onBeforeHide(element))
+        : undefined;
+    Promise.resolve().then(() => {
+      if (mounted.current || phase.current === 'hidden') {
+        return;
+      }
+      if (phase.current === 'shown') {
+        phase.current = 'hiding';
+        beforeHide?.();
+      }
+      notifyHide(element);
+    });
+  });
+
+  useIsomorphicLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      handleUnmount();
+    };
+  }, [handleUnmount]);
 };

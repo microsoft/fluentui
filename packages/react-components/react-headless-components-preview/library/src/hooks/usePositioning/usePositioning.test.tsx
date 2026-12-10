@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { act, render } from '@testing-library/react';
 import { createPositionManager, PositioningConfigurationProvider } from '@fluentui/react-positioning';
+import { Provider_unstable as FluentProvider } from '@fluentui/react-shared-contexts';
 import type { IdPrefixProvider } from '@fluentui/react-utilities';
 import { usePositioning } from './usePositioning';
 import { getPlacementString } from './utils/placement';
@@ -718,6 +719,317 @@ describe('usePositioning with options that need JavaScript', () => {
     expect(configure).toHaveBeenCalledWith(
       expect.objectContaining({ container, arrow: null, options: expect.objectContaining({ position: 'below' }) }),
     );
+  });
+
+  const withProviderRtl = ({ children }: { children: React.ReactNode }) => (
+    <FluentProvider value={{ dir: 'rtl', targetDocument: document }}>{children}</FluentProvider>
+  );
+
+  it('positions an RTL Provider without an RTL DOM in JavaScript, with the RTL placement from the start', () => {
+    const { container } = mountWithTargets({ position: 'below', align: 'start' }, withProviderRtl);
+
+    // CSS would resolve `span-inline-end` against the LTR containing block
+    expect(jsManagers()).toHaveLength(1);
+    expect(lastManager().isRtl).toBe(true);
+    // The engine aligns `start` and `end` with the LTR direction of the container, the RTL start is its end
+    expect(lastManager().placement).toBe('bottom-end');
+    expect(container).toHaveAttribute('data-placement', 'below-end');
+  });
+
+  /** A layout viewport, without one the JavaScript engine shifts the container into an empty clipping rect */
+  const withViewport = async (run: () => Promise<void>) => {
+    const root = document.documentElement;
+    Object.defineProperty(root, 'clientWidth', { value: 1000, configurable: true });
+    Object.defineProperty(root, 'clientHeight', { value: 700, configurable: true });
+    try {
+      await run();
+    } finally {
+      Reflect.deleteProperty(root, 'clientWidth');
+      Reflect.deleteProperty(root, 'clientHeight');
+    }
+  };
+
+  /** An 80×30 container, narrower than the target */
+  const sizeContainer = (container: HTMLElement) => {
+    container.style.width = '80px';
+    container.style.height = '30px';
+    Object.defineProperty(container, 'offsetWidth', { value: 80 });
+    Object.defineProperty(container, 'offsetHeight', { value: 30 });
+  };
+
+  it.each([
+    ['start', {}, 'bottom-start', 'below-end'],
+    ['end', {}, 'bottom-end', 'below-start'],
+    ['start', { offset: { mainAxis: 0, crossAxis: 10 } }, 'bottom-start', 'below-end'],
+  ] as const)(
+    'aligns the RTL %s of an RTL Provider in an LTR DOM with %j in coordinates and data-placement',
+    (align, extra, placement, dataPlacement) =>
+      withViewport(async () => {
+        const onPositioningEnd = jest.fn();
+        const { target, container } = mountWithTargets(
+          { position: 'below', align, pinned: true, onPositioningEnd, ...extra },
+          withProviderRtl,
+        );
+        document.body.append(target, container);
+        // Unequal widths: start (left in LTR) and end (right) alignments place the surface at different coordinates
+        mockRect(target, { left: 100, top: 50, width: 200, height: 40 });
+        sizeContainer(container);
+        act(() => {
+          lastManagerInstance().updatePosition();
+        });
+        await flushPositioning();
+
+        const crossAxis = 'offset' in extra ? extra.offset.crossAxis : 0;
+        // RTL start: the right edges (300) align, RTL end: the left edges (100), the cross axis offset moves to the left
+        const left = (align === 'start' ? 300 - 80 : 100) - crossAxis;
+        expect(container.style.transform).toBe(`translate(${left}px, 90px)`);
+        expect(container).toHaveAttribute('data-popper-placement', placement);
+        expect(container).toHaveAttribute('data-placement', dataPlacement);
+        expect(onPositioningEnd).toHaveBeenLastCalledWith(
+          expect.objectContaining({ detail: expect.objectContaining({ placement }) }),
+        );
+        target.remove();
+        container.remove();
+      }),
+  );
+
+  it('keeps aligning the RTL start of an RTL Provider when the DOM becomes RTL', () =>
+    withViewport(async () => {
+      const positioningRef = React.createRef<{ updatePosition: () => void }>();
+      const { target, container } = mountWithTargets(
+        {
+          position: 'below',
+          align: 'start',
+          pinned: true,
+          positioningRef: positioningRef as UsePositioningOptions['positioningRef'],
+        },
+        withProviderRtl,
+      );
+      document.body.append(target, container);
+      mockRect(target, { left: 100, top: 50, width: 200, height: 40 });
+      sizeContainer(container);
+      act(() => positioningRef.current?.updatePosition());
+      await flushPositioning();
+      expect(lastManager().placement).toBe('bottom-end');
+      expect(container.style.transform).toBe('translate(220px, 90px)');
+      expect(container).toHaveAttribute('data-placement', 'below-end');
+
+      // The engine resolves `start` against the direction of the container, which is now RTL too: not mirrored anymore
+      container.style.direction = 'rtl';
+      act(() => positioningRef.current?.updatePosition());
+      await flushPositioning();
+
+      expect(lastManager()).toMatchObject({ isRtl: true, placement: 'bottom-start' });
+      expect(container.style.transform).toBe('translate(220px, 90px)');
+      expect(container).toHaveAttribute('data-popper-placement', 'bottom-start');
+      expect(container).toHaveAttribute('data-placement', 'below-end');
+      target.remove();
+      container.remove();
+    }));
+
+  it.each([
+    ['rtl', 'ltr', 'JavaScript'],
+    ['ltr', 'rtl', 'CSS'],
+  ] as const)(
+    'resolves an RTL fixed container in a %s document under a transformed %s ancestor with %s',
+    (documentDirection, ancestorDirection, engine) => {
+      document.documentElement.style.direction = documentDirection;
+      const ancestor = document.createElement('div');
+      ancestor.style.transform = 'translateZ(0)';
+      ancestor.style.direction = ancestorDirection;
+      document.body.append(ancestor);
+      try {
+        const result = mountHook({ position: 'below', align: 'start', strategy: 'fixed' });
+        const target = document.createElement('div');
+        const container = document.createElement('div');
+        container.style.direction = 'rtl';
+        ancestor.append(target, container);
+        act(() => {
+          result.current.targetRef.current = target;
+          result.current.containerRef.current = container;
+        });
+
+        // The ancestor, not the document, is the containing block whose direction resolves `position-area`
+        expect(jsManagers()).toHaveLength(engine === 'JavaScript' ? 1 : 0);
+      } finally {
+        ancestor.remove();
+        document.documentElement.style.direction = '';
+      }
+    },
+  );
+
+  it.each([
+    ['div', 'block', 'its containing block', 'CSS'],
+    ['span', 'inline', 'not transformable', 'JavaScript'],
+  ] as const)(
+    'resolves an RTL fixed container under a preserve-3d RTL %s with display %s, %s, with %s',
+    (tagName, display, _, engine) => {
+      const ancestor = document.createElement(tagName);
+      // jsdom computes no `display` for a span, which is inline in browsers
+      ancestor.style.display = display;
+      ancestor.style.setProperty('transform-style', 'preserve-3d');
+      ancestor.style.direction = 'rtl';
+      document.body.append(ancestor);
+      try {
+        const result = mountHook({ position: 'below', align: 'start', strategy: 'fixed' });
+        const target = document.createElement('div');
+        const container = document.createElement('div');
+        container.style.direction = 'rtl';
+        ancestor.append(target, container);
+        act(() => {
+          result.current.targetRef.current = target;
+          result.current.containerRef.current = container;
+        });
+
+        expect(getComputedStyle(ancestor).getPropertyValue('transform-style')).toBe('preserve-3d');
+        // An inline ancestor is not a containing block, so the LTR document resolves `position-area`
+        expect(jsManagers()).toHaveLength(engine === 'JavaScript' ? 1 : 0);
+      } finally {
+        ancestor.remove();
+      }
+    },
+  );
+
+  it.each(['inline-size', 'size'])(
+    'resolves an RTL fixed container under an RTL %s query container, which does not contain it, with the document',
+    containerType => {
+      const ancestor = document.createElement('div');
+      ancestor.style.setProperty('container-type', containerType);
+      ancestor.style.direction = 'rtl';
+      document.body.append(ancestor);
+      try {
+        const result = mountHook({ position: 'below', align: 'start', strategy: 'fixed' });
+        const target = document.createElement('div');
+        const container = document.createElement('div');
+        container.style.direction = 'rtl';
+        ancestor.append(target, container);
+        act(() => {
+          result.current.targetRef.current = target;
+          result.current.containerRef.current = container;
+        });
+
+        expect(getComputedStyle(ancestor).getPropertyValue('container-type')).toBe(containerType);
+        // Without layout containment the LTR document, not the ancestor, resolves `position-area`, CSS can't
+        expect(jsManagers()).toHaveLength(1);
+        expect(lastManager().isRtl).toBe(true);
+      } finally {
+        ancestor.remove();
+      }
+    },
+  );
+
+  it('settles an absolute container that is static in a static RTL table cell of an LTR document', () =>
+    withViewport(async () => {
+      const table = document.createElement('table');
+      const cell = table.insertRow().insertCell();
+      cell.style.direction = 'rtl';
+      document.body.append(table);
+      const onPositioningEnd = jest.fn();
+      const result = mountHook({ position: 'below', align: 'start', strategy: 'absolute', onPositioningEnd });
+      const target = document.createElement('div');
+      const container = document.createElement('div');
+      container.style.direction = 'rtl';
+      // As in browsers: the static cell is the offset parent of a static container, not of a positioned one
+      Object.defineProperty(container, 'offsetParent', {
+        configurable: true,
+        get: () => (/^(static)?$/.test(container.style.position) ? cell : document.body),
+      });
+      cell.append(target, container);
+      mockRect(target, { left: 100, top: 50, width: 200, height: 40 });
+      sizeContainer(container);
+      try {
+        act(() => {
+          result.current.targetRef.current = target;
+          result.current.containerRef.current = container;
+        });
+        await flushPositioning();
+        await flushPositioning();
+
+        // The LTR initial containing block of the absolute container resolves `position-area`, CSS can't: positioned
+        // once in JavaScript, without restarting for a direction that didn't change
+        expect(createPositionManagerMock).toHaveBeenCalledTimes(1);
+        expect(jsManagers()).toHaveLength(1);
+        expect(container.style.position).toBe('absolute');
+        expect(onPositioningEnd).toHaveBeenCalledTimes(1);
+        expect(onPositioningEnd).toHaveBeenCalledWith(
+          expect.objectContaining({ detail: expect.objectContaining({ placement: 'bottom-start' }) }),
+        );
+      } finally {
+        result.unmount();
+        table.remove();
+      }
+    }));
+
+  it('aligns the RTL start of an RTL DOM under an LTR Provider in coordinates and data-placement', () =>
+    withViewport(async () => {
+      const ltrProvider = ({ children }: { children: React.ReactNode }) => (
+        <FluentProvider value={{ dir: 'ltr', targetDocument: document }}>{children}</FluentProvider>
+      );
+      const result = mountHook({ position: 'below', align: 'start', pinned: true }, ltrProvider);
+      const target = document.createElement('div');
+      const container = document.createElement('div');
+      container.style.direction = 'rtl';
+      document.body.append(target, container);
+      act(() => {
+        result.current.targetRef.current = target;
+        result.current.containerRef.current = container;
+      });
+      mockRect(target, { left: 100, top: 50, width: 200, height: 40 });
+      sizeContainer(container);
+      act(() => {
+        lastManagerInstance().updatePosition();
+      });
+      await flushPositioning();
+
+      expect(lastManager()).toMatchObject({ isRtl: true, placement: 'bottom-start' });
+      expect(container.style.transform).toBe('translate(220px, 90px)');
+      expect(container).toHaveAttribute('data-popper-placement', 'bottom-start');
+      expect(container).toHaveAttribute('data-placement', 'below-end');
+      target.remove();
+      container.remove();
+    }));
+
+  it('positions an RTL DOM with CSS and resolves its placement as RTL without an RTL Provider', () => {
+    document.documentElement.style.direction = 'rtl';
+    try {
+      const result = mountHook({ position: 'below', align: 'start' });
+      const target = document.createElement('div');
+      const container = document.createElement('div');
+      container.style.direction = 'rtl';
+      document.body.append(target, container);
+      act(() => {
+        result.current.targetRef.current = target;
+        result.current.containerRef.current = container;
+      });
+
+      expect(jsManagers()).toHaveLength(0);
+      expect(container).toHaveStyle({ positionArea: 'block-end span-inline-end' });
+      // Not the LTR `below-start` until the first measurement
+      expect(container).toHaveAttribute('data-placement', 'below-end');
+      expect(createPositionManagerMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ isRtl: true, placement: 'bottom-start', measure: expect.any(Function) }),
+      );
+      target.remove();
+      container.remove();
+    } finally {
+      document.documentElement.style.direction = '';
+    }
+  });
+
+  it.each([
+    ['CSS', { offset: { mainAxis: 4, crossAxis: 2 }, fallbackPositions: ['above', 'after'] }],
+    ['JavaScript', { offset: { mainAxis: 4 }, overflowBoundaryPadding: { top: 4, bottom: 4 }, autoSize: true }],
+  ] as const)('does not position again with %s for equal options written inline', (_, inline) => {
+    const options = () => ({ position: 'below', ...JSON.parse(JSON.stringify(inline)) } as UsePositioningOptions);
+    const { result } = mountWithTargets(options());
+    expect(createPositionManagerMock).toHaveBeenCalledTimes(1);
+
+    result.rerender(options());
+    result.rerender(options());
+    expect(createPositionManagerMock).toHaveBeenCalledTimes(1);
+
+    result.rerender({ ...options(), offset: { mainAxis: 8 } });
+    expect(createPositionManagerMock).toHaveBeenCalledTimes(2);
   });
 
   it('positions in JavaScript when the positioning configuration only adds unstable_disableTether', () => {

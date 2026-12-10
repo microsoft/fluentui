@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useControllableState, useEventCallback, useId } from '@fluentui/react-utilities';
 import { DialogContext } from './dialogContext';
+import type { DialogInternalStateFields } from './dialogContext';
 import type { DialogOpenChangeData, DialogProps, DialogState } from './Dialog.types';
 
 /**
@@ -16,6 +17,18 @@ export const useDialog = (props: DialogProps): DialogState => {
   const { children, modalType = 'modal', onOpenChange, inertTrapFocus = false, unmountOnClose = true } = props;
 
   const dialogTitleId = useId('dialog-title-');
+
+  // The custom ids of mounted DialogTitles, in mount order; the last one labels the surface.
+  const [titleIds, setTitleIds] = React.useState<readonly string[]>([]);
+  const registerTitleId = React.useCallback((id: string) => {
+    setTitleIds(current => [...current, id]);
+    return () =>
+      setTitleIds(current => {
+        const index = current.lastIndexOf(id);
+        return index === -1 ? current : [...current.slice(0, index), ...current.slice(index + 1)];
+      });
+  }, []);
+  const labelledById = titleIds.length ? titleIds[titleIds.length - 1] : dialogTitleId;
   const [trigger, content] = childrenToTriggerAndContent(children);
 
   const [open, setOpen] = useControllableState({
@@ -43,10 +56,12 @@ export const useDialog = (props: DialogProps): DialogState => {
     }
   });
 
-  return {
+  const state: DialogState & DialogInternalStateFields = {
     open,
     modalType,
     dialogTitleId,
+    labelledById,
+    registerTitleId,
     isNestedDialog,
     inertTrapFocus,
     unmountOnClose,
@@ -54,6 +69,8 @@ export const useDialog = (props: DialogProps): DialogState => {
     content,
     requestOpenChange,
   };
+
+  return state;
 };
 
 /**

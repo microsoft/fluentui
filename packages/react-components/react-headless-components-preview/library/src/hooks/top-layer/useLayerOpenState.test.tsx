@@ -150,6 +150,66 @@ describe('useLayerOpenState and useDialogLayerOpenState', () => {
     await waitFor(() => expect(calls).toEqual(['beforeShow', 'show', 'beforeHide', 'hide']));
   });
 
+  it('closes a popover whose hidePopover() throws without throwing', () => {
+    const { getByTestId, rerender } = render(<Layer open mode="manual" />);
+    const layer = getByTestId('layer');
+    Object.defineProperty(layer, 'hidePopover', {
+      configurable: true,
+      value: () => {
+        throw new DOMException('Invalid state', 'InvalidStateError');
+      },
+    });
+
+    expect(() => rerender(<Layer open={false} mode="manual" />)).not.toThrow();
+  });
+
+  it('calls the hide callbacks once when an open layer unmounts', async () => {
+    const calls: string[] = [];
+    const lifecycle: LayerLifecycleCallbacks = {
+      onBeforeShow: () => calls.push('beforeShow'),
+      onBeforeHide: () => calls.push('beforeHide'),
+      prepareBeforeHide: element => {
+        calls.push(`prepareBeforeHide:${element.isConnected}`);
+        return () => calls.push('preparedBeforeHide');
+      },
+      onHide: element => calls.push(`hide:${element.isConnected}`),
+    };
+    const { unmount } = render(<Layer open mode="manual" lifecycle={lifecycle} />);
+
+    unmount();
+    // Prepared before the element is removed, so it can tell where focus was; applied once the unmount is confirmed
+    expect(calls).toEqual(['beforeShow', 'prepareBeforeHide:true']);
+    await act(async () => undefined);
+    expect(calls).toEqual(['beforeShow', 'prepareBeforeHide:true', 'preparedBeforeHide', 'hide:false']);
+  });
+
+  it('does not call the hide callbacks for a closed layer that unmounts, nor for a StrictMode remount', async () => {
+    const lifecycle = { onBeforeShow: jest.fn(), onBeforeHide: jest.fn(), onHide: jest.fn() };
+    const { unmount } = render(<Layer open={false} mode="manual" lifecycle={lifecycle} />);
+    unmount();
+    await act(async () => undefined);
+    expect(lifecycle.onHide).not.toHaveBeenCalled();
+
+    const view = render(
+      <React.StrictMode>
+        <Layer open mode="manual" lifecycle={lifecycle} />
+      </React.StrictMode>,
+    );
+    await act(async () => undefined);
+    expect(lifecycle.onBeforeHide).not.toHaveBeenCalled();
+    expect(lifecycle.onHide).not.toHaveBeenCalled();
+    expect(isPopoverOpen(view.getByTestId('layer'))).toBe(true);
+
+    // A close after the remount still calls both hide callbacks
+    view.rerender(
+      <React.StrictMode>
+        <Layer open={false} mode="manual" lifecycle={lifecycle} />
+      </React.StrictMode>,
+    );
+    expect(lifecycle.onBeforeHide).toHaveBeenCalledTimes(1);
+    expect(lifecycle.onHide).toHaveBeenCalledTimes(1);
+  });
+
   it('calls onShow once per show', () => {
     const onShow = jest.fn();
     const { rerender } = render(<Layer open onShow={onShow} />);

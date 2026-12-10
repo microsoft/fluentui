@@ -7,12 +7,17 @@ const scrollLockStateByDocument = new WeakMap<Document, ScrollLockState>();
 
 /**
  * Prevents background scrolling while a modal/alert dialog is open by applying
- * `overflow: hidden` to `<body>`. The `<html>` element is intentionally left
+ * `overflow: visible clip` to `<body>`, which clips its vertical overflow without
+ * making it a scroll container. The `<html>` element is intentionally left
  * untouched so host-application styles on the document element are preserved.
  *
  * Nested modal dialogs share a single lock via a reference count.
  */
 export function lockDocumentScroll(targetDocument: Document): void {
+  if (!targetDocument.body) {
+    return;
+  }
+
   const previous = scrollLockStateByDocument.get(targetDocument);
   if (previous) {
     previous.lockCount += 1;
@@ -34,7 +39,7 @@ export function lockDocumentScroll(targetDocument: Document): void {
  */
 export function unlockDocumentScroll(targetDocument: Document): void {
   const state = scrollLockStateByDocument.get(targetDocument);
-  if (!state) {
+  if (!state || !targetDocument.body) {
     return;
   }
 

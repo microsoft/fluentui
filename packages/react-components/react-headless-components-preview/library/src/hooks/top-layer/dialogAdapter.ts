@@ -20,17 +20,27 @@ const showModal = (element: HTMLElement): boolean => {
     return false;
   }
 
-  if (element.open && isModal(element)) {
+  // `showModal()` throws on a disconnected dialog.
+  if (!element.isConnected || (element.open && isModal(element))) {
     return false;
   }
 
-  // Switching from a popover mode while open.
-  if (isPopoverOpen(element)) {
-    element.hidePopover();
-  }
+  try {
+    // Switching from a popover mode while open.
+    if (isPopoverOpen(element)) {
+      element.hidePopover();
+    }
 
-  element.showModal();
-  return true;
+    // Open non-modally, e.g. with `show()` or the `open` attribute: `showModal()` throws on an open dialog.
+    if (element.open) {
+      element.close();
+    }
+
+    element.showModal();
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 /**

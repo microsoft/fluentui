@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: remove the MenuPopover mouseover listener when its ref detaches or moves to another element",
+  "packageName": "@fluentui/react-menu",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}

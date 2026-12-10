@@ -12,6 +12,8 @@ export const useMenuItemRadio = (
 ): MenuItemRadioState => {
   const state: MenuItemRadioState = useMenuItemRadioBase_unstable(props, ref);
 
+  // eslint-disable-next-line react-hooks/immutability -- attribute is mutated to opt into the focusgroup polyfill.
+  state.root.focusgroupstart = toDataAttributeValue(!state.disabled);
   // eslint-disable-next-line react-hooks/immutability
   state.root['data-disabled'] = toDataAttributeValue(state.disabled);
   // eslint-disable-next-line react-hooks/immutability

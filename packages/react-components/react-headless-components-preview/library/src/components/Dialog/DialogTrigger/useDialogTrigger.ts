@@ -39,7 +39,8 @@ export const useDialogTrigger = (props: DialogTriggerProps): DialogTriggerState 
       ...child?.props,
       ref: getReactElementRef(child),
       onClick: handleClick,
-      'aria-haspopup': action === 'open' ? 'dialog' : undefined,
+      // A close trigger keeps the child's own `aria-haspopup`.
+      ...(action === 'open' && { 'aria-haspopup': 'dialog' as const }),
     }),
   };
 };
