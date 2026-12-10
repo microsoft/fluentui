@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import { transformAsync } from '@babel/core';
+import { type PluginObj, transformAsync } from '@babel/core';
 import { type JscTarget, parseSync, transform } from '@swc/core';
 import glob from 'glob';
 
@@ -267,11 +267,21 @@ async function transpileFile(options: {
       filename: inputFilePath,
       babelrc: false,
       configFile: false,
-      plugins: [[require.resolve('@babel/plugin-transform-computed-properties'), { loose: true }]],
+      plugins: [
+        (): PluginObj => ({
+          visitor: {
+            ArrowFunctionExpression(arrow) {
+              arrow.ensureBlock();
+            },
+          },
+        }),
+        require.resolve('@babel/plugin-transform-object-rest-spread'),
+        [require.resolve('@babel/plugin-transform-computed-properties'), { loose: true }],
+      ],
       sourceMaps: Boolean(inputSourceMap),
       inputSourceMap: inputSourceMap ? JSON.parse(inputSourceMap) : undefined,
     });
-    if (computed?.code == null) {
+    if (typeof computed?.code !== 'string') {
       throw new Error(`swc: cannot lower computed properties in "${inputFilePath}".`);
     }
     transformedCode = computed.code;

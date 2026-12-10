@@ -146,8 +146,9 @@ describe(`transpileEmittedJs`, () => {
     expect(actual.match(/\/\/# sourceMappingURL/g)).toHaveLength(1);
     expect(actual.endsWith('//# sourceMappingURL=index.js.map')).toBe(true);
 
-    expect(actualSourceMap.sources).toEqual(['index.ts']);
-    expect(actualSourceMap.sourceRoot).toEqual('../src/');
+    expect(actualSourceMap.sources.map((source: string) => path.posix.join(actualSourceMap.sourceRoot || '', source))).toEqual([
+      '../src/index.ts',
+    ]);
     expect(actualSourceMap.sourcesContent[0]).toContain('const greet');
   });
 
@@ -191,6 +192,7 @@ describe(`transpileEmittedJs`, () => {
          export class Child extends Base { value = 'child'; }
          export const spread = value => ({ ...value, extra: true });
          export const computed = key => ({ [key]: 'value' });
+         export const mixed = (value, key) => ({ ...value, [key]: 'value' });
          export const defaultValue = (value = 'default') => value;
          export const iterate = input => { const values = []; for (const value of input) values.push(value); return values; };`,
       );
@@ -211,11 +213,13 @@ describe(`transpileEmittedJs`, () => {
           '-e',
           `import assert from 'node:assert/strict';
            import { createRequire } from 'node:module';
-           const { Child, spread, computed, defaultValue, iterate } = ${load};
+           const { Child, spread, computed, mixed, defaultValue, iterate } = ${load};
            assert.equal(new Child().greet(), 'hello');
            assert.equal(new Child().value, 'child');
            assert.equal(Object.prototype.propertyIsEnumerable.call(Object.getPrototypeOf(Child.prototype), 'greet'), true);
            assert.deepEqual(spread({ value: 1 }), { value: 1, extra: true });
+           const symbol = Symbol('kept');
+           assert.deepEqual(mixed({ [symbol]: true }, 'computed'), { [symbol]: true, computed: 'value' });
            Object.defineProperty(Object.prototype, 'legacyComputedSetter', { configurable: true, set(value) { this.observed = value; } });
            assert.equal(computed('legacyComputedSetter').observed, 'value');
            delete Object.prototype.legacyComputedSetter;
