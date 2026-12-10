@@ -1,0 +1,6 @@
+{
+  "type": "none",
+  "comment": "chore(react-headless-components-preview): remove stale eslint override and align tsconfig to ES2022",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "dmytrokirpa@microsoft.com"
+}
