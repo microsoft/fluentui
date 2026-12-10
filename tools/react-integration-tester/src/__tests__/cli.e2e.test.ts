@@ -162,7 +162,7 @@ describe('rit CLI e2e', () => {
           "react-dom": "18.3.1",
           "react-test-renderer": "18.3.1",
           "tslib": "^2.8.0",
-          "typescript": "5.7.3",
+          "typescript": "6.0.3",
         },
         "dependenciesMeta": Object {
           "cypress": Object {

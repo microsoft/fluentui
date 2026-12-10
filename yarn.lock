@@ -2595,6 +2595,7 @@ __metadata:
   dependencies:
     "@microsoft/api-extractor-model": "npm:7.31.2"
     "@microsoft/tsdoc": "npm:0.15.1"
+    "@swc/helpers": "npm:^0.5.23"
     fs-extra: "npm:^8.1.0"
   languageName: unknown
   linkType: soft
@@ -2605,6 +2606,7 @@ __metadata:
   dependencies:
     "@fluentui/react": "npm:^8.125.11"
     "@fluentui/set-version": "npm:^8.2.24"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -2750,6 +2752,7 @@ __metadata:
   resolution: "@fluentui/date-time-utilities@workspace:packages/date-time-utilities"
   dependencies:
     "@fluentui/set-version": "npm:^8.2.24"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -2769,6 +2772,7 @@ __metadata:
   resolution: "@fluentui/dom-utilities@workspace:packages/dom-utilities"
   dependencies:
     "@fluentui/set-version": "npm:^8.2.24"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -2823,6 +2827,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/example-data@workspace:packages/example-data"
   dependencies:
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -2833,6 +2838,7 @@ __metadata:
   dependencies:
     "@fluentui/react": "npm:^8.125.11"
     "@fluentui/set-version": "npm:^8.2.24"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -3166,6 +3172,7 @@ __metadata:
     "@fluentui/set-version": "npm:^8.2.24"
     "@fluentui/style-utilities": "npm:^8.15.5"
     "@fluentui/utilities": "npm:^8.17.4"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -3178,6 +3185,7 @@ __metadata:
     "@fluentui/set-version": "npm:^8.2.24"
     "@fluentui/style-utilities": "npm:^8.15.5"
     "@fluentui/utilities": "npm:^8.17.4"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -3206,6 +3214,7 @@ __metadata:
   resolution: "@fluentui/jest-serializer-merge-styles@workspace:packages/jest-serializer-merge-styles"
   dependencies:
     "@fluentui/merge-styles": "npm:^8.6.16"
+    "@swc/helpers": "npm:^0.5.23"
   languageName: unknown
   linkType: soft
 
@@ -3213,6 +3222,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/keyboard-key@workspace:packages/keyboard-key"
   dependencies:
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -3230,6 +3240,7 @@ __metadata:
   resolution: "@fluentui/merge-styles@workspace:packages/merge-styles"
   dependencies:
     "@fluentui/set-version": "npm:^8.2.24"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -3239,6 +3250,7 @@ __metadata:
   resolution: "@fluentui/monaco-editor@workspace:packages/monaco-editor"
   dependencies:
     "@microsoft/load-themed-styles": "npm:^1.10.26"
+    "@swc/helpers": "npm:^0.5.23"
     monaco-editor: "npm:0.33.0"
     tslib: "npm:^2.1.0"
   languageName: unknown
@@ -3317,6 +3329,8 @@ __metadata:
 "@fluentui/public-docsite-setup@npm:*, @fluentui/public-docsite-setup@npm:^0.3.34, @fluentui/public-docsite-setup@workspace:packages/public-docsite-setup":
   version: 0.0.0-use.local
   resolution: "@fluentui/public-docsite-setup@workspace:packages/public-docsite-setup"
+  dependencies:
+    "@swc/helpers": "npm:^0.5.23"
   bin:
     create-site-manifests: ./bin/create-site-manifests.js
   languageName: unknown
@@ -3714,6 +3728,7 @@ __metadata:
     "@fluentui/react": "npm:^8.125.11"
     "@fluentui/set-version": "npm:^8.2.24"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -3766,6 +3781,7 @@ __metadata:
     "@fluentui/set-version": "npm:^8.2.24"
     "@fluentui/theme-samples": "npm:^8.7.230"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
+    "@swc/helpers": "npm:^0.5.23"
     "@types/d3-array": "npm:^3.0.0"
     "@types/d3-axis": "npm:^3.0.0"
     "@types/d3-color": "npm:^3.0.0"
@@ -4148,6 +4164,7 @@ __metadata:
   dependencies:
     "@fluentui/react": "npm:^8.125.11"
     "@fluentui/set-version": "npm:^8.2.24"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -4285,6 +4302,7 @@ __metadata:
     "@fluentui/set-version": "npm:^8.2.24"
     "@fluentui/theme": "npm:^2.7.4"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
+    "@swc/helpers": "npm:^0.5.23"
     "@types/color-check": "npm:0.0.0"
     "@types/react-custom-scrollbars": "npm:^4.0.5"
     color-check: "npm:0.0.2"
@@ -4358,6 +4376,7 @@ __metadata:
     "@fluentui/theme-samples": "npm:^8.7.230"
     "@fluentui/utilities": "npm:^8.17.4"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
+    "@swc/helpers": "npm:^0.5.23"
     "@types/d3-fetch": "npm:^3.0.1"
     "@types/d3-format": "npm:^3.0.0"
     d3-fetch: "npm:3.0.1"
@@ -4385,6 +4404,7 @@ __metadata:
     "@fluentui/theme": "npm:^2.7.4"
     "@fluentui/utilities": "npm:^8.17.4"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
+    "@swc/helpers": "npm:^0.5.23"
     "@types/deep-assign": "npm:^0.1.1"
     "@types/prop-types": "npm:15.7.1"
     deep-assign: "npm:^2.0.0"
@@ -4432,6 +4452,7 @@ __metadata:
   dependencies:
     "@fluentui/set-version": "npm:^8.2.24"
     "@fluentui/style-utilities": "npm:^8.15.5"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -4448,6 +4469,7 @@ __metadata:
     "@fluentui/set-version": "npm:^8.2.24"
     "@fluentui/style-utilities": "npm:^8.15.5"
     "@fluentui/utilities": "npm:^8.17.4"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -4537,6 +4559,7 @@ __metadata:
     "@fluentui/react-window-provider": "npm:^2.3.2"
     "@fluentui/set-version": "npm:^8.2.24"
     "@fluentui/utilities": "npm:^8.17.4"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -5042,6 +5065,7 @@ __metadata:
     "@fluentui/react-charting": "npm:^5.25.15"
     "@fluentui/react-hooks": "npm:^8.10.4"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
+    "@swc/helpers": "npm:^0.5.23"
     "@types/react-syntax-highlighter": "npm:^10.2.1"
     raw-loader: "npm:4.0.2"
     react-syntax-highlighter: "npm:^10.1.3"
@@ -6331,6 +6355,7 @@ __metadata:
   resolution: "@fluentui/react-window-provider@workspace:packages/react-window-provider"
   dependencies:
     "@fluentui/set-version": "npm:^8.2.24"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -6355,6 +6380,7 @@ __metadata:
     "@fluentui/theme": "npm:^2.7.4"
     "@fluentui/utilities": "npm:^8.17.4"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
+    "@swc/helpers": "npm:^0.5.23"
     office-ui-fabric-core: "npm:^11.0.0"
     tslib: "npm:^2.1.0"
   peerDependencies:
@@ -6388,6 +6414,7 @@ __metadata:
   dependencies:
     "@fluentui/set-version": "npm:^8.2.24"
     "@fluentui/theme": "npm:^2.7.4"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -6583,6 +6610,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/set-version@workspace:packages/set-version"
   dependencies:
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -6662,6 +6690,7 @@ __metadata:
     "@fluentui/theme": "npm:^2.7.4"
     "@fluentui/utilities": "npm:^8.17.4"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -6680,6 +6709,8 @@ __metadata:
 "@fluentui/test-utilities@workspace:packages/test-utilities":
   version: 0.0.0-use.local
   resolution: "@fluentui/test-utilities@workspace:packages/test-utilities"
+  dependencies:
+    "@swc/helpers": "npm:^0.5.23"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
     enzyme: ^3.0.0
@@ -6715,6 +6746,7 @@ __metadata:
     "@fluentui/react": "npm:^8.125.11"
     "@fluentui/scheme-utilities": "npm:^8.3.75"
     "@fluentui/set-version": "npm:^8.2.24"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -6726,6 +6758,7 @@ __metadata:
     "@fluentui/merge-styles": "npm:^8.6.16"
     "@fluentui/set-version": "npm:^8.2.24"
     "@fluentui/utilities": "npm:^8.17.4"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -6789,6 +6822,7 @@ __metadata:
     "@fluentui/merge-styles": "npm:^8.6.16"
     "@fluentui/react-window-provider": "npm:^2.3.2"
     "@fluentui/set-version": "npm:^8.2.24"
+    "@swc/helpers": "npm:^0.5.23"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -6982,6 +7016,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/webpack-utilities@workspace:packages/webpack-utilities"
   dependencies:
+    "@swc/helpers": "npm:^0.5.23"
     loader-utils: "npm:^2.0.0"
     tslib: "npm:^2.1.0"
   peerDependencies:

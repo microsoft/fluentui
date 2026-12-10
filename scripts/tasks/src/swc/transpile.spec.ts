@@ -179,8 +179,8 @@ describe(`transpileEmittedJs`, () => {
       for (const fileName of files) {
         const actual = readFile(`lib/${fileName}`);
 
-        expect(actual).toMatch(/from ["']@swc\/helpers\/_\/_class_call_check/);
-        expect(actual).not.toMatch(/function _class_call_check\(/);
+        expect(actual).toMatch(/from ["']@swc\/helpers\/_\/_inherits_loose/);
+        expect(actual).not.toMatch(/function _inherits_loose\(/);
       }
     });
 
@@ -211,6 +211,7 @@ describe(`transpileEmittedJs`, () => {
            const { Child, spread } = ${load};
            assert.equal(new Child().greet(), 'hello');
            assert.equal(new Child().value, 'child');
+           assert.equal(Object.prototype.propertyIsEnumerable.call(Object.getPrototypeOf(Child.prototype), 'greet'), true);
            assert.deepEqual(spread({ value: 1 }), { value: 1, extra: true });`,
         ],
         { encoding: 'utf-8' },
@@ -229,7 +230,7 @@ describe(`transpileEmittedJs`, () => {
       // the AMD dependency list (everything up to the first `]`) declares no `@swc/helpers` module
       const amdDependencies = actual.slice(0, actual.indexOf(']'));
       expect(amdDependencies).not.toContain('@swc/helpers');
-      expect(actual).toMatch(/function _class_call_check\(/);
+      expect(actual).toMatch(/function _inherits_loose\(/);
     });
 
     it.each(['missing', 'missing-original', 'changed-map', 'changed-output-map', 'changed-output'])(

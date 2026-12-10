@@ -126,7 +126,7 @@ const sourceMappingUrlRegex = /\n?\/\/# sourceMappingURL=\S*/g;
  * Bump whenever the emitted output changes (swc options, postprocessing, ...) so that stale
  * manifests never mark outdated output as up to date.
  */
-const manifestVersion = 3;
+const manifestVersion = 4;
 
 interface ManifestEntry {
   /** hash of the compiler emitted input (`.js` + `.js.map`) the output was created from */
@@ -258,6 +258,8 @@ async function transpileFile(options: {
     jsc: {
       parser: { syntax: 'ecmascript' },
       target,
+      // Match TypeScript's legacy ES5 class emit rather than adding ES2015 class checks/descriptors.
+      loose: true,
       // Share helpers in bundled/Node output; legacy AMD loaders cannot load their ESM/CJS entry points.
       externalHelpers: module !== 'amd',
     },

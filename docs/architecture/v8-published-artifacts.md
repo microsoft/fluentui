@@ -57,6 +57,8 @@ TypeScript 6 removed `target: es5`, so the ES5/AMD downlevel moved out of the co
 ESM and CommonJS artifacts import shared helpers from `@swc/helpers` instead of duplicating their
 implementations in every file. Packages tagged `ships-es5` declare `@swc/helpers: ^0.5.23` as a
 runtime dependency. The packaging check verifies the dependency's minimum version and helper paths.
+The downlevel transform uses loose class emit, matching TypeScript's previous ES5 method assignments
+instead of adding ES2015 constructor checks and property descriptors.
 
 AMD artifacts keep their helpers inline: the shared helper package provides ESM/CommonJS entry
 points, not AMD modules that existing browser loaders can load. Before downleveling ESM in place,

@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "chore: migrate TypeScript configuration and build to TypeScript 6",
+  "comment": "Upgrade to TypeScript 6.0.3 and share ES5 downlevel helpers in ESM and CommonJS.",
   "packageName": "@fluentui/style-utilities",
-  "email": "vgenaev@gmail.com"
+  "email": "viktorgenaev@microsoft.com"
 }
