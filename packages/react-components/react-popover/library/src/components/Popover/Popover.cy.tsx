@@ -6,6 +6,7 @@ import { teamsLightTheme } from '@fluentui/react-theme';
 
 import { Popover, PopoverTrigger, PopoverSurface } from '@fluentui/react-popover';
 import { Menu, MenuTrigger, MenuPopover, MenuList, MenuItem } from '@fluentui/react-menu';
+import { getShadowDOMAPI } from 'tabster';
 import type { PopoverProps } from '@fluentui/react-popover';
 import type { JSXElement } from '@fluentui/react-utilities';
 const mount = (element: JSXElement) => {
@@ -248,6 +249,145 @@ describe('Popover', () => {
           });
       });
     }
+  });
+
+  describe('with scroll containers inside', () => {
+    // Gives the host a shadow root with a scroll container 50px high, which holds a 200px spacer and then `content`.
+    const attachShadowScrollContainer = (host: HTMLElement | null, content: (doc: Document) => HTMLElement) => {
+      if (!host || host.shadowRoot) {
+        return;
+      }
+      const doc = host.ownerDocument;
+      const scrollContainer = doc.createElement('div');
+      scrollContainer.id = 'shadow-scroll-container';
+      scrollContainer.style.height = '50px';
+      scrollContainer.style.overflowY = 'auto';
+      const spacer = doc.createElement('div');
+      spacer.style.height = '200px';
+      scrollContainer.append(spacer, content(doc));
+      host.attachShadow({ mode: 'open' }).append(scrollContainer);
+    };
+
+    // Checks that the element is in view in each of the scroll containers.
+    const expectInView = (element: Element, scrollContainers: Element[]) => {
+      const rect = element.getBoundingClientRect();
+      for (const scrollContainer of scrollContainers) {
+        const containerRect = scrollContainer.getBoundingClientRect();
+        expect(rect.top).to.be.at.least(containerRect.top);
+        expect(rect.bottom).to.be.at.most(containerRect.bottom);
+      }
+    };
+
+    it('scrolls nested scroll containers with smooth scrolling to its first focusable element', () => {
+      mount(
+        <Popover trapFocus>
+          <PopoverTrigger disableButtonEnhancement>
+            <button id="smooth-trigger">Open popover</button>
+          </PopoverTrigger>
+          <PopoverSurface
+            id="smooth-surface"
+            aria-label="Details"
+            style={{ maxHeight: '100px', overflowY: 'auto', scrollBehavior: 'smooth' }}
+          >
+            <div style={{ height: '300px' }}>Details</div>
+            <div id="smooth-scroll-container" style={{ height: '50px', overflowY: 'auto', scrollBehavior: 'smooth' }}>
+              <div style={{ height: '200px' }} />
+              <button id="smooth-button">Popover button</button>
+            </div>
+            <div style={{ height: '300px' }} />
+          </PopoverSurface>
+        </Popover>,
+      );
+      cy.get('#smooth-trigger').focus().realPress('Enter');
+      cy.get('#smooth-button').should('be.focused');
+      // A smooth scroll ends well within a second.
+      cy.wait(1000);
+      cy.get('#smooth-surface').then($surface => {
+        const scrollContainer = $surface.find('#smooth-scroll-container')[0];
+        expect(scrollContainer.scrollTop).to.be.greaterThan(0);
+        expectInView($surface.find('#smooth-button')[0], [scrollContainer, $surface[0]]);
+      });
+    });
+
+    it('scrolls a scroll container in a shadow root to a first focusable element assigned to its slot', () => {
+      mount(
+        <Popover trapFocus>
+          <PopoverTrigger disableButtonEnhancement>
+            <button id="slot-trigger">Open popover</button>
+          </PopoverTrigger>
+          <PopoverSurface id="slot-surface" aria-label="Details" style={{ maxHeight: '100px', overflowY: 'auto' }}>
+            <div style={{ height: '300px' }}>Details</div>
+            <div id="slot-host" ref={host => attachShadowScrollContainer(host, doc => doc.createElement('slot'))}>
+              <button id="slot-button">Popover button</button>
+            </div>
+          </PopoverSurface>
+        </Popover>,
+      );
+      cy.get('#slot-trigger').focus().realPress('Enter');
+      cy.get('#slot-button').should('be.focused');
+      cy.get('#slot-surface').then($surface => {
+        cy.get('#slot-host')
+          .shadow()
+          .find('#shadow-scroll-container')
+          .then($scrollContainer => {
+            expect($scrollContainer[0].scrollTop).to.be.greaterThan(0);
+            expectInView($surface.find('#slot-button')[0], [$scrollContainer[0], $surface[0]]);
+          });
+      });
+    });
+
+    describe('with the shadow DOM API of tabster', () => {
+      type WindowWithTabsterShadowDOMAPI = Window & { __tabsterShadowDOMAPI?: ReturnType<typeof getShadowDOMAPI> };
+
+      beforeEach(() => {
+        cy.window().then(win => {
+          (win as WindowWithTabsterShadowDOMAPI).__tabsterShadowDOMAPI = getShadowDOMAPI();
+        });
+      });
+
+      afterEach(() => {
+        cy.window().then(win => {
+          delete (win as WindowWithTabsterShadowDOMAPI).__tabsterShadowDOMAPI;
+        });
+      });
+
+      it('scrolls a scroll container in a shadow root to a first focusable element in it', () => {
+        mount(
+          <Popover trapFocus>
+            <PopoverTrigger disableButtonEnhancement>
+              <button id="shadow-trigger">Open popover</button>
+            </PopoverTrigger>
+            <PopoverSurface id="shadow-surface" aria-label="Details" style={{ maxHeight: '100px', overflowY: 'auto' }}>
+              <div style={{ height: '300px' }}>Details</div>
+              <div
+                id="shadow-host"
+                ref={host =>
+                  attachShadowScrollContainer(host, doc => {
+                    const button = doc.createElement('button');
+                    button.id = 'shadow-button';
+                    button.textContent = 'Popover button';
+                    return button;
+                  })
+                }
+              />
+            </PopoverSurface>
+          </Popover>,
+        );
+        cy.get('#shadow-trigger').focus().realPress('Enter');
+        cy.get('#shadow-host').should($host => {
+          expect($host[0].shadowRoot?.activeElement?.id).to.equal('shadow-button');
+        });
+        cy.get('#shadow-surface').then($surface => {
+          cy.get('#shadow-host')
+            .shadow()
+            .find('#shadow-scroll-container')
+            .then($scrollContainer => {
+              expect($scrollContainer[0].scrollTop).to.be.greaterThan(0);
+              expectInView($scrollContainer.find('#shadow-button')[0], [$scrollContainer[0], $surface[0]]);
+            });
+        });
+      });
+    });
   });
 
   describe('Nested', () => {
