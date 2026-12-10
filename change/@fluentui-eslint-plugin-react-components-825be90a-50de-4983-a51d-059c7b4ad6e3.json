@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "Support TypeScript 6.0 with updated TypeScript ESLint utilities, compatible peer requirements, and explicit public types.",
+  "packageName": "@fluentui/eslint-plugin-react-components",
+  "email": "viktorgenaev@microsoft.com"
+}
