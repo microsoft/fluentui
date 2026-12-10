@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "perf: usePositioning keeps its position when equal inline options are passed again",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "viktorgenaev@microsoft.com"
+}

@@ -348,6 +348,29 @@ describe('usePositioning', () => {
     });
   });
 
+  describe('stable inline options', () => {
+    it('does not rewrite the CSS anchor or margins for equal inline objects', () => {
+      const result = mountHook({ position: 'below', offset: { mainAxis: 8, crossAxis: 4 } });
+      const target = document.createElement('div');
+      const container = document.createElement('div');
+      act(() => {
+        result.current.targetRef.current = target;
+        result.current.containerRef.current = container;
+      });
+      const setProperty = jest.spyOn(target.style, 'setProperty');
+
+      result.rerender({ position: 'below', offset: { mainAxis: 8, crossAxis: 4 } });
+
+      expect(setProperty).not.toHaveBeenCalled();
+      expect(container).toHaveStyle({
+        marginBlockStart: '8px',
+        marginBlockEnd: '8px',
+        marginInlineStart: '4px',
+        marginInlineEnd: '4px',
+      });
+    });
+  });
+
   describe('imperative ref', () => {
     it('exposes a callable updatePosition()', () => {
       const positioningRef = React.createRef<{
@@ -531,6 +554,86 @@ describe('usePositioning with options that need JavaScript', () => {
 
     return { result, target, container };
   };
+
+  describe('stable inline options', () => {
+    it('keeps the JavaScript manager for equal inline objects and arrays', async () => {
+      const { result, target, container } = mountWithTargets({
+        autoSize: true,
+        offset: { mainAxis: 4 },
+        fallbackPositions: ['below'],
+      });
+      document.body.append(target, container);
+      await flushPositioning();
+      const before = jsManagers().length;
+      const instance = lastManagerInstance();
+
+      result.rerender({ autoSize: true, offset: { mainAxis: 4 }, fallbackPositions: ['below'] });
+      await flushPositioning();
+
+      expect(jsManagers()).toHaveLength(before);
+      expect(instance.dispose).not.toHaveBeenCalled();
+      target.remove();
+      container.remove();
+    });
+
+    it('rebuilds the JavaScript manager when an inline object value changes', async () => {
+      const { result, target, container } = mountWithTargets({ autoSize: true, offset: { mainAxis: 4 } });
+      document.body.append(target, container);
+      await flushPositioning();
+      const before = jsManagers().length;
+      const instance = lastManagerInstance();
+
+      result.rerender({ autoSize: true, offset: { mainAxis: 8 } });
+      await flushPositioning();
+
+      expect(jsManagers()).toHaveLength(before + 1);
+      expect(instance.dispose).toHaveBeenCalledTimes(1);
+      expect(lastManagerOptions().offset).toEqual({ mainAxis: 8 });
+      target.remove();
+      container.remove();
+    });
+
+    it('rebuilds the JavaScript manager for a new function offset', async () => {
+      const { result, target, container } = mountWithTargets({ autoSize: true, offset: () => 4 });
+      document.body.append(target, container);
+      await flushPositioning();
+      const before = jsManagers().length;
+      const instance = lastManagerInstance();
+
+      result.rerender({ autoSize: true, offset: () => 4 });
+      await flushPositioning();
+
+      expect(jsManagers()).toHaveLength(before + 1);
+      expect(instance.dispose).toHaveBeenCalledTimes(1);
+      target.remove();
+      container.remove();
+    });
+
+    it.each(['flipBoundary', 'overflowBoundary'] as const)(
+      'compares %s elements by identity, including in arrays',
+      boundary => {
+        const first = document.createElement('div');
+        const second = document.createElement('div');
+        const { result } = mountWithTargets({ autoSize: true, [boundary]: first });
+        const before = jsManagers().length;
+
+        result.rerender({ autoSize: true, [boundary]: second });
+        expect(jsManagers()).toHaveLength(before + 1);
+        expect(lastManagerOptions()[boundary]).toBe(second);
+
+        result.rerender({ autoSize: true, [boundary]: [second] });
+        const instance = lastManagerInstance();
+        result.rerender({ autoSize: true, [boundary]: [second] });
+        expect(jsManagers()).toHaveLength(before + 2);
+        expect(instance.dispose).not.toHaveBeenCalled();
+
+        result.rerender({ autoSize: true, [boundary]: [first] });
+        expect(jsManagers()).toHaveLength(before + 3);
+        expect(instance.dispose).toHaveBeenCalledTimes(1);
+        expect(lastManagerOptions()[boundary]).toEqual([first]);
+      },
+    );
+  });
 
   it('delegates the resolved above default with the headless strategy', async () => {
     const { target, container } = mountWithTargets({ autoSize: true });

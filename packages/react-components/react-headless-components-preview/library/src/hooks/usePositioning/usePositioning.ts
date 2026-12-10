@@ -33,6 +33,7 @@ import {
   getPositionArea,
   shorthandToPositionArea,
   snapshot,
+  useStableOptionValues,
   writeStyle,
 } from './utils';
 
@@ -147,8 +148,8 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
     position: requestedPosition,
     strategy: options.strategy ?? 'fixed',
   };
-  // The options object is new on every render, the container is positioned again when one of these changes
-  const requestedValues = OPTION_KEYS.map(key => requestedOptions[key]);
+  // Equal inline objects and arrays keep their previous reference, so only changed values position the container again
+  const requestedValues = useStableOptionValues(OPTION_KEYS.map(key => requestedOptions[key]));
 
   const { dir } = useFluent();
 
