@@ -1,7 +1,12 @@
 // @ts-check
 
 const path = require('path');
-const { registerRules, registerTsPaths, rules } = require('@fluentui/scripts-storybook');
+const {
+  getPreviewChannelGuardHead,
+  registerRules,
+  registerTsPaths,
+  rules,
+} = require('@fluentui/scripts-storybook');
 
 const tsConfigPath = path.resolve(__dirname, '../../../tsconfig.base.v8.json');
 module.exports = /** @type {import('@storybook/react-webpack5').StorybookConfig} */ ({
@@ -27,4 +32,5 @@ module.exports = /** @type {import('@storybook/react-webpack5').StorybookConfig}
 
     return config;
   },
+  previewHead: head => getPreviewChannelGuardHead() + head,
 });
