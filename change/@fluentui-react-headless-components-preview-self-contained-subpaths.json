@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "feat: re-export utilities and aria APIs (including the announce context) from dedicated subpaths, and PositioningConfigurationProvider from the positioning subpath",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "dmytrokirpa@microsoft.com"
+}
