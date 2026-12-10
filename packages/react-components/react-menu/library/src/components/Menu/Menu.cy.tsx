@@ -1529,4 +1529,47 @@ describe('Menu in a scrolled container', () => {
         cy.get('#scrolled-container').invoke('scrollTop').should('equal', scrollTop);
       });
   });
+
+  for (const { name, inline, scale } of [
+    { name: 'an inline menu', inline: true, scale: '1' },
+    { name: 'an inline menu in a scaled container', inline: true, scale: '0.5' },
+    { name: 'a menu in the default portal', inline: false, scale: '1' },
+  ]) {
+    it(`scrolls ${name} with its own scroll to its first item, and nothing outside the menu`, () => {
+      mount(
+        <div id="scrolled-container" style={{ ...containerStyle, scale }}>
+          <div style={{ height: '600px' }} />
+          <Menu inline={inline}>
+            <MenuTrigger disableButtonEnhancement>
+              <button id="scrolled-trigger">Open menu</button>
+            </MenuTrigger>
+            <MenuPopover id="scrolled-popover" style={{ maxHeight: '100px', overflowY: 'auto' }}>
+              <div style={{ height: '300px' }}>Details</div>
+              <MenuList>
+                <MenuItem id="scrolled-item-0">Action 1</MenuItem>
+              </MenuList>
+            </MenuPopover>
+          </Menu>
+        </div>,
+      );
+      scrollContainerToBottom();
+      cy.get('#scrolled-trigger').focus();
+      cy.get('#scrolled-container')
+        .invoke('scrollTop')
+        .then(scrollTop => {
+          expect(scrollTop).to.be.greaterThan(0);
+          cy.get('#scrolled-trigger').realPress('Enter');
+          cy.get('#scrolled-item-0').should('be.focused');
+          cy.wait(200);
+          cy.get('#scrolled-container').invoke('scrollTop').should('equal', scrollTop);
+          cy.get('#scrolled-popover').then($popover => {
+            const popoverRect = $popover[0].getBoundingClientRect();
+            const itemRect = $popover.find('#scrolled-item-0')[0].getBoundingClientRect();
+            expect($popover[0].scrollTop).to.be.greaterThan(0);
+            expect(itemRect.top).to.be.at.least(popoverRect.top);
+            expect(itemRect.bottom).to.be.at.most(popoverRect.bottom);
+          });
+        });
+    });
+  }
 });

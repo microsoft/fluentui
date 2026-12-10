@@ -201,6 +201,53 @@ describe('Popover', () => {
           cy.get('#scrolled-container').invoke('scrollTop').should('equal', scrollTop);
         });
     });
+
+    for (const { name, inline, scale } of [
+      { name: 'an inline popover', inline: true, scale: '1' },
+      { name: 'an inline popover in a scaled container', inline: true, scale: '0.5' },
+      { name: 'a popover in the default portal', inline: false, scale: '1' },
+    ]) {
+      it(`scrolls ${name} with its own scroll to its first focusable element, and nothing outside the popover`, () => {
+        mount(
+          <div id="scrolled-container" style={{ height: '200px', overflowY: 'auto', scale }}>
+            <div style={{ height: '600px' }} />
+            <Popover inline={inline} trapFocus>
+              <PopoverTrigger disableButtonEnhancement>
+                <button id="scrolled-trigger">Open popover</button>
+              </PopoverTrigger>
+              <PopoverSurface
+                id="scrolled-surface"
+                aria-label="Details"
+                style={{ maxHeight: '100px', overflowY: 'auto' }}
+              >
+                <div style={{ height: '300px' }}>Details</div>
+                <button id="scrolled-popover-button">Popover button</button>
+              </PopoverSurface>
+            </Popover>
+          </div>,
+        );
+        cy.get('#scrolled-container').then($container => {
+          $container[0].scrollTop = $container[0].scrollHeight;
+        });
+        cy.get('#scrolled-trigger').focus();
+        cy.get('#scrolled-container')
+          .invoke('scrollTop')
+          .then(scrollTop => {
+            expect(scrollTop).to.be.greaterThan(0);
+            cy.get('#scrolled-trigger').realPress('Enter');
+            cy.get('#scrolled-popover-button').should('be.focused');
+            cy.wait(200);
+            cy.get('#scrolled-container').invoke('scrollTop').should('equal', scrollTop);
+            cy.get('#scrolled-surface').then($surface => {
+              const surfaceRect = $surface[0].getBoundingClientRect();
+              const buttonRect = $surface.find('#scrolled-popover-button')[0].getBoundingClientRect();
+              expect($surface[0].scrollTop).to.be.greaterThan(0);
+              expect(buttonRect.top).to.be.at.least(surfaceRect.top);
+              expect(buttonRect.bottom).to.be.at.most(surfaceRect.bottom);
+            });
+          });
+      });
+    }
   });
 
   describe('Nested', () => {

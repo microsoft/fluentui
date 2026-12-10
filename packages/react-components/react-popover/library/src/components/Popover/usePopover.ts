@@ -21,6 +21,7 @@ import { useFocusFinders, useActivateModal } from '@fluentui/react-tabster';
 import { arrowHeights } from '../PopoverSurface/index';
 import type { OpenPopoverEvents, PopoverProps, PopoverState } from './Popover.types';
 import { popoverSurfaceBorderRadius } from './constants';
+import { scrollIntoViewWithin } from './scrollIntoViewWithin';
 import { presenceMotionSlot } from '@fluentui/react-motion';
 import { PopoverSurfaceMotion } from './PopoverSurfaceMotion';
 
@@ -184,9 +185,12 @@ export const usePopover_unstable = (props: PopoverProps): PopoverState => {
       const firstFocusable = shouldFocusContainer ? contentElement : findFirstFocusable(contentElement);
 
       // The popover gets focus before its first positioning pass, while it still has its start position, so
-      // scrolling to it could scroll a container the popover is mounted in. Positioning then places it next to the
-      // trigger.
-      firstFocusable?.focus({ preventScroll: true });
+      // scrolling to it could scroll a container the popover is mounted in. Only the popover's own scroll containers
+      // scroll to the focused element. Positioning then places the popover next to the trigger.
+      if (firstFocusable) {
+        firstFocusable.focus({ preventScroll: true });
+        scrollIntoViewWithin(firstFocusable, contentElement);
+      }
 
       if (shouldFocusContainer) {
         // Modal activation happens automatically when something inside the modal is focused programmatically.
