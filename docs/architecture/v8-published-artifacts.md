@@ -59,6 +59,7 @@ implementations in every file. Packages tagged `ships-es5` declare `@swc/helpers
 runtime dependency. The packaging check verifies the dependency's minimum version and helper paths.
 The downlevel transform uses loose class emit, matching TypeScript's previous ES5 method assignments
 instead of adding ES2015 constructor checks and property descriptors.
+It also retains index-based iteration, matching the previous builds' disabled `downlevelIteration`.
 
 AMD artifacts keep their helpers inline: the shared helper package provides ESM/CommonJS entry
 points, not AMD modules that existing browser loaders can load. Before downleveling ESM in place,

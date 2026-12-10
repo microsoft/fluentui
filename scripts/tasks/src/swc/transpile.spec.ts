@@ -179,8 +179,8 @@ describe(`transpileEmittedJs`, () => {
       for (const fileName of files) {
         const actual = readFile(`lib/${fileName}`);
 
-        expect(actual).toMatch(/from ["']@swc\/helpers\/_\/_inherits_loose/);
-        expect(actual).not.toMatch(/function _inherits_loose\(/);
+        expect(actual).toMatch(/from ["']@swc\/helpers\/_\/_inherits/);
+        expect(actual).not.toMatch(/function _inherits\(/);
       }
     });
 
@@ -189,7 +189,8 @@ describe(`transpileEmittedJs`, () => {
         'lib/index.js',
         `class Base { greet() { return 'hello'; } }
          export class Child extends Base { value = 'child'; }
-         export const spread = value => ({ ...value, extra: true });`,
+         export const spread = value => ({ ...value, extra: true });
+         export const iterate = input => { const values = []; for (const value of input) values.push(value); return values; };`,
       );
       await transpileEmittedJs({ root, inputPath: 'lib', outputPath: 'lib', module, target: 'es5' });
       const filePath = path.join(root, 'lib', module === 'es6' ? 'index.mjs' : 'index.js');
@@ -208,11 +209,12 @@ describe(`transpileEmittedJs`, () => {
           '-e',
           `import assert from 'node:assert/strict';
            import { createRequire } from 'node:module';
-           const { Child, spread } = ${load};
+           const { Child, spread, iterate } = ${load};
            assert.equal(new Child().greet(), 'hello');
            assert.equal(new Child().value, 'child');
            assert.equal(Object.prototype.propertyIsEnumerable.call(Object.getPrototypeOf(Child.prototype), 'greet'), true);
-           assert.deepEqual(spread({ value: 1 }), { value: 1, extra: true });`,
+           assert.deepEqual(spread({ value: 1 }), { value: 1, extra: true });
+           assert.deepEqual(iterate(String.fromCharCode(0xd83d, 0xde00)), [String.fromCharCode(0xd83d), String.fromCharCode(0xde00)]);`,
         ],
         { encoding: 'utf-8' },
       );
@@ -230,7 +232,7 @@ describe(`transpileEmittedJs`, () => {
       // the AMD dependency list (everything up to the first `]`) declares no `@swc/helpers` module
       const amdDependencies = actual.slice(0, actual.indexOf(']'));
       expect(amdDependencies).not.toContain('@swc/helpers');
-      expect(actual).toMatch(/function _inherits_loose\(/);
+      expect(actual).toMatch(/function _inherits\(/);
     });
 
     it.each(['missing', 'missing-original', 'changed-map', 'changed-output-map', 'changed-output'])(
