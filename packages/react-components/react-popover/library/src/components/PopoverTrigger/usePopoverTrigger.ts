@@ -37,8 +37,9 @@ export const usePopoverTrigger_unstable = (props: PopoverTriggerProps): PopoverT
 
   // Opt the trigger out of tabster's Escape handling while the popover is open. The trigger closes the popover on
   // Escape and keeps the focus, so without this tabster would also escape a parent groupper and move the focus away.
+  // A trigger with `openOnContext` gets no Escape handler, so it keeps tabster's handling.
   const ignoreEscapeKeyAttribute = useTabsterAttributes({
-    focusable: { ignoreKeydown: { Escape: open } },
+    focusable: { ignoreKeydown: { Escape: open && !openOnContext } },
   });
   const tabsterAttributes = useMergedTabsterAttributes_unstable(triggerAttributes, ignoreEscapeKeyAttribute);
 

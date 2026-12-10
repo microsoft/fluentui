@@ -178,4 +178,18 @@ describe('PopoverTrigger', () => {
       focusable: { ignoreKeydown: { Escape: false } },
     });
   });
+
+  it('should leave Escape to tabster on a trigger with openOnContext, which has no Escape handler', () => {
+    mockPopoverContext({ open: true, openOnContext: true });
+    const { getByRole } = render(
+      <PopoverTrigger disableButtonEnhancement>
+        <button>Popover trigger</button>
+      </PopoverTrigger>,
+    );
+
+    expect(JSON.parse(getByRole('button').getAttribute('data-tabster') ?? '{}')).toEqual({
+      restorer: { type: 1 },
+      focusable: { ignoreKeydown: { Escape: false } },
+    });
+  });
 });
