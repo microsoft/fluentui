@@ -23,6 +23,8 @@ type EntryPoint = {
  * Exports which don't follow the component conventions but are an intentional part of the public API.
  */
 const ADDITIONAL_EXPORTS: Record<string, string[]> = {
+  // Re-exports of shared building blocks, so consumers don't need to depend on the base packages.
+  aria: ['AnnounceProvider', 'useAnnounce', 'useAriaLiveAnnouncerContextValues', 'useTypingAnnounce'],
   'avatar-group': ['partitionAvatarGroupItems'],
   calendar: ['calendarFormatters', 'createCalendarDateTimeFormatter'],
   combobox: ['useComboboxFilter'],
@@ -51,7 +53,49 @@ const ADDITIONAL_EXPORTS: Record<string, string[]> = {
     'getTimesBetween',
   ],
   toast: ['useToastController'],
-  utils: ['toDataAttributeValue'],
+  utils: [
+    'toDataAttributeValue',
+    'getSlotClassNameProp',
+    'slot',
+    'assertSlots',
+    'resetIdsForTests',
+    'SSRProvider',
+    'useAnimationFrame',
+    'useId',
+    'useIsomorphicLayoutEffect',
+    'useEventCallback',
+    'useCallbackRef',
+    'mergeCallbacks',
+    'useIsSSR',
+    'useMergedRefs',
+    'useTimeout',
+    'isHTMLElement',
+    'omit',
+    'elementContains',
+    'getTriggerChild',
+    'ComponentProps',
+    'ComponentState',
+    'ForwardRefComponent',
+    'JSXElement',
+    'JSXIntrinsicElement',
+    'JSXIntrinsicElementKeys',
+    'Slot',
+    'SlotOptions',
+    'SlotComponentType',
+    'SlotClassNames',
+    'SlotPropsRecord',
+    'SlotRenderFunction',
+    'DistributiveOmit',
+    'FluentTriggerComponent',
+  ],
+};
+
+/**
+ * Types whose names match a disallowed pattern but aren't class names of a component, e.g. the `SlotClassNames`
+ * utility type which consumers use to type the class names of their own slots.
+ */
+const ALLOWED_TYPE_EXPORTS: Record<string, string[]> = {
+  utils: ['SlotClassNames'],
 };
 
 /**
@@ -171,9 +215,13 @@ describe('public API', () => {
     expect(violations.disallowedExports).toEqual(['useDialog']);
   });
 
-  it('only lists existing entry points in ADDITIONAL_EXPORTS and KNOWN_VIOLATIONS', () => {
+  it('only lists existing entry points in ADDITIONAL_EXPORTS, ALLOWED_TYPE_EXPORTS and KNOWN_VIOLATIONS', () => {
     const names = entryPoints.map(entryPoint => entryPoint.name);
-    const listed = [...Object.keys(ADDITIONAL_EXPORTS), ...Object.keys(KNOWN_VIOLATIONS)];
+    const listed = [
+      ...Object.keys(ADDITIONAL_EXPORTS),
+      ...Object.keys(ALLOWED_TYPE_EXPORTS),
+      ...Object.keys(KNOWN_VIOLATIONS),
+    ];
 
     expect(listed.filter(name => !names.includes(name))).toEqual([]);
   });
@@ -215,6 +263,7 @@ function expectViolations(entryPoint: EntryPoint, rule: Rule, violations: string
 function analyzeEntryPoint({ name, exports }: EntryPoint): Record<Rule, string[]> {
   const values = [...exports].filter(([, symbol]) => isValue(symbol));
   const additionalExports = ADDITIONAL_EXPORTS[name] ?? [];
+  const allowedTypeExports = ALLOWED_TYPE_EXPORTS[name] ?? [];
 
   const components = values.filter(([exportName, symbol]) => isComponent(exportName, symbol)).map(([n]) => n);
   const contextProviders = values.filter(([, symbol]) => isContextProvider(symbol)).map(([n]) => n);
@@ -353,7 +402,7 @@ function analyzeEntryPoint({ name, exports }: EntryPoint): Record<Rule, string[]
   const isDisallowed = (exportName: string, symbol: ts.Symbol): boolean =>
     /_unstable$/i.test(exportName) ||
     /^use\w*Styles$/.test(exportName) ||
-    /ClassNames?$/.test(exportName) ||
+    (/ClassNames?$/.test(exportName) && !(allowedTypeExports.includes(exportName) && !isValue(symbol))) ||
     isReactContext(symbol) ||
     // `export type { useX }` compiles away, so consumers would get `undefined` at runtime.
     isTypeOnlyValueExport(symbol);

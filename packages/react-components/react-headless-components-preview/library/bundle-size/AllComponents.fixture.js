@@ -21,6 +21,15 @@ import {
   useAccordionPanel,
 } from '@fluentui/react-headless-components-preview/accordion';
 import {
+  AnnounceProvider,
+  AriaLiveAnnouncer,
+  renderAriaLiveAnnouncer,
+  useAnnounce,
+  useAriaLiveAnnouncer,
+  useAriaLiveAnnouncerContextValues,
+  useTypingAnnounce,
+} from '@fluentui/react-headless-components-preview/aria';
+import {
   Avatar,
   AvatarContextProvider,
   renderAvatar,
@@ -453,6 +462,7 @@ import {
 import {
   ALIGNMENTS,
   POSITIONS,
+  PositioningConfigurationProvider,
   getPlacementString,
   resolvePositioningShorthand,
   usePositioning,
@@ -717,7 +727,27 @@ import {
   useTreeItemContextValues,
   useTreeItemLayout,
 } from '@fluentui/react-headless-components-preview/tree';
-import { toDataAttributeValue } from '@fluentui/react-headless-components-preview/utils';
+import {
+  IdPrefixProvider,
+  SSRProvider,
+  assertSlots,
+  elementContains,
+  getTriggerChild,
+  isHTMLElement,
+  mergeCallbacks,
+  omit,
+  resetIdsForTests,
+  slot,
+  toDataAttributeValue,
+  useAnimationFrame,
+  useCallbackRef,
+  useEventCallback,
+  useId,
+  useIsSSR,
+  useIsomorphicLayoutEffect,
+  useMergedRefs,
+  useTimeout,
+} from '@fluentui/react-headless-components-preview/utils';
 
 console.log(
   Accordion,
@@ -738,6 +768,13 @@ console.log(
   useAccordionItemContext,
   useAccordionItemContextValues,
   useAccordionPanel,
+  AnnounceProvider,
+  AriaLiveAnnouncer,
+  renderAriaLiveAnnouncer,
+  useAnnounce,
+  useAriaLiveAnnouncer,
+  useAriaLiveAnnouncerContextValues,
+  useTypingAnnounce,
   Avatar,
   AvatarContextProvider,
   renderAvatar,
@@ -1134,6 +1171,7 @@ console.log(
   usePopoverTrigger,
   ALIGNMENTS,
   POSITIONS,
+  PositioningConfigurationProvider,
   getPlacementString,
   resolvePositioningShorthand,
   usePositioning,
@@ -1380,7 +1418,25 @@ console.log(
   useTreeItemContext,
   useTreeItemContextValues,
   useTreeItemLayout,
+  IdPrefixProvider,
+  SSRProvider,
+  assertSlots,
+  elementContains,
+  getTriggerChild,
+  isHTMLElement,
+  mergeCallbacks,
+  omit,
+  resetIdsForTests,
+  slot,
   toDataAttributeValue,
+  useAnimationFrame,
+  useCallbackRef,
+  useEventCallback,
+  useId,
+  useIsSSR,
+  useIsomorphicLayoutEffect,
+  useMergedRefs,
+  useTimeout,
 );
 
 export default {
