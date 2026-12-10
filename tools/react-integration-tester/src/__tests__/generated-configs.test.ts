@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { transformSync } from '@swc/core';
 import type { SnapshotResolver } from 'jest-snapshot';
+import * as ts from 'typescript';
 
 function render(name: string, data: Record<string, unknown>) {
   const filename = join(__dirname, '../files', `${name}.template`);
@@ -19,6 +20,31 @@ function getCypressImportSpecifier(data: Record<string, unknown>): string {
   }
   return JSON.parse(match[1]);
 }
+
+it('generates compatible compiler options for v8 example stories', () => {
+  const configPath = join(__dirname, '../../../../packages/react-examples/tsconfig.rit.json');
+  const { config } = ts.readConfigFile(configPath, ts.sys.readFile);
+  const generated = JSON.parse(
+    render('tsconfig.json', {
+      relativePathToProjectRoot: '.',
+      usedNodeModulesDirRelative: '.',
+      tsconfig: {
+        pathToProjectConfig: 'tsconfig.json',
+        target: config.compilerOptions.target,
+        moduleResolution: config.compilerOptions.moduleResolution,
+        lib: ['es2019', 'dom'],
+        strictMode: config.compilerOptions.strict,
+        relativeExcludePaths: [],
+        relativeIncludePaths: [],
+        relativeFilesPaths: [],
+      },
+    }),
+  );
+  const { options } = ts.convertCompilerOptionsFromJson(generated.compilerOptions, __dirname);
+  const program = ts.createProgram([], options);
+
+  expect(program.getOptionsDiagnostics().map(diagnostic => diagnostic.messageText)).toEqual([]);
+});
 
 describe.each([
   { name: 'Windows', path: win32, root: 'C:\\workspace "quoted" & <tag>\\project' },

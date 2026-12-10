@@ -161,6 +161,7 @@ const Vite = {
         target: 'ES2020',
         useDefineForClassFields: true,
         lib: ['ES2020', 'DOM'],
+        types: ['vite/client'],
         module: 'ESNext',
         skipLibCheck: true,
 

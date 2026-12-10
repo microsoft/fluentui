@@ -1,14 +1,14 @@
 {
   "compilerOptions": {
     "target": "ES2019",
-    "module": "nodenext",
+    "module": "esnext",
     "strictFunctionTypes": false,
     "strictPropertyInitialization": false,
     "noEmit": true,
     "jsx": "react",
     "experimentalDecorators": true,
     "strict": false,
-    "moduleResolution": "nodenext",
+    "moduleResolution": "bundler",
     "resolvePackageJsonExports": false,
     "isolatedModules": true
   },
