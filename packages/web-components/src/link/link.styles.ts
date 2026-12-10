@@ -1,4 +1,5 @@
 import { css } from '@microsoft/fast-element';
+import { focusVisibleState } from '../styles/states/index.js';
 import {
   colorBrandForegroundLink,
   colorBrandForegroundLinkHover,
@@ -13,7 +14,6 @@ import {
   strokeWidthThin,
 } from '../theme/design-tokens.js';
 import { display } from '../utils/display.js';
-import { stateSelector } from '../utils/element-internals.js';
 
 export const styles = css`
   ${display('inline')}
@@ -74,7 +74,7 @@ export const styles = css`
     text-decoration: underline;
   }
 
-  :host(:is(:not(:defined):focus-within, ${stateSelector('focus-visible')})) {
+  :host(:is(:not(:defined):focus-within, ${focusVisibleState})) {
     outline-style: none;
     text-decoration-line: underline;
     text-decoration-style: double;
