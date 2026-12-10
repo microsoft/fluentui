@@ -32,11 +32,17 @@ describe(`webpack`, () => {
     ]);
   });
 
-  it(`should register webpack preset with user provided options`, () => {
+  it.each([
+    'node_modules/@fluentui/react-storybook-addon-export-to-sandbox/lib/preset.js',
+    '/repo/packages/react-components/react-storybook-addon-export-to-sandbox/temp/preset.ts',
+    String.raw`C:\repo\node_modules\@fluentui\react-storybook-addon-export-to-sandbox\lib\preset.js`,
+    String.raw`C:\repo\packages\react-components\react-storybook-addon-export-to-sandbox\temp\preset.ts`,
+    String.raw`\\server\repo\packages\react-components\react-storybook-addon-export-to-sandbox\temp\preset.ts`,
+  ])(`should register webpack preset with user provided options from %s`, name => {
     const actual = webpack({ module: { rules: [] } }, {
       presetsList: [
         {
-          name: 'node_modules/@fluentui/react-storybook-addon-export-to-sandbox/lib/preset.js',
+          name,
           preset: {},
           options: {
             importMappings: {

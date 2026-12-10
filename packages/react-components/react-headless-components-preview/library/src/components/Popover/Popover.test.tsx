@@ -1,12 +1,13 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { render, fireEvent, waitFor, act } from '@testing-library/react';
+import { renderHook } from '@testing-library/react-hooks';
 import userEvent from '@testing-library/user-event';
 import { Popover } from './Popover';
 import { PopoverTrigger } from './PopoverTrigger/PopoverTrigger';
 import { PopoverSurface } from './PopoverSurface/PopoverSurface';
 import { usePopoverContext } from './popoverContext';
-import { usePopover } from './usePopover';
+import { usePopover, usePopoverContextValues } from './usePopover';
 
 describe('Popover', () => {
   it('ignores the removed trapFocus prop and opens non-modally', () => {
@@ -631,5 +632,22 @@ describe('Popover', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('keeps the positioning context value identity across renders', () => {
+    const { result, rerender } = renderHook(
+      ({ open }: { open: boolean }) => {
+        const state = usePopover({ open, children: <div /> });
+        return usePopoverContextValues(state).popover.positioning;
+      },
+      { initialProps: { open: false } },
+    );
+    const first = result.current;
+
+    rerender({ open: false });
+    expect(result.current).toBe(first);
+
+    rerender({ open: true });
+    expect(result.current).toBe(first);
   });
 });
