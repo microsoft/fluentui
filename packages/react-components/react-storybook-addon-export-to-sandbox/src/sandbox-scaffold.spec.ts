@@ -823,8 +823,8 @@ describe(`sabdbox-scaffold`, () => {
         ...baseConfig,
         cssModuleSources: { cssModules: [], tokensSource: ':root {}' },
       });
-      const config = JSON.parse(result['tsconfig.json']);
-      const { options } = ts.convertCompilerOptionsFromJson(config.compilerOptions, __dirname);
+      const tsconfig = JSON.parse(result['tsconfig.json']);
+      const { options } = ts.convertCompilerOptionsFromJson(tsconfig.compilerOptions, __dirname);
       const fileName = path.join(__dirname, 'tokens-import.ts');
       const source = `${result['src/App.tsx'].split('\n')[0]}\nexport {};`;
       const host = ts.createCompilerHost(options);
