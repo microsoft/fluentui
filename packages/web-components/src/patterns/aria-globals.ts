@@ -236,7 +236,7 @@ export class ARIAGlobalStatesAndProperties {
  * @param newValue A string of space-separated IDs to look up within the root.
  * @returns An array of Elements corresponding to the IDs, or null if none are found.
  */
-export function getElementRefsByIds(node: Node, newValue?: string | null) {
+export function getElementsByIdRefs(node: Node, newValue?: string | null) {
   const root = node.getRootNode();
   return (
     newValue

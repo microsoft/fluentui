@@ -1,5 +1,5 @@
 import { attr, FASTElement, observable } from '@microsoft/fast-element';
-import { getElementRefsByIds } from '../patterns/aria-globals.js';
+import { getElementsByIdRefs } from '../patterns/aria-globals.js';
 import { toggleState } from '../utils/element-internals.js';
 import { AnchorARIAElementMappings, type AnchorTarget } from './anchor-button.options.js';
 
@@ -484,7 +484,7 @@ export class BaseAnchor extends FASTElement {
     }
 
     const [sourceProperty, targetProperty] = mapping;
-    this.control[targetProperty] = getElementRefsByIds(this, this[sourceProperty]);
+    this.control[targetProperty] = getElementsByIdRefs(this, this[sourceProperty]);
   }
 
   /**
