@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { renderToString } from 'react-dom/server';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { isConformant } from '../../testing/isConformant';
 import { Accordion } from './Accordion';
 import { AccordionHeader } from './AccordionHeader/AccordionHeader';
@@ -101,5 +101,115 @@ describe('Accordion', () => {
     );
 
     expect(getByText('Item #1 Panel')).toHaveAttribute('inert');
+  });
+
+  describe('unmountOnClose', () => {
+    const unmountingPanels = (
+      <Accordion defaultOpenItems="item-1">
+        {items.map(item => (
+          <AccordionItem key={item.id} value={item.id}>
+            <AccordionHeader>{item.header}</AccordionHeader>
+            <AccordionPanel unmountOnClose>{item.panel}</AccordionPanel>
+          </AccordionItem>
+        ))}
+      </Accordion>
+    );
+
+    it('keeps closed panels mounted and inert by default', () => {
+      const { getByText } = render(twoPanels);
+
+      expect(getByText('Item #2 Panel')).toHaveAttribute('inert');
+    });
+
+    it('does not render initially closed panels when enabled', () => {
+      const { getByText, queryByText } = render(unmountingPanels);
+
+      expect(getByText('Item #1 Panel')).toBeInTheDocument();
+      expect(queryByText('Item #2 Panel')).toBeNull();
+    });
+
+    it('mounts opened panels and unmounts closed panels', async () => {
+      const { getByRole, getByText, queryByText } = render(unmountingPanels);
+
+      fireEvent.click(getByRole('button', { name: 'Item #2 header' }));
+
+      expect(getByText('Item #2 Panel')).toBeInTheDocument();
+      await waitFor(() => expect(queryByText('Item #1 Panel')).toBeNull());
+    });
+
+    it('does not forward unmountOnClose to the DOM or warn about it', async () => {
+      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      try {
+        const { container, getByRole, queryByText } = render(unmountingPanels);
+
+        fireEvent.click(getByRole('button', { name: 'Item #2 header' }));
+        await waitFor(() => expect(queryByText('Item #1 Panel')).toBeNull());
+
+        expect(container.querySelector('[unmountonclose]')).toBeNull();
+        expect(errorSpy.mock.calls.filter(call => call.join(' ').includes('unmountOnClose'))).toHaveLength(0);
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
+
+    it('omits closed panels from server-rendered markup', () => {
+      const html = renderToString(unmountingPanels);
+
+      expect(html).toContain('Item #1 Panel');
+      expect(html).not.toContain('Item #2 Panel');
+    });
+
+    it('resets content state after closing and reopening', async () => {
+      const Counter = () => {
+        const [count, setCount] = React.useState(0);
+        return <button onClick={() => setCount(count + 1)}>Count: {count}</button>;
+      };
+      const { getByRole, queryByRole } = render(
+        <Accordion collapsible>
+          <AccordionItem value="item-2">
+            <AccordionHeader>Item #2 header</AccordionHeader>
+            <AccordionPanel unmountOnClose>
+              <Counter />
+            </AccordionPanel>
+          </AccordionItem>
+        </Accordion>,
+      );
+      const header = getByRole('button', { name: 'Item #2 header' });
+
+      fireEvent.click(header);
+      fireEvent.click(getByRole('button', { name: 'Count: 0' }));
+      expect(getByRole('button', { name: 'Count: 1' })).toBeInTheDocument();
+      fireEvent.click(header);
+      await waitFor(() => expect(queryByRole('button', { name: 'Count: 1', hidden: true })).toBeNull());
+      fireEvent.click(header);
+
+      expect(getByRole('button', { name: 'Count: 0' })).toBeInTheDocument();
+    });
+
+    it('keeps a closing panel mounted and inert until its exit animation finishes', async () => {
+      const { getByText, getByRole, queryByText } = render(unmountingPanels);
+      const panel = getByText('Item #1 Panel');
+      let finishAnimation!: () => void;
+      const finished = new Promise<void>(resolve => {
+        finishAnimation = resolve;
+      });
+      panel.getAnimations = jest.fn().mockReturnValue([
+        {
+          effect: { target: panel, getComputedTiming: () => ({ endTime: 100 }) },
+          playState: 'running',
+          finished,
+        },
+      ]);
+
+      fireEvent.click(getByRole('button', { name: 'Item #2 header' }));
+      await waitFor(() => expect(panel.getAnimations).toHaveBeenCalled());
+
+      expect(panel).toBeInTheDocument();
+      expect(panel).toHaveAttribute('inert');
+      expect(panel).not.toHaveAttribute('data-open');
+      await act(async () => finishAnimation());
+
+      expect(queryByText('Item #1 Panel')).toBeNull();
+    });
   });
 });
