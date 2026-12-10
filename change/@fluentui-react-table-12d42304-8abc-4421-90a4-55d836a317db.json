@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix(react-table): provide automatic single-selection radio positions while preserving row state and isolating nested tables",
+  "comment": "fix(react-table): provide automatic single-selection radio positions in DataGrid and document Table guidance",
   "packageName": "@fluentui/react-table",
   "email": "paulmardling@microsoft.com"
 }

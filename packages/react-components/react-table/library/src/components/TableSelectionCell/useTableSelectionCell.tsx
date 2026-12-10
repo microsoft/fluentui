@@ -12,17 +12,9 @@ import type {
 } from './TableSelectionCell.types';
 import { useTableCellBase_unstable } from '../TableCell/useTableCell';
 import { useFocusWithin } from '@fluentui/react-tabster';
-import { useTableRadioSetMetadata } from '../../contexts/tableRadioSetContext';
 
 // The selection is toggled by the row or the cell, the native inputs only reflect it
 const noop = () => undefined;
-
-const useRadioSetProps = (type: TableSelectionCellProps['type']) => {
-  const metadata = useTableRadioSetMetadata();
-  return type === 'radio' && metadata
-    ? { 'aria-posinset': metadata.position, 'aria-setsize': metadata.setSize }
-    : undefined;
-};
 
 /**
  * Create the state required to render TableSelectionCell.
@@ -39,11 +31,9 @@ export const useTableSelectionCell_unstable = (
 ): TableSelectionCellState => {
   // The Fluent indicators replace the native ones that the base hook renders
   const { checkboxIndicator, radioIndicator, ...baseProps } = props;
-  const radioSetProps = useRadioSetProps(props.type);
   const baseState = useTableSelectionCellBase(
     { ...baseProps, checkboxIndicator: undefined, radioIndicator: undefined },
     useMergedRefs(ref, useFocusWithin()),
-    radioSetProps,
   );
   const { type, checked } = baseState;
   const { subtle = false, invisible = false } = props;
@@ -66,7 +56,6 @@ export const useTableSelectionCell_unstable = (
       renderByDefault: type === 'radio' && !invisible,
       defaultProps: {
         checked: !!checked,
-        ...radioSetProps,
         input: { name: baseState.radioIndicator?.name },
       },
       elementType: Radio,
@@ -84,12 +73,11 @@ export const useTableSelectionCell_unstable = (
 export const useTableSelectionCellBase_unstable = (
   props: TableSelectionCellBaseProps,
   ref: React.Ref<HTMLElement>,
-): TableSelectionCellBaseState => useTableSelectionCellBase(props, ref, useRadioSetProps(props.type));
+): TableSelectionCellBaseState => useTableSelectionCellBase(props, ref);
 
 const useTableSelectionCellBase = (
   props: TableSelectionCellBaseProps,
   ref: React.Ref<HTMLElement>,
-  radioSetProps: ReturnType<typeof useRadioSetProps>,
 ): TableSelectionCellBaseState => {
   const tableCellState = useTableCellBase_unstable(props, ref);
   const {
@@ -137,7 +125,6 @@ const useTableSelectionCellBase = (
         checked: !!checked,
         name: radioName,
         onChange: noop,
-        ...radioSetProps,
       },
       elementType: 'input',
     }),

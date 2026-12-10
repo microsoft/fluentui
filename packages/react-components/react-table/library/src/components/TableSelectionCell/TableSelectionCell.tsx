@@ -7,7 +7,6 @@ import { useTableSelectionCellStyles_unstable } from './useTableSelectionCellSty
 import type { TableSelectionCellProps } from './TableSelectionCell.types';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
 import { useCustomStyleHook_unstable } from '@fluentui/react-shared-contexts';
-import { tableComponentType } from '../../utils/tableComponentTypes';
 
 /**
  * TableSelectionCell component
@@ -23,4 +22,3 @@ export const TableSelectionCell: ForwardRefComponent<TableSelectionCellProps> = 
 });
 
 TableSelectionCell.displayName = 'TableSelectionCell';
-Object.defineProperty(TableSelectionCell, tableComponentType, { value: 'selectionCell' });

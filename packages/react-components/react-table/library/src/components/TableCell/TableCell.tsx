@@ -7,7 +7,6 @@ import { useTableCellStyles_unstable } from './useTableCellStyles.styles';
 import type { TableCellProps } from './TableCell.types';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
 import { useCustomStyleHook_unstable } from '@fluentui/react-shared-contexts';
-import { tableComponentType } from '../../utils/tableComponentTypes';
 
 /**
  * TableCell component
@@ -23,4 +22,3 @@ export const TableCell: ForwardRefComponent<TableCellProps> = React.forwardRef((
 });
 
 TableCell.displayName = 'TableCell';
-Object.defineProperty(TableCell, tableComponentType, { value: 'cell' });

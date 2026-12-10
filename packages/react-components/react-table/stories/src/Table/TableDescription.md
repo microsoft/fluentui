@@ -14,15 +14,11 @@ to use. Please consult the usage examples below for more details.
 
 ## Single-selection radio positions
 
-`TableBody` supplies `aria-posinset` and `aria-setsize` automatically when its children are direct `TableRow` elements
-(or fragments containing them) and each selectable row has one visible `TableSelectionCell` with `type="radio"`.
-Rows without an exposed radio are excluded. `invisible` suppresses the default indicator, but an explicitly supplied
-indicator still counts if its radio is exposed to assistive technology. Radio names and keyboard behavior are unchanged.
-Nested tables and grids do not inherit the surrounding row's position.
-
-Custom row or cell components, render functions, replaced inputs, and ambiguous visibility (such as a styled, hidden input) do not provide enough information to derive a complete set
-safely. In those cases, pass the correct position and set size through `radioIndicator`. For virtualized bodies,
-automatic values describe only mounted rows, so override them with the logical item index and total.
+When using single selection, provide each radio's position and the total number of radios through `radioIndicator`.
+This lets assistive technology announce the radio's position in the set. For example, the second radio in a set of four
+can use `radioIndicator={{ 'aria-posinset': 2, 'aria-setsize': 4 }}`. The Table examples demonstrate calculating these
+values from the rendered rows. For virtualized tables, use the logical item index and total rather than the mounted row
+count.
 
 > ⚠️ Once there is any kind of keyboard navigation on the component it must follow the
 > [aria role="grid" pattern](https://www.w3.org/WAI/ARIA/apg/patterns/grid/examples/data-grids/)
