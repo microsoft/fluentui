@@ -17,11 +17,14 @@ TypeScript 6 deprecates the classic Node resolver (`moduleResolution: node`/`nod
 `ignoreDeprecations: "6.0"` in `tsconfig.base.v8.json`. This is a scoped, maintenance-only stopgap:
 `node10` is removed in TypeScript 7, at which point v8 (or its resolver) must be revisited.
 
-v9 packages differ: they emit JS via SWC (`.swcrc`), so `tsc` only type-checks and emits
-declarations. They use the non-deprecated `module: nodenext` + `moduleResolution: nodenext`, which
-does not affect their shipped JS.
+v9 packages differ: they emit JS via SWC, the JavaScript compiler configured in `.swcrc`, so `tsc`
+only type-checks and emits declarations. They use the non-deprecated `module: esnext` +
+`moduleResolution: bundler`, which supports extensionless relative imports without affecting their
+shipped JS.
 
 ## What each artifact is and how it is produced
+
+The table compares the module format, ECMAScript baseline, and build tools for each published artifact.
 
 | Artifact       | Module format | ECMAScript baseline                                 | Produced by                             |
 | -------------- | ------------- | --------------------------------------------------- | --------------------------------------- |
@@ -66,5 +69,5 @@ dependency graph is therefore unchanged from before the migration.
 packages never set `esModuleInterop` and still do not, so `import * as React from 'react'` keeps
 emitting the plain `var React = require('react')` form it always did.
 
-(Note: `module: nodenext` _does_ imply `esModuleInterop: true`, so the v9 base sets it explicitly to
-match its own module mode; that only affects v9 declaration/type-checking, not the v8 CJS emit.)
+The v9 base sets `esModuleInterop: true` explicitly because the Nx SWC loader otherwise defaults it
+to `false`. That setting only affects v9 declaration/type-checking, not the v8 CJS emit.

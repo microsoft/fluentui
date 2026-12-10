@@ -10,7 +10,7 @@ Every patch must be documented here with **what** it changes and **when it can b
 **What it changes:** `just-task` hardcodes `moduleResolution: 'node'` when it registers `ts-node`
 to load `just.config.ts`. `node10` resolution is deprecated in TypeScript 6 (TS5107) and makes every
 v8 `just-scripts` target fail before it starts. The patch switches it to `bundler`, which is the
-resolution mode the v8 configs use.
+resolution mode the shared tooling configs use. Published v8 output keeps `node10` resolution.
 
 **Removal:** when the v8 build stops using `just-scripts`, or `just-task` stops overriding
 `moduleResolution`.
