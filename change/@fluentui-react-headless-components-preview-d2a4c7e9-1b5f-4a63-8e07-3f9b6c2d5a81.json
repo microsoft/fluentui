@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "refactor(headless Menu): reuse @fluentui/react-menu base hooks, defer a right-button context menu open only until that pointer is released, report the trigger event to onOpenChange unchanged, and clear stale data-open on MenuTrigger",
+  "comment": "refactor(headless Menu): deduplicate Menu hooks against @fluentui/react-menu and remove dead code, defer a right-button openOnContext open until that pointer is released, and clear stale data-open on MenuTrigger",
   "packageName": "@fluentui/react-headless-components-preview",
   "email": "dmytrokirpa@microsoft.com",
   "dependentChangeType": "patch"

@@ -8,5 +8,10 @@ import type { MenuPopoverSlots, MenuPopoverState } from '@fluentui/react-menu';
 export const renderMenuPopover = (state: MenuPopoverState): JSXElement => {
   assertSlots<MenuPopoverSlots>(state);
 
-  return <state.root />;
+  return (
+    <>
+      <state.root />
+      {state.safeZone}
+    </>
+  );
 };

@@ -44,29 +44,12 @@ export const useMenuTrigger_unstable = (props: MenuTriggerProps): MenuTriggerSta
     firstFocusable?.focus();
   }, [findFirstFocusable, menuPopoverRef]);
 
-  const isSubmenu = useIsSubmenu();
-  const openedViaSafeZoneRef = React.useRef(false);
-
-  // Heads up!
-  //
-  // Handles an edge case where mouse movement over the menu trigger didn't happen as safe zone blocked pointer events,
-  // but the cursor is already over the menu trigger.
-  const safeZoneHandlerRef = useOnMenuSafeZoneTimeout(
-    useEventCallback(() => {
-      if (isSubmenu) {
-        openedViaSafeZoneRef.current = true;
-      }
-    }),
-  );
-
-  const consumeOpenedViaSafeZone = () => {
-    const openedViaSafeZone = openedViaSafeZoneRef.current;
-    openedViaSafeZoneRef.current = false;
-    return openedViaSafeZone;
-  };
-
-  return useMenuTriggerState({ ...props, focusFirst }, { ref: safeZoneHandlerRef, consumeOpenedViaSafeZone });
+  return useMenuTriggerBase_unstable({ ...props, focusFirst });
 };
+
+/**
+ * Options accepted by `useMenuTriggerBase_unstable`.
+ */
 
 /**
  * Base hook for MenuTrigger component, produces state required to render the component.
@@ -78,26 +61,9 @@ export const useMenuTrigger_unstable = (props: MenuTriggerProps): MenuTriggerSta
  * query, a virtual focus manager, etc.). When `focusFirst` is not provided that path
  * becomes a no-op.
  *
- * Safe-zone handling (opening a submenu when the safe zone times out over the trigger) lives in
- * `useMenuTrigger_unstable`, not in this hook, and neither hook dispatches `MENU_ENTER_EVENT`
- * (that `mouseover` dispatch lives in `useMenuPopover_unstable`).
- *
  * @public
  */
-export const useMenuTriggerBase_unstable = (props: MenuTriggerBaseProps): MenuTriggerState =>
-  useMenuTriggerState(props);
-
-/**
- * Safe zone wiring supplied by `useMenuTrigger_unstable`. Kept out of `useMenuTriggerBase_unstable`
- * so that headless consumers don't bundle the safe zone listener.
- */
-type MenuTriggerSafeZoneOptions = {
-  ref: React.RefCallback<HTMLElement>;
-  /** Returns whether the safe zone timed out over the trigger and resets that flag. */
-  consumeOpenedViaSafeZone: () => boolean;
-};
-
-const useMenuTriggerState = (props: MenuTriggerBaseProps, safeZone?: MenuTriggerSafeZoneOptions): MenuTriggerState => {
+export const useMenuTriggerBase_unstable = (props: MenuTriggerBaseProps): MenuTriggerState => {
   const { children, disableButtonEnhancement = false, focusFirst } = props;
 
   const triggerRef = useMenuContext_unstable(context => context.triggerRef);
@@ -111,12 +77,25 @@ const useMenuTriggerState = (props: MenuTriggerBaseProps, safeZone?: MenuTrigger
   const shouldOpenOnArrowRight = useMenuListContext_unstable(ctx => ctx.shouldOpenOnArrowRight ?? true);
 
   const openedWithKeyboardRef = React.useRef(false);
+  const openedViaSafeZoneRef = React.useRef(false);
   const hasMouseMovedRef = React.useRef(false);
 
   const { dir } = useFluent();
   const OpenArrowKey = dir === 'ltr' ? ArrowRight : ArrowLeft;
 
   const child = getTriggerChild(children);
+
+  // Heads up!
+  //
+  // Handles an edge case where mouse movement over the menu trigger didn't happen as safe zone blocked pointer events,
+  // but the cursor is already over the menu trigger.
+  const safeZoneHandlerRef = useOnMenuSafeZoneTimeout(
+    useEventCallback(() => {
+      if (isSubmenu) {
+        openedViaSafeZoneRef.current = true;
+      }
+    }),
+  );
 
   const onContextMenu = (event: React.MouseEvent<HTMLButtonElement & HTMLAnchorElement & HTMLDivElement>) => {
     if (isTargetDisabled(event) || event.isDefaultPrevented()) {
@@ -176,8 +155,9 @@ const useMenuTriggerState = (props: MenuTriggerBaseProps, safeZone?: MenuTrigger
     if (openOnHover) {
       if (hasMouseMovedRef.current) {
         setOpen(event, { open: true, keyboard: false, type: 'menuTriggerMouseEnter', event });
-      } else if (safeZone?.consumeOpenedViaSafeZone()) {
+      } else if (openedViaSafeZoneRef.current) {
         setOpen(event, { open: true, keyboard: false, ignoreHoverDelay: true, type: 'menuTriggerMouseEnter', event });
+        openedViaSafeZoneRef.current = false;
       }
     }
   };
@@ -207,7 +187,7 @@ const useMenuTriggerState = (props: MenuTriggerBaseProps, safeZone?: MenuTrigger
   const contextMenuProps = {
     id: triggerId,
     ...child?.props,
-    ref: useMergedRefs(triggerRef, getReactElementRef(child), safeZone?.ref),
+    ref: useMergedRefs(triggerRef, getReactElementRef(child), safeZoneHandlerRef),
     onMouseEnter: useEventCallback(child?.props.onMouseEnter ?? noop),
     onMouseLeave: useEventCallback(mergeCallbacks(child?.props.onMouseLeave, onMouseLeave)),
     onContextMenu: useEventCallback(mergeCallbacks(child?.props.onContextMenu, onContextMenu)),

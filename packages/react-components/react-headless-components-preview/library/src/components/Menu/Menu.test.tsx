@@ -2,9 +2,13 @@ import * as React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { createPortal } from 'react-dom';
 import userEvent from '@testing-library/user-event';
+import { slot } from '@fluentui/react-utilities';
+import type { FluentTriggerComponent } from '@fluentui/react-utilities';
+import type { MenuPopoverState } from '@fluentui/react-menu';
 import { Menu } from './Menu';
 import { MenuTrigger } from './MenuTrigger/MenuTrigger';
 import { MenuPopover } from './MenuPopover/MenuPopover';
+import { renderMenuPopover } from './MenuPopover/renderMenuPopover';
 import { MenuList } from './MenuList/MenuList';
 import { MenuItem } from './MenuItem/MenuItem';
 import { MenuItemCheckbox } from './MenuItemCheckbox/MenuItemCheckbox';
@@ -276,6 +280,14 @@ describe('Menu', () => {
     it.each<[string, () => React.ReactElement | null]>([
       ['a portal', () => createPortal(<span>Portal trigger</span>, document.body)],
       ['a string', () => 'String trigger' as unknown as React.ReactElement],
+      [
+        'a Fragment',
+        () => (
+          <>
+            <button>Fragment trigger</button>
+          </>
+        ),
+      ],
     ])('does not throw when a render function returns %s while open', (_, renderTrigger) => {
       expect(() =>
         render(
@@ -313,6 +325,116 @@ describe('Menu', () => {
 
       userEvent.click(trigger);
       expect(trigger).not.toHaveAttribute('data-open');
+    });
+
+    it('sets data-open on the element inside a stacked Fluent trigger', () => {
+      const StackedTrigger = ({ children }: { children: React.ReactElement }) => children;
+      (StackedTrigger as FluentTriggerComponent).isFluentTriggerComponent = true;
+
+      const { getByText } = render(
+        <Menu>
+          <MenuTrigger>
+            <StackedTrigger>
+              <button data-open="">Trigger</button>
+            </StackedTrigger>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem>Item 1</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>,
+      );
+
+      const trigger = getByText('Trigger');
+      expect(trigger).not.toHaveAttribute('data-open');
+      expect(trigger).not.toHaveAttribute('aria-expanded');
+
+      userEvent.click(trigger);
+      expect(trigger).toHaveAttribute('data-open', '');
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+      userEvent.click(trigger);
+      expect(trigger).not.toHaveAttribute('data-open');
+      expect(trigger).not.toHaveAttribute('aria-expanded');
+    });
+
+    it('passes data-open to a render function so it lands on the element spreading the trigger props', () => {
+      const { getByRole, getByTestId } = render(
+        <Menu>
+          <MenuTrigger>
+            {triggerProps => (
+              <span data-testid="wrapper">
+                <button {...triggerProps}>Open</button>
+              </span>
+            )}
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem>Item 1</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>,
+      );
+
+      const trigger = getByRole('button', { name: 'Open' });
+      const wrapper = getByTestId('wrapper');
+      expect(trigger).not.toHaveAttribute('data-open');
+      expect(trigger).not.toHaveAttribute('aria-expanded');
+
+      userEvent.click(trigger);
+      expect(trigger).toHaveAttribute('data-open', '');
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(wrapper).not.toHaveAttribute('data-open');
+      expect(wrapper).not.toHaveAttribute('aria-expanded');
+
+      userEvent.click(trigger);
+      expect(trigger).not.toHaveAttribute('data-open');
+      expect(trigger).not.toHaveAttribute('aria-expanded');
+      expect(wrapper).not.toHaveAttribute('data-open');
+    });
+
+    it('sets data-open on the element spreading the trigger props inside a Fragment', () => {
+      const { getByRole } = render(
+        <Menu>
+          <MenuTrigger>
+            {triggerProps => (
+              <>
+                <button {...triggerProps}>Open</button>
+              </>
+            )}
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem>Item 1</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>,
+      );
+
+      const trigger = getByRole('button', { name: 'Open' });
+      expect(trigger).not.toHaveAttribute('data-open');
+
+      userEvent.click(trigger);
+      expect(trigger).toHaveAttribute('data-open', '');
+
+      userEvent.click(trigger);
+      expect(trigger).not.toHaveAttribute('data-open');
+    });
+  });
+
+  describe('renderMenuPopover', () => {
+    it('renders a supplied safeZone alongside the root', () => {
+      const state = {
+        components: { root: 'div' },
+        root: slot.always({ 'data-testid': 'root' } as React.HTMLAttributes<HTMLDivElement>, { elementType: 'div' }),
+        safeZone: <span data-testid="safe-zone" />,
+      } as unknown as MenuPopoverState;
+
+      const { getByTestId } = render(renderMenuPopover(state));
+
+      expect(getByTestId('root')).toBeInTheDocument();
+      expect(getByTestId('safe-zone')).toBeInTheDocument();
     });
   });
 
@@ -598,6 +720,47 @@ describe('Menu', () => {
 
       expect(onOpenChange).toHaveBeenCalledTimes(1);
       expect(trigger).toHaveAttribute('data-open', '');
+    });
+
+    it('ignores touch pointers for a pending open requested by a MouseEvent without a pointerId', () => {
+      const { trigger, onOpenChange } = renderContextMenu();
+      const createTypedPointerEvent = (type: string, pointerId: number, pointerType: string) => {
+        const event = createPointerEvent(type, pointerId);
+        Object.defineProperty(event, 'pointerType', { value: pointerType });
+        return event;
+      };
+
+      fireEvent(trigger, new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, buttons: 2 }));
+      fireEvent(document, createTypedPointerEvent('pointercancel', 2, 'touch'));
+      fireEvent(document, createTypedPointerEvent('pointerup', 2, 'touch'));
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(trigger).not.toHaveAttribute('data-open');
+
+      fireEvent(document, createTypedPointerEvent('pointerup', 1, 'mouse'));
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(trigger).toHaveAttribute('data-open', '');
+    });
+
+    it('opens on a pen pointerup for a pending open requested by a MouseEvent without a pointerId', () => {
+      const { trigger, onOpenChange } = renderContextMenu();
+      const penPointerUp = createPointerEvent('pointerup', 3);
+      Object.defineProperty(penPointerUp, 'pointerType', { value: 'pen' });
+      const mousePointerUp = createPointerEvent('pointerup', 1);
+      Object.defineProperty(mousePointerUp, 'pointerType', { value: 'mouse' });
+
+      fireEvent(trigger, new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, buttons: 2 }));
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      fireEvent(document, penPointerUp);
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(trigger).toHaveAttribute('data-open', '');
+
+      fireEvent(document, mousePointerUp);
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
     });
 
     it('cancels a pending open on pointercancel from the pointer that requested it', () => {

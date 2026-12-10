@@ -250,8 +250,13 @@ const useMenuOpenState = (
         // Only the pointer that opened the context menu may complete or cancel it; -1 means no specific pointer.
         const contextPointerId =
           typeof nativeEvent.pointerId === 'number' && nativeEvent.pointerId >= 0 ? nativeEvent.pointerId : undefined;
-        const isContextPointer = (pointerEvent: PointerEvent) =>
-          contextPointerId === undefined || pointerEvent.pointerId === contextPointerId;
+        const isContextPointer = (pointerEvent: PointerEvent) => {
+          if (contextPointerId !== undefined) {
+            return pointerEvent.pointerId === contextPointerId;
+          }
+          // A plain `MouseEvent` has no `pointerId`, so any non-touch pointer (mouse, pen, or untyped) may complete it.
+          return pointerEvent.pointerType !== 'touch';
+        };
 
         const handlePointerUp = (pointerEvent: PointerEvent) => {
           if (isContextPointer(pointerEvent)) {

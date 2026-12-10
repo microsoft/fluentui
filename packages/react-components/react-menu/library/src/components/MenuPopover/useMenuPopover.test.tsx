@@ -388,9 +388,12 @@ describe('useMenuPopover_unstable', () => {
       return { result, node, safeZone, onMenuEnter };
     };
 
-    it('forwards safeZone and dispatches a throttled menu enter event on mouse over', () => {
+    it.each([
+      ['useMenuPopover_unstable', useMenuPopover_unstable],
+      ['useMenuPopoverBase_unstable', useMenuPopoverBase_unstable],
+    ])('%s forwards safeZone and dispatches a throttled menu enter event on mouse over', (_, useHook) => {
       jest.useFakeTimers();
-      const { result, node, safeZone, onMenuEnter } = renderPopover(useMenuPopover_unstable);
+      const { result, node, safeZone, onMenuEnter } = renderPopover(useHook);
 
       expect(result.current.safeZone).toBe(safeZone);
 
@@ -407,19 +410,10 @@ describe('useMenuPopover_unstable', () => {
       expect(onMenuEnter).toHaveBeenCalledTimes(2);
     });
 
-    it('is not handled by useMenuPopoverBase_unstable', () => {
-      const { result, node, onMenuEnter } = renderPopover(useMenuPopoverBase_unstable);
-
-      node.dispatchEvent(new MouseEvent('mouseover'));
-
-      expect(result.current.safeZone).toBeUndefined();
-      expect(onMenuEnter).not.toHaveBeenCalled();
-    });
-
     it('moves the mouseover listener when the root node is detached and replaced', () => {
       jest.useFakeTimers();
       const { wrapper } = makeWrapper();
-      const { result } = renderHook(() => useMenuPopover_unstable({}, null), { wrapper });
+      const { result } = renderHook(() => useMenuPopoverBase_unstable({}, null), { wrapper });
       const rootRef = result.current.root.ref as React.RefCallback<HTMLDivElement>;
 
       const oldNode = document.createElement('div');
@@ -458,7 +452,7 @@ describe('useMenuPopover_unstable', () => {
         jest.useFakeTimers();
         const { wrapper: Wrapper } = makeWrapper();
         const PopoverRoot = () => {
-          const state = useMenuPopover_unstable({}, null);
+          const state = useMenuPopoverBase_unstable({}, null);
           return <div data-testid="popover" {...state.root} />;
         };
         const Example = ({ mode }: { mode: 'visible' | 'hidden' }) => (
@@ -489,7 +483,7 @@ describe('useMenuPopover_unstable', () => {
 
     it('removes the mouseover listener on unmount', () => {
       const { wrapper } = makeWrapper();
-      const { result, unmount } = renderHook(() => useMenuPopover_unstable({}, null), { wrapper });
+      const { result, unmount } = renderHook(() => useMenuPopoverBase_unstable({}, null), { wrapper });
       const node = document.createElement('div');
       const removeListenerSpy = jest.spyOn(node, 'removeEventListener');
       (result.current.root.ref as React.RefCallback<HTMLDivElement>)(node);
