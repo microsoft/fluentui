@@ -20,6 +20,14 @@ export type TooltipTriggerProps = BaseTooltipTriggerProps & Pick<React.HTMLAttri
 export type TooltipProps = Omit<TooltipBaseProps, 'children' | 'mountNode' | 'positioning'> &
   TriggerProps<TooltipTriggerProps> & {
     positioning?: PositioningShorthand;
+    /**
+     * Whether an Escape belongs to the application that owns this tooltip.
+     * Return false to leave unrelated applications' Escape events untouched.
+     * Include owned portal regions and exclude independently mounted roots when defining ownership.
+     * Must be pure; it may be evaluated more than once per Escape.
+     * Omit for the default document-wide Escape handling.
+     */
+    escapeScope?: (event: KeyboardEvent) => boolean;
   };
 
 /**
