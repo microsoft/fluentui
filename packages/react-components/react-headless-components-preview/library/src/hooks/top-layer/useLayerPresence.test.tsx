@@ -146,6 +146,24 @@ describe('useLayerPresence', () => {
     return <Element ref={ref} popover={mode === 'modal' ? undefined : mode} data-testid="layer" />;
   };
 
+  it('returns shouldRender: true in each render pass that turns open false', async () => {
+    const passes: boolean[] = [];
+    const Layer = ({ open }: { open: boolean }) => {
+      const ref = React.useRef<HTMLDivElement>(null);
+      const { shouldRender } = useLayerPresence(ref, { open });
+      passes.push(shouldRender);
+      return shouldRender ? <div ref={ref} /> : null;
+    };
+    const { rerender } = render(<Layer open />);
+    passes.length = 0;
+
+    rerender(<Layer open={false} />);
+
+    expect(passes.length).toBeGreaterThan(0);
+    expect(passes).not.toContain(false);
+    await act(flushTasks);
+  });
+
   it('keeps the element mounted with unmountOnClose: false and reopens it', async () => {
     const { getByTestId, rerender } = render(<TestLayer open unmountOnClose={false} />);
     rerender(<TestLayer open={false} unmountOnClose={false} />);

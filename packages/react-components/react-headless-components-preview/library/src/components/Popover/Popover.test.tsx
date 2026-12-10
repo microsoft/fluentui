@@ -11,7 +11,7 @@ import { usePopoverContext } from './popoverContext';
 import { usePopover, usePopoverContextValues } from './usePopover';
 import { renderPopover } from './renderPopover';
 import type { PopoverProps, PopoverState } from './Popover.types';
-import { createPositionManager } from '@fluentui/react-positioning';
+import { createPositionManager, PositioningConfigurationProvider } from '@fluentui/react-positioning';
 import { isConformant } from '../../testing/isConformant';
 
 jest.mock('@fluentui/react-positioning', () => {
@@ -865,6 +865,38 @@ describe('Popover', () => {
     await act(async () => finish());
     await waitFor(() => expect(queryByText('Content')).toBeNull());
     expect(captured!.contextTarget).toBeUndefined();
+  });
+
+  it('does not configure positioning for a detached surface when the context target is cleared', async () => {
+    const connected: boolean[] = [];
+    const { getByText, queryByText } = render(
+      <PositioningConfigurationProvider
+        value={({ container, options }) => {
+          connected.push(container.isConnected);
+          // A configuration that measures the surface's parent, as e.g. a container-relative boundary does.
+          container.parentElement!.getBoundingClientRect();
+          return options;
+        }}
+      >
+        <CapturingPopover openOnContext>
+          <PopoverTrigger disableButtonEnhancement>
+            <button>Trigger</button>
+          </PopoverTrigger>
+          <PopoverSurface>Content</PopoverSurface>
+        </CapturingPopover>
+      </PositioningConfigurationProvider>,
+    );
+
+    fireEvent.contextMenu(getByText('Trigger'), { button: 0, clientX: 123, clientY: 45 });
+    expect(connected.length).toBeGreaterThan(0);
+
+    act(() => {
+      captured!.setOpen({ type: 'click' } as unknown as MouseEvent, false);
+    });
+    await waitFor(() => expect(queryByText('Content')).toBeNull());
+
+    expect(captured!.contextTarget).toBeUndefined();
+    expect(connected).not.toContain(false);
   });
 
   describe('surface id', () => {

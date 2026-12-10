@@ -94,6 +94,20 @@ export const usePopover = (props: PopoverProps): PopoverState => {
   const triggerRef = React.useRef<HTMLElement>(null);
   const contentRef = React.useRef<HTMLElement>(null);
 
+  const { shouldRender: shouldRenderSurface } = useLayerPresence(contentRef, { open });
+
+  // Keep the click coordinates until a present surface is gone, so a delayed or animated close doesn't reposition it,
+  // and an opening a controlled parent accepts on a later render still uses them. Cleared during render, so the render
+  // that drops the surface drops them too, rather than in a passive effect that React 17 can flush later.
+  const present = open || shouldRenderSurface;
+  const [wasPresent, setWasPresent] = React.useState(present);
+  if (wasPresent !== present) {
+    setWasPresent(present);
+    if (!present) {
+      setContextTarget(undefined);
+    }
+  }
+
   const virtualTarget = React.useMemo(() => {
     if (!contextTarget) {
       return undefined;
@@ -106,6 +120,9 @@ export const usePopover = (props: PopoverProps): PopoverState => {
   const positioning = usePositioning({
     target: openOnContext ? virtualTarget : undefined,
     ...resolvePositioningShorthand(props.positioning),
+    // Only while the surface is present: the commit that drops it may also change the target, and must not position
+    // (or configure) the surface element it just detached.
+    enabled: present,
   });
   const arrowRef = positioning.arrowRef as React.RefObject<HTMLDivElement | null>;
 
@@ -117,19 +134,6 @@ export const usePopover = (props: PopoverProps): PopoverState => {
     setModalWhileOpen(false);
   }
   const modal = inertTrapFocus || modalWhileOpen;
-
-  const { shouldRender: shouldRenderSurface } = useLayerPresence(contentRef, { open });
-
-  // Keep the click coordinates until a present surface is gone, so a delayed or animated close doesn't reposition it,
-  // and an opening a controlled parent accepts on a later render still uses them.
-  const present = open || shouldRenderSurface;
-  const wasPresentRef = React.useRef(present);
-  React.useEffect(() => {
-    if (wasPresentRef.current && !present) {
-      setContextTarget(undefined);
-    }
-    wasPresentRef.current = present;
-  }, [present]);
 
   useDialogLayerOpenState(contentRef, {
     open,
