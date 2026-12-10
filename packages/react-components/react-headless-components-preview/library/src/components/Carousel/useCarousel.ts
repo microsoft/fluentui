@@ -42,7 +42,8 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
       return rootProps.dir;
     }
     const root = rootRef.current;
-    const computed = root && fluent.targetDocument?.defaultView?.getComputedStyle(root).direction;
+    const computed =
+      root && (root.ownerDocument ?? fluent.targetDocument)?.defaultView?.getComputedStyle(root).direction;
     if (computed === 'rtl' || computed === 'ltr') {
       return computed;
     }

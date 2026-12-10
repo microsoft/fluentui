@@ -36,6 +36,11 @@ export type RangeSliderState = RangeSliderBaseState & {
      * Data attribute with the component's orientation.
      */
     'data-orientation'?: string;
+
+    /**
+     * Set when either input of the RangeSlider is invalid.
+     */
+    'data-invalid'?: string;
   };
   startThumb: RangeSliderThumbDataAttributes;
   endThumb: RangeSliderThumbDataAttributes;

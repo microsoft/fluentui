@@ -1,8 +1,11 @@
 import * as React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Provider_unstable as FluentProvider } from '@fluentui/react-shared-contexts';
 import { axe } from 'jest-axe';
+import type { SlotRenderFunction } from '@fluentui/react-utilities';
 import { isConformant } from '../../testing/isConformant';
+import { Provider } from '../Provider';
 import { Tree } from './Tree';
 import { TreeItem } from './TreeItem/TreeItem';
 import { TreeItemLayout } from './TreeItemLayout/TreeItemLayout';
@@ -386,6 +389,194 @@ describe('Tree', () => {
 
       fireEvent.keyDown(getItem('Docs'), { key: 'ArrowLeft' });
       expect(getItem('Docs')).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    describe('in RTL', () => {
+      const renderRtl = (ui: React.ReactElement) =>
+        render(<FluentProvider value={{ dir: 'rtl', targetDocument: document }}>{ui}</FluentProvider>);
+
+      it('opens and enters a branch with ArrowLeft, and leaves and closes it with ArrowRight', () => {
+        const onOpenChange = jest.fn();
+        renderRtl(<NestedTree onOpenChange={onOpenChange} />);
+
+        getItem('Docs').focus();
+        fireEvent.keyDown(getItem('Docs'), { key: 'ArrowLeft' });
+        expect(getItem('Docs')).toHaveAttribute('aria-expanded', 'true');
+        expect(onOpenChange).toHaveBeenLastCalledWith(
+          expect.any(Object),
+          expect.objectContaining({ open: true, type: 'ArrowRight', value: 'docs' }),
+        );
+
+        fireEvent.keyDown(getItem('Docs'), { key: 'ArrowLeft' });
+        expect(getItem('README')).toHaveFocus();
+
+        fireEvent.keyDown(getItem('README'), { key: 'ArrowRight' });
+        expect(getItem('Docs')).toHaveFocus();
+
+        fireEvent.keyDown(getItem('Docs'), { key: 'ArrowRight' });
+        expect(getItem('Docs')).toHaveAttribute('aria-expanded', 'false');
+        expect(getItem('Docs')).toHaveFocus();
+      });
+
+      it('explores a disabled open branch with ArrowLeft and ArrowRight without closing it', () => {
+        renderRtl(<NestedTree disabled defaultOpenItems={['docs']} />);
+
+        getItem('Docs').focus();
+        fireEvent.keyDown(getItem('Docs'), { key: 'ArrowLeft' });
+        expect(getItem('README')).toHaveFocus();
+        fireEvent.keyDown(getItem('README'), { key: 'ArrowRight' });
+        expect(getItem('Docs')).toHaveFocus();
+        fireEvent.keyDown(getItem('Docs'), { key: 'ArrowRight' });
+        expect(getItem('Docs')).toHaveAttribute('aria-expanded', 'true');
+      });
+
+      it('leaves ArrowRight to the actions focusgroup and returns to the tree item only when it does not move focus', () => {
+        jest.useFakeTimers();
+        const onNavigation = jest.fn();
+        renderRtl(
+          <Tree aria-label="Files" navigationMode="treegrid" onNavigation={onNavigation}>
+            <TreeItem itemType="leaf" value="readme">
+              <TreeItemLayout
+                actions={{
+                  visible: true,
+                  children: (
+                    <>
+                      <button>Rename</button>
+                      <button>Delete</button>
+                    </>
+                  ),
+                }}
+              >
+                README
+              </TreeItemLayout>
+            </TreeItem>
+          </Tree>,
+        );
+
+        // jsdom has no focusgroup, so its default action of moving focus to the preceding action is emulated
+        screen.getByRole('button', { name: 'Delete' }).focus();
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Delete' }), { key: 'ArrowRight' });
+        screen.getByRole('button', { name: 'Rename' }).focus();
+        act(() => {
+          jest.runOnlyPendingTimers();
+        });
+        expect(screen.getByRole('button', { name: 'Rename' })).toHaveFocus();
+        expect(onNavigation).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Rename' }), { key: 'ArrowLeft' });
+        act(() => {
+          jest.runOnlyPendingTimers();
+        });
+        expect(screen.getByRole('button', { name: 'Rename' })).toHaveFocus();
+        expect(onNavigation).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Rename' }), { key: 'ArrowRight' });
+        act(() => {
+          jest.runOnlyPendingTimers();
+        });
+        expect(getItem('README')).toHaveFocus();
+        expect(onNavigation).toHaveBeenCalledWith(
+          expect.any(Object),
+          expect.objectContaining({ type: 'ArrowLeft', value: 'readme' }),
+        );
+        jest.useRealTimers();
+      });
+    });
+
+    it('follows a native dir="rtl" ancestor without an RTL Provider', () => {
+      render(
+        <div dir="rtl">
+          <NestedTree />
+        </div>,
+      );
+
+      getItem('Docs').focus();
+      fireEvent.keyDown(getItem('Docs'), { key: 'ArrowLeft' });
+      expect(getItem('Docs')).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.keyDown(getItem('Docs'), { key: 'ArrowLeft' });
+      expect(getItem('README')).toHaveFocus();
+
+      fireEvent.keyDown(getItem('README'), { key: 'ArrowRight' });
+      expect(getItem('Docs')).toHaveFocus();
+
+      fireEvent.keyDown(getItem('Docs'), { key: 'ArrowRight' });
+      expect(getItem('Docs')).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('follows a native dir="ltr" ancestor inside an RTL Provider', () => {
+      render(
+        <FluentProvider value={{ dir: 'rtl', targetDocument: document }}>
+          <div dir="ltr">
+            <NestedTree />
+          </div>
+        </FluentProvider>,
+      );
+
+      getItem('Docs').focus();
+      fireEvent.keyDown(getItem('Docs'), { key: 'ArrowRight' });
+      expect(getItem('Docs')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('does not throw when an action is focused while mounting under an RTL Provider', () => {
+      expect(() =>
+        render(
+          <Provider dir="rtl">
+            <Tree aria-label="Files" navigationMode="treegrid">
+              <TreeItem itemType="leaf" value="readme">
+                <TreeItemLayout
+                  actions={{
+                    visible: true,
+                    children: <button autoFocus>Action</button>,
+                  }}
+                >
+                  README
+                </TreeItemLayout>
+              </TreeItem>
+            </Tree>
+          </Provider>,
+        ),
+      ).not.toThrow();
+
+      expect(screen.getByRole('button', { name: 'Action' })).toHaveFocus();
+      expect(screen.getByRole('toolbar')).toHaveAttribute('dir', 'rtl');
+    });
+
+    it('keeps a dir set on the actions by a render callback under an RTL Provider', () => {
+      const renderActions: SlotRenderFunction<React.ComponentPropsWithRef<'div'>> = (Component, props) => (
+        <Component {...props} dir="ltr">
+          <button>Action</button>
+        </Component>
+      );
+      render(
+        <Provider dir="rtl">
+          <Tree aria-label="Files" navigationMode="treegrid">
+            <TreeItem itemType="leaf" value="readme">
+              <TreeItemLayout actions={{ visible: true, children: renderActions }}>README</TreeItemLayout>
+            </TreeItem>
+          </Tree>
+        </Provider>,
+      );
+
+      expect(screen.getByRole('toolbar')).toHaveAttribute('dir', 'ltr');
+      screen.getByRole('button', { name: 'Action' }).focus();
+      expect(screen.getByRole('toolbar')).toHaveAttribute('dir', 'ltr');
+    });
+
+    it('applies the RTL Provider direction to the actions when an ancestor has an empty dir', () => {
+      render(
+        <Provider dir="rtl">
+          <div dir="">
+            <Tree aria-label="Files" navigationMode="treegrid">
+              <TreeItem itemType="leaf" value="readme">
+                <TreeItemLayout actions={{ visible: true, children: <button>Action</button> }}>README</TreeItemLayout>
+              </TreeItem>
+            </Tree>
+          </div>
+        </Provider>,
+      );
+
+      expect(screen.getByRole('toolbar')).toHaveAttribute('dir', 'rtl');
     });
 
     it('keeps the roving tab index in sync with programmatic focus', () => {

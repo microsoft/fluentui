@@ -11,7 +11,8 @@ import {
   isHTMLElement,
 } from '@fluentui/react-utilities';
 import type { TreeItemProps, TreeItemState, TreeItemValue } from './TreeItem.types';
-import { Space } from '@fluentui/keyboard-keys';
+import { ArrowLeft, ArrowRight, Space } from '@fluentui/keyboard-keys';
+import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import { treeDataTypes } from '../../utils/tokens';
 import {
   useTreeContext_unstable,
@@ -39,6 +40,7 @@ export function useTreeItem_unstable(props: TreeItemProps, ref: React.Ref<HTMLDi
   }
   const requestTreeResponse = useTreeContext_unstable(ctx => ctx.requestTreeResponse);
   const navigationMode = useTreeContext_unstable(ctx => ctx.navigationMode ?? 'tree');
+  const { dir } = useFluent();
   const forceUpdateRovingTabIndex = useTreeContext_unstable(ctx => ctx.forceUpdateRovingTabIndex);
   const { level: contextLevel } = useSubtreeContext_unstable();
   const parentValue = useTreeItemContext_unstable(ctx => props.parentValue ?? ctx.value);
@@ -163,8 +165,9 @@ export function useTreeItem_unstable(props: TreeItemProps, ref: React.Ref<HTMLDi
     }
     const isEventFromTreeItem = event.currentTarget === event.target;
     const isEventFromActions = actionsRef.current && actionsRef.current.contains(event.target as Node);
+    const key = getLogicalKey(event.key, getDirection(event.currentTarget, dir));
 
-    switch (event.key) {
+    switch (key) {
       case Space: {
         if (!isEventFromTreeItem) {
           return;
@@ -194,7 +197,7 @@ export function useTreeItem_unstable(props: TreeItemProps, ref: React.Ref<HTMLDi
           value,
           itemType,
           parentValue,
-          type: event.key,
+          type: key,
           target: event.currentTarget,
         });
       }
@@ -211,7 +214,7 @@ export function useTreeItem_unstable(props: TreeItemProps, ref: React.Ref<HTMLDi
           value,
           itemType,
           parentValue,
-          type: event.key,
+          type: key,
           target: event.currentTarget,
         });
       }
@@ -224,7 +227,7 @@ export function useTreeItem_unstable(props: TreeItemProps, ref: React.Ref<HTMLDi
           value,
           event,
           open: getNextOpen(),
-          type: event.key,
+          type: key,
           itemType,
           parentValue,
           target: event.currentTarget,
@@ -260,7 +263,7 @@ export function useTreeItem_unstable(props: TreeItemProps, ref: React.Ref<HTMLDi
           value,
           event,
           open: getNextOpen(),
-          type: event.key,
+          type: key,
           target: event.currentTarget,
         } as const;
 
@@ -374,4 +377,34 @@ function warnIfNoProperPropsFlatTreeItem(
       `);
     }
   }
+}
+
+/**
+ * The direction of the closest element with a `dir` attribute, as a tree under a native `dir="rtl"` without an RTL
+ * provider is laid out right-to-left. A `dir="auto"` is resolved from the computed direction of the element.
+ * Falls back to the direction of the provider.
+ */
+function getDirection(element: HTMLElement, fallback: 'ltr' | 'rtl'): 'ltr' | 'rtl' {
+  let dir = element.closest?.('[dir]')?.getAttribute('dir')?.toLowerCase();
+  if (dir === 'auto') {
+    dir = element.ownerDocument?.defaultView?.getComputedStyle(element).direction;
+  }
+  return dir === 'rtl' || dir === 'ltr' ? dir : fallback;
+}
+
+/**
+ * Expanding and moving to the first child follow the reading direction,
+ * so the horizontal arrow keys are swapped in RTL. The logical key is also used as the navigation
+ * and open change type, so that ArrowRight always means forward and ArrowLeft always means backward.
+ */
+function getLogicalKey(key: string, dir: 'ltr' | 'rtl'): string {
+  if (dir === 'rtl') {
+    if (key === ArrowLeft) {
+      return ArrowRight;
+    }
+    if (key === ArrowRight) {
+      return ArrowLeft;
+    }
+  }
+  return key;
 }

@@ -1,10 +1,12 @@
 import * as React from 'react';
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { Provider_unstable as Provider } from '@fluentui/react-shared-contexts';
 import { TreeItem } from './TreeItem';
 import { isConformant } from '../../testing/isConformant';
 import type { TreeItemProps } from './TreeItem.types';
 import { treeItemClassNames } from './useTreeItemStyles.styles';
 import { Tree } from '../../Tree';
+import { TreeItemLayout } from '../../TreeItemLayout';
 import { treeItemLevelToken } from '../../utils/tokens';
 
 describe('TreeItem', () => {
@@ -85,5 +87,133 @@ describe('TreeItem', () => {
         expect(inlineLevel).toBe('');
       }
     });
+  });
+
+  describe('RTL keyboard navigation', () => {
+    const renderRtlTree = (props: Partial<React.ComponentProps<typeof Tree>> = {}) =>
+      render(
+        <Provider value={{ dir: 'rtl', targetDocument: document }}>
+          <Tree aria-label="Tree" {...props}>
+            <TreeItem itemType="branch" value="1">
+              <TreeItemLayout>level 1, item 1</TreeItemLayout>
+              <Tree>
+                <TreeItem itemType="leaf" value="1-1">
+                  <TreeItemLayout>level 2, item 1</TreeItemLayout>
+                </TreeItem>
+              </Tree>
+            </TreeItem>
+          </Tree>
+        </Provider>,
+      );
+    const getItem = (text: string) => screen.getByText(text).closest<HTMLElement>('[role="treeitem"]')!;
+
+    it('opens a branch and moves into it with ArrowLeft', () => {
+      const onOpenChange = jest.fn();
+      renderRtlTree({ onOpenChange });
+
+      getItem('level 1, item 1').focus();
+      fireEvent.keyDown(getItem('level 1, item 1'), { key: 'ArrowLeft' });
+      expect(getItem('level 1, item 1').getAttribute('aria-expanded')).toBe('true');
+      expect(onOpenChange).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ open: true, type: 'ArrowRight', value: '1' }),
+      );
+
+      fireEvent.keyDown(getItem('level 1, item 1'), { key: 'ArrowLeft' });
+      expect(document.activeElement).toBe(getItem('level 2, item 1'));
+    });
+
+    it('moves to the parent and closes a branch with ArrowRight', () => {
+      renderRtlTree({ defaultOpenItems: ['1'] });
+
+      getItem('level 2, item 1').focus();
+      fireEvent.keyDown(getItem('level 2, item 1'), { key: 'ArrowRight' });
+      expect(document.activeElement).toBe(getItem('level 1, item 1'));
+
+      fireEvent.keyDown(getItem('level 1, item 1'), { key: 'ArrowRight' });
+      expect(getItem('level 1, item 1').getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(getItem('level 1, item 1'));
+    });
+
+    it('follows a native dir="rtl" ancestor without an RTL provider', () => {
+      const onOpenChange = jest.fn();
+      render(
+        <div dir="rtl">
+          <Tree aria-label="Tree" onOpenChange={onOpenChange}>
+            <TreeItem itemType="branch" value="1">
+              <TreeItemLayout>level 1, item 1</TreeItemLayout>
+              <Tree>
+                <TreeItem itemType="leaf" value="1-1">
+                  <TreeItemLayout>level 2, item 1</TreeItemLayout>
+                </TreeItem>
+              </Tree>
+            </TreeItem>
+          </Tree>
+        </div>,
+      );
+
+      getItem('level 1, item 1').focus();
+      fireEvent.keyDown(getItem('level 1, item 1'), { key: 'ArrowLeft' });
+      expect(getItem('level 1, item 1').getAttribute('aria-expanded')).toBe('true');
+      expect(onOpenChange).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ open: true, type: 'ArrowRight', value: '1' }),
+      );
+
+      fireEvent.keyDown(getItem('level 1, item 1'), { key: 'ArrowLeft' });
+      expect(document.activeElement).toBe(getItem('level 2, item 1'));
+
+      fireEvent.keyDown(getItem('level 2, item 1'), { key: 'ArrowRight' });
+      expect(document.activeElement).toBe(getItem('level 1, item 1'));
+
+      fireEvent.keyDown(getItem('level 1, item 1'), { key: 'ArrowRight' });
+      expect(getItem('level 1, item 1').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it.each([
+      ['rtl', 'ltr', 'ArrowLeft'],
+      ['ltr', 'rtl', 'ArrowRight'],
+      ['', 'rtl', 'ArrowLeft'],
+    ] as const)(
+      'resolves a dir="auto" ancestor from a computed %s direction (provider %s) and opens with %s',
+      (computedDirection, providerDir, openKey) => {
+        const getComputedStyle = window.getComputedStyle.bind(window);
+        const getComputedStyleSpy = jest.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+          const style = getComputedStyle(element, pseudo);
+          Object.defineProperty(style, 'direction', { value: computedDirection });
+          return style;
+        });
+        const onOpenChange = jest.fn();
+        render(
+          <Provider value={{ dir: providerDir, targetDocument: document }}>
+            <div dir="auto">
+              <Tree aria-label="Tree" onOpenChange={onOpenChange}>
+                <TreeItem itemType="branch" value="1">
+                  <TreeItemLayout>level 1, item 1</TreeItemLayout>
+                  <Tree>
+                    <TreeItem itemType="leaf" value="1-1">
+                      <TreeItemLayout>level 2, item 1</TreeItemLayout>
+                    </TreeItem>
+                  </Tree>
+                </TreeItem>
+              </Tree>
+            </div>
+          </Provider>,
+        );
+
+        getItem('level 1, item 1').focus();
+        fireEvent.keyDown(getItem('level 1, item 1'), { key: openKey === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft' });
+        expect(getItem('level 1, item 1').getAttribute('aria-expanded')).toBe('false');
+
+        fireEvent.keyDown(getItem('level 1, item 1'), { key: openKey });
+        expect(getItem('level 1, item 1').getAttribute('aria-expanded')).toBe('true');
+        expect(onOpenChange).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ open: true, type: 'ArrowRight', value: '1' }),
+        );
+
+        getComputedStyleSpy.mockRestore();
+      },
+    );
   });
 });
