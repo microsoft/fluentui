@@ -238,14 +238,7 @@ export const VirtualizedListWithActionableItems = (): JSXElement => {
 VirtualizedListWithActionableItems.parameters = {
   docs: {
     description: {
-      story: [
-        'Virtualized list can also be used with interactive elements.',
-        '',
-        'This example uses `react-window@^2.3.0` and requires React 18 or 19.',
-        'For older React versions, use `react-window@1`, `@types/react-window@1`, and the',
-        '[v1 `FixedSizeList` API](https://react-window-v1.vercel.app/#/api/FixedSizeList);',
-        'the Virtualized List example describes the corresponding v1 props.',
-      ].join('\n'),
+      story: ['Virtualized list can also be used with interactive elements.'].join('\n'),
     },
   },
 };
