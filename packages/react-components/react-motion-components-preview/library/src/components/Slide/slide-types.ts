@@ -2,15 +2,21 @@ import type { BasePresenceParams, AnimateOpacity } from '../../types';
 
 export type SlideParams = BasePresenceParams &
   AnimateOpacity & {
-    /** X translate for the out state (exited). Defaults to `'0px'`. */
-    outX?: string;
+    /** X translate before entering, or the starting X translate on `.In`. Defaults to `'0px'`. */
+    fromX?: string;
 
-    /** Y translate for the out state (exited). Defaults to `'0px'`. */
-    outY?: string;
+    /** Y translate before entering, or the starting Y translate on `.In`. Defaults to `'0px'`. */
+    fromY?: string;
 
-    /** X translate for the in state (entered). Defaults to `'0px'`. */
+    /** X translate while present. Defaults to `'0px'`. Only used by the root presence component. */
     inX?: string;
 
-    /** Y translate for the in state (entered). Defaults to `'0px'`. */
+    /** Y translate while present. Defaults to `'0px'`. Only used by the root presence component. */
     inY?: string;
+
+    /** X translate after exiting, or the ending X translate on `.Out`. Root presence mirrors `fromX` if neither destination axis is authored; otherwise defaults to `'0px'`. `.Out` defaults to `'0px'`. */
+    toX?: string;
+
+    /** Y translate after exiting, or the ending Y translate on `.Out`. Root presence mirrors `fromY` if neither destination axis is authored; otherwise defaults to `'0px'`. `.Out` defaults to `'0px'`. */
+    toY?: string;
   };

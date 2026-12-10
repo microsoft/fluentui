@@ -70,4 +70,99 @@ describe('Dialog', () => {
     fireEvent.click(result.getByTestId('trigger-close'));
     expect(result.queryByTestId('surface-content')).toBeNull();
   });
+
+  describe('surfaceMotion compatibility', () => {
+    let originalAnimate: typeof HTMLElement.prototype.animate;
+    let animateSpy: jest.SpyInstance;
+
+    beforeAll(() => {
+      originalAnimate = HTMLElement.prototype.animate;
+      HTMLElement.prototype.animate = () =>
+        ({
+          cancel: jest.fn(),
+          finish: jest.fn(),
+          persist: jest.fn(),
+          onfinish: null,
+          oncancel: null,
+        } as unknown as Animation);
+    });
+
+    beforeEach(() => {
+      animateSpy = jest.spyOn(HTMLElement.prototype, 'animate');
+    });
+
+    afterEach(() => {
+      animateSpy.mockRestore();
+    });
+
+    afterAll(() => {
+      HTMLElement.prototype.animate = originalAnimate;
+    });
+
+    it('preserves default 0.85 dialog surface scale when no scale prop is passed', () => {
+      render(
+        <Dialog open>
+          <DialogSurface backdropMotion={null}>Surface</DialogSurface>
+        </Dialog>,
+      );
+
+      expect(animateSpy).toHaveBeenCalledWith([{ scale: 0.85 }, { scale: 1 }], expect.any(Object));
+    });
+
+    it('maps deprecated outScale (including 0) to enter and exit scale keyframes', () => {
+      const { rerender } = render(
+        <Dialog open surfaceMotion={{ outScale: 0 }}>
+          <DialogSurface backdropMotion={null}>Surface</DialogSurface>
+        </Dialog>,
+      );
+
+      expect(animateSpy).toHaveBeenCalledWith([{ scale: 0 }, { scale: 1 }], expect.any(Object));
+
+      animateSpy.mockClear();
+      rerender(
+        <Dialog open={false} surfaceMotion={{ outScale: 0 }}>
+          <DialogSurface backdropMotion={null}>Surface</DialogSurface>
+        </Dialog>,
+      );
+
+      expect(animateSpy).toHaveBeenCalledWith([{ scale: 1 }, { scale: 0 }], expect.any(Object));
+    });
+
+    it('prefers explicit fromScale/toScale over deprecated outScale per endpoint', () => {
+      const { rerender } = render(
+        <Dialog open surfaceMotion={{ outScale: 0.4, fromScale: 0.6 }}>
+          <DialogSurface backdropMotion={null}>Surface</DialogSurface>
+        </Dialog>,
+      );
+
+      expect(animateSpy).toHaveBeenCalledWith([{ scale: 0.6 }, { scale: 1 }], expect.any(Object));
+
+      animateSpy.mockClear();
+      rerender(
+        <Dialog open={false} surfaceMotion={{ outScale: 0.4, fromScale: 0.6 }}>
+          <DialogSurface backdropMotion={null}>Surface</DialogSurface>
+        </Dialog>,
+      );
+
+      expect(animateSpy).toHaveBeenCalledWith([{ scale: 1 }, { scale: 0.4 }], expect.any(Object));
+    });
+
+    it('supports deprecated outScale through a surfaceMotion render function', () => {
+      render(
+        <Dialog
+          open
+          surfaceMotion={{
+            children: (Component, motionProps) => (
+              // eslint-disable-next-line @typescript-eslint/no-deprecated
+              <Component {...motionProps} outScale={0.5} />
+            ),
+          }}
+        >
+          <DialogSurface backdropMotion={null}>Surface</DialogSurface>
+        </Dialog>,
+      );
+
+      expect(animateSpy).toHaveBeenCalledWith([{ scale: 0.5 }, { scale: 1 }], expect.any(Object));
+    });
+  });
 });
