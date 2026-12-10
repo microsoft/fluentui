@@ -113,7 +113,7 @@ describe('PopoverTrigger', () => {
       Array [
         <button
           aria-expanded="false"
-          data-tabster="{\\"restorer\\":{\\"type\\":1}}"
+          data-tabster="{\\"restorer\\":{\\"type\\":1},\\"focusable\\":{\\"ignoreKeydown\\":{\\"Escape\\":false}}}"
         >
           Trigger
         </button>,
@@ -143,11 +143,39 @@ describe('PopoverTrigger', () => {
       Array [
         <button
           aria-expanded="false"
-          data-tabster="{\\"restorer\\":{\\"type\\":1}}"
+          data-tabster="{\\"restorer\\":{\\"type\\":1},\\"focusable\\":{\\"ignoreKeydown\\":{\\"Escape\\":false}}}"
         >
           Trigger
         </button>,
       ]
     `);
+  });
+
+  it('should tell tabster to ignore Escape on the trigger while the popover is open', () => {
+    mockPopoverContext({ open: true });
+    const { getByRole } = render(
+      <PopoverTrigger disableButtonEnhancement>
+        <button>Popover trigger</button>
+      </PopoverTrigger>,
+    );
+
+    expect(JSON.parse(getByRole('button').getAttribute('data-tabster') ?? '{}')).toEqual({
+      restorer: { type: 1 },
+      focusable: { ignoreKeydown: { Escape: true } },
+    });
+  });
+
+  it('should leave Escape to tabster while the popover is closed', () => {
+    mockPopoverContext({ open: false });
+    const { getByRole } = render(
+      <PopoverTrigger disableButtonEnhancement>
+        <button>Popover trigger</button>
+      </PopoverTrigger>,
+    );
+
+    expect(JSON.parse(getByRole('button').getAttribute('data-tabster') ?? '{}')).toEqual({
+      restorer: { type: 1 },
+      focusable: { ignoreKeydown: { Escape: false } },
+    });
   });
 });

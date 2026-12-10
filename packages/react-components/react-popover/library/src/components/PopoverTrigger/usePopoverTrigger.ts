@@ -9,7 +9,7 @@ import {
   useMergedRefs,
   useEventCallback,
 } from '@fluentui/react-utilities';
-import { useModalAttributes } from '@fluentui/react-tabster';
+import { useMergedTabsterAttributes_unstable, useModalAttributes, useTabsterAttributes } from '@fluentui/react-tabster';
 import { usePopoverContext_unstable } from '../../popoverContext';
 import type { PopoverTriggerProps, PopoverTriggerState } from './PopoverTrigger.types';
 import { useARIAButtonProps } from '@fluentui/react-aria';
@@ -34,6 +34,13 @@ export const usePopoverTrigger_unstable = (props: PopoverTriggerProps): PopoverT
   const openOnHover = usePopoverContext_unstable(context => context.openOnHover);
   const openOnContext = usePopoverContext_unstable(context => context.openOnContext);
   const { triggerAttributes } = useModalAttributes();
+
+  // Opt the trigger out of tabster's Escape handling while the popover is open. The trigger closes the popover on
+  // Escape and keeps the focus, so without this tabster would also escape a parent groupper and move the focus away.
+  const ignoreEscapeKeyAttribute = useTabsterAttributes({
+    focusable: { ignoreKeydown: { Escape: open } },
+  });
+  const tabsterAttributes = useMergedTabsterAttributes_unstable(triggerAttributes, ignoreEscapeKeyAttribute);
 
   const onContextMenu = (e: React.MouseEvent<HTMLElement>) => {
     if (openOnContext) {
@@ -70,7 +77,7 @@ export const usePopoverTrigger_unstable = (props: PopoverTriggerProps): PopoverT
   };
 
   const contextMenuProps = {
-    ...triggerAttributes,
+    ...tabsterAttributes,
     'aria-expanded': `${open}`,
     ...child?.props,
     onMouseEnter: useEventCallback(mergeCallbacks(child?.props.onMouseEnter, onMouseEnter)),
