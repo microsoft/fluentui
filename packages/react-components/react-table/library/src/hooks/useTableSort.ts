@@ -48,22 +48,17 @@ export function useTableSortState<TItem>(
 
   const onSortChange = useEventCallback(onSortChangeProp);
 
-  const toggleColumnSort = React.useCallback(
-    (e: React.SyntheticEvent, columnId: TableColumnId | undefined) => {
-      setSorted(s => {
-        const newState = { ...s, sortColumn: columnId };
-        if (s.sortColumn === columnId) {
-          newState.sortDirection = s.sortDirection === 'ascending' ? 'descending' : 'ascending';
-        } else {
-          newState.sortDirection = 'ascending';
-        }
+  const toggleColumnSort = useEventCallback((e: React.SyntheticEvent, columnId: TableColumnId | undefined) => {
+    const newState: SortState = {
+      sortColumn: columnId,
+      sortDirection: sortColumn === columnId && sortDirection === 'ascending' ? 'descending' : 'ascending',
+    };
 
-        onSortChange?.(e, newState);
-        return newState;
-      });
-    },
-    [onSortChange, setSorted],
-  );
+    // Call onSortChange outside of the state updater, as setColumnSort does. React can run an updater while it
+    // renders, and runs it twice in StrictMode.
+    onSortChange?.(e, newState);
+    setSorted(newState);
+  });
 
   const setColumnSort: TableSortState<TItem>['setColumnSort'] = (e, nextSortColumn, nextSortDirection) => {
     const newState = { sortColumn: nextSortColumn, sortDirection: nextSortDirection };

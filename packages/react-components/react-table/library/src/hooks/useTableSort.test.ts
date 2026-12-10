@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { renderHook, act } from '@testing-library/react-hooks';
 import type { TableColumnDefinition } from './types';
 import { useTableSortState } from './useTableSort';
@@ -78,6 +79,32 @@ describe('useTableSortState', () => {
       });
 
       expect(result.current.sort.sortColumn).toBe(1);
+      expect(result.current.sort.sortDirection).toBe('descending');
+      expect(onSortChange).toHaveBeenCalledTimes(2);
+      expect(onSortChange).toHaveBeenNthCalledWith(2, mockSyntheticEvent(), {
+        sortColumn: 1,
+        sortDirection: 'descending',
+      });
+    });
+
+    it('should call onSortChange once per toggle in StrictMode', () => {
+      const columnDefinition = [createTableColumn({ columnId: 1 }), createTableColumn({ columnId: 2 })];
+      const onSortChange = jest.fn();
+      const { result } = renderHook(
+        () => useTableSortState(mockTableState({ columns: columnDefinition }), { onSortChange }),
+        {
+          wrapper: ({ children }: { children?: React.ReactNode }) =>
+            React.createElement(React.StrictMode, null, children),
+        },
+      );
+      act(() => {
+        result.current.sort.toggleColumnSort(mockSyntheticEvent(), 1);
+      });
+
+      act(() => {
+        result.current.sort.toggleColumnSort(mockSyntheticEvent(), 1);
+      });
+
       expect(result.current.sort.sortDirection).toBe('descending');
       expect(onSortChange).toHaveBeenCalledTimes(2);
       expect(onSortChange).toHaveBeenNthCalledWith(2, mockSyntheticEvent(), {
