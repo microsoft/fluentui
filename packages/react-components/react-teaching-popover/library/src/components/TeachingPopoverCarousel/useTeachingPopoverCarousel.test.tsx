@@ -102,20 +102,4 @@ describe('useTeachingPopoverCarousel_unstable', () => {
     expect(state.root.className).toBe('custom-class');
     expect(state.root['aria-label']).toBe('carousel');
   });
-
-  it('does not throw when the root element is not mounted', () => {
-    const DetachedHarness = () => {
-      const ref = React.useRef<HTMLDivElement>(null);
-      useTeachingPopoverCarousel_unstable({ defaultValue: 'page-1' }, ref);
-      return null;
-    };
-
-    expect(() =>
-      render(
-        <PopoverProvider value={defaultPopoverContext}>
-          <DetachedHarness />
-        </PopoverProvider>,
-      ),
-    ).not.toThrow();
-  });
 });

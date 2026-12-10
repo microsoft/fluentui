@@ -46,6 +46,16 @@ export const useTeachingPopoverCarouselFooterButtonBase_unstable = (
   const values = useCarouselValues_unstable(snapshot => snapshot);
   const activeValue = useCarouselContext_unstable(c => c.value);
 
+  const handleClick = (event: React.MouseEvent<HTMLButtonElement & HTMLAnchorElement>) => {
+    if (event.isDefaultPrevented()) {
+      return;
+    }
+
+    selectPageByDirection(event, navType);
+  };
+
+  const handleButtonClick = useEventCallback(mergeCallbacks(handleClick, onClick));
+
   const isTrailing = React.useMemo(() => {
     if (!activeValue) {
       return false;
@@ -57,22 +67,6 @@ export const useTeachingPopoverCarouselFooterButtonBase_unstable = (
 
     return values.indexOf(activeValue) === values.length - 1;
   }, [navType, activeValue, values]);
-
-  const handleClick = (event: React.MouseEvent<HTMLButtonElement & HTMLAnchorElement>) => {
-    if (event.isDefaultPrevented()) {
-      return;
-    }
-
-    // A trailing "prev" button without altText renders empty and must not finish the carousel.
-    if (isTrailing && navType === 'prev' && !altText) {
-      return;
-    }
-
-    selectPageByDirection(event, navType);
-  };
-
-  // Consumer handler runs first so it can call `preventDefault()` to cancel navigation.
-  const handleButtonClick = useEventCallback(mergeCallbacks(onClick, handleClick));
 
   /* Handle altText on trailing step */
   let buttonChild = children;
@@ -89,7 +83,6 @@ export const useTeachingPopoverCarouselFooterButtonBase_unstable = (
     root: slot.always(
       {
         ref: ref as React.Ref<HTMLButtonElement & HTMLAnchorElement>,
-        type: 'button',
         ...rest,
         onClick: handleButtonClick,
         children: buttonChild,

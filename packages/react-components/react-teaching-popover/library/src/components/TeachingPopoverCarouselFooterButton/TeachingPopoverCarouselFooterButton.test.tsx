@@ -42,6 +42,6 @@ describe('TeachingPopoverCarouselFooterButton DOM attributes', () => {
 
     expect(consoleError).not.toHaveBeenCalled();
     consoleError.mockRestore();
-    expect((container.firstElementChild as HTMLElement).getAttributeNames().sort()).toEqual(['class', 'type']);
+    expect((container.firstElementChild as HTMLElement).getAttributeNames().sort()).toEqual(['class']);
   });
 });

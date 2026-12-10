@@ -27,32 +27,15 @@ export const useTeachingPopoverHeaderBase_unstable = (
   const setOpen = usePopoverContext_unstable(context => context.setOpen);
   const triggerRef = usePopoverContext_unstable(context => context.triggerRef);
 
-  const dismissButtonSlot = slot.optional(dismissButton, {
-    renderByDefault: true,
-    defaultProps: {
-      role: 'button',
-      type: 'button',
-      'aria-label': 'dismiss',
-    },
-    elementType: 'button',
-  });
-
-  const userDismissButtonOnClick = dismissButtonSlot?.onClick;
   const onDismissButtonClick = useEventCallback((ev: React.MouseEvent<HTMLButtonElement>) => {
-    // Consumer handler runs first so it can call `preventDefault()` to cancel dismissal.
-    userDismissButtonOnClick?.(ev);
-
-    if (ev.defaultPrevented) {
-      return;
+    if (!ev.defaultPrevented) {
+      setOpen(ev, false);
     }
 
-    setOpen(ev, false);
-    triggerRef.current?.focus();
+    if (triggerRef.current) {
+      triggerRef.current.focus();
+    }
   });
-
-  if (dismissButtonSlot) {
-    dismissButtonSlot.onClick = onDismissButtonClick;
-  }
 
   return {
     components: {
@@ -74,7 +57,15 @@ export const useTeachingPopoverHeaderBase_unstable = (
       },
       elementType: 'div',
     }),
-    dismissButton: dismissButtonSlot,
+    dismissButton: slot.optional(dismissButton, {
+      renderByDefault: true,
+      defaultProps: {
+        role: 'button',
+        'aria-label': 'dismiss',
+        onClick: onDismissButtonClick,
+      },
+      elementType: 'button',
+    }),
   };
 };
 

@@ -2,8 +2,6 @@ import * as React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AnnounceProvider } from '@fluentui/react-shared-contexts';
-import { PopoverProvider } from '@fluentui/react-popover';
-import type { PopoverContextValue } from '@fluentui/react-popover';
 import { isConformant } from '../../testing/isConformant';
 import { TeachingPopoverCarousel } from './TeachingPopoverCarousel';
 import type { TeachingPopoverCarouselProps } from './TeachingPopoverCarousel.types';
@@ -198,65 +196,6 @@ describe('TeachingPopoverCarousel', () => {
     view.rerender(example('one', announcement, true));
     await waitFor(() => expect(announce).toHaveBeenCalledWith('Custom one', { polite: true }));
     expect(announcement).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('TeachingPopoverCarousel finish', () => {
-  const makePopoverContext = (overrides: Partial<PopoverContextValue> = {}): PopoverContextValue => ({
-    open: true,
-    setOpen: jest.fn(),
-    toggleOpen: jest.fn(),
-    triggerRef: { current: null },
-    contentRef: { current: null },
-    arrowRef: { current: null },
-    openOnContext: false,
-    openOnHover: false,
-    size: 'medium',
-    inline: false,
-    ...overrides,
-  });
-
-  it('closes the popover with setOpen(false) instead of toggling it on finish', () => {
-    const popoverContext = makePopoverContext();
-    const onFinish = jest.fn();
-    render(
-      <PopoverProvider value={popoverContext}>
-        <Example defaultValue="three" onFinish={onFinish} />
-      </PopoverProvider>,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
-
-    expect(onFinish).toHaveBeenCalledTimes(1);
-    expect(popoverContext.setOpen).toHaveBeenCalledTimes(1);
-    expect(popoverContext.setOpen).toHaveBeenCalledWith(expect.anything(), false);
-    expect(popoverContext.toggleOpen).not.toHaveBeenCalled();
-  });
-
-  it('does not finish when the trailing previous button has no altText', () => {
-    const popoverContext = makePopoverContext();
-    const onFinish = jest.fn();
-    render(
-      <PopoverProvider value={popoverContext}>
-        <TeachingPopoverCarousel defaultValue="one" onFinish={onFinish}>
-          <TeachingPopoverCarouselCard value="one">
-            <TeachingPopoverTitle>Step one</TeachingPopoverTitle>
-          </TeachingPopoverCarouselCard>
-          <TeachingPopoverCarouselCard value="two">
-            <TeachingPopoverTitle>Step two</TeachingPopoverTitle>
-          </TeachingPopoverCarouselCard>
-          <TeachingPopoverCarouselFooter next="Next" previous="Previous" initialStepText="" finalStepText="Finish" />
-        </TeachingPopoverCarousel>
-      </PopoverProvider>,
-    );
-
-    const previous = document.querySelector('.fui-TeachingPopoverCarouselFooter__previous') as HTMLButtonElement;
-    expect(previous).not.toBeNull();
-    fireEvent.click(previous);
-
-    expect(onFinish).not.toHaveBeenCalled();
-    expect(popoverContext.setOpen).not.toHaveBeenCalled();
-    expect(popoverContext.toggleOpen).not.toHaveBeenCalled();
   });
 });
 

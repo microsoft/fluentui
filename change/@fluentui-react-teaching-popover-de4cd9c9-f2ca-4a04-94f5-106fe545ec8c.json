@@ -1,6 +1,0 @@
-{
-  "type": "patch",
-  "comment": "fix: merge consumer click handlers, add button types, guard detached Carousel, and use setOpen on finish",
-  "packageName": "@fluentui/react-teaching-popover",
-  "email": "dmytrokirpa@microsoft.com"
-}
