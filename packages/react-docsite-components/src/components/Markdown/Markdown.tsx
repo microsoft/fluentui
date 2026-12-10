@@ -38,8 +38,6 @@ const MarkdownBase: React.FunctionComponent<React.PropsWithChildren<IMarkdownPro
     <div className={classNames.root}>
       <MarkdownComponent
         options={{
-          // Preserve embedded documentation HTML and its component overrides.
-          tagfilter: false,
           overrides: getOverrides(classNames.subComponentStyles, props),
           createElement: markdown.createElement,
         }}

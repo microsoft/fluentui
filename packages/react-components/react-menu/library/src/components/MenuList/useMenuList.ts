@@ -1,13 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import {
-  useMergedRefs,
-  useEventCallback,
-  useControllableState,
-  getIntrinsicElementProps,
-  slot,
-} from '@fluentui/react-utilities';
+import { useMergedRefs, useEventCallback, useControllableState, slot } from '@fluentui/react-utilities';
 import {
   useArrowNavigationGroup,
   useFocusFinders,
@@ -118,6 +112,14 @@ export const useMenuList_unstable = (props: MenuListProps, ref: React.Ref<HTMLEl
  * @param ref - reference to root HTMLElement of MenuList
  */
 export const useMenuListBase_unstable = (props: MenuListProps, ref: React.Ref<HTMLElement>): MenuListState => {
+  const {
+    checkedValues: checkedValuesProp,
+    defaultCheckedValues,
+    hasCheckmarks,
+    hasIcons,
+    onCheckedValueChange,
+    ...rest
+  } = props;
   const triggerId = useMenuContext_unstable(context => context.triggerId);
   const checkedValuesContext = useMenuContext_unstable(context => context.checkedValues);
   const onCheckedValueChangeContext = useMenuContext_unstable(context => context.onCheckedValueChange);
@@ -136,13 +138,12 @@ export const useMenuListBase_unstable = (props: MenuListProps, ref: React.Ref<HT
   }, []);
 
   const [checkedValues, setCheckedValues] = useControllableState({
-    state: props.checkedValues ?? (hasMenuContext ? checkedValuesContext : undefined),
-    defaultState: props.defaultCheckedValues,
+    state: checkedValuesProp ?? (hasMenuContext ? checkedValuesContext : undefined),
+    defaultState: defaultCheckedValues,
     initialState: {},
   });
 
-  const handleCheckedValueChange =
-    props.onCheckedValueChange ?? (hasMenuContext ? onCheckedValueChangeContext : undefined);
+  const handleCheckedValueChange = onCheckedValueChange ?? (hasMenuContext ? onCheckedValueChangeContext : undefined);
 
   const toggleCheckbox = useEventCallback(
     (e: React.MouseEvent | React.KeyboardEvent, name: string, value: string, checked: boolean) => {
@@ -170,20 +171,20 @@ export const useMenuListBase_unstable = (props: MenuListProps, ref: React.Ref<HT
       root: 'div',
     },
     root: slot.always(
-      getIntrinsicElementProps('div', {
+      {
         // FIXME:
         // `ref` is wrongly assigned to be `HTMLElement` instead of `HTMLDivElement`
         // but since it would be a breaking change to fix it, we are casting ref to it's proper type
         ref: useMergedRefs(ref, innerRef) as React.Ref<HTMLDivElement>,
         role: 'menu',
         'aria-labelledby': triggerId,
-        ...props,
-      }),
+        ...rest,
+      },
       { elementType: 'div' },
     ),
     checkedValues,
-    hasIcons: props.hasIcons ?? hasIconsContext ?? false,
-    hasCheckmarks: props.hasCheckmarks ?? hasCheckmarksContext ?? false,
+    hasIcons: hasIcons ?? hasIconsContext ?? false,
+    hasCheckmarks: hasCheckmarks ?? hasCheckmarksContext ?? false,
     hasMenuContext,
     setFocusByFirstCharacter,
     selectRadio,
