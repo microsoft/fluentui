@@ -2,7 +2,6 @@
 
 import * as React from 'react';
 import { useAccordionPanelBase_unstable } from '@fluentui/react-accordion';
-import { useMergedRefs } from '@fluentui/react-utilities';
 
 import type { AccordionPanelProps, AccordionPanelState } from './AccordionPanel.types';
 import { useLayerPresence } from '../../../hooks/top-layer';
@@ -14,11 +13,27 @@ import { toDataAttributeValue } from '../../../utils';
  */
 export const useAccordionPanel = (props: AccordionPanelProps, ref: React.Ref<HTMLElement>): AccordionPanelState => {
   const { unmountOnClose = false, ...baseProps } = props;
-  const state: Omit<AccordionPanelState, 'shouldRender'> = useAccordionPanelBase_unstable(baseProps, ref);
-  const panelRef = React.useRef<HTMLDivElement>(null);
+  const panelRef = React.useRef<HTMLDivElement | null>(null);
+  const mergedRef = React.useCallback(
+    (element: HTMLDivElement | null) => {
+      panelRef.current = element;
+      if (typeof ref === 'function') {
+        const cleanup: unknown = ref(element);
+        if (typeof cleanup === 'function') {
+          return () => {
+            panelRef.current = null;
+            cleanup();
+          };
+        }
+      } else if (ref) {
+        Object.assign(ref, { current: element });
+      }
+    },
+    [ref],
+  );
+  const state: Omit<AccordionPanelState, 'shouldRender'> = useAccordionPanelBase_unstable(baseProps, mergedRef);
 
   /* eslint-disable react-hooks/immutability -- the headless layer decorates the base state's root slot */
-  state.root.ref = useMergedRefs(state.root.ref, panelRef);
   // Set data attribute for open state to simplify styling.
   state.root['data-open'] = toDataAttributeValue(state.open);
   /* eslint-enable react-hooks/immutability */

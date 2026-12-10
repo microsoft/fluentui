@@ -104,6 +104,39 @@ describe('Accordion', () => {
   });
 
   describe('unmountOnClose', () => {
+    const itWithRefCleanup = Number.parseInt(React.version, 10) >= 19 ? it : it.skip;
+
+    itWithRefCleanup.each([false, true])(
+      'runs callback ref cleanups on replacement and unmount with unmountOnClose=%s',
+      unmountOnClose => {
+        const firstCleanup = jest.fn();
+        const secondCleanup = jest.fn();
+        const firstRef = jest.fn(() => firstCleanup);
+        const secondRef = jest.fn(() => secondCleanup);
+        const panel = (panelRef: React.Ref<HTMLDivElement>) => (
+          <Accordion defaultOpenItems="item-1">
+            <AccordionItem value="item-1">
+              <AccordionHeader>Item #1 header</AccordionHeader>
+              <AccordionPanel ref={panelRef} unmountOnClose={unmountOnClose}>
+                Item #1 Panel
+              </AccordionPanel>
+            </AccordionItem>
+          </Accordion>
+        );
+        const { getByText, rerender, unmount } = render(panel(firstRef));
+        expect(firstRef).toHaveBeenCalledWith(getByText('Item #1 Panel'));
+
+        rerender(panel(secondRef));
+        expect(firstCleanup).toHaveBeenCalledTimes(1);
+        expect(firstRef).toHaveBeenCalledTimes(1);
+        expect(secondRef).toHaveBeenCalledWith(getByText('Item #1 Panel'));
+
+        unmount();
+        expect(secondCleanup).toHaveBeenCalledTimes(1);
+        expect(secondRef).toHaveBeenCalledTimes(1);
+      },
+    );
+
     const unmountingPanels = (
       <Accordion defaultOpenItems="item-1">
         {items.map(item => (
