@@ -1,6 +1,6 @@
 import { css } from '@microsoft/fast-element';
 import { createBaseButtonStyles } from '../button/button.styles.js';
-import { stateSelector } from '../utils/element-internals.js';
+import { focusVisibleState } from '../styles/states/index.js';
 import type { AnchorButton } from './anchor-button.js';
 
 /**
@@ -9,7 +9,7 @@ import type { AnchorButton } from './anchor-button.js';
  * @public
  */
 export const styles = css`
-  ${createBaseButtonStyles(`:is(:not(:defined):focus-within, ${stateSelector('focus-visible')})`)}
+  ${createBaseButtonStyles(`:is(:not(:defined):focus-within, ${focusVisibleState})`)}
 
   a {
     display: inherit;

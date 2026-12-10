@@ -61,7 +61,7 @@
   text-decoration: underline;
 }
 
-:host(:is(:not(:defined):focus-within, :state(focus-visible))) {
+:host(:is(:not(:defined):focus-within, :is(:state(focus-visible), [state--focus-visible]))) {
   outline-style: none;
   text-decoration-line: underline;
   text-decoration-style: double;
