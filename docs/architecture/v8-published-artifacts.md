@@ -62,7 +62,9 @@ instead of adding ES2015 constructor checks and property descriptors.
 Public fields and computed properties retain assignment semantics, and default parameters retain the
 previous function arity. Computed properties and array destructuring are lowered first with Babel's
 existing transforms because SWC's assumptions do not independently preserve their legacy semantics.
-It also retains index-based iteration, matching the previous builds' disabled `downlevelIteration`.
+Iteration follows the project's resolved `downlevelIteration` setting: indexed iteration by default,
+or iterator-aware loops and destructuring when enabled. `api-docs` retains its existing opt-in so
+Map entries still produce documentation files.
 
 AMD artifacts keep their helpers inline: the shared helper package provides ESM/CommonJS entry
 points, not AMD modules that existing browser loaders can load. Before downleveling ESM in place,

@@ -11,7 +11,7 @@
   "license": "MIT",
   "dependencies": {
     "@babel/core": "^7.10.4",
-    "@swc/helpers": "^0.5.1",
+    "@swc/helpers": "^0.5.23",
     "pkg-up": "^3.1.0",
     "prettier": "^2.8.8"
   },

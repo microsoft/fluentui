@@ -31,6 +31,8 @@ export interface TranspileEmittedOptions {
    * ECMAScript version that the output will be downleveled to.
    */
   target: JscTarget;
+  /** Preserve TypeScript's opt-in iterator semantics rather than indexed array iteration. */
+  downlevelIteration?: boolean;
   /**
    * Remove files within `outputPath` which have no counterpart in `inputPath` anymore.
    *
@@ -75,7 +77,15 @@ export interface TranspileEmittedResult {
  *   when the task is invoked repeatedly or only for a subset of module formats
  */
 export async function transpileEmittedJs(options: TranspileEmittedOptions): Promise<TranspileEmittedResult> {
-  const { inputPath, outputPath, module, target, root = process.cwd(), prune = inputPath !== outputPath } = options;
+  const {
+    inputPath,
+    outputPath,
+    module,
+    target,
+    downlevelIteration = false,
+    root = process.cwd(),
+    prune = inputPath !== outputPath,
+  } = options;
 
   const absoluteInputPath = path.resolve(root, inputPath);
   const absoluteOutputPath = path.resolve(root, outputPath);
@@ -96,7 +106,10 @@ export async function transpileEmittedJs(options: TranspileEmittedOptions): Prom
     module === 'amd'
       ? readManifest({ manifestPath: getManifestPath({ root, outputPath: inputPath }), module: 'es6' })
       : undefined;
-  const manifest: Manifest = { version: manifestVersion, module, target, files: {} };
+  const iterationPolicyChanged = Boolean(
+    previousManifest && previousManifest.downlevelIteration !== downlevelIteration,
+  );
+  const manifest: Manifest = { version: manifestVersion, module, target, downlevelIteration, files: {} };
   const transpiled: string[] = [];
 
   await eachLimit(fileNames, concurrencyLimit, async fileName => {
@@ -106,6 +119,8 @@ export async function transpileEmittedJs(options: TranspileEmittedOptions): Prom
       absoluteOutputPath,
       module,
       target,
+      downlevelIteration,
+      iterationPolicyChanged,
       previousEntry: previousManifest?.files[fileName],
       originalInput: originalInputs?.files[fileName],
       onTranspiled: () => transpiled.push(fileName),
@@ -127,7 +142,7 @@ const sourceMappingUrlRegex = /\n?\/\/# sourceMappingURL=\S*/g;
  * Bump whenever the emitted output changes (swc options, postprocessing, ...) so that stale
  * manifests never mark outdated output as up to date.
  */
-const manifestVersion = 10;
+const manifestVersion = 11;
 
 interface ManifestEntry {
   /** hash of the compiler emitted input (`.js` + `.js.map`) the output was created from */
@@ -141,6 +156,7 @@ interface Manifest {
   version: number;
   module: TranspileEmittedOptions['module'];
   target: JscTarget;
+  downlevelIteration: boolean;
   files: Record<string, ManifestEntry>;
 }
 
@@ -191,6 +207,8 @@ async function transpileFile(options: {
   absoluteOutputPath: string;
   module: TranspileEmittedOptions['module'];
   target: JscTarget;
+  downlevelIteration: boolean;
+  iterationPolicyChanged: boolean;
   previousEntry: ManifestEntry | undefined;
   originalInput: ManifestEntry | undefined;
   onTranspiled: () => void;
@@ -201,6 +219,8 @@ async function transpileFile(options: {
     absoluteOutputPath,
     module,
     target,
+    downlevelIteration,
+    iterationPolicyChanged,
     previousEntry,
     originalInput,
     onTranspiled,
@@ -244,11 +264,16 @@ async function transpileFile(options: {
   if (previousEntry) {
     // in place output: the file we just read is the output of a previous invocation
     if (isInPlace && previousEntry.output === sourceHash) {
+      if (iterationPolicyChanged) {
+        throw new Error(
+          `swc: iteration settings changed for "${inputFilePath}". Rebuild the output with tsc before downleveling.`,
+        );
+      }
       return previousEntry;
     }
 
     // derived output: input is unchanged and the output produced from it is still on disk
-    if (!isInPlace && previousEntry.source === sourceHash) {
+    if (!isInPlace && !iterationPolicyChanged && previousEntry.source === sourceHash) {
       const outputCode = await readIfExists(outputFilePath);
       const outputSourceMap = await readIfExists(`${outputFilePath}.map`);
 
@@ -267,7 +292,7 @@ async function transpileFile(options: {
       filename: inputFilePath,
       babelrc: false,
       configFile: false,
-      assumptions: { iterableIsArray: true, ignoreFunctionLength: true, setSpreadProperties: true },
+      assumptions: { iterableIsArray: !downlevelIteration, ignoreFunctionLength: true, setSpreadProperties: true },
       plugins: [
         (): PluginObj => ({
           visitor: {
@@ -310,7 +335,7 @@ async function transpileFile(options: {
         ignoreFunctionLength: true,
         constantSuper: true,
         superIsCallableConstructor: true,
-        iterableIsArray: true,
+        iterableIsArray: !downlevelIteration,
       },
       // Share helpers in bundled/Node output; legacy AMD loaders cannot load their ESM/CJS entry points.
       externalHelpers: module !== 'amd',

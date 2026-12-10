@@ -295,6 +295,35 @@ describe(`transpileEmittedJs`, () => {
   });
 
   describe(`idempotency`, () => {
+    it(`should regenerate derived output when iteration settings change`, async () => {
+      createFile(
+        'lib/index.js',
+        'export const entries = map => { const result = []; for (const entry of map) result.push(entry); return result; };',
+      );
+      const options = { root, inputPath: 'lib', outputPath: 'lib-amd', module: 'amd', target: 'es5' } as const;
+      await transpileEmittedJs(options);
+      const indexedOutput = readFile('lib-amd/index.js');
+
+      const result = await transpileEmittedJs({ ...options, downlevelIteration: true });
+
+      expect(result.transpiled).toEqual(['index.js']);
+      expect(readFile('lib-amd/index.js')).not.toEqual(indexedOutput);
+      expect((await transpileEmittedJs({ ...options, downlevelIteration: true })).transpiled).toEqual([]);
+    });
+
+    it(`should require fresh compiler emit when in-place iteration settings change`, async () => {
+      createFile('lib/index.js', esmOutput);
+      const options = { root, inputPath: 'lib', outputPath: 'lib', module: 'es6', target: 'es5' } as const;
+      await transpileEmittedJs(options);
+
+      await expect(transpileEmittedJs({ ...options, downlevelIteration: true })).rejects.toThrow(
+        /Rebuild the output with tsc/,
+      );
+
+      createFile('lib/index.js', esmOutput);
+      expect((await transpileEmittedJs({ ...options, downlevelIteration: true })).transpiled).toEqual(['index.js']);
+    });
+
     it(`should not transpile already transpiled in place output again`, async () => {
       createFile('lib/index.js', esmOutput);
       createFile('lib/index.js.map', sourceMap);

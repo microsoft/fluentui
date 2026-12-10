@@ -14,7 +14,7 @@
   "dependencies": {
     "@fluentui/react-portal-compat-context": "^9.0.17",
     "@fluentui/react-tabster": "^9.26.20",
-    "@swc/helpers": "^0.5.1"
+    "@swc/helpers": "^0.5.23"
   },
   "peerDependencies": {
     "@fluentui/react-components": "^9.75.3",

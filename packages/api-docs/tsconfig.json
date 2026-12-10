@@ -3,6 +3,7 @@
     "rootDir": "./src",
     "outDir": "dist",
     "target": "es2015",
+    "downlevelIteration": true,
     "module": "commonjs",
     "jsx": "react",
     "declaration": true,

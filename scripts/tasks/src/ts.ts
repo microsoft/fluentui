@@ -3,6 +3,7 @@ import * as path from 'path';
 
 import glob from 'glob';
 import { TaskFunction, TscTaskOptions, logger, tscTask } from 'just-scripts';
+import * as typescript from 'typescript';
 
 import { getJustArgv } from './argv';
 import { transpileEmittedJs } from './swc';
@@ -32,6 +33,38 @@ const downlevelTarget = 'es5';
  */
 const amdTarget = 'es5';
 
+function getDownlevelIteration(): boolean {
+  const config = typescript.getParsedCommandLineOfConfigFile(
+    path.resolve(process.cwd(), getTsCompilationConfig().project),
+    {},
+    {
+      ...typescript.sys,
+      onUnRecoverableConfigFileDiagnostic: diagnostic => {
+        throw new Error(typescript.flattenDiagnosticMessageText(diagnostic.messageText, '\n'));
+      },
+    },
+  );
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- Preserve the pre-TS6 iteration policy in SWC.
+  return config?.options.downlevelIteration === true;
+}
+
+function getTsCompilationConfig() {
+  const { isUsingPathAliasesForDx, tsConfigFileForCompilation } = getTsPathAliasesConfigUsedOnlyForDx();
+  if (isUsingPathAliasesForDx()) {
+    return { kind: 'dx' as const, project: tsConfigFileForCompilation };
+  }
+
+  const { isUsingTsSolutionConfigs, tsConfigFileNames, tsConfigs } = getTsPathAliasesConfig();
+  if (isUsingTsSolutionConfigs && tsConfigs.lib) {
+    return {
+      kind: 'solution' as const,
+      project: tsConfigFileNames.lib,
+      outDir: tsConfigs.lib.compilerOptions.outDir as string,
+    };
+  }
+  return { kind: 'standalone' as const, project: tsConfigFileNames.root };
+}
+
 function prepareTsTaskConfig(options: TscTaskOptions): { options: TscTaskOptions; cleanup: () => void } {
   // docs say pretty is on by default, but it's actually disabled when tsc is run in a
   // non-TTY context (which is what just-scripts tscTask does)
@@ -45,11 +78,11 @@ function prepareTsTaskConfig(options: TscTaskOptions): { options: TscTaskOptions
     options.sourceMap = true;
   }
 
-  const { isUsingPathAliasesForDx, tsConfigFileForCompilation } = getTsPathAliasesConfigUsedOnlyForDx();
+  const config = getTsCompilationConfig();
 
-  if (isUsingPathAliasesForDx()) {
+  if (config.kind === 'dx') {
     logger.info(`📣 TSC: Project is using TS path aliases for DX. Disabling aliases for build.`);
-    const noPathAliasesConfig = createTsConfigWithoutPathAliases(tsConfigFileForCompilation, 'build');
+    const noPathAliasesConfig = createTsConfigWithoutPathAliases(config.project, 'build');
 
     options.rootDir = './src';
     options.project = noPathAliasesConfig.path;
@@ -57,15 +90,11 @@ function prepareTsTaskConfig(options: TscTaskOptions): { options: TscTaskOptions
     return { options, cleanup: noPathAliasesConfig.cleanup };
   }
 
-  const { isUsingTsSolutionConfigs, tsConfigFileNames, tsConfigs } = getTsPathAliasesConfig();
-
-  if (isUsingTsSolutionConfigs && tsConfigs.lib) {
+  if (config.kind === 'solution') {
     logger.info(`📣 TSC: package is using TS path aliases. Overriding tsconfig settings.`);
 
-    const tsConfigOutDir = tsConfigs.lib.compilerOptions.outDir as string;
-
-    options.outDir = `${tsConfigOutDir}/${options.outDir}`;
-    options.project = tsConfigFileNames.lib;
+    options.outDir = `${config.outDir}/${options.outDir}`;
+    options.project = config.project;
   }
 
   return { options, cleanup: noop };
@@ -149,6 +178,7 @@ export const ts = {
    */
   downlevel: async () => {
     const moduleFlag = getJustArgv().module;
+    const downlevelIteration = getDownlevelIteration();
     const moduleOutputs = [
       { module: 'es6', outputPath: outputPaths.esm, enabled: moduleFlag ? moduleFlag.esm : true },
       { module: 'commonjs', outputPath: outputPaths.commonjs, enabled: moduleFlag ? moduleFlag.cjs : true },
@@ -169,6 +199,7 @@ export const ts = {
         outputPath,
         module,
         target: downlevelTarget,
+        downlevelIteration,
       });
 
       logger.info(
@@ -192,6 +223,7 @@ export const ts = {
       outputPath: outputPaths.amd,
       module: 'amd',
       target: amdTarget,
+      downlevelIteration: getDownlevelIteration(),
     });
     const declarations = syncDeclarations(outputPaths.esm, outputPaths.amd);
 

@@ -16,7 +16,7 @@
     "@fluentui/react-theme": "^9.2.3",
     "@fluentui/react-utilities": "^9.27.1",
     "@griffel/react": "^1.5.32",
-    "@swc/helpers": "^0.5.1",
+    "@swc/helpers": "^0.5.23",
     "keyborg": "^3.498.0",
     "tabster": "^8.8.1"
   },

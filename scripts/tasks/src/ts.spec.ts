@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as vm from 'node:vm';
 
 import { getJustArgv } from './argv';
 import { findSyntaxAboveTarget } from './ecma-syntax';
@@ -50,6 +51,8 @@ describe(`ts`, () => {
     process.chdir(root);
     getJustArgvMock.mockReturnValue({});
     tscTask.mockClear();
+    createFile('tsconfig.json', '{}');
+    createFile('package.json', JSON.stringify({ name: '@proj/one' }));
   });
 
   afterEach(() => {
@@ -127,6 +130,44 @@ describe(`ts`, () => {
   });
 
   describe(`#downlevel`, () => {
+    it.each(['standalone', 'solution'])(
+      `should preserve inherited iterator settings in CommonJS and sequential AMD output (%s config)`,
+      async layout => {
+        createFile('tsconfig.base.json', JSON.stringify({ compilerOptions: { downlevelIteration: true } }));
+        createFile('tsconfig.json', JSON.stringify({ extends: './tsconfig.base.json' }));
+        if (layout === 'solution') {
+          createFile('tsconfig.json', JSON.stringify({ references: [{ path: './tsconfig.lib.json' }] }));
+          createFile(
+            'tsconfig.lib.json',
+            JSON.stringify({ extends: './tsconfig.base.json', compilerOptions: { outDir: 'dist' } }),
+          );
+          createFile('tsconfig.app.json', JSON.stringify({ compilerOptions: { downlevelIteration: false } }));
+        }
+        const body = `
+        const values = [];
+        for (const [key, value] of new Map([['page', 42]]).entries()) {
+          values.push(key, value);
+        }
+      `;
+        createFile('lib/index.js', `${body}\nexport { values };`);
+        createFile('lib-commonjs/index.js', `${body}\nexports.values = values;`);
+
+        await ts.downlevel();
+        await ts.amd();
+
+        const commonjs = { exports: {}, require };
+        vm.runInNewContext(readFile('lib-commonjs/index.js'), commonjs);
+        expect(commonjs.exports).toEqual({ values: ['page', 42] });
+
+        const amd = {};
+        vm.runInNewContext(readFile('lib-amd/index.js'), {
+          define: (dependencies: string[], factory: (...args: unknown[]) => void) =>
+            factory(...dependencies.map(dependency => (dependency === 'exports' ? amd : require))),
+        });
+        expect(amd).toEqual({ values: ['page', 42] });
+      },
+    );
+
     it(`should downlevel every compiled module output to ES5 in place`, async () => {
       createFile('lib/index.js', esmOutput);
       createFile('lib-commonjs/index.js', commonjsOutput);
