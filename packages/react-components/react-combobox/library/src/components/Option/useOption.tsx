@@ -24,7 +24,7 @@ function getTextString(text: string | undefined, children: React.ReactNode) {
   });
 
   // warn if an Option has non-string children and no text prop
-  if (hasNonStringChild) {
+  if (process.env.NODE_ENV !== 'production' && hasNonStringChild) {
     // eslint-disable-next-line no-console
     console.warn('Provide a `text` prop to Option components when they contain non-string children.');
   }

@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: closed AccordionPanel is inert on React 17 and 18",
+  "packageName": "@fluentui/react-accordion",
+  "email": "vgenaev@gmail.com"
+}

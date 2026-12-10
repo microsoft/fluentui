@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: TeachingPopoverSurface stays 320px wide when its text is long",
+  "packageName": "@fluentui/react-teaching-popover",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
