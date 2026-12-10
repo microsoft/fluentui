@@ -1,6 +1,0 @@
-{
-  "type": "patch",
-  "comment": "fix: Carousel cards re-render only when their values change, autoplayInterval is clamped and failed focus recovery cleans up its temporary tabindex",
-  "packageName": "@fluentui/react-headless-components-preview",
-  "email": "vgenaev@gmail.com"
-}
