@@ -20,7 +20,7 @@ const renderHtmlMarkdown = ['```renderhtml', '<div class="injected">raw</div>', 
 // eslint-disable-next-line no-script-url -- Inert fixture captured by an override, never loaded in a browsing context.
 const scriptUrl = 'javascript:void(0)';
 
-function getRenderedProps(markdown: string, tag = 'iframe') {
+function getRenderedProps(markdown: string, tag = 'img') {
   const receivedProps: Record<string, unknown>[] = [];
   const Capture = (props: Record<string, unknown>) => {
     receivedProps.push(props);
@@ -35,19 +35,20 @@ function getRenderedProps(markdown: string, tag = 'iframe') {
 
 describe('Markdown HTML URL attributes', () => {
   it.each(['SRC', 'sRc', 'HREF', 'hReF'])('does not forward the %s sanitizer bypass to overrides', attribute => {
-    const props = getRenderedProps(`<iframe ${attribute}="${scriptUrl}"></iframe>`);
+    const tag = attribute.toLowerCase() === 'src' ? 'img' : 'a';
+    const props = getRenderedProps(`<${tag} ${attribute}="${scriptUrl}" />`, tag);
 
     expect(props).not.toHaveProperty(attribute);
     expect(props[attribute.toLowerCase()]).toBeUndefined();
   });
 
   it.each([
-    '<iframe SRC="data:text/html,test" />',
-    '<IFRAME sRc="data:text/html,test"></IFRAME>',
-    '<iframe src="https://example.com/" SRC="data:text/html,test"></iframe>',
-    '<iframe SRC="data:text/html,test" src="https://example.com/"></iframe>',
+    '<img SRC="data:text/html,test" />',
+    '<IMG sRc="data:text/html,test" />',
+    '<img src="https://example.com/" SRC="data:text/html,test" />',
+    '<img SRC="data:text/html,test" src="https://example.com/" />',
   ])('does not forward attribute aliases from %s', markdown => {
-    const props = getRenderedProps(markdown, markdown.indexOf('<IFRAME') === 0 ? 'IFRAME' : 'iframe');
+    const props = getRenderedProps(markdown, markdown.indexOf('<IMG') === 0 ? 'IMG' : 'img');
 
     expect(props).not.toHaveProperty('SRC');
     expect(props).not.toHaveProperty('sRc');
@@ -55,35 +56,43 @@ describe('Markdown HTML URL attributes', () => {
   });
 
   it.each(['SRC', 'sRc', 'HREF', 'hReF'])('omits unsafe %s URLs when rendering native HTML elements', attribute => {
-    const html = renderToStaticMarkup(<Markdown>{`<iframe ${attribute}="${scriptUrl}"></iframe>`}</Markdown>);
+    const tag = attribute.toLowerCase() === 'src' ? 'img' : 'a';
+    const html = renderToStaticMarkup(
+      <Markdown overrides={{ [tag]: tag }}>{`<${tag} ${attribute}="${scriptUrl}" />`}</Markdown>,
+    );
 
-    expect(html).toContain('<iframe');
+    expect(html).toContain(`<${tag}`);
     expect(html).not.toContain(`${attribute}=`);
     expect(html).not.toContain(`${attribute.toLowerCase()}=`);
     expect(html).not.toContain(scriptUrl);
   });
 
   it('preserves safe canonical URLs when rendering native HTML elements', () => {
-    const html = renderToStaticMarkup(<Markdown>{'<iframe src="https://example.com/"></iframe>'}</Markdown>);
+    const html = renderToStaticMarkup(
+      <Markdown overrides={{ img: 'img' }}>{'<img src="https://example.com/" />'}</Markdown>,
+    );
 
     expect(html).toContain('src="https://example.com/"');
   });
 
   it.each(['src', 'href'])('preserves canonical %s URL sanitization', attribute => {
-    const props = getRenderedProps(`<iframe ${attribute}="${scriptUrl}"></iframe>`);
+    const tag = attribute === 'src' ? 'img' : 'a';
+    const props = getRenderedProps(`<${tag} ${attribute}="${scriptUrl}" />`, tag);
 
     expect(props[attribute]).toBeUndefined();
   });
 
   it.each(['https://example.com/', '/relative', '#section'])('preserves safe canonical URLs: %s', url => {
-    const props = getRenderedProps(`<iframe src="${url}" href="${url}"></iframe>`);
+    const imageProps = getRenderedProps(`<img src="${url}" />`);
+    const linkProps = getRenderedProps(`<a href="${url}">Link</a>`, 'a');
 
-    expect(props.src).toBe(url);
-    expect(props.href).toBe(url);
+    expect(imageProps.src).toBe(url);
+    expect(linkProps.href).toBe(url);
   });
 
   it.each(['SRC', 'sRc', 'HREF', 'hReF'])('preserves safe %s attributes for overrides', attribute => {
-    const props = getRenderedProps(`<iframe ${attribute}="https://example.com/"></iframe>`);
+    const tag = attribute.toLowerCase() === 'src' ? 'img' : 'a';
+    const props = getRenderedProps(`<${tag} ${attribute}="https://example.com/" />`, tag);
 
     expect(props[attribute]).toBe('https://example.com/');
   });
