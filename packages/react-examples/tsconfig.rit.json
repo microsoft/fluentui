@@ -1,4 +1,9 @@
 {
+  "ts-node": {
+    "compilerOptions": {
+      "ignoreDeprecations": "6.0"
+    }
+  },
   "compilerOptions": {
     "target": "ES2019",
     "module": "esnext",

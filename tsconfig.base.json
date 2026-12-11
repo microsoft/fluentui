@@ -1,4 +1,9 @@
 {
+  "ts-node": {
+    "compilerOptions": {
+      "ignoreDeprecations": "6.0"
+    }
+  },
   "compilerOptions": {
     "rootDir": ".",
     "target": "ES2019",
