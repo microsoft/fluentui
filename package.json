@@ -383,7 +383,7 @@
     "prettier": "2.8.8",
     "prismjs": "1.30.0",
     "puppeteer": "24.42.0",
-    "shell-quote": "^1.8.2",
+    "shell-quote": "^1.12.0",
     "swc-loader": "0.2.6",
     "syncpack/minimatch": "^9.0.7",
     "tar-fs": "2.1.4",
