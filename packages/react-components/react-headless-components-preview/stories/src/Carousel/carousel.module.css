@@ -52,9 +52,8 @@
   grid-area: 1 / 1;
 }
 
-/* Keep all groups in the height calculation, but never expose inactive content. */
+/* The page grid keeps hidden groups in the height calculation; never expose their content. */
 .viewport[data-paged] > [data-carousel-page][hidden] {
-  display: block;
   visibility: hidden;
 }
 
@@ -102,23 +101,16 @@
   }
 }
 
-.viewport [data-carousel-slides] {
+.viewport > [data-carousel-page] {
   display: grid;
   grid-template-columns: repeat(var(--slides-per-page, 1), minmax(0, 1fr));
   gap: var(--space-3);
   block-size: 100%;
 }
 
-.viewport[data-group-size='2'] {
+/* Each page lays out the slides it holds; this example shows two per page. */
+.grouped {
   --slides-per-page: 2;
-}
-
-.viewport[data-group-size='3'] {
-  --slides-per-page: 3;
-}
-
-.viewport[data-group-size='4'] {
-  --slides-per-page: 4;
 }
 
 /* ------------------------------------------------------------------
@@ -444,15 +436,15 @@
   .viewport[data-direction] > [data-carousel-page] {
     animation: none;
   }
+}
 
-  /* The carousel doesn't read motion preferences: this wrapper policy offers autoplay only without reduced motion. */
-  .carousel .playback {
-    display: none;
-  }
+/* Before the carousel knows whether it pages, show only the page it will select, so hydration doesn't shift layout. */
+.carousel[data-pending] .viewport > [data-carousel-page]:not([data-active]) {
+  display: none;
 }
 
 @container (max-width: 400px) {
-  .viewport [data-carousel-slides] {
+  .viewport > [data-carousel-page] {
     grid-template-columns: minmax(0, 1fr);
   }
 }

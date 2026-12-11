@@ -6,7 +6,7 @@ import type { CarouselCardProps } from './CarouselCard.types';
 import { renderCarouselCard } from './renderCarouselCard';
 import { useCarouselCard } from './useCarouselCard';
 
-/** One card inside `CarouselViewport`, labeled with its position, like "Slide 1 of 5". */
+/** One slide card inside `CarouselPage`, named with its position among all of the carousel's slides. */
 export const CarouselCard: ForwardRefComponent<CarouselCardProps> = /*#__PURE__*/ composeComponent(
   'CarouselCard',
   useCarouselCard,

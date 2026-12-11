@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useEventCallback, useIsomorphicLayoutEffect, useTimeout } from '@fluentui/react-utilities';
 import { getOwnCarouselAction } from './carouselControls';
 
-type Environment = { visible: boolean; documentVisible: boolean };
+type Environment = { visible: boolean; documentVisible: boolean; reducedMotion: boolean };
 
 export function useCarouselEnvironment(
   targetDocument: Document | undefined,
@@ -13,6 +13,20 @@ export function useCarouselEnvironment(
 ): Environment {
   const [visible, setVisible] = React.useState(false);
   const [documentVisible, setDocumentVisible] = React.useState(true);
+  const [reducedMotion, setReducedMotion] = React.useState(false);
+
+  useIsomorphicLayoutEffect(() => {
+    // Only autoplay depends on the preference; page transitions follow it through their CSS.
+    const query = enabled ? targetDocument?.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)') : undefined;
+    if (!query) {
+      setReducedMotion(false);
+      return;
+    }
+    const update = () => setReducedMotion(query.matches);
+    update();
+    query.addEventListener?.('change', update);
+    return () => query.removeEventListener?.('change', update);
+  }, [enabled, targetDocument]);
 
   useIsomorphicLayoutEffect(() => {
     const updateVisibility = () => {
@@ -48,7 +62,7 @@ export function useCarouselEnvironment(
     return () => observer.disconnect();
   }, [enabled, targetDocument, rootRef]);
 
-  return { visible, documentVisible };
+  return { visible, documentVisible, reducedMotion };
 }
 
 const isOwnPlayback = (owner: object, target: EventTarget): boolean =>

@@ -3,14 +3,9 @@
 import * as React from 'react';
 import { mergeCallbacks, slot, useIsomorphicLayoutEffect, useMergedRefs } from '@fluentui/react-utilities';
 import { getActiveElement } from '../../../hooks/top-layer/utils';
-import {
-  isControlDisabled,
-  isControlHidden,
-  useCarouselContext,
-  useCarouselPartRegistration,
-} from '../carouselContext';
+import { useCarouselContext, useCarouselPartRegistration } from '../carouselContext';
 import { useCarouselControlRef } from '../carouselControls';
-import { focusSelectedPage } from '../focusCarouselPage';
+import { focusSelectedPage, hasVisibleText, inertProps, isControlDisabled, isControlHidden } from '../carouselUtils';
 import type { CarouselDirectionButtonProps, CarouselDirectionButtonState } from './CarouselDirectionButton.types';
 
 /**
@@ -24,9 +19,13 @@ export const useCarouselDirectionButton = (
   kind: 'previous' | 'next',
 ): CarouselDirectionButtonState => {
   const context = useCarouselContext();
-  const { button, ...rest } = props;
+  // The root only lays the arrow out, so its children are the button's content unless the button slot has its own.
+  const { button, children, ...rest } = props;
   const unavailable = kind === 'previous' ? context.previousUnavailable : context.nextUnavailable;
-  const buttonSlot = slot.always(button, { elementType: 'button' });
+  const buttonSlot = slot.always(button, {
+    defaultProps: children === undefined ? undefined : { children },
+    elementType: 'button',
+  });
   const present = !isControlHidden(props) && !isControlHidden(buttonSlot);
   const wrapperDisabled = isControlDisabled(rest);
   const enabled = !wrapperDisabled && !isControlDisabled(buttonSlot);
@@ -64,19 +63,17 @@ export const useCarouselDirectionButton = (
         owner &&
         (owner.contains(active) || (!!target && active === target) || !active || active === owner.ownerDocument.body)
       ) {
-        focusSelectedPage(context.viewportRef.current, context.activeIndex);
+        focusSelectedPage(context.getPage, context.activeIndex);
       }
       setFocused(false);
     }
-  }, [retiring, context.activeIndex, context.viewportRef]);
-  const inertRef = React.useCallback(
-    (node: HTMLDivElement | null) => {
-      node?.toggleAttribute('inert', hidden);
-    },
-    [hidden],
-  );
-  const rootRef = useMergedRefs(ref, wrapper, inertRef);
-  const named = !!buttonSlot['aria-label'] || !!buttonSlot['aria-labelledby'];
+  }, [retiring, context.activeIndex, context.getPage]);
+  const rootRef = useMergedRefs(ref, wrapper);
+  // Visible text is the name: a default English label would hide it from speech input and from translation.
+  const named =
+    !!buttonSlot['aria-label'] ||
+    !!buttonSlot['aria-labelledby'] ||
+    hasVisibleText(buttonSlot.children as React.ReactNode);
   const navigate = kind === 'previous' ? context.previous : context.next;
   const control = {
     type: 'button' as const,
@@ -98,16 +95,15 @@ export const useCarouselDirectionButton = (
   };
   return {
     components: { root: 'div', button: 'button' },
-    root: Object.assign(
-      slot.always(
-        {
-          ...rest,
-          ref: rootRef,
-          hidden,
-        },
-        { elementType: 'div' },
-      ),
-      { 'data-carousel-button': kind },
+    root: slot.always(
+      {
+        ...rest,
+        'data-carousel-button': kind,
+        ref: rootRef,
+        hidden,
+        ...inertProps(hidden),
+      },
+      { elementType: 'div' },
     ),
     button: control,
     kind,

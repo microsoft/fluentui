@@ -2,16 +2,22 @@
 
 import * as React from 'react';
 import { useFluent_unstable } from '@fluentui/react-shared-contexts';
-import { mergeCallbacks, slot, useEventCallback, useId, useMergedRefs } from '@fluentui/react-utilities';
-import type { ExtractSlotProps } from '@fluentui/react-utilities';
+import {
+  mergeCallbacks,
+  slot,
+  useEventCallback,
+  useId,
+  useIsomorphicLayoutEffect,
+  useMergedRefs,
+} from '@fluentui/react-utilities';
 import { toDataAttributeValue } from '../../utils/toDataAttributeValue';
+import { defaultSlideLabel } from './carouselContext';
 import type { CarouselPart } from './carouselContext';
 import { useCarouselSelection } from './useCarouselSelection';
 import { useCarouselEnvironment, useCarouselRotation } from './useCarouselRotation';
-import type { CarouselProps, CarouselSlots, CarouselState } from './Carousel.types';
+import type { CarouselProps, CarouselState } from './Carousel.types';
 
 const pageLabel = (position: number, total: number) => `Page ${position} of ${total}`;
-const slideLabel = (position: number, total: number) => `Slide ${position} of ${total}`;
 
 /**
  * Create the state required to render Carousel.
@@ -23,14 +29,13 @@ const slideLabel = (position: number, total: number) => `Slide ${position} of ${
  */
 export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>): CarouselState {
   const {
-    groupSize = 1,
     circular = false,
     autoplayInterval = 4000,
     activeIndex,
     defaultActiveIndex,
     onActiveIndexChange,
     getPageLabel = pageLabel,
-    getSlideLabel = slideLabel,
+    getSlideLabel = defaultSlideLabel,
     ...rootProps
   } = props;
   const fluent = useFluent_unstable();
@@ -53,7 +58,35 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
   const idPrefix = useId('carousel-', props.id);
   const viewportId = `${idPrefix}-viewport`;
 
-  const [slideCount, setSlideCount] = React.useState(0);
+  const [pageCount, setPageCount] = React.useState(0);
+  // Each `CarouselPage` registers its element by index, so pages are found wherever a consumer renders them, without
+  // querying the DOM. Refs attach before any layout effect, so the registry is current when selection reads it.
+  const pageElements = React.useRef(new Map<number, HTMLElement>());
+  const registerPage = React.useCallback((index: number, element: HTMLElement) => {
+    const pages = pageElements.current;
+    const current = pages.get(index);
+    if (current && current !== element && current.isConnected) {
+      if (process.env.NODE_ENV !== 'production') {
+        // eslint-disable-next-line no-console
+        console.warn(
+          `Carousel: viewport child ${index + 1} renders more than one CarouselPage. Render exactly one ` +
+            'CarouselPage for each child of CarouselViewport; only the first is used.',
+        );
+      }
+      return undefined;
+    }
+    pages.set(index, element);
+    return () => {
+      if (pages.get(index) === element) {
+        pages.delete(index);
+      }
+    };
+  }, []);
+  const getPage = React.useCallback((index: number) => pageElements.current.get(index), []);
+  // Parts register in layout effects, so the server render and the first client render don't know yet whether the
+  // collection pages. Both commit together with this flag, so the client never paints a pending state.
+  const [pending, setPending] = React.useState(true);
+  useIsomorphicLayoutEffect(() => setPending(false), []);
   const [parts, setParts] = React.useState<{ part: CarouselPart; available: boolean }[]>([]);
   const register = React.useCallback((part: CarouselPart, available = true) => {
     const entry = { part, available };
@@ -61,7 +94,6 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
     return () => setParts(current => current.filter(item => item !== entry));
   }, []);
 
-  const pageCount = Math.ceil(slideCount / groupSize);
   const available = (part: CarouselPart) => parts.some(item => item.part === part && item.available);
   const hasPrevious = available('previous');
   const hasNext = available('next');
@@ -73,18 +105,19 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
   const autoplay = canPage && available('autoplay');
 
   const environment = useCarouselEnvironment(fluent.targetDocument, rootRef, autoplay);
+  const { reducedMotion } = environment;
   const selection = useCarouselSelection({
     activeIndex,
     defaultActiveIndex,
     onActiveIndexChange,
     pageCount,
-    groupSize,
     paged: canPage,
     circular,
     targetDocument: fluent.targetDocument,
     rootRef,
     documentVisible: environment.documentVisible,
     viewportRef,
+    getPage,
   });
   const { view } = selection;
   const { paged } = view;
@@ -96,8 +129,9 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
   const advance = useEventCallback(() => {
     selection.request((view.index + 1) % pageCount, 'autoplay', undefined, 1);
   });
+  // Reduced motion stops rotation; clearing the preference doesn't restart it.
   const rotation = useCarouselRotation(
-    autoplay,
+    autoplay && !reducedMotion,
     autoplayInterval,
     view.index,
     view.busy,
@@ -154,7 +188,7 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
     }
   });
   const toggleAutoplay = useEventCallback((event: React.MouseEvent<HTMLElement>) => {
-    if (event.defaultPrevented || !autoplay) {
+    if (event.defaultPrevented || !autoplay || reducedMotion) {
       return;
     }
     if (rotation.playing) {
@@ -177,38 +211,35 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
 
   return {
     components: { root: 'div' },
-    root: Object.assign(
-      slot.always<ExtractSlotProps<CarouselSlots['root']>>(
-        {
-          role: 'region',
-          'aria-roledescription': 'carousel',
-          ...rootProps,
-          ref: rootMergedRef,
-          onPointerOver: mergeCallbacks(rootProps.onPointerOver, rotation.onPointerOver),
-          onPointerLeave: mergeCallbacks(rootProps.onPointerLeave, rotation.onPointerLeave),
-          onPointerDownCapture: mergeCallbacks(rootProps.onPointerDownCapture, rotation.interrupt),
-          onKeyDownCapture: mergeCallbacks(rootProps.onKeyDownCapture, rotation.interrupt),
-          // A child's autoFocus can run before the first ancestor layout effect. There is nothing to interrupt yet.
-          onFocusCapture: mergeCallbacks(
-            rootProps.onFocusCapture,
-            rotation.playing || view.busy ? onFocusCapture : undefined,
-          ),
-        },
-        { elementType: 'div' },
-      ),
+    root: slot.always(
       {
+        role: 'region',
+        'aria-roledescription': 'carousel',
+        ...rootProps,
+        'data-pending': toDataAttributeValue(pending),
         'data-paged': toDataAttributeValue(paged),
         'data-playing': toDataAttributeValue(rotation.playing),
         'data-circular': toDataAttributeValue(circular),
+        ref: rootMergedRef,
+        onPointerOver: mergeCallbacks(rootProps.onPointerOver, rotation.onPointerOver),
+        onPointerLeave: mergeCallbacks(rootProps.onPointerLeave, rotation.onPointerLeave),
+        onPointerDownCapture: mergeCallbacks(rootProps.onPointerDownCapture, rotation.interrupt),
+        onKeyDownCapture: mergeCallbacks(rootProps.onKeyDownCapture, rotation.interrupt),
+        // A child's autoFocus can run before the first ancestor layout effect. There is nothing to interrupt yet.
+        onFocusCapture: mergeCallbacks(
+          rootProps.onFocusCapture,
+          rotation.playing || view.busy ? onFocusCapture : undefined,
+        ),
       },
+      { elementType: 'div' },
     ),
     idPrefix,
     viewportId,
     viewportRef,
-    groupSize,
-    slideCount,
     pageCount,
     activeIndex: view.index,
+    requestedIndex: selection.requested,
+    pending,
     outgoingIndex: view.outgoing,
     busy: view.busy,
     paged,
@@ -216,6 +247,7 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
     nav,
     autoplay,
     playing: rotation.playing,
+    reducedMotion,
     direction: view.direction,
     previousUnavailable,
     nextUnavailable,
@@ -224,7 +256,9 @@ export function useCarousel(props: CarouselProps, ref: React.Ref<HTMLDivElement>
     getPageLabel,
     getSlideLabel,
     register,
-    setSlideCount,
+    setPageCount,
+    registerPage,
+    getPage,
     select,
     previous,
     next,

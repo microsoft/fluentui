@@ -5,6 +5,7 @@ import {
   CarouselNav,
   CarouselNavButton,
   CarouselNext,
+  CarouselPage,
   CarouselPrevious,
   CarouselViewport,
 } from '@fluentui/react-headless-components-preview/carousel';
@@ -25,6 +26,7 @@ export default {
     CarouselNav,
     CarouselNavButton,
     CarouselNext,
+    CarouselPage,
     CarouselPrevious,
     CarouselViewport,
   },

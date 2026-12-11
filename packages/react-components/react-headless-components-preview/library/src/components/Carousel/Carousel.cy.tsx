@@ -6,13 +6,31 @@ import type { SlotRenderFunction } from '@fluentui/react-utilities';
 import { Carousel } from './Carousel';
 import type { CarouselProps } from './Carousel.types';
 import { CarouselViewport } from './CarouselViewport';
+import type { CarouselViewportProps } from './CarouselViewport';
 import { CarouselCard } from './CarouselCard';
+import { CarouselPage } from './CarouselPage';
 import { CarouselPrevious } from './CarouselPrevious';
 import { CarouselNext } from './CarouselNext';
 import { CarouselNav } from './CarouselNav';
 import { CarouselNavButton } from './CarouselNavButton';
 import { CarouselAutoplayButton } from './CarouselAutoplayButton';
 import { Tooltip } from '../Tooltip';
+
+/** These tests name every card themselves, as "Slide 1 of 5", and select cards by those names. */
+const keepSlideName = (position: number, total: number, name?: string): string =>
+  name ?? `Slide ${position} of ${total}`;
+
+/** A viewport that puts every `perPage` of its children on one `CarouselPage`. */
+const PagedViewport = ({ perPage = 1, children, ...props }: CarouselViewportProps & { perPage?: number }) => {
+  const slides = React.Children.toArray(children);
+  return (
+    <CarouselViewport {...props}>
+      {Array.from({ length: Math.ceil(slides.length / perPage) }, (_, i) => (
+        <CarouselPage key={i}>{slides.slice(i * perPage, (i + 1) * perPage)}</CarouselPage>
+      ))}
+    </CarouselViewport>
+  );
+};
 
 /**
  * Starts script animations on the incoming page as the carousel reads its animations, like an effect that calls
@@ -68,14 +86,18 @@ describe('Carousel browser behavior', () => {
       <div className="example">
         <style>{cssMotion ? styles : `${styles}\n${noCssMotion}`}</style>
         <button>Before</button>
-        <Carousel id="lessons" aria-label="Lessons" groupSize={2} className="carousel" {...props}>
+        <Carousel getSlideLabel={keepSlideName} id="lessons" aria-label="Lessons" className="carousel" {...props}>
           {autoplay && <CarouselAutoplayButton className="button playback" />}
           <CarouselPrevious button={{ className: 'button', children: <span aria-hidden>‹</span> }} />
-          <CarouselViewport className="viewport">
-            {[1, 2, 3, 4, 5].map(index => (
-              <CarouselCard key={index}>
-                <button>Action {index}</button>
-              </CarouselCard>
+          <CarouselViewport className="viewport grouped">
+            {[[1, 2], [3, 4], [5]].map(group => (
+              <CarouselPage key={group[0]} className="page">
+                {group.map(index => (
+                  <CarouselCard key={index} aria-label={`Slide ${index} of 5`}>
+                    <button>Action {index}</button>
+                  </CarouselCard>
+                ))}
+              </CarouselPage>
             ))}
           </CarouselViewport>
           <CarouselNext button={{ className: 'button', children: <span aria-hidden>›</span> }} />
@@ -168,14 +190,14 @@ describe('Carousel browser behavior', () => {
     mount(
       <>
         <span id="next-name">Next lesson</span>
-        <Carousel aria-label="Lessons">
+        <Carousel getSlideLabel={keepSlideName} aria-label="Lessons">
           <CarouselPrevious button={{ 'aria-label': 'Précédent' }} />
-          <CarouselViewport>{['First', 'Second', 'Third']}</CarouselViewport>
+          <PagedViewport>{['First', 'Second', 'Third']}</PagedViewport>
           <CarouselNext button={{ 'aria-labelledby': 'next-name' }} />
         </Carousel>
-        <Carousel aria-label="Defaults" circular>
+        <Carousel getSlideLabel={keepSlideName} aria-label="Defaults" circular>
           <CarouselPrevious />
-          <CarouselViewport>{['First', 'Second']}</CarouselViewport>
+          <PagedViewport>{['First', 'Second']}</PagedViewport>
           <CarouselNext />
         </Carousel>
       </>,
@@ -196,8 +218,8 @@ describe('Carousel browser behavior', () => {
       </Tooltip>
     );
     mount(
-      <Carousel aria-label="Lessons" circular>
-        <CarouselViewport>{['First', 'Second']}</CarouselViewport>
+      <Carousel getSlideLabel={keepSlideName} aria-label="Lessons" circular>
+        <PagedViewport>{['First', 'Second']}</PagedViewport>
         <CarouselNext button={{ children: withTooltip, 'aria-label': 'Next lesson' }} />
       </Carousel>,
     );
@@ -211,9 +233,9 @@ describe('Carousel browser behavior', () => {
   it('focuses the Next button and calls onFocus once when it mounts with autoFocus', () => {
     const onFocus = cy.stub();
     mount(
-      <Carousel aria-label="Lessons">
+      <Carousel getSlideLabel={keepSlideName} aria-label="Lessons">
         <CarouselPrevious />
-        <CarouselViewport>{['First', 'Second']}</CarouselViewport>
+        <PagedViewport>{['First', 'Second']}</PagedViewport>
         <CarouselNext button={{ autoFocus: true, onFocus }} />
       </Carousel>,
     );
@@ -230,11 +252,18 @@ describe('Carousel browser behavior', () => {
       return (
         <>
           <button>Outside</button>
-          <Carousel aria-label="Lessons">
-            <CarouselViewport>{['First', 'Second']}</CarouselViewport>
+          <Carousel getSlideLabel={keepSlideName} aria-label="Lessons">
+            <PagedViewport>{['First', 'Second']}</PagedViewport>
             {nav && (
               <CarouselNav hidden={nav.hidden}>
-                {i => <CarouselNavButton autoFocus={i === 0} onFocus={onFocus} disabled={i === 1 && nav.disabled} />}
+                {i => (
+                  <CarouselNavButton
+                    index={i}
+                    autoFocus={i === 0}
+                    onFocus={onFocus}
+                    disabled={i === 1 && nav.disabled}
+                  />
+                )}
               </CarouselNav>
             )}
           </Carousel>
@@ -267,10 +296,10 @@ describe('Carousel browser behavior', () => {
     const onBlur = cy.stub();
     mount(
       <>
-        <Carousel aria-label="Lessons">
-          <CarouselViewport>{['First', 'Second']}</CarouselViewport>
+        <Carousel getSlideLabel={keepSlideName} aria-label="Lessons">
+          <PagedViewport>{['First', 'Second']}</PagedViewport>
           <CarouselNav onFocus={onFocus} onBlur={onBlur}>
-            {i => <CarouselNavButton autoFocus={i === 0} />}
+            {i => <CarouselNavButton index={i} autoFocus={i === 0} />}
           </CarouselNav>
         </Carousel>
         <button>After</button>
@@ -292,12 +321,14 @@ describe('Carousel browser behavior', () => {
         return (
           <>
             <button>Outside</button>
-            <Carousel aria-label="Lessons" circular>
+            <Carousel getSlideLabel={keepSlideName} aria-label="Lessons" circular>
               <CarouselPrevious />
-              <CarouselViewport>
-                <CarouselCard>First</CarouselCard>
-                {!(retired && unavailable === 'single page') && <CarouselCard>Second</CarouselCard>}
-              </CarouselViewport>
+              <PagedViewport>
+                <CarouselCard aria-label="Slide 1 of 2">First</CarouselCard>
+                {!(retired && unavailable === 'single page') && (
+                  <CarouselCard aria-label="Slide 2 of 2">Second</CarouselCard>
+                )}
+              </PagedViewport>
               <CarouselNext />
               <CarouselNav {...flag} />
             </Carousel>
@@ -322,11 +353,16 @@ describe('Carousel browser behavior', () => {
       return (
         <>
           <button>Before</button>
-          <Carousel aria-label="Lessons">
-            <CarouselViewport>{['First', 'Second']}</CarouselViewport>
+          <Carousel getSlideLabel={keepSlideName} aria-label="Lessons">
+            <PagedViewport>{['First', 'Second']}</PagedViewport>
             <CarouselNav style={{ display: 'flex' }}>
               {index => (
-                <CarouselNavButton autoFocus={index === 0} onFocus={onFocus} disabled={disabled && index === 1} />
+                <CarouselNavButton
+                  index={index}
+                  autoFocus={index === 0}
+                  onFocus={onFocus}
+                  disabled={disabled && index === 1}
+                />
               )}
             </CarouselNav>
           </Carousel>
@@ -364,15 +400,15 @@ describe('Carousel browser behavior', () => {
       return (
         <>
           <button>Outside</button>
-          <Carousel aria-label="Lessons" defaultActiveIndex={1}>
+          <Carousel getSlideLabel={keepSlideName} aria-label="Lessons" defaultActiveIndex={1}>
             <CarouselPrevious />
-            <CarouselViewport>
-              <CarouselCard>First</CarouselCard>
-              <CarouselCard>Second</CarouselCard>
-              <CarouselCard>Third</CarouselCard>
-            </CarouselViewport>
+            <PagedViewport>
+              <CarouselCard aria-label="Slide 1 of 3">First</CarouselCard>
+              <CarouselCard aria-label="Slide 2 of 3">Second</CarouselCard>
+              <CarouselCard aria-label="Slide 3 of 3">Third</CarouselCard>
+            </PagedViewport>
             <CarouselNext />
-            <CarouselNav>{i => <CarouselNavButton disabled={i === disabled} />}</CarouselNav>
+            <CarouselNav>{i => <CarouselNavButton index={i} disabled={i === disabled} />}</CarouselNav>
           </Carousel>
         </>
       );
@@ -400,15 +436,15 @@ describe('Carousel browser behavior', () => {
     mount(
       <>
         <button>Before</button>
-        <Carousel aria-label="Plain">
-          <CarouselViewport>{['First', 'Second']}</CarouselViewport>
+        <Carousel getSlideLabel={keepSlideName} aria-label="Plain">
+          <PagedViewport>{['First', 'Second']}</PagedViewport>
           <CarouselNav />
         </Carousel>
-        <Carousel aria-label="Cards">
-          <CarouselViewport>
-            <CarouselCard>Third</CarouselCard>
-            <CarouselCard>Fourth</CarouselCard>
-          </CarouselViewport>
+        <Carousel getSlideLabel={keepSlideName} aria-label="Cards">
+          <PagedViewport>
+            <CarouselCard aria-label="Slide 1 of 2">Third</CarouselCard>
+            <CarouselCard aria-label="Slide 2 of 2">Fourth</CarouselCard>
+          </PagedViewport>
           <CarouselNav />
         </Carousel>
       </>,
@@ -429,12 +465,12 @@ describe('Carousel browser behavior', () => {
   it('allows autofocus in a static slide on the first commit', () => {
     const capture = cy.stub();
     mount(
-      <Carousel aria-label="Notes" onFocusCapture={capture}>
-        <CarouselViewport>
-          <CarouselCard>
+      <Carousel getSlideLabel={keepSlideName} aria-label="Notes" onFocusCapture={capture}>
+        <PagedViewport>
+          <CarouselCard aria-label="Note">
             <input autoFocus aria-label="Note" />
           </CarouselCard>
-        </CarouselViewport>
+        </PagedViewport>
       </Carousel>,
     );
     cy.get('[aria-label="Note"]').should('be.focused');
@@ -446,11 +482,12 @@ describe('Carousel browser behavior', () => {
     const Example = () => {
       const tabs = React.useRef(captured);
       return (
-        <Carousel aria-label="Lessons">
-          <CarouselViewport>{['First', 'Second']}</CarouselViewport>
+        <Carousel getSlideLabel={keepSlideName} aria-label="Lessons">
+          <PagedViewport>{['First', 'Second']}</PagedViewport>
           <CarouselNav>
             {i => (
               <CarouselNavButton
+                index={i}
                 ref={node => {
                   tabs.current[i] = node;
                 }}
@@ -499,8 +536,8 @@ describe('Carousel browser behavior', () => {
       return (
         <>
           <button>Before</button>
-          <Carousel aria-label="Lessons" circular={circular}>
-            <CarouselViewport>{['First', 'Second']}</CarouselViewport>
+          <Carousel getSlideLabel={keepSlideName} aria-label="Lessons" circular={circular}>
+            <PagedViewport>{['First', 'Second']}</PagedViewport>
             <Next />
           </Carousel>
           <button>After</button>
@@ -551,9 +588,9 @@ describe('Carousel browser behavior', () => {
       <Component {...props}>Next glyph</Component>
     );
     mount(
-      <Carousel aria-label="Lessons">
+      <Carousel getSlideLabel={keepSlideName} aria-label="Lessons">
         <CarouselPrevious />
-        <CarouselViewport>{['First', 'Second']}</CarouselViewport>
+        <PagedViewport>{['First', 'Second']}</PagedViewport>
         <CarouselNext style={{ display: 'flex', width: '4em' }} button={{ children: renderButton }} />
       </Carousel>,
     );
@@ -577,13 +614,13 @@ describe('Carousel browser behavior', () => {
       const adapter = cy.stub();
       animateIncoming(adapter);
       mount(
-        <Carousel aria-label="Lessons" activeIndex={1}>
-          <CarouselViewport>
+        <Carousel getSlideLabel={keepSlideName} aria-label="Lessons" activeIndex={1}>
+          <PagedViewport>
             <input autoFocus={!onSelectedPage} aria-label="First" />
-            <CarouselCard>
+            <CarouselCard aria-label="Second">
               <input autoFocus={onSelectedPage} aria-label="Second" />
             </CarouselCard>
-          </CarouselViewport>
+          </PagedViewport>
           <CarouselNav />
         </Carousel>,
       );
@@ -612,13 +649,13 @@ describe('Carousel browser behavior', () => {
             createPortal(
               <>
                 <button>Outside</button>
-                <Carousel aria-label="Lessons">
-                  <CarouselViewport>
-                    <CarouselCard>
+                <Carousel getSlideLabel={keepSlideName} aria-label="Lessons">
+                  <PagedViewport>
+                    <CarouselCard aria-label="First">
                       <input aria-label="First" />
                     </CarouselCard>
                     <input aria-label="Second" />
-                  </CarouselViewport>
+                  </PagedViewport>
                   {controls && <CarouselNav />}
                 </Carousel>
               </>,
@@ -652,13 +689,13 @@ describe('Carousel browser behavior', () => {
       const [last, setLast] = React.useState(true);
       removeLast = () => setLast(false);
       return (
-        <Carousel aria-label="Lessons" defaultActiveIndex={1}>
+        <Carousel getSlideLabel={keepSlideName} aria-label="Lessons" defaultActiveIndex={1}>
           <CarouselPrevious />
-          <CarouselViewport>
-            <CarouselCard>First</CarouselCard>
-            <CarouselCard>Second</CarouselCard>
-            {last && <CarouselCard>Third</CarouselCard>}
-          </CarouselViewport>
+          <PagedViewport>
+            <CarouselCard aria-label="Slide 1 of 2">First</CarouselCard>
+            <CarouselCard aria-label="Slide 2 of 2">Second</CarouselCard>
+            {last && <CarouselCard aria-label="Slide 3 of 3">Third</CarouselCard>}
+          </PagedViewport>
           <CarouselNext />
         </Carousel>
       );
@@ -677,13 +714,13 @@ describe('Carousel browser behavior', () => {
       const [last, setLast] = React.useState(true);
       removeLast = () => setLast(false);
       return (
-        <Carousel aria-label="Lessons" defaultActiveIndex={1}>
+        <Carousel getSlideLabel={keepSlideName} aria-label="Lessons" defaultActiveIndex={1}>
           <CarouselPrevious />
-          <CarouselViewport>
-            <CarouselCard>First</CarouselCard>
-            <CarouselCard>Second</CarouselCard>
-            {last && <CarouselCard>Third</CarouselCard>}
-          </CarouselViewport>
+          <PagedViewport>
+            <CarouselCard aria-label="Slide 1 of 2">First</CarouselCard>
+            <CarouselCard aria-label="Slide 2 of 2">Second</CarouselCard>
+            {last && <CarouselCard aria-label="Slide 3 of 3">Third</CarouselCard>}
+          </PagedViewport>
           <CarouselNext button={{ children: portaled }} />
         </Carousel>
       );
@@ -701,13 +738,15 @@ describe('Carousel browser behavior', () => {
       const [count, setCount] = React.useState(2);
       shrink = () => setCount(1);
       return (
-        <Carousel aria-label="Lessons">
+        <Carousel getSlideLabel={keepSlideName} aria-label="Lessons">
           <CarouselAutoplayButton />
-          <CarouselViewport>
-            {['First', 'Second'].slice(0, count).map(text => (
-              <CarouselCard key={text}>{text}</CarouselCard>
+          <PagedViewport>
+            {['First', 'Second'].slice(0, count).map((text, i) => (
+              <CarouselCard key={text} aria-label={`Slide ${i + 1} of ${count}`}>
+                {text}
+              </CarouselCard>
             ))}
-          </CarouselViewport>
+          </PagedViewport>
           <CarouselNav />
         </Carousel>
       );
@@ -723,12 +762,12 @@ describe('Carousel browser behavior', () => {
     const portaled: SlotRenderFunction<React.ComponentPropsWithRef<'button'>> = (Component, props) =>
       createPortal(<Component {...props} />, document.body);
     mount(
-      <Carousel aria-label="Lessons">
+      <Carousel getSlideLabel={keepSlideName} aria-label="Lessons">
         <CarouselPrevious />
-        <CarouselViewport>
-          <CarouselCard>First</CarouselCard>
-          <CarouselCard>Second</CarouselCard>
-        </CarouselViewport>
+        <PagedViewport>
+          <CarouselCard aria-label="Slide 1 of 2">First</CarouselCard>
+          <CarouselCard aria-label="Slide 2 of 2">Second</CarouselCard>
+        </PagedViewport>
         <CarouselNext button={{ children: portaled }} />
       </Carousel>,
     );
@@ -741,10 +780,12 @@ describe('Carousel browser behavior', () => {
     {
       name: 'a hidden card',
       slides: [
-        <CarouselCard key="hidden" hidden>
+        <CarouselCard key="hidden" aria-label="Hidden" hidden>
           Hidden
         </CarouselCard>,
-        <CarouselCard key="visible">Visible</CarouselCard>,
+        <CarouselCard key="visible" aria-label="Slide 4 of 4">
+          Visible
+        </CarouselCard>,
       ],
       expected: '[aria-label="Slide 4 of 4"]',
     },
@@ -796,13 +837,13 @@ describe('Carousel browser behavior', () => {
   ].forEach(({ name, slides, expected }) => {
     it(`recovers boundary focus past ${name}`, () => {
       mount(
-        <Carousel aria-label="Focus recovery" groupSize={2}>
+        <Carousel getSlideLabel={keepSlideName} aria-label="Focus recovery">
           <CarouselPrevious />
-          <CarouselViewport>
+          <PagedViewport perPage={2}>
             <div>First</div>
             <div>Second</div>
             {slides}
-          </CarouselViewport>
+          </PagedViewport>
           <CarouselNext />
         </Carousel>,
       );
@@ -834,19 +875,19 @@ describe('Carousel browser behavior', () => {
     mount(
       <>
         <button id="outside">Outside</button>
-        <Carousel id="outer" aria-label="Outer" circular autoplayInterval={1000}>
+        <Carousel getSlideLabel={keepSlideName} id="outer" aria-label="Outer" circular autoplayInterval={1000}>
           <CarouselAutoplayButton id="outer-playback" />
-          <CarouselViewport>
-            <CarouselCard>Outer first</CarouselCard>
-            <CarouselCard>
-              <Carousel id="inner" aria-label="Inner" circular autoplayInterval={60000}>
+          <PagedViewport>
+            <CarouselCard aria-label="Outer first">Outer first</CarouselCard>
+            <CarouselCard aria-label="Outer second">
+              <Carousel getSlideLabel={keepSlideName} id="inner" aria-label="Inner" circular autoplayInterval={60000}>
                 <CarouselAutoplayButton id="inner-playback" />
-                <CarouselViewport>{['Inner first', 'Inner second']}</CarouselViewport>
+                <PagedViewport>{['Inner first', 'Inner second']}</PagedViewport>
                 <CarouselNav />
               </Carousel>
             </CarouselCard>
-            <CarouselCard>Outer third</CarouselCard>
-          </CarouselViewport>
+            <CarouselCard aria-label="Outer third">Outer third</CarouselCard>
+          </PagedViewport>
           <CarouselNav />
         </Carousel>
       </>,
@@ -934,15 +975,15 @@ describe('Carousel browser behavior', () => {
       const [index, setIndex] = React.useState(0);
       change = setIndex;
       return (
-        <Carousel aria-label="Controlled" activeIndex={index}>
-          <CarouselViewport>
-            <CarouselCard>
+        <Carousel getSlideLabel={keepSlideName} aria-label="Controlled" activeIndex={index}>
+          <PagedViewport>
+            <CarouselCard aria-label="Slide 1 of 2">
               <input aria-label="First" />
             </CarouselCard>
-            <CarouselCard>
+            <CarouselCard aria-label="Slide 2 of 2">
               <input aria-label="Second" />
             </CarouselCard>
-          </CarouselViewport>
+          </PagedViewport>
           <CarouselNav />
         </Carousel>
       );
@@ -975,15 +1016,15 @@ describe('Carousel browser behavior', () => {
       const [index, setIndex] = React.useState(0);
       change = setIndex;
       return (
-        <Carousel aria-label="Controlled" activeIndex={index}>
-          <CarouselViewport>
-            <CarouselCard>
+        <Carousel getSlideLabel={keepSlideName} aria-label="Controlled" activeIndex={index}>
+          <PagedViewport>
+            <CarouselCard aria-label="Slide 1 of 2">
               <input aria-label="First" />
             </CarouselCard>
-            <CarouselCard>
+            <CarouselCard aria-label="Slide 2 of 2">
               <input aria-label="Second" />
             </CarouselCard>
-          </CarouselViewport>
+          </PagedViewport>
           <CarouselNav />
           <LayoutReader />
         </Carousel>

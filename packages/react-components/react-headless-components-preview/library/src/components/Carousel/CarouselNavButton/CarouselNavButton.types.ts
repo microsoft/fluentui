@@ -7,7 +7,13 @@ export type CarouselNavButtonSlots = {
   indicator: NonNullable<Slot<'span'>>;
 };
 
-export type CarouselNavButtonProps = ComponentProps<Partial<CarouselNavButtonSlots>>;
+export type CarouselNavButtonProps = ComponentProps<Partial<CarouselNavButtonSlots>> & {
+  /**
+   * Zero-based index of the page this tab selects. Defaults to the index `CarouselNav` renders this item for, so pass
+   * it only when rendering the button some other way.
+   */
+  index?: number;
+};
 
 export type CarouselNavButtonState = ComponentState<CarouselNavButtonSlots> & {
   root: {
