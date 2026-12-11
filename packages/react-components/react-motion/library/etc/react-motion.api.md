@@ -30,7 +30,13 @@ export function createMotionComponentVariant<MotionParams extends Record<string,
 export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}>(value: PresenceMotion | PresenceMotionFn<MotionParams>): PresenceComponent<MotionParams>;
 
 // @public
-export function createPresenceComponentVariant<MotionParams extends Record<string, MotionParam> = {}>(component: PresenceComponent<MotionParams>, variantParams: Partial<MotionParams>): PresenceComponent<MotionParams>;
+export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}, InParams extends Record<string, MotionParam> = MotionParams, OutParams extends Record<string, MotionParam> = MotionParams>(value: PresenceMotionFn<MotionParams>, options: PresenceComponentOptions<MotionParams, InParams, OutParams>): PresenceComponent<MotionParams, InParams, OutParams>;
+
+// @public (undocumented)
+export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}>(value: PresenceMotionFn<MotionParams>, options: PresenceComponentOptions<MotionParams> | undefined): PresenceComponent<MotionParams>;
+
+// @public
+export function createPresenceComponentVariant<MotionParams extends Record<string, MotionParam> = {}, InParams extends Record<string, MotionParam> = MotionParams, OutParams extends Record<string, MotionParam> = MotionParams>(component: PresenceComponent<MotionParams, InParams, OutParams>, variantParams: Partial<MotionParams>): PresenceComponent<MotionParams, InParams, OutParams>;
 
 // @public (undocumented)
 export const curves: {
@@ -130,12 +136,23 @@ export const motionTokens: {
 };
 
 // @public (undocumented)
-export type PresenceComponent<MotionParams extends Record<string, MotionParam> = {}> = React_2.FC<PresenceComponentProps & MotionParams> & {
+export type PresenceComponent<MotionParams extends Record<string, MotionParam> = {}, InParams extends Record<string, MotionParam> = MotionParams, OutParams extends Record<string, MotionParam> = MotionParams> = React_2.FC<PresenceComponentProps & MotionParams> & {
     (props: PresenceComponentProps & MotionParams): JSXElement | null;
     [PRESENCE_MOTION_DEFINITION]: PresenceMotionFn<MotionParams>;
-    In: MotionComponent<MotionParams>;
-    Out: MotionComponent<MotionParams>;
+    In: MotionComponent<InParams>;
+    Out: MotionComponent<OutParams>;
 };
+
+// @public
+export type PresenceComponentOptions<MotionParams extends Record<string, MotionParam>, InParams extends Record<string, MotionParam> = MotionParams, OutParams extends Record<string, MotionParam> = MotionParams> = ([InParams] extends [MotionParams] ? {
+    mapInParams?: (params: InParams) => MotionParams;
+} : {
+    mapInParams: (params: InParams) => MotionParams;
+}) & ([OutParams] extends [MotionParams] ? {
+    mapOutParams?: (params: OutParams) => MotionParams;
+} : {
+    mapOutParams: (params: OutParams) => MotionParams;
+});
 
 // @public (undocumented)
 export type PresenceComponentProps = {

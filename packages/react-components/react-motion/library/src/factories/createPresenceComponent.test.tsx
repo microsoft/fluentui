@@ -1,8 +1,10 @@
 import { act, render } from '@testing-library/react';
 import * as React from 'react';
 
-import type { PresenceMotion } from '../types';
+import type { PresenceMotion, PresenceMotionFn } from '../types';
 import { createPresenceComponent } from './createPresenceComponent';
+import { createPresenceComponentVariant } from './createPresenceComponentVariant';
+import { createMotionComponentVariant } from './createMotionComponentVariant';
 import { PresenceGroupChildContext } from '../contexts/PresenceGroupChildContext';
 import { MotionBehaviourProvider } from '../contexts/MotionBehaviourContext';
 
@@ -539,6 +541,466 @@ describe('createPresenceComponent', () => {
 
       expect(animateMock).toHaveBeenCalledTimes(1);
       expect(animateMock).toHaveBeenCalledWith(exitKeyframes, options);
+    });
+  });
+
+  describe('directional parameter adapters', () => {
+    type TemporalFadeParams = {
+      fromOpacity?: number;
+      inOpacity?: number;
+      toOpacity?: number;
+      duration?: number;
+      exitDuration?: number;
+      easing?: string;
+      exitEasing?: string;
+      delay?: number;
+      exitDelay?: number;
+    };
+    type TemporalFadeInParams = {
+      fromOpacity?: number;
+      duration?: number;
+      easing?: string;
+      delay?: number;
+    };
+    type TemporalFadeOutParams = {
+      toOpacity?: number;
+      duration?: number;
+      easing?: string;
+      delay?: number;
+    };
+
+    const createTemporalFade = () => {
+      const fadeFn = jest.fn(
+        ({
+          fromOpacity = 0,
+          inOpacity = 1,
+          toOpacity = fromOpacity,
+          duration = 200,
+          exitDuration = duration,
+          easing = 'ease-out',
+          exitEasing = easing,
+          delay = 0,
+          exitDelay = delay,
+        }: { element: HTMLElement } & TemporalFadeParams): PresenceMotion => ({
+          enter: { keyframes: [{ opacity: fromOpacity }, { opacity: inOpacity }], duration, easing, delay },
+          exit: {
+            keyframes: [{ opacity: inOpacity }, { opacity: toOpacity }],
+            duration: exitDuration,
+            easing: exitEasing,
+            delay: exitDelay,
+          },
+        }),
+      );
+
+      const Fade = createPresenceComponent(fadeFn, {
+        mapInParams: ({ fromOpacity, duration, easing, delay }: TemporalFadeInParams) => ({
+          fromOpacity,
+          duration,
+          easing,
+          delay,
+        }),
+        mapOutParams: ({ toOpacity, duration, easing, delay }: TemporalFadeOutParams) => ({
+          toOpacity,
+          exitDuration: duration,
+          exitEasing: easing,
+          exitDelay: delay,
+        }),
+      });
+
+      return { Fade, fadeFn };
+    };
+
+    it('maps .In and .Out props with destructuring without masking variant defaults', () => {
+      const { Fade } = createTemporalFade();
+      const FadeSnappy = createPresenceComponentVariant(Fade, {
+        fromOpacity: 0.2,
+        toOpacity: 0.1,
+        duration: 150,
+        exitDuration: 100,
+        easing: 'linear',
+        exitEasing: 'ease-in',
+        delay: 25,
+        exitDelay: 10,
+      });
+
+      const { animateMock: inAnimate, ElementMock: InEl } = createElementMock();
+      render(
+        <FadeSnappy.In fromOpacity={0}>
+          <InEl />
+        </FadeSnappy.In>,
+      );
+      // Explicit 0 survives stripUndefined; omitted duration/easing/delay preserve variant defaults.
+      expect(inAnimate).toHaveBeenCalledWith([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 150,
+        easing: 'linear',
+        delay: 25,
+        fill: 'forwards',
+      });
+
+      const { animateMock: outAnimate, ElementMock: OutEl } = createElementMock();
+      render(
+        <FadeSnappy.Out duration={0}>
+          <OutEl />
+        </FadeSnappy.Out>,
+      );
+      // Single-axis .Out duration=0 maps to exitDuration=0; omitted toOpacity/easing/delay keep variant defaults.
+      expect(outAnimate).toHaveBeenCalledWith([{ opacity: 1 }, { opacity: 0.1 }], {
+        duration: 0,
+        easing: 'ease-in',
+        delay: 10,
+        fill: 'forwards',
+      });
+
+      // Explicit undefined on Root also preserves variant defaults (parity with .In/.Out).
+      const { animateMock: rootAnimate, ElementMock: RootEl } = createElementMock();
+      render(
+        <FadeSnappy visible appear duration={undefined}>
+          <RootEl />
+        </FadeSnappy>,
+      );
+      expect(rootAnimate).toHaveBeenCalledWith([{ opacity: 0.2 }, { opacity: 1 }], {
+        duration: 150,
+        easing: 'linear',
+        delay: 25,
+        fill: 'forwards',
+      });
+    });
+
+    it('gives strict runtime > motionVariant > presenceVariant precedence on .Out with createMotionComponentVariant', () => {
+      const { Fade } = createTemporalFade();
+      const FadeVariant = createPresenceComponentVariant(Fade, { duration: 250, exitDuration: 180 });
+      const SlowOut = createMotionComponentVariant(FadeVariant.Out, { duration: 500 });
+
+      const { animateMock: defaultOutAnimate, ElementMock: El1 } = createElementMock();
+      render(
+        <SlowOut>
+          <El1 />
+        </SlowOut>,
+      );
+      expect(defaultOutAnimate).toHaveBeenCalledWith([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 500,
+        easing: 'ease-out',
+        delay: 0,
+        fill: 'forwards',
+      });
+
+      const { animateMock: runtimeOutAnimate, ElementMock: El2 } = createElementMock();
+      render(
+        <SlowOut duration={300}>
+          <El2 />
+        </SlowOut>,
+      );
+      expect(runtimeOutAnimate).toHaveBeenCalledWith([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 300,
+        easing: 'ease-out',
+        delay: 0,
+        fill: 'forwards',
+      });
+
+      // Forwarding duration={undefined} preserves SlowOut's configured 500 instead of falling back to FadeVariant's 180.
+      const { animateMock: undefinedOutAnimate, ElementMock: El3 } = createElementMock();
+      render(
+        <SlowOut duration={undefined}>
+          <El3 />
+        </SlowOut>,
+      );
+      expect(undefinedOutAnimate).toHaveBeenCalledWith([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 500,
+        easing: 'ease-out',
+        delay: 0,
+        fill: 'forwards',
+      });
+
+      // Defined falsy duration={0} still overrides SlowOut's configured 500.
+      const { animateMock: zeroOutAnimate, ElementMock: El4 } = createElementMock();
+      render(
+        <SlowOut duration={0}>
+          <El4 />
+        </SlowOut>,
+      );
+      expect(zeroOutAnimate).toHaveBeenCalledWith([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 0,
+        easing: 'ease-out',
+        delay: 0,
+        fill: 'forwards',
+      });
+    });
+
+    it('drops unaccepted dynamic props on .In and .Out and never passes element to adapters', () => {
+      const seenInArgs: unknown[] = [];
+      const seenOutArgs: unknown[] = [];
+      const fadeFn = jest.fn(
+        ({
+          fromOpacity = 0,
+          toOpacity = fromOpacity,
+          exitDuration = 200,
+        }: { element: HTMLElement } & TemporalFadeParams) => ({
+          enter: { keyframes: [{ opacity: fromOpacity }, { opacity: 1 }], duration: 200 },
+          exit: { keyframes: [{ opacity: 1 }, { opacity: toOpacity }], duration: exitDuration },
+        }),
+      );
+
+      const Fade = createPresenceComponent(fadeFn, {
+        mapInParams: (params: TemporalFadeInParams) => {
+          seenInArgs.push(params);
+          return { fromOpacity: params.fromOpacity, duration: params.duration };
+        },
+        mapOutParams: (params: TemporalFadeOutParams) => {
+          seenOutArgs.push(params);
+          return { toOpacity: params.toOpacity, exitDuration: params.duration };
+        },
+      });
+      const FadeVariant = createPresenceComponentVariant(Fade, { fromOpacity: 0.4, toOpacity: 0.2, exitDuration: 120 });
+
+      const DynamicIn = FadeVariant.In as unknown as React.ComponentType<Record<string, unknown>>;
+      const DynamicOut = FadeVariant.Out as unknown as React.ComponentType<Record<string, unknown>>;
+      const { animateMock: inAnimate, ElementMock: InEl } = createElementMock();
+      render(
+        <DynamicIn toOpacity={0.9} exitDuration={999}>
+          <InEl />
+        </DynamicIn>,
+      );
+      expect(seenInArgs[0]).not.toHaveProperty('element');
+      expect(inAnimate).toHaveBeenCalledWith([{ opacity: 0.4 }, { opacity: 1 }], { duration: 200, fill: 'forwards' });
+
+      const { animateMock: outAnimate, ElementMock: OutEl } = createElementMock();
+      render(
+        <DynamicOut fromOpacity={0.9} exitDuration={999}>
+          <OutEl />
+        </DynamicOut>,
+      );
+      expect(seenOutArgs[0]).not.toHaveProperty('element');
+      expect(outAnimate).toHaveBeenCalledWith([{ opacity: 1 }, { opacity: 0.2 }], { duration: 120, fill: 'forwards' });
+    });
+
+    it('composes multi-axis Slide props consistently across presence variants and motion variants of .In/.Out', () => {
+      type SlideParams = {
+        fromX?: string;
+        fromY?: string;
+        toX?: string;
+        toY?: string;
+        duration?: number;
+        exitDuration?: number;
+      };
+      type SlideInParams = { fromX?: string; fromY?: string; duration?: number };
+      type SlideOutParams = { toX?: string; toY?: string; duration?: number };
+
+      const slideFn: PresenceMotionFn<SlideParams> = ({
+        fromX = '0px',
+        fromY = '0px',
+        toX,
+        toY,
+        duration = 200,
+        exitDuration = duration,
+      }) => {
+        const hasExplicitTo = toX !== undefined || toY !== undefined;
+        const resolvedToX = hasExplicitTo ? toX ?? '0px' : fromX;
+        const resolvedToY = hasExplicitTo ? toY ?? '0px' : fromY;
+
+        return {
+          enter: { keyframes: [{ translate: `${fromX} ${fromY}` }, { translate: '0px 0px' }], duration },
+          exit: {
+            keyframes: [{ translate: '0px 0px' }, { translate: `${resolvedToX} ${resolvedToY}` }],
+            duration: exitDuration,
+          },
+        };
+      };
+
+      const Slide = createPresenceComponent(slideFn, {
+        mapInParams: ({ fromX, fromY, duration }: SlideInParams) => ({ fromX, fromY, duration }),
+        mapOutParams: ({ toX, toY, duration }: SlideOutParams) => ({ toX, toY, exitDuration: duration }),
+      });
+
+      // Base component: local hasExplicitTo prevents fromY from leaking into toY when toX is authored.
+      const { animateMock: baseExit, ElementMock: BaseEl } = createElementMock();
+      const { rerender } = render(
+        <Slide visible fromX="16px" fromY="24px" toX="32px">
+          <BaseEl />
+        </Slide>,
+      );
+      baseExit.mockClear();
+      rerender(
+        <Slide visible={false} fromX="16px" fromY="24px" toX="32px">
+          <BaseEl />
+        </Slide>,
+      );
+      expect(baseExit).toHaveBeenCalledWith([{ translate: '0px 0px' }, { translate: '32px 0px' }], {
+        duration: 200,
+        fill: 'forwards',
+      });
+
+      // Split-axis composition matches between createPresenceComponentVariant(Slide, { fromY }).In
+      // and createMotionComponentVariant(Slide.In, { fromY }): overriding fromX composes diagonally.
+      const SlideUp = createPresenceComponentVariant(Slide, { fromY: '20px' });
+      const SlideUpInMotionVariant = createMotionComponentVariant(Slide.In, { fromY: '20px' });
+
+      const { animateMock: presenceIn, ElementMock: PresenceInEl } = createElementMock();
+      render(
+        <SlideUp.In fromX="10px">
+          <PresenceInEl />
+        </SlideUp.In>,
+      );
+
+      const { animateMock: motionIn, ElementMock: MotionInEl } = createElementMock();
+      render(
+        <SlideUpInMotionVariant fromX="10px">
+          <MotionInEl />
+        </SlideUpInMotionVariant>,
+      );
+
+      expect(presenceIn).toHaveBeenCalledWith([{ translate: '10px 20px' }, { translate: '0px 0px' }], {
+        duration: 200,
+        fill: 'forwards',
+      });
+      expect(motionIn).toHaveBeenCalledWith([{ translate: '10px 20px' }, { translate: '0px 0px' }], {
+        duration: 200,
+        fill: 'forwards',
+      });
+
+      // .Out on SlideUp mirrors fromY='20px' when omitted, and exits to '32px 0px' when toX is authored.
+      const { animateMock: outMirror, ElementMock: MirrorEl } = createElementMock();
+      render(
+        <SlideUp.Out>
+          <MirrorEl />
+        </SlideUp.Out>,
+      );
+      expect(outMirror).toHaveBeenCalledWith([{ translate: '0px 0px' }, { translate: '0px 20px' }], {
+        duration: 200,
+        fill: 'forwards',
+      });
+
+      const { animateMock: outOverride, ElementMock: OverrideEl } = createElementMock();
+      render(
+        <SlideUp.Out toX="32px">
+          <OverrideEl />
+        </SlideUp.Out>,
+      );
+      expect(outOverride).toHaveBeenCalledWith([{ translate: '0px 0px' }, { translate: '32px 0px' }], {
+        duration: 200,
+        fill: 'forwards',
+      });
+
+      // .Out motion variant matches presence variant with mapped exit defaults (toX + duration -> exitDuration).
+      const SlideOutPresenceVariant = createPresenceComponentVariant(Slide, { toX: '24px', exitDuration: 150 });
+      const SlideOutMotionVariant = createMotionComponentVariant(Slide.Out, { toX: '24px', duration: 150 });
+
+      const { animateMock: presenceOut, ElementMock: PresenceOutEl } = createElementMock();
+      render(
+        <SlideOutPresenceVariant.Out toY="12px">
+          <PresenceOutEl />
+        </SlideOutPresenceVariant.Out>,
+      );
+
+      const { animateMock: motionOut, ElementMock: MotionOutEl } = createElementMock();
+      render(
+        <SlideOutMotionVariant toY="12px">
+          <MotionOutEl />
+        </SlideOutMotionVariant>,
+      );
+
+      expect(presenceOut).toHaveBeenCalledWith([{ translate: '0px 0px' }, { translate: '24px 12px' }], {
+        duration: 150,
+        fill: 'forwards',
+      });
+      expect(motionOut).toHaveBeenCalledWith([{ translate: '0px 0px' }, { translate: '24px 12px' }], {
+        duration: 150,
+        fill: 'forwards',
+      });
+    });
+
+    it('snapshots options at creation time so post-call mutation has no effect', () => {
+      const opts = {
+        mapOutParams: ({ duration }: TemporalFadeOutParams) => ({ exitDuration: duration }),
+      };
+      const fadeFn: PresenceMotionFn<TemporalFadeParams> = ({ duration = 200, exitDuration = duration }) => ({
+        enter: { keyframes: enterKeyframes, duration },
+        exit: { keyframes: exitKeyframes, duration: exitDuration },
+      });
+
+      const Fade = createPresenceComponent(fadeFn, opts);
+      opts.mapOutParams = () => ({ exitDuration: 9999 });
+
+      const { animateMock, ElementMock } = createElementMock();
+      render(
+        <Fade.Out duration={123}>
+          <ElementMock />
+        </Fade.Out>,
+      );
+      expect(animateMock).toHaveBeenCalledWith(exitKeyframes, { duration: 123, fill: 'forwards' });
+    });
+
+    it('normalizes own undefined keys consistently across configured base and empty variant, while preserving legacy passthrough', () => {
+      type InspectParams = { duration?: number; easing?: string; delay?: number };
+      const observed: Record<string, unknown>[] = [];
+      const recordFn: PresenceMotionFn<InspectParams> = ({ element: _element, ...rest }) => {
+        observed.push(rest);
+        return motion;
+      };
+
+      // Configured with mapInParams only: Root and unadapted .Out strip own undefined keys,
+      // matching createPresenceComponentVariant(Base, {}) while keeping defined falsy values (0, "").
+      const WithInOnly = createPresenceComponent(recordFn, {
+        mapInParams: ({ duration, easing }: Pick<InspectParams, 'duration' | 'easing'>) => ({ duration, easing }),
+      });
+      const EmptyVariant = createPresenceComponentVariant(WithInOnly, {});
+
+      for (const Comp of [WithInOnly, EmptyVariant]) {
+        observed.length = 0;
+        const { ElementMock: RootEl } = createElementMock();
+        render(
+          <Comp visible duration={undefined} delay={0} easing="">
+            <RootEl />
+          </Comp>,
+        );
+        expect('duration' in observed[0]).toBe(false);
+        expect(observed[0]).toEqual({ delay: 0, easing: '' });
+
+        observed.length = 0;
+        const { ElementMock: OutEl } = createElementMock();
+        render(
+          <Comp.Out duration={undefined} delay={0} easing="">
+            <OutEl />
+          </Comp.Out>,
+        );
+        expect('duration' in observed[0]).toBe(false);
+        expect(observed[0]).toEqual({ delay: 0, easing: '' });
+      }
+
+      // Configured with empty options object {}: Root, .In, and .Out all normalize own undefined keys.
+      const WithEmptyOpts = createPresenceComponent(recordFn, {});
+      observed.length = 0;
+      const { ElementMock: EmptyRootEl } = createElementMock();
+      render(
+        <WithEmptyOpts visible duration={undefined} delay={0}>
+          <EmptyRootEl />
+        </WithEmptyOpts>,
+      );
+      expect('duration' in observed[0]).toBe(false);
+      expect(observed[0]).toEqual({ delay: 0 });
+
+      // Legacy no-options and explicit undefined preserve own undefined keys for backwards compatibility.
+      for (const LegacyComp of [createPresenceComponent(recordFn), createPresenceComponent(recordFn, undefined)]) {
+        observed.length = 0;
+        const { ElementMock: LegacyRootEl } = createElementMock();
+        render(
+          <LegacyComp visible duration={undefined} delay={0}>
+            <LegacyRootEl />
+          </LegacyComp>,
+        );
+        expect('duration' in observed[0]).toBe(true);
+        expect(observed[0].duration).toBeUndefined();
+        expect(observed[0].delay).toBe(0);
+
+        observed.length = 0;
+        const { ElementMock: LegacyOutEl } = createElementMock();
+        render(
+          <LegacyComp.Out duration={undefined} delay={0}>
+            <LegacyOutEl />
+          </LegacyComp.Out>,
+        );
+        expect('duration' in observed[0]).toBe(true);
+        expect(observed[0].duration).toBeUndefined();
+      }
     });
   });
 });

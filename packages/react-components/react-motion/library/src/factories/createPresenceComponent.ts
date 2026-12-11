@@ -19,6 +19,7 @@ import type {
   AnimationHandle,
 } from '../types';
 import { useMotionBehaviourContext } from '../contexts/MotionBehaviourContext';
+import { stripUndefined } from '../utils/stripUndefined';
 import type { MotionComponent } from './createMotionComponent';
 import { createMotionComponent } from './createMotionComponent';
 
@@ -28,6 +29,66 @@ import { createMotionComponent } from './createMotionComponent';
  * @internal
  */
 export const PRESENCE_MOTION_DEFINITION = Symbol('PRESENCE_MOTION_DEFINITION');
+
+/**
+ * A private symbol to store the base motion function, accumulated variant defaults, and parameter options
+ * so nested `createPresenceComponentVariant` calls compose flatly without stacking wrappers.
+ *
+ * @internal
+ */
+export const PRESENCE_COMPONENT_CONFIG = Symbol('PRESENCE_COMPONENT_CONFIG');
+
+/**
+ * Directional parameter adapters for function-based presence components.
+ *
+ * `mapInParams` / `mapOutParams` narrow and map `.In` / `.Out` runtime props into `MotionParams`
+ * before merging with variant defaults. Each adapter is optional when its directional parameter type
+ * is assignable to `MotionParams` and required otherwise. Own keys with `undefined` values in the
+ * returned object are omitted so optional destructuring never masks variant defaults. Adapters should
+ * act as pure mappers and not supply default values (defaults belong in the motion function or variant params).
+ *
+ * For directional prop narrowing on `.In` / `.Out`, annotate the `PresenceMotionFn<MotionParams>` and
+ * omit explicit type arguments on `createPresenceComponent(fn, options)` so TypeScript infers
+ * `MotionParams`, `InParams`, and `OutParams`, or pass all explicit directional type arguments
+ * (`createPresenceComponent<MotionParams, InParams, OutParams>(...)`). Supplying only `<MotionParams>`
+ * causes TypeScript to default `InParams` and `OutParams` to `MotionParams` instead of inferring them
+ * from the adapters.
+ */
+export type PresenceComponentOptions<
+  MotionParams extends Record<string, MotionParam>,
+  InParams extends Record<string, MotionParam> = MotionParams,
+  OutParams extends Record<string, MotionParam> = MotionParams,
+> = ([InParams] extends [MotionParams]
+  ? {
+      /** Maps `.In` runtime parameters into `MotionParams` before merging with variant defaults. */
+      mapInParams?: (params: InParams) => MotionParams;
+    }
+  : {
+      /** Maps `.In` runtime parameters into `MotionParams` before merging with variant defaults. */
+      mapInParams: (params: InParams) => MotionParams;
+    }) &
+  ([OutParams] extends [MotionParams]
+    ? {
+        /** Maps `.Out` runtime parameters into `MotionParams` before merging with variant defaults. */
+        mapOutParams?: (params: OutParams) => MotionParams;
+      }
+    : {
+        /** Maps `.Out` runtime parameters into `MotionParams` before merging with variant defaults. */
+        mapOutParams: (params: OutParams) => MotionParams;
+      });
+
+/**
+ * @internal
+ */
+export type PresenceComponentConfig<
+  MotionParams extends Record<string, MotionParam>,
+  InParams extends Record<string, MotionParam> = MotionParams,
+  OutParams extends Record<string, MotionParam> = MotionParams,
+> = {
+  baseFn: PresenceMotionFn<MotionParams>;
+  defaults: Partial<MotionParams>;
+  options?: PresenceComponentOptions<MotionParams, InParams, OutParams>;
+};
 
 export type PresenceComponentProps = {
   /**
@@ -81,21 +142,69 @@ export type PresenceComponentProps = {
   unmountOnExit?: boolean;
 };
 
-export type PresenceComponent<MotionParams extends Record<string, MotionParam> = {}> = React.FC<
-  PresenceComponentProps & MotionParams
-> & {
+export type PresenceComponent<
+  MotionParams extends Record<string, MotionParam> = {},
+  InParams extends Record<string, MotionParam> = MotionParams,
+  OutParams extends Record<string, MotionParam> = MotionParams,
+> = React.FC<PresenceComponentProps & MotionParams> & {
   (props: PresenceComponentProps & MotionParams): JSXElement | null;
   [PRESENCE_MOTION_DEFINITION]: PresenceMotionFn<MotionParams>;
-  In: MotionComponent<MotionParams>;
-  Out: MotionComponent<MotionParams>;
+  In: MotionComponent<InParams>;
+  Out: MotionComponent<OutParams>;
 };
 
 const INTERRUPTABLE_MOTION_SYMBOL = Symbol.for('interruptablePresence');
 
 export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}>(
   value: PresenceMotion | PresenceMotionFn<MotionParams>,
-): PresenceComponent<MotionParams> {
-  return Object.assign(
+): PresenceComponent<MotionParams>;
+/**
+ * Creates a presence component with directional parameter adapters for `.In` and `.Out`.
+ *
+ * To preserve directional type inference for `.In` and `.Out`, type the motion function directly
+ * (`const fn: PresenceMotionFn<MotionParams> = ...`) and omit explicit type arguments on this call,
+ * or pass all three type arguments (`<MotionParams, InParams, OutParams>`). Passing only
+ * `<MotionParams>` defaults `InParams` and `OutParams` to `MotionParams`.
+ */
+export function createPresenceComponent<
+  MotionParams extends Record<string, MotionParam> = {},
+  InParams extends Record<string, MotionParam> = MotionParams,
+  OutParams extends Record<string, MotionParam> = MotionParams,
+>(
+  value: PresenceMotionFn<MotionParams>,
+  options: PresenceComponentOptions<MotionParams, InParams, OutParams>,
+): PresenceComponent<MotionParams, InParams, OutParams>;
+export function createPresenceComponent<MotionParams extends Record<string, MotionParam> = {}>(
+  value: PresenceMotionFn<MotionParams>,
+  options: PresenceComponentOptions<MotionParams> | undefined,
+): PresenceComponent<MotionParams>;
+export function createPresenceComponent<
+  MotionParams extends Record<string, MotionParam> = {},
+  InParams extends Record<string, MotionParam> = MotionParams,
+  OutParams extends Record<string, MotionParam> = MotionParams,
+>(
+  value: PresenceMotion | PresenceMotionFn<MotionParams>,
+  options?: PresenceComponentOptions<MotionParams, InParams, OutParams>,
+): PresenceComponent<MotionParams, InParams, OutParams> {
+  const mapInParams = options?.mapInParams;
+  const mapOutParams = options?.mapOutParams;
+  const snapshotOptions =
+    options !== undefined
+      ? ({ mapInParams, mapOutParams } as PresenceComponentOptions<MotionParams, InParams, OutParams>)
+      : undefined;
+
+  const resolvedFn: PresenceMotionFn<MotionParams> | undefined =
+    typeof value === 'function'
+      ? snapshotOptions !== undefined
+        ? ({ element, ...params }) =>
+            value({
+              ...stripUndefined<MotionParams>(params as unknown as Partial<MotionParams>),
+              element,
+            } as { element: HTMLElement } & MotionParams)
+        : value
+      : undefined;
+
+  const component = Object.assign(
     (props: PresenceComponentProps & MotionParams) => {
       const itemContext = React.useContext(PresenceGroupChildContext);
       const merged = { ...itemContext, ...props };
@@ -178,8 +287,9 @@ export function createPresenceComponent<MotionParams extends Record<string, Moti
             handleRef.current = undefined;
           }
 
-          const presenceMotion =
-            typeof value === 'function' ? value({ element, ...optionsRef.current.params }) : (value as PresenceMotion);
+          const presenceMotion = resolvedFn
+            ? resolvedFn({ element, ...optionsRef.current.params })
+            : (value as PresenceMotion);
           const IS_EXPERIMENTAL_INTERRUPTIBLE_MOTION = (
             presenceMotion as PresenceMotion & { [INTERRUPTABLE_MOTION_SYMBOL]?: boolean }
           )[INTERRUPTABLE_MOTION_SYMBOL];
@@ -262,22 +372,52 @@ export function createPresenceComponent<MotionParams extends Record<string, Moti
     {
       // Heads up!
       // Always normalize it to a function to simplify types
-      [PRESENCE_MOTION_DEFINITION]: typeof value === 'function' ? value : () => value,
+      [PRESENCE_MOTION_DEFINITION]: resolvedFn ?? (() => value as PresenceMotion),
     },
     {
       // Wrap `enter` in its own motion component as a static method, e.g. <Fade.In>
-      In: createMotionComponent(
-        // If we have a motion function, wrap it to forward the runtime params and pick `enter`.
+      In: createMotionComponent<InParams>(
+        // If we have a motion function, wrap it to adapt/forward the runtime params and pick `enter`.
         // Otherwise, pass the `enter` motion object directly.
-        typeof value === 'function' ? (...args: Parameters<typeof value>) => value(...args).enter : value.enter,
+        resolvedFn
+          ? mapInParams
+            ? ({ element, ...inParams }) =>
+                resolvedFn({
+                  ...mapInParams(inParams as unknown as InParams),
+                  element,
+                } as { element: HTMLElement } & MotionParams).enter
+            : (...args) => resolvedFn(...(args as unknown as Parameters<PresenceMotionFn<MotionParams>>)).enter
+          : (value as PresenceMotion).enter,
       ),
 
       // Wrap `exit` in its own motion component as a static method, e.g. <Fade.Out>
-      Out: createMotionComponent(
-        // If we have a motion function, wrap it to forward the runtime params and pick `exit`.
+      Out: createMotionComponent<OutParams>(
+        // If we have a motion function, wrap it to adapt/forward the runtime params and pick `exit`.
         // Otherwise, pass the `exit` motion object directly.
-        typeof value === 'function' ? (...args: Parameters<typeof value>) => value(...args).exit : value.exit,
+        resolvedFn
+          ? mapOutParams
+            ? ({ element, ...outParams }) =>
+                resolvedFn({
+                  ...mapOutParams(outParams as unknown as OutParams),
+                  element,
+                } as { element: HTMLElement } & MotionParams).exit
+            : (...args) => resolvedFn(...(args as unknown as Parameters<PresenceMotionFn<MotionParams>>)).exit
+          : (value as PresenceMotion).exit,
       ),
     },
   );
+
+  if (typeof value === 'function' && snapshotOptions !== undefined) {
+    (
+      component as PresenceComponent<MotionParams, InParams, OutParams> & {
+        [PRESENCE_COMPONENT_CONFIG]?: PresenceComponentConfig<MotionParams, InParams, OutParams>;
+      }
+    )[PRESENCE_COMPONENT_CONFIG] = {
+      baseFn: value,
+      defaults: {},
+      options: snapshotOptions,
+    };
+  }
+
+  return component;
 }
