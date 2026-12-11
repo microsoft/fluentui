@@ -15,7 +15,11 @@ is simply a layout component.
 > available on a permanent surface too. One of the ways to do this in an application is to implement a notification
 > centre.
 
-For live region debugging help, check our [Debugging Notifications](./?path=/docs/concepts-developer-accessibility-notification-debugging--docs) docs page.
+Each `Toaster` position renders `focusgroup="toolbar block itemcontrols"`, so once focus is inside the toasts the Up and
+Down arrow keys move between them. Browsers with native `focusgroup` support handle this directly; if your app targets
+browsers without native support, initialize the
+[`@microsoft/focusgroup-polyfill`](https://www.npmjs.com/package/@microsoft/focusgroup-polyfill) (this Storybook does).
+The polyfill skips initialization when native support is present.
 
 ## Best practices
 

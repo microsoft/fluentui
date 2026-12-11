@@ -1,5 +1,20 @@
 # RFC: Headless Components
 
+> **Status: historical.** This RFC records the original proposal. The package shipped as
+> [`@fluentui/react-headless-components-preview`](../../../../../../packages/react-components/react-headless-components-preview/library/README.md),
+> which differs from it:
+>
+> - The package name has a `-preview` suffix, and components are imported from kebab-case subpaths
+>   (`@fluentui/react-headless-components-preview/button`, `/menu-button`), not PascalCase ones.
+> - The root entry point exports nothing (`{}`); there is no barrel.
+> - Some components are headless-native rather than wrappers of the v9 hooks: `Dialog` (native `<dialog>`), `Calendar`,
+>   `DatePicker`, `TimePicker` and `Carousel`. Overlays use the browser top layer (Popover API, `<dialog>`).
+> - Positioning is hybrid: CSS anchor positioning, with a fallback to the `@fluentui/react-positioning` engine
+>   (see the [positioning RFC](../../../../../../packages/react-components/react-headless-components-preview/library/docs/rfc-positioning-strategy.md)).
+>
+> See the package's [`docs/Spec.md`](../../../../../../packages/react-components/react-headless-components-preview/library/docs/Spec.md)
+> for the current contract, including the `data-*` attributes.
+
 ## Contributors
 
 - @dmytrokirpa

@@ -18,7 +18,9 @@ Each hook does one job, and a component composes only the ones it needs:
 | `useLayerPresence`        | Whether to render the element, keeping it mounted while it animates out.                                       |
 | `useLayerEscape`          | Closes the element on Escape where the browser doesn't, or reports every Escape so the consumer can veto it.   |
 
-`useLayerPresence` and `useLayerEscape` land in #37018, together with their first consumers. This spec describes the whole stack.
+`useLayerPresence` and `useLayerEscape` landed in #37018, together with their first consumers. This spec describes the whole stack.
+
+> **Proposed, not shipped:** the Popover `mode` prop (`auto`, `manual` or `hint`) from #37019 hasn't landed. Text marked _Proposed (#37019)_ describes it; today Popover is always `auto`, or a modal `<dialog>` with `inertTrapFocus`.
 
 No positioning: overlays compose them with `usePositioning`.
 
@@ -164,11 +166,11 @@ Browsers without `popover="hint"` (Safari ≤ 26.5) treat it as `manual`, so a h
 
 - **Exit.** A closing element stays mounted until its close event has fired and finite animations on the element and its pseudo-elements (`::backdrop`, `::before`, `::after`) end; animations on descendants are not awaited. `close()` and `hidePopover()` queue `close` / `toggle`, so the element's own `onClose` / `onToggle` handlers still run after a React close; a modal waits for `close`, which comes after `toggle` where dialogs fire both. The animation check (`waitForAnimations`) is master's `DialogSurface` exit check from #36842, moved into a util; it is not new behaviour. An element that never opened unmounts right away. Opening adds a render only when enter animations run.
 - **Exit styles.** Keep the element displayed and in the top layer while it animates out: `transition: display … allow-discrete, overlay … allow-discrete`, or `display` keyframes. Target the exit with `:not([data-open])`, add `pointer-events: none` there so the fading element ignores clicks, and handle `prefers-reduced-motion` in CSS.
-- **`popover` attribute changed while open** (e.g. Popover `mode`). The browser hides the element; it is shown again with the new value, and no close is reported.
+- **`popover` attribute changed while open** (e.g. the proposed Popover `mode`, #37019). The browser hides the element; it is shown again with the new value, and no close is reported.
 - **Switching between `modal` and a popover mode while open** (`useDialogLayerOpenState`, e.g. Popover `inertTrapFocus`). To `modal`: the popover is hidden and the element is shown again as a modal. From `modal`: it stays modal until it closes, with a dev warning, and opens in the new mode next time. No close is reported either way.
 - **Element replaced or mounted late.** A new element (changed `key`, or rendered after `open` became true) is shown, with `onShow` as on any other open. An exiting element that is replaced or removed finishes its exit.
 - **Element rendered only while open.** Listeners attach when it appears.
-- **Listeners.** Element listeners only, added once per element and event set. Closed layers that stay mounted (Tooltip, Menu) add no document listeners; `useLayerEscape` with `listen: 'document'` adds one only while open.
+- **Listeners.** Element listeners only, added once per element and event set. Closed layers that stay mounted (Tooltip with `alwaysRendered`) add no document listeners; `useLayerEscape` with `listen: 'document'` adds one only while open.
 - **SSR.** Renders hidden (`popover` attribute or closed `<dialog>`) and is shown in a layout effect after hydration.
 
 ## Focus return
@@ -222,31 +224,32 @@ const { onKeyDown } = useLayerEscape(elementRef, {
 Focus on open and Tab order are the browser's:
 
 - `showModal()` focuses `[autofocus]` or the dialog, and `close()` returns focus. Tab can leave a modal through the browser chrome.
-- `showPopover()` focuses an `[autofocus]` element and otherwise leaves focus alone. React's `autoFocus` prop runs on mount, before the popover is shown, so it doesn't help.
+- `showPopover()` focuses an `[autofocus]` element and otherwise leaves focus alone; on a `<dialog>` element it runs the dialog focusing steps instead, as `showModal()` does. React's `autoFocus` prop runs on mount, before the popover is shown, so it doesn't help.
 
 ## Consumers
 
-Each component composes the hooks it needs. This is the state after #37019; #36910 moves the components onto the open-state and focus-return hooks, #37018 adds `useLayerPresence` and `useLayerEscape`, and #37019 adds Popover `mode`.
+Each component composes the hooks it needs. This is the shipped state: #36910 moved the components onto the open-state and focus-return hooks, and #37018 added `useLayerPresence` and `useLayerEscape`. #37019 (Popover `mode`) is proposed and not landed.
 
-- **Popover / TeachingPopover / InfoLabel.** `useDialogLayerOpenState` with `mode: inertTrapFocus ? 'modal' : mode` and `returnFocus: { target: triggerRef }`, and `useLayerPresence`. `useLayerEscape` closes a `manual` surface on Escape. `PopoverTrigger` keeps its own Escape handler for focus on the trigger.
+- **Popover / TeachingPopover / InfoLabel.** `useDialogLayerOpenState` with `mode: inertTrapFocus ? 'modal' : 'auto'` and `returnFocus: { target: triggerRef }`, and `useLayerPresence`. No `useLayerEscape`: the browser handles Escape in both modes. `PopoverTrigger` keeps its own Escape handler for focus on the trigger. _Proposed (#37019):_ `mode: inertTrapFocus ? 'modal' : mode`, with `useLayerEscape` closing a `manual` surface on Escape.
 - **Dialog / Drawer.** `useDialogLayerOpenState` with `'modal'`, or `'manual'` when non-modal, and `useLayerPresence`. Browser opens and closes are reported as `surfaceToggle`. `useLayerEscape` with `when: 'always'` reports every Escape as `escapeKeyDown`, skipping Escape from a layer nested inside. As on master, `DialogSurface` blocks the browser closing a modal on Escape so `onOpenChange` can veto, and locks scroll. `returnFocus: { when: 'always' }` returns focus to the element focused before a non-modal dialog opened; a modal dialog's `close()` returns it natively.
-- **Tooltip.** `useLayerOpenState` with `mode: 'hint'`, `useLayerPresence`, and `useLayerEscape` with `listen: 'document'` and `when: 'always'`, which closes only the tooltip on Escape, before an enclosing `DialogSurface` sees it, with or without `hint` support. Stays mounted so `aria-labelledby` / `aria-describedby` resolve.
-- **Menu.** `useLayerOpenState` with `mode: 'auto'`. Stays mounted; `onShow` re-applies `focusgroup` and focuses the first enabled item. `useMenu` returns focus. Browser closes are reported as `clickOutside`.
+- **Tooltip.** `useLayerOpenState` with `mode: 'hint'`, `useLayerPresence`, and `useLayerEscape` with `listen: 'document'` and `when: 'always'`, which closes only the tooltip on Escape, before an enclosing `DialogSurface` sees it, with or without `hint` support. Stays mounted while closed only with `alwaysRendered`, so `aria-labelledby` / `aria-describedby` resolve.
+- **Menu.** `useLayerOpenState` (in `useMenuPopover`) with `mode: 'auto'`, and `useLayerPresence` (in `useMenu`): `MenuPopover` is rendered only while open or closing. `onShow` re-applies `focusgroup` and focuses the first enabled item. `useMenu` returns focus. Browser closes are reported as `clickOutside`.
 - **Combobox / Dropdown / TagPicker listbox.** `useLayerOpenState` with `mode: 'auto'`. Combobox and Dropdown render the listbox while `shouldRenderListbox` from `useLayerPresence` is true. Focus stays on the trigger.
-- **Toaster.** Each toast position is a `manual` popover, shown while it has toasts. Escape on the toaster closes all toasts, unless a layer inside already handled it.
+- **DatePicker.** `useLayerOpenState` with `mode: 'manual'` on the popup surface (`popover="manual"`), which is rendered only while open and positioned by `usePositioning`. The surface handles Escape itself (public reason `'escape'`). A browser open (`native-open`) or close (a `toggle` to closed, which `useLayerOpenState` reports as `light-dismiss` for every popover) is surfaced with the public reason `'outsideClick'`.
+- **Toaster.** Each toast position is a `manual` popover (`useLayerOpenState` with `mode: 'manual'`), shown while it has toasts. Escape on the toaster closes all toasts, unless a layer inside already handled it.
 
 ## Changes from master
 
-| PR     | Area                                                        | Master                                                                                                               | Now                                                                        |
-| ------ | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| #36910 | Popover kept `open` after a browser dismiss                 | shown again                                                                                                          | stays closed, with a dev warning; use `mode="manual"` to prevent dismissal |
-| #36910 | Modal Dialog native close (`<form method="dialog">`)        | closes, not reported, so React state goes out of sync                                                                | closes, reported as `surfaceToggle`                                        |
-| #36910 | Native opens (`popovertarget`, `commandfor`, `showModal()`) | non-modal Dialog synced as `surfaceToggle`; Popover unreachable while closed                                         | also modal Dialog, where dialogs fire `toggle` (Chromium 132+)             |
-| #37018 | Escape in a layer nested in a `DialogSurface`               | the outer dialog closed too, unless a nested handler called `preventDefault()`; popovers the browser closes never do | only the inner one closes                                                  |
-| #37018 | Tooltip Escape                                              | ignored where `hint` is unsupported; inside a `DialogSurface`, closed the dialog                                     | closes only the tooltip                                                    |
-| #37018 | Popover exit                                                | unmounted once the browser reported the close                                                                        | also waits for exit animations, like `DialogSurface`                       |
-| #37018 | Tooltip, Dropdown and Combobox exit                         | unmounted as soon as they closed                                                                                     | wait for exit animations                                                   |
-| #37019 | Popover `mode`                                              | always `auto`                                                                                                        | `auto`, `manual` or `hint`; a `manual` surface closes on Escape            |
+| PR     | Area                                                        | Master                                                                                                               | Now                                                                      |
+| ------ | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| #36910 | Popover kept `open` after a browser dismiss                 | shown again                                                                                                          | stays closed, with a dev warning (`mode="manual"` is proposed in #37019) |
+| #36910 | Modal Dialog native close (`<form method="dialog">`)        | closes, not reported, so React state goes out of sync                                                                | closes, reported as `surfaceToggle`                                      |
+| #36910 | Native opens (`popovertarget`, `commandfor`, `showModal()`) | non-modal Dialog synced as `surfaceToggle`; Popover unreachable while closed                                         | also modal Dialog, where dialogs fire `toggle` (Chromium 132+)           |
+| #37018 | Escape in a layer nested in a `DialogSurface`               | the outer dialog closed too, unless a nested handler called `preventDefault()`; popovers the browser closes never do | only the inner one closes                                                |
+| #37018 | Tooltip Escape                                              | ignored where `hint` is unsupported; inside a `DialogSurface`, closed the dialog                                     | closes only the tooltip                                                  |
+| #37018 | Popover exit                                                | unmounted once the browser reported the close                                                                        | also waits for exit animations, like `DialogSurface`                     |
+| #37018 | Tooltip, Dropdown and Combobox exit                         | unmounted as soon as they closed                                                                                     | wait for exit animations                                                 |
+| #37019 | Popover `mode` (_proposed, not landed_)                     | always `auto`                                                                                                        | `auto`, `manual` or `hint`; a `manual` surface closes on Escape          |
 
 ## Stacking and nesting
 

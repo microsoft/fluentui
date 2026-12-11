@@ -1,5 +1,12 @@
 # RFC: Positioning strategy for headless components
 
+> **Status: implemented; kept as a historical record.** Option C landed: `usePositioning` falls back to the
+> `@fluentui/react-positioning` engine ([#36841](https://github.com/microsoft/fluentui/pull/36841)), and that engine no
+> longer uses Floating UI ([#36951](https://github.com/microsoft/fluentui/pull/36951),
+> [#37069](https://github.com/microsoft/fluentui/pull/37069)). The descriptions of the current behavior below ("today")
+> describe the package before those changes. For the shipped behavior, see [Positioning in popover-spec.md](./popover-spec.md#positioning)
+> and the `usePositioning` docs in `src/hooks/usePositioning/usePositioning.ts`.
+
 ---
 
 Contributors: [@mainframev](https://github.com/mainframev)

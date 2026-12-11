@@ -334,10 +334,18 @@ middle PR:
    - do not add headless-package dependencies to a component package
    - do not introduce dependencies between Tier 3 component packages; move
      genuinely shared behavior to the appropriate utility/shared-context layer
-   - preserve the existing root export map unless adding an intentional new
-     package subpath
-   - if a new subpath is added, add matching `types`, `node`, `import`, and
-     `require` entries and ensure its built files are included by `files`
+   - do not hand-edit `exports`, `main`, `module`, or `typings`: the
+     `export-maps-sync` generator regenerates them from the component's
+     `library/project.json#metadata.exportMap` whenever `yarn nx sync` runs, so
+     manual export-map edits are overwritten
+   - symbols added to the existing root barrel (`library/src/index.ts`) need no
+     new export-map entry
+   - if an intentional new package subpath is needed, declare its source file
+     in `library/project.json#metadata.exportMap.subpathEntryPoints` (globs
+     relative to `library/`, e.g. `"src/unstable/index.ts"` becomes
+     `./unstable`; keep `"root": true`), run `yarn nx sync`, commit the
+     regenerated `package.json`, confirm `yarn nx sync:check` passes, and
+     ensure its built files are included by `files`
    - do not hand-edit package versions
 7. If `package.json` changes, run Yarn through the repository workflow and
    commit `yarn.lock` only when Yarn updates it. Never hand-edit `yarn.lock`.
@@ -362,11 +370,12 @@ Update every required surface in the top PR:
      for a newly referenced workspace package, derive it from that package's
      current version
    - keep dependency keys alphabetized
-   - add `exports["./component-name"]` with matching `types`, `node`, `import`,
-     and `require` paths
-   - keep component subpath export keys alphabetized, with
-     `"./package.json"` retained in the package's established position
-   - preserve `exports["./package.json"]`
+   - do not hand-edit `exports`: the export map is generated from
+     `library/project.json#metadata.exportMap`
+     (`"subpathEntryPoints": ["src/*.ts"]`), so the new
+     `library/src/component-name.ts` from step 2 becomes
+     `exports["./component-name"]` when you run `yarn nx sync`
+   - commit the regenerated `exports` and confirm `yarn nx sync:check` passes
    - confirm the generic `files` entries still publish the generated
      declaration and JavaScript files; update `files` only if the new artifact
      falls outside those patterns
@@ -417,30 +426,46 @@ PR that introduces the relevant public API.
 
 ### Headless-Package PR
 
-Update
-`library/bundle-size/AllComponents.fixture.js` for every new public component
-subpath:
+Headless fixtures are generated; never edit files in `library/bundle-size/` by
+hand. For every new public component subpath:
 
-1. Add `import * as ComponentName from
-'@fluentui/react-headless-components-preview/component-name';`.
-2. Add `ComponentName` to the logged object.
-3. Keep both lists alphabetized and exactly in sync.
+1. Declare an `entryPoint` fixture in
+   `library/project.json#metadata.bundleSizeFixtures`, keeping the keys
+   alphabetized:
 
-The namespace import intentionally measures the complete public subpath:
-component, hook, renderer, types erased at compile time, and compound-family
-exports. A `package.json` subpath without a matching fixture entry is
-incomplete, even when build and tests pass.
+   ```json
+   "ComponentName.fixture.js": {
+     "kind": "entryPoint",
+     "entryPoint": "./component-name",
+     "name": "@fluentui/react-headless-components-preview/component-name"
+   }
+   ```
+
+2. Run `yarn nx sync`. It writes `ComponentName.fixture.js` and regenerates
+   `AllComponents.fixture.js` (the `entryPoints` fixture), which imports every
+   public subpath.
+3. Commit the declaration and the generated fixtures, and confirm
+   `yarn nx sync:check` passes.
+
+Generated fixtures use named imports only, as the header of
+`AllComponents.fixture.js` explains: a namespace import (`import * as`) keeps
+every export name in the minified output and inflates the measured size. Do not
+rename existing fixture `name` values; they identify historical baselines. See
+the "Bundle-size fixtures" section of `library/README.md`. A `package.json`
+subpath without a fixture declaration is incomplete, even when build and tests
+pass.
 
 Run:
 
 ```bash
 yarn nx run react-<name>:bundle-size
 yarn nx run react-headless-components-preview:bundle-size
+yarn nx run react-headless-components-preview:verify-bundle-isolation
 ```
 
 Use `yarn nx show project <project>` to confirm the component project name.
-Commit source fixtures, not generated `dist/bundle-size` or
-`dist/bundle-analyze` output.
+Commit the fixture declarations and the generated fixtures, not
+`dist/bundle-size` or `dist/bundle-analyze` output.
 
 ## Tests
 
@@ -493,7 +518,8 @@ design system. Styling belongs only in the stories package.
 8. Use CSS Modules only: no Griffel, inline styles, or Tailwind.
 9. Use variables from `stories/.storybook/tokens.css`; do not hardcode colors,
    spacing, sizing, typography, radii, shadows, or motion values.
-10. Style state through documented `data-*` selectors and semantic ARIA/native
+10. Style state through documented `data-*` selectors (see the `data-*`
+    attribute contract in `library/docs/Spec.md`) and semantic ARIA/native
     selectors.
 11. Preserve native inputs and semantic DOM. Visual indicators may be layered
     around them, but must not replace them.
@@ -683,8 +709,9 @@ types, context exports, and `data-*` attributes are present.
 - Component-package and headless-package manifest updates are complete,
   alphabetized, and owned by the correct stacked PR.
 - Every newly measured public styled export has component-package bundle
-  coverage, and every new headless subpath is present in
-  `AllComponents.fixture.js`.
+  coverage, and every new headless subpath has an `entryPoint` declaration in
+  `library/project.json#metadata.bundleSizeFixtures`, with fixtures regenerated
+  by `yarn nx sync`.
 - Unit tests, applicable browser tests, and Storybook stories cover the primary
   interaction in both directions.
 - Story styling uses CSS Modules and token variables only, includes reduced

@@ -2,7 +2,6 @@ import * as React from 'react';
 import { TagGroup } from '@fluentui/react-headless-components-preview/tag-group';
 import type { TagGroupProps } from '@fluentui/react-headless-components-preview/tag-group';
 import { InteractionTag, InteractionTagPrimary } from '@fluentui/react-headless-components-preview/interaction-tag';
-import type { TagValue } from '@fluentui/react-components';
 
 import styles from './tagGroup.module.css';
 
@@ -13,7 +12,7 @@ const tags: Array<{ value: string; children: string }> = [
 ];
 
 export const Select = (): React.ReactNode => {
-  const [selectedTags, setSelectedTags] = React.useState<Array<TagValue>>([]);
+  const [selectedTags, setSelectedTags] = React.useState<string[]>([]);
   const onTagSelect: TagGroupProps['onTagSelect'] = (_e, { value }) => {
     setSelectedTags(prev => (prev.includes(value) ? prev.filter(t => t !== value) : [...prev, value]));
   };

@@ -1,11 +1,10 @@
 import * as React from 'react';
 import { Popover, PopoverTrigger, PopoverSurface } from '@fluentui/react-headless-components-preview/popover';
-import type { JSXElement } from '@fluentui/react-components';
 
 import descriptionMd from './PopoverNestedDescription.md';
 import styles from './popover.module.css';
 
-const SecondNestedPopover = (): JSXElement => (
+const SecondNestedPopover = (): React.ReactElement => (
   <Popover>
     <PopoverTrigger>
       <button className={`${styles.trigger} ${styles.triggerSmall}`}>Second nested trigger</button>
@@ -18,7 +17,7 @@ const SecondNestedPopover = (): JSXElement => (
   </Popover>
 );
 
-const FirstNestedPopover = (): JSXElement => (
+const FirstNestedPopover = (): React.ReactElement => (
   <Popover>
     <PopoverTrigger>
       <button className={`${styles.trigger} ${styles.triggerSecondary} ${styles.triggerSmall}`}>

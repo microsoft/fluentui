@@ -1,8 +1,15 @@
-Headless Fluent components that make use of positioning can all be configured in the same way. In this preview package, positioning currently applies to:
+Headless Fluent components that make use of positioning can all be configured in the same way. In this preview package, positioning currently applies to the following, configured through the `positioning` prop of the listed owner:
 
-- Popover
+- Popover and TeachingPopover: `positioning` on the root component
+- InfoLabel and InfoButton (built on Popover): through the popover slot, `<InfoButton popover={{ positioning }} />` or `<InfoLabel infoButton={{ popover: { positioning } }} />`
+- AvatarGroup overflow (built on Popover): `positioning` on `AvatarGroupPopover`, not on `AvatarGroup`
+- Menu
+- Tooltip
+- Dropdown, Combobox and TimePicker (listbox)
+- TagPicker
+- DatePicker (calendar popup)
 
-Components that have slots which are positioned will always expose a `positioning` prop where the positioning of the slot can be configured.
+Unless noted above, `positioning` is a prop of the root component.
 
 The positioned element exposes its state through attributes, e.g. for styling:
 
