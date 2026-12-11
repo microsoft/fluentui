@@ -1166,14 +1166,14 @@ function updatedBaseTsConfig(tree: Tree, options: NormalizedSchema) {
       return pkgName.startsWith(publishedNpmScope) && !rootPkgDevDependencies[pkgName];
     })
     .reduce((acc, pkgName) => {
-      acc[pkgName] = [`${allProjects.get(pkgName)?.root}/src/index.ts`];
+      acc[pkgName] = [`./${allProjects.get(pkgName)?.root}/src/index.ts`];
 
       return acc;
     }, {} as Required<Pick<TsConfig['compilerOptions'], 'paths'>>['paths']);
 
   updateJson<TsConfig, TsConfig>(tree, options.paths.rootTsconfig, json => {
     json.compilerOptions.paths = json.compilerOptions.paths ?? {};
-    json.compilerOptions.paths[options.name] = [`${options.projectConfig.root}/src/index.ts`];
+    json.compilerOptions.paths[options.name] = [`./${options.projectConfig.root}/src/index.ts`];
 
     Object.assign(json.compilerOptions.paths, depsThatNeedToBecomeAliases);
 

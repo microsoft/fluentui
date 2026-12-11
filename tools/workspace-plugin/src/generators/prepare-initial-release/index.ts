@@ -198,7 +198,7 @@ async function stableRelease(tree: Tree, options: NormalizedSchema & { isSplitPr
     json.compilerOptions.paths = json.compilerOptions.paths ?? {};
 
     delete json.compilerOptions.paths[currentPackage.npmName];
-    json.compilerOptions.paths[newPackage.npmName] = [joinPathFragments(newPackage.sourceRoot, 'index.ts')];
+    json.compilerOptions.paths[newPackage.npmName] = [`./${joinPathFragments(newPackage.sourceRoot, 'index.ts')}`];
 
     return json;
   });
@@ -385,7 +385,7 @@ function stableReleaseForStoriesProject(tree: Tree, options: NormalizedSchema) {
 
     delete json.compilerOptions.paths[currentStoriesPackage.npmName];
     json.compilerOptions.paths[newStoriesProject.npmName] = [
-      joinPathFragments(newStoriesProject.sourceRoot, 'index.ts'),
+      `./${joinPathFragments(newStoriesProject.sourceRoot, 'index.ts')}`,
     ];
 
     return json;

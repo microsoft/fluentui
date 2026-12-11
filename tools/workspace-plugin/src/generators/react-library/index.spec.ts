@@ -12,14 +12,16 @@ import {
 
 import generator from './index';
 import { PackageJson } from '../../types';
-import { setupCodeowners } from '../../utils-testing';
+import { getTsConfigOptionDiagnostics, setupCodeowners } from '../../utils-testing';
 
 describe('react-library generator', () => {
   let tree: Tree;
 
   beforeEach(() => {
     tree = createTreeWithEmptyWorkspace();
-    writeJson(tree, 'tsconfig.base.json', { compilerOptions: { paths: {} } });
+    writeJson(tree, 'tsconfig.base.json', {
+      compilerOptions: { rootDir: '.', sourceMap: true, module: 'esnext', moduleResolution: 'bundler', paths: {} },
+    });
     tree = setupCodeowners(tree, { content: '' });
     tree = createLibrary(tree, 'react-jsx-runtime');
     tree = createLibrary(tree, 'react-theme');
@@ -242,6 +244,10 @@ describe('react-library generator', () => {
     expect(readJson(tree, `tsconfig.base.all.json`).compilerOptions.paths).toEqual(expectedPathAlias);
     expect(readJson(tree, `tsconfig.base.json`).compilerOptions.baseUrl).toBeUndefined();
     expect(readJson(tree, `tsconfig.base.all.json`).compilerOptions.baseUrl).toBeUndefined();
+    expect(getTsConfigOptionDiagnostics(tree, 'tsconfig.base.json')).toEqual([]);
+    expect(getTsConfigOptionDiagnostics(tree, 'tsconfig.base.all.json')).toEqual([]);
+    expect(getTsConfigOptionDiagnostics(tree, `${library.root}/tsconfig.lib.json`)).toEqual([]);
+    expect(getTsConfigOptionDiagnostics(tree, `${library.root}/tsconfig.spec.json`)).toEqual([]);
 
     expect(tree.read('.github/CODEOWNERS', 'utf-8')).toEqual(
       expect.stringContaining(stripIndents`

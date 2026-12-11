@@ -21,7 +21,7 @@ import {
 } from '@nx/devkit';
 
 import { PackageJson, TsConfig } from '../../types';
-import { disableChalk, formatMockedCalls, setupCodeowners } from '../../utils-testing';
+import { disableChalk, formatMockedCalls, getTsConfigOptionDiagnostics, setupCodeowners } from '../../utils-testing';
 
 import generator from './index';
 import { MigrateConvergedPkgGeneratorSchema } from './schema';
@@ -59,6 +59,9 @@ describe('migrate-converged-pkg generator', () => {
     jest.spyOn(console, 'warn').mockImplementation(noop);
 
     tree = createTreeWithEmptyWorkspace();
+    writeJson(tree, 'tsconfig.base.json', {
+      compilerOptions: { rootDir: '.', sourceMap: true, module: 'esnext', moduleResolution: 'bundler', paths: {} },
+    });
     tree = setupCodeowners(tree, { content: `` });
     tree.write(
       'jest.config.js',
@@ -359,11 +362,8 @@ describe('migrate-converged-pkg generator', () => {
 
       let rootTsConfig = getBaseTsConfig();
 
-      expect(rootTsConfig).toEqual({
-        compilerOptions: {
-          paths: {},
-        },
-      });
+      expect(rootTsConfig.compilerOptions.paths).toEqual({});
+      expect(rootTsConfig.compilerOptions).not.toHaveProperty('baseUrl');
 
       await generator(tree, options);
 
@@ -371,9 +371,9 @@ describe('migrate-converged-pkg generator', () => {
 
       expect(rootTsConfig.compilerOptions.paths).toEqual(
         expect.objectContaining({
-          '@proj/react-dummy': ['packages/react-dummy/src/index.ts'],
-          '@proj/react-theme': ['packages/react-theme/src/index.ts'],
-          '@proj/react-utilities': ['packages/react-utilities/src/index.ts'],
+          '@proj/react-dummy': ['./packages/react-dummy/src/index.ts'],
+          '@proj/react-theme': ['./packages/react-theme/src/index.ts'],
+          '@proj/react-utilities': ['./packages/react-utilities/src/index.ts'],
         }),
       );
 
@@ -382,6 +382,18 @@ describe('migrate-converged-pkg generator', () => {
           rootTsConfig.compilerOptions.paths as Required<Pick<TsConfig['compilerOptions'], 'paths'>>['paths'],
         ),
       ).not.toContain(['tslib', 'someThirdPartyDep']);
+      expect(getTsConfigOptionDiagnostics(tree, 'tsconfig.base.json')).toEqual([]);
+    });
+
+    it('should generate valid Node library and test configs with the bundler base config', async () => {
+      await generator(tree, { name: '@proj/babel-make-styles' });
+
+      const { projectConfig, getTsConfig } = setup({ projectName: '@proj/babel-make-styles' });
+      expect(getTsConfig.lib().compilerOptions.module).toBe('CommonJS');
+      expect(getTsConfig.test().compilerOptions.module).toBe('CommonJS');
+      expect(getBaseTsConfig().compilerOptions).not.toHaveProperty('baseUrl');
+      expect(getTsConfigOptionDiagnostics(tree, `${projectConfig.root}/tsconfig.lib.json`)).toEqual([]);
+      expect(getTsConfigOptionDiagnostics(tree, `${projectConfig.root}/tsconfig.spec.json`)).toEqual([]);
     });
 
     it(`should not add 3rd party packages that use same scope as our repo `, async () => {
