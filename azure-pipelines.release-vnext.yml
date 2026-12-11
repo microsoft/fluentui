@@ -12,10 +12,6 @@ parameters:
 
 variables:
   - template: /.devops/templates/variables/variables.yml@self
-  # Used in the beachball config to trigger logging packages which need prerelease tags
-  - name: RELEASE_VNEXT_OFFICIAL
-    value: 'true'
-    readonly: true
 
 resources:
   repositories:
