@@ -19,6 +19,7 @@ describe('react-library generator', () => {
 
   beforeEach(() => {
     tree = createTreeWithEmptyWorkspace();
+    writeJson(tree, 'tsconfig.base.json', { compilerOptions: { paths: {} } });
     tree = setupCodeowners(tree, { content: '' });
     tree = createLibrary(tree, 'react-jsx-runtime');
     tree = createLibrary(tree, 'react-theme');
@@ -233,12 +234,14 @@ describe('react-library generator', () => {
     // global updates
 
     const expectedPathAlias = {
-      ['@proj/react-one-preview']: ['packages/react-components/react-one-preview/library/src/index.ts'],
-      ['@proj/react-one-preview-stories']: ['packages/react-components/react-one-preview/stories/src/index.ts'],
+      ['@proj/react-one-preview']: ['./packages/react-components/react-one-preview/library/src/index.ts'],
+      ['@proj/react-one-preview-stories']: ['./packages/react-components/react-one-preview/stories/src/index.ts'],
     };
 
     expect(readJson(tree, `tsconfig.base.json`).compilerOptions.paths).toEqual(expectedPathAlias);
     expect(readJson(tree, `tsconfig.base.all.json`).compilerOptions.paths).toEqual(expectedPathAlias);
+    expect(readJson(tree, `tsconfig.base.json`).compilerOptions.baseUrl).toBeUndefined();
+    expect(readJson(tree, `tsconfig.base.all.json`).compilerOptions.baseUrl).toBeUndefined();
 
     expect(tree.read('.github/CODEOWNERS', 'utf-8')).toEqual(
       expect.stringContaining(stripIndents`

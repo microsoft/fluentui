@@ -6,6 +6,9 @@
   "implicitDependencies": ["!eslint-plugin"],
   "tags": ["platform:any", "tools"],
   "targets": {
+    "lint": {
+      "dependsOn": ["build", { "target": "build", "projects": "eslint-plugin-react-components" }]
+    },
     "build": {
       "executor": "@nx/js:swc",
       "outputs": ["{options.outputPath}"],

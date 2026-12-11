@@ -3,6 +3,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import * as ts from 'typescript';
+
 import { findSyntaxAboveTarget } from '../ecma-syntax';
 
 import { transpileEmittedJs } from './transpile';
@@ -168,6 +170,92 @@ describe(`transpileEmittedJs`, () => {
   });
 
   describe(`helpers`, () => {
+    it.each(['es6', 'commonjs', 'amd'] as const)(
+      `should execute TypeScript object and JSX spread output without Object.assign in %s`,
+      async module => {
+        const source = `
+          const React = { createElement: (_tag: string, props: unknown) => props };
+          export class Stylesheet {
+            config: { enabled: boolean; prefix: string };
+            constructor(config = {}) {
+              this.config = { ...{ enabled: true, prefix: 'css' }, ...config };
+            }
+          }
+          export const element = (props: object) => <div {...props} title="kept" />;
+          export const copy = (value: object) => ({ ...value });
+          export const shadowed = () => {
+            const Object = { assign: () => 'local' };
+            return Object.assign();
+          };
+        `;
+        const { outputText } = ts.transpileModule(source, {
+          fileName: 'index.tsx',
+          compilerOptions: {
+            target: ts.ScriptTarget.ES2015,
+            module: module === 'commonjs' ? ts.ModuleKind.CommonJS : ts.ModuleKind.ESNext,
+            jsx: ts.JsxEmit.React, // eslint-disable-line @fluentui/no-global-react -- TypeScript enum, not a React global.
+          },
+        });
+        expect(outputText).toContain('Object.assign');
+        createFile('lib/index.js', outputText);
+        await transpileEmittedJs({
+          root,
+          inputPath: 'lib',
+          outputPath: 'lib',
+          module: module === 'amd' ? 'es6' : module,
+          target: 'es5',
+        });
+        if (module === 'amd') {
+          await transpileEmittedJs({ root, inputPath: 'lib', outputPath: 'lib-amd', module, target: 'es5' });
+        }
+        const filePath = path.join(root, module === 'amd' ? 'lib-amd/index.js' : 'lib/index.js');
+        if (module === 'es6') {
+          fs.copyFileSync(filePath, `${filePath}.mjs`);
+        }
+        const load =
+          module === 'es6'
+            ? `await import(${JSON.stringify(pathToFileURL(`${filePath}.mjs`).href)})`
+            : module === 'commonjs'
+            ? `createRequire(${JSON.stringify(filePath)})(${JSON.stringify(filePath)})`
+            : `vm.runInThisContext(fs.readFileSync(${JSON.stringify(filePath)}, 'utf8'))`;
+        const result = spawnSync(
+          process.execPath,
+          [
+            '--input-type=module',
+            '-e',
+            `
+          import assert from 'node:assert/strict';
+          import { createRequire } from 'node:module';
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          let amdExports;
+          globalThis.define = (dependencies, factory) => {
+            amdExports = {};
+            factory(...dependencies.map(name => {
+              if (name === 'require') return () => { throw new Error('Unexpected AMD dependency'); };
+              assert.equal(name, 'exports');
+              return amdExports;
+            }));
+          };
+          Object.assign = undefined;
+          const loaded = ${load};
+          const { Stylesheet, element, copy, shadowed } = ${module === 'amd' ? 'amdExports' : 'loaded'};
+          assert.deepEqual(new Stylesheet().config, { enabled: true, prefix: 'css' });
+          assert.deepEqual(new Stylesheet({ prefix: 'custom' }).config, { enabled: true, prefix: 'custom' });
+          assert.deepEqual(element({ id: 'value' }), { id: 'value', title: 'kept' });
+          const inherited = Object.create({ ignored: true });
+          inherited.own = 'kept';
+          assert.deepEqual(copy(inherited), { own: 'kept' });
+          assert.deepEqual(copy(null), {});
+          assert.equal(shadowed(), 'local');
+        `,
+          ],
+          { encoding: 'utf-8' },
+        );
+        expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: '' });
+      },
+    );
+
     it(`should share helpers across ESM files instead of duplicating them`, async () => {
       const files = ['a.js', 'b.js', 'c.js'];
 

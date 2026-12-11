@@ -27,6 +27,7 @@ describe('split-library-in-two generator', () => {
 
   beforeEach(() => {
     tree = createTreeWithEmptyWorkspace();
+    writeJson(tree, 'tsconfig.base.json', { compilerOptions: { paths: {} } });
     tree = setup(tree);
 
     jest.spyOn(output, 'log').mockImplementation(noop);
@@ -47,10 +48,15 @@ describe('split-library-in-two generator', () => {
 
     expect(readJson(tree, '/tsconfig.base.json').compilerOptions.paths).toEqual(
       expect.objectContaining({
-        '@proj/react-hello': ['packages/react-components/react-hello/library/src/index.ts'],
-        '@proj/react-hello-stories': ['packages/react-components/react-hello/stories/src/index.ts'],
+        '@proj/react-hello': ['./packages/react-components/react-hello/library/src/index.ts'],
+        '@proj/react-hello-stories': ['./packages/react-components/react-hello/stories/src/index.ts'],
       }),
     );
+    expect(readJson(tree, 'tsconfig.base.all.json').compilerOptions.paths).toEqual(
+      readJson(tree, 'tsconfig.base.json').compilerOptions.paths,
+    );
+    expect(readJson(tree, 'tsconfig.base.json').compilerOptions.baseUrl).toBeUndefined();
+    expect(readJson(tree, 'tsconfig.base.all.json').compilerOptions.baseUrl).toBeUndefined();
 
     expect(tree.read(workspacePaths.github.codeowners, 'utf-8')).toEqual(
       expect.stringContaining(stripIndents`

@@ -142,7 +142,7 @@ const sourceMappingUrlRegex = /\n?\/\/# sourceMappingURL=\S*/g;
  * Bump whenever the emitted output changes (swc options, postprocessing, ...) so that stale
  * manifests never mark outdated output as up to date.
  */
-const manifestVersion = 11;
+const manifestVersion = 12;
 
 interface ManifestEntry {
   /** hash of the compiler emitted input (`.js` + `.js.map`) the output was created from */
@@ -286,6 +286,7 @@ async function transpileFile(options: {
   let transformedCode = sourceCode;
   let transformedSourceMap = inputSourceMap;
   if (target === 'es5') {
+    let assignHelper: types.Identifier | undefined;
     // SWC's assumptions do not independently preserve computed-property assignments and indexed
     // destructuring, and global loose mode changes for-of. Lower these two features separately.
     const legacy = await transformAsync(sourceCode, {
@@ -294,8 +295,44 @@ async function transpileFile(options: {
       configFile: false,
       assumptions: { iterableIsArray: !downlevelIteration, ignoreFunctionLength: true, setSpreadProperties: true },
       plugins: [
-        (): PluginObj => ({
+        ({ types: t }): PluginObj => ({
           visitor: {
+            CallExpression: {
+              enter(call) {
+                if (!call.get('callee').matchesPattern('Object.assign') || call.scope.getBinding('Object')) {
+                  return;
+                }
+
+                // TypeScript has already lowered object/JSX spreads to Object.assign at ES2015.
+                // Reuse the fallback helper rather than requiring an ES2015 runtime.
+                if (module === 'amd') {
+                  call.node.callee = call.hub.addHelper('extends');
+                } else {
+                  const program = call.findParent(parent => parent.isProgram()) as NodePath<types.Program>;
+                  if (!assignHelper) {
+                    assignHelper = program.scope.generateUidIdentifier('assign');
+                    program.unshiftContainer(
+                      'body',
+                      module === 'es6'
+                        ? t.importDeclaration(
+                            [t.importSpecifier(assignHelper, t.identifier('_'))],
+                            t.stringLiteral('@swc/helpers/_/_extends'),
+                          )
+                        : t.variableDeclaration('var', [
+                            t.variableDeclarator(
+                              assignHelper,
+                              t.memberExpression(
+                                t.callExpression(t.identifier('require'), [t.stringLiteral('@swc/helpers/_/_extends')]),
+                                t.identifier('_'),
+                              ),
+                            ),
+                          ]),
+                    );
+                  }
+                  call.node.callee = t.cloneNode(assignHelper);
+                }
+              },
+            },
             ArrowFunctionExpression: {
               enter(arrow: NodePath<types.ArrowFunctionExpression>) {
                 arrow.ensureBlock();
