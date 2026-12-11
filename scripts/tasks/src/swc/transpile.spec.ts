@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import * as ts from 'typescript';
+import webpack from 'webpack';
 
 import { findSyntaxAboveTarget } from '../ecma-syntax';
 
@@ -65,6 +66,46 @@ describe(`transpileEmittedJs`, () => {
   afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true });
   });
+
+  it.each(['require => resolve(require("./lazy").value)', 'function (require) { resolve(require("./lazy").value); }'])(
+    `should preserve webpack require.ensure callbacks: %s`,
+    async callback => {
+      createFile('lib/index.js', `export const load = () => new Promise(resolve => require.ensure([], ${callback}));`);
+      createFile('lib/index.js.map', sourceMap);
+      createFile('lib/lazy.js', `export const value = 'lazy loaded';`);
+
+      await transpileEmittedJs({ root, inputPath: 'lib', outputPath: 'lib', module: 'es6', target: 'es5' });
+      expect(JSON.parse(readFile('lib/index.js.map')).sources).toEqual(['../src/index.ts']);
+
+      await new Promise<void>((resolve, reject) => {
+        webpack(
+          {
+            mode: 'development',
+            target: 'node',
+            context: root,
+            entry: './lib/index.js',
+            output: { path: path.join(root, 'bundle'), filename: 'index.cjs', library: { type: 'commonjs2' } },
+          },
+          (error, stats) => {
+            if (error || stats?.hasErrors()) {
+              reject(error ?? new Error(stats?.toString()));
+            } else {
+              resolve();
+            }
+          },
+        );
+      });
+
+      const actual = spawnSync(
+        process.execPath,
+        ['-e', `require(${JSON.stringify(path.join(root, 'bundle/index.cjs'))}).load().then(console.log)`],
+        { encoding: 'utf-8' },
+      );
+      expect(actual.stderr).toBe('');
+      expect(actual.status).toBe(0);
+      expect(actual.stdout.trim()).toBe('lazy loaded');
+    },
+  );
 
   it(`should downlevel ESM output in place and keep the module format`, async () => {
     createFile('lib/index.js', esmOutput);

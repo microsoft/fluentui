@@ -142,7 +142,7 @@ const sourceMappingUrlRegex = /\n?\/\/# sourceMappingURL=\S*/g;
  * Bump whenever the emitted output changes (swc options, postprocessing, ...) so that stale
  * manifests never mark outdated output as up to date.
  */
-const manifestVersion = 12;
+const manifestVersion = 13;
 
 interface ManifestEntry {
   /** hash of the compiler emitted input (`.js` + `.js.map`) the output was created from */
@@ -381,6 +381,44 @@ async function transpileFile(options: {
     inputSourceMap: transformedSourceMap,
     outputPath: absoluteOutputPath,
   });
+
+  if (sourceCode.includes('require.ensure')) {
+    // Webpack recognizes requires inside ensure callbacks only under the literal name `require`.
+    // SWC's hygiene pass renames that binding, so restore it without changing unrelated identifiers.
+    const restored = await transformAsync(result.code, {
+      filename: inputFilePath,
+      babelrc: false,
+      configFile: false,
+      plugins: [
+        (): PluginObj => ({
+          visitor: {
+            CallExpression: {
+              enter(call) {
+                if (!call.get('callee').matchesPattern('require.ensure')) {
+                  return;
+                }
+                const callback = call.get('arguments')[1];
+                if (!callback?.isFunctionExpression()) {
+                  return;
+                }
+                const parameter = callback.node.params[0];
+                if (parameter?.type === 'Identifier' && /^require\d+$/.test(parameter.name)) {
+                  callback.scope.rename(parameter.name, 'require');
+                }
+              },
+            },
+          },
+        }),
+      ],
+      sourceMaps: Boolean(result.map),
+      inputSourceMap: result.map ? JSON.parse(result.map) : undefined,
+    });
+    if (typeof restored?.code !== 'string') {
+      throw new Error(`swc: cannot restore webpack callbacks in "${inputFilePath}".`);
+    }
+    result.code = restored.code;
+    result.map = restored.map ? JSON.stringify(restored.map) : undefined;
+  }
 
   // swc keeps the `//# sourceMappingURL` comment of the input in place, which for wrapped output (amd) ends up within the module factory
   const code = postprocessOutput(result.code).replace(sourceMappingUrlRegex, '');
