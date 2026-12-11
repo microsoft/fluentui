@@ -14,9 +14,9 @@ type ExampleProps = Partial<UseLayerEscapeOptions> & {
   shown?: boolean;
 };
 
-const Example = ({ open = true, popover = 'manual', onEscape, when, listen, shown = open }: ExampleProps) => {
+const Example = ({ open = true, popover = 'manual', onEscape, when, listen, scope, shown = open }: ExampleProps) => {
   const ref = React.useRef<HTMLDivElement>(null);
-  const { onKeyDown } = useLayerEscape(ref, { open, onEscape, when, listen });
+  const { onKeyDown } = useLayerEscape(ref, { open, onEscape, when, listen, scope });
   useIsomorphicLayoutEffect(() => {
     const element = ref.current!;
     if (listen === 'document' && shown !== isPopoverOpen(element)) {
@@ -133,6 +133,80 @@ describe('useLayerEscape', () => {
     );
     fireEvent.keyDown(getAllByText('Outside')[0], { key: 'Escape' });
     expect(onFirst).toHaveBeenCalledTimes(1);
+  });
+
+  it('selects the newest shown layer whose scope accepts the event', () => {
+    const firstRegion = React.createRef<HTMLDivElement>();
+    const secondRegion = React.createRef<HTMLDivElement>();
+    const onFirst = jest.fn();
+    const onSecond = jest.fn();
+    const { getAllByText } = render(
+      <>
+        <div ref={firstRegion}>
+          <Example
+            onEscape={onFirst}
+            listen="document"
+            scope={event => event.composedPath().includes(firstRegion.current!)}
+          />
+        </div>
+        <div ref={secondRegion}>
+          <Example
+            onEscape={onSecond}
+            listen="document"
+            scope={event => event.composedPath().includes(secondRegion.current!)}
+          />
+        </div>
+      </>,
+    );
+
+    fireEvent.keyDown(getAllByText('Outside')[0], { key: 'Escape' });
+    expect(onFirst).toHaveBeenCalledTimes(1);
+    expect(onSecond).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(getAllByText('Outside')[1], { key: 'Escape' });
+    expect(onSecond).toHaveBeenCalledTimes(1);
+
+    expect(fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(true);
+    expect(onFirst).toHaveBeenCalledTimes(1);
+    expect(onSecond).toHaveBeenCalledTimes(1);
+  });
+
+  it('updates scope without changing layer ordering, and skips scope for unrelated or prevented keys', () => {
+    const onFirst = jest.fn();
+    const onSecond = jest.fn();
+    const scope = jest.fn(() => false);
+    const { getAllByText, rerender } = render(
+      <>
+        <Example onEscape={onFirst} listen="document" scope={scope} />
+        <Example onEscape={onSecond} listen="document" />
+      </>,
+    );
+    const outside = getAllByText('Outside')[0];
+    fireEvent.keyDown(outside, { key: 'Enter' });
+    const prevented = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    prevented.preventDefault();
+    fireEvent(outside, prevented);
+    expect(scope).not.toHaveBeenCalled();
+
+    rerender(
+      <>
+        <Example onEscape={onFirst} listen="document" scope={() => true} />
+        <Example onEscape={onSecond} listen="document" />
+      </>,
+    );
+    fireEvent.keyDown(outside, { key: 'Escape' });
+    expect(onSecond).toHaveBeenCalledTimes(1);
+    expect(onFirst).not.toHaveBeenCalled();
+
+    rerender(
+      <>
+        <Example onEscape={onFirst} listen="document" scope={() => true} />
+        <Example onEscape={onSecond} listen="document" scope={() => false} />
+      </>,
+    );
+    fireEvent.keyDown(outside, { key: 'Escape' });
+    expect(onFirst).toHaveBeenCalledTimes(1);
+    expect(onSecond).toHaveBeenCalledTimes(1);
   });
 
   it("tracks the newest layer with listen: 'document' per document", () => {
