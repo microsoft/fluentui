@@ -24,6 +24,7 @@ const popoverContextDefaultValue: PopoverContextValue = {
     containerRef: { current: null },
   },
   surfaceId: '',
+  registerSurfaceId: () => undefined,
 };
 
 export const PopoverProvider = PopoverContext.Provider;

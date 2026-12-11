@@ -1,7 +1,7 @@
 'use client';
 
 import type * as React from 'react';
-import { useMergedRefs, slot, useEventCallback } from '@fluentui/react-utilities';
+import { useMergedRefs, slot, useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import { usePopoverContext } from '../popoverContext';
 import { toDataAttributeValue } from '../../../utils';
 import type { PopoverSurfaceProps, PopoverSurfaceState } from './PopoverSurface.types';
@@ -22,6 +22,14 @@ export const usePopoverSurface = (
   const positioningCtx = usePopoverContext(context => context.positioning);
   const surfaceId = usePopoverContext(context => context.surfaceId);
   const inertTrapFocus = usePopoverContext(context => context.inertTrapFocus);
+  const registerSurfaceId = usePopoverContext(context => context.registerSurfaceId);
+
+  // A consumer `id` wins over the generated one; the trigger's ARIA references follow it.
+  const { id: userId } = props;
+  useIsomorphicLayoutEffect(() => {
+    registerSurfaceId?.(userId);
+    return () => registerSurfaceId?.(undefined);
+  }, [registerSurfaceId, userId]);
 
   if (process.env.NODE_ENV !== 'production' && inertTrapFocus && props.as === 'div') {
     // eslint-disable-next-line no-console
@@ -41,7 +49,7 @@ export const usePopoverSurface = (
         ref: useMergedRefs(ref, contentRef, positioningCtx.containerRef),
         role: inertTrapFocus ? 'dialog' : 'group',
         ...props,
-        id: surfaceId,
+        id: userId ?? surfaceId,
         'data-popover-surface': '',
         'data-open': toDataAttributeValue(open),
       },

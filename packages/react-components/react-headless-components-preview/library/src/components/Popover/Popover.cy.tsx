@@ -278,6 +278,70 @@ describe('Popover', () => {
     });
   });
 
+  describe('closing from the trigger (popover="auto")', () => {
+    const Example = ({ controlled }: { controlled: boolean }) => {
+      const [open, setOpen] = React.useState(false);
+      const controlProps: Partial<PopoverProps> = controlled
+        ? { open, onOpenChange: (e, data) => setOpen(data.open) }
+        : {};
+
+      return (
+        <Popover {...controlProps}>
+          <PopoverTrigger disableButtonEnhancement>
+            <button style={{ width: 400, height: 120 }}>Trigger</button>
+          </PopoverTrigger>
+          <PopoverSurface>This is a popover</PopoverSurface>
+        </Popover>
+      );
+    };
+
+    afterEach(() => {
+      // Park the real cursor away from where later specs mount their triggers.
+      cy.get('body').realMouseMove(0, 0, { position: 'bottomRight' });
+    });
+
+    [false, true].forEach(controlled => {
+      it(`should close and not reopen (${controlled ? 'controlled' : 'uncontrolled'})`, () => {
+        mount(<Example controlled={controlled} />);
+        // The unstyled surface overlaps the trigger's top-left corner; press its uncovered bottom-right area.
+        const pressTrigger = () => cy.get(popoverTriggerSelector).realClick({ x: 390, y: 110 });
+
+        pressTrigger();
+        cy.get(popoverContentSelector).should('be.visible').and('have.attr', 'popover', 'auto');
+        // The browser light-dismisses the auto popover on pointerdown; the trigger's click must not reopen it.
+        pressTrigger();
+        cy.get(popoverContentSelector).should('not.exist');
+        cy.wait(150);
+        cy.get(popoverContentSelector).should('not.exist');
+        cy.get(popoverTriggerSelector).should('have.attr', 'aria-expanded', 'false');
+      });
+    });
+  });
+
+  describe('custom surface id', () => {
+    it('keeps aria-controls pointing at the custom id across close and reopen', () => {
+      mount(
+        <Popover>
+          <PopoverTrigger disableButtonEnhancement>
+            <button>Trigger</button>
+          </PopoverTrigger>
+          <PopoverSurface id="custom">This is a popover</PopoverSurface>
+        </Popover>,
+      );
+
+      cy.get(popoverTriggerSelector).click();
+      cy.get(popoverContentSelector).should('have.attr', 'id', 'custom');
+      cy.get(popoverTriggerSelector).should('have.attr', 'aria-controls', 'custom');
+
+      cy.realPress('Escape');
+      cy.get(popoverContentSelector).should('not.exist');
+
+      cy.get(popoverTriggerSelector).click();
+      cy.get(popoverContentSelector).should('have.attr', 'id', 'custom');
+      cy.get(popoverTriggerSelector).should('have.attr', 'aria-controls', 'custom');
+    });
+  });
+
   describe('Open on hover', () => {
     beforeEach(() => {
       mount(
@@ -353,6 +417,38 @@ describe('Popover', () => {
       cy.get(popoverContentSelector).should('be.visible');
       cy.wait(150);
       cy.get(popoverContentSelector).should('be.visible');
+    });
+  });
+
+  describe('Context popover positioning', () => {
+    afterEach(() => {
+      cy.get('body').realMouseMove(0, 0, { position: 'bottomRight' });
+    });
+
+    it('should open at the right-click coordinates', () => {
+      mount(
+        <Popover openOnContext positioning={{ position: 'below', align: 'start' }}>
+          <PopoverTrigger disableButtonEnhancement>
+            <button style={{ width: 300, height: 200 }}>Trigger</button>
+          </PopoverTrigger>
+          <PopoverSurface>This is a popover</PopoverSurface>
+        </Popover>,
+      );
+
+      cy.get(popoverTriggerSelector).then($trigger => {
+        const rect = $trigger[0].getBoundingClientRect();
+        const clientX = Math.round(rect.left + 200);
+        const clientY = Math.round(rect.top + 150);
+
+        cy.get(popoverTriggerSelector).realClick({ button: 'right', x: 200, y: 150 });
+        cy.get(popoverContentSelector).should('be.visible');
+        cy.get(popoverContentSelector).should($surface => {
+          const surfaceRect = $surface[0].getBoundingClientRect();
+          // Anchored to the pointer rather than to the trigger's box.
+          expect(surfaceRect.left).to.be.closeTo(clientX, 4);
+          expect(surfaceRect.top).to.be.closeTo(clientY, 4);
+        });
+      });
     });
   });
 

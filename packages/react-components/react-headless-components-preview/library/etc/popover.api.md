@@ -31,7 +31,7 @@ export type OpenPopoverEvents = MouseEvent | TouchEvent | React_2.FocusEvent<HTM
 export const Popover: ComponentWithoutRef<PopoverProps>;
 
 // @public
-export type PopoverContextValue = Pick<PopoverState, 'open' | 'setOpen' | 'toggleOpen' | 'triggerRef' | 'contentRef' | 'arrowRef' | 'openOnHover' | 'openOnContext' | 'withArrow' | 'surfaceId' | 'inertTrapFocus'> & {
+export type PopoverContextValue = Pick<PopoverState, 'open' | 'setOpen' | 'toggleOpen' | 'triggerRef' | 'contentRef' | 'arrowRef' | 'openOnHover' | 'openOnContext' | 'withArrow' | 'surfaceId' | 'inertTrapFocus'> & Partial<Pick<PopoverState, 'registerSurfaceId'>> & {
     positioning: Pick<UsePositioningReturn, 'targetRef' | 'containerRef'>;
 };
 
@@ -74,6 +74,7 @@ export type PopoverState = Required<Pick<PopoverProps, 'open' | 'inertTrapFocus'
     } | undefined) => void;
     positioning: UsePositioningReturn;
     surfaceId: string;
+    registerSurfaceId?: (id: string | undefined) => void;
     shouldRenderSurface: boolean;
 };
 

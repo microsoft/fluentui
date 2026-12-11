@@ -2,12 +2,25 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createPositionManager } from '@fluentui/react-positioning';
 import { isConformant } from '../../testing/isConformant';
 import { TeachingPopover } from './TeachingPopover';
 import { TeachingPopoverHeader } from './TeachingPopoverHeader';
 import { TeachingPopoverTrigger } from './TeachingPopoverTrigger';
 import { TeachingPopoverSurface } from './TeachingPopoverSurface';
 import { TeachingPopoverTitle } from './TeachingPopoverTitle';
+
+jest.mock('@fluentui/react-positioning', () => {
+  const actual = jest.requireActual('@fluentui/react-positioning');
+  return {
+    ...actual,
+    createPositionManager: jest.fn((options: Parameters<typeof actual.createPositionManager>[0]) =>
+      actual.createPositionManager(options),
+    ),
+  };
+});
+
+const createPositionManagerMock = createPositionManager as jest.MockedFunction<typeof createPositionManager>;
 
 describe('TeachingPopover', () => {
   isConformant({
@@ -103,6 +116,24 @@ describe('TeachingPopover', () => {
     );
 
     expect(getByRole('group', { hidden: true }).querySelector('[data-arrow]')).toBeInTheDocument();
+  });
+
+  it('passes the rendered default arrow to the positioning engine', () => {
+    createPositionManagerMock.mockClear();
+    const { getByRole } = render(
+      <TeachingPopover defaultOpen>
+        <TeachingPopoverTrigger>
+          <button>Trigger</button>
+        </TeachingPopoverTrigger>
+        <TeachingPopoverSurface>Surface</TeachingPopoverSurface>
+      </TeachingPopover>,
+    );
+
+    const arrow = getByRole('group', { hidden: true }).querySelector('[data-arrow]');
+    const { calls } = createPositionManagerMock.mock;
+    expect(arrow).not.toBeNull();
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls[calls.length - 1][0].arrow).toBe(arrow);
   });
 
   it('allows opting out of the arrow with withArrow={false}', () => {

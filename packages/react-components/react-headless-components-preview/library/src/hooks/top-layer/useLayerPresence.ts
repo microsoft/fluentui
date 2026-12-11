@@ -77,10 +77,13 @@ export const useLayerPresence = (
   const { open, unmountOnClose = true } = options;
 
   const [prevOpen, setPrevOpen] = React.useState(open);
-  const [exitPending, setExitPending] = React.useState(false);
+  const [exitPendingState, setExitPending] = React.useState(false);
+  let exitPending = exitPendingState;
   if (prevOpen !== open) {
+    // Return the new value in this render too, so a caller deriving state from it doesn't see a stale `shouldRender`.
+    exitPending = !open && unmountOnClose;
     setPrevOpen(open);
-    setExitPending(!open && unmountOnClose);
+    setExitPending(exitPending);
   }
 
   const openRef = React.useRef(false);

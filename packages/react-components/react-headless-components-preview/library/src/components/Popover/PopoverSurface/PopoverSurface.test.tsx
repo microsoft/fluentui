@@ -3,8 +3,35 @@ import { render, waitFor } from '@testing-library/react';
 import { Popover } from '../Popover';
 import { PopoverTrigger } from '../PopoverTrigger/PopoverTrigger';
 import { PopoverSurface } from './PopoverSurface';
+import { PopoverProvider } from '../popoverContext';
+import type { PopoverContextValue } from '../Popover.types';
 
 describe('PopoverSurface', () => {
+  it('renders inside a custom context that omits registerSurfaceId', () => {
+    const context: PopoverContextValue = {
+      open: true,
+      setOpen: () => null,
+      toggleOpen: () => null,
+      triggerRef: { current: null },
+      contentRef: { current: null },
+      arrowRef: { current: null },
+      openOnContext: false,
+      openOnHover: false,
+      withArrow: false,
+      inertTrapFocus: false,
+      positioning: { targetRef: { current: null }, containerRef: { current: null } },
+      surfaceId: 'surface-id',
+    };
+
+    const { getByText } = render(
+      <PopoverProvider value={context}>
+        <PopoverSurface id="custom">Surface content</PopoverSurface>
+      </PopoverProvider>,
+    );
+
+    expect(getByText('Surface content')).toHaveAttribute('id', 'custom');
+  });
+
   it('renders surface content', () => {
     const { getByText } = render(
       <Popover defaultOpen>
@@ -180,7 +207,7 @@ describe('PopoverSurface', () => {
     expect(getByRole('group', { hidden: true })).toHaveClass('my-surface');
   });
 
-  it('keeps trigger aria-details linked to the surface even when a custom id is provided', () => {
+  it('uses a custom id and keeps the trigger ARIA references linked to it', () => {
     const { getByRole, getByText } = render(
       <Popover open>
         <PopoverTrigger>
@@ -193,7 +220,41 @@ describe('PopoverSurface', () => {
     const surface = getByRole('group', { hidden: true });
     const trigger = getByText('Trigger');
 
+    expect(surface.id).toBe('user-provided-id');
+    expect(trigger).toHaveAttribute('aria-details', 'user-provided-id');
+    expect(trigger).toHaveAttribute('aria-controls', 'user-provided-id');
+  });
+
+  it('prefers the PopoverSurface id over the Popover id', () => {
+    const { getByRole, getByText } = render(
+      <Popover open id="popover-id">
+        <PopoverTrigger>
+          <button>Trigger</button>
+        </PopoverTrigger>
+        <PopoverSurface id="surface-id">Content</PopoverSurface>
+      </Popover>,
+    );
+
+    expect(getByRole('group', { hidden: true }).id).toBe('surface-id');
+    expect(getByText('Trigger')).toHaveAttribute('aria-controls', 'surface-id');
+  });
+
+  it('falls back to the generated id when the custom id is removed', () => {
+    const renderPopover = (id?: string) => (
+      <Popover open>
+        <PopoverTrigger>
+          <button>Trigger</button>
+        </PopoverTrigger>
+        <PopoverSurface id={id}>Content</PopoverSurface>
+      </Popover>
+    );
+    const { getByRole, getByText, rerender } = render(renderPopover('user-provided-id'));
+
+    rerender(renderPopover(undefined));
+
+    const surface = getByRole('group', { hidden: true });
     expect(surface.id).not.toBe('user-provided-id');
-    expect(trigger.getAttribute('aria-details')).toBe(surface.id);
+    expect(surface.id).not.toBe('');
+    expect(getByText('Trigger')).toHaveAttribute('aria-controls', surface.id);
   });
 });
