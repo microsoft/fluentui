@@ -341,7 +341,8 @@ extends:
                       CI_OUTPUT_NAME: GITHUB_APP_TOKEN
 
                   # Bump again and push the version updates, changelogs, change file deletions, and tags.
-                  # After pushing, fetch and reset to the remote branch for any post-push steps.
+                  # After pushing, fetch and reset to the remote branch for any post-push steps
+                  # so that the version updates are available locally.
                   - script: |
                       yarn beachball publish \
                         --no-publish \

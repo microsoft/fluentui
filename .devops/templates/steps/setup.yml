@@ -44,6 +44,7 @@ steps:
           git config user.email "257645319+office-ogx-auth-helper[bot]@users.noreply.github.com"
         displayName: Configure git user
 
+      # This is configured in variables.yml, along with other yarn/npm auth settings.
       - script: echo "registry=$REGISTRY_URL" >> .npmrc
         displayName: Configure npm registry
 
