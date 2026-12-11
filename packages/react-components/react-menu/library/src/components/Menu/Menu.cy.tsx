@@ -86,6 +86,60 @@ describe('MenuTrigger', () => {
       .should('be.focused');
   });
 
+  it('should close menu after the pointer leaves the popover if openOnHover is set', () => {
+    mount(
+      <>
+        <Menu openOnHover hoverDelay={1}>
+          <MenuTrigger disableButtonEnhancement>
+            <button id={menuTriggerId}>Menu</button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem>Item</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+        <button id="outside" style={{ marginTop: 200 }}>
+          Outside
+        </button>
+      </>,
+    );
+    cy.get(menuTriggerSelector).realHover();
+    cy.get(menuItemSelector).should('be.visible').realHover();
+    cy.get('#outside').realHover();
+    cy.get(menuSelector).should('not.exist');
+  });
+
+  it('should keep a hover menu open while the pointer is inside its submenu', () => {
+    mount(
+      <Menu openOnHover hoverDelay={1}>
+        <MenuTrigger disableButtonEnhancement>
+          <button id={menuTriggerId}>Menu</button>
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            <Menu hoverDelay={1}>
+              <MenuTrigger>
+                <MenuItem id="submenu-trigger">Submenu</MenuItem>
+              </MenuTrigger>
+              <MenuPopover>
+                <MenuList>
+                  <MenuItem id="submenu-item">Submenu item</MenuItem>
+                </MenuList>
+              </MenuPopover>
+            </Menu>
+          </MenuList>
+        </MenuPopover>
+      </Menu>,
+    );
+    cy.get(menuTriggerSelector).realHover();
+    cy.get('#submenu-trigger').should('be.visible').realHover();
+    cy.get('#submenu-item').should('be.visible').realHover();
+    cy.wait(50);
+    cy.get('#submenu-trigger').should('be.visible');
+    cy.get('#submenu-item').should('be.visible');
+  });
+
   it('should close menu on escape when focus is on the trigger', () => {
     mount(
       <Menu>

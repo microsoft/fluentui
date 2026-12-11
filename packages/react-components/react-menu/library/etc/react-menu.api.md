@@ -314,6 +314,9 @@ export type MenuOpenChangeData = {
     type: 'menuPopoverMouseEnter';
     event: React_2.MouseEvent<HTMLElement>;
 } | {
+    type: 'menuPopoverMouseLeave';
+    event: React_2.MouseEvent<HTMLElement>;
+} | {
     type: 'menuPopoverKeyDown';
     event: React_2.KeyboardEvent<HTMLElement>;
 } | {

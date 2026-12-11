@@ -261,6 +261,10 @@ export type MenuOpenChangeData = {
       event: React.MouseEvent<HTMLElement>;
     }
   | {
+      type: 'menuPopoverMouseLeave';
+      event: React.MouseEvent<HTMLElement>;
+    }
+  | {
       type: 'menuPopoverKeyDown';
       event: React.KeyboardEvent<HTMLElement>;
     }

@@ -202,6 +202,36 @@ describe('useMenuPopover_unstable', () => {
     });
   });
 
+  describe('onMouseLeave', () => {
+    it('closes the menu and calls the original onMouseLeave prop when openOnHover is true', () => {
+      const setOpen = jest.fn();
+      const onMouseLeave = jest.fn();
+      const { wrapper } = makeWrapper({ menu: { openOnHover: true, setOpen } });
+
+      const { result } = renderHook(() => useMenuPopover_unstable({ onMouseLeave }, null), { wrapper });
+      result.current.root.onMouseLeave?.({} as React.MouseEvent<HTMLDivElement>);
+
+      expect(setOpen).toHaveBeenCalledTimes(1);
+      expect(setOpen).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ open: false, keyboard: false, type: 'menuPopoverMouseLeave' }),
+      );
+      expect(onMouseLeave).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not close the menu when openOnHover is false', () => {
+      const setOpen = jest.fn();
+      const onMouseLeave = jest.fn();
+      const { wrapper } = makeWrapper({ menu: { openOnHover: false, setOpen } });
+
+      const { result } = renderHook(() => useMenuPopover_unstable({ onMouseLeave }, null), { wrapper });
+      result.current.root.onMouseLeave?.({} as React.MouseEvent<HTMLDivElement>);
+
+      expect(setOpen).not.toHaveBeenCalled();
+      expect(onMouseLeave).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('onKeyDown', () => {
     function buildKeyEvent(
       overrides: Partial<React.KeyboardEvent<HTMLDivElement>> = {},
