@@ -1,5 +1,5 @@
 {
-  "type": "minor",
+  "type": "patch",
   "comment": "feat: Export TagValue from the tag-group subpath.",
   "packageName": "@fluentui/react-headless-components-preview",
   "email": "viktorgenaev@microsoft.com"
