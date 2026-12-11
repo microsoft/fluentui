@@ -12,12 +12,12 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@fluentui/react-portal-compat-context": "^9.0.17",
-    "@fluentui/react-tabster": "^9.26.20",
+    "@fluentui/react-portal-compat-context": "workspace:^",
+    "@fluentui/react-tabster": "workspace:^",
     "@swc/helpers": "^0.5.1"
   },
   "peerDependencies": {
-    "@fluentui/react-components": "^9.75.3",
+    "@fluentui/react-components": "workspace:^",
     "@types/react": ">=16.14.0 <20.0.0",
     "react": ">=16.14.0 <20.0.0"
   },

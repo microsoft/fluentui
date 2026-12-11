@@ -24,7 +24,7 @@
     "update-snapshots": "yarn run -T cross-env TZ=UTC yarn run -T just-scripts jest -u"
   },
   "dependencies": {
-    "@fluentui/set-version": "^8.2.24",
+    "@fluentui/set-version": "workspace:^",
     "tslib": "^2.1.0"
   },
   "beachball": {

@@ -22,8 +22,8 @@
     "start-test": "yarn run -T just-scripts jest-watch"
   },
   "dependencies": {
-    "@fluentui/set-version": "^8.2.24",
-    "@fluentui/theme": "^2.7.4",
+    "@fluentui/set-version": "workspace:^",
+    "@fluentui/theme": "workspace:^",
     "tslib": "^2.1.0"
   },
   "exports": {

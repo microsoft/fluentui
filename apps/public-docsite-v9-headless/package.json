@@ -13,10 +13,10 @@
     "storybook:docs": "yarn storybook --docs"
   },
   "dependencies": {
-    "@fluentui/react-headless-components-preview": "*",
-    "@fluentui/react-storybook-addon": "*",
-    "@fluentui/react-storybook-addon-export-to-sandbox": "*",
-    "@fluentui/react-storybook-addon-playground": "*",
+    "@fluentui/react-headless-components-preview": "workspace:^",
+    "@fluentui/react-storybook-addon": "workspace:^",
+    "@fluentui/react-storybook-addon-export-to-sandbox": "workspace:^",
+    "@fluentui/react-storybook-addon-playground": "workspace:^",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "tslib": "^2.1.0"

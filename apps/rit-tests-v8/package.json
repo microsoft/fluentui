@@ -4,11 +4,11 @@
   "version": "1.0.0",
   "private": true,
   "dependencies": {
-    "@fluentui/font-icons-mdl2": "*",
-    "@fluentui/react": "*",
-    "@fluentui/react-cards": "*",
-    "@fluentui/react-examples": "*",
-    "@fluentui/react-hooks": "*",
+    "@fluentui/font-icons-mdl2": "workspace:^",
+    "@fluentui/react": "workspace:^",
+    "@fluentui/react-cards": "workspace:^",
+    "@fluentui/react-examples": "workspace:^",
+    "@fluentui/react-hooks": "workspace:^",
     "tslib": "^2.1.0"
   }
 }

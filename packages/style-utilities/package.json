@@ -25,10 +25,10 @@
     "update-snapshots": "yarn run -T just-scripts jest -u"
   },
   "dependencies": {
-    "@fluentui/merge-styles": "^8.6.16",
-    "@fluentui/set-version": "^8.2.24",
-    "@fluentui/theme": "^2.7.4",
-    "@fluentui/utilities": "^8.17.4",
+    "@fluentui/merge-styles": "workspace:^",
+    "@fluentui/set-version": "workspace:^",
+    "@fluentui/theme": "workspace:^",
+    "@fluentui/utilities": "workspace:^",
     "@microsoft/load-themed-styles": "^1.10.26",
     "tslib": "^2.1.0"
   },

@@ -76,14 +76,10 @@ describe(`beachball configs`, () => {
     });
   });
 
-  it(`should normalize package dependencies and update the lockfile before committing`, () => {
+  it(`should update the lockfile before committing without rewriting workspace ranges`, () => {
     precommit(process.cwd());
 
-    expect(execSyncMock.mock.calls).toEqual([
-      ['yarn nx g @fluentui/workspace-plugin:dependency-mismatch'],
-      ['yarn nx g @fluentui/workspace-plugin:normalize-package-dependencies'],
-      ['yarn install --mode=update-lockfile'],
-    ]);
+    expect(execSyncMock.mock.calls).toEqual([['yarn install --mode=update-lockfile']]);
   });
 
   it(`should log precommit finalization failures`, () => {

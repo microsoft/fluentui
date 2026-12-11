@@ -1,11 +1,9 @@
-import { execSync } from 'child_process';
-
 import type { BeachballConfig } from 'beachball';
 
 import { renderEntry, renderHeader } from './customRenderers';
 import baseConfig from '../base.config';
 
-type SharedConfig = typeof baseConfig & Required<Pick<BeachballConfig, 'branch' | 'changelog' | 'hooks'>>;
+type SharedConfig = typeof baseConfig & Required<Pick<BeachballConfig, 'branch' | 'changelog'>>;
 
 export type ScopedConfig = SharedConfig & { scope: string[] };
 
@@ -21,29 +19,6 @@ export const config: SharedConfig = {
     customRenderers: {
       renderHeader,
       renderEntry,
-    },
-  },
-  hooks: {
-    precommit: () => {
-      try {
-        const generators = [
-          // Fixes any dependency mismatches caused by beachball scoping
-          'dependency-mismatch',
-          // Fixes unwanted pre-release dependency bumps caused by beachball
-          'normalize-package-dependencies',
-        ];
-
-        generators.forEach(generator => {
-          const cmd = `yarn nx g @fluentui/workspace-plugin:${generator}`;
-          const out = execSync(cmd);
-          console.log(out.toString());
-        });
-
-        const out = execSync('yarn install --mode=update-lockfile');
-        console.log(out.toString());
-      } catch (err) {
-        console.error(err);
-      }
     },
   },
 };

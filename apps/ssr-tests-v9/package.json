@@ -18,7 +18,7 @@
     "test-ssr": "yarn run -T test-ssr \"./src/stories/**/*.stories.tsx\""
   },
   "dependencies": {
-    "@fluentui/react-components": "*",
-    "@fluentui/react-utilities": "*"
+    "@fluentui/react-components": "workspace:^",
+    "@fluentui/react-utilities": "workspace:^"
   }
 }

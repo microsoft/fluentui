@@ -13,8 +13,8 @@
     "test-vr": "yarn run -T storywright --browsers chromium --url dist/storybook --destpath dist/screenshots --waitTimeScreenshot 500 --concurrency 4 --headless true --stepsApi parameters --bailOnStoriesError"
   },
   "dependencies": {
-    "@fluentui/tokens": ">=1.0.0-alpha",
-    "@fluentui/web-components": "*",
+    "@fluentui/tokens": "workspace:^",
+    "@fluentui/web-components": "workspace:^",
     "@microsoft/fast-element": "^3.0.0",
     "html-react-parser": "4.0.0",
     "react": "19.2.0",

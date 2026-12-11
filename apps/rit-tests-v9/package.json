@@ -4,12 +4,12 @@
   "version": "1.0.0",
   "private": true,
   "dependencies": {
-    "@fluentui/react-calendar-compat": "*",
-    "@fluentui/react-components": "*",
-    "@fluentui/react-datepicker-compat": "*",
-    "@fluentui/react-menu-grid-preview": "*",
-    "@fluentui/react-migration-v8-v9": "*",
-    "@fluentui/react-timepicker-compat": "*",
+    "@fluentui/react-calendar-compat": "workspace:^",
+    "@fluentui/react-components": "workspace:^",
+    "@fluentui/react-datepicker-compat": "workspace:^",
+    "@fluentui/react-menu-grid-preview": "workspace:^",
+    "@fluentui/react-migration-v8-v9": "workspace:^",
+    "@fluentui/react-timepicker-compat": "workspace:^",
     "tslib": "^2.1.0"
   }
 }

@@ -4,8 +4,8 @@
   "private": true,
   "main": "src/index.js",
   "dependencies": {
-    "@fluentui/scripts-github": "*",
-    "@fluentui/scripts-monorepo": "*",
-    "@fluentui/scripts-ts-node": "*"
+    "@fluentui/scripts-github": "workspace:^",
+    "@fluentui/scripts-monorepo": "workspace:^",
+    "@fluentui/scripts-ts-node": "workspace:^"
   }
 }
