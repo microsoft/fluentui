@@ -39,13 +39,15 @@ export const usePopoverTrigger_unstable = (props: PopoverTriggerProps): PopoverT
   // Escape and keeps the focus, so without this tabster would also escape a parent groupper and move the focus away.
   // A trigger with `openOnContext` gets no Escape handler, and a `disabledFocusable` button such as Button drops it
   // when it renders a `<button>`, so both keep tabster's handling. As an anchor (`as="a"`), such a button keeps it.
-  const dropsEscapeHandler =
-    !!child &&
-    'disabledFocusable' in child.props &&
-    !!child.props.disabledFocusable &&
-    (!('as' in child.props) || child.props.as === undefined || child.props.as === 'button');
+  // The hook cannot see the props of the element that a render function returns, so a trigger from a render function
+  // keeps tabster's handling as well.
+  const mayDropEscapeHandler =
+    !child ||
+    ('disabledFocusable' in child.props &&
+      !!child.props.disabledFocusable &&
+      (!('as' in child.props) || child.props.as === undefined || child.props.as === 'button'));
   const ignoreEscapeKeyAttribute = useTabsterAttributes({
-    focusable: { ignoreKeydown: { Escape: open && !openOnContext && !dropsEscapeHandler } },
+    focusable: { ignoreKeydown: { Escape: open && !openOnContext && !mayDropEscapeHandler } },
   });
   const tabsterAttributes = useMergedTabsterAttributes_unstable(triggerAttributes, ignoreEscapeKeyAttribute);
 
