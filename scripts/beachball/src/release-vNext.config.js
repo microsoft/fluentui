@@ -41,8 +41,12 @@ const config = {
         return;
       }
 
-      const prereleaseTag = semver.parse(bumpedVersion)?.prerelease[0];
-      if (!prereleaseTag) {
+      const parsedVersion = semver.parse(bumpedVersion);
+      if (!parsedVersion) {
+        throw new Error(`${packageId}: invalid package version`);
+      }
+      const prereleaseTag = parsedVersion.prerelease[0];
+      if (prereleaseTag === undefined) {
         return;
       }
 
