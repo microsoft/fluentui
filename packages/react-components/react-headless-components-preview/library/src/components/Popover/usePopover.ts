@@ -37,12 +37,41 @@ export const usePopover = (props: PopoverProps): PopoverState => {
 
   const [contextTarget, setContextTarget] = React.useState<{ x: number; y: number } | undefined>(undefined);
 
+  const isControlled = props.open !== undefined;
+
   // Latest open value: synced on commit, and updated eagerly when uncontrolled so that consecutive calls in the same
   // tick (e.g. a light-dismiss followed by a click) compare against the pending value.
   const openRef = React.useRef(open);
+  // The latest controlled change requested from the parent, so a request reversing it (e.g. leaving before a delayed
+  // hover-open is accepted) still notifies the parent. Kept across commits of older requests the parent accepts later,
+  // and cleared once `open` has flipped for every requested change, so an older matching commit doesn't clear it.
+  const pendingOpenRef = React.useRef<boolean | undefined>(undefined);
+  // The number of requested controlled changes that `open` hasn't flipped for yet.
+  const pendingFlipsRef = React.useRef(0);
   useIsomorphicLayoutEffect(() => {
+    const openChanged = open !== openRef.current;
     openRef.current = open;
-  });
+    if (!isControlled) {
+      pendingFlipsRef.current = 0;
+      pendingOpenRef.current = undefined;
+    } else if (openChanged && pendingFlipsRef.current > 0) {
+      pendingFlipsRef.current -= 1;
+      if (pendingFlipsRef.current === 0) {
+        pendingOpenRef.current = undefined;
+      }
+    }
+  }, [open, isControlled]);
+
+  const triggerRef = React.useRef<HTMLElement>(null);
+  const contentRef = React.useRef<HTMLElement>(null);
+
+  const { shouldRender: shouldRenderSurface } = useLayerPresence(contentRef, { open });
+
+  const present = open || shouldRenderSurface;
+  const presentRef = React.useRef(present);
+  useIsomorphicLayoutEffect(() => {
+    presentRef.current = present;
+  }, [present]);
 
   const onOpenChange = useEventCallback((e: OpenChangeEvent, shouldOpen: boolean) => {
     props.onOpenChange?.(e, { event: e, type: e.type, open: shouldOpen });
@@ -51,11 +80,22 @@ export const usePopover = (props: PopoverProps): PopoverState => {
   const [setOpenTimeout, clearOpenTimeout] = useTimeout();
 
   const commitOpen = (e: OpenChangeEvent, shouldOpen: boolean) => {
-    if (shouldOpen === openRef.current) {
+    if (shouldOpen === openRef.current && pendingOpenRef.current !== !shouldOpen) {
       return;
     }
-    if (props.open === undefined) {
+    if (!isControlled) {
       openRef.current = shouldOpen;
+    } else {
+      // Only a reversal adds a flip: repeating a request (e.g. while the parent rejects it) flips `open` once at most.
+      if (pendingOpenRef.current !== shouldOpen) {
+        pendingFlipsRef.current += 1;
+      }
+      pendingOpenRef.current = shouldOpen;
+    }
+    if (!shouldOpen && !presentRef.current) {
+      // A close reversing an opening that never presented the surface (e.g. one a controlled parent cancels) discards
+      // its pending coordinates; the presence cleanup below only runs for a surface that was present.
+      setContextTarget(undefined);
     }
     setOpenState(shouldOpen);
     onOpenChange(e, shouldOpen);
@@ -91,15 +131,9 @@ export const usePopover = (props: PopoverProps): PopoverState => {
     [setOpen, open],
   );
 
-  const triggerRef = React.useRef<HTMLElement>(null);
-  const contentRef = React.useRef<HTMLElement>(null);
-
-  const { shouldRender: shouldRenderSurface } = useLayerPresence(contentRef, { open });
-
   // Keep the click coordinates until a present surface is gone, so a delayed or animated close doesn't reposition it,
   // and an opening a controlled parent accepts on a later render still uses them. Cleared during render, so the render
   // that drops the surface drops them too, rather than in a passive effect that React 17 can flush later.
-  const present = open || shouldRenderSurface;
   const [wasPresent, setWasPresent] = React.useState(present);
   if (wasPresent !== present) {
     setWasPresent(present);

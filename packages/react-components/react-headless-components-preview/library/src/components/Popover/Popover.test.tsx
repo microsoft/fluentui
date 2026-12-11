@@ -819,6 +819,55 @@ describe('Popover', () => {
         expect.objectContaining({ left: 123, top: 45 }),
       );
     });
+
+    it('anchors to the trigger when a close reverses a context opening before the surface is present', () => {
+      let openProgrammatically: () => void = () => undefined;
+      const ControlledExample = () => {
+        const [open, setOpen] = React.useState(false);
+        const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+        openProgrammatically = () => setOpen(true);
+        return (
+          <Popover
+            openOnContext
+            openOnHover
+            mouseLeaveDelay={100}
+            open={open}
+            onOpenChange={(_e, data) => {
+              clearTimeout(timer.current);
+              if (data.open) {
+                timer.current = setTimeout(() => setOpen(true), 500);
+              } else {
+                setOpen(false);
+              }
+            }}
+          >
+            <PopoverTrigger disableButtonEnhancement>
+              <button>Trigger</button>
+            </PopoverTrigger>
+            <PopoverSurface>Content</PopoverSurface>
+          </Popover>
+        );
+      };
+      const { getByText } = render(<ControlledExample />);
+      const trigger = getByText('Trigger');
+
+      fireEvent.contextMenu(trigger, { button: 0, clientX: 200, clientY: 150 });
+      fireEvent.mouseLeave(trigger);
+      act(() => {
+        jest.advanceTimersByTime(100);
+      });
+      act(() => {
+        jest.runAllTimers();
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      act(() => {
+        openProgrammatically();
+      });
+
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(lastPositionManagerOptions().target).toBe(trigger);
+    });
   });
 
   it('keeps the context target while the surface animates out, and clears it once the exit ends', async () => {
@@ -949,10 +998,10 @@ describe('Popover', () => {
       );
 
       const trigger = getByRole('button');
-      fireEvent.click(trigger);
+      userEvent.click(trigger);
       expect(trigger).toHaveAttribute('aria-controls', 'custom');
-      fireEvent.click(trigger);
-      fireEvent.click(trigger);
+      userEvent.click(trigger);
+      userEvent.click(trigger);
       expect(trigger).toHaveAttribute('aria-controls', 'custom');
       expect(getByRole('group', { hidden: true })).toHaveAttribute('id', 'custom');
     });
@@ -1017,6 +1066,189 @@ describe('Popover', () => {
 
       expect(result.current.open).toBe(false);
       expect(onOpenChange).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('controlled open changes the parent accepts later', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const DelayedControlledPopover = ({
+      defaultOpen = false,
+      onOpenChange,
+    }: {
+      defaultOpen?: boolean;
+      onOpenChange: jest.Mock;
+    }) => {
+      const [open, setOpen] = React.useState(defaultOpen);
+      return (
+        <Popover
+          openOnHover
+          mouseLeaveDelay={100}
+          open={open}
+          onOpenChange={(e, data) => {
+            onOpenChange(e, data);
+            setTimeout(() => setOpen(data.open), 500);
+          }}
+        >
+          <PopoverTrigger>
+            <button>Trigger</button>
+          </PopoverTrigger>
+          <PopoverSurface>Content</PopoverSurface>
+        </Popover>
+      );
+    };
+
+    it('reports closing when the pointer leaves before the parent accepts a hover opening', () => {
+      const onOpenChange = jest.fn();
+      const { getByText } = render(<DelayedControlledPopover onOpenChange={onOpenChange} />);
+      const trigger = getByText('Trigger');
+
+      fireEvent.mouseEnter(trigger);
+      fireEvent.mouseLeave(trigger);
+      act(() => {
+        jest.advanceTimersByTime(100);
+      });
+
+      expect(onOpenChange.mock.calls.map(([, data]) => data.open)).toEqual([true, false]);
+
+      fireEvent.mouseLeave(trigger);
+      act(() => {
+        jest.runAllTimers();
+      });
+
+      expect(onOpenChange).toHaveBeenCalledTimes(2);
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('reports opening when the pointer returns before the parent accepts a hover close', () => {
+      const onOpenChange = jest.fn();
+      const { getByText } = render(<DelayedControlledPopover defaultOpen onOpenChange={onOpenChange} />);
+      const trigger = getByText('Trigger');
+
+      fireEvent.mouseLeave(trigger);
+      fireEvent.mouseEnter(getByText('Content'));
+      fireEvent.mouseLeave(getByText('Content'));
+      act(() => {
+        jest.advanceTimersByTime(100);
+      });
+      expect(onOpenChange.mock.calls.map(([, data]) => data.open)).toEqual([false]);
+
+      fireEvent.mouseEnter(trigger);
+      act(() => {
+        jest.runAllTimers();
+      });
+
+      expect(onOpenChange.mock.calls.map(([, data]) => data.open)).toEqual([false, true]);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('reports opening when the pointer returns after the parent accepts an older opening but not the newer close', () => {
+      const onOpenChange = jest.fn();
+      const { getByText } = render(<DelayedControlledPopover onOpenChange={onOpenChange} />);
+      const trigger = getByText('Trigger');
+
+      fireEvent.mouseEnter(trigger);
+      fireEvent.mouseLeave(trigger);
+      act(() => {
+        jest.advanceTimersByTime(100);
+      });
+      expect(onOpenChange.mock.calls.map(([, data]) => data.open)).toEqual([true, false]);
+
+      // t=500ms: the parent accepts the opening, with the close still queued.
+      act(() => {
+        jest.advanceTimersByTime(400);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+      act(() => {
+        jest.advanceTimersByTime(50);
+      });
+      fireEvent.mouseEnter(trigger);
+      act(() => {
+        jest.runAllTimers();
+      });
+
+      expect(onOpenChange.mock.calls.map(([, data]) => data.open)).toEqual([true, false, true]);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('reports closing when the pointer leaves after the parent accepts older changes but not the newest opening', () => {
+      const onOpenChange = jest.fn();
+      const { getByText } = render(<DelayedControlledPopover onOpenChange={onOpenChange} />);
+      const trigger = getByText('Trigger');
+
+      // t=0ms
+      fireEvent.mouseEnter(trigger);
+      expect(onOpenChange.mock.calls.map(([, data]) => data.open)).toEqual([true]);
+
+      // t=100ms
+      fireEvent.mouseLeave(trigger);
+      act(() => {
+        jest.advanceTimersByTime(100);
+      });
+      expect(onOpenChange.mock.calls.map(([, data]) => data.open)).toEqual([true, false]);
+
+      // t=200ms
+      act(() => {
+        jest.advanceTimersByTime(100);
+      });
+      fireEvent.mouseEnter(trigger);
+      expect(onOpenChange.mock.calls.map(([, data]) => data.open)).toEqual([true, false, true]);
+
+      // t=500ms: the parent accepts the first opening, with the close and the newer opening still queued.
+      act(() => {
+        jest.advanceTimersByTime(300);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+      // t=520ms: the pointer leaves, closing at t=620ms.
+      act(() => {
+        jest.advanceTimersByTime(20);
+      });
+      fireEvent.mouseLeave(trigger);
+
+      // t=600ms: the parent accepts the close.
+      act(() => {
+        jest.advanceTimersByTime(80);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      // t=620ms: the close still reverses the newer opening the parent hasn't accepted yet.
+      act(() => {
+        jest.advanceTimersByTime(20);
+      });
+      expect(onOpenChange.mock.calls.map(([, data]) => data.open)).toEqual([true, false, true, false]);
+
+      act(() => {
+        jest.runAllTimers();
+      });
+
+      expect(onOpenChange).toHaveBeenCalledTimes(4);
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('keeps reporting opening while the parent rejects it', () => {
+      const onOpenChange = jest.fn();
+      const { getByText } = render(
+        <Popover open={false} onOpenChange={onOpenChange}>
+          <PopoverTrigger>
+            <button>Trigger</button>
+          </PopoverTrigger>
+          <PopoverSurface>Content</PopoverSurface>
+        </Popover>,
+      );
+
+      userEvent.click(getByText('Trigger'));
+      userEvent.click(getByText('Trigger'));
+
+      expect(onOpenChange.mock.calls.map(([, data]) => data.open)).toEqual([true, true]);
+      expect(getByText('Trigger')).toHaveAttribute('aria-expanded', 'false');
     });
   });
 

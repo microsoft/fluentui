@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { act, render, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Popover } from '../Popover';
 import { PopoverTrigger } from './PopoverTrigger';
 import { PopoverSurface } from '../PopoverSurface/PopoverSurface';
@@ -347,9 +348,7 @@ describe('PopoverTrigger', () => {
       );
       const trigger = getByText('Trigger');
 
-      firePointerDown(trigger, { button: 0 });
-      fireEvent.mouseDown(trigger, { button: 0 });
-      fireEvent.click(trigger);
+      userEvent.click(trigger);
 
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
       expect(onOpenChange).toHaveBeenCalledTimes(1);
@@ -405,7 +404,7 @@ describe('PopoverTrigger', () => {
         </Popover>,
       );
 
-      fireEvent.click(getByText('Trigger'));
+      userEvent.click(getByText('Trigger'));
 
       expect(onOpenChange).not.toHaveBeenCalled();
       expect(getByText('Trigger')).toHaveAttribute('aria-expanded', 'false');
