@@ -6,6 +6,25 @@
 >
 > This package exposes unstyled, headless Fluent UI v9 primitives for teams building custom design systems. For most teams, [`@fluentui/react-components`](https://www.npmjs.com/package/@fluentui/react-components) remains the recommended default.
 
+## Keyboard navigation and the `focusgroup` polyfill
+
+Several components (for example Toolbar, TabList, TagGroup, TagPicker, SwatchPicker, and Tree) emit the
+[`focusgroup`](https://open-ui.org/components/scoped-focusgroup.explainer/) attribute for arrow-key navigation
+instead of managing roving `tabindex` themselves. Browsers without native `focusgroup` support need
+[`@microsoft/focusgroup-polyfill`](https://www.npmjs.com/package/@microsoft/focusgroup-polyfill), which this
+package declares as an optional peer dependency. It is not imported by this package; install it and start it
+once at your application root:
+
+```ts
+import { polyfillBodyAndObserve } from '@microsoft/focusgroup-polyfill/shadowless';
+
+polyfillBodyAndObserve();
+```
+
+Use the default `@microsoft/focusgroup-polyfill` entry point instead of `/shadowless` when focusgroup items
+live inside Shadow DOM. Without native support or the polyfill, arrow-key navigation in these components
+does not work.
+
 ## State selector contract
 
 Headless components expose resolved interaction and structural state through `data-*` attributes. Consumers that wrap these components, including visual-system packages, must preserve the attributes on the slot where headless emits them.
