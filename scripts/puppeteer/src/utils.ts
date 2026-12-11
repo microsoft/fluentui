@@ -5,7 +5,7 @@ import type { LaunchOptions } from './types';
 export async function launch(options: LaunchOptions = {}) {
   const maxAttempts = 5;
   const launchOptions =
-    process.platform === 'linux' && process.env.CI
+    process.platform === 'linux' && process.env.CI && process.env.CI !== 'false'
       ? { ...options, args: [...(options.args ?? []), '--no-sandbox', '--disable-setuid-sandbox'] }
       : options;
 
