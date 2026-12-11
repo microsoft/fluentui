@@ -24,6 +24,31 @@ export const defaultSSRContextValue: SSRContextValue = {
 
 export const SSRContext = React.createContext<SSRContextValue | undefined>(undefined) as React.Context<SSRContextValue>;
 
+// Checking if useSyncExternalStore is available on React (React 18+). String concatenation is used to prevent bundlers
+// from complaining with older versions of React.
+const useSyncExternalStore = (React as never)['useSyncExternal' + 'Store'] as
+  | (<T>(subscribe: (onStoreChange: () => void) => () => void, getSnapshot: () => T, getServerSnapshot: () => T) => T)
+  | undefined;
+
+// Stable references are required by useSyncExternalStore() to avoid re-subscribing on every render.
+const noop = () => undefined;
+const subscribe = () => noop;
+const getFalse = () => false;
+const getTrue = () => true;
+
+// Returns the initial value of useIsSSR(). The implementation is selected once at module scope, based on whether
+// useSyncExternalStore() is available, so a component always runs the same hooks in the same order:
+// - React 18+: React uses the server snapshot ("true" in SSRProvider) when rendering on a server and while hydrating,
+//   and the client snapshot ("false") for components mounted after hydration (or rendered only on the client).
+// - React < 18: every component within an SSRProvider starts with "true" (previous behavior).
+const useInitialIsSSR: (isInSSRContext: boolean) => boolean = useSyncExternalStore
+  ? function useInitialIsSSRModern(isInSSRContext) {
+      return useSyncExternalStore(subscribe, getFalse, isInSSRContext ? getTrue : getFalse);
+    }
+  : function useInitialIsSSRLegacy(isInSSRContext) {
+      return isInSSRContext;
+    };
+
 /**
  * @internal
  */
@@ -45,11 +70,18 @@ export const SSRProvider: React.FC<{ children: React.ReactNode }> = props => {
 
 /**
  * Returns whether the component is currently being server side rendered or hydrated on the client. Can be used to delay
- * browser-specific rendering until after hydration. May cause re-renders on a client when is used within SSRProvider.
+ * browser-specific rendering until after hydration.
+ *
+ * Within an SSRProvider, returns "true" when rendering on a server and when hydrating server rendered markup on the
+ * client; hydrated components re-render with "false" right after hydration is committed (from a layout effect, i.e.
+ * before the browser paints). Components mounted on the client after hydration get "false" immediately and don't
+ * re-render (React 18+). With React 17 and older, every component within an SSRProvider starts with "true" and
+ * re-renders with "false" after mounting (previous behavior).
+ *
+ * Without an SSRProvider, always returns "false".
  */
 export function useIsSSR(): boolean {
   const isInSSRContext = useSSRContext() !== defaultSSRContextValue;
-  const [isSSR, setIsSSR] = React.useState(isInSSRContext);
 
   // If we are rendering in a non-DOM environment, and there's no SSRProvider, provide a warning to hint to the
   // developer to add one.
@@ -66,6 +98,12 @@ export function useIsSSR(): boolean {
     }
   }
 
+  const initialIsSSR = useInitialIsSSR(isInSSRContext);
+
+  // The value is kept in state, so it stays the same across re-renders caused by render phase updates during hydration
+  // (React 18 reads the client snapshot of useSyncExternalStore() in them, which would cause a hydration mismatch).
+  const [isSSR, setIsSSR] = React.useState(initialIsSSR);
+
   // If on the client, and the component was initially server rendered, then schedule a layout effect to update the
   // component after hydration.
   if (canUseDOM() && isInSSRContext) {
@@ -73,9 +111,11 @@ export function useIsSSR(): boolean {
     // mounting.
     // eslint-disable-next-line
     React.useLayoutEffect(() => {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setIsSSR(false);
-    }, []);
+      if (isSSR) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setIsSSR(false);
+      }
+    }, [isSSR]);
   }
 
   return isSSR;
