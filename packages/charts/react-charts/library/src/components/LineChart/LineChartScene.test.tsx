@@ -1590,3 +1590,61 @@ it('syncs controlled same-slot action overrides across hover-leave and keeps cus
   expect(onClickB).toHaveBeenCalledTimes(1);
   expect(onClickC).toHaveBeenCalledTimes(0);
 });
+
+it('keeps series onLineClick keyboard-accessible across points, roving-points, and slots modes when points have no callbacks', () => {
+  const onLineClickPoints = jest.fn();
+  const pointsProps = continuousProps();
+  pointsProps.optimizeLargeData = true;
+  pointsProps.data.lineChartData![0].onLineClick = onLineClickPoints;
+  pointsProps.data.lineChartData![0].data[0].callOutAccessibilityData = { ariaLabel: 'Series A point 0' };
+  const { unmount } = render(<LineChart {...pointsProps} />);
+  const pointOption = screen.getByRole('option', { name: 'Series A point 0' });
+  act(() => pointOption.focus());
+  expect(!fireEvent.keyDown(pointOption, { key: 'Enter' })).toBe(true);
+  expect(!fireEvent.keyDown(pointOption, { key: ' ' })).toBe(true);
+  expect(!fireEvent.keyDown(pointOption, { key: ' ', repeat: true })).toBe(true);
+  expect(onLineClickPoints).toHaveBeenCalledTimes(2);
+  unmount();
+
+  const onLineClickSlotsA = jest.fn();
+  const onLineClickSlotsB = jest.fn();
+  const slotsProps = continuousProps();
+  slotsProps.optimizeLargeData = true;
+  slotsProps.data = {
+    chartTitle: 'Series drill-down slots',
+    lineChartData: [
+      {
+        legend: 'Series A',
+        color: 'red',
+        onLineClick: onLineClickSlotsA,
+        data: [
+          { x: 0, y: 1 },
+          { x: 2, y: 3 },
+        ],
+      },
+      {
+        legend: 'Series B',
+        color: 'blue',
+        onLineClick: onLineClickSlotsB,
+        data: [
+          { x: 0, y: 2 },
+          { x: 2, y: 1 },
+        ],
+      },
+    ],
+  };
+  slotsProps.interactionOptions = { mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 2] };
+  const { container } = render(<LineChart {...slotsProps} hideTooltip />);
+  const svg = container.querySelector('svg')!;
+  act(() => svg.focus());
+  fireEvent.keyDown(svg, { key: 'ArrowRight' });
+  expect(screen.getByRole('status').textContent).toContain('Press Enter or Space to activate Series A.');
+  expect(container.querySelector('[data-line-chart-selected-action="true"]')).not.toBeNull();
+  fireEvent.keyDown(svg, { key: 'Enter' });
+  expect(onLineClickSlotsA).toHaveBeenCalledTimes(1);
+
+  fireEvent.keyDown(svg, { key: 'ArrowDown' });
+  expect(screen.getByRole('status').textContent).toContain('Press Enter or Space to activate Series B.');
+  fireEvent.keyDown(svg, { key: ' ' });
+  expect(onLineClickSlotsB).toHaveBeenCalledTimes(1);
+});

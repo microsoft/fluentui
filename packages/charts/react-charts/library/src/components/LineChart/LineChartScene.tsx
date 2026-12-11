@@ -817,6 +817,7 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
           const isRovingStop =
             !rovingPoints ||
             (interaction.rovingPoint?.seriesKey === series.key && interaction.rovingPoint.pointKey === point.key);
+          const pointAction = point.data.onDataPointClick ?? series.data.onLineClick;
           return (
             <g
               key={point.key}
@@ -834,14 +835,16 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
               tabIndex={!exit && focusable ? (isRovingStop ? 0 : -1) : undefined}
               onFocus={exit || slotKeyboard ? undefined : event => interaction.onPointFocus(reference, event)}
               onBlur={exit || slotKeyboard ? undefined : interaction.onPointBlur}
-              onClick={exit ? undefined : point.data.onDataPointClick}
+              onClick={exit ? undefined : pointAction}
               onKeyDown={
-                exit || slotKeyboard || !point.data.onDataPointClick
+                exit || slotKeyboard || !pointAction
                   ? undefined
                   : event => {
                       if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault();
-                        point.data.onDataPointClick?.();
+                        if (!event.repeat) {
+                          pointAction();
+                        }
                       }
                     }
               }
@@ -1006,7 +1009,9 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
     if (!slotKeyboard || activeX === undefined) {
       return undefined;
     }
-    const actionable = activePoints.filter(({ point }) => Boolean(point.data.onDataPointClick));
+    const actionable = activePoints.filter(({ series, point }) =>
+      Boolean(point.data.onDataPointClick ?? series.data.onLineClick),
+    );
     if (!actionable.length) {
       return undefined;
     }

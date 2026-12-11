@@ -787,8 +787,9 @@ export function useLineChartSceneInteraction(
       }
       const slotEligible = (index.byX.get(xKey(acceptedSlotX)) ?? []).filter(isPointRenderEligible);
       return (
-        slotEligible.find(candidate => Boolean(candidate.point.data.onDataPointClick)) ??
-        nearestPointAtX(index, acceptedSlotX, undefined, undefined, isPointRenderEligible)
+        slotEligible.find(candidate =>
+          Boolean(candidate.point.data.onDataPointClick ?? candidate.series.data.onLineClick),
+        ) ?? nearestPointAtX(index, acceptedSlotX, undefined, undefined, isPointRenderEligible)
       );
     })();
     const next = point
@@ -981,14 +982,16 @@ export function useLineChartSceneInteraction(
         const activePoint = findPoint(index, state.activePoint);
         const candidates =
           state.activeX === undefined ? [] : (index.byX.get(xKey(state.activeX)) ?? []).filter(isPointRenderEligible);
+        const pointAction = (candidate: IndexedPoint) =>
+          candidate.point.data.onDataPointClick ?? candidate.series.data.onLineClick;
         const target =
-          (activePoint && isPointRenderEligible(activePoint) && activePoint.point.data.onDataPointClick
-            ? activePoint
-            : undefined) ?? candidates.find(candidate => Boolean(candidate.point.data.onDataPointClick));
-        if (target?.point.data.onDataPointClick) {
+          (activePoint && isPointRenderEligible(activePoint) && pointAction(activePoint) ? activePoint : undefined) ??
+          candidates.find(candidate => Boolean(pointAction(candidate)));
+        const action = target ? pointAction(target) : undefined;
+        if (action) {
           event.preventDefault();
           if (!event.repeat) {
-            target.point.data.onDataPointClick();
+            action();
           }
         }
         return;
@@ -998,7 +1001,9 @@ export function useLineChartSceneInteraction(
           return;
         }
         const clickable = (index.byX.get(xKey(state.activeX)) ?? []).filter(
-          candidate => isPointRenderEligible(candidate) && Boolean(candidate.point.data.onDataPointClick),
+          candidate =>
+            isPointRenderEligible(candidate) &&
+            Boolean(candidate.point.data.onDataPointClick ?? candidate.series.data.onLineClick),
         );
         if (!clickable.length) {
           return;
@@ -1063,7 +1068,9 @@ export function useLineChartSceneInteraction(
       const slotEligible = (index.byX.get(xKey(nextX)) ?? []).filter(isPointRenderEligible);
       const nextPoint =
         (currentActivePoint && isPointRenderEligible(currentActivePoint) ? currentActivePoint : undefined) ??
-        slotEligible.find(candidate => Boolean(candidate.point.data.onDataPointClick)) ??
+        slotEligible.find(candidate =>
+          Boolean(candidate.point.data.onDataPointClick ?? candidate.series.data.onLineClick),
+        ) ??
         nearestPointAtX(index, nextX, undefined, undefined, isPointRenderEligible);
       if (props.interactionState === undefined) {
         acceptedKeyboardSlotRef.current = nextX;
