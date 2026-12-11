@@ -14,6 +14,7 @@ import { toDataAttributeValue } from '../../../utils';
 export const useAccordionPanel = (props: AccordionPanelProps, ref: React.Ref<HTMLElement>): AccordionPanelState => {
   const { unmountOnClose = false, ...baseProps } = props;
   const panelRef = React.useRef<HTMLDivElement | null>(null);
+  // TODO: Use useMergedRefs once it preserves React 19 ref cleanups: https://github.com/microsoft/fluentui/issues/37423
   const mergedRef = React.useCallback(
     (element: HTMLDivElement | null) => {
       panelRef.current = element;
