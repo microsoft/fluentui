@@ -108,7 +108,7 @@ function renderToStringOnServer(element: React.ReactElement): string {
 /** Creates a memoized component that records every value returned by useIsSSR() on each of its renders. */
 function createProbe() {
   const renders: boolean[] = [];
-  const Probe: React.FC = () => {
+  const Probe = () => {
     const isSSR = useIsSSR();
 
     renders.push(isSSR);
