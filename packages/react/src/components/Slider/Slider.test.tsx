@@ -160,6 +160,19 @@ describe('Slider', () => {
     expect(slider.current!.value).toBe(2.5);
   });
 
+  it('does not report a value above max when End is pressed with a non-multiple max', () => {
+    // max=2.25 step=0.1: parseFloat((2.25).toFixed(1)) = 2.3 > max without the post-round clamp
+    const onChange = jest.fn();
+    const slider = React.createRef<ISlider>();
+    render(<Slider min={0} max={2.25} step={0.1} defaultValue={0} componentRef={slider} onChange={onChange} />);
+
+    userEvent.tab();
+    userEvent.keyboard('{End}');
+
+    expect(slider.current!.value).toBe(2.25);
+    expect(onChange.mock.calls[0][0]).toBe(2.25);
+  });
+
   it('calls onChange and onChanged when range slider range changes with mouse', () => {
     const onChange = jest.fn();
     const onChanged = jest.fn();

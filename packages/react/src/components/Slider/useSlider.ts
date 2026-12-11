@@ -214,7 +214,7 @@ export const useSlider = (
 
     // Values sit on min, min + step, min + 2 * step, ... so they need the decimal places of both step and min
     const numDec = Math.max(getDecimalPlaces(step), getDecimalPlaces(min));
-    const roundedValue = parseFloat(newValue.toFixed(numDec));
+    const roundedValue = Math.min(max, Math.max(min, parseFloat(newValue.toFixed(numDec))));
 
     internalState.isBetweenSteps = newUnroundedValue !== undefined && newUnroundedValue !== roundedValue;
 
