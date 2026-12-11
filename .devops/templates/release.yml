@@ -195,6 +195,7 @@ extends:
                 condition: and(succeeded(), not(${{ parameters.dryRun }}))
                 env:
                   BEACHBALL_CONFIG: ${{ parameters.beachballConfig }}
+                  RELEASE_TYPE: ${{ parameters.releaseType }}
 
               # TODO verify this leaves the branch in the expected state
               - script: |
@@ -284,7 +285,8 @@ extends:
                   # and ensures that the release state cache keys are unique.
                   ESRP_PRODUCT_NAME: $(Build.BuildId)
                   # For non-official releases, use the npm tag "experimental" or "nightly".
-                  # ESRP also respects publishConfig.tag in package.json for an individual package.
+                  # The release-vNext.config.js prepublish hook skips setting publishConfig.tag in package.json
+                  # for these releases to avoid unclear precedence between that and ESRP_NPM_TAG.
                   ${{ if ne(parameters.releaseType, 'official') }}:
                     ESRP_NPM_TAG: ${{ parameters.releaseType }}
                   # This controls who can access the releases and add tags in the ESRP release UI.
