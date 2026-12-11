@@ -6,6 +6,7 @@ import { __asyncExecMock } from 'node:util';
 
 import { type TypeCheckExecutorSchema } from './schema';
 import executor from './executor';
+import { createTsConfigWithoutPathAliases } from '../../utils';
 
 const options: TypeCheckExecutorSchema = {};
 const mockContext: ExecutorContext = {
@@ -116,5 +117,41 @@ describe('TypeCheck Executor', () => {
     ]);
 
     expect(output.success).toBe(true);
+  });
+
+  it('should keep configs until a sibling compiler exits after another fails', async () => {
+    jest.spyOn(fs, 'existsSync').mockReturnValue(true);
+    jest.mocked(readJsonFile).mockReturnValue({
+      references: [{ path: './tsconfig.lib.json' }, { path: './tsconfig.spec.json' }],
+    });
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    let finishSibling!: () => void;
+    const execMock = __asyncExecMock as jest.Mock;
+    execMock.mockRejectedValueOnce({ stdout: 'compiler failure' }).mockImplementationOnce(
+      () =>
+        new Promise<void>(resolve => {
+          finishSibling = resolve;
+        }),
+    );
+    let completed = false;
+    const pending = executor(options, mockContext).then(result => {
+      completed = true;
+      return result;
+    });
+    await new Promise(resolve => {
+      setImmediate(resolve);
+    });
+    const generated = jest.mocked(createTsConfigWithoutPathAliases).mock.results.map(result => result.value);
+
+    expect(completed).toBe(false);
+    for (const config of generated) {
+      expect(config.cleanup).not.toHaveBeenCalled();
+    }
+    finishSibling();
+    await expect(pending).resolves.toEqual({ success: false });
+    expect(console.error).toHaveBeenCalledWith('compiler failure');
+    for (const config of generated) {
+      expect(config.cleanup).toHaveBeenCalledTimes(1);
+    }
   });
 });

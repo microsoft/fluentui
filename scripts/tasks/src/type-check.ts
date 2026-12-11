@@ -34,14 +34,18 @@ export function typeCheck(): Promise<void> | undefined {
     asyncQueue.push(exec(program));
   }
 
-  return Promise.all(asyncQueue)
-    .then(_ => {
+  return Promise.allSettled(asyncQueue)
+    .then(results => {
+      const failure = results.find(result => result.status === 'rejected');
+      if (failure?.status === 'rejected') {
+        throw failure.reason;
+      }
       logger.info('Type checking completed successfully');
       return;
     })
     .catch(err => {
       console.error(err.stdout);
-      process.exit(1);
+      process.exitCode = 1;
     })
     .finally(() => {
       cleanupQueue.forEach(cleanup => cleanup());
@@ -80,7 +84,11 @@ export async function typeCheckWithConfigOverride(
       asyncQueue.push(exec(program));
     }
 
-    await Promise.all(asyncQueue).then(_ => {
+    await Promise.allSettled(asyncQueue).then(results => {
+      const failure = results.find(result => result.status === 'rejected');
+      if (failure?.status === 'rejected') {
+        throw failure.reason;
+      }
       logger.info('Type checking completed successfully');
       return;
     });

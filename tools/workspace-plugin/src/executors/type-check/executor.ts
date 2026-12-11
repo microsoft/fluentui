@@ -54,8 +54,12 @@ async function runTypeCheck(options: NormalizedOptions, context: ExecutorContext
     asyncQueue.push(asyncExec(program));
   }
 
-  return Promise.all(asyncQueue)
-    .then(() => {
+  return Promise.allSettled(asyncQueue)
+    .then(results => {
+      const failure = results.find(result => result.status === 'rejected');
+      if (failure?.status === 'rejected') {
+        throw failure.reason;
+      }
       return true;
     })
     .catch(err => {
