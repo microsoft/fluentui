@@ -45,10 +45,11 @@ extends:
           yarn generate-version-files
         displayName: Generate version files
 
-    # TODO verify repo state and whether this is using the post-bump version
     postPackSteps:
       # create-site-manifests is a binary defined in @fluentui/public-docsite-setup.
       # It generates manifest files used to load the current version on developer.microsoft.com/fluentui.
+      # Packing leaves bumped versions in package.json, so these use the release version without a reset.
+      # Dry runs skip packing and use the original version.
       - script: |
           node ./packages/public-docsite-setup/bin/create-site-manifests.js ./packages/react
         displayName: 'Generate website manifests'

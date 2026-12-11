@@ -183,8 +183,8 @@ extends:
                 displayName: Prepare artifact paths
 
               # Pack packages only (don't push changes to GitHub or publish to npm).
-              # The release configs set `fetch: false` to ensure that all beachball operations in
-              # the multi-stage pipeline use the original Build.SourceVersion.
+              # With --no-push, Beachball leaves bumped versions and publish overrides uncommitted
+              # in the working tree for postPackSteps.
               - script: |
                   yarn beachball publish \
                     --no-push \
@@ -196,14 +196,6 @@ extends:
                 env:
                   BEACHBALL_CONFIG: ${{ parameters.beachballConfig }}
                   RELEASE_TYPE: ${{ parameters.releaseType }}
-
-              # TODO verify this leaves the branch in the expected state
-              - script: |
-                  set -x
-                  git status
-                  git diff
-                  git diff --cached
-                displayName: Show git status and diff
 
               - ${{ each step in parameters.postPackSteps }}:
                   - ${{ step }}
@@ -292,7 +284,7 @@ extends:
                   # This controls who can access the releases and add tags in the ESRP release UI.
                   # The first email is the release "creator" and the others are also owners.
                   # Only supports individual emails (not DL/SG).
-                  ESRP_USER: martinhochel@microsoft.com,twatanabe@microsoft.com,popatudor@microsoft.com,dmytrokirpa@microsoft.com,elcraig@microsoft.com
+                  ESRP_USER: martinhochel@microsoft.com,twatanabe@microsoft.com,popatudor@microsoft.com,dmytrokirpa@microsoft.com
                   # The release is auto-approved, so the "approvers" don't really matter.
                   ESRP_APPROVERS: jslone@microsoft.com
                   # Standard Fluent/OGX team ESRP setup:
@@ -349,8 +341,6 @@ extends:
                       CI_OUTPUT_NAME: GITHUB_APP_TOKEN
 
                   # Bump again and push the version updates, changelogs, change file deletions, and tags.
-                  # The release configs set `fetch: false` to ensure that all beachball operations in
-                  # the multi-stage pipeline use the original Build.SourceVersion.
                   # After pushing, fetch and reset to the remote branch for any post-push steps.
                   - script: |
                       yarn beachball publish \
