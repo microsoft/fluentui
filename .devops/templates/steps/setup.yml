@@ -9,6 +9,11 @@ parameters:
     type: boolean
     default: false
 
+  # Registry authentication can also be used without installing workspace dependencies.
+  - name: authenticateNpm
+    type: boolean
+    default: true
+
 steps:
   # BRANCH_PATH (variables.yml) is only valid if Build.SourceBranch is a branch, not a tag or PR.
   - script: |
@@ -44,6 +49,7 @@ steps:
           git config user.email "257645319+office-ogx-auth-helper[bot]@users.noreply.github.com"
         displayName: Configure git user
 
+  - ${{ if parameters.authenticateNpm }}:
       # This is configured in variables.yml, along with other yarn/npm auth settings.
       - script: echo "registry=$REGISTRY_URL" >> .npmrc
         displayName: Configure npm registry
@@ -77,18 +83,18 @@ steps:
     # ^ yarn v1 will be used in the releaseJob (since it skips checkout) and doesn't have this command
     displayName: Log environment
 
-  - ${{ if not(parameters.installNodeOnly) }}:
+  - ${{ if parameters.authenticateNpm }}:
       - task: npmAuthenticate@0
         displayName: npm authenticate
         inputs:
           workingFile: $(Build.SourcesDirectory)/.npmrc
 
-      # Do NOT run `corepack enable` - it's not needed since yarn is checked into the repo, and
-      # it causes a network request attempting to download yarn, which is not allowed.
-
       # yarn install's auth errors can be very unclear, so do a quick check first.
       - script: yarn npm info beachball
         displayName: Verify registry authentication
 
+  - ${{ if not(parameters.installNodeOnly) }}:
+      # Do NOT run `corepack enable` - it's not needed since yarn is checked into the repo, and
+      # it causes a network request attempting to download yarn, which is not allowed.
       - script: yarn install --immutable
         displayName: yarn install
