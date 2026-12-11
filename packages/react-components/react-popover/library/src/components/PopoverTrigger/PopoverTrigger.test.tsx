@@ -222,4 +222,29 @@ describe('PopoverTrigger', () => {
       focusable: { ignoreKeydown: { Escape: false } },
     });
   });
+
+  it('should tell tabster to ignore Escape on a disabledFocusable trigger rendered as an anchor, which keeps the Escape handler', () => {
+    // As in Button with as="a", useARIAButtonProps keeps onKeyDown on a disabledFocusable anchor.
+    const TestButton = React.forwardRef<HTMLAnchorElement, React.PropsWithChildren<ARIAButtonProps<'a'> & { as: 'a' }>>(
+      ({ as, ...props }, ref) => <a {...useARIAButtonProps(as, props)} ref={ref} />,
+    );
+    const setOpen = jest.fn();
+    mockPopoverContext({ open: true, setOpen });
+    const { getByRole } = render(
+      <PopoverTrigger>
+        <TestButton as="a" disabledFocusable>
+          Popover trigger
+        </TestButton>
+      </PopoverTrigger>,
+    );
+
+    expect(JSON.parse(getByRole('button').getAttribute('data-tabster') ?? '{}')).toEqual({
+      restorer: { type: 1 },
+      focusable: { ignoreKeydown: { Escape: true } },
+    });
+
+    fireEvent.keyDown(getByRole('button'), { key: 'Escape' });
+
+    expect(setOpen).toHaveBeenCalledWith(expect.anything(), false);
+  });
 });
