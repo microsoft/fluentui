@@ -1572,4 +1572,39 @@ describe('Menu in a scrolled container', () => {
         });
     });
   }
+
+  it('keeps the scroll padding of the menu and the scroll margin of its first item', () => {
+    mount(
+      <Menu>
+        <MenuTrigger disableButtonEnhancement>
+          <button id="padding-trigger">Open menu</button>
+        </MenuTrigger>
+        <MenuPopover
+          id="padding-popover"
+          style={{ maxHeight: '100px', overflowY: 'auto', padding: 0, scrollPaddingBottom: '40px' }}
+        >
+          <div style={{ height: '300px' }}>Details</div>
+          <MenuList>
+            <MenuItem id="padding-item-0" style={{ scrollMarginBottom: '10px' }}>
+              Action 1
+            </MenuItem>
+          </MenuList>
+          <div style={{ height: '100px' }} />
+          <div id="padding-footer" style={{ position: 'sticky', bottom: 0, height: '40px', background: 'white' }}>
+            Footer
+          </div>
+        </MenuPopover>
+      </Menu>,
+    );
+    cy.get('#padding-trigger').focus().realPress('Enter');
+    cy.get('#padding-item-0').should('be.focused');
+    cy.get('#padding-popover').then($popover => {
+      const itemRect = $popover.find('#padding-item-0')[0].getBoundingClientRect();
+      const footerRect = $popover.find('#padding-footer')[0].getBoundingClientRect();
+      expect($popover[0].scrollTop).to.be.greaterThan(0);
+      expect(itemRect.top).to.be.at.least($popover[0].getBoundingClientRect().top);
+      // The 40px of scroll padding keep the item clear of the sticky footer, with its 10px of scroll margin.
+      expect(itemRect.bottom).to.be.at.most(footerRect.top - 10 + 1);
+    });
+  });
 });

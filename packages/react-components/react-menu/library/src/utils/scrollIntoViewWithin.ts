@@ -1,58 +1,33 @@
-import { isHTMLElement } from '@fluentui/react-utilities';
-
 /**
- * Scrolls each scroll container from the parent of `element` up to `container`, `container` included, so that
- * `element` is in view in it, the way `element.scrollIntoView({ block: 'nearest', inline: 'nearest' })` does. Unlike
- * that call, it scrolls nothing outside `container`. It follows the composed tree, so `element` can be in a shadow
- * root or assigned to a slot.
+ * Scrolls `element` into view with the browser's `element.scrollIntoView({ block: 'nearest', inline: 'nearest' })`,
+ * which keeps scroll padding and scroll margins and handles transforms and shadow roots, closed ones too. It then puts
+ * back the scroll position of each element outside `container`, so only `container` and the scroll containers in it
+ * move. The scroll is instant, also with `scroll-behavior: smooth`. It does nothing if `element` is not in
+ * `container` in the composed tree.
  *
  * @internal
  */
 export function scrollIntoViewWithin(element: HTMLElement, container: HTMLElement): void {
-  const parents: Element[] = [];
-  for (let parent = getComposedParent(element); parent; parent = getComposedParent(parent)) {
-    parents.push(parent);
-    if (parent === container) {
-      break;
-    }
+  let parent = getComposedParent(element);
+  while (parent && parent !== container) {
+    parent = getComposedParent(parent);
   }
-  if (parents[parents.length - 1] !== container) {
+  if (!parent) {
     return;
   }
 
-  for (const parent of parents) {
-    if (
-      isHTMLElement(parent) &&
-      (parent.scrollHeight > parent.clientHeight || parent.scrollWidth > parent.clientWidth)
-    ) {
-      const rect = element.getBoundingClientRect();
-      const parentRect = parent.getBoundingClientRect();
-      // Client rects include transforms, such as a scale on an ancestor, and scroll offsets do not. offsetWidth and
-      // offsetHeight are rounded, so a difference of a pixel or less is not a scale.
-      const scaleX =
-        parent.offsetWidth && Math.abs(parentRect.width - parent.offsetWidth) > 1
-          ? parentRect.width / parent.offsetWidth
-          : 1;
-      const scaleY =
-        parent.offsetHeight && Math.abs(parentRect.height - parent.offsetHeight) > 1
-          ? parentRect.height / parent.offsetHeight
-          : 1;
-      const deltaY = getScrollDelta(
-        (rect.top - parentRect.top) / scaleY - parent.clientTop,
-        (rect.bottom - parentRect.top) / scaleY - parent.clientTop,
-        parent.clientHeight,
-      );
-      const deltaX = getScrollDelta(
-        (rect.left - parentRect.left) / scaleX - parent.clientLeft,
-        (rect.right - parentRect.left) / scaleX - parent.clientLeft,
-        parent.clientWidth,
-      );
+  // The browser also scrolls the elements outside `container` that `element` is not in view in. Their scroll positions
+  // are put back right away, before the next paint, so they do not move on screen.
+  const outside: { ancestor: Element; left: number; top: number }[] = [];
+  for (let ancestor = getComposedParent(container); ancestor; ancestor = getComposedParent(ancestor)) {
+    outside.push({ ancestor, left: ancestor.scrollLeft, top: ancestor.scrollTop });
+  }
 
-      if (deltaX || deltaY) {
-        // An instant scroll, also with `scroll-behavior: smooth`, so that this container has moved before the next one
-        // is measured.
-        parent.scrollBy({ left: deltaX, top: deltaY, behavior: 'instant' });
-      }
+  element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+
+  for (const { ancestor, left, top } of outside) {
+    if (ancestor.scrollLeft !== left || ancestor.scrollTop !== top) {
+      ancestor.scrollTo({ left, top, behavior: 'instant' });
     }
   }
 }
@@ -69,22 +44,4 @@ function getComposedParent(element: Element): Element | null {
   }
   // Node.ELEMENT_NODE = 1
   return parent && parent.nodeType === 1 ? (parent as Element) : null;
-}
-
-/**
- * Returns the change of scroll offset that brings the range from `start` to `end` into view in the range from 0 to
- * `size`, with the 'nearest' alignment of `scrollIntoView`.
- */
-function getScrollDelta(start: number, end: number, size: number): number {
-  if (start < 0 && end > size) {
-    return 0;
-  }
-  if (start < 0) {
-    return Math.max(start, end - size);
-  }
-  if (end > size) {
-    return Math.min(start, end - size);
-  }
-
-  return 0;
 }

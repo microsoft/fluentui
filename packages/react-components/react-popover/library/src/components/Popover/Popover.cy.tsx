@@ -252,9 +252,16 @@ describe('Popover', () => {
   });
 
   describe('with scroll containers inside', () => {
+    // The scroll containers that attachShadowScrollContainer made, by host, as a closed shadow root hides them.
+    const shadowScrollContainers = new WeakMap<HTMLElement, HTMLElement>();
+
     // Gives the host a shadow root with a scroll container 50px high, which holds a 200px spacer and then `content`.
-    const attachShadowScrollContainer = (host: HTMLElement | null, content: (doc: Document) => HTMLElement) => {
-      if (!host || host.shadowRoot) {
+    const attachShadowScrollContainer = (
+      host: HTMLElement | null,
+      content: (doc: Document) => HTMLElement,
+      mode: ShadowRootMode = 'open',
+    ) => {
+      if (!host || shadowScrollContainers.has(host)) {
         return;
       }
       const doc = host.ownerDocument;
@@ -265,7 +272,8 @@ describe('Popover', () => {
       const spacer = doc.createElement('div');
       spacer.style.height = '200px';
       scrollContainer.append(spacer, content(doc));
-      host.attachShadow({ mode: 'open' }).append(scrollContainer);
+      host.attachShadow({ mode }).append(scrollContainer);
+      shadowScrollContainers.set(host, scrollContainer);
     };
 
     // Checks that the element is in view in each of the scroll containers.
@@ -333,6 +341,129 @@ describe('Popover', () => {
             expect($scrollContainer[0].scrollTop).to.be.greaterThan(0);
             expectInView($surface.find('#slot-button')[0], [$scrollContainer[0], $surface[0]]);
           });
+      });
+    });
+
+    it('scrolls a scroll container in a closed shadow root to a first focusable element assigned to its slot', () => {
+      mount(
+        <Popover trapFocus>
+          <PopoverTrigger disableButtonEnhancement>
+            <button id="closed-trigger">Open popover</button>
+          </PopoverTrigger>
+          <PopoverSurface id="closed-surface" aria-label="Details" style={{ maxHeight: '100px', overflowY: 'auto' }}>
+            <div style={{ height: '300px' }}>Details</div>
+            <div
+              id="closed-host"
+              ref={host => attachShadowScrollContainer(host, doc => doc.createElement('slot'), 'closed')}
+            >
+              <button id="closed-button">Popover button</button>
+            </div>
+          </PopoverSurface>
+        </Popover>,
+      );
+      cy.get('#closed-trigger').focus().realPress('Enter');
+      cy.get('#closed-button').should('be.focused');
+      cy.get('#closed-surface').then($surface => {
+        const scrollContainer = shadowScrollContainers.get($surface.find('#closed-host')[0]);
+        if (!scrollContainer) {
+          throw new Error('The closed shadow root has no scroll container');
+        }
+        expect(scrollContainer.scrollTop).to.be.greaterThan(0);
+        expectInView($surface.find('#closed-button')[0], [scrollContainer, $surface[0]]);
+      });
+    });
+
+    it('keeps the scroll padding of the popover and the scroll margin of its first focusable element', () => {
+      mount(
+        <Popover trapFocus>
+          <PopoverTrigger disableButtonEnhancement>
+            <button id="padding-trigger">Open popover</button>
+          </PopoverTrigger>
+          <PopoverSurface
+            id="padding-surface"
+            aria-label="Details"
+            style={{ maxHeight: '100px', overflowY: 'auto', padding: 0, scrollPaddingBottom: '40px' }}
+          >
+            <div style={{ height: '300px' }}>Details</div>
+            <button id="padding-button" style={{ scrollMarginBottom: '10px' }}>
+              Popover button
+            </button>
+            <div style={{ height: '100px' }} />
+            <div id="padding-footer" style={{ position: 'sticky', bottom: 0, height: '40px', background: 'white' }}>
+              Footer
+            </div>
+          </PopoverSurface>
+        </Popover>,
+      );
+      cy.get('#padding-trigger').focus().realPress('Enter');
+      cy.get('#padding-button').should('be.focused');
+      cy.get('#padding-surface').then($surface => {
+        const buttonRect = $surface.find('#padding-button')[0].getBoundingClientRect();
+        const footerRect = $surface.find('#padding-footer')[0].getBoundingClientRect();
+        expect($surface[0].scrollTop).to.be.greaterThan(0);
+        expect(buttonRect.top).to.be.at.least($surface[0].getBoundingClientRect().top);
+        // The 40px of scroll padding keep the button clear of the sticky footer, with its 10px of scroll margin.
+        expect(buttonRect.bottom).to.be.at.most(footerRect.top - 10 + 1);
+      });
+    });
+
+    it('scrolls the popover to show a scroll container whose first focusable element is taller than it', () => {
+      mount(
+        <Popover trapFocus>
+          <PopoverTrigger disableButtonEnhancement>
+            <button id="clipped-trigger">Open popover</button>
+          </PopoverTrigger>
+          <PopoverSurface id="clipped-surface" aria-label="Details" style={{ maxHeight: '100px', overflowY: 'auto' }}>
+            <div style={{ height: '200px' }}>Details</div>
+            <div
+              id="clipped-scroll-container"
+              style={{ height: '50px', overflowY: 'auto' }}
+              ref={scrollContainer => {
+                // Shows the end of the button before the popover gives the first focus.
+                if (scrollContainer) {
+                  scrollContainer.scrollTop = 100;
+                }
+              }}
+            >
+              <button id="clipped-button" style={{ display: 'block', height: '150px' }}>
+                Popover button
+              </button>
+            </div>
+            <div style={{ height: '200px' }} />
+          </PopoverSurface>
+        </Popover>,
+      );
+      cy.get('#clipped-trigger').focus().realPress('Enter');
+      cy.get('#clipped-button').should('be.focused');
+      cy.get('#clipped-surface').then($surface => {
+        const scrollContainer = $surface.find('#clipped-scroll-container')[0];
+        expect(scrollContainer.scrollTop).to.be.closeTo(100, 1);
+        expect($surface[0].scrollTop).to.be.greaterThan(0);
+        expectInView(scrollContainer, [$surface[0]]);
+      });
+    });
+
+    it('scrolls a scroll container with a negative scale to its first focusable element', () => {
+      mount(
+        <Popover trapFocus>
+          <PopoverTrigger disableButtonEnhancement>
+            <button id="flipped-trigger">Open popover</button>
+          </PopoverTrigger>
+          <PopoverSurface id="flipped-surface" aria-label="Details" style={{ maxHeight: '100px', overflowY: 'auto' }}>
+            <div style={{ height: '300px' }}>Details</div>
+            <div id="flipped-scroll-container" style={{ height: '50px', overflowY: 'auto', transform: 'scaleY(-1)' }}>
+              <div style={{ height: '200px' }} />
+              <button id="flipped-button">Popover button</button>
+            </div>
+          </PopoverSurface>
+        </Popover>,
+      );
+      cy.get('#flipped-trigger').focus().realPress('Enter');
+      cy.get('#flipped-button').should('be.focused');
+      cy.get('#flipped-surface').then($surface => {
+        const scrollContainer = $surface.find('#flipped-scroll-container')[0];
+        expect(scrollContainer.scrollTop).to.be.greaterThan(0);
+        expectInView($surface.find('#flipped-button')[0], [scrollContainer, $surface[0]]);
       });
     });
 
