@@ -1,13 +1,9 @@
-// eslint-disable-next-line import/no-extraneous-dependencies
 import * as React from 'react';
-// eslint-disable-next-line import/no-extraneous-dependencies
 import { TagPickerOption } from '@fluentui/react-headless-components-preview/tag-picker';
 import type { TagPickerProps } from '@fluentui/react-headless-components-preview/tag-picker';
-// eslint-disable-next-line import/no-extraneous-dependencies
 import { Tag } from '@fluentui/react-headless-components-preview/tag';
 import type { TagProps } from '@fluentui/react-headless-components-preview/tag';
-import type { JSXElement } from '@fluentui/react-utilities';
-// eslint-disable-next-line import/no-extraneous-dependencies
+import type { JSXElement } from '@fluentui/react-headless-components-preview/utils';
 import { DismissRegular } from '@fluentui/react-icons';
 
 import styles from './tag-picker.module.css';
