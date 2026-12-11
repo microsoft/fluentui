@@ -598,6 +598,7 @@ function setupUnstableApi(tree: Tree, options: NormalizedSchemaWithTsConfigs) {
 
   function updateUnstablePackageJson() {
     const packageJsonPath = options.paths.packageJson;
+    const unstableTypesPath = 'dist/unstable.d.ts';
 
     let unstablePackageJson = readJson<PackageJson>(tree, unstablePackageJsonPath);
     let packageJson = readJson<PackageJson>(tree, packageJsonPath);
@@ -605,7 +606,7 @@ function setupUnstableApi(tree: Tree, options: NormalizedSchemaWithTsConfigs) {
     Object.assign(unstablePackageJson, {
       main: '../lib-commonjs/unstable/index.js',
       ...(packageJson.module ? { module: '../lib/unstable/index.js' } : null),
-      typings: './../dist/unstable.d.ts',
+      typings: `./../${unstableTypesPath}`,
     });
 
     const updates = setupExportMaps(unstablePackageJson, packageJson);
@@ -631,7 +632,7 @@ function setupUnstableApi(tree: Tree, options: NormalizedSchemaWithTsConfigs) {
 
       Object.assign(stableJson.exports, {
         './unstable': {
-          types: unstableJson.typings?.replace(/\.\.\//g, ''),
+          types: `./${unstableTypesPath}`,
           ...(packageJson.main
             ? {
                 node: packageJson.module
