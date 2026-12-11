@@ -11,12 +11,12 @@ import { DataGrid } from '../DataGrid/DataGrid';
 import { DataGridBody } from '../DataGridBody/DataGridBody';
 import { DataGridCell } from '../DataGridCell/DataGridCell';
 import { DataGridRow } from '../DataGridRow/DataGridRow';
-import { TableContextProvider, tableContextDefaultValue } from '../../contexts/tableContext';
 import { TableRowIdContextProvider } from '../../contexts/rowIdContext';
+import { DataGridRowPositionContextProvider } from '../../contexts/dataGridRowPositionContext';
 import { useDataGridSelectionCellBase_unstable } from './useDataGridSelectionCell';
 import { renderDataGridSelectionCell_unstable } from './renderDataGridSelectionCell';
 import { createTableColumn } from '../../hooks';
-import type { TableRowData } from '../../hooks';
+import type { SortState } from '../../hooks';
 import type { DataGridSelectionCellBaseProps } from './DataGridSelectionCell.types';
 
 type Item = { name: string };
@@ -122,74 +122,96 @@ describe('DataGridSelectionCell', () => {
     expect(radios.map(radio => radio.getAttribute('aria-setsize'))).toEqual(['10', '3', '3']);
   });
 
-  it('reuses row positions across selection updates that do not change row order', () => {
-    const rows: TableRowData<unknown>[] = ['row-1', 'row-2', 'row-3'].map(rowId => ({ item: rowId, rowId }));
-    const calls = { getRows: 0, sort: 0 };
-    const getRows = <TRowState extends TableRowData<unknown>>() => {
-      calls.getRows++;
-      return rows as unknown as TRowState[];
-    };
-    const sort = <TRowState extends TableRowData<unknown>>(unsorted: TRowState[]) => {
-      calls.sort++;
-      return [...unsorted].reverse();
+  it('updates positions when a controlled sort changes the row order', () => {
+    const renderGrid = (sortState: SortState) => (
+      <DataGrid items={items} columns={columns} selectionMode="single" sortable sortState={sortState}>
+        <DataGridBody<Item>>
+          {({ item, rowId }) => (
+            <DataGridRow<Item> key={rowId}>
+              {({ renderCell, columnId }) => <DataGridCell key={columnId}>{renderCell(item)}</DataGridCell>}
+            </DataGridRow>
+          )}
+        </DataGridBody>
+      </DataGrid>
+    );
+    const { getAllByRole, rerender } = render(renderGrid({ sortColumn: 'name', sortDirection: 'ascending' }));
+
+    rerender(renderGrid({ sortColumn: 'name', sortDirection: 'descending' }));
+
+    expect(getAllByRole('row').map(row => row.textContent?.trim())).toEqual(['Charlie', 'Bravo', 'Alpha']);
+    expect(getAllByRole('radio').map(radio => radio.getAttribute('aria-posinset'))).toEqual(['1', '2', '3']);
+  });
+
+  it('uses the row position from context without reading the rows', () => {
+    const getRows = () => {
+      throw new Error('Selection cells should not read the rows');
     };
     const ctx = mockDataGridContext(
       { items: ['row-1', 'row-2', 'row-3'], getRows },
-      { selection: { selectionMode: 'single' }, sort: { sort } },
+      { selection: { selectionMode: 'single' } },
     );
-    const renderCells = (contextValue: typeof ctx) => (
-      <TableContextProvider value={{ ...tableContextDefaultValue, sortable: true }}>
-        <DataGridContextProvider value={contextValue}>
-          {rows.map(({ rowId }) => (
-            <TableRowIdContextProvider key={rowId} value={rowId}>
+    const { getAllByRole } = render(
+      <DataGridContextProvider value={ctx}>
+        {[3, 2, 1].map(position => (
+          <DataGridRowPositionContextProvider key={position} value={position}>
+            <TableRowIdContextProvider value={`row-${position}`}>
               <DataGridSelectionCell />
             </TableRowIdContextProvider>
-          ))}
-        </DataGridContextProvider>
-      </TableContextProvider>
+          </DataGridRowPositionContextProvider>
+        ))}
+      </DataGridContextProvider>,
     );
-    const { getAllByRole, rerender } = render(renderCells(ctx));
 
     expect(getAllByRole('radio').map(radio => radio.getAttribute('aria-posinset'))).toEqual(['3', '2', '1']);
-    expect(calls).toEqual({ getRows: 1, sort: 1 });
+    expect(getAllByRole('radio').map(radio => radio.getAttribute('aria-setsize'))).toEqual(['3', '3', '3']);
+  });
 
-    rerender(renderCells({ ...ctx, selection: { ...ctx.selection, isRowSelected: () => true } }));
+  it('does not inherit the position of an outer row in a nested DataGrid', () => {
+    const { getByRole } = render(
+      <DataGridRowPositionContextProvider value={3}>
+        <DataGrid items={items} columns={columns} selectionMode="single">
+          <TableRowIdContextProvider value={0}>
+            <DataGridRow<Item>>
+              {({ renderCell, columnId }) => <DataGridCell key={columnId}>{renderCell(items[0])}</DataGridCell>}
+            </DataGridRow>
+          </TableRowIdContextProvider>
+        </DataGrid>
+      </DataGridRowPositionContextProvider>,
+    );
 
-    expect(getAllByRole('radio').map(radio => radio.getAttribute('aria-posinset'))).toEqual(['3', '2', '1']);
-    expect(calls).toEqual({ getRows: 1, sort: 1 });
+    expect(getByRole('radio').hasAttribute('aria-posinset')).toBe(false);
+    expect(getByRole('radio').hasAttribute('aria-setsize')).toBe(false);
   });
 
   it.each([
-    { rowId: 'row-1', radioIndicator: undefined, position: '1', setSize: '1' },
-    { rowId: 'missing-row', radioIndicator: undefined, position: null, setSize: null },
-    { rowId: 'row-1', radioIndicator: { 'aria-posinset': 8 }, position: '8', setSize: '1' },
-  ])('sets a valid position for the base hook when rowId is $rowId', ({ rowId, radioIndicator, position, setSize }) => {
-    const rows: TableRowData<unknown>[] = [{ item: 'Alpha', rowId: 'row-1' }];
-    const ctx = mockDataGridContext(
-      {
-        items: ['Alpha'],
-        getRows: <TRowState extends TableRowData<unknown>>() => rows as unknown as TRowState[],
-      },
-      { selection: { selectionMode: 'single' } },
-    );
-    const BaseSelectionCell = ({ radioIndicator: indicator }: Pick<DataGridSelectionCellBaseProps, 'radioIndicator'>) =>
-      renderDataGridSelectionCell_unstable(
-        useDataGridSelectionCellBase_unstable({ radioIndicator: indicator }, React.createRef()),
-      );
-    const { getByRole } = render(
-      <TableContextProvider value={{ ...tableContextDefaultValue, sortable: false }}>
+    { position: 1, radioIndicator: undefined, expectedPosition: '1', expectedSetSize: '1' },
+    { position: undefined, radioIndicator: undefined, expectedPosition: null, expectedSetSize: null },
+    { position: 1, radioIndicator: { 'aria-posinset': 8 }, expectedPosition: '8', expectedSetSize: '1' },
+  ])(
+    'sets a valid position for the base hook when the row position is $position',
+    ({ position, radioIndicator, expectedPosition, expectedSetSize }) => {
+      const ctx = mockDataGridContext({ items: ['Alpha'] }, { selection: { selectionMode: 'single' } });
+      const BaseSelectionCell = ({
+        radioIndicator: indicator,
+      }: Pick<DataGridSelectionCellBaseProps, 'radioIndicator'>) =>
+        renderDataGridSelectionCell_unstable(
+          useDataGridSelectionCellBase_unstable({ radioIndicator: indicator }, React.createRef()),
+        );
+      const { getByRole } = render(
         <DataGridContextProvider value={ctx}>
-          <TableRowIdContextProvider value={rowId}>
-            <BaseSelectionCell radioIndicator={radioIndicator} />
-          </TableRowIdContextProvider>
-        </DataGridContextProvider>
-      </TableContextProvider>,
-    );
+          <DataGridRowPositionContextProvider value={position}>
+            <TableRowIdContextProvider value="row-1">
+              <BaseSelectionCell radioIndicator={radioIndicator} />
+            </TableRowIdContextProvider>
+          </DataGridRowPositionContextProvider>
+        </DataGridContextProvider>,
+      );
 
-    const radio = getByRole('radio');
-    expect(radio.getAttribute('aria-posinset')).toBe(position);
-    expect(radio.getAttribute('aria-setsize')).toBe(setSize);
-  });
+      const radio = getByRole('radio');
+      expect(radio.getAttribute('aria-posinset')).toBe(expectedPosition);
+      expect(radio.getAttribute('aria-setsize')).toBe(expectedSetSize);
+    },
+  );
 
   it('should render checked checkbox if row is selected', () => {
     const isRowSelected = () => true;

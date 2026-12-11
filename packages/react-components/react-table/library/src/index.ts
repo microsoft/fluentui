@@ -112,6 +112,10 @@ export type { TableResizeHandleProps, TableResizeHandleSlots, TableResizeHandleS
 export { ColumnIdContextProvider, useColumnIdContext } from './contexts/columnIdContext';
 export { TableContextProvider, useTableContext } from './contexts/tableContext';
 export { useTableRowIdContext, TableRowIdContextProvider } from './contexts/rowIdContext';
+export {
+  useDataGridRowPositionContext,
+  DataGridRowPositionContextProvider,
+} from './contexts/dataGridRowPositionContext';
 export { TableHeaderContextProvider, useIsInTableHeader } from './contexts/tableHeaderContext';
 export {
   TableSelectionCell,
