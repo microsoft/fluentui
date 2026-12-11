@@ -28,8 +28,11 @@ it.each([
   'packages/react-examples/tsconfig.rit.json',
 ])('loads Cypress configs without changing normal compiler diagnostics (%s)', project => {
   const projectPath = join(__dirname, '../../../..', project);
+  const generatedProjectPath = join(__dirname, '../../../../tmp/rit/react-18/loader-regression/tsconfig.json');
   const service = create({
-    project: projectPath,
+    project: generatedProjectPath,
+    readFile: filename =>
+      filename === generatedProjectPath ? JSON.stringify({ extends: projectPath }) : ts.sys.readFile(filename),
     compiler: require.resolve('typescript'),
     // Match Cypress's bundled ts-node registration, not the browser build's bundler settings.
     compilerOptions: { module: 'commonjs', moduleResolution: 'node' },

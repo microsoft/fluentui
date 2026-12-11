@@ -5,6 +5,7 @@
     }
   },
   "compilerOptions": {
+    "rootDir": "../..",
     "target": "ES2019",
     "module": "esnext",
     "strictFunctionTypes": false,
