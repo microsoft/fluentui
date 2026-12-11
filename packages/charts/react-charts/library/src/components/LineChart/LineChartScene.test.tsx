@@ -1143,3 +1143,450 @@ it('renders a responsive chart with baselineFill without throwing before contain
   };
   expect(() => render(<LineChart {...props} />)).not.toThrow();
 });
+
+it('renders data and mixed data-x Date annotations with connectors and actions on time scales', () => {
+  const onAction = jest.fn();
+  const t0 = new Date('2026-01-01T00:00:00Z');
+  const t1 = new Date('2026-01-02T00:00:00Z');
+  const t2 = new Date('2026-01-03T00:00:00Z');
+  const props: LineChartProps = {
+    data: {
+      chartTitle: 'Date annotations',
+      lineChartData: [
+        {
+          legend: 'A',
+          color: 'red',
+          data: [
+            { x: t0, y: 10 },
+            { x: t2, y: 30 },
+          ],
+        },
+      ],
+    },
+    width: 600,
+    height: 300,
+    hideLegend: true,
+    margins,
+    yScales: [{ key: 'y', domain: [0, 40] }],
+    annotations: [
+      {
+        id: 'date-data',
+        text: 'Date data note',
+        coordinates: { type: 'data', x: t1, y: 20 },
+        connector: { strokeColor: 'blue' },
+        action: { label: 'Inspect date data', onInvoke: onAction },
+      },
+      {
+        id: 'date-mixed',
+        text: 'Date mixed note',
+        coordinates: {
+          type: 'mixed',
+          xCoordinateType: 'data',
+          yCoordinateType: 'relative',
+          x: t1,
+          y: 0.25,
+        },
+      },
+    ],
+  };
+  const { container } = render(<LineChart {...props} />);
+  const actionButton = screen.getByRole('button', { name: 'Inspect date data' });
+  expect(actionButton).toBeInTheDocument();
+  expect(screen.getByRole('note', { name: 'Date mixed note' })).toBeInTheDocument();
+  const annotationSvg = container.querySelector('[data-chart-annotation-svg="true"]');
+  expect(annotationSvg?.querySelectorAll('line').length).toBeGreaterThan(0);
+  fireEvent.click(actionButton);
+  expect(onAction).toHaveBeenCalledTimes(1);
+});
+
+it('preserves translated and scaled svgProps viewBox and annotation viewport during toImage export', async () => {
+  const props = continuousProps();
+  props.svgProps = {
+    viewBox: '1000 1000 300 300',
+    preserveAspectRatio: 'xMaxYMid meet',
+  };
+  props.annotations = [
+    {
+      id: 'exported-note',
+      text: 'Exported note',
+      coordinates: { type: 'data', x: 1, y: 2 },
+    },
+  ];
+  const chartRef = React.createRef<{ chartContainer: HTMLElement | null; toImage?: () => Promise<string> }>();
+  const capturedSvgDataUrls: string[] = [];
+  const originalImage = global.Image;
+  const originalGetContext = HTMLCanvasElement.prototype.getContext;
+  const originalToDataURL = HTMLCanvasElement.prototype.toDataURL;
+  class MockImage {
+    public onload: (() => void) | null = null;
+    public onerror: ((err: unknown) => void) | null = null;
+    private _src = '';
+    public get src(): string {
+      return this._src;
+    }
+    public set src(value: string) {
+      this._src = value;
+      capturedSvgDataUrls.push(value);
+      queueMicrotask(() => this.onload?.());
+    }
+  }
+  HTMLCanvasElement.prototype.getContext = jest.fn().mockReturnValue({
+    fillStyle: '',
+    font: '',
+    fillRect: jest.fn(),
+    drawImage: jest.fn(),
+    measureText: jest.fn().mockReturnValue({ width: 20 }),
+  });
+  HTMLCanvasElement.prototype.toDataURL = jest.fn().mockReturnValue('data:image/png;base64,ok');
+  global.Image = MockImage as unknown as typeof Image;
+  try {
+    render(<LineChart {...props} componentRef={chartRef} />);
+    const png = await chartRef.current!.toImage!();
+    expect(png).toBe('data:image/png;base64,ok');
+    expect(capturedSvgDataUrls).toHaveLength(1);
+    const encoded = capturedSvgDataUrls[0].replace(/^data:image\/svg\+xml;base64,/, '');
+    const decodedSvg = Buffer.from(encoded, 'base64').toString('utf8');
+    const parsed = new DOMParser().parseFromString(decodedSvg, 'image/svg+xml');
+    const rootSvg = parsed.documentElement;
+    expect(rootSvg.getAttribute('viewBox')).toBe('1000 1000 300 300');
+    expect(rootSvg.getAttribute('preserveAspectRatio')).toBe('xMaxYMid meet');
+    const annotationSvg = rootSvg.querySelector('[data-chart-annotation-svg="true"]');
+    expect(annotationSvg).not.toBeNull();
+    expect(annotationSvg!.getAttribute('x')).toBe('1000');
+    expect(annotationSvg!.getAttribute('y')).toBe('1000');
+    expect(annotationSvg!.getAttribute('width')).toBe('300');
+    expect(annotationSvg!.getAttribute('height')).toBe('300');
+    expect(annotationSvg!.getAttribute('style')).toContain('overflow: visible');
+
+    // Legacy chart with mismatched plot and annotation overlay viewBoxes composes live CTMs without squeezing.
+    capturedSvgDataUrls.length = 0;
+    const legacyRef = React.createRef<{ chartContainer: HTMLElement | null; toImage?: () => Promise<string> }>();
+    const originalCtm = Object.getOwnPropertyDescriptor(SVGSVGElement.prototype, 'getScreenCTM');
+    Object.defineProperty(SVGSVGElement.prototype, 'getScreenCTM', {
+      configurable: true,
+      value: function (this: SVGSVGElement) {
+        if (this.getAttribute('data-chart-annotation-svg') === 'true') {
+          // 600x300 overlay with viewBox="0 0 600 300" -> identity CTM.
+          return {
+            a: 1,
+            b: 0,
+            c: 0,
+            d: 1,
+            e: 0,
+            f: 0,
+            inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+          };
+        }
+        // 600x300 plot with viewBox="100 100 300 300" xMidYMid meet -> scale=1, translate=(150-100, 0-100) = (50, -100).
+        return {
+          a: 1,
+          b: 0,
+          c: 0,
+          d: 1,
+          e: 50,
+          f: -100,
+          inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: -50, f: 100 }),
+        };
+      },
+    });
+    try {
+      render(
+        <LineChart
+          data={{
+            chartTitle: 'Legacy export',
+            lineChartData: [
+              {
+                legend: 'A',
+                color: 'red',
+                data: [
+                  { x: 0, y: 1 },
+                  { x: 2, y: 3 },
+                ],
+              },
+            ],
+          }}
+          width={600}
+          height={300}
+          hideLegend
+          svgProps={{ viewBox: '100 100 300 300', preserveAspectRatio: 'xMidYMid meet' }}
+          annotations={[
+            {
+              id: 'legacy-note',
+              text: 'Legacy note',
+              coordinates: { type: 'pixel', x: 40, y: 20 },
+            },
+          ]}
+          componentRef={legacyRef}
+        />,
+      );
+      await legacyRef.current!.toImage!();
+      expect(capturedSvgDataUrls).toHaveLength(1);
+      const legacyEncoded = capturedSvgDataUrls[0].replace(/^data:image\/svg\+xml;base64,/, '');
+      const legacyParsed = new DOMParser().parseFromString(
+        Buffer.from(legacyEncoded, 'base64').toString('utf8'),
+        'image/svg+xml',
+      );
+      const legacyRoot = legacyParsed.documentElement;
+      expect(legacyRoot.getAttribute('viewBox')).toBe('100 100 300 300');
+      const wrapper = legacyRoot.querySelector('[data-chart-annotation-export-wrapper="true"]');
+      expect(wrapper).not.toBeNull();
+      expect(wrapper!.getAttribute('transform')).toBe('matrix(1 0 0 1 -50 100)');
+      const legacyOverlay = wrapper!.querySelector('[data-chart-annotation-svg="true"]');
+      expect(legacyOverlay).not.toBeNull();
+      expect(legacyOverlay!.getAttribute('width')).toBe('600');
+      expect(legacyOverlay!.getAttribute('height')).toBe('300');
+
+      // Non-CTM fallback preserves offset/sized annotation overlay bounds and defer/slice preserveAspectRatio.
+      capturedSvgDataUrls.length = 0;
+      const fallbackRef = React.createRef<{ chartContainer: HTMLElement | null; toImage?: () => Promise<string> }>();
+      Object.defineProperty(SVGSVGElement.prototype, 'getScreenCTM', {
+        configurable: true,
+        value: () => null,
+      });
+      const rectSpy = jest
+        .spyOn(Element.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: Element) {
+          if (this.getAttribute('data-chart-annotation-svg') === 'true') {
+            return {
+              x: 20,
+              y: 10,
+              left: 20,
+              top: 10,
+              right: 520,
+              bottom: 260,
+              width: 500,
+              height: 250,
+              toJSON: () => ({}),
+            };
+          }
+          return bounds;
+        });
+      try {
+        render(
+          <LineChart
+            data={{
+              chartTitle: 'Fallback export',
+              lineChartData: [
+                {
+                  legend: 'A',
+                  color: 'red',
+                  data: [
+                    { x: 0, y: 1 },
+                    { x: 2, y: 3 },
+                  ],
+                },
+              ],
+            }}
+            width={600}
+            height={300}
+            hideLegend
+            svgProps={{ viewBox: '100 100 300 300', preserveAspectRatio: 'defer xMaxYMid slice' }}
+            annotations={[
+              {
+                id: 'fallback-note',
+                text: 'Fallback note',
+                coordinates: { type: 'pixel', x: 40, y: 20 },
+              },
+            ]}
+            componentRef={fallbackRef}
+          />,
+        );
+        await fallbackRef.current!.toImage!();
+        expect(capturedSvgDataUrls).toHaveLength(1);
+        const fbEncoded = capturedSvgDataUrls[0].replace(/^data:image\/svg\+xml;base64,/, '');
+        const fbParsed = new DOMParser().parseFromString(
+          Buffer.from(fbEncoded, 'base64').toString('utf8'),
+          'image/svg+xml',
+        );
+        const fbOverlay = fbParsed.documentElement.querySelector('[data-chart-annotation-svg="true"]');
+        expect(fbOverlay).not.toBeNull();
+        // 600x300 viewport with viewBox 100 100 300 300 slice -> invScale = min(0.5, 1) = 0.5 -> fullW=300, fullH=150,
+        // originX = 100, originY = 175. Overlay rect (20,10,500,250) maps to (110, 180, 250, 125).
+        expect(Number(fbOverlay!.getAttribute('x'))).toBeCloseTo(110, 4);
+        expect(Number(fbOverlay!.getAttribute('y'))).toBeCloseTo(180, 4);
+        expect(Number(fbOverlay!.getAttribute('width'))).toBeCloseTo(250, 4);
+        expect(Number(fbOverlay!.getAttribute('height'))).toBeCloseTo(125, 4);
+      } finally {
+        rectSpy.mockRestore();
+      }
+    } finally {
+      if (originalCtm) {
+        Object.defineProperty(SVGSVGElement.prototype, 'getScreenCTM', originalCtm);
+      }
+    }
+  } finally {
+    global.Image = originalImage;
+    HTMLCanvasElement.prototype.getContext = originalGetContext;
+    HTMLCanvasElement.prototype.toDataURL = originalToDataURL;
+  }
+});
+
+it('activates multiple actionable points per slot via Up/Down and Enter/Space without repeat firing in slots mode', () => {
+  const onClickB = jest.fn();
+  const onClickC = jest.fn();
+  const props = continuousProps();
+  props.data = {
+    chartTitle: 'Multi-series slot actions',
+    lineChartData: [
+      {
+        legend: 'A',
+        color: 'gray',
+        data: [
+          { x: 0, y: 1 },
+          { x: 2, y: 2 },
+        ],
+      },
+      {
+        legend: 'B',
+        color: 'red',
+        data: [
+          { x: 0, y: 2, onDataPointClick: onClickB },
+          { x: 2, y: 3 },
+        ],
+      },
+      {
+        legend: 'C',
+        color: 'blue',
+        data: [
+          { x: 0, y: 3, onDataPointClick: onClickC },
+          { x: 2, y: 1 },
+        ],
+      },
+    ],
+  };
+  props.interactionOptions = { mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 1, 2] };
+  const { container } = render(<LineChart {...props} hideTooltip />);
+  const svg = container.querySelector('svg')!;
+  expect(svg).toHaveAttribute('tabindex', '0');
+  expect(container.querySelectorAll('[data-line-chart-point-key][tabindex]')).toHaveLength(0);
+
+  act(() => svg.focus());
+  fireEvent.keyDown(svg, { key: 'ArrowRight' });
+  const status = screen.getByRole('status');
+  expect(status.textContent).toContain('Press Enter or Space to activate B.');
+  expect(status.textContent).toContain('Use Up and Down arrow keys to choose series.');
+
+  const enterPrevented = !fireEvent.keyDown(svg, { key: 'Enter' });
+  const spacePrevented = !fireEvent.keyDown(svg, { key: ' ' });
+  const repeatedSpacePrevented = !fireEvent.keyDown(svg, { key: ' ', repeat: true });
+  expect(enterPrevented).toBe(true);
+  expect(spacePrevented).toBe(true);
+  expect(repeatedSpacePrevented).toBe(true);
+  expect(onClickB).toHaveBeenCalledTimes(2);
+  expect(onClickC).toHaveBeenCalledTimes(0);
+
+  // Switch to the second actionable series in the same slot with ArrowDown and activate via keyboard.
+  fireEvent.keyDown(svg, { key: 'ArrowDown' });
+  expect(status.textContent).toContain('Press Enter or Space to activate C.');
+  expect(container.querySelector('[data-line-chart-selected-action="true"]')).not.toBeNull();
+  fireEvent.keyDown(svg, { key: 'Enter' });
+  expect(onClickC).toHaveBeenCalledTimes(1);
+
+  // Pressing ArrowLeft at the first slot does not reset the selected actionable series C.
+  fireEvent.keyDown(svg, { key: 'ArrowLeft' });
+  expect(status.textContent).toContain('Press Enter or Space to activate C.');
+  fireEvent.keyDown(svg, { key: ' ' });
+  expect(onClickC).toHaveBeenCalledTimes(2);
+  expect(onClickB).toHaveBeenCalledTimes(2);
+
+  // Hovering another slot and leaving restores slot 0 with series C still selected.
+  const hoverOther = new MouseEvent('pointermove', { bubbles: true, clientX: 550, clientY: 100 });
+  act(() => {
+    svg.dispatchEvent(hoverOther);
+  });
+  expect(status.textContent).toContain('2:');
+  fireEvent.pointerLeave(svg);
+  expect(status.textContent).toContain('Press Enter or Space to activate C.');
+  fireEvent.keyDown(svg, { key: ' ' });
+  expect(onClickC).toHaveBeenCalledTimes(3);
+  expect(onClickB).toHaveBeenCalledTimes(2);
+
+  // Switch back with ArrowUp.
+  fireEvent.keyDown(svg, { key: 'ArrowUp' });
+  expect(status.textContent).toContain('Press Enter or Space to activate B.');
+
+  // Moving to a slot with no observation does not invoke any handler or prevent default.
+  fireEvent.keyDown(svg, { key: 'ArrowRight' });
+  const missingEnterPrevented = !fireEvent.keyDown(svg, { key: 'Enter' });
+  expect(missingEnterPrevented).toBe(false);
+  expect(onClickB).toHaveBeenCalledTimes(2);
+  expect(onClickC).toHaveBeenCalledTimes(3);
+});
+
+it('syncs controlled same-slot action overrides across hover-leave and keeps custom formatSlotAnnouncement localized', () => {
+  const onClickB = jest.fn();
+  const onClickC = jest.fn();
+  const baseProps = continuousProps();
+  baseProps.data = {
+    chartTitle: 'Controlled slot actions',
+    lineChartData: [
+      {
+        legend: 'B',
+        color: 'red',
+        data: [
+          { x: 0, y: 1, onDataPointClick: onClickB },
+          { x: 2, y: 2 },
+        ],
+      },
+      {
+        legend: 'C',
+        color: 'blue',
+        data: [
+          { x: 0, y: 2, onDataPointClick: onClickC },
+          { x: 2, y: 3 },
+        ],
+      },
+    ],
+  };
+  baseProps.getSeriesKey = s => s.legend;
+  baseProps.getPointKey = p => String(p.x);
+  baseProps.interactionOptions = {
+    mode: 'nearest-x',
+    keyboardMode: 'slots',
+    xValues: [0, 2],
+    formatSlotAnnouncement: () => 'Créneau zéro',
+  };
+
+  const Controlled: React.FC = () => {
+    const [state, setState] = React.useState<{
+      activeX?: number;
+      activePoint?: { seriesKey: string; pointKey: string };
+    }>({
+      activeX: 0,
+    });
+    return (
+      <>
+        <button type="button" onClick={() => setState({ activeX: 0, activePoint: { seriesKey: 'B', pointKey: '0' } })}>
+          Force B
+        </button>
+        <LineChart
+          {...baseProps}
+          hideTooltip
+          interactionState={state}
+          onInteractionChange={change => setState(change.state as typeof state)}
+        />
+      </>
+    );
+  };
+
+  const { container } = render(<Controlled />);
+  const svg = container.querySelector('svg')!;
+  // Controlled { activeX: 0 } without activePoint still highlights B and keeps custom announcement free of English text.
+  expect(screen.getByRole('status').textContent).toBe('Créneau zéro');
+  expect(container.querySelector('[data-line-chart-selected-action="true"]')).not.toBeNull();
+
+  // Select C via keyboard, then have parent override activePoint back to B on the same slot.
+  act(() => svg.focus());
+  fireEvent.keyDown(svg, { key: 'ArrowDown' });
+  fireEvent.click(screen.getByRole('button', { name: 'Force B' }));
+  act(() => svg.focus());
+
+  // Hover another slot and leave: must restore B, not stale C.
+  act(() => {
+    svg.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 550, clientY: 100 }));
+  });
+  fireEvent.pointerLeave(svg);
+  fireEvent.keyDown(svg, { key: 'Enter' });
+  expect(onClickB).toHaveBeenCalledTimes(1);
+  expect(onClickC).toHaveBeenCalledTimes(0);
+});

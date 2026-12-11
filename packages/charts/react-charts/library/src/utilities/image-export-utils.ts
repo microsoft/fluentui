@@ -215,7 +215,7 @@ function cloneStyledSVG(chartContainer: HTMLElement | null | undefined, isRTL: b
 
   if (annotationSvg) {
     annotationClone = annotationSvg.cloneNode(true) as SVGSVGElement;
-    copyStyle(SVG_STYLE_PROPERTIES, annotationSvg, annotationClone);
+    copyStyle([...SVG_STYLE_PROPERTIES, 'overflow'], annotationSvg, annotationClone);
 
     const annotationElements = annotationSvg.getElementsByTagName('*');
     const clonedAnnotationElements = annotationClone.getElementsByTagName('*');
@@ -248,16 +248,133 @@ function cloneStyledSVG(chartContainer: HTMLElement | null | undefined, isRTL: b
 
   const { width, height } = svg.getBoundingClientRect();
 
+  const sourceViewBox = svg.getAttribute('viewBox')?.trim();
+  const sourcePreserveAspectRatio = svg.getAttribute('preserveAspectRatio')?.trim();
+  const parsedViewBox = sourceViewBox ? sourceViewBox.split(/[\s,]+/).map(Number) : [];
+  const hasValidViewBox =
+    parsedViewBox.length === 4 && parsedViewBox.every(Number.isFinite) && parsedViewBox[2] > 0 && parsedViewBox[3] > 0;
+  const viewBox = hasValidViewBox ? parsedViewBox : [0, 0, width, height];
+
   clonedSvg
     .attr('width', width)
     .attr('height', height)
-    .attr('viewBox', `0 0 ${width} ${height}`)
+    .attr('viewBox', hasValidViewBox ? sourceViewBox! : `0 0 ${width} ${height}`)
     .attr('direction', isRTL ? 'rtl' : 'ltr');
+  if (sourcePreserveAspectRatio) {
+    clonedSvg.attr('preserveAspectRatio', sourcePreserveAspectRatio);
+  }
 
-  if (annotationClone) {
+  if (annotationClone && annotationSvg) {
     clonedSvg.selectAll('[data-chart-annotation-layer="true"]').remove();
-    d3Select(annotationClone).attr('x', 0).attr('y', 0).attr('width', width).attr('height', height);
-    clonedSvg.append(() => annotationClone as SVGSVGElement);
+    const annotationViewBox = annotationSvg.getAttribute('viewBox')?.trim();
+    const annotationAspectRatio = annotationSvg.getAttribute('preserveAspectRatio')?.trim();
+    const parsedAnnotationViewBox = annotationViewBox ? annotationViewBox.split(/[\s,]+/).map(Number) : [];
+    const hasValidAnnotationViewBox =
+      parsedAnnotationViewBox.length === 4 &&
+      parsedAnnotationViewBox.every(Number.isFinite) &&
+      parsedAnnotationViewBox[2] > 0 &&
+      parsedAnnotationViewBox[3] > 0;
+    const annotationRect = annotationSvg.getBoundingClientRect();
+    const sameRenderedViewport =
+      Math.abs(annotationRect.width - width) < 0.5 &&
+      Math.abs(annotationRect.height - height) < 0.5 &&
+      Math.abs(annotationRect.left - svg.getBoundingClientRect().left) < 0.5 &&
+      Math.abs(annotationRect.top - svg.getBoundingClientRect().top) < 0.5;
+    const sameCoordinateSpace =
+      sameRenderedViewport &&
+      (!hasValidViewBox ||
+        (hasValidAnnotationViewBox &&
+          parsedAnnotationViewBox.every((value, idx) => Math.abs(value - viewBox[idx]) < 1e-6) &&
+          (annotationAspectRatio ?? '') === (sourcePreserveAspectRatio ?? '')));
+
+    if (sameCoordinateSpace) {
+      d3Select(annotationClone)
+        .attr('x', viewBox[0])
+        .attr('y', viewBox[1])
+        .attr('width', viewBox[2])
+        .attr('height', viewBox[3]);
+      clonedSvg.append(() => annotationClone as SVGSVGElement);
+    } else {
+      // Map the annotation overlay from its live screen coordinate space into the chart SVG's user space
+      // so legacy charts or overlays whose viewBox/aspect ratio/viewport differs from the plot stay aligned.
+      let composedMatrix: { a: number; b: number; c: number; d: number; e: number; f: number } | undefined;
+      try {
+        const plotCtm = svg.getScreenCTM?.();
+        const annotationCtm = annotationSvg.getScreenCTM?.();
+        if (plotCtm && annotationCtm) {
+          const invPlot = plotCtm.inverse();
+          const rel =
+            typeof invPlot.multiply === 'function'
+              ? invPlot.multiply(annotationCtm)
+              : {
+                  a: invPlot.a * annotationCtm.a + invPlot.c * annotationCtm.b,
+                  b: invPlot.b * annotationCtm.a + invPlot.d * annotationCtm.b,
+                  c: invPlot.a * annotationCtm.c + invPlot.c * annotationCtm.d,
+                  d: invPlot.b * annotationCtm.c + invPlot.d * annotationCtm.d,
+                  e: invPlot.a * annotationCtm.e + invPlot.c * annotationCtm.f + invPlot.e,
+                  f: invPlot.b * annotationCtm.e + invPlot.d * annotationCtm.f + invPlot.f,
+                };
+          if ([rel.a, rel.b, rel.c, rel.d, rel.e, rel.f].every(Number.isFinite)) {
+            composedMatrix = rel;
+          }
+        }
+      } catch {
+        // Fall through to viewport rect alignment when CTM is singular or unavailable.
+      }
+
+      if (composedMatrix) {
+        const wrapper = clonedSvg
+          .append('g')
+          .attr('data-chart-annotation-export-wrapper', 'true')
+          .attr(
+            'transform',
+            `matrix(${composedMatrix.a} ${composedMatrix.b} ${composedMatrix.c} ${composedMatrix.d} ${composedMatrix.e} ${composedMatrix.f})`,
+          );
+        const annW = hasValidAnnotationViewBox ? parsedAnnotationViewBox[2] : width;
+        const annH = hasValidAnnotationViewBox ? parsedAnnotationViewBox[3] : height;
+        const annX = hasValidAnnotationViewBox ? parsedAnnotationViewBox[0] : 0;
+        const annY = hasValidAnnotationViewBox ? parsedAnnotationViewBox[1] : 0;
+        d3Select(annotationClone).attr('x', annX).attr('y', annY).attr('width', annW).attr('height', annH);
+        wrapper.append(() => annotationClone as SVGSVGElement);
+      } else {
+        // Fallback when CTM is unavailable: invert the root SVG's preserveAspectRatio mapping to place
+        // the annotation SVG's rendered rect inside the plot's viewBox coordinate space.
+        const svgRect = svg.getBoundingClientRect();
+        const relLeft = annotationRect.width > 0 ? annotationRect.left - svgRect.left : 0;
+        const relTop = annotationRect.height > 0 ? annotationRect.top - svgRect.top : 0;
+        const relWidth = annotationRect.width > 0 ? annotationRect.width : width;
+        const relHeight = annotationRect.height > 0 ? annotationRect.height : height;
+        const rawParTokens = (sourcePreserveAspectRatio || 'xMidYMid meet').split(/\s+/);
+        const parTokens = rawParTokens[0] === 'defer' ? rawParTokens.slice(1) : rawParTokens;
+        const align = parTokens[0] || 'xMidYMid';
+        const meetOrSlice = parTokens[1] === 'slice' ? 'slice' : 'meet';
+        const sx = viewBox[2] / (width || 1);
+        const sy = viewBox[3] / (height || 1);
+        let scaleX = sx;
+        let scaleY = sy;
+        let originX = viewBox[0];
+        let originY = viewBox[1];
+        if (align !== 'none') {
+          const invScale = meetOrSlice === 'slice' ? Math.min(sx, sy) : Math.max(sx, sy);
+          scaleX = invScale;
+          scaleY = invScale;
+          const fullW = width * invScale;
+          const fullH = height * invScale;
+          const xAlign = align.slice(0, 4);
+          const yAlign = align.slice(4);
+          const xFactor = xAlign === 'xMin' ? 0 : xAlign === 'xMax' ? 1 : 0.5;
+          const yFactor = yAlign === 'YMin' ? 0 : yAlign === 'YMax' ? 1 : 0.5;
+          originX = viewBox[0] - (fullW - viewBox[2]) * xFactor;
+          originY = viewBox[1] - (fullH - viewBox[3]) * yFactor;
+        }
+        d3Select(annotationClone)
+          .attr('x', originX + relLeft * scaleX)
+          .attr('y', originY + relTop * scaleY)
+          .attr('width', relWidth * scaleX)
+          .attr('height', relHeight * scaleY);
+        clonedSvg.append(() => annotationClone as SVGSVGElement);
+      }
+    }
   }
   const result = {
     node: clonedSvg.node(),

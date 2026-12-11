@@ -1130,4 +1130,54 @@ describe('useLineChartSceneInteraction', () => {
     fireEvent.keyDown(svg, { key: 'ArrowRight' });
     expect(lastChange(onChange).state.activeX).toBe(10);
   });
+
+  it('deduplicates repeated numeric and Date explicit xValues so slot navigation advances past duplicates', () => {
+    const onChange = jest.fn();
+    const plot = scene([
+      [0, 10],
+      [1, 20],
+      [2, 30],
+    ]);
+    const numericSlots = [0, 0, 1, 1, 2];
+    const view = render(
+      <Harness
+        plot={plot}
+        options={{ mode: 'nearest-x', keyboardMode: 'slots', xValues: numericSlots }}
+        onChange={onChange}
+      />,
+    );
+    const svg = view.getByLabelText('chart') as unknown as SVGSVGElement;
+    act(() => svg.focus());
+    fireEvent.keyDown(svg, { key: 'ArrowRight' });
+    expect(lastChange(onChange).state.activeX).toBe(0);
+    fireEvent.keyDown(svg, { key: 'ArrowRight' });
+    expect(lastChange(onChange).state.activeX).toBe(1);
+    fireEvent.keyDown(svg, { key: 'ArrowRight' });
+    expect(lastChange(onChange).state.activeX).toBe(2);
+
+    const d0 = new Date(0);
+    const d0Dup = new Date(0);
+    const d1 = new Date(5);
+    const datePlot = scene(
+      [
+        [d0, 10],
+        [d1, 20],
+      ],
+      { dates: true },
+    );
+    const dateOnChange = jest.fn();
+    const dateView = render(
+      <Harness
+        plot={datePlot}
+        options={{ mode: 'nearest-x', keyboardMode: 'slots', xValues: [d0, d0Dup, d1] }}
+        onChange={dateOnChange}
+      />,
+    );
+    const dateSvg = dateView.getAllByLabelText('chart')[1] as unknown as SVGSVGElement;
+    act(() => dateSvg.focus());
+    fireEvent.keyDown(dateSvg, { key: 'ArrowRight' });
+    expect(lastChange(dateOnChange).state.activeX).toEqual(d0);
+    fireEvent.keyDown(dateSvg, { key: 'ArrowRight' });
+    expect(lastChange(dateOnChange).state.activeX).toEqual(d1);
+  });
 });

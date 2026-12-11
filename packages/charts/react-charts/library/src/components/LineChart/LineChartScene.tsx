@@ -1002,6 +1002,24 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
     }
     return fallback;
   };
+  const selectedSlotAction = React.useMemo(() => {
+    if (!slotKeyboard || activeX === undefined) {
+      return undefined;
+    }
+    const actionable = activePoints.filter(({ point }) => Boolean(point.data.onDataPointClick));
+    if (!actionable.length) {
+      return undefined;
+    }
+    return {
+      count: actionable.length,
+      selected:
+        actionable.find(
+          ({ series, point }) =>
+            interaction.state.activePoint?.seriesKey === series.key &&
+            interaction.state.activePoint.pointKey === point.key,
+        ) ?? actionable[0],
+    };
+  }, [slotKeyboard, activeX, activePoints, interaction.state.activePoint]);
   const slotAnnouncement = React.useMemo(() => {
     if (!slotKeyboard || activeX === undefined) {
       return '';
@@ -1020,11 +1038,16 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
     if (!values.length) {
       return `${xText}: no data`;
     }
-    return `${xText}: ${values.map(entry => `${entry.legend} ${entry.y}`).join(', ')}`;
-  }, [slotKeyboard, activeX, activePoints, props.culture, props.useUTC, props.interactionOptions]);
+    const base = `${xText}: ${values.map(entry => `${entry.legend} ${entry.y}`).join(', ')}`;
+    if (!selectedSlotAction) {
+      return base;
+    }
+    const switchHint = selectedSlotAction.count > 1 ? ' Use Up and Down arrow keys to choose series.' : '';
+    return `${base}. Press Enter or Space to activate ${selectedSlotAction.selected.series.data.legend}.${switchHint}`;
+  }, [slotKeyboard, activeX, activePoints, selectedSlotAction, props.culture, props.useUTC, props.interactionOptions]);
   const slotInstructionsText =
     props.interactionOptions?.slotInstructions ??
-    'Use Left and Right arrow keys to inspect slots, Home and End to jump, and Escape to clear.';
+    'Use Left and Right arrow keys to inspect slots, Up and Down arrow keys to switch actionable series, Enter or Space to activate, Home and End to jump, and Escape to clear.';
   const safeSvgProps = getSecureProps(props.svgProps);
   const defaultSvgTabIndex = rovingPoints && interaction.rovingPoint ? -1 : 0;
   const visibleFillBars = React.useMemo(() => {
@@ -1304,17 +1327,23 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
             )}
           {props.interactionOptions?.showDefaultHighlight !== false && (
             <g pointerEvents="none" aria-hidden="true" clipPath={`url(#${frame.markerClipPathId})`}>
-              {activePoints.map(({ series, point }) => (
-                <circle
-                  key={`${series.key}:${point.key}`}
-                  cx={point.position.x}
-                  cy={point.position.y}
-                  r={5.5}
-                  fill={tokens.colorNeutralBackground1}
-                  stroke={point.data.markerColor ?? series.stroke.color}
-                  strokeWidth={2}
-                />
-              ))}
+              {activePoints.map(({ series, point }) => {
+                const isSelectedAction =
+                  selectedSlotAction?.selected.series.key === series.key &&
+                  selectedSlotAction?.selected.point.key === point.key;
+                return (
+                  <circle
+                    key={`${series.key}:${point.key}`}
+                    cx={point.position.x}
+                    cy={point.position.y}
+                    r={isSelectedAction ? 7 : 5.5}
+                    fill={tokens.colorNeutralBackground1}
+                    stroke={point.data.markerColor ?? series.stroke.color}
+                    strokeWidth={isSelectedAction ? 3 : 2}
+                    data-line-chart-selected-action={isSelectedAction ? 'true' : undefined}
+                  />
+                );
+              })}
             </g>
           )}
           <g aria-hidden="true" pointerEvents="none">
@@ -1414,7 +1443,12 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
             plotRect: plot.plotRect,
             svgRect: plot.svgRect,
             isRtl,
-            xScale: value => plot.projectX(value) ?? NaN,
+            xScale: value =>
+              plot.projectX(
+                plot.xScale.kind === 'date' && typeof value === 'number' && Number.isFinite(value)
+                  ? new Date(value)
+                  : value,
+              ) ?? NaN,
             yScalePrimary: value => plot.projectY('y', Number(value)) ?? NaN,
             yScaleSecondary: value => plot.projectY('secondaryY', Number(value)) ?? NaN,
             projectY: plot.projectY,
