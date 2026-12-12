@@ -1,6 +1,7 @@
 import * as React from 'react';
-import type { JSXElement } from '@fluentui/react-components';
-import { FixedSizeList } from 'react-window';
+import type { ForwardRefComponent, JSXElement } from '@fluentui/react-components';
+import { List as VirtualList } from 'react-window';
+import type { RowComponentProps } from 'react-window';
 import { List, ListItem } from '@fluentui/react-components';
 import { tokens, Text, makeResetStyles } from '@fluentui/react-components';
 
@@ -203,36 +204,34 @@ const countries = [
   'Zimbabwe',
 ];
 
-const CountriesList = React.forwardRef<HTMLUListElement>((props: React.ComponentProps<typeof List>, ref) => (
-  <List navigationMode="items" aria-label="Countries" {...props} ref={ref} />
+const CountriesList: ForwardRefComponent<React.ComponentPropsWithoutRef<'div'>> = React.forwardRef((props, ref) => (
+  <List navigationMode="items" aria-label="Countries" {...props} as="div" ref={ref} />
 ));
 
 const useTextStyle = makeResetStyles({
   color: tokens.colorNeutralForeground1,
 });
 
-export const VirtualizedListWithActionableItems = (): JSXElement => {
+const Row = ({ index, style, ariaAttributes, countries: data }: RowComponentProps<{ countries: string[] }>) => {
   const textStyle = useTextStyle();
   return (
-    <FixedSizeList
-      height={400}
-      itemCount={countries.length}
-      itemSize={20}
-      width="100%"
-      itemData={countries}
-      outerElementType={CountriesList}
-    >
-      {({ index, style, data }) => (
-        <ListItem
-          style={style}
-          aria-setsize={countries.length}
-          aria-posinset={index + 1}
-          onAction={() => alert(data[index])}
-        >
-          <Text className={textStyle}>{data[index]}</Text>
-        </ListItem>
-      )}
-    </FixedSizeList>
+    <ListItem as="div" style={style} {...ariaAttributes} onAction={() => alert(data[index])}>
+      <Text className={textStyle}>{data[index]}</Text>
+    </ListItem>
+  );
+};
+
+export const VirtualizedListWithActionableItems = (): JSXElement => {
+  return (
+    <VirtualList
+      // react-window forwards DOM props and the ref, but only types intrinsic tag names.
+      tagName={CountriesList as unknown as 'div'}
+      rowComponent={Row}
+      rowCount={countries.length}
+      rowHeight={20}
+      rowProps={{ countries }}
+      style={{ height: 400, width: '100%' }}
+    />
   );
 };
 
