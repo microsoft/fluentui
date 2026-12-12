@@ -28,7 +28,13 @@ import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts
 import { useFocusFinders } from '@fluentui/react-tabster';
 
 import { useMenuContext_unstable } from '../../contexts/menuContext';
-import { MENU_SAFEZONE_TIMEOUT_EVENT, MENU_ENTER_EVENT, useOnMenuMouseEnter, useIsSubmenu } from '../../utils';
+import {
+  MENU_SAFEZONE_TIMEOUT_EVENT,
+  MENU_ENTER_EVENT,
+  useOnMenuMouseEnter,
+  useIsSubmenu,
+  scrollIntoViewWithin,
+} from '../../utils';
 import { menuItemClassNames } from '../MenuItem/useMenuItemStyles.styles';
 import type {
   MenuBaseProps,
@@ -401,8 +407,17 @@ const useMenuOpenState = (
   // Manage focus for open state
   const { findFirstFocusable } = useFocusFinders();
   const focusFirst = React.useCallback(() => {
-    const firstFocusable = findFirstFocusable(state.menuPopoverRef.current);
-    firstFocusable?.focus();
+    const menuPopover = state.menuPopoverRef.current;
+    const firstFocusable = findFirstFocusable(menuPopover);
+    if (!menuPopover || !firstFocusable) {
+      return;
+    }
+
+    // The menu gets focus before its first positioning pass, while it still has its start position, so scrolling to
+    // it could scroll a container the menu is mounted in. Only the menu's own scroll containers scroll to the focused
+    // element. Positioning then places the menu next to the trigger.
+    firstFocusable.focus({ preventScroll: true });
+    scrollIntoViewWithin(firstFocusable, menuPopover);
   }, [findFirstFocusable, state.menuPopoverRef]);
 
   const firstMount = useFirstMount();
