@@ -1,0 +1,6 @@
+{
+  "type": "minor",
+  "comment": "fix: preserve source-declared slot types in generated component documentation.",
+  "packageName": "@fluentui/react-menu",
+  "email": "paulmardling@microsoft.com"
+}
