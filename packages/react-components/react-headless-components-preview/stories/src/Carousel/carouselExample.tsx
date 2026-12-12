@@ -1,10 +1,7 @@
 'use client';
 
-// eslint-disable-next-line import/no-extraneous-dependencies -- Shared story helper uses development dependencies.
 import * as React from 'react';
-// eslint-disable-next-line import/no-extraneous-dependencies -- Shared story helper uses development dependencies.
 import { ChevronLeftRegular, ChevronRightRegular } from '@fluentui/react-icons';
-// eslint-disable-next-line import/no-extraneous-dependencies -- Shared story helper uses development dependencies.
 import {
   Carousel,
   CarouselNext,
@@ -16,9 +13,8 @@ import {
   CarouselViewport,
 } from '@fluentui/react-headless-components-preview/carousel';
 import type { CarouselProps } from '@fluentui/react-headless-components-preview/carousel';
-// eslint-disable-next-line import/no-extraneous-dependencies -- Shared story helper uses development dependencies.
 import { Tooltip } from '@fluentui/react-headless-components-preview/tooltip';
-import type { SlotRenderFunction } from '@fluentui/react-utilities';
+import type { SlotRenderFunction } from '@fluentui/react-headless-components-preview/utils';
 import styles from './carousel.module.css';
 
 export type Workshop = { track: string; title: string; description: string; when: string };
