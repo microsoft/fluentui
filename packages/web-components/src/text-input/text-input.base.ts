@@ -608,7 +608,14 @@ export class BaseTextInput extends FASTElement {
    * @public
    */
   public setCustomValidity(message: string): void {
-    this.elementInternals.setValidity({ customError: true }, message);
+    if (message) {
+      this.elementInternals.setValidity({ customError: true }, message, this.control);
+    } else if (this.control) {
+      this.setValidity(undefined, this.control.validationMessage);
+    } else {
+      this.elementInternals.setValidity({});
+    }
+
     this.reportValidity();
   }
 
@@ -648,9 +655,13 @@ export class BaseTextInput extends FASTElement {
         return;
       }
 
+      const validationMessage = message ?? this.validationMessage;
+
+      // Readonly controls are barred from validation, so they can report invalid flags without a message,
+      // which `ElementInternals.setValidity()` rejects.
       this.elementInternals.setValidity(
-        flags ?? this.control.validity,
-        message ?? this.validationMessage,
+        validationMessage ? flags ?? this.control.validity : {},
+        validationMessage,
         anchor ?? this.control,
       );
     }

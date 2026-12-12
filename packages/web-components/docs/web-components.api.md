@@ -3456,6 +3456,8 @@ export class Radio extends BaseCheckbox {
     static readonly elementIdentity = "radio";
     // @internal @override
     protected requiredChanged(): void;
+    // @override
+    setCustomValidity(message: string): void;
     // @internal @override
     setFormValue(): void;
     // @internal @override
