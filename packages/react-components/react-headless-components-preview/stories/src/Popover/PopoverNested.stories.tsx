@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Popover, PopoverTrigger, PopoverSurface } from '@fluentui/react-headless-components-preview/popover';
-import type { JSXElement } from '@fluentui/react-components';
+import type { JSXElement } from '@fluentui/react-headless-components-preview/utils';
 
 import descriptionMd from './PopoverNestedDescription.md';
 import styles from './popover.module.css';

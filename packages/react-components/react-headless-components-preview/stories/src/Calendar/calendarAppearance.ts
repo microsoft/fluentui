@@ -1,6 +1,4 @@
-// eslint-disable-next-line import/no-extraneous-dependencies
 import * as React from 'react';
-// eslint-disable-next-line import/no-extraneous-dependencies
 import { ChevronDownRegular, ChevronUpRegular } from '@fluentui/react-icons';
 import type { CalendarProps } from '@fluentui/react-headless-components-preview/calendar';
 import styles from './calendar.module.css';
