@@ -193,7 +193,7 @@ describe('PopoverSurface', () => {
     const surface = getByRole('group', { hidden: true });
     const trigger = getByText('Trigger');
 
-    expect(surface.id).not.toBe('user-provided-id');
+    expect(surface.id).toBe('user-provided-id');
     expect(trigger.getAttribute('aria-details')).toBe(surface.id);
   });
 });
