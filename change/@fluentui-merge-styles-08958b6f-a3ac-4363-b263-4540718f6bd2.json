@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "Harden selector rule storage.",
+  "packageName": "@fluentui/merge-styles",
+  "email": "paulmardling@microsoft.com"
+}
