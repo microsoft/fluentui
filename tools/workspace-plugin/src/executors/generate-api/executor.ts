@@ -13,7 +13,8 @@ import {
 
 import type { GenerateApiExecutorSchema } from './schema';
 import type { PackageJson, TsConfig } from '../../types';
-import { measureEnd, measureStart } from '../../utils';
+import { createTsConfigWithoutPathAliases, measureEnd, measureStart } from '../../utils';
+import { assertSelfContainedDtsRollups } from './lib/dts-rollup';
 import { isCI, verboseLog } from './lib/shared';
 import { getExportSubpathConfigs } from './lib/utils';
 
@@ -56,6 +57,12 @@ async function runGenerateApi(options: NormalizedOptions, context: ExecutorConte
   const compilerState = createCompilerState(extractorConfigs);
   const messageCallback = createConsoleMessageDeduper();
 
+  /**
+   * Shared across every `Extractor.invoke` of this run so that a rollup emitted by more than one entry
+   * point config is only parsed once.
+   */
+  const scannedRollupPaths = new Set<string>();
+
   for (const [index, extractorConfig] of extractorConfigs.entries()) {
     const invoked = invokeExtractor(
       {
@@ -63,6 +70,7 @@ async function runGenerateApi(options: NormalizedOptions, context: ExecutorConte
         compilerState,
         messageCallback,
         progress: { current: index + 1, total: extractorConfigs.length },
+        scannedRollupPaths,
       },
       options,
       context,
@@ -155,14 +163,9 @@ function normalizeOptions(schema: GenerateApiExecutorSchema, context: ExecutorCo
 }
 
 function generateTypeDeclarations(options: NormalizedOptions) {
-  const cmd = [
-    'tsc',
-    `-p ${options.tsConfigPathForCompilation}`,
-    '--pretty',
-    '--emitDeclarationOnly',
-    // turn off path aliases.
-    `--baseUrl ${options.projectAbsolutePath}`,
-  ].join(' ');
+  // turn off path aliases.
+  const noPathAliasesConfig = createTsConfigWithoutPathAliases(options.tsConfigPathForCompilation, 'generate-api');
+  const cmd = ['tsc', `-p ${noPathAliasesConfig.path}`, '--pretty', '--emitDeclarationOnly'].join(' ');
 
   verboseLog(`Emitting '.d.ts' files via: "${cmd}"`);
 
@@ -172,6 +175,8 @@ function generateTypeDeclarations(options: NormalizedOptions) {
   } catch (err) {
     logger.error(err);
     return false;
+  } finally {
+    noPathAliasesConfig.cleanup();
   }
 }
 
@@ -225,11 +230,12 @@ function invokeExtractor(
     compilerState: CompilerState;
     messageCallback: (message: ExtractorMessage) => void;
     progress: { current: number; total: number };
+    scannedRollupPaths: Set<string>;
   },
   options: NormalizedOptions,
   context: ExecutorContext,
 ) {
-  const { extractorConfig, compilerState, messageCallback, progress } = params;
+  const { extractorConfig, compilerState, messageCallback, progress, scannedRollupPaths } = params;
 
   logEntryPoint();
 
@@ -245,16 +251,33 @@ function invokeExtractor(
     showDiagnostics: options.diagnostics,
   });
 
-  if (extractorResult.succeeded) {
-    verboseLog(`API Extractor completed successfully`);
-    return true;
+  if (!extractorResult.succeeded) {
+    // surface the actionable api-extractor diagnostics first - the rollup guard below reports a different
+    // class of problem and must not mask them
+    logger.error(
+      `API Extractor completed with ${extractorResult.errorCount} errors` +
+        ` and ${extractorResult.warningCount} warnings`,
+    );
+    return false;
   }
 
-  logger.error(
-    `API Extractor completed with ${extractorResult.errorCount} errors` +
-      ` and ${extractorResult.warningCount} warnings`,
-  );
-  return false;
+  verboseLog(`API Extractor completed successfully`);
+
+  return assertGeneratedRollups();
+
+  /**
+   * A `.d.ts` rollup is published as a single self contained file, so api-extractor "succeeding" is not
+   * enough - every rollup variant it emitted has to be verified to not reference unpublished modules.
+   */
+  function assertGeneratedRollups(): boolean {
+    try {
+      assertSelfContainedDtsRollups(extractorConfig, { scannedFilePaths: scannedRollupPaths });
+      return true;
+    } catch (err) {
+      logger.error(err instanceof Error ? err.message : String(err));
+      return false;
+    }
+  }
 
   function logEntryPoint() {
     const outputPath = extractorConfig.untrimmedFilePath || extractorConfig.mainEntryPointFilePath;
@@ -313,10 +336,6 @@ function getTsConfigForApiExtractor(options: {
        *
        */
       paths: undefined,
-      /**
-       * Turn off path aliases.
-       */
-      baseUrl: '.',
     },
   };
 

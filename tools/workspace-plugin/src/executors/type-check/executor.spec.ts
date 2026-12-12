@@ -6,6 +6,7 @@ import { __asyncExecMock } from 'node:util';
 
 import { type TypeCheckExecutorSchema } from './schema';
 import executor from './executor';
+import { createTsConfigWithoutPathAliases } from '../../utils';
 
 const options: TypeCheckExecutorSchema = {};
 const mockContext: ExecutorContext = {
@@ -40,6 +41,23 @@ jest.mock('node:util', () => {
       return asyncExecMock;
     },
     __asyncExecMock: asyncExecMock,
+  };
+});
+jest.mock('../../utils', () => {
+  return {
+    ...jest.requireActual('../../utils'),
+    // the real implementation writes a transient tsconfig next to the project config, which
+    // does not exist in this unit test - assert on the generated file name instead
+    createTsConfigWithoutPathAliases: jest.fn((tsConfigPath: string, purpose: string) => {
+      const { basename, dirname, join } = jest.requireActual('node:path');
+      return {
+        path: join(
+          dirname(tsConfigPath),
+          `tsconfig.__generated-no-path-aliases-${purpose}-<unique>-${basename(tsConfigPath)}`,
+        ),
+        cleanup: jest.fn(),
+      };
+    }),
   };
 });
 jest.mock('@nx/devkit', () => {
@@ -77,8 +95,8 @@ describe('TypeCheck Executor', () => {
     const output = await executor(options, mockContext);
 
     expect(promisifyCallMock.mock.calls.flat()).toEqual([
-      'tsc -p /root/libs/my-lib/tsconfig.lib.json --pretty --noEmit --baseUrl /root/libs/my-lib',
-      'tsc -p /root/libs/my-lib/tsconfig.spec.json --pretty --noEmit --baseUrl /root/libs/my-lib',
+      'tsc -p /root/libs/my-lib/tsconfig.__generated-no-path-aliases-type-check-<unique>-tsconfig.lib.json --pretty --noEmit',
+      'tsc -p /root/libs/my-lib/tsconfig.__generated-no-path-aliases-type-check-<unique>-tsconfig.spec.json --pretty --noEmit',
     ]);
 
     expect(output.success).toBe(true);
@@ -95,9 +113,45 @@ describe('TypeCheck Executor', () => {
     const output = await executor({ ...options, excludeProject: { spec: true, e2e: false } }, mockContext);
 
     expect(promisifyCallMock.mock.calls.flat()).toEqual([
-      'tsc -p /root/libs/my-lib/tsconfig.lib.json --pretty --noEmit --baseUrl /root/libs/my-lib',
+      'tsc -p /root/libs/my-lib/tsconfig.__generated-no-path-aliases-type-check-<unique>-tsconfig.lib.json --pretty --noEmit',
     ]);
 
     expect(output.success).toBe(true);
+  });
+
+  it('should keep configs until a sibling compiler exits after another fails', async () => {
+    jest.spyOn(fs, 'existsSync').mockReturnValue(true);
+    jest.mocked(readJsonFile).mockReturnValue({
+      references: [{ path: './tsconfig.lib.json' }, { path: './tsconfig.spec.json' }],
+    });
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    let finishSibling!: () => void;
+    const execMock = __asyncExecMock as jest.Mock;
+    execMock.mockRejectedValueOnce({ stdout: 'compiler failure' }).mockImplementationOnce(
+      () =>
+        new Promise<void>(resolve => {
+          finishSibling = resolve;
+        }),
+    );
+    let completed = false;
+    const pending = executor(options, mockContext).then(result => {
+      completed = true;
+      return result;
+    });
+    await new Promise(resolve => {
+      setImmediate(resolve);
+    });
+    const generated = jest.mocked(createTsConfigWithoutPathAliases).mock.results.map(result => result.value);
+
+    expect(completed).toBe(false);
+    for (const config of generated) {
+      expect(config.cleanup).not.toHaveBeenCalled();
+    }
+    finishSibling();
+    await expect(pending).resolves.toEqual({ success: false });
+    expect(console.error).toHaveBeenCalledWith('compiler failure');
+    for (const config of generated) {
+      expect(config.cleanup).toHaveBeenCalledTimes(1);
+    }
   });
 });

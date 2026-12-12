@@ -162,7 +162,7 @@ describe('rit CLI e2e', () => {
           "react-dom": "18.3.1",
           "react-test-renderer": "18.3.1",
           "tslib": "^2.8.0",
-          "typescript": "5.7.3",
+          "typescript": "6.0.3",
         },
         "dependenciesMeta": Object {
           "cypress": Object {
@@ -205,12 +205,11 @@ describe('rit CLI e2e', () => {
     const projectRelativePath = join('..', '..', '..', '..', 'proj');
     expect(tsconfig).toEqual({
       compilerOptions: {
-        baseUrl: '.',
         isolatedModules: true,
         jsx: 'react',
         lib: ['ES2019', 'DOM'],
         module: 'esnext',
-        moduleResolution: 'node',
+        moduleResolution: 'bundler',
         noEmit: true,
         paths: {
           react: ['../node_modules/@types/react/index.d.ts'],

@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "Upgrade to TypeScript 6.0.3 and share ES5 downlevel helpers in ESM and CommonJS.",
+  "packageName": "@fluentui/monaco-editor",
+  "email": "viktorgenaev@microsoft.com"
+}

@@ -598,6 +598,7 @@ function setupUnstableApi(tree: Tree, options: NormalizedSchemaWithTsConfigs) {
 
   function updateUnstablePackageJson() {
     const packageJsonPath = options.paths.packageJson;
+    const unstableTypesPath = 'dist/unstable.d.ts';
 
     let unstablePackageJson = readJson<PackageJson>(tree, unstablePackageJsonPath);
     let packageJson = readJson<PackageJson>(tree, packageJsonPath);
@@ -605,7 +606,7 @@ function setupUnstableApi(tree: Tree, options: NormalizedSchemaWithTsConfigs) {
     Object.assign(unstablePackageJson, {
       main: '../lib-commonjs/unstable/index.js',
       ...(packageJson.module ? { module: '../lib/unstable/index.js' } : null),
-      typings: './../dist/unstable.d.ts',
+      typings: `./../${unstableTypesPath}`,
     });
 
     const updates = setupExportMaps(unstablePackageJson, packageJson);
@@ -631,7 +632,7 @@ function setupUnstableApi(tree: Tree, options: NormalizedSchemaWithTsConfigs) {
 
       Object.assign(stableJson.exports, {
         './unstable': {
-          types: unstableJson.typings?.replace(/\.\.\//g, ''),
+          types: `./${unstableTypesPath}`,
           ...(packageJson.main
             ? {
                 node: packageJson.module
@@ -1166,14 +1167,14 @@ function updatedBaseTsConfig(tree: Tree, options: NormalizedSchema) {
       return pkgName.startsWith(publishedNpmScope) && !rootPkgDevDependencies[pkgName];
     })
     .reduce((acc, pkgName) => {
-      acc[pkgName] = [`${allProjects.get(pkgName)?.root}/src/index.ts`];
+      acc[pkgName] = [`./${allProjects.get(pkgName)?.root}/src/index.ts`];
 
       return acc;
     }, {} as Required<Pick<TsConfig['compilerOptions'], 'paths'>>['paths']);
 
   updateJson<TsConfig, TsConfig>(tree, options.paths.rootTsconfig, json => {
     json.compilerOptions.paths = json.compilerOptions.paths ?? {};
-    json.compilerOptions.paths[options.name] = [`${options.projectConfig.root}/src/index.ts`];
+    json.compilerOptions.paths[options.name] = [`./${options.projectConfig.root}/src/index.ts`];
 
     Object.assign(json.compilerOptions.paths, depsThatNeedToBecomeAliases);
 

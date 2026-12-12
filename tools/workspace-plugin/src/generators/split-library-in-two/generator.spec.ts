@@ -12,7 +12,7 @@ import {
 } from '@nx/devkit';
 
 import { splitLibraryInTwoGenerator } from './generator';
-import { setupCodeowners } from '../../utils-testing';
+import { getTsConfigOptionDiagnostics, setupCodeowners } from '../../utils-testing';
 import { TsConfig } from '../../types';
 import { addCodeowner } from '../add-codeowners';
 import { workspacePaths } from '../../utils';
@@ -27,6 +27,9 @@ describe('split-library-in-two generator', () => {
 
   beforeEach(() => {
     tree = createTreeWithEmptyWorkspace();
+    writeJson(tree, 'tsconfig.base.json', {
+      compilerOptions: { rootDir: '.', sourceMap: true, module: 'esnext', moduleResolution: 'bundler', paths: {} },
+    });
     tree = setup(tree);
 
     jest.spyOn(output, 'log').mockImplementation(noop);
@@ -47,10 +50,17 @@ describe('split-library-in-two generator', () => {
 
     expect(readJson(tree, '/tsconfig.base.json').compilerOptions.paths).toEqual(
       expect.objectContaining({
-        '@proj/react-hello': ['packages/react-components/react-hello/library/src/index.ts'],
-        '@proj/react-hello-stories': ['packages/react-components/react-hello/stories/src/index.ts'],
+        '@proj/react-hello': ['./packages/react-components/react-hello/library/src/index.ts'],
+        '@proj/react-hello-stories': ['./packages/react-components/react-hello/stories/src/index.ts'],
       }),
     );
+    expect(readJson(tree, 'tsconfig.base.all.json').compilerOptions.paths).toEqual(
+      readJson(tree, 'tsconfig.base.json').compilerOptions.paths,
+    );
+    expect(readJson(tree, 'tsconfig.base.json').compilerOptions.baseUrl).toBeUndefined();
+    expect(readJson(tree, 'tsconfig.base.all.json').compilerOptions.baseUrl).toBeUndefined();
+    expect(getTsConfigOptionDiagnostics(tree, 'tsconfig.base.json')).toEqual([]);
+    expect(getTsConfigOptionDiagnostics(tree, 'tsconfig.base.all.json')).toEqual([]);
 
     expect(tree.read(workspacePaths.github.codeowners, 'utf-8')).toEqual(
       expect.stringContaining(stripIndents`
@@ -579,7 +589,7 @@ function setupDummyPackage(tree: Tree, options: { projectName: string }) {
 
   updateJson(tree, '/tsconfig.base.json', (json: TsConfig) => {
     json.compilerOptions.paths = json.compilerOptions.paths ?? {};
-    json.compilerOptions.paths[npmProjectName] = [`${rootPath}/src/index.ts`];
+    json.compilerOptions.paths[npmProjectName] = [`./${rootPath}/src/index.ts`];
     return json;
   });
 

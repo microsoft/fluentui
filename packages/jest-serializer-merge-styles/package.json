@@ -13,6 +13,7 @@
     "build": "yarn run -T just-scripts build"
   },
   "dependencies": {
-    "@fluentui/merge-styles": "^8.6.16"
+    "@fluentui/merge-styles": "^8.6.16",
+    "@swc/helpers": "^0.5.23"
   }
 }

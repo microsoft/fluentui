@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "Align SWC helper dependencies with TypeScript 6 build output.",
+  "packageName": "@fluentui/keyboard-keys",
+  "email": "viktorgenaev@microsoft.com"
+}

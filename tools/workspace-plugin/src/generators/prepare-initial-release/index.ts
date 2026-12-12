@@ -198,7 +198,7 @@ async function stableRelease(tree: Tree, options: NormalizedSchema & { isSplitPr
     json.compilerOptions.paths = json.compilerOptions.paths ?? {};
 
     delete json.compilerOptions.paths[currentPackage.npmName];
-    json.compilerOptions.paths[newPackage.npmName] = [joinPathFragments(newPackage.sourceRoot, 'index.ts')];
+    json.compilerOptions.paths[newPackage.npmName] = [`./${joinPathFragments(newPackage.sourceRoot, 'index.ts')}`];
 
     return json;
   });
@@ -235,13 +235,17 @@ async function stableRelease(tree: Tree, options: NormalizedSchema & { isSplitPr
   }
 
   return (_tree: Tree) => {
-    installPackagesTask(tree, true);
+    if (!options.skipInstall) {
+      installPackagesTask(tree, true);
+    }
     generateChangefileTask(tree, newPackage.npmName, { message: 'feat: release stable', changeType: 'minor' });
     generateChangefileTask(tree, suiteNpmProjectName, {
       message: `feat: add ${newPackage.npmName} to suite`,
       changeType: 'minor',
     });
-    generateApiMarkdownTask(tree, suiteProjectName);
+    if (!options.skipGenerateApi) {
+      generateApiMarkdownTask(tree, suiteProjectName);
+    }
   };
 
   async function updateProjectsThatUsedPreviewPackage() {
@@ -381,7 +385,7 @@ function stableReleaseForStoriesProject(tree: Tree, options: NormalizedSchema) {
 
     delete json.compilerOptions.paths[currentStoriesPackage.npmName];
     json.compilerOptions.paths[newStoriesProject.npmName] = [
-      joinPathFragments(newStoriesProject.sourceRoot, 'index.ts'),
+      `./${joinPathFragments(newStoriesProject.sourceRoot, 'index.ts')}`,
     ];
 
     return json;

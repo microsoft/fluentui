@@ -3,7 +3,7 @@ import type { StoryContextForEnhancers } from 'storybook/internal/csf';
 
 import { withExportToSandboxButton } from '../decorators/with-export-to-sandbox-button';
 
-export const decorators = [withExportToSandboxButton];
+export const decorators: (typeof withExportToSandboxButton)[] = [withExportToSandboxButton];
 
 export const parameters: Parameters = {
   docs: {

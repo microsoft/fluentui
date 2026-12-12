@@ -1,3 +1,5 @@
+import * as path from 'node:path';
+import * as ts from 'typescript';
 import { scaffold } from './sandbox-scaffold';
 
 describe(`sabdbox-scaffold`, () => {
@@ -383,7 +385,7 @@ describe(`sabdbox-scaffold`, () => {
           \\"devDependencies\\": {
             \\"@types/react\\": \\"^17\\",
             \\"@types/react-dom\\": \\"^17\\",
-            \\"typescript\\": \\"~4.7.0\\",
+            \\"typescript\\": \\"~6.0.3\\",
             \\"@vitejs/plugin-react\\": \\"^4.2.0\\",
             \\"vite\\": \\"^5.0.0\\"
           }
@@ -425,12 +427,14 @@ describe(`sabdbox-scaffold`, () => {
             \\"useDefineForClassFields\\": true,
             \\"lib\\": [
               \\"ES2020\\",
-              \\"DOM\\",
-              \\"DOM.Iterable\\"
+              \\"DOM\\"
+            ],
+            \\"types\\": [
+              \\"vite/client\\"
             ],
             \\"module\\": \\"ESNext\\",
             \\"skipLibCheck\\": true,
-            \\"moduleResolution\\": \\"node\\",
+            \\"moduleResolution\\": \\"bundler\\",
             \\"allowImportingTsExtensions\\": true,
             \\"resolveJsonModule\\": true,
             \\"isolatedModules\\": true,
@@ -510,7 +514,7 @@ describe(`sabdbox-scaffold`, () => {
           \\"devDependencies\\": {
             \\"@types/react\\": \\"^17\\",
             \\"@types/react-dom\\": \\"^17\\",
-            \\"typescript\\": \\"~4.7.0\\",
+            \\"typescript\\": \\"~6.0.3\\",
             \\"@vitejs/plugin-react\\": \\"^4.2.0\\",
             \\"vite\\": \\"^5.0.0\\"
           }
@@ -552,12 +556,14 @@ describe(`sabdbox-scaffold`, () => {
             \\"useDefineForClassFields\\": true,
             \\"lib\\": [
               \\"ES2020\\",
-              \\"DOM\\",
-              \\"DOM.Iterable\\"
+              \\"DOM\\"
+            ],
+            \\"types\\": [
+              \\"vite/client\\"
             ],
             \\"module\\": \\"ESNext\\",
             \\"skipLibCheck\\": true,
-            \\"moduleResolution\\": \\"node\\",
+            \\"moduleResolution\\": \\"bundler\\",
             \\"allowImportingTsExtensions\\": true,
             \\"resolveJsonModule\\": true,
             \\"isolatedModules\\": true,
@@ -810,6 +816,24 @@ describe(`sabdbox-scaffold`, () => {
       });
 
       expect(result['src/App.tsx']).not.toContain('./styles/tokens.css');
+    });
+
+    it('should type-check generated token stylesheet imports', () => {
+      const result = scaffold.vite({
+        ...baseConfig,
+        cssModuleSources: { cssModules: [], tokensSource: ':root {}' },
+      });
+      const tsconfig = JSON.parse(result['tsconfig.json']);
+      const { options } = ts.convertCompilerOptionsFromJson(tsconfig.compilerOptions, __dirname);
+      const fileName = path.join(__dirname, 'tokens-import.ts');
+      const source = `${result['src/App.tsx'].split('\n')[0]}\nexport {};`;
+      const host = ts.createCompilerHost(options);
+      const getSourceFile = host.getSourceFile;
+      host.getSourceFile = (name, ...args) =>
+        name === fileName ? ts.createSourceFile(name, source, ts.ScriptTarget.Latest) : getSourceFile(name, ...args);
+
+      const program = ts.createProgram([fileName], options, host);
+      expect(ts.getPreEmitDiagnostics(program).map(diagnostic => diagnostic.messageText)).toEqual([]);
     });
 
     it('should rewrite relative module.css imports to ./styles/<basename>', () => {

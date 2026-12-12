@@ -1,0 +1,6 @@
+{
+  "type": "prerelease",
+  "comment": "Align SWC helper dependencies with TypeScript 6 build output.",
+  "packageName": "@fluentui/tokens",
+  "email": "viktorgenaev@microsoft.com"
+}

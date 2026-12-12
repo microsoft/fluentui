@@ -3,7 +3,6 @@ variables:
   BROWSERSLIST_IGNORE_OLD_DATA: true
 
   NX_PARALLEL: 8
-  NX_PREFER_TS_NODE: true
   NX_VERBOSE_LOGGING: true
 
   # For multiline scripts, we want the whole task to fail if any line of the script fails.
