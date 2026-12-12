@@ -72,7 +72,7 @@ WIthContentAfter.storyName = 'WIth contentAfter';
 
 export const WIthContentAfterRTL = getStoryVariant(WIthContentAfter, RTL);
 
-export const WithCustomDismiss = () => <SearchBox dismiss={<ArrowEnterLeftRegular />} placeholder="Placeholder" />;
+export const WithCustomDismiss = () => <SearchBox dismiss={<ArrowEnterLeftRegular />} defaultValue="Value!" />;
 WithCustomDismiss.storyName = 'With custom dismiss';
 
 export const WithCustomDismissRTL = getStoryVariant(WithCustomDismiss, RTL);
