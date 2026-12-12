@@ -1,3 +1,12 @@
+.liveRegion {
+  position: absolute;
+  width: var(--stroke-thin);
+  height: var(--stroke-thin);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .surface {
   background: var(--bg-elev);
   border-radius: var(--radius-lg);
