@@ -76,6 +76,19 @@ const useComponentRef = (
   );
 };
 
+/**
+ * Returns the number of decimal places needed to write `value` (at most 100, the limit of `toFixed`).
+ */
+const getDecimalPlaces = (value: number): number => {
+  let numDec = 0;
+  if (isFinite(value)) {
+    while (numDec < 100 && Math.round(value * 10 ** numDec) / 10 ** numDec !== value) {
+      numDec++;
+    }
+  }
+  return numDec;
+};
+
 export const useSlider = (
   props: ISliderProps,
   ref: React.ForwardedRef<HTMLDivElement>,
@@ -199,14 +212,9 @@ export const useSlider = (
     newValue = Math.min(max, Math.max(min, newValue));
     newUnroundedValue = newUnroundedValue !== undefined ? Math.min(max, Math.max(min, newUnroundedValue)) : undefined;
 
-    let numDec = 0;
-    if (isFinite(step)) {
-      while (Math.round(step * 10 ** numDec) / 10 ** numDec !== step) {
-        numDec++;
-      }
-    }
-    // Make sure value has correct number of decimal places based on number of decimals in step
-    const roundedValue = parseFloat(newValue.toFixed(numDec));
+    // Values sit on min, min + step, min + 2 * step, ... so they need the decimal places of both step and min
+    const numDec = Math.max(getDecimalPlaces(step), getDecimalPlaces(min));
+    const roundedValue = Math.min(max, Math.max(min, parseFloat(newValue.toFixed(numDec))));
 
     internalState.isBetweenSteps = newUnroundedValue !== undefined && newUnroundedValue !== roundedValue;
 
