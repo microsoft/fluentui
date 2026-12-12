@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: Escape on the trigger of an open Popover does not trigger tabster actions",
+  "packageName": "@fluentui/react-popover",
+  "email": "171317405+jakesalvesen@users.noreply.github.com",
+  "dependentChangeType": "patch"
+}
