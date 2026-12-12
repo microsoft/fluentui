@@ -3,6 +3,7 @@ import { getByClass, getById, testWithWait, testWithoutWait } from '../../utilit
 import { HorizontalBarChartWithAxis } from './HorizontalBarChartWithAxis';
 import { toHaveNoViolations } from 'jest-axe';
 import type { HorizontalBarChartWithAxisDataPoint } from '../../HorizontalBarChart';
+import type { HorizontalBarChartWithAxisProps } from './HorizontalBarChartWithAxis.types';
 import { render } from '@testing-library/react';
 import { tokens } from '@fluentui/react-theme';
 import * as React from 'react';
@@ -282,12 +283,13 @@ describe('Horizontal bar chart with axis - Subcomponent bar', () => {
     container => {
       // colors mentioned in the data points itself
       // Assert
+      // The bars are in the document from top to bottom: from the largest y value to the smallest.
       const bars = screen.getAllByText((content, element) => element!.tagName.toLowerCase() === 'rect');
       expect(bars).toHaveLength(4);
-      expect(bars[0].getAttribute('fill')).toEqual('#0078d4');
-      expect(bars[1].getAttribute('fill')).toEqual('#002050');
-      expect(bars[2].getAttribute('fill')).toEqual('#00188f');
-      expect(bars[3].getAttribute('fill')).toEqual('#00bcf2');
+      expect(bars[0].getAttribute('fill')).toEqual('#00bcf2');
+      expect(bars[1].getAttribute('fill')).toEqual('#00188f');
+      expect(bars[2].getAttribute('fill')).toEqual('#002050');
+      expect(bars[3].getAttribute('fill')).toEqual('#0078d4');
     },
   );
 
@@ -421,12 +423,12 @@ describe('Horizontal bar chart with axis - Subcomponent Labels', () => {
       jest.advanceTimersByTime(1000);
     });
     const bars = screen.getAllByText((content, element) => element!.tagName.toLowerCase() === 'rect');
-    // Assert
+    // Assert: the bar of the first legend (Oranges, the smallest y value) is the bottom bar, the last in the document.
     expect(bars).toHaveLength(4);
-    expect(bars[0]).toHaveAttribute('opacity', '1');
+    expect(bars[0]).toHaveAttribute('opacity', '0.1');
     expect(bars[1]).toHaveAttribute('opacity', '0.1');
     expect(bars[2]).toHaveAttribute('opacity', '0.1');
-    expect(bars[3]).toHaveAttribute('opacity', '0.1');
+    expect(bars[3]).toHaveAttribute('opacity', '1');
   });
 
   it('Should reset the opacity of the bars on mouse leave a bar legend', async () => {
@@ -453,7 +455,8 @@ describe('Horizontal bar chart with axis - Subcomponent Labels', () => {
     // Arrange
     const { container } = render(<HorizontalBarChartWithAxis data={chartPointsWithAxisToolTipHBCWA} />);
     const bars = screen.getAllByText((content, element) => element!.tagName.toLowerCase() === 'rect');
-    fireEvent.mouseOver(bars[0]);
+    // The bar of y 1000 is the bottom bar, the last in the document.
+    fireEvent.mouseOver(bars[3]);
     act(() => {
       jest.advanceTimersByTime(1000);
     });
@@ -473,7 +476,8 @@ describe('Horizontal bar chart with axis - Subcomponent Labels', () => {
     // Arrange
     const { container } = render(<HorizontalBarChartWithAxis data={chartPointsWithStringYAxisHBCWA} />);
     const bars = screen.getAllByText((content, element) => element!.tagName.toLowerCase() === 'rect');
-    fireEvent.mouseOver(bars[0]);
+    // Without yAxisCategoryOrder the first data point (String One) is the bottom bar, the last in the document.
+    fireEvent.mouseOver(bars[3]);
     act(() => {
       jest.advanceTimersByTime(1000);
     });
@@ -554,6 +558,108 @@ describe('HorizontalBarChartWithAxis - basic props', () => {
     const wrapper = render(<HorizontalBarChartWithAxis data={chartPointsHBCWA} hideTooltip={true} />);
     const calloutDOM = wrapper!.container.querySelectorAll('[class^="ms-Layer"]');
     expect(calloutDOM!.length).toBe(0);
+  });
+});
+
+describe('HorizontalBarChartWithAxis - arrow keys', () => {
+  beforeEach(updateChartWidthAndHeight);
+  afterEach(sharedAfterEach);
+
+  const renderChart = (props: HorizontalBarChartWithAxisProps) => {
+    const { container } = render(<HorizontalBarChartWithAxis {...props} />);
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    return Array.from(container.querySelectorAll<SVGRectElement>('rect[role="option"]'));
+  };
+  const press = async (key: string) => {
+    await act(async () => {
+      fireEvent.keyDown(document.activeElement!, { key });
+    });
+  };
+
+  const orders: [string, HorizontalBarChartWithAxisProps][] = [
+    ['without yAxisCategoryOrder', { data: chartPointsWithStringYAxisHBCWA }],
+    ['with yAxisCategoryOrder default', { data: chartPointsWithStringYAxisHBCWA, yAxisCategoryOrder: 'default' }],
+    ['with yAxisCategoryOrder data', { data: chartPointsWithStringYAxisHBCWA, yAxisCategoryOrder: 'data' }],
+    [
+      'with yAxisCategoryOrder category ascending',
+      { data: chartPointsWithStringYAxisHBCWA, yAxisCategoryOrder: 'category ascending' },
+    ],
+    [
+      'with a list of categories',
+      {
+        data: chartPointsWithStringYAxisHBCWA,
+        yAxisCategoryOrder: ['String Three', 'String One', 'String Four', 'String Two'],
+      },
+    ],
+    ['with a numeric y axis', { data: chartPointsHBCWA }],
+    ['in a stacked chart', { data: stackedChartPointsHBCWA }],
+  ];
+  it.each(orders)('puts the bars into the document from top to bottom %s', (_, props) => {
+    // A smaller y attribute is higher up. The bars of one row share it.
+    const tops = renderChart(props).map(bar => Number(bar.getAttribute('y')));
+    expect(tops.length).toBeGreaterThan(1);
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  });
+
+  it('moves the focus to the bar below and above with Down and Up, around at the ends', async () => {
+    const bars = renderChart({ data: chartPointsWithStringYAxisHBCWA });
+    act(() => bars[1].focus());
+    await press('ArrowDown');
+    expect(document.activeElement).toBe(bars[2]);
+    await press('ArrowUp');
+    expect(document.activeElement).toBe(bars[1]);
+    await press('ArrowUp');
+    expect(document.activeElement).toBe(bars[0]);
+    await press('ArrowUp');
+    expect(document.activeElement).toBe(bars[3]);
+    await press('ArrowDown');
+    expect(document.activeElement).toBe(bars[0]);
+  });
+
+  it('leaves the focus where it is with Left and Right', async () => {
+    const bars = renderChart({ data: chartPointsWithStringYAxisHBCWA });
+    act(() => bars[1].focus());
+    await press('ArrowRight');
+    expect(document.activeElement).toBe(bars[1]);
+    await press('ArrowLeft');
+    expect(document.activeElement).toBe(bars[1]);
+  });
+
+  const addedRows: [string, HorizontalBarChartWithAxisDataPoint[], HorizontalBarChartWithAxisDataPoint][] = [
+    [
+      'a category at the end of the data',
+      [
+        { x: 1000, y: 'Mon', color: '#0078d4' },
+        { x: 2000, y: 'Tue', color: '#00bcf2' },
+      ],
+      { x: 3000, y: 'Wed', color: '#00188f' },
+    ],
+    [
+      'a row with a smaller y value',
+      [
+        { x: 1000, y: 1000, color: '#0078d4' },
+        { x: 2000, y: 5000, color: '#00bcf2' },
+      ],
+      { x: 3000, y: 500, color: '#00188f' },
+    ],
+  ];
+  it.each(addedRows)('keeps the focus on a bar when %s is added', (_, data, addedRow) => {
+    const { container, rerender } = render(<HorizontalBarChartWithAxis data={data} />);
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    // The bar of the first data point, which is the bottom bar
+    const bar = Array.from(container.querySelectorAll<SVGRectElement>('rect[role="option"]'))[1];
+    act(() => bar.focus());
+    expect(document.activeElement).toBe(bar);
+    rerender(<HorizontalBarChartWithAxis data={[...data, addedRow]} />);
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(container.querySelectorAll('rect[role="option"]').length).toBe(3);
+    expect(document.activeElement).toBe(bar);
   });
 });
 

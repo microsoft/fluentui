@@ -328,23 +328,25 @@ exports[`Horizontal bar chart with axis rendering Should render the Horizontal b
             </text>
           </g>
         </g>
-        <g>
+        <g
+          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
+        >
           <g
-            aria-label="5000, bar group 1 of 4, with 1 bars."
+            aria-label="50000, bar group 1 of 4, with 1 bars."
             role="listbox"
           >
             <rect
-              aria-label="2020/04/30. Oranges, 10%."
+              aria-label="2020/04/30. Grapes, 20%."
               aria-labelledby="toolTipcallout_r_0_"
-              fill="#0078d4"
+              fill="#00bcf2"
               height="16"
               opacity="1"
               role="option"
               rx="0"
               tabindex="0"
-              width="147.5"
+              width="295"
               x="40"
-              y="219.7"
+              y="28"
             />
             <text
               aria-hidden="true"
@@ -353,44 +355,14 @@ exports[`Horizontal bar chart with axis rendering Should render the Horizontal b
               style="direction: ltr; unicode-bidi: isolate;"
               text-anchor="start"
               transform="translate(4)"
-              x="187.5"
-              y="227.7"
+              x="335"
+              y="36"
             >
-              10k
+              20k
             </text>
           </g>
           <g
-            aria-label="13000, bar group 2 of 4, with 1 bars."
-            role="listbox"
-          >
-            <rect
-              aria-label="2020/04/30. Bananas, 88%."
-              aria-labelledby="toolTipcallout_r_0_"
-              fill="#002050"
-              height="16"
-              opacity="1"
-              role="option"
-              rx="0"
-              tabindex="0"
-              width="590"
-              x="40"
-              y="185.62"
-            />
-            <text
-              aria-hidden="true"
-              class="fui-hbcwa__barLabel"
-              dominant-baseline="central"
-              style="direction: ltr; unicode-bidi: isolate;"
-              text-anchor="start"
-              transform="translate(4)"
-              x="630"
-              y="193.62"
-            >
-              40k
-            </text>
-          </g>
-          <g
-            aria-label="30000, bar group 3 of 4, with 1 bars."
+            aria-label="30000, bar group 2 of 4, with 1 bars."
             role="listbox"
           >
             <rect
@@ -420,21 +392,21 @@ exports[`Horizontal bar chart with axis rendering Should render the Horizontal b
             </text>
           </g>
           <g
-            aria-label="50000, bar group 4 of 4, with 1 bars."
+            aria-label="13000, bar group 3 of 4, with 1 bars."
             role="listbox"
           >
             <rect
-              aria-label="2020/04/30. Grapes, 20%."
+              aria-label="2020/04/30. Bananas, 88%."
               aria-labelledby="toolTipcallout_r_0_"
-              fill="#00bcf2"
+              fill="#002050"
               height="16"
               opacity="1"
               role="option"
               rx="0"
               tabindex="0"
-              width="295"
+              width="590"
               x="40"
-              y="28"
+              y="185.62"
             />
             <text
               aria-hidden="true"
@@ -443,10 +415,40 @@ exports[`Horizontal bar chart with axis rendering Should render the Horizontal b
               style="direction: ltr; unicode-bidi: isolate;"
               text-anchor="start"
               transform="translate(4)"
-              x="335"
-              y="36"
+              x="630"
+              y="193.62"
             >
-              20k
+              40k
+            </text>
+          </g>
+          <g
+            aria-label="5000, bar group 4 of 4, with 1 bars."
+            role="listbox"
+          >
+            <rect
+              aria-label="2020/04/30. Oranges, 10%."
+              aria-labelledby="toolTipcallout_r_0_"
+              fill="#0078d4"
+              height="16"
+              opacity="1"
+              role="option"
+              rx="0"
+              tabindex="0"
+              width="147.5"
+              x="40"
+              y="219.7"
+            />
+            <text
+              aria-hidden="true"
+              class="fui-hbcwa__barLabel"
+              dominant-baseline="central"
+              style="direction: ltr; unicode-bidi: isolate;"
+              text-anchor="start"
+              transform="translate(4)"
+              x="187.5"
+              y="227.7"
+            >
+              10k
             </text>
           </g>
         </g>
@@ -891,24 +893,26 @@ exports[`Horizontal bar chart with axis rendering Should render the Horizontal b
             </text>
           </g>
         </g>
-        <g>
+        <g
+          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
+        >
           <g
-            aria-label="String One, bar group 1 of 4, with 1 bars."
+            aria-label="String Four, bar group 1 of 4, with 1 bars."
             role="listbox"
           >
             <rect
-              aria-label="String One. 1000."
+              aria-label="String Four. 2000."
               aria-labelledby="toolTipcallout_r_4_"
-              fill="#0078d4"
+              fill="#002050"
               height="32.714285714285715"
               opacity="1"
               role="option"
               rx="0"
               tabindex="0"
               transform="translate(0,-3.634920634920636)"
-              width="118"
+              width="236"
               x="40"
-              y="206.11111111111111"
+              y="53.44444444444446"
             />
             <text
               aria-hidden="true"
@@ -917,45 +921,14 @@ exports[`Horizontal bar chart with axis rendering Should render the Horizontal b
               style="direction: ltr; unicode-bidi: isolate;"
               text-anchor="start"
               transform="translate(4)"
-              x="158"
-              y="218.83333333333334"
+              x="276"
+              y="66.16666666666669"
             >
-              1k
+              2k
             </text>
           </g>
           <g
-            aria-label="String Two, bar group 2 of 4, with 1 bars."
-            role="listbox"
-          >
-            <rect
-              aria-label="String Two. 5000."
-              aria-labelledby="toolTipcallout_r_4_"
-              fill="#00bcf2"
-              height="32.714285714285715"
-              opacity="1"
-              role="option"
-              rx="0"
-              tabindex="0"
-              transform="translate(0,-3.634920634920636)"
-              width="590"
-              x="40"
-              y="155.22222222222223"
-            />
-            <text
-              aria-hidden="true"
-              class="fui-hbcwa__barLabel"
-              dominant-baseline="central"
-              style="direction: ltr; unicode-bidi: isolate;"
-              text-anchor="start"
-              transform="translate(4)"
-              x="630"
-              y="167.94444444444446"
-            >
-              5k
-            </text>
-          </g>
-          <g
-            aria-label="String Three, bar group 3 of 4, with 1 bars."
+            aria-label="String Three, bar group 2 of 4, with 1 bars."
             role="listbox"
           >
             <rect
@@ -986,22 +959,22 @@ exports[`Horizontal bar chart with axis rendering Should render the Horizontal b
             </text>
           </g>
           <g
-            aria-label="String Four, bar group 4 of 4, with 1 bars."
+            aria-label="String Two, bar group 3 of 4, with 1 bars."
             role="listbox"
           >
             <rect
-              aria-label="String Four. 2000."
+              aria-label="String Two. 5000."
               aria-labelledby="toolTipcallout_r_4_"
-              fill="#002050"
+              fill="#00bcf2"
               height="32.714285714285715"
               opacity="1"
               role="option"
               rx="0"
               tabindex="0"
               transform="translate(0,-3.634920634920636)"
-              width="236"
+              width="590"
               x="40"
-              y="53.44444444444446"
+              y="155.22222222222223"
             />
             <text
               aria-hidden="true"
@@ -1010,10 +983,41 @@ exports[`Horizontal bar chart with axis rendering Should render the Horizontal b
               style="direction: ltr; unicode-bidi: isolate;"
               text-anchor="start"
               transform="translate(4)"
-              x="276"
-              y="66.16666666666669"
+              x="630"
+              y="167.94444444444446"
             >
-              2k
+              5k
+            </text>
+          </g>
+          <g
+            aria-label="String One, bar group 4 of 4, with 1 bars."
+            role="listbox"
+          >
+            <rect
+              aria-label="String One. 1000."
+              aria-labelledby="toolTipcallout_r_4_"
+              fill="#0078d4"
+              height="32.714285714285715"
+              opacity="1"
+              role="option"
+              rx="0"
+              tabindex="0"
+              transform="translate(0,-3.634920634920636)"
+              width="118"
+              x="40"
+              y="206.11111111111111"
+            />
+            <text
+              aria-hidden="true"
+              class="fui-hbcwa__barLabel"
+              dominant-baseline="central"
+              style="direction: ltr; unicode-bidi: isolate;"
+              text-anchor="start"
+              transform="translate(4)"
+              x="158"
+              y="218.83333333333334"
+            >
+              1k
             </text>
           </g>
         </g>
@@ -1398,23 +1402,25 @@ Object {
                 </text>
               </g>
             </g>
-            <g>
+            <g
+              data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
+            >
               <g
-                aria-label="5000, bar group 1 of 4, with 1 bars."
+                aria-label="50000, bar group 1 of 4, with 1 bars."
                 role="listbox"
               >
                 <rect
-                  aria-label="2020/04/30. Oranges, 10%."
+                  aria-label="2020/04/30. Grapes, 20%."
                   aria-labelledby="toolTipcallout_r_2e_"
-                  fill="#0078d4"
+                  fill="#00bcf2"
                   height="16"
                   opacity="1"
                   role="option"
                   rx="0"
                   tabindex="0"
-                  width="147.5"
+                  width="295"
                   x="40"
-                  y="219.7"
+                  y="28"
                 />
                 <text
                   aria-hidden="true"
@@ -1423,44 +1429,14 @@ Object {
                   style="direction: ltr; unicode-bidi: isolate;"
                   text-anchor="start"
                   transform="translate(4)"
-                  x="187.5"
-                  y="227.7"
+                  x="335"
+                  y="36"
                 >
-                  10k
+                  20k
                 </text>
               </g>
               <g
-                aria-label="13000, bar group 2 of 4, with 1 bars."
-                role="listbox"
-              >
-                <rect
-                  aria-label="2020/04/30. Bananas, 88%."
-                  aria-labelledby="toolTipcallout_r_2e_"
-                  fill="#002050"
-                  height="16"
-                  opacity="1"
-                  role="option"
-                  rx="0"
-                  tabindex="0"
-                  width="590"
-                  x="40"
-                  y="185.62"
-                />
-                <text
-                  aria-hidden="true"
-                  class="fui-hbcwa__barLabel"
-                  dominant-baseline="central"
-                  style="direction: ltr; unicode-bidi: isolate;"
-                  text-anchor="start"
-                  transform="translate(4)"
-                  x="630"
-                  y="193.62"
-                >
-                  40k
-                </text>
-              </g>
-              <g
-                aria-label="30000, bar group 3 of 4, with 1 bars."
+                aria-label="30000, bar group 2 of 4, with 1 bars."
                 role="listbox"
               >
                 <rect
@@ -1490,21 +1466,21 @@ Object {
                 </text>
               </g>
               <g
-                aria-label="50000, bar group 4 of 4, with 1 bars."
+                aria-label="13000, bar group 3 of 4, with 1 bars."
                 role="listbox"
               >
                 <rect
-                  aria-label="2020/04/30. Grapes, 20%."
+                  aria-label="2020/04/30. Bananas, 88%."
                   aria-labelledby="toolTipcallout_r_2e_"
-                  fill="#00bcf2"
+                  fill="#002050"
                   height="16"
                   opacity="1"
                   role="option"
                   rx="0"
                   tabindex="0"
-                  width="295"
+                  width="590"
                   x="40"
-                  y="28"
+                  y="185.62"
                 />
                 <text
                   aria-hidden="true"
@@ -1513,10 +1489,40 @@ Object {
                   style="direction: ltr; unicode-bidi: isolate;"
                   text-anchor="start"
                   transform="translate(4)"
-                  x="335"
-                  y="36"
+                  x="630"
+                  y="193.62"
                 >
-                  20k
+                  40k
+                </text>
+              </g>
+              <g
+                aria-label="5000, bar group 4 of 4, with 1 bars."
+                role="listbox"
+              >
+                <rect
+                  aria-label="2020/04/30. Oranges, 10%."
+                  aria-labelledby="toolTipcallout_r_2e_"
+                  fill="#0078d4"
+                  height="16"
+                  opacity="1"
+                  role="option"
+                  rx="0"
+                  tabindex="0"
+                  width="147.5"
+                  x="40"
+                  y="219.7"
+                />
+                <text
+                  aria-hidden="true"
+                  class="fui-hbcwa__barLabel"
+                  dominant-baseline="central"
+                  style="direction: ltr; unicode-bidi: isolate;"
+                  text-anchor="start"
+                  transform="translate(4)"
+                  x="187.5"
+                  y="227.7"
+                >
+                  10k
                 </text>
               </g>
             </g>
@@ -1957,23 +1963,25 @@ Object {
               </text>
             </g>
           </g>
-          <g>
+          <g
+            data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
+          >
             <g
-              aria-label="5000, bar group 1 of 4, with 1 bars."
+              aria-label="50000, bar group 1 of 4, with 1 bars."
               role="listbox"
             >
               <rect
-                aria-label="2020/04/30. Oranges, 10%."
+                aria-label="2020/04/30. Grapes, 20%."
                 aria-labelledby="toolTipcallout_r_2e_"
-                fill="#0078d4"
+                fill="#00bcf2"
                 height="16"
                 opacity="1"
                 role="option"
                 rx="0"
                 tabindex="0"
-                width="147.5"
+                width="295"
                 x="40"
-                y="219.7"
+                y="28"
               />
               <text
                 aria-hidden="true"
@@ -1982,44 +1990,14 @@ Object {
                 style="direction: ltr; unicode-bidi: isolate;"
                 text-anchor="start"
                 transform="translate(4)"
-                x="187.5"
-                y="227.7"
+                x="335"
+                y="36"
               >
-                10k
+                20k
               </text>
             </g>
             <g
-              aria-label="13000, bar group 2 of 4, with 1 bars."
-              role="listbox"
-            >
-              <rect
-                aria-label="2020/04/30. Bananas, 88%."
-                aria-labelledby="toolTipcallout_r_2e_"
-                fill="#002050"
-                height="16"
-                opacity="1"
-                role="option"
-                rx="0"
-                tabindex="0"
-                width="590"
-                x="40"
-                y="185.62"
-              />
-              <text
-                aria-hidden="true"
-                class="fui-hbcwa__barLabel"
-                dominant-baseline="central"
-                style="direction: ltr; unicode-bidi: isolate;"
-                text-anchor="start"
-                transform="translate(4)"
-                x="630"
-                y="193.62"
-              >
-                40k
-              </text>
-            </g>
-            <g
-              aria-label="30000, bar group 3 of 4, with 1 bars."
+              aria-label="30000, bar group 2 of 4, with 1 bars."
               role="listbox"
             >
               <rect
@@ -2049,21 +2027,21 @@ Object {
               </text>
             </g>
             <g
-              aria-label="50000, bar group 4 of 4, with 1 bars."
+              aria-label="13000, bar group 3 of 4, with 1 bars."
               role="listbox"
             >
               <rect
-                aria-label="2020/04/30. Grapes, 20%."
+                aria-label="2020/04/30. Bananas, 88%."
                 aria-labelledby="toolTipcallout_r_2e_"
-                fill="#00bcf2"
+                fill="#002050"
                 height="16"
                 opacity="1"
                 role="option"
                 rx="0"
                 tabindex="0"
-                width="295"
+                width="590"
                 x="40"
-                y="28"
+                y="185.62"
               />
               <text
                 aria-hidden="true"
@@ -2072,10 +2050,40 @@ Object {
                 style="direction: ltr; unicode-bidi: isolate;"
                 text-anchor="start"
                 transform="translate(4)"
-                x="335"
-                y="36"
+                x="630"
+                y="193.62"
               >
-                20k
+                40k
+              </text>
+            </g>
+            <g
+              aria-label="5000, bar group 4 of 4, with 1 bars."
+              role="listbox"
+            >
+              <rect
+                aria-label="2020/04/30. Oranges, 10%."
+                aria-labelledby="toolTipcallout_r_2e_"
+                fill="#0078d4"
+                height="16"
+                opacity="1"
+                role="option"
+                rx="0"
+                tabindex="0"
+                width="147.5"
+                x="40"
+                y="219.7"
+              />
+              <text
+                aria-hidden="true"
+                class="fui-hbcwa__barLabel"
+                dominant-baseline="central"
+                style="direction: ltr; unicode-bidi: isolate;"
+                text-anchor="start"
+                transform="translate(4)"
+                x="187.5"
+                y="227.7"
+              >
+                10k
               </text>
             </g>
           </g>
@@ -2575,23 +2583,25 @@ Object {
                 </text>
               </g>
             </g>
-            <g>
+            <g
+              data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
+            >
               <g
-                aria-label="5000, bar group 1 of 4, with 1 bars."
+                aria-label="50000, bar group 1 of 4, with 1 bars."
                 role="listbox"
               >
                 <rect
-                  aria-label="2020/04/30. Oranges, 10%."
+                  aria-label="2020/04/30. Grapes, 20%."
                   aria-labelledby="toolTipcallout_r_2i_"
-                  fill="#0078d4"
+                  fill="#00bcf2"
                   height="16"
                   opacity="1"
                   role="option"
                   rx="3"
                   tabindex="0"
-                  width="147.5"
+                  width="295"
                   x="40"
-                  y="219.7"
+                  y="28"
                 />
                 <text
                   aria-hidden="true"
@@ -2600,44 +2610,14 @@ Object {
                   style="direction: ltr; unicode-bidi: isolate;"
                   text-anchor="start"
                   transform="translate(4)"
-                  x="187.5"
-                  y="227.7"
+                  x="335"
+                  y="36"
                 >
-                  10k
+                  20k
                 </text>
               </g>
               <g
-                aria-label="13000, bar group 2 of 4, with 1 bars."
-                role="listbox"
-              >
-                <rect
-                  aria-label="2020/04/30. Bananas, 88%."
-                  aria-labelledby="toolTipcallout_r_2i_"
-                  fill="#002050"
-                  height="16"
-                  opacity="1"
-                  role="option"
-                  rx="3"
-                  tabindex="0"
-                  width="590"
-                  x="40"
-                  y="185.62"
-                />
-                <text
-                  aria-hidden="true"
-                  class="fui-hbcwa__barLabel"
-                  dominant-baseline="central"
-                  style="direction: ltr; unicode-bidi: isolate;"
-                  text-anchor="start"
-                  transform="translate(4)"
-                  x="630"
-                  y="193.62"
-                >
-                  40k
-                </text>
-              </g>
-              <g
-                aria-label="30000, bar group 3 of 4, with 1 bars."
+                aria-label="30000, bar group 2 of 4, with 1 bars."
                 role="listbox"
               >
                 <rect
@@ -2667,21 +2647,21 @@ Object {
                 </text>
               </g>
               <g
-                aria-label="50000, bar group 4 of 4, with 1 bars."
+                aria-label="13000, bar group 3 of 4, with 1 bars."
                 role="listbox"
               >
                 <rect
-                  aria-label="2020/04/30. Grapes, 20%."
+                  aria-label="2020/04/30. Bananas, 88%."
                   aria-labelledby="toolTipcallout_r_2i_"
-                  fill="#00bcf2"
+                  fill="#002050"
                   height="16"
                   opacity="1"
                   role="option"
                   rx="3"
                   tabindex="0"
-                  width="295"
+                  width="590"
                   x="40"
-                  y="28"
+                  y="185.62"
                 />
                 <text
                   aria-hidden="true"
@@ -2690,10 +2670,40 @@ Object {
                   style="direction: ltr; unicode-bidi: isolate;"
                   text-anchor="start"
                   transform="translate(4)"
-                  x="335"
-                  y="36"
+                  x="630"
+                  y="193.62"
                 >
-                  20k
+                  40k
+                </text>
+              </g>
+              <g
+                aria-label="5000, bar group 4 of 4, with 1 bars."
+                role="listbox"
+              >
+                <rect
+                  aria-label="2020/04/30. Oranges, 10%."
+                  aria-labelledby="toolTipcallout_r_2i_"
+                  fill="#0078d4"
+                  height="16"
+                  opacity="1"
+                  role="option"
+                  rx="3"
+                  tabindex="0"
+                  width="147.5"
+                  x="40"
+                  y="219.7"
+                />
+                <text
+                  aria-hidden="true"
+                  class="fui-hbcwa__barLabel"
+                  dominant-baseline="central"
+                  style="direction: ltr; unicode-bidi: isolate;"
+                  text-anchor="start"
+                  transform="translate(4)"
+                  x="187.5"
+                  y="227.7"
+                >
+                  10k
                 </text>
               </g>
             </g>
@@ -3134,23 +3144,25 @@ Object {
               </text>
             </g>
           </g>
-          <g>
+          <g
+            data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
+          >
             <g
-              aria-label="5000, bar group 1 of 4, with 1 bars."
+              aria-label="50000, bar group 1 of 4, with 1 bars."
               role="listbox"
             >
               <rect
-                aria-label="2020/04/30. Oranges, 10%."
+                aria-label="2020/04/30. Grapes, 20%."
                 aria-labelledby="toolTipcallout_r_2i_"
-                fill="#0078d4"
+                fill="#00bcf2"
                 height="16"
                 opacity="1"
                 role="option"
                 rx="3"
                 tabindex="0"
-                width="147.5"
+                width="295"
                 x="40"
-                y="219.7"
+                y="28"
               />
               <text
                 aria-hidden="true"
@@ -3159,44 +3171,14 @@ Object {
                 style="direction: ltr; unicode-bidi: isolate;"
                 text-anchor="start"
                 transform="translate(4)"
-                x="187.5"
-                y="227.7"
+                x="335"
+                y="36"
               >
-                10k
+                20k
               </text>
             </g>
             <g
-              aria-label="13000, bar group 2 of 4, with 1 bars."
-              role="listbox"
-            >
-              <rect
-                aria-label="2020/04/30. Bananas, 88%."
-                aria-labelledby="toolTipcallout_r_2i_"
-                fill="#002050"
-                height="16"
-                opacity="1"
-                role="option"
-                rx="3"
-                tabindex="0"
-                width="590"
-                x="40"
-                y="185.62"
-              />
-              <text
-                aria-hidden="true"
-                class="fui-hbcwa__barLabel"
-                dominant-baseline="central"
-                style="direction: ltr; unicode-bidi: isolate;"
-                text-anchor="start"
-                transform="translate(4)"
-                x="630"
-                y="193.62"
-              >
-                40k
-              </text>
-            </g>
-            <g
-              aria-label="30000, bar group 3 of 4, with 1 bars."
+              aria-label="30000, bar group 2 of 4, with 1 bars."
               role="listbox"
             >
               <rect
@@ -3226,21 +3208,21 @@ Object {
               </text>
             </g>
             <g
-              aria-label="50000, bar group 4 of 4, with 1 bars."
+              aria-label="13000, bar group 3 of 4, with 1 bars."
               role="listbox"
             >
               <rect
-                aria-label="2020/04/30. Grapes, 20%."
+                aria-label="2020/04/30. Bananas, 88%."
                 aria-labelledby="toolTipcallout_r_2i_"
-                fill="#00bcf2"
+                fill="#002050"
                 height="16"
                 opacity="1"
                 role="option"
                 rx="3"
                 tabindex="0"
-                width="295"
+                width="590"
                 x="40"
-                y="28"
+                y="185.62"
               />
               <text
                 aria-hidden="true"
@@ -3249,10 +3231,40 @@ Object {
                 style="direction: ltr; unicode-bidi: isolate;"
                 text-anchor="start"
                 transform="translate(4)"
-                x="335"
-                y="36"
+                x="630"
+                y="193.62"
               >
-                20k
+                40k
+              </text>
+            </g>
+            <g
+              aria-label="5000, bar group 4 of 4, with 1 bars."
+              role="listbox"
+            >
+              <rect
+                aria-label="2020/04/30. Oranges, 10%."
+                aria-labelledby="toolTipcallout_r_2i_"
+                fill="#0078d4"
+                height="16"
+                opacity="1"
+                role="option"
+                rx="3"
+                tabindex="0"
+                width="147.5"
+                x="40"
+                y="219.7"
+              />
+              <text
+                aria-hidden="true"
+                class="fui-hbcwa__barLabel"
+                dominant-baseline="central"
+                style="direction: ltr; unicode-bidi: isolate;"
+                text-anchor="start"
+                transform="translate(4)"
+                x="187.5"
+                y="227.7"
+              >
+                10k
               </text>
             </g>
           </g>
@@ -3752,23 +3764,25 @@ Object {
                 </text>
               </g>
             </g>
-            <g>
+            <g
+              data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
+            >
               <g
-                aria-label="5000, bar group 1 of 4, with 1 bars."
+                aria-label="50000, bar group 1 of 4, with 1 bars."
                 role="listbox"
               >
                 <rect
-                  aria-label="2020/04/30. Oranges, 10%."
+                  aria-label="2020/04/30. Grapes, 20%."
                   aria-labelledby="toolTipcallout_r_1r_"
-                  fill="#0078d4"
+                  fill="#00bcf2"
                   height="16"
                   opacity="1"
                   role="option"
                   rx="0"
                   tabindex="0"
-                  width="147.5"
+                  width="295"
                   x="40"
-                  y="219.7"
+                  y="28"
                 />
                 <text
                   aria-hidden="true"
@@ -3777,44 +3791,14 @@ Object {
                   style="direction: ltr; unicode-bidi: isolate;"
                   text-anchor="start"
                   transform="translate(4)"
-                  x="187.5"
-                  y="227.7"
+                  x="335"
+                  y="36"
                 >
-                  10k
+                  20k
                 </text>
               </g>
               <g
-                aria-label="13000, bar group 2 of 4, with 1 bars."
-                role="listbox"
-              >
-                <rect
-                  aria-label="2020/04/30. Bananas, 88%."
-                  aria-labelledby="toolTipcallout_r_1r_"
-                  fill="#002050"
-                  height="16"
-                  opacity="1"
-                  role="option"
-                  rx="0"
-                  tabindex="0"
-                  width="590"
-                  x="40"
-                  y="185.62"
-                />
-                <text
-                  aria-hidden="true"
-                  class="fui-hbcwa__barLabel"
-                  dominant-baseline="central"
-                  style="direction: ltr; unicode-bidi: isolate;"
-                  text-anchor="start"
-                  transform="translate(4)"
-                  x="630"
-                  y="193.62"
-                >
-                  40k
-                </text>
-              </g>
-              <g
-                aria-label="30000, bar group 3 of 4, with 1 bars."
+                aria-label="30000, bar group 2 of 4, with 1 bars."
                 role="listbox"
               >
                 <rect
@@ -3844,21 +3828,21 @@ Object {
                 </text>
               </g>
               <g
-                aria-label="50000, bar group 4 of 4, with 1 bars."
+                aria-label="13000, bar group 3 of 4, with 1 bars."
                 role="listbox"
               >
                 <rect
-                  aria-label="2020/04/30. Grapes, 20%."
+                  aria-label="2020/04/30. Bananas, 88%."
                   aria-labelledby="toolTipcallout_r_1r_"
-                  fill="#00bcf2"
+                  fill="#002050"
                   height="16"
                   opacity="1"
                   role="option"
                   rx="0"
                   tabindex="0"
-                  width="295"
+                  width="590"
                   x="40"
-                  y="28"
+                  y="185.62"
                 />
                 <text
                   aria-hidden="true"
@@ -3867,10 +3851,40 @@ Object {
                   style="direction: ltr; unicode-bidi: isolate;"
                   text-anchor="start"
                   transform="translate(4)"
-                  x="335"
-                  y="36"
+                  x="630"
+                  y="193.62"
                 >
-                  20k
+                  40k
+                </text>
+              </g>
+              <g
+                aria-label="5000, bar group 4 of 4, with 1 bars."
+                role="listbox"
+              >
+                <rect
+                  aria-label="2020/04/30. Oranges, 10%."
+                  aria-labelledby="toolTipcallout_r_1r_"
+                  fill="#0078d4"
+                  height="16"
+                  opacity="1"
+                  role="option"
+                  rx="0"
+                  tabindex="0"
+                  width="147.5"
+                  x="40"
+                  y="219.7"
+                />
+                <text
+                  aria-hidden="true"
+                  class="fui-hbcwa__barLabel"
+                  dominant-baseline="central"
+                  style="direction: ltr; unicode-bidi: isolate;"
+                  text-anchor="start"
+                  transform="translate(4)"
+                  x="187.5"
+                  y="227.7"
+                >
+                  10k
                 </text>
               </g>
             </g>
@@ -4311,23 +4325,25 @@ Object {
               </text>
             </g>
           </g>
-          <g>
+          <g
+            data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
+          >
             <g
-              aria-label="5000, bar group 1 of 4, with 1 bars."
+              aria-label="50000, bar group 1 of 4, with 1 bars."
               role="listbox"
             >
               <rect
-                aria-label="2020/04/30. Oranges, 10%."
+                aria-label="2020/04/30. Grapes, 20%."
                 aria-labelledby="toolTipcallout_r_1r_"
-                fill="#0078d4"
+                fill="#00bcf2"
                 height="16"
                 opacity="1"
                 role="option"
                 rx="0"
                 tabindex="0"
-                width="147.5"
+                width="295"
                 x="40"
-                y="219.7"
+                y="28"
               />
               <text
                 aria-hidden="true"
@@ -4336,44 +4352,14 @@ Object {
                 style="direction: ltr; unicode-bidi: isolate;"
                 text-anchor="start"
                 transform="translate(4)"
-                x="187.5"
-                y="227.7"
+                x="335"
+                y="36"
               >
-                10k
+                20k
               </text>
             </g>
             <g
-              aria-label="13000, bar group 2 of 4, with 1 bars."
-              role="listbox"
-            >
-              <rect
-                aria-label="2020/04/30. Bananas, 88%."
-                aria-labelledby="toolTipcallout_r_1r_"
-                fill="#002050"
-                height="16"
-                opacity="1"
-                role="option"
-                rx="0"
-                tabindex="0"
-                width="590"
-                x="40"
-                y="185.62"
-              />
-              <text
-                aria-hidden="true"
-                class="fui-hbcwa__barLabel"
-                dominant-baseline="central"
-                style="direction: ltr; unicode-bidi: isolate;"
-                text-anchor="start"
-                transform="translate(4)"
-                x="630"
-                y="193.62"
-              >
-                40k
-              </text>
-            </g>
-            <g
-              aria-label="30000, bar group 3 of 4, with 1 bars."
+              aria-label="30000, bar group 2 of 4, with 1 bars."
               role="listbox"
             >
               <rect
@@ -4403,21 +4389,21 @@ Object {
               </text>
             </g>
             <g
-              aria-label="50000, bar group 4 of 4, with 1 bars."
+              aria-label="13000, bar group 3 of 4, with 1 bars."
               role="listbox"
             >
               <rect
-                aria-label="2020/04/30. Grapes, 20%."
+                aria-label="2020/04/30. Bananas, 88%."
                 aria-labelledby="toolTipcallout_r_1r_"
-                fill="#00bcf2"
+                fill="#002050"
                 height="16"
                 opacity="1"
                 role="option"
                 rx="0"
                 tabindex="0"
-                width="295"
+                width="590"
                 x="40"
-                y="28"
+                y="185.62"
               />
               <text
                 aria-hidden="true"
@@ -4426,10 +4412,40 @@ Object {
                 style="direction: ltr; unicode-bidi: isolate;"
                 text-anchor="start"
                 transform="translate(4)"
-                x="335"
-                y="36"
+                x="630"
+                y="193.62"
               >
-                20k
+                40k
+              </text>
+            </g>
+            <g
+              aria-label="5000, bar group 4 of 4, with 1 bars."
+              role="listbox"
+            >
+              <rect
+                aria-label="2020/04/30. Oranges, 10%."
+                aria-labelledby="toolTipcallout_r_1r_"
+                fill="#0078d4"
+                height="16"
+                opacity="1"
+                role="option"
+                rx="0"
+                tabindex="0"
+                width="147.5"
+                x="40"
+                y="219.7"
+              />
+              <text
+                aria-hidden="true"
+                class="fui-hbcwa__barLabel"
+                dominant-baseline="central"
+                style="direction: ltr; unicode-bidi: isolate;"
+                text-anchor="start"
+                transform="translate(4)"
+                x="187.5"
+                y="227.7"
+              >
+                10k
               </text>
             </g>
           </g>
@@ -4989,13 +5005,15 @@ Object {
                 </text>
               </g>
             </g>
-            <g>
+            <g
+              data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
+            >
               <g
-                aria-label="Q1, bar group 1 of 3, with 3 bars."
+                aria-label="Q3, bar group 1 of 3, with 3 bars."
                 role="listbox"
               >
                 <rect
-                  aria-label="Q1. Product A, 10K."
+                  aria-label="Q3. Product A, 15K."
                   aria-labelledby="toolTipcallout_r_1v_"
                   fill="#0078d4"
                   height="45.8"
@@ -5004,12 +5022,12 @@ Object {
                   rx="0"
                   tabindex="0"
                   transform="translate(0,-6.542857142857141)"
-                  width="208.71428571428575"
+                  width="314.07142857142856"
                   x="208.57142857142858"
-                  y="191.57142857142856"
+                  y="60.71428571428571"
                 />
                 <rect
-                  aria-label="Q1. Product B, -5K."
+                  aria-label="Q3. Product B, -4K."
                   aria-labelledby="toolTipcallout_r_1v_"
                   fill="#ff8c00"
                   height="45.8"
@@ -5018,12 +5036,12 @@ Object {
                   rx="0"
                   tabindex="0"
                   transform="translate(0,-6.542857142857141)"
-                  width="103.35714285714286"
-                  x="103.21428571428572"
-                  y="191.57142857142856"
+                  width="82.28571428571429"
+                  x="124.28571428571429"
+                  y="60.71428571428571"
                 />
                 <rect
-                  aria-label="Q1. Product C, 8K."
+                  aria-label="Q3. Product C, 5K."
                   aria-labelledby="toolTipcallout_r_1v_"
                   fill="#107c10"
                   height="45.8"
@@ -5032,9 +5050,9 @@ Object {
                   rx="0"
                   tabindex="0"
                   transform="translate(0,-6.542857142857141)"
-                  width="168.57142857142858"
-                  x="419.28571428571433"
-                  y="191.57142857142856"
+                  width="105.35714285714286"
+                  x="524.6428571428571"
+                  y="60.71428571428571"
                 />
                 <text
                   aria-hidden="true"
@@ -5043,10 +5061,10 @@ Object {
                   style="direction: ltr; unicode-bidi: isolate;"
                   text-anchor="start"
                   transform="translate(4)"
-                  x="587.8571428571429"
-                  y="207.92857142857142"
+                  x="630"
+                  y="77.07142857142856"
                 >
-                  13k
+                  16k
                 </text>
               </g>
               <g
@@ -5109,11 +5127,11 @@ Object {
                 </text>
               </g>
               <g
-                aria-label="Q3, bar group 3 of 3, with 3 bars."
+                aria-label="Q1, bar group 3 of 3, with 3 bars."
                 role="listbox"
               >
                 <rect
-                  aria-label="Q3. Product A, 15K."
+                  aria-label="Q1. Product A, 10K."
                   aria-labelledby="toolTipcallout_r_1v_"
                   fill="#0078d4"
                   height="45.8"
@@ -5122,12 +5140,12 @@ Object {
                   rx="0"
                   tabindex="0"
                   transform="translate(0,-6.542857142857141)"
-                  width="314.07142857142856"
+                  width="208.71428571428575"
                   x="208.57142857142858"
-                  y="60.71428571428571"
+                  y="191.57142857142856"
                 />
                 <rect
-                  aria-label="Q3. Product B, -4K."
+                  aria-label="Q1. Product B, -5K."
                   aria-labelledby="toolTipcallout_r_1v_"
                   fill="#ff8c00"
                   height="45.8"
@@ -5136,12 +5154,12 @@ Object {
                   rx="0"
                   tabindex="0"
                   transform="translate(0,-6.542857142857141)"
-                  width="82.28571428571429"
-                  x="124.28571428571429"
-                  y="60.71428571428571"
+                  width="103.35714285714286"
+                  x="103.21428571428572"
+                  y="191.57142857142856"
                 />
                 <rect
-                  aria-label="Q3. Product C, 5K."
+                  aria-label="Q1. Product C, 8K."
                   aria-labelledby="toolTipcallout_r_1v_"
                   fill="#107c10"
                   height="45.8"
@@ -5150,9 +5168,9 @@ Object {
                   rx="0"
                   tabindex="0"
                   transform="translate(0,-6.542857142857141)"
-                  width="105.35714285714286"
-                  x="524.6428571428571"
-                  y="60.71428571428571"
+                  width="168.57142857142858"
+                  x="419.28571428571433"
+                  y="191.57142857142856"
                 />
                 <text
                   aria-hidden="true"
@@ -5161,10 +5179,10 @@ Object {
                   style="direction: ltr; unicode-bidi: isolate;"
                   text-anchor="start"
                   transform="translate(4)"
-                  x="630"
-                  y="77.07142857142856"
+                  x="587.8571428571429"
+                  y="207.92857142857142"
                 >
-                  16k
+                  13k
                 </text>
               </g>
             </g>
@@ -5644,13 +5662,15 @@ Object {
               </text>
             </g>
           </g>
-          <g>
+          <g
+            data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
+          >
             <g
-              aria-label="Q1, bar group 1 of 3, with 3 bars."
+              aria-label="Q3, bar group 1 of 3, with 3 bars."
               role="listbox"
             >
               <rect
-                aria-label="Q1. Product A, 10K."
+                aria-label="Q3. Product A, 15K."
                 aria-labelledby="toolTipcallout_r_1v_"
                 fill="#0078d4"
                 height="45.8"
@@ -5659,12 +5679,12 @@ Object {
                 rx="0"
                 tabindex="0"
                 transform="translate(0,-6.542857142857141)"
-                width="208.71428571428575"
+                width="314.07142857142856"
                 x="208.57142857142858"
-                y="191.57142857142856"
+                y="60.71428571428571"
               />
               <rect
-                aria-label="Q1. Product B, -5K."
+                aria-label="Q3. Product B, -4K."
                 aria-labelledby="toolTipcallout_r_1v_"
                 fill="#ff8c00"
                 height="45.8"
@@ -5673,12 +5693,12 @@ Object {
                 rx="0"
                 tabindex="0"
                 transform="translate(0,-6.542857142857141)"
-                width="103.35714285714286"
-                x="103.21428571428572"
-                y="191.57142857142856"
+                width="82.28571428571429"
+                x="124.28571428571429"
+                y="60.71428571428571"
               />
               <rect
-                aria-label="Q1. Product C, 8K."
+                aria-label="Q3. Product C, 5K."
                 aria-labelledby="toolTipcallout_r_1v_"
                 fill="#107c10"
                 height="45.8"
@@ -5687,9 +5707,9 @@ Object {
                 rx="0"
                 tabindex="0"
                 transform="translate(0,-6.542857142857141)"
-                width="168.57142857142858"
-                x="419.28571428571433"
-                y="191.57142857142856"
+                width="105.35714285714286"
+                x="524.6428571428571"
+                y="60.71428571428571"
               />
               <text
                 aria-hidden="true"
@@ -5698,10 +5718,10 @@ Object {
                 style="direction: ltr; unicode-bidi: isolate;"
                 text-anchor="start"
                 transform="translate(4)"
-                x="587.8571428571429"
-                y="207.92857142857142"
+                x="630"
+                y="77.07142857142856"
               >
-                13k
+                16k
               </text>
             </g>
             <g
@@ -5764,11 +5784,11 @@ Object {
               </text>
             </g>
             <g
-              aria-label="Q3, bar group 3 of 3, with 3 bars."
+              aria-label="Q1, bar group 3 of 3, with 3 bars."
               role="listbox"
             >
               <rect
-                aria-label="Q3. Product A, 15K."
+                aria-label="Q1. Product A, 10K."
                 aria-labelledby="toolTipcallout_r_1v_"
                 fill="#0078d4"
                 height="45.8"
@@ -5777,12 +5797,12 @@ Object {
                 rx="0"
                 tabindex="0"
                 transform="translate(0,-6.542857142857141)"
-                width="314.07142857142856"
+                width="208.71428571428575"
                 x="208.57142857142858"
-                y="60.71428571428571"
+                y="191.57142857142856"
               />
               <rect
-                aria-label="Q3. Product B, -4K."
+                aria-label="Q1. Product B, -5K."
                 aria-labelledby="toolTipcallout_r_1v_"
                 fill="#ff8c00"
                 height="45.8"
@@ -5791,12 +5811,12 @@ Object {
                 rx="0"
                 tabindex="0"
                 transform="translate(0,-6.542857142857141)"
-                width="82.28571428571429"
-                x="124.28571428571429"
-                y="60.71428571428571"
+                width="103.35714285714286"
+                x="103.21428571428572"
+                y="191.57142857142856"
               />
               <rect
-                aria-label="Q3. Product C, 5K."
+                aria-label="Q1. Product C, 8K."
                 aria-labelledby="toolTipcallout_r_1v_"
                 fill="#107c10"
                 height="45.8"
@@ -5805,9 +5825,9 @@ Object {
                 rx="0"
                 tabindex="0"
                 transform="translate(0,-6.542857142857141)"
-                width="105.35714285714286"
-                x="524.6428571428571"
-                y="60.71428571428571"
+                width="168.57142857142858"
+                x="419.28571428571433"
+                y="191.57142857142856"
               />
               <text
                 aria-hidden="true"
@@ -5816,10 +5836,10 @@ Object {
                 style="direction: ltr; unicode-bidi: isolate;"
                 text-anchor="start"
                 transform="translate(4)"
-                x="630"
-                y="77.07142857142856"
+                x="587.8571428571429"
+                y="207.92857142857142"
               >
-                16k
+                13k
               </text>
             </g>
           </g>
@@ -6298,7 +6318,9 @@ Object {
                 </text>
               </g>
             </g>
-            <g>
+            <g
+              data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
+            >
               <g
                 aria-label="5000, bar group 1 of 4, with 1 bars."
                 role="listbox"
@@ -6704,7 +6726,9 @@ Object {
               </text>
             </g>
           </g>
-          <g>
+          <g
+            data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
+          >
             <g
               aria-label="5000, bar group 1 of 4, with 1 bars."
               role="listbox"
@@ -7195,24 +7219,26 @@ Object {
                 </text>
               </g>
             </g>
-            <g>
+            <g
+              data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
+            >
               <g
-                aria-label="String One, bar group 1 of 4, with 1 bars."
+                aria-label="String Four, bar group 1 of 4, with 1 bars."
                 role="listbox"
               >
                 <rect
-                  aria-label="String One. 1000."
+                  aria-label="String Four. 2000."
                   aria-labelledby="toolTipcallout_r_26_"
-                  fill="#0078d4"
+                  fill="#002050"
                   height="32.714285714285715"
                   opacity="1"
                   role="option"
                   rx="0"
                   tabindex="0"
                   transform="translate(0,-3.634920634920636)"
-                  width="118"
+                  width="236"
                   x="40"
-                  y="206.11111111111111"
+                  y="53.44444444444446"
                 />
                 <text
                   aria-hidden="true"
@@ -7221,45 +7247,14 @@ Object {
                   style="direction: ltr; unicode-bidi: isolate;"
                   text-anchor="start"
                   transform="translate(4)"
-                  x="158"
-                  y="218.83333333333334"
+                  x="276"
+                  y="66.16666666666669"
                 >
-                  1k
+                  2k
                 </text>
               </g>
               <g
-                aria-label="String Two, bar group 2 of 4, with 1 bars."
-                role="listbox"
-              >
-                <rect
-                  aria-label="String Two. 5000."
-                  aria-labelledby="toolTipcallout_r_26_"
-                  fill="#00bcf2"
-                  height="32.714285714285715"
-                  opacity="1"
-                  role="option"
-                  rx="0"
-                  tabindex="0"
-                  transform="translate(0,-3.634920634920636)"
-                  width="590"
-                  x="40"
-                  y="155.22222222222223"
-                />
-                <text
-                  aria-hidden="true"
-                  class="fui-hbcwa__barLabel"
-                  dominant-baseline="central"
-                  style="direction: ltr; unicode-bidi: isolate;"
-                  text-anchor="start"
-                  transform="translate(4)"
-                  x="630"
-                  y="167.94444444444446"
-                >
-                  5k
-                </text>
-              </g>
-              <g
-                aria-label="String Three, bar group 3 of 4, with 1 bars."
+                aria-label="String Three, bar group 2 of 4, with 1 bars."
                 role="listbox"
               >
                 <rect
@@ -7290,22 +7285,22 @@ Object {
                 </text>
               </g>
               <g
-                aria-label="String Four, bar group 4 of 4, with 1 bars."
+                aria-label="String Two, bar group 3 of 4, with 1 bars."
                 role="listbox"
               >
                 <rect
-                  aria-label="String Four. 2000."
+                  aria-label="String Two. 5000."
                   aria-labelledby="toolTipcallout_r_26_"
-                  fill="#002050"
+                  fill="#00bcf2"
                   height="32.714285714285715"
                   opacity="1"
                   role="option"
                   rx="0"
                   tabindex="0"
                   transform="translate(0,-3.634920634920636)"
-                  width="236"
+                  width="590"
                   x="40"
-                  y="53.44444444444446"
+                  y="155.22222222222223"
                 />
                 <text
                   aria-hidden="true"
@@ -7314,10 +7309,41 @@ Object {
                   style="direction: ltr; unicode-bidi: isolate;"
                   text-anchor="start"
                   transform="translate(4)"
-                  x="276"
-                  y="66.16666666666669"
+                  x="630"
+                  y="167.94444444444446"
                 >
-                  2k
+                  5k
+                </text>
+              </g>
+              <g
+                aria-label="String One, bar group 4 of 4, with 1 bars."
+                role="listbox"
+              >
+                <rect
+                  aria-label="String One. 1000."
+                  aria-labelledby="toolTipcallout_r_26_"
+                  fill="#0078d4"
+                  height="32.714285714285715"
+                  opacity="1"
+                  role="option"
+                  rx="0"
+                  tabindex="0"
+                  transform="translate(0,-3.634920634920636)"
+                  width="118"
+                  x="40"
+                  y="206.11111111111111"
+                />
+                <text
+                  aria-hidden="true"
+                  class="fui-hbcwa__barLabel"
+                  dominant-baseline="central"
+                  style="direction: ltr; unicode-bidi: isolate;"
+                  text-anchor="start"
+                  transform="translate(4)"
+                  x="158"
+                  y="218.83333333333334"
+                >
+                  1k
                 </text>
               </g>
             </g>
@@ -7726,24 +7752,26 @@ Object {
               </text>
             </g>
           </g>
-          <g>
+          <g
+            data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
+          >
             <g
-              aria-label="String One, bar group 1 of 4, with 1 bars."
+              aria-label="String Four, bar group 1 of 4, with 1 bars."
               role="listbox"
             >
               <rect
-                aria-label="String One. 1000."
+                aria-label="String Four. 2000."
                 aria-labelledby="toolTipcallout_r_26_"
-                fill="#0078d4"
+                fill="#002050"
                 height="32.714285714285715"
                 opacity="1"
                 role="option"
                 rx="0"
                 tabindex="0"
                 transform="translate(0,-3.634920634920636)"
-                width="118"
+                width="236"
                 x="40"
-                y="206.11111111111111"
+                y="53.44444444444446"
               />
               <text
                 aria-hidden="true"
@@ -7752,45 +7780,14 @@ Object {
                 style="direction: ltr; unicode-bidi: isolate;"
                 text-anchor="start"
                 transform="translate(4)"
-                x="158"
-                y="218.83333333333334"
+                x="276"
+                y="66.16666666666669"
               >
-                1k
+                2k
               </text>
             </g>
             <g
-              aria-label="String Two, bar group 2 of 4, with 1 bars."
-              role="listbox"
-            >
-              <rect
-                aria-label="String Two. 5000."
-                aria-labelledby="toolTipcallout_r_26_"
-                fill="#00bcf2"
-                height="32.714285714285715"
-                opacity="1"
-                role="option"
-                rx="0"
-                tabindex="0"
-                transform="translate(0,-3.634920634920636)"
-                width="590"
-                x="40"
-                y="155.22222222222223"
-              />
-              <text
-                aria-hidden="true"
-                class="fui-hbcwa__barLabel"
-                dominant-baseline="central"
-                style="direction: ltr; unicode-bidi: isolate;"
-                text-anchor="start"
-                transform="translate(4)"
-                x="630"
-                y="167.94444444444446"
-              >
-                5k
-              </text>
-            </g>
-            <g
-              aria-label="String Three, bar group 3 of 4, with 1 bars."
+              aria-label="String Three, bar group 2 of 4, with 1 bars."
               role="listbox"
             >
               <rect
@@ -7821,22 +7818,22 @@ Object {
               </text>
             </g>
             <g
-              aria-label="String Four, bar group 4 of 4, with 1 bars."
+              aria-label="String Two, bar group 3 of 4, with 1 bars."
               role="listbox"
             >
               <rect
-                aria-label="String Four. 2000."
+                aria-label="String Two. 5000."
                 aria-labelledby="toolTipcallout_r_26_"
-                fill="#002050"
+                fill="#00bcf2"
                 height="32.714285714285715"
                 opacity="1"
                 role="option"
                 rx="0"
                 tabindex="0"
                 transform="translate(0,-3.634920634920636)"
-                width="236"
+                width="590"
                 x="40"
-                y="53.44444444444446"
+                y="155.22222222222223"
               />
               <text
                 aria-hidden="true"
@@ -7845,10 +7842,41 @@ Object {
                 style="direction: ltr; unicode-bidi: isolate;"
                 text-anchor="start"
                 transform="translate(4)"
-                x="276"
-                y="66.16666666666669"
+                x="630"
+                y="167.94444444444446"
               >
-                2k
+                5k
+              </text>
+            </g>
+            <g
+              aria-label="String One, bar group 4 of 4, with 1 bars."
+              role="listbox"
+            >
+              <rect
+                aria-label="String One. 1000."
+                aria-labelledby="toolTipcallout_r_26_"
+                fill="#0078d4"
+                height="32.714285714285715"
+                opacity="1"
+                role="option"
+                rx="0"
+                tabindex="0"
+                transform="translate(0,-3.634920634920636)"
+                width="118"
+                x="40"
+                y="206.11111111111111"
+              />
+              <text
+                aria-hidden="true"
+                class="fui-hbcwa__barLabel"
+                dominant-baseline="central"
+                style="direction: ltr; unicode-bidi: isolate;"
+                text-anchor="start"
+                transform="translate(4)"
+                x="158"
+                y="218.83333333333334"
+              >
+                1k
               </text>
             </g>
           </g>
@@ -8292,24 +8320,26 @@ Object {
                 </text>
               </g>
             </g>
-            <g>
+            <g
+              data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
+            >
               <g
-                aria-label="String One, bar group 1 of 4, with 1 bars."
+                aria-label="String Four, bar group 1 of 4, with 1 bars."
                 role="listbox"
               >
                 <rect
-                  aria-label="String One. 1000."
+                  aria-label="String Four. 2000."
                   aria-labelledby="toolTipcallout_r_2a_"
-                  fill="#0078d4"
+                  fill="#002050"
                   height="32.714285714285715"
                   opacity="1"
                   role="option"
                   rx="0"
                   tabindex="0"
                   transform="translate(0,-3.634920634920636)"
-                  width="118"
+                  width="236"
                   x="40"
-                  y="206.11111111111111"
+                  y="53.44444444444446"
                 />
                 <text
                   aria-hidden="true"
@@ -8318,45 +8348,14 @@ Object {
                   style="direction: ltr; unicode-bidi: isolate;"
                   text-anchor="start"
                   transform="translate(4)"
-                  x="158"
-                  y="218.83333333333334"
+                  x="276"
+                  y="66.16666666666669"
                 >
-                  1k
+                  2k
                 </text>
               </g>
               <g
-                aria-label="String Two, bar group 2 of 4, with 1 bars."
-                role="listbox"
-              >
-                <rect
-                  aria-label="String Two. 5000."
-                  aria-labelledby="toolTipcallout_r_2a_"
-                  fill="#00bcf2"
-                  height="32.714285714285715"
-                  opacity="1"
-                  role="option"
-                  rx="0"
-                  tabindex="0"
-                  transform="translate(0,-3.634920634920636)"
-                  width="590"
-                  x="40"
-                  y="155.22222222222223"
-                />
-                <text
-                  aria-hidden="true"
-                  class="fui-hbcwa__barLabel"
-                  dominant-baseline="central"
-                  style="direction: ltr; unicode-bidi: isolate;"
-                  text-anchor="start"
-                  transform="translate(4)"
-                  x="630"
-                  y="167.94444444444446"
-                >
-                  5k
-                </text>
-              </g>
-              <g
-                aria-label="String Three, bar group 3 of 4, with 1 bars."
+                aria-label="String Three, bar group 2 of 4, with 1 bars."
                 role="listbox"
               >
                 <rect
@@ -8387,22 +8386,22 @@ Object {
                 </text>
               </g>
               <g
-                aria-label="String Four, bar group 4 of 4, with 1 bars."
+                aria-label="String Two, bar group 3 of 4, with 1 bars."
                 role="listbox"
               >
                 <rect
-                  aria-label="String Four. 2000."
+                  aria-label="String Two. 5000."
                   aria-labelledby="toolTipcallout_r_2a_"
-                  fill="#002050"
+                  fill="#00bcf2"
                   height="32.714285714285715"
                   opacity="1"
                   role="option"
                   rx="0"
                   tabindex="0"
                   transform="translate(0,-3.634920634920636)"
-                  width="236"
+                  width="590"
                   x="40"
-                  y="53.44444444444446"
+                  y="155.22222222222223"
                 />
                 <text
                   aria-hidden="true"
@@ -8411,10 +8410,41 @@ Object {
                   style="direction: ltr; unicode-bidi: isolate;"
                   text-anchor="start"
                   transform="translate(4)"
-                  x="276"
-                  y="66.16666666666669"
+                  x="630"
+                  y="167.94444444444446"
                 >
-                  2k
+                  5k
+                </text>
+              </g>
+              <g
+                aria-label="String One, bar group 4 of 4, with 1 bars."
+                role="listbox"
+              >
+                <rect
+                  aria-label="String One. 1000."
+                  aria-labelledby="toolTipcallout_r_2a_"
+                  fill="#0078d4"
+                  height="32.714285714285715"
+                  opacity="1"
+                  role="option"
+                  rx="0"
+                  tabindex="0"
+                  transform="translate(0,-3.634920634920636)"
+                  width="118"
+                  x="40"
+                  y="206.11111111111111"
+                />
+                <text
+                  aria-hidden="true"
+                  class="fui-hbcwa__barLabel"
+                  dominant-baseline="central"
+                  style="direction: ltr; unicode-bidi: isolate;"
+                  text-anchor="start"
+                  transform="translate(4)"
+                  x="158"
+                  y="218.83333333333334"
+                >
+                  1k
                 </text>
               </g>
             </g>
@@ -8794,24 +8824,26 @@ Object {
               </text>
             </g>
           </g>
-          <g>
+          <g
+            data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
+          >
             <g
-              aria-label="String One, bar group 1 of 4, with 1 bars."
+              aria-label="String Four, bar group 1 of 4, with 1 bars."
               role="listbox"
             >
               <rect
-                aria-label="String One. 1000."
+                aria-label="String Four. 2000."
                 aria-labelledby="toolTipcallout_r_2a_"
-                fill="#0078d4"
+                fill="#002050"
                 height="32.714285714285715"
                 opacity="1"
                 role="option"
                 rx="0"
                 tabindex="0"
                 transform="translate(0,-3.634920634920636)"
-                width="118"
+                width="236"
                 x="40"
-                y="206.11111111111111"
+                y="53.44444444444446"
               />
               <text
                 aria-hidden="true"
@@ -8820,45 +8852,14 @@ Object {
                 style="direction: ltr; unicode-bidi: isolate;"
                 text-anchor="start"
                 transform="translate(4)"
-                x="158"
-                y="218.83333333333334"
+                x="276"
+                y="66.16666666666669"
               >
-                1k
+                2k
               </text>
             </g>
             <g
-              aria-label="String Two, bar group 2 of 4, with 1 bars."
-              role="listbox"
-            >
-              <rect
-                aria-label="String Two. 5000."
-                aria-labelledby="toolTipcallout_r_2a_"
-                fill="#00bcf2"
-                height="32.714285714285715"
-                opacity="1"
-                role="option"
-                rx="0"
-                tabindex="0"
-                transform="translate(0,-3.634920634920636)"
-                width="590"
-                x="40"
-                y="155.22222222222223"
-              />
-              <text
-                aria-hidden="true"
-                class="fui-hbcwa__barLabel"
-                dominant-baseline="central"
-                style="direction: ltr; unicode-bidi: isolate;"
-                text-anchor="start"
-                transform="translate(4)"
-                x="630"
-                y="167.94444444444446"
-              >
-                5k
-              </text>
-            </g>
-            <g
-              aria-label="String Three, bar group 3 of 4, with 1 bars."
+              aria-label="String Three, bar group 2 of 4, with 1 bars."
               role="listbox"
             >
               <rect
@@ -8889,22 +8890,22 @@ Object {
               </text>
             </g>
             <g
-              aria-label="String Four, bar group 4 of 4, with 1 bars."
+              aria-label="String Two, bar group 3 of 4, with 1 bars."
               role="listbox"
             >
               <rect
-                aria-label="String Four. 2000."
+                aria-label="String Two. 5000."
                 aria-labelledby="toolTipcallout_r_2a_"
-                fill="#002050"
+                fill="#00bcf2"
                 height="32.714285714285715"
                 opacity="1"
                 role="option"
                 rx="0"
                 tabindex="0"
                 transform="translate(0,-3.634920634920636)"
-                width="236"
+                width="590"
                 x="40"
-                y="53.44444444444446"
+                y="155.22222222222223"
               />
               <text
                 aria-hidden="true"
@@ -8913,10 +8914,41 @@ Object {
                 style="direction: ltr; unicode-bidi: isolate;"
                 text-anchor="start"
                 transform="translate(4)"
-                x="276"
-                y="66.16666666666669"
+                x="630"
+                y="167.94444444444446"
               >
-                2k
+                5k
+              </text>
+            </g>
+            <g
+              aria-label="String One, bar group 4 of 4, with 1 bars."
+              role="listbox"
+            >
+              <rect
+                aria-label="String One. 1000."
+                aria-labelledby="toolTipcallout_r_2a_"
+                fill="#0078d4"
+                height="32.714285714285715"
+                opacity="1"
+                role="option"
+                rx="0"
+                tabindex="0"
+                transform="translate(0,-3.634920634920636)"
+                width="118"
+                x="40"
+                y="206.11111111111111"
+              />
+              <text
+                aria-hidden="true"
+                class="fui-hbcwa__barLabel"
+                dominant-baseline="central"
+                style="direction: ltr; unicode-bidi: isolate;"
+                text-anchor="start"
+                transform="translate(4)"
+                x="158"
+                y="218.83333333333334"
+              >
+                1k
               </text>
             </g>
           </g>
