@@ -89,6 +89,32 @@ describe('Combobox', () => {
     expect(getByTestId('clear')).toHaveAttribute('hidden');
   });
 
+  it.each([
+    ['the readOnly prop', { readOnly: true }],
+    ['the input slot', { input: { readOnly: true } }],
+  ])('hides the clear icon and ignores clicks when clearable but read-only through %s', (_, readOnlyProps) => {
+    const onOptionSelect = jest.fn();
+    const { container, getByRole, getByTestId } = render(
+      <Combobox
+        clearable
+        {...readOnlyProps}
+        defaultSelectedOptions={['Cat']}
+        defaultValue="Cat"
+        onOptionSelect={onOptionSelect}
+        clearIcon={{ 'data-testid': 'clear' } as React.HTMLAttributes<HTMLSpanElement>}
+      >
+        <Option>Cat</Option>
+      </Combobox>,
+    );
+    expect(getByTestId('clear')).toHaveAttribute('hidden');
+    expect(container.firstElementChild).not.toHaveAttribute('data-clearable');
+
+    fireEvent.click(getByTestId('clear'));
+
+    expect(getByRole('combobox')).toHaveValue('Cat');
+    expect(onOptionSelect).not.toHaveBeenCalled();
+  });
+
   it('keeps a consumer-hidden clear icon hidden when clearable with a selection', () => {
     const { getByTestId } = render(
       <Combobox

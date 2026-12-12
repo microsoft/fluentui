@@ -86,7 +86,7 @@ export const useDatePicker = (
     className,
     defaultOpen,
     defaultValue,
-    disabled = false,
+    disabled: disabledProp = false,
     displayValue: displayValueProp,
     errorMessage: errorMessageProp,
     formatDate: formatDateProp,
@@ -120,11 +120,19 @@ export const useDatePicker = (
   const { targetDocument } = useFluent();
   const today = React.useMemo(() => todayProp ?? new Date(), [todayProp]);
 
+  // The field control's own slot props take precedence over DatePicker props, so its id and disabled state are read
+  // before the Field wiring and the interaction guards that depend on them.
+  const controlSlotProps: Pick<React.ButtonHTMLAttributes<HTMLElement>, 'id' | 'disabled'> | undefined = allowTextInput
+    ? slot.resolveShorthand(inputProp)
+    : slot.resolveShorthand(triggerProp);
+  const disabled = controlSlotProps?.disabled ?? disabledProp;
+
   // A Field label's htmlFor would name the trigger button by the label alone, so the button uses aria-labelledby and
   // appends the displayed date.
-  const controlProps: Record<string, unknown> & typeof nativeProps = useFieldControlProps_unstable(nativeProps, {
-    supportsLabelFor: allowTextInput,
-  });
+  const controlProps: Record<string, unknown> & typeof nativeProps = useFieldControlProps_unstable(
+    { ...nativeProps, id: controlSlotProps?.id ?? nativeProps.id },
+    { supportsLabelFor: allowTextInput },
+  );
   const required =
     requiredProp === true || controlProps['aria-required'] === true || controlProps['aria-required'] === 'true';
   const controlId = useId('datepicker-', controlProps.id);
@@ -244,11 +252,12 @@ export const useDatePicker = (
     // A controlled close may remove the focused surface without a blur; restore focus from the surface tracker.
     const root = rootRef.current;
     const activeElement = root ? getActiveElement(root) : targetDocument?.activeElement;
+    const ownerDocument = root?.ownerDocument ?? targetDocument;
     const shadowRoot = root?.getRootNode();
     const ShadowRootConstructor = root?.ownerDocument.defaultView?.ShadowRoot;
     const focusWasLost =
       !activeElement ||
-      activeElement === targetDocument?.body ||
+      activeElement === ownerDocument?.body ||
       (!!ShadowRootConstructor && shadowRoot instanceof ShadowRootConstructor && activeElement === shadowRoot.host);
     if (
       focusWithinSurface.current &&
@@ -273,11 +282,13 @@ export const useDatePicker = (
   });
 
   React.useEffect(() => {
-    if (!open || !targetDocument) {
+    // The root's document, which differs from the provider's targetDocument when DatePicker renders into an iframe.
+    const ownerDocument = rootRef.current?.ownerDocument ?? targetDocument;
+    if (!open || !ownerDocument) {
       return;
     }
-    targetDocument.addEventListener('pointerdown', onOutsidePointerDown, true);
-    return () => targetDocument.removeEventListener('pointerdown', onOutsidePointerDown, true);
+    ownerDocument.addEventListener('pointerdown', onOutsidePointerDown, true);
+    return () => ownerDocument.removeEventListener('pointerdown', onOutsidePointerDown, true);
   }, [open, targetDocument, onOutsidePointerDown]);
 
   const { targetRef, containerRef } = usePositioning({
@@ -383,14 +394,14 @@ export const useDatePicker = (
 
   if (input) {
     input['aria-autocomplete'] = 'none';
-    input.placeholder = placeholder;
+    input.placeholder ??= placeholder;
     input.value = dateState.text;
     input.onChange = mergeCallbacks(input.onChange, event => {
       dateState.setText(event.target.value);
     });
   } else if (trigger) {
     // The accessible name combines the field's purpose with the displayed date or placeholder.
-    const labelledBy = trigger['aria-labelledby'] ?? (trigger['aria-label'] ? controlId : undefined);
+    const labelledBy = trigger['aria-labelledby'] ?? (trigger['aria-label'] ? trigger.id : undefined);
     trigger['aria-labelledby'] = labelledBy ? `${labelledBy} ${displayValue.id}` : undefined;
     trigger.onClick = mergeCallbacks(trigger.onClick, event => {
       if (!event.isDefaultPrevented() && !disabled) {
@@ -543,7 +554,10 @@ export const useDatePicker = (
   Object.assign(root, {
     'data-open': toDataAttributeValue(open),
     'data-disabled': toDataAttributeValue(disabled),
-    'data-invalid': toDataAttributeValue(!!error),
+    // Includes an invalid state from a Field or the consumer, not only DatePicker's own validation error.
+    'data-invalid': toDataAttributeValue(
+      !!error || control['aria-invalid'] === true || control['aria-invalid'] === 'true',
+    ),
     'data-editable': toDataAttributeValue(allowTextInput),
     'data-placeholder': toDataAttributeValue(!dateState.value),
   });

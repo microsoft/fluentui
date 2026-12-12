@@ -11,6 +11,8 @@ import { TagPickerButton } from './TagPickerButton';
 import { TagPickerList } from './TagPickerList';
 import { TagPickerOption } from './TagPickerOption';
 import { Tag } from '../Tag';
+import { Provider } from '../Provider';
+import { isConformant } from '../../testing/isConformant';
 
 const renderTagPicker = (props: Partial<Pick<TagPickerProps, 'disabled' | 'positioning' | 'selectedOptions'>> = {}) => {
   const { selectedOptions = [], ...tagPickerProps } = props;
@@ -46,11 +48,59 @@ afterAll(() => {
   Reflect.deleteProperty(globalThis, 'CSS');
 });
 
+// A trigger and a popover as separate children: a single Fragment child would be treated as the popover alone.
+const conformanceProps: TagPickerProps = {
+  open: true,
+  children: [
+    <TagPickerControl key="control">
+      <TagPickerInput aria-label="Select animals" />
+    </TagPickerControl>,
+    <TagPickerList aria-label="Animals" key="list">
+      <TagPickerOption value="cat">Cat</TagPickerOption>
+    </TagPickerList>,
+  ],
+};
+
 describe('TagPicker', () => {
+  isConformant({
+    Component: TagPicker,
+    displayName: 'TagPicker',
+    disabledTests: [
+      // TagPicker renders only context providers, so it has no root element of its own
+      'component-handles-ref',
+      'component-has-root-ref',
+      'component-handles-classname',
+      'consistent-callback-args',
+      'make-styles-overrides-win',
+    ],
+    requiredProps: conformanceProps,
+  });
+
+  it('renders the trigger, listbox and option of the conformance fixture', () => {
+    const { getByRole } = render(<TagPicker {...conformanceProps} />);
+
+    expect(getByRole('combobox', { name: 'Select animals' })).toBeInTheDocument();
+    expect(getByRole('listbox', { name: 'Animals' })).toBeInTheDocument();
+    expect(getByRole('option', { name: 'Cat' })).toBeInTheDocument();
+  });
+
   it('exposes the multiselect listbox default', () => {
     const { getByRole } = renderTagPicker();
 
     expect(getByRole('listbox')).toHaveAttribute('aria-multiselectable', 'true');
+  });
+
+  it('does not expose multiselection in single selection mode', () => {
+    const { getByRole } = render(
+      <TagPicker open selectionMode="single" selectedOptions={[]}>
+        <TagPickerInput aria-label="Select animals" />
+        <TagPickerList aria-label="Animals">
+          <TagPickerOption value="cat">Cat</TagPickerOption>
+        </TagPickerList>
+      </TagPicker>,
+    );
+
+    expect(getByRole('listbox')).not.toHaveAttribute('aria-multiselectable');
   });
 
   it('exposes multiselection and updates option selection semantics', () => {
@@ -289,6 +339,41 @@ describe('TagPicker', () => {
     expect(getByTestId('tag-Dog')).toHaveFocus();
   });
 
+  it('moves focus between the input and the last tag with mirrored arrow keys in right-to-left layouts', () => {
+    const { getByRole, getByTestId } = render(
+      <Provider dir="rtl">
+        <TagPicker selectedOptions={['Cat', 'Dog']}>
+          <TagPickerControl>
+            <TagPickerGroup aria-label="Selected animals">
+              <Tag data-testid="tag-Cat" value="Cat">
+                Cat
+              </Tag>
+              <Tag data-testid="tag-Dog" value="Dog">
+                Dog
+              </Tag>
+            </TagPickerGroup>
+            <TagPickerInput aria-label="Select animals" />
+          </TagPickerControl>
+          <TagPickerList aria-label="Animals">
+            <TagPickerOption value="Fox">Fox</TagPickerOption>
+          </TagPickerList>
+        </TagPicker>
+      </Provider>,
+    );
+    const input = getByRole('combobox') as HTMLInputElement;
+    act(() => input.focus());
+    input.setSelectionRange(0, 0);
+
+    fireEvent.keyDown(input, { key: 'ArrowLeft' });
+    expect(input).toHaveFocus();
+
+    fireEvent.keyDown(input, { key: 'ArrowRight' });
+    expect(getByTestId('tag-Dog')).toHaveFocus();
+
+    fireEvent.keyDown(getByTestId('tag-Dog'), { key: 'ArrowLeft' });
+    expect(input).toHaveFocus();
+  });
+
   it('keeps focus in the input when Backspace is pressed away from the start', () => {
     const { getByRole, getByTestId } = renderTagPicker({ selectedOptions: ['Dog'] });
     const input = getByRole('combobox') as HTMLInputElement;
@@ -504,6 +589,139 @@ describe('TagPickerGroup composition', () => {
     // When dismissible={false} the group context sets dismissible=false, so useTag omits data-dismissible.
     expect(getByTestId('tag-Cat')).not.toHaveAttribute('data-dismissible');
     expect(getByTestId('tag-Dog')).not.toHaveAttribute('data-dismissible');
+  });
+
+  it('keeps the option selected when a dismissal is prevented', () => {
+    const onOptionSelect = jest.fn();
+    const { getByTestId, rerender } = render(
+      <TagPicker selectedOptions={['Cat', 'Dog']} onOptionSelect={onOptionSelect}>
+        <TagPickerControl>
+          <TagPickerGroup aria-label="Selected animals" onDismiss={event => event.preventDefault()}>
+            <Tag data-testid="tag-Cat" value="Cat">
+              Cat
+            </Tag>
+            <Tag value="Dog">Dog</Tag>
+          </TagPickerGroup>
+          <TagPickerInput aria-label="Select animals" />
+        </TagPickerControl>
+        <TagPickerList aria-label="Animals">
+          <TagPickerOption value="Fox">Fox</TagPickerOption>
+        </TagPickerList>
+      </TagPicker>,
+    );
+
+    fireEvent.keyDown(getByTestId('tag-Cat'), { key: 'Delete' });
+    expect(onOptionSelect).not.toHaveBeenCalled();
+
+    rerender(
+      <TagPicker selectedOptions={['Cat', 'Dog']} onOptionSelect={onOptionSelect}>
+        <TagPickerControl>
+          <TagPickerGroup aria-label="Selected animals">
+            <Tag data-testid="tag-Cat" value="Cat">
+              Cat
+            </Tag>
+            <Tag value="Dog">Dog</Tag>
+          </TagPickerGroup>
+          <TagPickerInput aria-label="Select animals" />
+        </TagPickerControl>
+        <TagPickerList aria-label="Animals">
+          <TagPickerOption value="Fox">Fox</TagPickerOption>
+        </TagPickerList>
+      </TagPicker>,
+    );
+    fireEvent.keyDown(getByTestId('tag-Cat'), { key: 'Delete' });
+    expect(onOptionSelect).toHaveBeenCalledTimes(1);
+    expect(onOptionSelect.mock.calls[0][1]).toMatchObject({ value: 'Cat', selectedOptions: ['Dog'] });
+  });
+
+  it('keeps an uncontrolled option selected and focused when onDismiss prevents the dismissal', () => {
+    const onOptionSelect = jest.fn();
+    const renderPicker = (onDismiss?: (event: React.SyntheticEvent) => void) => (
+      <TagPicker defaultSelectedOptions={['Cat']} onOptionSelect={onOptionSelect}>
+        <TagPickerControl>
+          <TagPickerGroup aria-label="Selected animals" onDismiss={onDismiss}>
+            <Tag data-testid="tag-Cat" value="Cat">
+              Cat
+            </Tag>
+          </TagPickerGroup>
+          <TagPickerInput aria-label="Select animals" />
+        </TagPickerControl>
+        <TagPickerList aria-label="Animals">
+          <TagPickerOption value="Cat">Cat</TagPickerOption>
+        </TagPickerList>
+      </TagPicker>
+    );
+    const { getByRole, getByTestId, rerender } = render(renderPicker(event => event.preventDefault()));
+    const tag = getByTestId('tag-Cat');
+
+    act(() => tag.focus());
+    fireEvent.keyDown(tag, { key: 'Delete' });
+
+    expect(onOptionSelect).not.toHaveBeenCalled();
+    expect(tag).toHaveFocus();
+    expect(getByRole('combobox')).not.toHaveFocus();
+
+    // 'Cat' is still selected, so an allowed dismissal removes it rather than selecting it again.
+    rerender(renderPicker());
+    fireEvent.keyDown(getByTestId('tag-Cat'), { key: 'Delete' });
+    expect(onOptionSelect).toHaveBeenCalledTimes(1);
+    expect(onOptionSelect.mock.calls[0][1]).toMatchObject({ value: 'Cat', selectedOptions: [] });
+  });
+
+  it('does not move focus to the input when the last dismissal is prevented by onOptionSelect', () => {
+    const { getByRole, getByTestId } = render(
+      <TagPicker selectedOptions={['Cat']} onOptionSelect={event => event.preventDefault()}>
+        <TagPickerControl>
+          <TagPickerGroup aria-label="Selected animals">
+            <Tag data-testid="tag-Cat" value="Cat">
+              Cat
+            </Tag>
+          </TagPickerGroup>
+          <TagPickerInput aria-label="Select animals" />
+        </TagPickerControl>
+        <TagPickerList aria-label="Animals">
+          <TagPickerOption value="Fox">Fox</TagPickerOption>
+        </TagPickerList>
+      </TagPicker>,
+    );
+    const tag = getByTestId('tag-Cat');
+
+    act(() => tag.focus());
+    fireEvent.keyDown(tag, { key: 'Delete' });
+
+    expect(tag).toHaveFocus();
+    expect(getByRole('combobox')).not.toHaveFocus();
+  });
+
+  it('moves focus to the input on the next key from the last enabled tag before a trailing disabled tag', () => {
+    const { getByRole, getByTestId } = render(
+      <TagPicker selectedOptions={['Cat', 'Dog']}>
+        <TagPickerControl>
+          <TagPickerGroup aria-label="Selected animals">
+            <Tag data-testid="tag-Cat" value="Cat">
+              Cat
+            </Tag>
+            <Tag as="span" disabled tabIndex={-1} value="Dog">
+              Dog
+            </Tag>
+          </TagPickerGroup>
+          <TagPickerInput aria-label="Select animals" />
+        </TagPickerControl>
+        <TagPickerList aria-label="Animals">
+          <TagPickerOption value="Fox">Fox</TagPickerOption>
+        </TagPickerList>
+      </TagPicker>,
+    );
+    const input = getByRole('combobox') as HTMLInputElement;
+    const tag = getByTestId('tag-Cat');
+
+    act(() => input.focus());
+    input.setSelectionRange(0, 0);
+    fireEvent.keyDown(input, { key: 'ArrowLeft' });
+    expect(tag).toHaveFocus();
+
+    fireEvent.keyDown(tag, { key: 'ArrowRight' });
+    expect(input).toHaveFocus();
   });
 
   it('exports useTagPickerGroupContextValues as a composable hook', () => {

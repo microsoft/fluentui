@@ -60,15 +60,19 @@ export const useDatePickerDateState = (options: DatePickerDateStateOptions): Dat
     sourceValue: committedValue?.getTime() ?? null,
   });
   const [error, setError] = React.useState<DatePickerErrorType | undefined>(undefined);
+  const committedTime = committedValue?.getTime() ?? null;
+  // The committed value of the previous render, to tell an external value change from a rejected commit.
+  const [previousTime, setPreviousTime] = React.useState(committedTime);
+  if (previousTime !== committedTime) {
+    setPreviousTime(committedTime);
+  }
   // External value or formatter changes replace pending text.
-  if (draft.formattedValue !== formattedValue || draft.sourceValue !== (committedValue?.getTime() ?? null)) {
-    setDraft({
-      text: formattedValue,
-      dirty: false,
-      formattedValue,
-      sourceValue: committedValue?.getTime() ?? null,
-    });
-    setError(undefined);
+  if (draft.formattedValue !== formattedValue || draft.sourceValue !== committedTime) {
+    setDraft({ text: formattedValue, dirty: false, formattedValue, sourceValue: committedTime });
+    // A controlled parent that rejects a commit keeps its value, and the commit's error stays reported.
+    if (previousTime !== committedTime || draft.sourceValue === committedTime) {
+      setError(undefined);
+    }
   }
 
   const resetText = (text = formattedValue, sourceValue = committedValue?.getTime() ?? null) =>

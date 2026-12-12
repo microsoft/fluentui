@@ -643,6 +643,77 @@ describe('TimePicker', () => {
       expect(document.querySelector('[aria-label="Clear"]')).toHaveAttribute('hidden');
     });
 
+    it('keeps the required-input error after an uncontrolled required input is emptied', () => {
+      const { input, container, getByRole } = renderTimePicker({ required: true, defaultValue: nine });
+      userEvent.clear(input);
+      userEvent.click(getByRole('button', { name: 'Next' }));
+
+      expect(input).toHaveValue('');
+      expect(container.firstElementChild).toHaveAttribute('data-invalid', '');
+    });
+
+    it('keeps the required-input error when the controlled value follows the emptied input', () => {
+      const ControlledTimePicker = () => {
+        const [value, setValue] = React.useState<Date | null>(nine);
+        return (
+          <>
+            <TimePicker
+              aria-label="Time"
+              required
+              dateAnchor={dateAnchor}
+              value={value}
+              onChange={(_, data) => setValue(data.value ?? null)}
+            />
+            <button>Next</button>
+          </>
+        );
+      };
+      const { container, getByRole } = render(<ControlledTimePicker />);
+      const input = getByRole('combobox');
+      userEvent.clear(input);
+      userEvent.click(getByRole('button', { name: 'Next' }));
+
+      expect(input).toHaveValue('');
+      expect(container.firstElementChild).toHaveAttribute('data-invalid', '');
+    });
+
+    it('keeps the required-input error when the controlled value rejects the emptied input', () => {
+      const { input, container, getByRole, onChange } = renderTimePicker({ required: true, value: nine });
+      userEvent.clear(input);
+      userEvent.click(getByRole('button', { name: 'Next' }));
+
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ value: null, errorType: 'required-input' }),
+      );
+      expect(input).toHaveValue('');
+      expect(container.firstElementChild).toHaveAttribute('data-invalid', '');
+    });
+
+    it('resets the input when a controlled value that rejected the emptied input is later reset to null', () => {
+      const { input, container, getByRole, rerenderWith } = renderTimePicker({ required: true, value: nine });
+      userEvent.clear(input);
+      userEvent.click(getByRole('button', { name: 'Next' }));
+      expect(container.firstElementChild).toHaveAttribute('data-invalid', '');
+      userEvent.type(input, '10');
+
+      rerenderWith({ value: null });
+
+      expect(input).toHaveValue('');
+      expect(container.firstElementChild).not.toHaveAttribute('data-invalid');
+    });
+
+    it('clears the required-input error when the value changes to another time', () => {
+      const { input, container, getByRole, rerenderWith } = renderTimePicker({ required: true, value: nine });
+      userEvent.clear(input);
+      userEvent.click(getByRole('button', { name: 'Next' }));
+      expect(container.firstElementChild).toHaveAttribute('data-invalid', '');
+
+      rerenderWith({ value: ten });
+      expect(input).toHaveValue('10:00 AM');
+      expect(container.firstElementChild).not.toHaveAttribute('data-invalid');
+    });
+
     it('reports required-input for an empty commit when the Field is required', () => {
       const onChange = commitEmpty({}, true);
       expect(onChange).toHaveBeenLastCalledWith(
@@ -744,6 +815,19 @@ describe('TimePicker', () => {
       const activeId = input.getAttribute('aria-activedescendant');
       expect(activeId).toBeTruthy();
       expect(document.getElementById(activeId!)).toHaveAttribute('role', 'option');
+    });
+
+    it('discards typed text on blur in non-freeform mode when the input slot has its own onBlur', () => {
+      const onBlur = jest.fn();
+      // A closed listbox leaves blur as the only way to discard the typed text.
+      const { input } = renderTimePicker({ freeform: false, defaultValue: nine, open: false, input: { onBlur } });
+      userEvent.clear(input);
+      userEvent.type(input, '10');
+      expect(input).toHaveValue('10');
+      leaveTimePicker();
+
+      expect(onBlur).toHaveBeenCalled();
+      expect(input).toHaveValue('9:00 AM');
     });
 
     it('discards typed text when the controlled value changes away and back', () => {
@@ -1146,6 +1230,22 @@ describe('TimePicker', () => {
           expect.anything(),
           expect.objectContaining({ type: 'keydown', value: null }),
         );
+      });
+
+      it('does not show or operate the clear icon when read-only', () => {
+        const { container, input, onChange } = renderTimePicker({
+          clearable: true,
+          readOnly: true,
+          defaultValue: nine,
+        });
+        const clearIcon = container.querySelector('[aria-label="Clear"]') as HTMLElement;
+        expect(container.firstElementChild).not.toHaveAttribute('data-clearable');
+        expect(clearIcon).toHaveAttribute('hidden');
+
+        fireEvent.keyDown(clearIcon, { key: 'Enter' });
+        fireEvent.click(clearIcon);
+        expect(input).toHaveValue('9:00 AM');
+        expect(onChange).not.toHaveBeenCalled();
       });
 
       it('clears with Space', () => {

@@ -46,7 +46,7 @@ export const useCombobox = (props: ComboboxProps, ref: React.Ref<HTMLInputElemen
     shouldCloseOnBlur: event => !expandIconRef.current || event.relatedTarget !== expandIconRef.current,
   });
 
-  const showClearIcon = selectedOptions.length > 0 && !disabled && clearable && !multiselect;
+  const showClearIcon = selectedOptions.length > 0 && !disabled && !triggerSlot.readOnly && clearable && !multiselect;
   const placeholderVisible = !baseState.value && !!mergedProps.placeholder;
 
   const state: ComboboxState = {

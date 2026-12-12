@@ -26,6 +26,19 @@ describe('DatePicker formatting', () => {
     }
   });
 
+  it('evicts the least recently used locale once 50 locales are cached', () => {
+    const recent = createDatePickerFormat('en-x-recent');
+    const stale = createDatePickerFormat('en-x-stale');
+    for (let index = 0; index < 49; index++) {
+      createDatePickerFormat(`en-x-cache${index}`);
+      // Using a locale keeps it cached.
+      expect(createDatePickerFormat('en-x-recent')).toBe(recent);
+    }
+
+    expect(createDatePickerFormat('en-x-recent')).toBe(recent);
+    expect(createDatePickerFormat('en-x-stale')).not.toBe(stale);
+  });
+
   it.each(['en-GB', 'de-DE', 'fr-FR', 'pl-PL', 'ar-EG', 'ja-JP'])(
     'parses localized long, short and numeric Gregorian dates in %s',
     locale => {

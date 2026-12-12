@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { isConformant } from '../../testing/isConformant';
 import { ColorSlider } from './ColorSlider';
 
@@ -17,7 +17,7 @@ describe('ColorSlider', () => {
         <div
           class="fui-ColorSlider"
           role="group"
-          style="--fui-Slider--direction: -90deg; --fui-Slider--progress: 0%; --fui-Slider__thumb--color: hsl(0, 100%, 50%); --fui-Slider__rail--color: hsl(0, 0%, 0%);"
+          style="--fui-Slider--direction: -90deg; --fui-Slider--progress: 0%; --fui-Slider__thumb--color: hsl(0, 100%, 50%); --fui-Slider__rail--color: hsl(0, 0%, 100%);"
         >
           <input
             aria-orientation="horizontal"
@@ -65,5 +65,14 @@ describe('ColorSlider', () => {
     render(<ColorSlider aria-label={testValue} />);
 
     expect(screen.getByRole('slider').getAttribute('aria-label')).toEqual(testValue);
+  });
+
+  it('derives the hue rail color from the uncontrolled color', () => {
+    const { container } = render(<ColorSlider defaultColor={{ h: 0, s: 1, v: 1 }} />);
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.style.getPropertyValue('--fui-Slider__rail--color')).toBe('hsl(0, 100%, 50%)');
+
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '120' } });
+    expect(root.style.getPropertyValue('--fui-Slider__rail--color')).toBe('hsl(120, 100%, 50%)');
   });
 });
