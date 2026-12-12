@@ -86,6 +86,84 @@ describe('MenuTrigger', () => {
       .should('be.focused');
   });
 
+  it('should close menu after the pointer hovers menu items and leaves the popover if openOnHover is set', () => {
+    const onOpenChange = cy.stub().as('onOpenChange');
+    mount(
+      <>
+        <Menu openOnHover onOpenChange={onOpenChange}>
+          <MenuTrigger disableButtonEnhancement>
+            <button id={menuTriggerId}>Menu</button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem id="item-1">Item 1</MenuItem>
+              <MenuItem id="item-2">Item 2</MenuItem>
+              <MenuItem id="item-3">Item 3</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+        <button id="outside" style={{ marginTop: 200 }}>
+          Outside
+        </button>
+      </>,
+    );
+    cy.get(menuTriggerSelector).realHover();
+    cy.get('#item-1').should('be.visible').realHover();
+    cy.get('#item-2').realHover();
+    cy.get('#item-3').realHover();
+    cy.get('#item-1').realHover();
+    // hovering items must not close the menu
+    cy.wait(600);
+    cy.get(menuSelector).should('be.visible');
+
+    cy.get('#outside').realHover();
+    cy.get(menuSelector).should('not.exist');
+    cy.get('@onOpenChange')
+      .its('lastCall.args.1')
+      .should('deep.include', { open: false, type: 'menuPopoverMouseLeave' });
+  });
+
+  it('should keep a hover menu open while the pointer is inside its submenu and close both when leaving', () => {
+    mount(
+      <>
+        <Menu openOnHover hoverDelay={1}>
+          <MenuTrigger disableButtonEnhancement>
+            <button id={menuTriggerId}>Menu</button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem id="item">Item</MenuItem>
+              <Menu hoverDelay={1}>
+                <MenuTrigger>
+                  <MenuItem id="submenu-trigger">Submenu</MenuItem>
+                </MenuTrigger>
+                <MenuPopover>
+                  <MenuList>
+                    <MenuItem id="submenu-item">Submenu item</MenuItem>
+                  </MenuList>
+                </MenuPopover>
+              </Menu>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+        <button id="outside" style={{ marginTop: 200 }}>
+          Outside
+        </button>
+      </>,
+    );
+    cy.get(menuTriggerSelector).realHover();
+    cy.get('#item').should('be.visible').realHover();
+    cy.get('#submenu-trigger').realHover();
+    cy.get('#submenu-item').should('be.visible').realHover();
+    cy.wait(50);
+    cy.get('#submenu-trigger').should('be.visible');
+    cy.get('#submenu-item').should('be.visible');
+
+    cy.get('#outside').realHover();
+    cy.get('#submenu-item').should('not.exist');
+    cy.get('#submenu-trigger').should('not.exist');
+  });
+
   it('should close menu on escape when focus is on the trigger', () => {
     mount(
       <Menu>

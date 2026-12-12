@@ -25,6 +25,7 @@ export { AligningWithSelectableItems } from './MenuAligningWithSelectableItems.s
 export { SecondaryContentForMenuItems } from './MenuSecondaryContentForMenuItems.stories';
 export { MultilineItems } from './MenuMultilineItems.stories';
 export { ControllingOpenAndClose } from './MenuControllingOpenAndClose.stories';
+export { OpenOnHover } from './MenuOpenOnHover.stories';
 export { GroupingItems } from './MenuGroupingItems.stories';
 export { VisualDividerOnly } from './MenuVisualDividerOnly.stories';
 export { CheckboxItems } from './MenuCheckboxItems.stories';

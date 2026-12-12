@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: close openOnHover Menu when the pointer leaves MenuPopover",
+  "packageName": "@fluentui/react-menu",
+  "email": "a.rantos@hotmail.com",
+  "dependentChangeType": "patch"
+}

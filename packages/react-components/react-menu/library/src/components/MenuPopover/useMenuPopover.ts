@@ -86,12 +86,24 @@ export const useMenuPopoverBase_unstable = (props: MenuPopoverProps, ref: React.
     { elementType: 'div' },
   );
 
-  const { onMouseEnter: onMouseEnterOriginal, onKeyDown: onKeyDownOriginal } = rootProps;
+  const {
+    onMouseEnter: onMouseEnterOriginal,
+    onMouseLeave: onMouseLeaveOriginal,
+    onKeyDown: onKeyDownOriginal,
+  } = rootProps;
   rootProps.onMouseEnter = useEventCallback((event: React.MouseEvent<HTMLDivElement>) => {
     if (openOnHover || isSubmenu) {
       setOpen(event, { open: true, keyboard: false, type: 'menuPopoverMouseEnter', event });
     }
     onMouseEnterOriginal?.(event);
+  });
+
+  // Menu delays `mouseleave` by `hoverDelay`, so re-entering the trigger or popover cancels this close
+  rootProps.onMouseLeave = useEventCallback((event: React.MouseEvent<HTMLDivElement>) => {
+    if (openOnHover) {
+      setOpen(event, { open: false, keyboard: false, type: 'menuPopoverMouseLeave', event });
+    }
+    onMouseLeaveOriginal?.(event);
   });
 
   rootProps.onKeyDown = useEventCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
