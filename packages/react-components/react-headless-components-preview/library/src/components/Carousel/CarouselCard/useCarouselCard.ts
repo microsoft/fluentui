@@ -2,12 +2,7 @@
 
 import * as React from 'react';
 import { slot, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
-import {
-  CarouselCardRegistrationContext,
-  CarouselSlideCountContext,
-  useCarouselContext,
-  useCarouselItemIndex,
-} from '../carouselContext';
+import { CarouselCardRegistrationContext, CarouselSlideLabelContext, useCarouselItemIndex } from '../carouselContext';
 import type { CarouselCardProps, CarouselCardState } from './CarouselCard.types';
 
 /**
@@ -16,10 +11,10 @@ import type { CarouselCardProps, CarouselCardState } from './CarouselCard.types'
  * The slide stays a focus stop for its position summary. Embedded actions keep their own tab order and keys.
  */
 export const useCarouselCard = (props: CarouselCardProps, ref: React.Ref<HTMLDivElement>): CarouselCardState => {
-  const { getSlideLabel, slideCount } = useCarouselContext();
+  // The viewport renders the finished label, so a card re-renders only when its own label changes. Its render-time
+  // slide count is also correct on the server, before the root learns it in a layout effect.
+  const label = React.useContext(CarouselSlideLabelContext);
   const index = useCarouselItemIndex();
-  // The viewport's render-time count is correct on the server, before the root learns it in a layout effect.
-  const total = React.useContext(CarouselSlideCountContext) ?? slideCount;
   const registerCard = React.useContext(CarouselCardRegistrationContext);
   // A card that can't take focus leaves the panel without a keyboard stop, so it doesn't count.
   const focusable =
@@ -30,7 +25,7 @@ export const useCarouselCard = (props: CarouselCardProps, ref: React.Ref<HTMLDiv
     root: Object.assign(
       slot.always(
         {
-          'aria-label': getSlideLabel(index + 1, Math.max(total, index + 1)),
+          'aria-label': label,
           tabIndex: 0,
           // Localizable, so focus recovery finds cards by `data-carousel-card` instead.
           'aria-roledescription': 'slide',

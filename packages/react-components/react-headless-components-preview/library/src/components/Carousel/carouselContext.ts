@@ -90,6 +90,12 @@ export const CarouselContext = React.createContext<CarouselContextValue | undefi
 export const useCarouselContext = (): CarouselContextValue =>
   React.useContext(CarouselContext) ?? defaultCarouselContextValue;
 
+/**
+ * The finished label of the surrounding slide, provided by `CarouselViewport` while it renders. A string, so a card
+ * re-renders only when its own label changes, and its slide count is known during the server render.
+ */
+export const CarouselSlideLabelContext = React.createContext<string | undefined>(undefined);
+
 /** Zero-based position of a generated item (a slide inside the viewport, or a button inside `CarouselNav`). */
 export const CarouselItemIndexContext = React.createContext<number | undefined>(undefined);
 
@@ -102,12 +108,6 @@ export const useCarouselItemIndex = (): number => React.useContext(CarouselItemI
 export const CarouselCardRegistrationContext = React.createContext<((slide: number) => () => void) | undefined>(
   undefined,
 );
-
-/**
- * Number of slides, provided by `CarouselViewport` while it renders. Unlike the root's `slideCount`, which the
- * viewport reports in a layout effect, it is known during the server render.
- */
-export const CarouselSlideCountContext = React.createContext<number | undefined>(undefined);
 
 /** Register the consumer's part, independently of the carousel's own boundary state. */
 export const useCarouselPartRegistration = (
