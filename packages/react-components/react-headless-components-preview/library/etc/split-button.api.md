@@ -31,7 +31,12 @@ export type SplitButtonSlots = Omit<SplitButtonBaseSlots, 'menuButton' | 'primar
 };
 
 // @public
-export type SplitButtonState = ComponentState<SplitButtonSlots> & Pick<SplitButtonBaseState, 'disabled' | 'disabledFocusable' | 'iconPosition'>;
+export type SplitButtonState = ComponentState<SplitButtonSlots> & Pick<SplitButtonBaseState, 'disabled' | 'disabledFocusable' | 'iconPosition'> & {
+    root: {
+        'data-disabled'?: string;
+        'data-disabled-focusable'?: string;
+    };
+};
 
 // @public
 export const useSplitButton: (props: SplitButtonProps, ref: React_2.Ref<HTMLDivElement>) => SplitButtonState;

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { fireEvent, render } from '@testing-library/react';
 import { isConformant } from '../../testing/isConformant';
+import { Field } from '../Field';
 import { Switch } from './Switch';
 
 describe('Switch', () => {
@@ -92,5 +93,45 @@ describe('Switch', () => {
 
     fireEvent.click(getByRole('switch'));
     expect(onChange).toHaveBeenCalledWith(expect.anything(), { checked: true });
+  });
+
+  it('does not render the invalid disabled and required attributes on the native label', () => {
+    const { container } = render(<Switch disabled required label="Label" />);
+    const label = container.querySelector('label')!;
+
+    expect(label).not.toHaveAttribute('disabled');
+    expect(label).not.toHaveAttribute('required');
+    expect(container.firstElementChild).toHaveAttribute('data-disabled');
+    expect(container.querySelector('input')).toBeRequired();
+  });
+
+  it('renders data-invalid on the root when aria-invalid is set', () => {
+    const { getByRole, rerender } = render(<Switch aria-invalid label="Switch" />);
+    const root = getByRole('switch').parentElement!;
+
+    expect(root).toHaveAttribute('data-invalid', '');
+
+    rerender(<Switch aria-invalid="false" label="Switch" />);
+    expect(root).not.toHaveAttribute('data-invalid');
+
+    rerender(<Switch aria-invalid="grammar" label="Switch" />);
+    expect(root).not.toHaveAttribute('data-invalid');
+    expect(getByRole('switch')).toHaveAttribute('aria-invalid', 'grammar');
+  });
+
+  it('renders data-invalid on the root inside an error Field', () => {
+    const { getByRole } = render(
+      <Field label="Field" validationState="error">
+        <Switch label="Switch" />
+      </Field>,
+    );
+
+    expect(getByRole('switch').parentElement).toHaveAttribute('data-invalid', '');
+  });
+
+  it('does not render data-invalid by default', () => {
+    const { getByRole } = render(<Switch label="Switch" />);
+
+    expect(getByRole('switch').parentElement).not.toHaveAttribute('data-invalid');
   });
 });

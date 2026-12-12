@@ -18,4 +18,16 @@ export type SplitButtonProps = ComponentProps<SplitButtonSlots> &
  * State used in rendering SplitButton
  */
 export type SplitButtonState = ComponentState<SplitButtonSlots> &
-  Pick<SplitButtonBaseState, 'disabled' | 'disabledFocusable' | 'iconPosition'>;
+  Pick<SplitButtonBaseState, 'disabled' | 'disabledFocusable' | 'iconPosition'> & {
+    root: {
+      /**
+       * Data attribute set when the split button is disabled.
+       */
+      'data-disabled'?: string;
+
+      /**
+       * Data attribute set when the split button is disabled but still focusable.
+       */
+      'data-disabled-focusable'?: string;
+    };
+  };

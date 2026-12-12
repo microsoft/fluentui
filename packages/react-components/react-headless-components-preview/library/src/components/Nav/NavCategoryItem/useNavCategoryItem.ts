@@ -1,7 +1,7 @@
 'use client';
 
 import type * as React from 'react';
-import { mergeCallbacks, slot, useEventCallback } from '@fluentui/react-utilities';
+import { slot, useEventCallback } from '@fluentui/react-utilities';
 import { useNavContext_unstable, useNavCategoryContext_unstable, type OnNavItemSelectData } from '@fluentui/react-nav';
 
 import type { NavCategoryItemProps, NavCategoryItemState } from './NavCategoryItem.types';
@@ -25,12 +25,25 @@ export const useNavCategoryItem = (
 
   const { onRequestNavCategoryItemToggle, selectedCategoryValue } = useNavContext_unstable();
 
-  const onNavCategoryItemClick = useEventCallback(
-    mergeCallbacks(onClick, event =>
-      // Category toggles emit no `value` so consumers can distinguish them from item selection.
-      onRequestNavCategoryItemToggle(event, { type: 'click', event, categoryValue: value } as OnNavItemSelectData),
-    ),
-  );
+  const ariaDisabled = rest['aria-disabled'] === true || rest['aria-disabled'] === 'true';
+
+  const onNavCategoryItemClick = useEventCallback((event: React.MouseEvent<HTMLButtonElement>) => {
+    // An `aria-disabled` item stays focusable, but must neither activate (e.g. submit a form) nor notify the consumer.
+    if (ariaDisabled) {
+      event.preventDefault();
+      return;
+    }
+
+    onClick?.(event);
+
+    // A consumer can cancel the toggle by preventing the default action of the click.
+    if (event.isDefaultPrevented()) {
+      return;
+    }
+
+    // Category toggles emit no `value` so consumers can distinguish them from item selection.
+    onRequestNavCategoryItemToggle(event, { type: 'click', event, categoryValue: value } as OnNavItemSelectData);
+  });
 
   const selected = selectedCategoryValue === value && !open;
   const validAriaCurrent: 'page' | 'false' = selected ? 'page' : 'false';
@@ -44,13 +57,14 @@ export const useNavCategoryItem = (
         ref,
         type: 'button',
         ...rest,
-        'aria-current': validAriaCurrent,
+        'aria-current': rest['aria-current'] ?? validAriaCurrent,
         'aria-expanded': open,
         onClick: onNavCategoryItemClick,
       },
       { elementType: 'button' },
     ),
     icon: slot.optional(icon, {
+      defaultProps: { 'aria-hidden': true },
       elementType: 'span',
     }),
     expandIcon: slot.optional(expandIcon, {

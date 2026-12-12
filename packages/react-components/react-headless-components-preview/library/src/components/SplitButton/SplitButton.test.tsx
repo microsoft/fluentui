@@ -91,11 +91,20 @@ describe('SplitButton', () => {
     expect(menuButton).not.toHaveAttribute('disabled');
   });
 
-  it('does not emit a wrapper-level data-disabled attribute', () => {
-    const { container } = render(<SplitButton disabled>This is a button</SplitButton>);
+  it('emits wrapper-level data-disabled and data-disabled-focusable attributes', () => {
+    const { container, rerender } = render(<SplitButton>This is a button</SplitButton>);
     const root = container.firstElementChild as HTMLElement;
 
     expect(root).not.toHaveAttribute('data-disabled');
+    expect(root).not.toHaveAttribute('data-disabled-focusable');
+
+    rerender(<SplitButton disabled>This is a button</SplitButton>);
+    expect(root).toHaveAttribute('data-disabled', '');
+    expect(root).not.toHaveAttribute('data-disabled-focusable');
+
+    rerender(<SplitButton disabledFocusable>This is a button</SplitButton>);
+    expect(root).not.toHaveAttribute('data-disabled');
+    expect(root).toHaveAttribute('data-disabled-focusable', '');
   });
 
   it('forwards icon to the primary action button', () => {
