@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: useTableSort calls onSortChange outside of the sort state updater",
+  "packageName": "@fluentui/react-table",
+  "email": "171317405+jakesalvesen@users.noreply.github.com",
+  "dependentChangeType": "patch"
+}
