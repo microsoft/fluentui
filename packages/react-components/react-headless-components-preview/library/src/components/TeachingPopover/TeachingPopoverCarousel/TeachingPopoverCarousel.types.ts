@@ -1,10 +1,21 @@
-import type { useTeachingPopoverCarouselContextValues_unstable } from '@fluentui/react-teaching-popover';
-
-export type {
-  TeachingPopoverCarouselBaseProps as TeachingPopoverCarouselProps,
-  TeachingPopoverCarouselBaseState as TeachingPopoverCarouselState,
-  TeachingPopoverCarouselSlots,
+import type {
+  TeachingPopoverCarouselBaseProps,
+  TeachingPopoverCarouselBaseState,
+  TeachingPopoverCarouselSlots as BaseSlots,
+  useTeachingPopoverCarouselContextValues_unstable,
 } from '@fluentui/react-teaching-popover';
+import type { ComponentProps, ComponentState, Slot } from '@fluentui/react-utilities';
+
+export type TeachingPopoverCarouselSlots = BaseSlots & {
+  /** Announces step changes. Consumers must visually hide this slot without hiding it from assistive technology. */
+  liveRegion: NonNullable<Slot<'span'>>;
+};
+
+export type TeachingPopoverCarouselProps = TeachingPopoverCarouselBaseProps &
+  Pick<ComponentProps<Partial<TeachingPopoverCarouselSlots>>, 'liveRegion'>;
+
+export type TeachingPopoverCarouselState = TeachingPopoverCarouselBaseState &
+  ComponentState<TeachingPopoverCarouselSlots>;
 
 /**
  * Context shared between TeachingPopoverCarousel and its children components.
