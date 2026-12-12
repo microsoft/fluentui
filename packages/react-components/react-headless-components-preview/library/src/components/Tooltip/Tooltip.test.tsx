@@ -357,12 +357,19 @@ describe('Tooltip', () => {
       );
       const button = screen.getByRole('button');
 
-      fireEvent.pointerEnter(button);
+      userEvent.hover(button);
       act(() => jest.runAllTimers());
-      fireEvent.click(button);
-
-      expect(calls).toEqual(['child', 'forwarded', 'child', 'forwarded:true']);
+      expect(calls).toEqual(['child', 'forwarded']);
       expect(isTooltipOpen()).toBe(true);
+
+      calls.length = 0;
+      // The pointer is already on the button, so don't re-enter it
+      userEvent.click(button, undefined, { skipHover: true });
+      act(() => jest.runAllTimers());
+
+      expect(calls).toEqual(['child', 'forwarded:true']);
+      // Releasing the pointer on the trigger hides the tooltip
+      expect(isTooltipOpen()).toBe(false);
       expect(button).toHaveAttribute('data-open');
       expect(button).toHaveAttribute('aria-haspopup', 'menu');
       // `escapeScope` isn't an unknown prop of the DOM element
@@ -428,7 +435,7 @@ describe('Tooltip', () => {
         </OuterTrigger>,
       );
 
-      fireEvent.click(screen.getByRole('button'));
+      userEvent.click(screen.getByRole('button'));
 
       expect(onClick).toHaveBeenCalledTimes(1);
     });
@@ -581,10 +588,10 @@ describe('Tooltip', () => {
         </React.StrictMode>,
       );
 
-      fireEvent.pointerEnter(screen.getByRole('button'));
+      userEvent.hover(screen.getByRole('button'));
       act(() => jest.runAllTimers());
       expect(isTooltipOpen()).toBe(true);
-      fireEvent.pointerLeave(screen.getByRole('button'));
+      userEvent.unhover(screen.getByRole('button'));
       act(() => jest.runAllTimers());
 
       expect(isTooltipOpen()).toBe(false);
@@ -609,19 +616,21 @@ describe('Tooltip', () => {
     it('hides the tooltip and blocks showing it until the popup collapses', () => {
       const onVisibleChange = jest.fn();
       const { rerender } = render(<Example expanded={{}} onVisibleChange={onVisibleChange} />);
-      fireEvent.pointerEnter(screen.getByRole('button'));
+      userEvent.hover(screen.getByRole('button'));
       act(() => jest.runAllTimers());
       expect(isTooltipOpen()).toBe(true);
 
       rerender(<Example expanded={menuExpanded} onVisibleChange={onVisibleChange} />);
       expect(onVisibleChange).toHaveBeenLastCalledWith(undefined, { visible: false });
-      fireEvent.pointerEnter(screen.getByRole('button'));
+      userEvent.unhover(screen.getByRole('button'));
+      userEvent.hover(screen.getByRole('button'));
       act(() => jest.runAllTimers());
       expect(isTooltipOpen()).toBe(false);
 
       // A show pending when the popup opens is dropped too
       rerender(<Example expanded={{}} onVisibleChange={onVisibleChange} />);
-      fireEvent.pointerEnter(screen.getByRole('button'));
+      userEvent.unhover(screen.getByRole('button'));
+      userEvent.hover(screen.getByRole('button'));
       rerender(<Example expanded={{ role: 'combobox', 'aria-expanded': 'true' }} onVisibleChange={onVisibleChange} />);
       rerender(<Example expanded={{}} onVisibleChange={onVisibleChange} />);
       act(() => jest.runAllTimers());
@@ -633,9 +642,11 @@ describe('Tooltip', () => {
       const { rerender } = render(<Example visible expanded={{}} onVisibleChange={onVisibleChange} />);
       rerender(<Example visible expanded={menuExpanded} onVisibleChange={onVisibleChange} />);
       rerender(<Example visible expanded={menuExpanded} onVisibleChange={onVisibleChange} />);
-      fireEvent.pointerLeave(screen.getByRole('button'));
+      // The pointer enters and is released on the trigger, then leaves it
+      userEvent.click(screen.getByRole('button'));
       act(() => jest.runAllTimers());
-      fireEvent.pointerUp(screen.getByRole('button'));
+      userEvent.unhover(screen.getByRole('button'));
+      act(() => jest.runAllTimers());
 
       expect(onVisibleChange).toHaveBeenCalledTimes(1);
       expect(onVisibleChange).toHaveBeenCalledWith(undefined, { visible: false });
@@ -684,7 +695,7 @@ describe('Tooltip', () => {
 
     it('still shows for an expanded disclosure', () => {
       render(<Example expanded={{ 'aria-expanded': 'true' }} />);
-      fireEvent.pointerEnter(screen.getByRole('button'));
+      userEvent.hover(screen.getByRole('button'));
       act(() => jest.runAllTimers());
 
       expect(isTooltipOpen()).toBe(true);
