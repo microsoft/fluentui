@@ -99,20 +99,8 @@ export const useListbox_unstable = (props: ListboxProps, ref: React.Ref<HTMLElem
     const activeOption = activeOptionId ? getOptionById(activeOptionId) : null;
 
     switch (action) {
-      case 'First':
-      case 'Last':
       case 'Next':
-      case 'Previous':
-      case 'PageDown':
-      case 'PageUp':
-      case 'CloseSelect':
-      case 'Select':
         event.preventDefault();
-        break;
-    }
-
-    switch (action) {
-      case 'Next':
         if (activeOption) {
           activeDescendantController.next();
         } else {
@@ -120,6 +108,7 @@ export const useListbox_unstable = (props: ListboxProps, ref: React.Ref<HTMLElem
         }
         break;
       case 'Previous':
+        event.preventDefault();
         if (activeOption) {
           activeDescendantController.prev();
         } else {
@@ -128,14 +117,17 @@ export const useListbox_unstable = (props: ListboxProps, ref: React.Ref<HTMLElem
         break;
       case 'PageUp':
       case 'First':
+        event.preventDefault();
         activeDescendantController.first();
         break;
       case 'PageDown':
       case 'Last':
+        event.preventDefault();
         activeDescendantController.last();
         break;
       case 'Select':
       case 'CloseSelect':
+        event.preventDefault();
         activeOption && selectOption(event, activeOption);
         break;
     }
@@ -146,17 +138,11 @@ export const useListbox_unstable = (props: ListboxProps, ref: React.Ref<HTMLElem
   const contextSelectOption = useListboxContext_unstable(ctx => ctx.selectOption);
 
   // without a parent combobox context, provide values directly from Listbox
-  const optionContextValues = hasListboxContext
-    ? {
-        selectedOptions: contextSelectedOptions,
-        selectOption: contextSelectOption,
-        ...UNSAFE_noLongerUsed,
-      }
-    : {
-        selectedOptions,
-        selectOption,
-        ...UNSAFE_noLongerUsed,
-      };
+  const optionContextValues = {
+    selectedOptions: hasListboxContext ? contextSelectedOptions : selectedOptions,
+    selectOption: hasListboxContext ? contextSelectOption : selectOption,
+    ...UNSAFE_noLongerUsed,
+  };
 
   React.useEffect(() => {
     // if the listbox has a parent context, that parent context should handle the activedescendant

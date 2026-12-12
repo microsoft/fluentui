@@ -5,8 +5,14 @@ import { FluentProvider } from '@fluentui/react-provider';
 import { teamsLightTheme } from '@fluentui/react-theme';
 import { useTabsterAttributes } from '@fluentui/react-tabster';
 
-import { Dropdown, Option } from '@fluentui/react-combobox';
-import type { DropdownProps } from '@fluentui/react-combobox';
+import {
+  Dropdown,
+  Option,
+  renderDropdown_unstable,
+  useComboboxContextValues,
+  useDropdownBase_unstable,
+} from '@fluentui/react-combobox';
+import type { DropdownProps, DropdownState, OptionOnSelectData, SelectionEvents } from '@fluentui/react-combobox';
 
 import { triggerSelector, listboxSelector, triggerId } from '../../testing/selectors';
 import type { JSXElement } from '@fluentui/react-utilities';
@@ -61,6 +67,21 @@ describe('Dropdown - controlling open/close state', () => {
 });
 
 describe('Dropdown - tab navigation', () => {
+  let cleanupMoveFocus: (() => void) | undefined;
+
+  afterEach(() => {
+    const cleanup = cleanupMoveFocus;
+    cleanupMoveFocus = undefined;
+    cleanup?.();
+  });
+
+  const listenForMoveFocus = (onMoveFocus: EventListener) => {
+    cy.document().then(doc => {
+      doc.addEventListener('tabster:movefocus', onMoveFocus);
+      cleanupMoveFocus = () => doc.removeEventListener('tabster:movefocus', onMoveFocus);
+    });
+  };
+
   const TabsterRoot = (props: { children?: React.ReactNode; id?: string }) => {
     const tabsterAttrs = useTabsterAttributes({ root: {} });
     return (
@@ -121,6 +142,46 @@ describe('Dropdown - tab navigation', () => {
     cy.get('@onOptionSelect').should('have.been.calledOnce');
     cy.get('#dropdown').should('contain.text', 'Cat').and('have.attr', 'aria-expanded', 'false');
     cy.focused().should('have.id', 'after');
+  });
+
+  it('commits once before leaving a real Tabster root with useDropdownBase_unstable', () => {
+    const DropdownBase = React.forwardRef<HTMLButtonElement, DropdownProps>((props, ref) => {
+      const state = useDropdownBase_unstable(props, ref) as DropdownState;
+      return renderDropdown_unstable(state, useComboboxContextValues(state));
+    });
+    const onMoveFocus = cy.stub().as('onMoveFocus');
+    const onOptionSelect = cy
+      .stub()
+      .callsFake((event: SelectionEvents, data: OptionOnSelectData) => {
+        expect(event.type).to.equal('keydown');
+        expect((event as React.KeyboardEvent<HTMLElement>).key).to.equal('Tab');
+        expect(event.currentTarget.ownerDocument.activeElement).to.equal(event.currentTarget);
+        expect(data.optionValue).to.equal('Cat');
+        expect(data.selectedOptions).to.deep.equal(['Cat']);
+      })
+      .as('onOptionSelect');
+
+    mount(
+      <>
+        <TabsterRoot>
+          {/* The unstyled clear button is a visible tab stop; remove it so the trigger is the last stop in the root. */}
+          <DropdownBase id="dropdown" clearButton={null} onOptionSelect={onOptionSelect}>
+            {['Cat', 'Dog', 'Ferret'].map(option => (
+              <Option key={option}>{option}</Option>
+            ))}
+          </DropdownBase>
+        </TabsterRoot>
+        <button id="after">After</button>
+      </>,
+    );
+    listenForMoveFocus(onMoveFocus);
+    cy.get('#dropdown').realClick().should('have.attr', 'aria-activedescendant');
+    cy.get('#dropdown').realPress('Tab');
+
+    cy.get('@onMoveFocus').should('have.been.called');
+    cy.get('@onOptionSelect').should('have.been.calledOnce');
+    cy.focused().should('have.id', 'after');
+    cy.get('#dropdown').should('contain.text', 'Cat').and('have.attr', 'aria-expanded', 'false');
   });
 
   it('does not commit a canceled Tabster move when React capture also cancels Tab', () => {

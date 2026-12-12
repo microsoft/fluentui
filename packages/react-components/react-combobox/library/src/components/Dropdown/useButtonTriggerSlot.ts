@@ -41,25 +41,20 @@ export function useButtonTriggerSlot(
     opt: { startFromNext: boolean } = { startFromNext: false },
   ) => {
     const { startFromNext } = opt;
-    const activeOptionId = activeDescendantController.active();
-
-    const nextInOrder = activeDescendantController.find(
-      id => {
-        const option = getOptionById(id);
-        return !!option && matcher(option.text);
-      },
-      { startFrom: startFromNext ? activeDescendantController.next({ passive: true }) : activeOptionId },
-    );
-
-    if (nextInOrder) {
-      return nextInOrder;
-    }
-
-    // Cycle back to first match
-    return activeDescendantController.find(id => {
+    const isMatch = (id: string) => {
       const option = getOptionById(id);
       return !!option && matcher(option.text);
-    });
+    };
+
+    return (
+      activeDescendantController.find(isMatch, {
+        startFrom: startFromNext
+          ? activeDescendantController.next({ passive: true })
+          : activeDescendantController.active(),
+      }) ||
+      // Cycle back to first match
+      activeDescendantController.find(isMatch)
+    );
   };
 
   const moveToNextMatchingOptionWithSameCharacterHandling = () => {

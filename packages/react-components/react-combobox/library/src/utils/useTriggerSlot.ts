@@ -1,13 +1,12 @@
 'use client';
 
-import * as React from 'react';
+import type * as React from 'react';
 import { useSetKeyboardNavigation } from '@fluentui/react-tabster';
 import type { ActiveDescendantImperativeRef } from '@fluentui/react-aria';
 import { mergeCallbacks, slot, useEventCallback, useMergedRefs } from '@fluentui/react-utilities';
 import type { ExtractSlotProps, Slot, SlotComponentType } from '@fluentui/react-utilities';
 import { getDropdownActionFromKey } from '../utils/dropdownKeyActions';
 import type { ComboboxBaseState } from './ComboboxBase.types';
-import type { OptionValue } from './OptionCollection.types';
 import { isTabKeyEventHandled, markTabKeyEventHandled } from './handledTabKeyEvents';
 import { useSelectOptionOnMoveFocus } from '../hooks/useSelectOptionOnMoveFocus';
 
@@ -111,47 +110,6 @@ function useTriggerKeydown(
 ) {
   const { activeDescendantController, getOptionById, setOpen, selectOption, multiselect, open } = options;
 
-  const getActiveOption = React.useCallback(() => {
-    const activeOptionId = activeDescendantController.active();
-    return activeOptionId ? getOptionById(activeOptionId) : undefined;
-  }, [activeDescendantController, getOptionById]);
-
-  const first = () => {
-    activeDescendantController.first();
-  };
-
-  const last = () => {
-    activeDescendantController.last();
-  };
-
-  const next = (activeOption: OptionValue | undefined) => {
-    if (activeOption) {
-      activeDescendantController.next();
-    } else {
-      activeDescendantController.first();
-    }
-  };
-
-  const previous = (activeOption: OptionValue | undefined) => {
-    if (activeOption) {
-      activeDescendantController.prev();
-    } else {
-      activeDescendantController.first();
-    }
-  };
-
-  const pageUp = () => {
-    for (let i = 0; i < 10; i++) {
-      activeDescendantController.prev();
-    }
-  };
-
-  const pageDown = () => {
-    for (let i = 0; i < 10; i++) {
-      activeDescendantController.next();
-    }
-  };
-
   const setKeyboardNavigation = useSetKeyboardNavigation();
   return useEventCallback((e: React.KeyboardEvent<HTMLInputElement> & React.KeyboardEvent<HTMLButtonElement>) => {
     if (e.defaultPrevented) {
@@ -159,43 +117,45 @@ function useTriggerKeydown(
     }
 
     const action = getDropdownActionFromKey(e, { open, multiselect });
-    const activeOption = getActiveOption();
+    const activeOptionId = activeDescendantController.active();
+    const activeOption = activeOptionId ? getOptionById(activeOptionId) : undefined;
 
-    switch (action) {
-      case 'First':
-      case 'Last':
-      case 'Next':
-      case 'Previous':
-      case 'PageDown':
-      case 'PageUp':
-      case 'Open':
-      case 'Close':
-      case 'CloseSelect':
-      case 'Select':
-        e.preventDefault();
-        break;
+    if (action !== 'None' && action !== 'Type' && action !== 'Tab') {
+      e.preventDefault();
     }
 
     setKeyboardNavigation(true);
 
     switch (action) {
       case 'First':
-        first();
+        activeDescendantController.first();
         break;
       case 'Last':
-        last();
+        activeDescendantController.last();
         break;
       case 'Next':
-        next(activeOption);
+        if (activeOption) {
+          activeDescendantController.next();
+        } else {
+          activeDescendantController.first();
+        }
         break;
       case 'Previous':
-        previous(activeOption);
+        if (activeOption) {
+          activeDescendantController.prev();
+        } else {
+          activeDescendantController.first();
+        }
         break;
       case 'PageDown':
-        pageDown();
+        for (let i = 0; i < 10; i++) {
+          activeDescendantController.next();
+        }
         break;
       case 'PageUp':
-        pageUp();
+        for (let i = 0; i < 10; i++) {
+          activeDescendantController.prev();
+        }
         break;
       case 'Open':
         setOpen(e, true);
