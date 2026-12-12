@@ -5,6 +5,7 @@ import { useEventCallback } from '@fluentui/react-utilities';
 import { useDataGridContext_unstable } from '../../contexts/dataGridContext';
 import { useTableRowIdContext } from '../../contexts/rowIdContext';
 import { useIsInTableHeader } from '../../contexts/tableHeaderContext';
+import { useDataGridRowPositionContext } from '../../contexts/dataGridRowPositionContext';
 import {
   useTableSelectionCell_unstable,
   useTableSelectionCellBase_unstable,
@@ -30,8 +31,10 @@ export const useDataGridSelectionCell_unstable = (
   ref: React.Ref<HTMLElement>,
 ): DataGridSelectionCellState => {
   const subtle = useDataGridContext_unstable(ctx => ctx.subtleSelection);
+  const { props: selectionCellProps, position, setSize } = useDataGridSelectionCellProps(props);
+  const state = useTableSelectionCell_unstable({ subtle, ...selectionCellProps }, ref);
 
-  return useTableSelectionCell_unstable({ subtle, ...useDataGridSelectionCellProps(props) }, ref);
+  return applyRadioPosition(state, position, setSize);
 };
 
 /**
@@ -44,7 +47,10 @@ export const useDataGridSelectionCellBase_unstable = (
   props: DataGridSelectionCellBaseProps,
   ref: React.Ref<HTMLElement>,
 ): DataGridSelectionCellBaseState => {
-  return useTableSelectionCellBase_unstable(useDataGridSelectionCellProps(props), ref);
+  const { props: selectionCellProps, position, setSize } = useDataGridSelectionCellProps(props);
+  const state = useTableSelectionCellBase_unstable(selectionCellProps, ref);
+
+  return applyRadioPosition(state, position, setSize);
 };
 
 /**
@@ -55,6 +61,11 @@ function useDataGridSelectionCellProps<TProps extends DataGridSelectionCellBaseP
 ) {
   const isHeader = useIsInTableHeader();
   const rowId = useTableRowIdContext();
+  const position = useDataGridRowPositionContext();
+  const type = useDataGridContext_unstable(ctx =>
+    ctx.selection.selectionMode === 'multiselect' ? ('checkbox' as const) : ('radio' as const),
+  );
+  const setSize = useDataGridContext_unstable(ctx => ctx.items.length);
   const checked = useDataGridContext_unstable(ctx => {
     if (isHeader && ctx.selection.selectionMode === 'multiselect') {
       return ctx.selection.allRowsSelected ? true : ctx.selection.someRowsSelected ? 'mixed' : false;
@@ -64,9 +75,6 @@ function useDataGridSelectionCellProps<TProps extends DataGridSelectionCellBaseP
   });
 
   const toggleAllRows = useDataGridContext_unstable(ctx => ctx.selection.toggleAllRows);
-  const type = useDataGridContext_unstable(ctx =>
-    ctx.selection.selectionMode === 'multiselect' ? ('checkbox' as const) : ('radio' as const),
-  );
 
   const onClick = useEventCallback((e: React.MouseEvent<HTMLTableCellElement>) => {
     if (isHeader) {
@@ -77,14 +85,31 @@ function useDataGridSelectionCellProps<TProps extends DataGridSelectionCellBaseP
   });
 
   return {
-    as: 'div' as const,
-    role: 'gridcell',
-    checked,
-    type,
-    invisible: isHeader && type === 'radio',
-    'aria-selected': checked === 'mixed' ? undefined : checked,
-    radioIndicator: isHeader ? null : undefined,
-    ...props,
-    onClick,
+    props: {
+      as: 'div' as const,
+      role: 'gridcell',
+      checked,
+      type,
+      invisible: isHeader && type === 'radio',
+      'aria-selected': checked === 'mixed' ? undefined : checked,
+      radioIndicator: isHeader ? null : undefined,
+      ...props,
+      onClick,
+    },
+    position,
+    setSize,
   };
 }
+
+const applyRadioPosition = <TState extends DataGridSelectionCellBaseState | DataGridSelectionCellState>(
+  state: TState,
+  position: number | undefined,
+  setSize: number,
+): TState => {
+  if (state.type === 'radio' && state.radioIndicator && position !== undefined) {
+    state.radioIndicator['aria-posinset'] ??= position;
+    state.radioIndicator['aria-setsize'] ??= setSize;
+  }
+
+  return state;
+};

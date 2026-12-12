@@ -1,0 +1,6 @@
+{
+  "type": "minor",
+  "comment": "feat(react-table): set DataGrid single-selection radio positions from a new DataGridRowPositionContextProvider and document Table guidance",
+  "packageName": "@fluentui/react-table",
+  "email": "paulmardling@microsoft.com"
+}

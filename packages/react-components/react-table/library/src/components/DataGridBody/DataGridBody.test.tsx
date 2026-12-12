@@ -7,6 +7,7 @@ import { mockDataGridContext } from '../../testing/mockDataGridContext';
 import { TableContextProvider } from '../../contexts/tableContext';
 import { DataGridContextProvider } from '../../contexts/dataGridContext';
 import { useTableRowIdContext } from '../../contexts/rowIdContext';
+import { useDataGridRowPositionContext } from '../../contexts/dataGridRowPositionContext';
 import type { TableFeaturesState, TableRowData } from '../../hooks/types';
 
 describe('DataGridBody', () => {
@@ -76,5 +77,29 @@ describe('DataGridBody', () => {
         "3",
       ]
     `);
+  });
+
+  it('provides each row position in the rendered row order', () => {
+    const testRows = [
+      { rowId: 'a', item: {} },
+      { rowId: 'b', item: {} },
+      { rowId: 'c', item: {} },
+    ];
+    const getRows: TableFeaturesState<unknown>['getRows'] = <TRowState extends TableRowData<unknown>>() =>
+      testRows as unknown as TRowState[];
+    const sort = <TRowState extends TableRowData<unknown>>(rows: TRowState[]) => [...rows].reverse();
+    const ctx = mockDataGridContext({ getRows }, { sort: { sort } });
+    const TestComponent = () => (
+      <span role="status">{`${useTableRowIdContext()}:${useDataGridRowPositionContext()}`}</span>
+    );
+    const { getAllByRole } = render(
+      <TableContextProvider value={{ noNativeElements: true, size: 'medium', sortable: true }}>
+        <DataGridContextProvider value={ctx}>
+          <DataGridBody>{() => <TestComponent />}</DataGridBody>
+        </DataGridContextProvider>
+      </TableContextProvider>,
+    );
+
+    expect(getAllByRole('status').map(el => el.textContent)).toEqual(['c:1', 'b:2', 'a:3']);
   });
 });

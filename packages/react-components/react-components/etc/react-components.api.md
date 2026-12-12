@@ -325,6 +325,7 @@ import { DataGridHeaderState } from '@fluentui/react-table';
 import { DataGridProps } from '@fluentui/react-table';
 import { DataGridRow } from '@fluentui/react-table';
 import { dataGridRowClassNames } from '@fluentui/react-table';
+import { DataGridRowPositionContextProvider } from '@fluentui/react-table';
 import { DataGridRowProps } from '@fluentui/react-table';
 import { DataGridRowSlots } from '@fluentui/react-table';
 import { DataGridRowState } from '@fluentui/react-table';
@@ -1648,6 +1649,7 @@ import { useDataGridHeaderCell_unstable } from '@fluentui/react-table';
 import { useDataGridHeaderCellStyles_unstable } from '@fluentui/react-table';
 import { useDataGridHeaderStyles_unstable } from '@fluentui/react-table';
 import { useDataGridRow_unstable } from '@fluentui/react-table';
+import { useDataGridRowPositionContext } from '@fluentui/react-table';
 import { useDataGridRowStyles_unstable } from '@fluentui/react-table';
 import { useDataGridSelectionCell_unstable } from '@fluentui/react-table';
 import { useDataGridSelectionCellStyles_unstable } from '@fluentui/react-table';
@@ -2689,6 +2691,8 @@ export { DataGridProps }
 export { DataGridRow }
 
 export { dataGridRowClassNames }
+
+export { DataGridRowPositionContextProvider }
 
 export { DataGridRowProps }
 
@@ -5335,6 +5339,8 @@ export { useDataGridHeaderCellStyles_unstable }
 export { useDataGridHeaderStyles_unstable }
 
 export { useDataGridRow_unstable }
+
+export { useDataGridRowPositionContext }
 
 export { useDataGridRowStyles_unstable }
 
