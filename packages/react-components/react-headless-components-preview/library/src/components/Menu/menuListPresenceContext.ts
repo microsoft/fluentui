@@ -1,9 +1,9 @@
 'use client';
 
-import { createContext, useHasParentContext } from '@fluentui/react-context-selector';
+import * as React from 'react';
 
 /**
- * Empty context used solely to detect whether a Menu is rendered inside a
+ * Context used solely to detect whether a Menu is rendered inside a
  * parent MenuList — i.e. whether it is a submenu.
  *
  * `@fluentui/react-menu` exposes a similar `MenuListContext` but does not
@@ -11,8 +11,8 @@ import { createContext, useHasParentContext } from '@fluentui/react-context-sele
  * field blocks deep imports. Mirroring it here keeps the headless `useMenu`
  * free of any deep-import escape hatch.
  */
-export const MenuListPresenceContext = createContext<true | undefined>(undefined);
+const MenuListPresenceContext = React.createContext<boolean | undefined>(undefined);
 
 export const MenuListPresenceProvider = MenuListPresenceContext.Provider;
 
-export const useHasParentMenuList = (): boolean => useHasParentContext(MenuListPresenceContext);
+export const useHasParentMenuList = (): boolean => React.useContext(MenuListPresenceContext) ?? false;
