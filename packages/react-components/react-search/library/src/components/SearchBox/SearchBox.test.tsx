@@ -6,6 +6,8 @@ import { SearchBox } from './SearchBox';
 import { isConformant } from '../../testing/isConformant';
 import { resetIdsForTests } from '@fluentui/react-utilities';
 import { searchBoxClassNames } from './useSearchBoxStyles.styles';
+import type { ExtractSlotProps, SlotRenderFunction } from '@fluentui/react-utilities';
+import type { SearchBoxSlots } from './SearchBox.types';
 
 function getSearchBox(): HTMLInputElement {
   return screen.getByRole('searchbox') as HTMLInputElement;
@@ -154,5 +156,39 @@ describe('SearchBox', () => {
   it('does not set aria-disabled on the dismiss button when the value can be cleared', () => {
     renderedComponent = render(<SearchBox defaultValue="hello" />);
     expect(renderedComponent.getByRole('button').hasAttribute('aria-disabled')).toBe(false);
+  });
+
+  it('keeps contentAfter collapsed on focus while the value is empty and it has no content', () => {
+    renderedComponent = render(<SearchBox />);
+    userEvent.click(getSearchBox());
+
+    const contentAfter = renderedComponent.container.querySelector<HTMLElement>(`.${searchBoxClassNames.contentAfter}`);
+    expect(getComputedStyle(contentAfter!).overflow).toBe('hidden');
+  });
+
+  it('keeps contentAfter collapsed on focus when the dismiss button is turned off and it has no content', () => {
+    renderedComponent = render(<SearchBox defaultValue="hello" dismiss={null} />);
+    userEvent.click(getSearchBox());
+
+    const contentAfter = renderedComponent.container.querySelector<HTMLElement>(`.${searchBoxClassNames.contentAfter}`);
+    expect(getComputedStyle(contentAfter!).overflow).toBe('hidden');
+  });
+
+  it('shows contentAfter content on focus while the value is empty', () => {
+    renderedComponent = render(<SearchBox contentAfter={<span>After</span>} />);
+    userEvent.click(getSearchBox());
+
+    expect(getComputedStyle(renderedComponent.getByText('After').parentElement!).overflow).not.toBe('hidden');
+  });
+
+  it('shows contentAfter content from a render function on focus while the value is empty', () => {
+    const renderContentAfter: SlotRenderFunction<ExtractSlotProps<SearchBoxSlots['contentAfter']>> = (
+      Component,
+      props,
+    ) => <Component {...props}>After</Component>;
+    renderedComponent = render(<SearchBox contentAfter={{ children: renderContentAfter }} />);
+    userEvent.click(getSearchBox());
+
+    expect(getComputedStyle(renderedComponent.getByText('After')).overflow).not.toBe('hidden');
   });
 });
