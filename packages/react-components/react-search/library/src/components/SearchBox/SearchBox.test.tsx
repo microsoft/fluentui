@@ -174,11 +174,29 @@ describe('SearchBox', () => {
     expect(getComputedStyle(contentAfter!).overflow).toBe('hidden');
   });
 
+  it.each([
+    ['an empty string', ''],
+    ['false', false],
+  ])('keeps contentAfter collapsed on focus while the value is empty and its children are %s', (_, children) => {
+    renderedComponent = render(<SearchBox contentAfter={{ children }} />);
+    userEvent.click(getSearchBox());
+
+    const contentAfter = renderedComponent.container.querySelector<HTMLElement>(`.${searchBoxClassNames.contentAfter}`);
+    expect(getComputedStyle(contentAfter!).overflow).toBe('hidden');
+  });
+
   it('shows contentAfter content on focus while the value is empty', () => {
     renderedComponent = render(<SearchBox contentAfter={<span>After</span>} />);
     userEvent.click(getSearchBox());
 
     expect(getComputedStyle(renderedComponent.getByText('After').parentElement!).overflow).not.toBe('hidden');
+  });
+
+  it('shows a contentAfter of 0 on focus while the value is empty', () => {
+    renderedComponent = render(<SearchBox contentAfter={0} />);
+    userEvent.click(getSearchBox());
+
+    expect(getComputedStyle(renderedComponent.getByText('0')).overflow).not.toBe('hidden');
   });
 
   it('shows contentAfter content from a render function on focus while the value is empty', () => {

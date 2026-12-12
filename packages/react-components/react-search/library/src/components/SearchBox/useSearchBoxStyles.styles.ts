@@ -121,10 +121,11 @@ export const useSearchBoxStyles_unstable = (state: SearchBoxState): SearchBoxSta
 
   // The dismiss button only clears the value, so it is hidden while there is no value
   const hasValue = !!state.input.value;
-  // contentAfter has content of its own when it has children or a render function
+  // contentAfter has content of its own when it has children that render (not '' or a boolean) or a render function
+  const contentAfterChildren = state.contentAfter?.children;
   const hasContentAfterContent =
     !!state.contentAfter &&
-    ((state.contentAfter.children !== undefined && state.contentAfter.children !== null) ||
+    (((contentAfterChildren ?? '') !== '' && typeof contentAfterChildren !== 'boolean') ||
       SLOT_RENDER_FUNCTION_SYMBOL in state.contentAfter);
   // contentAfter stays collapsed at rest, and on focus unless it has a dismiss button to show or content of its own
   const showContentAfter = focused && ((hasValue && !!state.dismiss) || hasContentAfterContent);
