@@ -280,6 +280,137 @@ describe('DrawerHeaderTitle', () => {
         cy.get(drawerSelector).should('have.attr', 'aria-labelledby', titleId);
       });
   });
+
+  describe('accessible name of an OverlayDrawer during its opening focus', () => {
+    type FocusSnapshot = {
+      target: string;
+      labelledBy: string | null;
+      labelText: string | null;
+    };
+
+    const customTitleId = 'custom-drawer-title';
+    let removeFocusListener: (() => void) | undefined;
+
+    /**
+     * Records the name of the drawer when focus first moves into it, while the browser shows it, before any later tick.
+     */
+    const recordFirstFocusInDrawer = (snapshots: FocusSnapshot[]) =>
+      cy.document().then(targetDocument => {
+        const onFocusIn = (event: FocusEvent) => {
+          const drawer = targetDocument.querySelector<HTMLElement>(drawerSelector);
+          const target = event.target as HTMLElement | null;
+          if (snapshots.length > 0 || !drawer || !target || !drawer.contains(target)) {
+            return;
+          }
+
+          const labelledBy = drawer.getAttribute('aria-labelledby');
+          snapshots.push({
+            target: target.id,
+            labelledBy,
+            labelText: labelledBy ? targetDocument.getElementById(labelledBy)?.textContent ?? null : null,
+          });
+        };
+
+        targetDocument.addEventListener('focusin', onFocusIn, true);
+        removeFocusListener = () => targetDocument.removeEventListener('focusin', onFocusIn, true);
+      });
+
+    // A native `autofocus` attribute is focused by both `showModal()` and `showPopover()`. React handles `autoFocus`
+    // itself, before the drawer is shown, so the attribute is set from a ref, which is attached before the drawer shows.
+    const setAutofocus = (element: HTMLButtonElement | null) => element?.setAttribute('autofocus', '');
+
+    afterEach(() => {
+      removeFocusListener?.();
+      removeFocusListener = undefined;
+    });
+
+    (['modal', 'alert', 'non-modal'] as const).forEach(modalType => {
+      it(`is labelled by an explicit heading id when an initially open ${modalType} drawer takes focus`, () => {
+        const snapshots: FocusSnapshot[] = [];
+        recordFirstFocusInDrawer(snapshots);
+
+        mount(
+          <Drawer id="drawer" className={overlayDrawerClassName} open modalType={modalType}>
+            <DrawerHeaderTitle id="drawer-title" heading={{ id: customTitleId }}>
+              Drawer title
+            </DrawerHeaderTitle>
+            <button id="drawer-autofocus" ref={setAutofocus}>
+              Drawer action
+            </button>
+          </Drawer>,
+        );
+
+        cy.get('#drawer-autofocus').should('be.focused');
+        cy.get(drawerSelector).should('have.attr', 'aria-labelledby', customTitleId);
+        cy.then(() => {
+          expect(snapshots).to.deep.equal([
+            { target: 'drawer-autofocus', labelledBy: customTitleId, labelText: 'Drawer title' },
+          ]);
+        });
+      });
+
+      [false, true].forEach(removeTitleIdOnOpen => {
+        it(`is labelled by the heading when a kept mounted ${modalType} drawer opens${
+          removeTitleIdOnOpen ? ' while its explicit heading id is removed' : ''
+        } and takes focus`, () => {
+          const ExampleDrawer = () => {
+            const [open, setOpen] = React.useState(false);
+
+            return (
+              <>
+                <button id="open-drawer" onClick={() => setOpen(true)}>
+                  Open
+                </button>
+                <Drawer
+                  id="drawer"
+                  className={overlayDrawerClassName}
+                  open={open}
+                  modalType={modalType}
+                  unmountOnClose={false}
+                  onOpenChange={(_, data) => setOpen(data.open)}
+                >
+                  <DrawerHeaderTitle
+                    id="drawer-title"
+                    heading={removeTitleIdOnOpen && open ? undefined : { id: customTitleId }}
+                  >
+                    Drawer title
+                  </DrawerHeaderTitle>
+                  <button id="drawer-autofocus" ref={setAutofocus}>
+                    Drawer action
+                  </button>
+                </Drawer>
+              </>
+            );
+          };
+          const snapshots: FocusSnapshot[] = [];
+
+          mount(<ExampleDrawer />);
+          cy.get(drawerSelector).should('not.have.attr', 'open');
+          cy.get(drawerSelector).should('have.attr', 'aria-labelledby', customTitleId);
+          recordFirstFocusInDrawer(snapshots);
+
+          cy.get('#open-drawer').realClick();
+
+          cy.get('#drawer-autofocus').should('be.focused');
+          cy.get(`${drawerTitleSelector} h2`)
+            .invoke('attr', 'id')
+            .then(titleId => {
+              if (removeTitleIdOnOpen) {
+                expect(titleId).to.be.a('string').and.not.equal(customTitleId);
+              } else {
+                expect(titleId).to.equal(customTitleId);
+              }
+              cy.get(drawerSelector).should('have.attr', 'aria-labelledby', titleId);
+              cy.then(() => {
+                expect(snapshots).to.deep.equal([
+                  { target: 'drawer-autofocus', labelledBy: titleId, labelText: 'Drawer title' },
+                ]);
+              });
+            });
+        });
+      });
+    });
+  });
 });
 
 describe('DrawerHeaderNavigation', () => {

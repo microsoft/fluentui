@@ -12,6 +12,9 @@ const renderOverlayDrawerBase = renderOverlayDrawer_unstable as unknown as (
   contextValue: DrawerContextValue,
 ) => JSXElement;
 
+// The OverlayDrawerSurface provides the title id and registration of its Dialog. The value of `useOverlayDrawer` only
+// applies to a root slot render function that replaces the OverlayDrawerSurface. Either keeps the type of an enclosing
+// InlineDrawer from reaching the OverlayDrawer content.
 const overlayDrawerTypeContextValue: DrawerTypeContextValue = { type: 'overlay' };
 
 /**

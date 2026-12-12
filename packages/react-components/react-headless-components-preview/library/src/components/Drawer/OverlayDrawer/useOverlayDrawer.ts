@@ -4,10 +4,11 @@ import * as React from 'react';
 import type { JSXElement } from '@fluentui/react-utilities';
 import { slot } from '@fluentui/react-utilities';
 
-import { Dialog, DialogSurface } from '../../Dialog';
+import { Dialog } from '../../Dialog';
 import { toDataAttributeValue } from '../../../utils';
-import type { DrawerTypeContextValue } from '../drawerTypeContext';
+import { useTitleIdRegistry, type DrawerTypeContextValue } from '../drawerTypeContext';
 import type { OverlayDrawerProps, OverlayDrawerState } from './OverlayDrawer.types';
+import { OverlayDrawerSurface } from './OverlayDrawerSurface';
 
 /**
  * @internal
@@ -29,14 +30,10 @@ export const useOverlayDrawer = (props: OverlayDrawerProps, ref: React.Ref<HTMLD
     ...rootProps
   } = props;
 
-  // The Dialog names its surface with its own title id, a DrawerHeaderTitle with an explicit heading id registers it
-  // so the surface is labelled by the element that actually exists.
-  const [titleId, setTitleId] = React.useState<string | undefined>(undefined);
-  const registerTitleId = React.useCallback((id: string) => {
-    setTitleId(id);
-
-    return () => setTitleId(current => (current === id ? undefined : current));
-  }, []);
+  // The OverlayDrawerSurface names itself from the DrawerHeaderTitles of its own Dialog and provides their registration.
+  // This fallback registration is only used by DrawerHeaderTitles of a root slot render function that replaces the
+  // OverlayDrawerSurface, e.g. with a DialogSurface, which is then labelled by the registered id through its props.
+  const { titleId, registerTitleId } = useTitleIdRegistry();
   const drawerTypeContextValue = React.useMemo<DrawerTypeContextValue>(
     () => ({ type: 'overlay', registerTitleId }),
     [registerTitleId],
@@ -56,7 +53,7 @@ export const useOverlayDrawer = (props: OverlayDrawerProps, ref: React.Ref<HTMLD
       ref,
     },
     {
-      elementType: DialogSurface,
+      elementType: OverlayDrawerSurface,
     },
   );
 
@@ -79,7 +76,7 @@ export const useOverlayDrawer = (props: OverlayDrawerProps, ref: React.Ref<HTMLD
 
   const state: OverlayDrawerInternalState = {
     components: {
-      root: DialogSurface,
+      root: OverlayDrawerSurface,
       dialog: Dialog,
     },
     root,
