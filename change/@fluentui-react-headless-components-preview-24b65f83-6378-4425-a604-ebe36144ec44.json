@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix: make closed InlineDrawer inert, scope DrawerHeaderTitle dialog title ID to OverlayDrawer, and preserve explicit heading IDs and accessible names",
+  "comment": "fix: use assertSlots in renderDrawer and make closed kept-mounted InlineDrawer inert",
   "packageName": "@fluentui/react-headless-components-preview",
   "email": "dmytrokirpa@microsoft.com",
   "dependentChangeType": "patch"
