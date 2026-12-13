@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { slot, useId, useMergedRefs } from '@fluentui/react-utilities';
+import { slot, useId, useIsomorphicLayoutEffect, useMergedRefs } from '@fluentui/react-utilities';
 import { useAnnounce } from '@fluentui/react-shared-contexts';
 import type { MessageBarBaseProps, MessageBarBaseState, MessageBarProps, MessageBarState } from './MessageBar.types';
 import { getIntentIcon } from './getIntentIcon';
@@ -71,6 +71,26 @@ export const useMessageBarBase_unstable = (
   const { announce } = useAnnounce();
   const titleId = useId();
 
+  // Each mounted MessageBarTitle registers here, so that aria-labelledby is only set while there is a title to point
+  // at. Until the first layout effect a title is assumed, so that a server render still sets aria-labelledby for a
+  // MessageBar with a title.
+  const titleCount = React.useRef(0);
+  const [hasTitle, setHasTitle] = React.useState(true);
+  const registerTitle = React.useCallback(() => {
+    titleCount.current += 1;
+    setHasTitle(true);
+
+    return () => {
+      titleCount.current -= 1;
+      setHasTitle(titleCount.current > 0);
+    };
+  }, []);
+
+  // The layout effects of the titles run before this one, so every title of the first render has registered by now
+  useIsomorphicLayoutEffect(() => {
+    setHasTitle(titleCount.current > 0);
+  }, []);
+
   React.useEffect(() => {
     const bodyMessage = getBodyMessage(bodyRef.current, titleId);
     const actionsMessage = getActionsMessage(actionsRef.current);
@@ -89,7 +109,7 @@ export const useMessageBarBase_unstable = (
       {
         ref: useMergedRefs(ref, reflowRef, nodeRef),
         role: 'group',
-        'aria-labelledby': titleId,
+        'aria-labelledby': hasTitle ? titleId : undefined,
         ...rest,
       },
       { elementType: 'div' },
@@ -108,6 +128,7 @@ export const useMessageBarBase_unstable = (
     actionsRef,
     bodyRef,
     titleId,
+    registerTitle,
   };
 };
 
