@@ -61,7 +61,7 @@ export const FEATURE_DETAILS: Record<ConceptKey, FeatureDetail> = {
     usage:
       'Positions overlays relative to their trigger via `anchor-name` / `position-anchor` / `position-area`, with `position-try-fallbacks` for flipping. The properties land in browsers individually — see the matrix above.',
     fallback:
-      'The headless components do not include a JavaScript positioning fallback, so overlays render at their static position on browsers without CSS anchor positioning. Add a polyfill to keep them anchored.',
+      'Without CSS anchor positioning, or for options that CSS can not express, overlays are positioned in JavaScript by `@fluentui/react-positioning`. No polyfill is needed.',
   },
   focusgroup: {
     referenceUrl: 'https://open-ui.org/components/scoped-focusgroup.explainer/',

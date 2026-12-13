@@ -67,7 +67,7 @@ function registerRules(options: { rules: import('webpack').RuleSetRule[]; config
 
 function getAddonOptions(options: WebpackFinalOptions): Required<PresetConfig> {
   const presetRegistration = options.presetsList?.find(preset => {
-    return addonFilePattern.test(preset.name);
+    return addonFilePattern.test(preset.name.replace(/\\/g, '/'));
   });
 
   const addonOptions = presetRegistration?.options ?? {};

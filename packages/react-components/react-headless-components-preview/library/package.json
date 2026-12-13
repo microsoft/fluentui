@@ -104,6 +104,16 @@
         "default": "./lib-commonjs/accordion.cjs"
       }
     },
+    "./aria": {
+      "import": {
+        "types": "./dist/aria.d.ts",
+        "default": "./lib/aria.js"
+      },
+      "require": {
+        "types": "./dist/aria.d.cts",
+        "default": "./lib-commonjs/aria.cjs"
+      }
+    },
     "./avatar": {
       "import": {
         "types": "./dist/avatar.d.ts",
@@ -172,6 +182,16 @@
       "require": {
         "types": "./dist/card.d.cts",
         "default": "./lib-commonjs/card.cjs"
+      }
+    },
+    "./carousel": {
+      "import": {
+        "types": "./dist/carousel.d.ts",
+        "default": "./lib/carousel.js"
+      },
+      "require": {
+        "types": "./dist/carousel.d.cts",
+        "default": "./lib-commonjs/carousel.cjs"
       }
     },
     "./checkbox": {

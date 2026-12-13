@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "docs: describe how new cacheKey values make the content be measured again",
+  "packageName": "@fluentui/react",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

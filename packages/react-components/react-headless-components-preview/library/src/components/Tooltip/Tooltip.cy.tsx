@@ -1,6 +1,11 @@
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { mount as mountBase } from '@fluentui/scripts-cypress';
+import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
+import { FluentProvider } from '@fluentui/react-provider';
 import { Tooltip } from './Tooltip';
+import { Dialog } from '../Dialog/Dialog';
+import { DialogSurface } from '../Dialog/DialogSurface/DialogSurface';
 import type { TooltipProps } from './Tooltip.types';
 import type { JSXElement } from '@fluentui/react-utilities';
 
@@ -15,6 +20,90 @@ const Example = (props: Partial<TooltipProps>) => (
 );
 
 describe('Tooltip', () => {
+  describe('Escape scope', () => {
+    it('leaves Escape in an excluded application region untouched', () => {
+      const application = React.createRef<HTMLDivElement>();
+      const foreignRegion = React.createRef<HTMLDivElement>();
+      const onVisibleChange = cy.stub().as('onVisibleChange');
+      const onOtherKeyDown = cy
+        .stub()
+        .callsFake((event: React.KeyboardEvent) => {
+          if (event.key === 'Escape') {
+            const prevented = event.defaultPrevented;
+            event.preventDefault();
+            return prevented;
+          }
+        })
+        .as('onOtherKeyDown');
+      mount(
+        <div ref={application}>
+          <Example
+            visible
+            onVisibleChange={onVisibleChange}
+            escapeScope={event =>
+              event.composedPath().includes(application.current!) &&
+              !event.composedPath().includes(foreignRegion.current!)
+            }
+          />
+          <div ref={foreignRegion}>
+            <FluentProvider theme={{}}>
+              <button id="other-control" onKeyDown={onOtherKeyDown}>
+                Other application
+              </button>
+            </FluentProvider>
+          </div>
+        </div>,
+      );
+
+      cy.get('#other-control').focus().type('{esc}');
+      cy.get('@onOtherKeyDown').should('have.returned', false);
+      cy.get('@onVisibleChange').should('not.have.been.called');
+      cy.get(tooltipSelector).should('be.visible');
+    });
+
+    it('closes the tooltip before its enclosing dialog through a React portal', () => {
+      const onDialogChange = cy.stub().as('onDialogChange');
+      const PortaledDialog = () => {
+        const { targetDocument } = useFluent();
+        const portalRegion = React.useRef<HTMLDivElement>(null);
+        const [visible, setVisible] = React.useState(false);
+        return targetDocument
+          ? createPortal(
+              <div ref={portalRegion}>
+                <Dialog open onOpenChange={onDialogChange}>
+                  <DialogSurface>
+                    <button id="dialog-control">Dialog control</button>
+                    <Example
+                      visible={visible}
+                      onVisibleChange={(_, data) => setVisible(data.visible)}
+                      escapeScope={event => event.composedPath().includes(portalRegion.current!)}
+                    />
+                    <button id="show-tooltip" onClick={() => setVisible(true)}>
+                      Show tooltip
+                    </button>
+                  </DialogSurface>
+                </Dialog>
+              </div>,
+              targetDocument.body,
+            )
+          : null;
+      };
+      mount(<PortaledDialog />);
+      cy.get('#show-tooltip').click();
+      cy.get(tooltipSelector).should('be.visible');
+      cy.get('#dialog-control').focus().type('{esc}');
+      cy.get(tooltipSelector).should('not.be.visible');
+      cy.get('@onDialogChange').should('not.have.been.called');
+
+      cy.get('#dialog-control').type('{esc}');
+      cy.get('@onDialogChange').should(
+        'have.been.calledWithMatch',
+        Cypress.sinon.match.any,
+        Cypress.sinon.match({ type: 'escapeKeyDown' }),
+      );
+    });
+  });
+
   describe('visibility', () => {
     it('should be hidden by default', () => {
       mount(<Example />);

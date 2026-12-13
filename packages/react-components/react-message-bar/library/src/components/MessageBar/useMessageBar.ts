@@ -1,13 +1,51 @@
 'use client';
 
 import * as React from 'react';
-import { getIntrinsicElementProps, slot, useId, useMergedRefs } from '@fluentui/react-utilities';
+import { slot, useId, useMergedRefs } from '@fluentui/react-utilities';
 import { useAnnounce } from '@fluentui/react-shared-contexts';
 import type { MessageBarBaseProps, MessageBarBaseState, MessageBarProps, MessageBarState } from './MessageBar.types';
 import { getIntentIcon } from './getIntentIcon';
 import { useMessageBarReflow } from './useMessageBarReflow';
 import { useMessageBarTransitionContext } from '../../contexts/messageBarTransitionContext';
 import { useMotionForwardedRef } from '@fluentui/react-motion';
+
+/**
+ * Returns the text of the body with a space after MessageBarTitle. The styled MessageBarTitle renders that space
+ * with generated content (`::after`), which `textContent` does not include.
+ */
+const getBodyMessage = (body: HTMLElement | null, titleId: string): string => {
+  const message = body?.textContent ?? '';
+  // The ids are compared directly, because an id is not always valid inside a selector
+  const title = Array.from(body?.querySelectorAll('[id]') ?? []).find(element => element.id === titleId);
+
+  if (!body || !title) {
+    return message;
+  }
+
+  const range = body.ownerDocument.createRange();
+  range.selectNodeContents(body);
+  range.setEndAfter(title);
+
+  const messageUpToTitle = range.toString();
+  const messageAfterTitle = message.slice(messageUpToTitle.length);
+
+  if (!messageUpToTitle || !messageAfterTitle || /\s$/.test(messageUpToTitle) || /^\s/.test(messageAfterTitle)) {
+    return message;
+  }
+
+  return `${messageUpToTitle} ${messageAfterTitle}`;
+};
+
+/**
+ * Returns the text of the actions. Each child is read on its own, so that the labels of two actions are not joined
+ * into one word.
+ */
+const getActionsMessage = (actions: HTMLElement | null): string =>
+  Array.from(actions?.childNodes ?? [])
+    .filter(node => node.nodeType !== node.COMMENT_NODE)
+    .map(node => node.textContent?.trim())
+    .filter(Boolean)
+    .join(',');
 
 /**
  * Create the base state required to render MessageBar without design-specific props.
@@ -19,7 +57,7 @@ export const useMessageBarBase_unstable = (
   props: MessageBarBaseProps,
   ref: React.Ref<HTMLDivElement>,
 ): MessageBarBaseState => {
-  const { layout = 'auto', intent = 'info', politeness } = props;
+  const { layout = 'auto', intent = 'info', politeness, icon, bottomReflowSpacer, ...rest } = props;
   const computedPoliteness = politeness ?? (intent === 'info' ? 'polite' : 'assertive');
   const autoReflow = layout === 'auto';
   const { ref: reflowRef, reflowing } = useMessageBarReflow(autoReflow);
@@ -34,12 +72,12 @@ export const useMessageBarBase_unstable = (
   const titleId = useId();
 
   React.useEffect(() => {
-    const bodyMessage = bodyRef.current?.textContent;
-    const actionsMessage = actionsRef.current?.textContent;
+    const bodyMessage = getBodyMessage(bodyRef.current, titleId);
+    const actionsMessage = getActionsMessage(actionsRef.current);
 
     const message = [bodyMessage, actionsMessage].filter(Boolean).join(',');
     announce(message, { polite: computedPoliteness === 'polite', alert: computedPoliteness === 'assertive' });
-  }, [bodyRef, actionsRef, announce, computedPoliteness]);
+  }, [bodyRef, actionsRef, announce, computedPoliteness, titleId]);
 
   return {
     components: {
@@ -48,19 +86,19 @@ export const useMessageBarBase_unstable = (
       bottomReflowSpacer: 'div',
     },
     root: slot.always(
-      getIntrinsicElementProps('div', {
+      {
         ref: useMergedRefs(ref, reflowRef, nodeRef),
         role: 'group',
         'aria-labelledby': titleId,
-        ...props,
-      }),
+        ...rest,
+      },
       { elementType: 'div' },
     ),
-    icon: slot.optional(props.icon, {
+    icon: slot.optional(icon, {
       renderByDefault: true,
       elementType: 'div',
     }),
-    bottomReflowSpacer: slot.optional(props.bottomReflowSpacer, {
+    bottomReflowSpacer: slot.optional(bottomReflowSpacer, {
       renderByDefault: computedLayout === 'multiline',
       elementType: 'div',
     }),

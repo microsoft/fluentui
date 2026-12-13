@@ -1,5 +1,7 @@
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { FluentProvider } from '@fluentui/react-provider';
 import { resetIdsForTests } from '@fluentui/react-utilities';
 import { isConformant } from '../../testing/isConformant';
 import type { IsConformantOptions } from '@fluentui/react-conformance';
@@ -38,6 +40,94 @@ describe('Tooltip', () => {
 
   afterEach(() => {
     resetIdsForTests();
+  });
+
+  it.each(['sibling root', 'nested root', 'foreign portal'])(
+    'leaves unrelated Escape untouched when escapeScope excludes a %s',
+    placement => {
+      const application = React.createRef<HTMLDivElement>();
+      const foreignRegion = React.createRef<HTMLDivElement>();
+      const onVisibleChange = jest.fn();
+      const onOtherKeyDown = jest.fn((event: React.KeyboardEvent) => {
+        const prevented = event.defaultPrevented;
+        event.preventDefault();
+        return prevented;
+      });
+      render(
+        <FluentProvider theme={{}}>
+          <div ref={application}>
+            <Tooltip
+              content="Application A tooltip"
+              relationship="description"
+              visible
+              escapeScope={event =>
+                event.composedPath().includes(application.current!) &&
+                !event.composedPath().includes(foreignRegion.current!)
+              }
+              onVisibleChange={onVisibleChange}
+            >
+              <button>A trigger</button>
+            </Tooltip>
+            <div ref={foreignRegion} />
+          </div>
+        </FluentProvider>,
+      );
+      const otherApplication = (
+        <FluentProvider theme={{}}>
+          <button onKeyDown={onOtherKeyDown}>B control</button>
+        </FluentProvider>
+      );
+      const { unmount } =
+        placement === 'nested root'
+          ? render(otherApplication, { container: foreignRegion.current! })
+          : render(
+              placement === 'foreign portal'
+                ? createPortal(otherApplication, foreignRegion.current!)
+                : otherApplication,
+            );
+      screen.getByText('B control').focus();
+
+      fireEvent.keyDown(screen.getByText('B control'), { key: 'Escape' });
+
+      expect(onOtherKeyDown).toHaveReturnedWith(false);
+      expect(onVisibleChange).not.toHaveBeenCalled();
+      expect(screen.getByRole('tooltip')).toHaveAttribute('data-open');
+      unmount();
+    },
+  );
+
+  it('handles Escape from an owned portal before its enclosing layer', () => {
+    const application = React.createRef<HTMLDivElement>();
+    const portalRegion = React.createRef<HTMLDivElement>();
+    const onVisibleChange = jest.fn();
+    const onOuterKeyDown = jest.fn((event: React.KeyboardEvent) => event.defaultPrevented);
+    render(
+      <div ref={application} onKeyDown={onOuterKeyDown}>
+        <Tooltip
+          content="Application tooltip"
+          relationship="description"
+          visible
+          escapeScope={event =>
+            [application.current, portalRegion.current].some(
+              region => !!region && event.composedPath().includes(region),
+            )
+          }
+          onVisibleChange={onVisibleChange}
+        >
+          <button>Trigger</button>
+        </Tooltip>
+        {createPortal(
+          <div ref={portalRegion}>
+            <button>Owned portal control</button>
+          </div>,
+          document.body,
+        )}
+      </div>,
+    );
+
+    expect(fireEvent.keyDown(screen.getByText('Owned portal control'), { key: 'Escape' })).toBe(false);
+    expect(onVisibleChange).toHaveBeenCalledWith(undefined, { visible: false });
+    expect(onOuterKeyDown).toHaveReturnedWith(true);
   });
 
   it('renders trigger and tooltip content with correct positioning attributes', async () => {

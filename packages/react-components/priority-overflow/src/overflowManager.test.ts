@@ -119,10 +119,12 @@ describe('overflowManager', () => {
       },
     );
 
-    it('does not measure a divider whose group has no items', () => {
-      const manager = createOverflowManager(createObserveOptions());
+    it.each([false, true])('does not measure a divider whose group has no items (measureGap: %s)', measureGap => {
+      const manager = createOverflowManager(createObserveOptions({ measureGap }));
       const divider = createElementWithSize('span', 80);
       const getDividerWidth = jest.fn(() => 80);
+      const getDividerRects = jest.spyOn(divider, 'getClientRects');
+      const getDividerRect = jest.spyOn(divider, 'getBoundingClientRect');
       Object.defineProperty(divider, 'offsetWidth', { configurable: true, get: getDividerWidth });
       manager.addDivider({ groupId: 'missing', element: divider });
       manager.addItem({ id: 'a', priority: 1, element: createElementWithSize('button', 40) });
@@ -131,6 +133,8 @@ describe('overflowManager', () => {
       try {
         manager.forceUpdate();
         expect(getDividerWidth).not.toHaveBeenCalled();
+        expect(getDividerRects).not.toHaveBeenCalled();
+        expect(getDividerRect).not.toHaveBeenCalled();
         expect(getVisibleIds(manager)).toEqual(['a']);
         expect(manager.getSnapshot().groupVisibility).toEqual({});
       } finally {
@@ -202,6 +206,116 @@ describe('overflowManager', () => {
     expect(getVisibleIds(manager)).toEqual(['a', 'b']);
     expect(getInvisibleIds(manager)).toEqual([]);
     expect(manager.getSnapshot().groupVisibility).toEqual({});
+  });
+
+  it.each([false, true])('should restore menu styles after candidate measurement (throws: %s)', throws => {
+    const manager = createOverflowManager(createObserveOptions({ measureGap: true }));
+    const container = createContainer(100);
+    const item = createElementWithSize('button', 40);
+    const menu = createElementWithSize('button', 20);
+    menu.style.cssText = 'display: inline-flex !important; margin-left: 10px;';
+    const cssText = menu.style.cssText;
+    const measurementError = new Error('Measurement failed');
+    const rect = new DOMRect(0, 0, 40, 40);
+
+    jest.spyOn(item, 'getClientRects').mockReturnValue(Object.assign([rect], { item: () => rect }));
+    jest.spyOn(item, 'getBoundingClientRect').mockImplementation(() => {
+      expect(menu.style.display).toBe('none');
+      expect(menu.style.getPropertyPriority('display')).toBe('important');
+      if (throws) {
+        throw measurementError;
+      }
+      return rect;
+    });
+    manager.addItem({ element: item, id: 'a', priority: 1 });
+    manager.addOverflowMenu(menu);
+    manager.observe(container);
+
+    if (throws) {
+      expect(() => manager.forceUpdate()).toThrow(measurementError);
+    } else {
+      manager.forceUpdate();
+      expect(getVisibleIds(manager)).toEqual(['a']);
+    }
+    expect(menu.style.cssText).toBe(cssText);
+    manager.disconnect();
+  });
+
+  it('preserves group and divider transitions through resize, removal and re-registration', () => {
+    const manager = createOverflowManager(createObserveOptions({ padding: 0 }));
+    const container = createContainer(400);
+    const divider = createElementWithSize('div', 10);
+    const otherDivider = createElementWithSize('div', 10);
+    const itemA = { element: createElementWithSize('button', 90), id: 'a', groupId: 'group', priority: 2 };
+    const itemB = { element: createElementWithSize('button', 90), id: 'b', groupId: 'group', priority: 1 };
+    const itemC = { element: createElementWithSize('button', 90), id: 'c', groupId: 'other', priority: 0 };
+
+    manager.addItem(itemA);
+    manager.addItem(itemB);
+    manager.addItem(itemC);
+    manager.addDivider({ element: divider, groupId: 'group' });
+    manager.addDivider({ element: otherDivider, groupId: 'other' });
+    manager.addOverflowMenu(createElementWithSize('button', 20));
+    manager.observe(container);
+
+    const resize = (width: number) => {
+      Object.defineProperty(container, 'clientWidth', { configurable: true, value: width });
+      manager.forceUpdate();
+    };
+
+    resize(400);
+    expect(manager.getSnapshot().groupVisibility).toEqual({ group: 'visible', other: 'visible' });
+    resize(250);
+    expect(getVisibleIds(manager)).toEqual(['a', 'b']);
+    expect(manager.getSnapshot().groupVisibility).toEqual({ group: 'visible', other: 'hidden' });
+    expect(otherDivider.hasAttribute('data-overflowing')).toBe(true);
+    resize(160);
+    expect(getVisibleIds(manager)).toEqual(['a']);
+    expect(manager.getSnapshot().groupVisibility).toEqual({ group: 'overflow', other: 'hidden' });
+    expect(divider.hasAttribute('data-overflowing')).toBe(false);
+    resize(80);
+    expect(getVisibleIds(manager)).toEqual([]);
+    expect(manager.getSnapshot().groupVisibility).toEqual({ group: 'hidden', other: 'hidden' });
+    expect(divider.hasAttribute('data-overflowing')).toBe(true);
+    resize(160);
+    expect(manager.getSnapshot().groupVisibility.group).toBe('overflow');
+    expect(divider.hasAttribute('data-overflowing')).toBe(false);
+
+    manager.removeItem('b');
+    expect(manager.getSnapshot().groupVisibility.group).toBe('visible');
+    manager.removeItem('a');
+    expect(manager.getSnapshot().groupVisibility.group).toBe('hidden');
+    manager.addItem(itemA);
+    expect(manager.getSnapshot().groupVisibility.group).toBe('visible');
+    resize(400);
+    expect(getVisibleIds(manager)).toEqual(['a', 'c']);
+    expect(manager.getSnapshot().groupVisibility).toEqual({ group: 'visible', other: 'visible' });
+    expect(otherDivider.hasAttribute('data-overflowing')).toBe(false);
+    manager.disconnect();
+
+    manager.addItem(itemB);
+    manager.observe(container, { forceUpdate: true });
+    expect(getVisibleIds(manager)).toEqual(['b']);
+    expect(manager.getSnapshot().groupVisibility.group).toBe('visible');
+    manager.disconnect();
+  });
+
+  it('caches zero-sized items for one update without measuring gaps by default', () => {
+    const manager = createOverflowManager(createObserveOptions());
+    const item = createElementWithSize('button', 0);
+    const getWidth = jest.fn(() => 0);
+    Object.defineProperty(item, 'offsetWidth', { configurable: true, get: getWidth });
+    const getRect = jest.spyOn(item, 'getBoundingClientRect');
+    manager.addItem({ element: item, id: 'zero', priority: 0 });
+    manager.observe(createContainer(100));
+
+    manager.forceUpdate();
+    expect(getWidth).toHaveBeenCalledTimes(1);
+    manager.forceUpdate();
+    expect(getWidth).toHaveBeenCalledTimes(2);
+    expect(getRect).not.toHaveBeenCalled();
+    expect(getVisibleIds(manager)).toEqual(['zero']);
+    manager.disconnect();
   });
 
   it('should update snapshot and notify subscribers when options change', () => {
@@ -498,6 +612,38 @@ describe('overflowManager', () => {
     expect(getClientWidth).toHaveBeenCalledTimes(1);
     expect(getVisibleIds(manager)).toHaveLength(2);
     expect(getInvisibleIds(manager)).toHaveLength(1);
+  });
+
+  it('should hide items from the end after an earlier item is removed', () => {
+    const manager = createOverflowManager();
+    const container = createContainer(1000);
+    const ids = ['i0', 'i1', 'i2', 'i3', 'i4', 'i5', 'i6'];
+    const elements = ids.map(() => createElementWithSize('button', 40));
+    container.append(...elements);
+    ids.forEach((id, index) => manager.addItem({ element: elements[index], id, priority: 0 }));
+    manager.observe(container, createObserveOptions({ padding: 0, forceUpdate: true }));
+
+    manager.removeItem('i0');
+    elements[0].remove();
+    Object.defineProperty(container, 'clientWidth', { configurable: true, value: 120 });
+    manager.forceUpdate();
+
+    expect(getInvisibleIds(manager)).toEqual(['i4', 'i5', 'i6']);
+  });
+
+  it('should not keep a removed item after the items were reordered', () => {
+    const manager = createOverflowManager();
+    const container = createContainer(200);
+    const [a, b, c] = [0, 1, 2].map(() => createElementWithSize('button', 40));
+    container.append(a, b, c);
+    manager.addItem({ element: a, id: 'a', priority: 0 });
+    manager.addItem({ element: b, id: 'b', priority: 0 });
+    manager.addItem({ element: c, id: 'c', priority: 0 });
+    manager.observe(container, createObserveOptions({ forceUpdate: true }));
+    container.insertBefore(c, a);
+
+    expect(() => manager.removeItem('b')).not.toThrow();
+    expect(getVisibleIds(manager)).toEqual(['a', 'c']);
   });
 
   it('should remove items through removeItem', () => {

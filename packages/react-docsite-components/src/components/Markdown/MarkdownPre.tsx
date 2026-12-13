@@ -12,8 +12,8 @@ export interface IMarkdownPreProps extends React.HTMLAttributes<HTMLPreElement> 
    * Only enable this for markdown that is fully authored and reviewed by the application's own
    * developers, such as documentation files bundled at build time. **Never** enable it for markdown
    * that any user, tenant, contributor or remote service can influence, and never for markdown
-   * loaded at runtime. If you need to render untrusted markdown, leave this off (the default) or
-   * sanitize the HTML yourself before it reaches this component.
+   * loaded at runtime. Leaving this off (the default) does not make untrusted markdown safe:
+   * sanitize untrusted content with a dedicated HTML sanitizer before it reaches this component.
    */
   enableRenderHtmlBlock?: boolean;
 }
@@ -32,7 +32,8 @@ export const MarkdownPre: React.FunctionComponent<IMarkdownPreProps> = props => 
     enableRenderHtmlBlock &&
     typeof childrenDisplayName === 'string' &&
     childrenDisplayName.indexOf('MarkdownCode') !== -1 &&
-    childrenProps?.className === 'lang-renderhtml' &&
+    typeof childrenProps?.className === 'string' &&
+    childrenProps.className.split(/\s+/).indexOf('lang-renderhtml') !== -1 &&
     typeof childrenProps?.children === 'string'
   ) {
     if (process.env.NODE_ENV !== 'production') {

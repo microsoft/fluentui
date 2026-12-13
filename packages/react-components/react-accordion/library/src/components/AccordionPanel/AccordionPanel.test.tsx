@@ -38,7 +38,8 @@ describe('AccordionPanel', () => {
       <AccordionItemProvider value={mockAccordionItemContextValue({ open: false })}>{children}</AccordionItemProvider>
     );
     const { result } = renderHook(() => useAccordionPanelBase_unstable({}, ref), { wrapper });
-    expect(result.current.root.inert).toBe(true);
+    // React 17 and 18 drop a boolean `inert`, so the base hook passes an empty string there.
+    expect(result.current.root.inert).toBe(parseInt(React.version, 10) >= 19 ? true : '');
     expect(result.current.root.tabIndex).toBe(-1);
   });
 

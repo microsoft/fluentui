@@ -89,7 +89,8 @@ describe('Nav', () => {
     );
 
     expect(result.getByText('Category 1')).toHaveAttribute('aria-expanded', 'true');
-    expect(result.getByText('Category 1')).toHaveAttribute('data-expanded');
+    expect(result.getByText('Category 1')).not.toHaveAttribute('data-expanded');
+    expect(result.getByText('Category 1')).toHaveAttribute('data-open');
     expect(result.getByText('Sub Item 1')).toBeInTheDocument();
   });
 
@@ -112,12 +113,15 @@ describe('Nav', () => {
     // Click to open
     fireEvent.click(result.getByText('Category 1'));
     expect(result.getByText('Category 1')).toHaveAttribute('aria-expanded', 'true');
-    expect(result.getByText('Category 1')).toHaveAttribute('data-expanded');
+    expect(result.getByText('Category 1')).not.toHaveAttribute('data-expanded');
+    expect(result.getByText('Category 1')).toHaveAttribute('data-open');
     expect(result.getByText('Sub Item 1')).toBeInTheDocument();
 
     // Click to close
     fireEvent.click(result.getByText('Category 1'));
     expect(result.getByText('Category 1')).toHaveAttribute('aria-expanded', 'false');
+    expect(result.getByText('Category 1')).not.toHaveAttribute('data-expanded');
+    expect(result.getByText('Category 1')).not.toHaveAttribute('data-open');
     expect(result.queryByText('Sub Item 1')).not.toBeInTheDocument();
   });
 
@@ -224,6 +228,18 @@ describe('Nav', () => {
     expect(link).toHaveAttribute('href', 'https://example.com');
   });
 
+  it('defaults the item icon to decorative', () => {
+    const { getByRole, getByTestId } = render(
+      <Nav>
+        <NavItem value="item" icon={<span data-testid="icon">Icon</span>}>
+          Item
+        </NavItem>
+      </Nav>,
+    );
+    expect(getByRole('button', { name: 'Item' })).toBeInTheDocument();
+    expect(getByTestId('icon').parentElement).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('hides NavCategoryItem expandIcon from assistive technology by default', () => {
     const result = render(
       <Nav>
@@ -252,5 +268,25 @@ describe('Nav', () => {
 
     expect(result.getByRole('button', { name: 'Category 1 expand' })).toBeInTheDocument();
     expect(result.getByAltText('expand').parentElement).toHaveAttribute('aria-hidden', 'false');
+  });
+
+  it('defaults the root role to navigation', () => {
+    const { container } = render(
+      <Nav>
+        <NavItem value="item1">Item 1</NavItem>
+      </Nav>,
+    );
+
+    expect(container.firstElementChild).toHaveAttribute('role', 'navigation');
+  });
+
+  it('lets a consumer role override the default', () => {
+    const { container } = render(
+      <Nav role="none">
+        <NavItem value="item1">Item 1</NavItem>
+      </Nav>,
+    );
+
+    expect(container.firstElementChild).toHaveAttribute('role', 'none');
   });
 });

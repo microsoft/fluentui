@@ -1,4 +1,5 @@
 export { useAnimationFrame } from './useAnimationFrame';
+export { useCallbackRef } from './useCallbackRef';
 export { useApplyScrollbarWidth } from './useApplyScrollbarWidth';
 export type { UseControllableStateOptions } from './useControllableState';
 export { useControllableState } from './useControllableState';

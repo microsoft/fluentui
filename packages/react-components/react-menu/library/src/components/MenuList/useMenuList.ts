@@ -1,13 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import {
-  useMergedRefs,
-  useEventCallback,
-  useControllableState,
-  getIntrinsicElementProps,
-  slot,
-} from '@fluentui/react-utilities';
+import { useMergedRefs, useEventCallback, useControllableState, slot } from '@fluentui/react-utilities';
 import {
   useArrowNavigationGroup,
   useFocusFinders,
@@ -49,6 +43,12 @@ export const useMenuList_unstable = (props: MenuListProps, ref: React.Ref<HTMLEl
   const focusAttributes = useArrowNavigationGroup({ circular: true });
 
   const baseState = useMenuListBase_unstable(props, ref);
+  if (process.env.NODE_ENV !== 'production') {
+    // Development-only check that relies on the `fui-*` classnames of the styled components.
+    // It's okay to disable the ESLint rule because we are checking env variable statically (not at runtime)
+    // eslint-disable-next-line react-hooks/rules-of-hooks, react-hooks/immutability -- decorates the base state
+    baseState.root.ref = useMergedRefs(baseState.root.ref, useValidateNesting('MenuList')) as React.Ref<HTMLDivElement>;
+  }
   // recreate root non-mutatively: merge wrapperRef so the effect below can
   // observe the rendered DOM element, and add Tabster arrow-nav attributes
   const mergedRootRef = useMergedRefs(baseState.root.ref, wrapperRef) as React.Ref<HTMLDivElement>;
@@ -112,6 +112,14 @@ export const useMenuList_unstable = (props: MenuListProps, ref: React.Ref<HTMLEl
  * @param ref - reference to root HTMLElement of MenuList
  */
 export const useMenuListBase_unstable = (props: MenuListProps, ref: React.Ref<HTMLElement>): MenuListState => {
+  const {
+    checkedValues: checkedValuesProp,
+    defaultCheckedValues,
+    hasCheckmarks,
+    hasIcons,
+    onCheckedValueChange,
+    ...rest
+  } = props;
   const triggerId = useMenuContext_unstable(context => context.triggerId);
   const checkedValuesContext = useMenuContext_unstable(context => context.checkedValues);
   const onCheckedValueChangeContext = useMenuContext_unstable(context => context.onCheckedValueChange);
@@ -120,7 +128,6 @@ export const useMenuListBase_unstable = (props: MenuListProps, ref: React.Ref<HT
   const hasMenuContext = useHasParentContext(MenuContext);
 
   const innerRef = React.useRef<HTMLElement>(null);
-  const validateNestingRef = useValidateNesting('MenuList');
 
   const setFocusByFirstCharacter = React.useCallback((e: React.KeyboardEvent<HTMLElement>, itemEl: HTMLElement) => {
     if (!innerRef.current) {
@@ -131,13 +138,12 @@ export const useMenuListBase_unstable = (props: MenuListProps, ref: React.Ref<HT
   }, []);
 
   const [checkedValues, setCheckedValues] = useControllableState({
-    state: props.checkedValues ?? (hasMenuContext ? checkedValuesContext : undefined),
-    defaultState: props.defaultCheckedValues,
+    state: checkedValuesProp ?? (hasMenuContext ? checkedValuesContext : undefined),
+    defaultState: defaultCheckedValues,
     initialState: {},
   });
 
-  const handleCheckedValueChange =
-    props.onCheckedValueChange ?? (hasMenuContext ? onCheckedValueChangeContext : undefined);
+  const handleCheckedValueChange = onCheckedValueChange ?? (hasMenuContext ? onCheckedValueChangeContext : undefined);
 
   const toggleCheckbox = useEventCallback(
     (e: React.MouseEvent | React.KeyboardEvent, name: string, value: string, checked: boolean) => {
@@ -165,20 +171,20 @@ export const useMenuListBase_unstable = (props: MenuListProps, ref: React.Ref<HT
       root: 'div',
     },
     root: slot.always(
-      getIntrinsicElementProps('div', {
+      {
         // FIXME:
         // `ref` is wrongly assigned to be `HTMLElement` instead of `HTMLDivElement`
         // but since it would be a breaking change to fix it, we are casting ref to it's proper type
-        ref: useMergedRefs(ref, innerRef, validateNestingRef) as React.Ref<HTMLDivElement>,
+        ref: useMergedRefs(ref, innerRef) as React.Ref<HTMLDivElement>,
         role: 'menu',
         'aria-labelledby': triggerId,
-        ...props,
-      }),
+        ...rest,
+      },
       { elementType: 'div' },
     ),
     checkedValues,
-    hasIcons: props.hasIcons ?? hasIconsContext ?? false,
-    hasCheckmarks: props.hasCheckmarks ?? hasCheckmarksContext ?? false,
+    hasIcons: hasIcons ?? hasIconsContext ?? false,
+    hasCheckmarks: hasCheckmarks ?? hasCheckmarksContext ?? false,
     hasMenuContext,
     setFocusByFirstCharacter,
     selectRadio,

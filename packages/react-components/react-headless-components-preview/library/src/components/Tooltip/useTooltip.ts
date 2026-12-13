@@ -112,6 +112,7 @@ export const useTooltip = (props: TooltipProps): TooltipState => {
     open: visible,
     listen: 'document',
     when: 'always',
+    scope: props.escapeScope,
     onEscape: () => setVisible(undefined, { visible: false }),
   });
 
