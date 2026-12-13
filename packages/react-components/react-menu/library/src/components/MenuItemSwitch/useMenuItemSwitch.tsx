@@ -43,10 +43,11 @@ export const useMenuItemSwitchBase_unstable = (
   props: MenuItemSwitchProps,
   ref: React.Ref<HTMLDivElement>,
 ): MenuItemSwitchState => {
-  const baseState = useMenuItemCheckboxBase_unstable(props, ref);
+  const { switchIndicator, ...rest } = props;
+  const baseState = useMenuItemCheckboxBase_unstable(rest, ref);
   return {
     ...baseState,
-    switchIndicator: slot.optional(props.switchIndicator, {
+    switchIndicator: slot.optional(switchIndicator, {
       renderByDefault: true,
       elementType: 'span',
     }),

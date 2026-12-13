@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: keep focus() and the refs of the items and of the overflow button working after the bar measures its items again",
+  "packageName": "@fluentui/react",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

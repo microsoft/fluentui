@@ -110,6 +110,38 @@ test.describe('Dropdown', () => {
     await expect(input).toHaveCount(1);
   });
 
+  test('should set `aria-expanded` to "false" on the button control before it is first opened', async ({
+    fastPage,
+  }) => {
+    const { element } = fastPage;
+    const control = element.locator('[role=combobox]');
+
+    await fastPage.setTemplate();
+
+    await expect(control).toHaveAttribute('aria-expanded', 'false');
+
+    await control.click();
+
+    await expect(control).toHaveAttribute('aria-expanded', 'true');
+
+    await control.click();
+
+    await expect(control).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('should set `aria-expanded` to "false" on the input control before it is first opened', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const control = element.locator('[role=combobox]');
+
+    await fastPage.setTemplate({ attributes: { type: 'combobox' } });
+
+    await expect(control).toHaveAttribute('aria-expanded', 'false');
+
+    await control.click();
+
+    await expect(control).toHaveAttribute('aria-expanded', 'true');
+  });
+
   test('should open the dropdown on click', async ({ fastPage }) => {
     const { element } = fastPage;
     const listbox = element.locator(ListboxTagName);

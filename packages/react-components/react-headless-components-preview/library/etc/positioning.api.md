@@ -13,6 +13,9 @@ import { OffsetObject } from '@fluentui/react-positioning';
 import { OffsetShorthand } from '@fluentui/react-positioning';
 import { Position } from '@fluentui/react-positioning';
 import { PositioningBoundary } from '@fluentui/react-positioning';
+import { PositioningConfigurationFn } from '@fluentui/react-positioning';
+import { PositioningConfigurationFnOptions } from '@fluentui/react-positioning';
+import { PositioningConfigurationProvider } from '@fluentui/react-positioning';
 import { PositioningImperativeRef } from '@fluentui/react-positioning';
 import { PositioningOptions } from '@fluentui/react-positioning';
 import { PositioningProps } from '@fluentui/react-positioning';
@@ -49,6 +52,12 @@ export { OffsetShorthand }
 export { Position }
 
 export { PositioningBoundary }
+
+export { PositioningConfigurationFn }
+
+export { PositioningConfigurationFnOptions }
+
+export { PositioningConfigurationProvider }
 
 export { PositioningImperativeRef }
 

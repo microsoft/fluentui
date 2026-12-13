@@ -290,3 +290,24 @@ describe('useTagPickerInput_unstable', () => {
     expect(userKeyDown).toHaveBeenCalledWith(event);
   });
 });
+
+describe('useTagPickerInputBase_unstable root props', () => {
+  it('does not forward component props to the root slot', () => {
+    const ref = React.createRef<HTMLInputElement>();
+    const { result } = renderHook(() => useTagPickerInputBase_unstable({ clearable: true }, ref), {
+      wrapper: wrap(),
+    });
+
+    expect(result.current.root).not.toHaveProperty('clearable');
+  });
+
+  it('does not forward design-only props from the styled hook to the root slot', () => {
+    const ref = React.createRef<HTMLInputElement>();
+    const { result } = renderHook(() => useTagPickerInput_unstable({ appearance: 'underline', clearable: true }, ref), {
+      wrapper: wrap(),
+    });
+
+    expect(result.current.root).not.toHaveProperty('appearance');
+    expect(result.current.root).not.toHaveProperty('clearable');
+  });
+});

@@ -1,8 +1,17 @@
 # Change Log - @fluentui/web-components
 
-<!-- This log was last generated on Thu, 26 Nov 2026 04:08:33 GMT and should not be manually modified. -->
+<!-- This log was last generated on Wed, 09 Dec 2026 04:08:13 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## [3.2.6](https://github.com/microsoft/fluentui/tree/@fluentui/web-components_v3.2.6)
+
+Wed, 09 Dec 2026 04:08:13 GMT 
+[Compare changes](https://github.com/microsoft/fluentui/compare/@fluentui/web-components_v3.2.5..@fluentui/web-components_v3.2.6)
+
+### Patches
+
+- fix: set aria-expanded="false" on the combobox control before the dropdown is first opened ([PR #37340](https://github.com/microsoft/fluentui/pull/37340) by 46439089+harshrajput018@users.noreply.github.com)
 
 ## [3.2.5](https://github.com/microsoft/fluentui/tree/@fluentui/web-components_v3.2.5)
 

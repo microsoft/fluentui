@@ -11,15 +11,19 @@ jest.mock('./utils/computePosition', () => ({
 jest.mock('./utils/createResizeObserver', () => ({
   createResizeObserver: jest.fn((_: Window, callback: ResizeObserverCallback) => {
     resizeObserverCallback = callback;
-    return { observe, unobserve: jest.fn(), disconnect: jest.fn() };
+    return { observe, unobserve, disconnect: jest.fn() };
   }),
 }));
 
 const computePositionMock = computePosition as jest.MockedFunction<typeof computePosition>;
 const observe = jest.fn();
+const unobserve = jest.fn();
 let resizeObserverCallback: ResizeObserverCallback;
-const notifyResize = () =>
-  resizeObserverCallback([{ contentRect: { width: 1, height: 1 } } as ResizeObserverEntry], {} as ResizeObserver);
+const notifyResize = (target?: Element, size = 1) =>
+  resizeObserverCallback(
+    [{ target, contentRect: { width: size, height: size } } as ResizeObserverEntry],
+    {} as ResizeObserver,
+  );
 
 /**
  * Flush the microtask queue.
@@ -32,6 +36,11 @@ const flushMicrotasks = async () => {
     await new Promise(process.nextTick);
   }
 };
+
+const flushFrame = () =>
+  new Promise<void>(resolve => {
+    window.requestAnimationFrame(() => resolve());
+  });
 
 function createTestElements() {
   const container = document.createElement('div');
@@ -49,6 +58,7 @@ describe('createPositionManager', () => {
   beforeEach(() => {
     computePositionMock.mockReset();
     observe.mockReset();
+    unobserve.mockReset();
   });
 
   afterEach(() => {
@@ -385,5 +395,86 @@ describe('createPositionManager', () => {
     notifyResize();
     await flushMicrotasks();
     expect(measure).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not observe the container during an update that a resize notification starts, until the next frame', async () => {
+    computePositionMock.mockResolvedValue({ x: 0, y: 0, placement: 'bottom', ...mockVisibility });
+    const { container, target } = createTestElements();
+    const listener = jest.fn();
+    container.addEventListener(POSITIONING_END_EVENT, listener);
+
+    const manager = createPositionManager({ container, target, arrow: null, strategy: 'fixed' });
+    await flushMicrotasks();
+    observe.mockClear();
+
+    notifyResize(container);
+    await flushMicrotasks();
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(unobserve.mock.calls).toEqual([[container]]);
+    expect(observe).not.toHaveBeenCalled();
+
+    await flushFrame();
+    expect(observe.mock.calls).toEqual([[container]]);
+
+    // Observing it again reports the size that was reported before
+    notifyResize(container);
+    await flushMicrotasks();
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    notifyResize(container, 2);
+    await flushMicrotasks();
+    expect(listener).toHaveBeenCalledTimes(3);
+    manager.dispose();
+  });
+
+  it('updates when observing the container again reports a new size', async () => {
+    computePositionMock.mockResolvedValue({ x: 0, y: 0, placement: 'bottom', ...mockVisibility });
+    const { container, target } = createTestElements();
+    const listener = jest.fn();
+    container.addEventListener(POSITIONING_END_EVENT, listener);
+
+    const manager = createPositionManager({ container, target, arrow: null, strategy: 'fixed' });
+    await flushMicrotasks();
+    notifyResize(container);
+    await flushMicrotasks();
+    await flushFrame();
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    // The update resized it
+    notifyResize(container, 2);
+    await flushMicrotasks();
+    expect(listener).toHaveBeenCalledTimes(3);
+    manager.dispose();
+  });
+
+  it('keeps a measured container observed', async () => {
+    const measure = jest.fn(() => ({ x: 0, y: 0, placement: 'bottom' as PositioningPlacement, ...mockVisibility }));
+    const { container, target } = createTestElements();
+
+    const manager = createPositionManager({ container, target, arrow: null, strategy: 'fixed', measure });
+    await flushMicrotasks();
+    // The first notification doesn't update, as the container was measured before it
+    notifyResize(container);
+    notifyResize(container);
+    await flushMicrotasks();
+    expect(measure).toHaveBeenCalledTimes(2);
+    expect(unobserve).not.toHaveBeenCalled();
+    manager.dispose();
+  });
+
+  it('does not observe the container again once disposed', async () => {
+    computePositionMock.mockResolvedValue({ x: 0, y: 0, placement: 'bottom', ...mockVisibility });
+    const { container, target } = createTestElements();
+    const cancelAnimationFrame = jest.spyOn(window, 'cancelAnimationFrame');
+
+    const manager = createPositionManager({ container, target, arrow: null, strategy: 'fixed' });
+    await flushMicrotasks();
+    observe.mockClear();
+    notifyResize(container);
+    manager.dispose();
+    await flushFrame();
+
+    expect(cancelAnimationFrame).toHaveBeenCalledTimes(1);
+    expect(observe).not.toHaveBeenCalled();
   });
 });

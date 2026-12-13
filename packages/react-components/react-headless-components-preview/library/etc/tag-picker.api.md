@@ -46,7 +46,7 @@ import { OptionGroupState as TagPickerOptionGroupState } from '@fluentui/react-c
 import { TagPickerSize } from '@fluentui/react-tag-picker';
 import { TagPickerSlots } from '@fluentui/react-tag-picker';
 import { TagPickerState } from '@fluentui/react-tag-picker';
-import { useTagPickerContext_unstable } from '@fluentui/react-tag-picker';
+import { useTagPickerContext_unstable as useTagPickerContext } from '@fluentui/react-tag-picker';
 import { useTagPickerContextValues } from '@fluentui/react-tag-picker';
 
 // @public
@@ -207,7 +207,7 @@ export const useTagPicker: (props: TagPickerProps) => TagPickerState;
 // @public
 export const useTagPickerButton: (props: TagPickerButtonProps, ref: React_2.Ref<HTMLButtonElement>) => TagPickerButtonState;
 
-export { useTagPickerContext_unstable }
+export { useTagPickerContext }
 
 export { useTagPickerContextValues }
 

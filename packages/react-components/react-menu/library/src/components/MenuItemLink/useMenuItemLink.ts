@@ -2,7 +2,7 @@
 
 import type * as React from 'react';
 import type { ExtractSlotProps, Slot } from '@fluentui/react-utilities';
-import { getIntrinsicElementProps, slot } from '@fluentui/react-utilities';
+import { slot } from '@fluentui/react-utilities';
 import type { MenuItemLinkProps, MenuItemLinkState } from './MenuItemLink.types';
 import { useMenuItem_unstable } from '../MenuItem/useMenuItem';
 import { useMenuItemBase_unstable } from '../MenuItem/useMenuItemBase';
@@ -26,7 +26,12 @@ export const useMenuItemLink_unstable = (
   // FIXME: casting because the root slot changes from div to a,
   // ideal solution would be to extract common logic from useMenuItem_unstable root
   // and use it in both without assuming element type
-  const _props = { ...props, ...(baseState.root as ExtractSlotProps<Slot<'a'>>), ref, tabIndex: props.tabIndex };
+  const _props = {
+    ...getAnchorProps(props),
+    ...(baseState.root as ExtractSlotProps<Slot<'a'>>),
+    ref,
+    tabIndex: props.tabIndex,
+  };
 
   return {
     ...baseState,
@@ -36,10 +41,10 @@ export const useMenuItemLink_unstable = (
       root: 'a',
     },
     root: slot.always(
-      getIntrinsicElementProps('a', {
+      {
         role: 'menuitem',
         ..._props,
-      }),
+      },
       { elementType: 'a' },
     ),
   };
@@ -57,7 +62,12 @@ export const useMenuItemLinkBase_unstable = (
   ref: React.Ref<HTMLAnchorElement>,
 ): MenuItemLinkState => {
   const baseState = useMenuItemBase_unstable(props as MenuItemProps, null);
-  const _props = { ...props, ...(baseState.root as ExtractSlotProps<Slot<'a'>>), ref, tabIndex: props.tabIndex };
+  const _props = {
+    ...getAnchorProps(props),
+    ...(baseState.root as ExtractSlotProps<Slot<'a'>>),
+    ref,
+    tabIndex: props.tabIndex,
+  };
 
   return {
     ...baseState,
@@ -67,11 +77,19 @@ export const useMenuItemLinkBase_unstable = (
       root: 'a',
     },
     root: slot.always(
-      getIntrinsicElementProps('a', {
+      {
         role: 'menuitem',
         ..._props,
-      }),
+      },
       { elementType: 'a' },
     ),
   };
+};
+
+/**
+ * Leaves out the slot and component props of MenuItemLink, which are not attributes of its anchor.
+ */
+const getAnchorProps = (props: MenuItemLinkProps) => {
+  const { icon, content, secondaryContent, checkmark, disabled, ...anchorProps } = props;
+  return anchorProps;
 };

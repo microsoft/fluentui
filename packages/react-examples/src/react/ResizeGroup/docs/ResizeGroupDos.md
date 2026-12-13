@@ -2,3 +2,4 @@
 - Ensure that result of rendering the data returned by onReduceData is actually smaller than the previous data.
 - Include a cacheKey in your data to improve performance. Two objects with the same cacheKey are assumed to have the same width, so the ResizeGroup will only store one measurement per resize group.
 - Implement onGrowData for improved performance when the container for the resize group increases in size.
+- Provide data with a cacheKey that has not been used before when something other than the data has changed the size of the content, for example a style sheet. The ResizeGroup keeps the measurement of each cacheKey, also after `remeasure`.

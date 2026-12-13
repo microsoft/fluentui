@@ -75,7 +75,6 @@ export const usePopover = (props: PopoverProps): PopoverState => {
   const arrowRef = React.useRef<HTMLDivElement>(null);
 
   const generatedSurfaceId = useId('fui-popover-surface-');
-  const surfaceId = props.id ?? generatedSurfaceId;
 
   const positioning = usePositioning(resolvePositioningShorthand(props.positioning));
 
@@ -122,6 +121,9 @@ export const usePopover = (props: PopoverProps): PopoverState => {
     popoverSurface = children[0];
   }
 
+  // Keep the trigger's references in sync with a consumer-provided surface id.
+  const surfaceId = (popoverSurface?.props as { id?: string } | undefined)?.id ?? props.id ?? generatedSurfaceId;
+
   return {
     open,
     setOpen,
@@ -161,6 +163,12 @@ export const usePopoverContextValues = (state: PopoverState): PopoverContextValu
     surfaceId,
   } = state;
 
+  // Stable, so the trigger and surface selecting `context.positioning` don't re-render on every Popover render.
+  const positioningContext = React.useMemo(
+    () => ({ targetRef: positioning.targetRef, containerRef: positioning.containerRef }),
+    [positioning.targetRef, positioning.containerRef],
+  );
+
   return {
     popover: {
       open,
@@ -173,10 +181,7 @@ export const usePopoverContextValues = (state: PopoverState): PopoverContextValu
       openOnContext,
       withArrow,
       inertTrapFocus,
-      positioning: {
-        targetRef: positioning.targetRef,
-        containerRef: positioning.containerRef,
-      },
+      positioning: positioningContext,
       surfaceId,
     },
   };
