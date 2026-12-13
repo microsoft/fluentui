@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: avoid a ResizeObserver loop error when an update resizes the container",
+  "packageName": "@fluentui/react-positioning",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

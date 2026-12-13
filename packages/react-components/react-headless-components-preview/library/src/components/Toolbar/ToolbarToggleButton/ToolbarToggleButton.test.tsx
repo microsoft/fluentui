@@ -1,9 +1,23 @@
 import * as React from 'react';
 import { render } from '@testing-library/react';
+import { isConformant } from '../../../testing/isConformant';
 import { Toolbar } from '../Toolbar';
 import { ToolbarToggleButton } from './ToolbarToggleButton';
 
+const ToolbarWrapper = ({ children }: { children?: React.ReactNode }) => (
+  <Toolbar aria-label="Text formatting">{children}</Toolbar>
+);
+
 describe('ToolbarToggleButton', () => {
+  isConformant({
+    Component: ToolbarToggleButton,
+    displayName: 'ToolbarToggleButton',
+    requiredProps: { name: 'format', value: 'bold', children: 'Bold' },
+    renderOptions: { wrapper: ToolbarWrapper },
+    getTargetElement: result => result.getByRole('button'),
+    disabledTests: ['has-top-level-file-extra'],
+  });
+
   it('renders unchecked by default', () => {
     const { getAllByRole } = render(
       <Toolbar>

@@ -24,3 +24,5 @@ export {
   getPlacementString,
   resolvePositioningShorthand,
 } from './hooks/usePositioning';
+export { PositioningConfigurationProvider } from '@fluentui/react-positioning';
+export type { PositioningConfigurationFn, PositioningConfigurationFnOptions } from '@fluentui/react-positioning';

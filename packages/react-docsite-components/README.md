@@ -8,7 +8,10 @@ Components and utilities used to build internal documentation sites and inner lo
 
 `Markdown` is intended for developer-authored documentation bundled at build time. It supports
 embedded HTML and custom components; it is not an HTML sanitizer. Do not pass untrusted or
-user-supplied Markdown without first sanitizing it with a dedicated HTML sanitizer. Leaving
+user-supplied Markdown without first sanitizing it with a dedicated HTML sanitizer. The
+default `markdown-to-jsx` tag filter escapes tags such as `script`, `iframe`, and `style`,
+even when component overrides are provided for them. Supported documentation HTML and
+component overrides still render normally. Leaving
 `enableRenderHtmlBlock` off (the default) does not make untrusted content safe. The deprecated
 `enableRenderHtmlBlock` option must only be enabled for documentation authored and reviewed by
 your application's own developers.

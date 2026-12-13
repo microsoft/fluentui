@@ -121,24 +121,44 @@ describe('Markdown HTML attributes', () => {
     expect(getByRole('button').className).toContain('ms-mdButton');
   });
 
-  it('preserves trusted embedded HTML', () => {
-    const { getByTitle } = render(
-      <Markdown>{'<iframe title="Report" src="https://example.com/report"></iframe>'}</Markdown>,
+  it('preserves supported embedded documentation HTML and the default image override', () => {
+    const { container, getByRole } = render(
+      <Markdown>
+        {'<div class="ms-Grid"><div class="ms-Grid-row">' +
+          '<img alt="Report" src="https://example.com/report.png" /></div></div>'}
+      </Markdown>,
     );
 
-    expect(getByTitle('Report').tagName).toBe('IFRAME');
-    expect(getByTitle('Report').getAttribute('src')).toBe('https://example.com/report');
+    expect(container.querySelector('.ms-Grid > .ms-Grid-row')).not.toBeNull();
+    expect(getByRole('img', { name: 'Report' }).getAttribute('src')).toBe('https://example.com/report.png');
+    expect(container.querySelector('.ms-mdImage img')).toBe(getByRole('img', { name: 'Report' }));
   });
 
   it('preserves component overrides for embedded HTML', () => {
+    const img = jest.fn((_props: React.ImgHTMLAttributes<HTMLImageElement>) => null);
+
+    render(<Markdown overrides={{ img }}>{'<img alt="Report" src="https://example.com/report.png" />'}</Markdown>);
+
+    expect(img).toHaveBeenCalled();
+    expect(img.mock.calls[0][0].src).toBe('https://example.com/report.png');
+  });
+
+  it.each(['script', 'iframe', 'style'])('escapes %s tags using the default tag filter', tag => {
+    const source = `<${tag}>Filtered content</${tag}>`;
+    const { container } = render(<Markdown>{source}</Markdown>);
+
+    expect(container.querySelector(tag)).toBeNull();
+    expect(container.textContent).toBe(source);
+  });
+
+  it('does not bypass tag filtering for component overrides', () => {
     const iframe = jest.fn((_props: React.IframeHTMLAttributes<HTMLIFrameElement>) => null);
+    const source = '<iframe title="Report" src="https://example.com/report"></iframe>';
 
-    render(
-      <Markdown overrides={{ iframe }}>{'<iframe title="Report" src="https://example.com/report"></iframe>'}</Markdown>,
-    );
+    const { container } = render(<Markdown overrides={{ iframe }}>{source}</Markdown>);
 
-    expect(iframe).toHaveBeenCalled();
-    expect(iframe.mock.calls[0][0].src).toBe('https://example.com/report');
+    expect(iframe).not.toHaveBeenCalled();
+    expect(container.textContent).toBe(source);
   });
 
   it('preserves Markdown formatting and links', () => {

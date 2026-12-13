@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { getIntrinsicElementProps, useId, useMergedRefs, slot } from '@fluentui/react-utilities';
+import { useId, useMergedRefs, slot } from '@fluentui/react-utilities';
 import { useActiveDescendantContext } from '@fluentui/react-aria';
 import { CheckmarkFilled, Checkmark12Filled } from '@fluentui/react-icons';
 import { useListboxContext_unstable } from '../../contexts/ListboxContext';
@@ -24,7 +24,7 @@ function getTextString(text: string | undefined, children: React.ReactNode) {
   });
 
   // warn if an Option has non-string children and no text prop
-  if (hasNonStringChild) {
+  if (process.env.NODE_ENV !== 'production' && hasNonStringChild) {
     // eslint-disable-next-line no-console
     console.warn('Provide a `text` prop to Option components when they contain non-string children.');
   }
@@ -64,7 +64,7 @@ export const useOption_unstable = (props: OptionProps, ref: React.Ref<HTMLElemen
  * @param ref - reference to root HTMLElement of Option
  */
 export const useOptionBase_unstable = (props: OptionProps, ref: React.Ref<HTMLElement>): OptionState => {
-  const { children, disabled, text, value } = props;
+  const { children, disabled, text, value, checkIcon, ...rest } = props;
   const optionRef = React.useRef<HTMLElement>(null);
   const optionText = getTextString(text, children);
   const optionValue = value ?? optionText;
@@ -122,7 +122,7 @@ export const useOptionBase_unstable = (props: OptionProps, ref: React.Ref<HTMLEl
       checkIcon: 'span',
     },
     root: slot.always(
-      getIntrinsicElementProps('div', {
+      {
         // FIXME:
         // `ref` is wrongly assigned to be `HTMLElement` instead of `HTMLDivElement`
         // but since it would be a breaking change to fix it, we are casting ref to it's proper type
@@ -130,12 +130,13 @@ export const useOptionBase_unstable = (props: OptionProps, ref: React.Ref<HTMLEl
         'aria-disabled': disabled ? ('true' as const) : undefined,
         id,
         ...semanticProps,
-        ...props,
+        ...rest,
+        children,
         onClick,
-      }),
+      },
       { elementType: 'div' },
     ),
-    checkIcon: slot.optional(props.checkIcon, {
+    checkIcon: slot.optional(checkIcon, {
       renderByDefault: true,
       defaultProps: {
         'aria-hidden': 'true',

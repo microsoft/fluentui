@@ -2,14 +2,7 @@
 
 import * as React from 'react';
 import type { ExtractSlotProps, Slot } from '@fluentui/react-utilities';
-import {
-  elementContains,
-  getIntrinsicElementProps,
-  slot,
-  useEventCallback,
-  useId,
-  useMergedRefs,
-} from '@fluentui/react-utilities';
+import { elementContains, slot, useEventCallback, useId, useMergedRefs } from '@fluentui/react-utilities';
 import { useFluent_unstable } from '@fluentui/react-shared-contexts';
 import { useFieldContext_unstable } from '@fluentui/react-field';
 import { ChevronDownRegular } from '@fluentui/react-icons';
@@ -35,7 +28,14 @@ export const useTagPickerControlBase_unstable = (
   props: TagPickerControlBaseProps,
   ref: React.Ref<HTMLDivElement>,
 ): TagPickerControlBaseState => {
-  const { toggleOn = 'mousedown' } = props;
+  const {
+    toggleOn = 'mousedown',
+    expandIcon: expandIconProp,
+    secondaryAction: secondaryActionProp,
+    // the root always renders its own children
+    dangerouslySetInnerHTML: _dangerouslySetInnerHTML,
+    ...rest
+  } = props;
   const pendingOpen = React.useRef<boolean | undefined>(undefined);
   const targetRef = useTagPickerContext_unstable(ctx => ctx.targetRef);
   const triggerRef = useTagPickerContext_unstable(ctx => ctx.triggerRef);
@@ -54,7 +54,7 @@ export const useTagPickerControlBase_unstable = (
   const expandIconRef = React.useRef<HTMLSpanElement>(null);
   const asideRef = React.useRef<HTMLSpanElement>(null);
 
-  const secondaryAction = slot.optional(props.secondaryAction, {
+  const secondaryAction = slot.optional(secondaryActionProp, {
     elementType: 'span',
   });
   const secondaryActionRef = useMergedRefs(secondaryInnerActionRef, secondaryAction?.ref);
@@ -62,7 +62,7 @@ export const useTagPickerControlBase_unstable = (
     secondaryAction.ref = secondaryActionRef;
   }
 
-  const expandIcon = slot.optional(props.expandIcon, {
+  const expandIcon = slot.optional(expandIconProp, {
     defaultProps: {
       'aria-expanded': open,
       'aria-disabled': disabled ? 'true' : undefined,
@@ -147,10 +147,10 @@ export const useTagPickerControlBase_unstable = (
       aside: 'span',
     },
     root: slot.always(
-      getIntrinsicElementProps('div', {
+      {
         ref: useMergedRefs(ref, targetRef, innerRef),
         'aria-owns': open && !noPopover ? popoverId : undefined,
-        ...props,
+        ...rest,
         onMouseDown: handleMouseDown,
         ...(toggleOn === 'click' && {
           onMouseDownCapture: handleMouseDownCapture,
@@ -159,7 +159,7 @@ export const useTagPickerControlBase_unstable = (
           onMouseLeave: handleMouseLeave,
           onPointerCancel: handlePointerCancel,
         }),
-      }),
+      },
       { elementType: 'div' },
     ),
     aside,
@@ -226,28 +226,42 @@ function useTagPickerControlAsideWidth(
   asideRef: React.Ref<HTMLSpanElement> | undefined,
 ): React.Ref<HTMLSpanElement> {
   const { targetDocument } = useFluent_unstable();
-  const rafIdRef = React.useRef<number | null>(null);
+  const pendingFrameRef = React.useRef<{ id: number; targetWindow: Window } | null>(null);
+  const cancelPendingFrame = React.useCallback(() => {
+    const frame = pendingFrameRef.current;
+    if (frame !== null) {
+      frame.targetWindow.cancelAnimationFrame(frame.id);
+      pendingFrameRef.current = null;
+    }
+  }, []);
+  const cancelOnDetach = React.useCallback(
+    (element: HTMLSpanElement | null) => {
+      if (element === null) {
+        cancelPendingFrame();
+      }
+    },
+    [cancelPendingFrame],
+  );
 
   const observerRef = useResizeObserverRef<HTMLSpanElement>(([entry]) => {
     const targetWindow = targetDocument?.defaultView;
 
     if (targetWindow) {
-      rafIdRef.current = targetWindow.requestAnimationFrame(() => {
-        rootRef.current?.style.setProperty(tagPickerControlAsideWidthToken, `${entry.contentRect.width}px`);
-      });
+      cancelPendingFrame();
+      const frame = {
+        targetWindow,
+        id: targetWindow.requestAnimationFrame(() => {
+          if (pendingFrameRef.current === frame) {
+            pendingFrameRef.current = null;
+            rootRef.current?.style.setProperty(tagPickerControlAsideWidthToken, `${entry.contentRect.width}px`);
+          }
+        }),
+      };
+      pendingFrameRef.current = frame;
     }
   });
-  const mergedAsideRef = useMergedRefs(observerRef, asideRef);
-
-  React.useEffect(() => {
-    const targetWindow = targetDocument?.defaultView;
-
-    return () => {
-      if (rafIdRef.current && targetWindow) {
-        targetWindow.cancelAnimationFrame(rafIdRef.current);
-      }
-    };
-  }, [targetDocument]);
+  // Ref detach tracks DOM removal without cancelling the initial measurement during effect replay.
+  const mergedAsideRef = useMergedRefs(observerRef, asideRef, cancelOnDetach);
 
   return mergedAsideRef;
 }

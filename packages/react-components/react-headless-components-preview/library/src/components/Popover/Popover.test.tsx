@@ -1,14 +1,48 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { render, fireEvent, waitFor, act } from '@testing-library/react';
+import { renderHook } from '@testing-library/react-hooks';
 import userEvent from '@testing-library/user-event';
 import { Popover } from './Popover';
 import { PopoverTrigger } from './PopoverTrigger/PopoverTrigger';
 import { PopoverSurface } from './PopoverSurface/PopoverSurface';
 import { usePopoverContext } from './popoverContext';
-import { usePopover } from './usePopover';
+import { usePopover, usePopoverContextValues } from './usePopover';
 
 describe('Popover', () => {
+  describe('surface id', () => {
+    it.each([
+      { name: 'uses the surface id', surfaceId: 'help', popoverId: undefined, expectedId: 'help' },
+      { name: 'falls back to the Popover id', surfaceId: undefined, popoverId: 'outer', expectedId: 'outer' },
+      { name: 'prefers the surface id over the Popover id', surfaceId: 'help', popoverId: 'outer', expectedId: 'help' },
+      {
+        name: 'generates an id when neither is given',
+        surfaceId: undefined,
+        popoverId: undefined,
+        expectedId: undefined,
+      },
+    ])('$name', ({ surfaceId, popoverId, expectedId }) => {
+      const { getByRole } = render(
+        <Popover open id={popoverId}>
+          <PopoverTrigger>
+            <button>Trigger</button>
+          </PopoverTrigger>
+          <PopoverSurface id={surfaceId}>Body</PopoverSurface>
+        </Popover>,
+      );
+      const surface = getByRole('group', { hidden: true });
+      const trigger = getByRole('button', { name: 'Trigger' });
+
+      if (expectedId) {
+        expect(surface).toHaveAttribute('id', expectedId);
+      } else {
+        expect(surface.id).toMatch(/^fui-popover-surface-/);
+      }
+      expect(trigger).toHaveAttribute('aria-controls', surface.id);
+      expect(trigger).toHaveAttribute('aria-details', surface.id);
+    });
+  });
+
   it('ignores the removed trapFocus prop and opens non-modally', () => {
     const showModal = jest.spyOn(HTMLDialogElement.prototype, 'showModal');
     try {
@@ -631,5 +665,22 @@ describe('Popover', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('keeps the positioning context value identity across renders', () => {
+    const { result, rerender } = renderHook(
+      ({ open }: { open: boolean }) => {
+        const state = usePopover({ open, children: <div /> });
+        return usePopoverContextValues(state).popover.positioning;
+      },
+      { initialProps: { open: false } },
+    );
+    const first = result.current;
+
+    rerender({ open: false });
+    expect(result.current).toBe(first);
+
+    rerender({ open: true });
+    expect(result.current).toBe(first);
   });
 });

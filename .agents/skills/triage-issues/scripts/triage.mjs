@@ -9,6 +9,14 @@ export const repo = 'microsoft/fluentui';
 export const triageLabel = 'Needs: Triage :mag:';
 const loginPattern = /^[a-z\d](?:[a-z\d-]*[a-z\d])?$/i;
 const classifications = ['bug', 'feature', 'question', 'a11y', 'needs-repro', 'duplicate', 'not-an-issue'];
+const productLabels = new Set([
+  'Fluent UI react-components (v9)',
+  'Fluent UI react (v8)',
+  'Fluent UI WC (v3)',
+  'web-components',
+  'Fluent UI vNext',
+  'Package: charting',
+]);
 const authorityFailure = message => /\b(?:401|403)\b|bad credentials|resource not accessible/i.test(message);
 export const automationMarker = '<!-- triage-issues:automated -->';
 const automationFooter = `\n\n---\n${automationMarker}\n<sub>Automated SHIELD triage by the Fluent UI \`triage-issues\` skill. A maintainer reviews any open follow-ups.</sub>`;
@@ -421,6 +429,11 @@ function validatePlan(plan, options) {
     numbers.add(issue.number);
     assert(classifications.includes(issue.classification), 'Missing issue classification');
     assert(
+      issue.owner_team === undefined ||
+        (typeof issue.owner_team === 'string' && /^@[a-z\d-]+\/[a-z\d-]+$/i.test(issue.owner_team)),
+      'owner_team must be an @organization/team name, not an assignee',
+    );
+    assert(
       Array.isArray(issue.needs_human_followup) &&
         issue.needs_human_followup.every(reason => typeof reason === 'string' && reason.trim()),
       'needs_human_followup must be a list of reasons',
@@ -585,7 +598,12 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
     }),
   );
   for (const original of plan.issues) {
-    const result = { number: original.number, actions: [], followups: [...original.needs_human_followup] };
+    const result = {
+      number: original.number,
+      ...(original.owner_team ? { owner_team: original.owner_team } : {}),
+      actions: [],
+      followups: [...original.needs_human_followup],
+    };
     const closesIssue = original.actions.some(action => action.kind === 'close');
     const progressIntact = (issue, discussion) =>
       result.actions
@@ -640,6 +658,13 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         reason = 'Discussion conversion is unavailable through this helper; a maintainer must convert it';
       } else if (action.kind === 'add_label' && action.value === "Resolution: Can't Repro" && !options.approved) {
         reason = "Headless non-reproduction needs a human decision; do not apply Resolution: Can't Repro";
+      } else if (
+        action.kind === 'add_label' &&
+        action.value === 'Needs: Author Feedback' &&
+        original.validation.result === 'does_not_repro' &&
+        !options.approved
+      ) {
+        reason = 'Unattended non-reproduction must retain triage; Needs: Author Feedback triggers its removal';
       } else if (
         action.kind === 'add_label' &&
         action.value.startsWith('Resolution:') &&
@@ -747,6 +772,17 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         break;
       }
       expectedState = before.state;
+      if (
+        original.owner_team &&
+        action.kind === 'remove_label' &&
+        action.value === triageLabel &&
+        !before.labels.some(label => labels.has(label) && (/^Component: \S/.test(label) || productLabels.has(label)))
+      ) {
+        const reason = 'Team routing needs a verified component or product label; retain triage';
+        result.followups.push(reason);
+        result.actions.push({ ...action, status: 'skipped', reason });
+        continue;
+      }
       if (done(action, before, beforeComments)) {
         if (
           action.kind === 'comment' &&

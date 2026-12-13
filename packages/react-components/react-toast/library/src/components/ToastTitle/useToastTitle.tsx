@@ -3,7 +3,7 @@
 import * as React from 'react';
 
 import { CheckmarkCircleFilled, DiamondDismissFilled, InfoFilled, WarningFilled } from '@fluentui/react-icons';
-import { getIntrinsicElementProps, slot } from '@fluentui/react-utilities';
+import { slot } from '@fluentui/react-utilities';
 import { useBackgroundAppearance } from '@fluentui/react-shared-contexts';
 
 import type { ToastTitleBaseProps, ToastTitleBaseState, ToastTitleProps, ToastTitleState } from './ToastTitle.types';
@@ -19,25 +19,31 @@ export const useToastTitleBase_unstable = (
   props: ToastTitleBaseProps,
   ref: React.Ref<HTMLElement>,
 ): ToastTitleBaseState => {
+  const {
+    action,
+    media,
+    // the root always renders its own children
+    dangerouslySetInnerHTML: _dangerouslySetInnerHTML,
+    ...rest
+  } = props;
   const { intent, titleId } = useToastContainerContext();
 
   return {
-    action: slot.optional(props.action, { elementType: 'div' }),
+    action: slot.optional(action, { elementType: 'div' }),
     components: { root: 'div', media: 'div', action: 'div' },
-    media: slot.optional(props.media, {
+    media: slot.optional(media, {
       renderByDefault: !!intent,
       elementType: 'div',
     }),
     root: slot.always(
-      getIntrinsicElementProps('div', {
+      {
         // FIXME:
         // `ref` is wrongly assigned to be `HTMLElement` instead of `HTMLDivElement`
         // but since it would be a breaking change to fix it, we are casting ref to it's proper type
         ref: ref as React.Ref<HTMLDivElement>,
-        children: props.children,
         id: titleId,
-        ...props,
-      }),
+        ...rest,
+      },
       { elementType: 'div' },
     ),
     intent,

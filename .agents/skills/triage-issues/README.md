@@ -19,7 +19,7 @@ Unattended, authorized by the host-provided requesting task issue:
 /triage-issues --repo microsoft/fluentui --account PUBLIC_GITHUB_LOGIN --apply --task REQUESTING_ISSUE_NUMBER
 ```
 
-`--apply` authorizes validation of selected repro candidates and application of supported results
+`--apply` authorizes validation of every repro candidate and application of supported results
 only after the helper verifies the task. It always requires explicit `--repo microsoft/fluentui`,
 `--account LOGIN` and `--task NUMBER`. The task number must be the issue supplied by the host for
 this run. Never select, create or edit an issue to make authorization pass.
@@ -52,7 +52,10 @@ does not switch accounts, install a browser, alter credentials or expand access.
 
 After merge, the **deployment owner** must update the checkout, refresh the host's skill catalog
 and reload `triage-issues`, or start a fresh session. Verify normal loader discovery in that fresh
-headless environment, then exercise a controlled authorized run. Updating files
+headless environment. The on-duty maintainer must then start a daily SHIELD run from a fresh task
+issue, not retry an old worktree. That run must show a validated bug with an outcome comment and a
+team-routed bug without `Needs: Triage :mag:`, or explain why no issue qualified. Do not run that live
+acceptance check during implementation. Updating files
 does not refresh an existing session. Do not test by editing the live backlog without separate
 authorization. PR publication is not deployment or proof of a merged rollout.
 
@@ -116,12 +119,13 @@ selected issue in `plan.json`:
 {
   "classification": "bug",
   "product": "v9",
+  "owner_team": "@microsoft/cxe-prg",
   "validation_candidate": false,
   "validation": {
     "result": "not_selected",
-    "reason": "The report includes a root-cause diff."
+    "reason": "The reported failure requires VoiceOver; headless Chrome cannot observe it."
   },
-  "needs_human_followup": [],
+  "needs_human_followup": ["Accessibility owner: verify the reported VoiceOver behavior."],
   "actions": [
     {
       "kind": "add_label",
@@ -130,15 +134,15 @@ selected issue in `plan.json`:
       "independent": true
     },
     {
-      "kind": "assign",
-      "value": "individual-owner-login",
-      "evidence": "Exact package ownership from the checked-out CODEOWNERS entry.",
+      "kind": "add_label",
+      "value": "Fluent UI react-components (v9)",
+      "evidence": "The report targets a v9 component owned by @microsoft/cxe-prg in CODEOWNERS.",
       "independent": true
     },
     {
       "kind": "remove_label",
       "value": "Needs: Triage :mag:",
-      "evidence": "Classification and ownership are resolved; no human decision remains.",
+      "evidence": "Remove only after routing is verified and the VoiceOver follow-up is resolved.",
       "independent": false
     }
   ]
@@ -158,15 +162,48 @@ verify that prose claims are true. Unknown labels and unverified individual assi
 `needs_human_followup` contains concrete reasons and the next owner, not a boolean. Any follow-up
 blocks closure, resolution labels and triage removal. A `needs-human-review` label blocks all writes.
 
-For browser validation, record `repros`, `does_not_repro` or `cannot_determine` only after the
-actual attempt, with URL, browser, steps and artifact paths. `repro.mjs` rejects URLs outside its
+When CODEOWNERS names only teams, keep `assignees` empty and record the owning team in `owner_team`,
+not `needs_human_followup`. A verified component or product label is sufficient routing. The helper
+permits team-routed triage removal only after such a label is present and verified against the live
+label list, including labels successfully applied earlier in the run. Without it, or with any other
+follow-up, retain triage and explain why. Teams are still rejected as individual assignees. Report
+"routed to @microsoft/cxe-prg via `Component: X`" with the actual team and label. In the example above,
+the independent labels can apply, but the VoiceOver follow-up keeps triage.
+
+Every bug with an allowlisted repro URL or behavior a hosted Storybook story can show is a validation
+candidate unless headless Chrome cannot observe it. Unattended runs validate every candidate.
+An author's root-cause analysis or suggested fix is not a reason to skip. For bugs, `not_selected`
+must name one of these limits: performance/memory/timing, assistive technology, Edge-only/Safari-only/
+mobile-only behavior, real user gestures/timing, or a repro outside the allowlist with no supported
+Storybook alternative. Non-bugs have nothing to reproduce.
+
+For browser validation, record `repros` or `does_not_repro` only after an actual attempt, with public
+URL, browser, viewport, steps and private artifact paths. Record `cannot_determine` for an inconclusive
+attempt or a tool limit that prevents it. `repro.mjs` rejects URLs outside its
 allowlist before starting a browser; that is `cannot_determine` with a follow-up, not a reason to
 open the link another way. Unsupported requirements that
 prevent an attempt are `cannot_determine`, not `does_not_repro`. Use `not_selected` with a reason
-when no attempt was selected. Unattended `does_not_repro` cannot close or apply `Resolution: Can't Repro`.
+when a bug meets a skip reason above, or for non-bugs. An interactive operator declining candidate
+validation is an unattempted `cannot_determine` with a follow-up. Unattended `does_not_repro` cannot
+close or apply `Resolution: Can't Repro`, and must retain triage for a human.
+Do not add `Needs: Author Feedback` for unattended non-repros: `.github/policies/botRules.yml`
+removes triage when that label is added. The helper rejects that action for unattended non-repros.
 In interactive mode a new explicit approval can decide that candidate; an inconclusive attempt
 still requires follow-up. Keep evidence through the job's retention period and include a reachable
 job-artifact link when available. Never imply local screenshots were attached to GitHub.
+
+For `repros` and `does_not_repro`, draft a public outcome with the existing `comment` action and
+`independent: true`, even when another follow-up keeps triage. Include browser, viewport, public URL,
+steps run and observed behavior. Confirm observed bugs without promising a fix or date. For a
+non-repro, neutrally say the steps did not show the problem and ask for more detail or a minimal
+repro. For `cannot_determine` due to tool limits, post no validation comment; summarize the limit
+instead. Use the helper's existing deduplication, footer and readback. Comments must contain no
+local paths, private notes or internal links.
+
+The Step 6 summary must list each issue's validation result and reason (or skip reason), public URL
+and short evidence description, link to any posted outcome comment (or why none was posted), routed
+team and label, and remaining follow-ups with their next owners. Keep local artifact paths in the
+private run log, not public output.
 
 ## Applying and resuming
 
@@ -275,6 +312,8 @@ task-issue authorization before validation and writes, reordered arguments and l
 the complete daily task body (including the skill file path), mutable embedded-call options,
 interactive approval and hostile content, task/identity/permission failures, uncertain repros and
 human holds, unsupported conversion, readback failures, lost responses, concurrent changes,
-idempotent resumes, the comment footer, deferral of issues waiting on others and the repro URL
+idempotent resumes, team-only routing with verified labels and other follow-ups, rejection of team
+assignees, independent validation comments and the unattended author-feedback guard, the comment
+footer, deferral of issues waiting on others and the repro URL
 allowlist. Real browser installation, real GitHub writes and discovery by a freshly
 started host skill loader remain deployment checks; unit tests do not establish those.

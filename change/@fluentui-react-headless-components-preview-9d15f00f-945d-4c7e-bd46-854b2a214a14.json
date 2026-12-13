@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "feat: add an escapeScope predicate to isolate Tooltip Escape handling across applications, including portals",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "dmytrokirpa@microsoft.com"
+}

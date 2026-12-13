@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { render } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { isConformant } from '../../testing/isConformant';
 import { Drawer } from './Drawer';
 import { InlineDrawer } from './InlineDrawer';
@@ -57,6 +58,20 @@ describe('Drawer', () => {
     expect(drawer.tagName).toBe('DIV');
     expect(drawer).not.toHaveAttribute('modalType');
     expect(drawer).not.toHaveAttribute('modaltype');
+  });
+
+  it('supports a slot render function for the root', () => {
+    const renderRoot = jest.fn((Component: React.ElementType, props: object) => (
+      <section data-testid="wrapper">
+        <Component {...props}>Inline content</Component>
+      </section>
+    ));
+    const props = { type: 'inline', open: true, children: renderRoot } as unknown as DrawerProps;
+    const result = render(<Drawer {...props} />);
+
+    expect(renderRoot).toHaveBeenCalledTimes(1);
+    expect(renderRoot).toHaveBeenCalledWith(InlineDrawer, expect.objectContaining({ open: true }));
+    expect(result.getByTestId('wrapper')).toContainElement(result.getByText('Inline content'));
   });
 
   it('exposes the Drawer context through the headless API', () => {
@@ -138,5 +153,168 @@ describe('InlineDrawer', () => {
     const heading = result.getByRole('heading', { name: 'Inline title' });
 
     expect(heading).not.toHaveAttribute('id', '');
+  });
+
+  it('makes a closed drawer that stays mounted inert, and restores it when opened', () => {
+    const ref = React.createRef<HTMLElement>();
+    const result = render(
+      <InlineDrawer ref={ref} unmountOnClose={false}>
+        <button>Inside</button>
+      </InlineDrawer>,
+    );
+    const drawer = result.getByText('Inside').parentElement!;
+
+    expect(ref.current).toBe(drawer);
+    expect(drawer).toHaveAttribute('aria-hidden', 'true');
+    expect(drawer).toHaveAttribute('inert', '');
+    expect(drawer).not.toHaveAttribute('hidden');
+
+    result.rerender(
+      <InlineDrawer ref={ref} unmountOnClose={false} open>
+        <button>Inside</button>
+      </InlineDrawer>,
+    );
+
+    expect(ref.current).toBe(drawer);
+    expect(drawer).not.toHaveAttribute('aria-hidden');
+    expect(drawer).not.toHaveAttribute('inert');
+
+    result.rerender(
+      <InlineDrawer ref={ref} unmountOnClose={false} open={false}>
+        <button>Inside</button>
+      </InlineDrawer>,
+    );
+
+    expect(drawer).toHaveAttribute('aria-hidden', 'true');
+    expect(drawer).toHaveAttribute('inert', '');
+  });
+
+  it('does not make an open drawer inert', () => {
+    const result = render(<InlineDrawer open>Open drawer</InlineDrawer>);
+
+    expect(result.getByText('Open drawer')).not.toHaveAttribute('inert');
+  });
+
+  it('keeps a consumer inert added while closed when the drawer opens', () => {
+    const result = render(<InlineDrawer unmountOnClose={false}>Drawer</InlineDrawer>);
+    const drawer = result.getByText('Drawer');
+
+    result.rerender(
+      <InlineDrawer unmountOnClose={false} inert>
+        Drawer
+      </InlineDrawer>,
+    );
+    expect(drawer).toHaveAttribute('inert', '');
+
+    result.rerender(
+      <InlineDrawer unmountOnClose={false} inert open>
+        Drawer
+      </InlineDrawer>,
+    );
+    expect(drawer).not.toHaveAttribute('aria-hidden');
+    expect(drawer).toHaveAttribute('inert', '');
+
+    result.rerender(
+      <InlineDrawer unmountOnClose={false} open>
+        Drawer
+      </InlineDrawer>,
+    );
+    expect(drawer).not.toHaveAttribute('inert');
+  });
+
+  it('stays inert when the consumer removes inert while closed', () => {
+    const result = render(
+      <InlineDrawer unmountOnClose={false} inert>
+        Drawer
+      </InlineDrawer>,
+    );
+    const drawer = result.getByText('Drawer');
+
+    expect(drawer).toHaveAttribute('inert', '');
+
+    result.rerender(<InlineDrawer unmountOnClose={false}>Drawer</InlineDrawer>);
+    expect(drawer).toHaveAttribute('aria-hidden', 'true');
+    expect(drawer).toHaveAttribute('inert', '');
+
+    result.rerender(
+      <InlineDrawer unmountOnClose={false} open>
+        Drawer
+      </InlineDrawer>,
+    );
+    expect(drawer).not.toHaveAttribute('inert');
+  });
+
+  it('makes a new root element inert when `as` changes while closed', () => {
+    const result = render(
+      <InlineDrawer unmountOnClose={false} as="div">
+        Drawer
+      </InlineDrawer>,
+    );
+    expect(result.getByText('Drawer').tagName).toBe('DIV');
+
+    result.rerender(
+      <InlineDrawer unmountOnClose={false} as="aside">
+        Drawer
+      </InlineDrawer>,
+    );
+    const drawer = result.getByText('Drawer');
+
+    expect(drawer.tagName).toBe('ASIDE');
+    expect(drawer).toHaveAttribute('aria-hidden', 'true');
+    expect(drawer).toHaveAttribute('inert', '');
+  });
+
+  it('renders inert in the server markup of a closed drawer that stays mounted', () => {
+    const container = document.createElement('div');
+    container.innerHTML = renderToStaticMarkup(<InlineDrawer unmountOnClose={false}>Drawer</InlineDrawer>);
+    const drawer = container.firstElementChild!;
+
+    expect(drawer).toHaveAttribute('aria-hidden', 'true');
+    expect(drawer).toHaveAttribute('inert', '');
+  });
+
+  it('keeps a consumer inert in the server markup of an open drawer', () => {
+    const container = document.createElement('div');
+    container.innerHTML = renderToStaticMarkup(
+      <InlineDrawer open inert>
+        Drawer
+      </InlineDrawer>,
+    );
+    const drawer = container.firstElementChild!;
+
+    expect(drawer).not.toHaveAttribute('aria-hidden');
+    expect(drawer).toHaveAttribute('inert', '');
+  });
+
+  it('calls a callback ref with the element, and detaches it on unmount', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const calls: (HTMLElement | null)[] = [];
+    const cleanup = jest.fn();
+    const supportsRefCleanup = parseInt(React.version.split('.')[0], 10) >= 19;
+    // React 18 warns in development when a callback ref returns a function, so cleanup is only returned on React 19+
+    const callbackRef = jest.fn((node: HTMLElement | null) => {
+      calls.push(node);
+      return supportsRefCleanup ? cleanup : undefined;
+    });
+    const result = render(
+      <InlineDrawer open ref={callbackRef}>
+        Drawer
+      </InlineDrawer>,
+    );
+
+    expect(calls).toEqual([result.getByText('Drawer')]);
+    expect(consoleError).not.toHaveBeenCalled();
+
+    result.unmount();
+    consoleError.mockRestore();
+
+    if (supportsRefCleanup) {
+      // React 19 calls the cleanup function returned by the ref instead of calling the ref with `null`.
+      expect(cleanup).toHaveBeenCalledTimes(1);
+      expect(calls).toHaveLength(1);
+    } else {
+      expect(calls).toHaveLength(2);
+      expect(calls[1]).toBeNull();
+    }
   });
 });

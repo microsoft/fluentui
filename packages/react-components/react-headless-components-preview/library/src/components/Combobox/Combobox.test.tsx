@@ -132,3 +132,51 @@ describe('Combobox', () => {
     expect(options[2]).not.toHaveAttribute('data-disabled');
   });
 });
+
+describe('Combobox DOM attributes', () => {
+  it('does not render component props on the root or the input', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { container, getByRole } = render(
+      <Combobox
+        aria-label="Options"
+        className="custom"
+        clearable
+        defaultOpen={false}
+        defaultSelectedOptions={['1']}
+        defaultValue="Option 1"
+        disableAutoFocus
+        freeform
+        name="choice"
+        onActiveOptionChange={jest.fn()}
+        onOpenChange={jest.fn()}
+        onOptionSelect={jest.fn()}
+        placeholder="Pick one"
+        positioning="below"
+        style={{ width: 100 }}
+      >
+        <Option value="1">Option 1</Option>
+      </Combobox>,
+    );
+
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+
+    const root = container.firstElementChild as HTMLElement;
+    expect(
+      root
+        .getAttributeNames()
+        .filter(name => !name.startsWith('data-'))
+        .sort(),
+    ).toEqual(['class', 'style']);
+    // an input takes the placeholder as an attribute
+    expect(getByRole('combobox').getAttributeNames().sort()).toEqual([
+      'aria-expanded',
+      'aria-label',
+      'name',
+      'placeholder',
+      'role',
+      'type',
+      'value',
+    ]);
+  });
+});
