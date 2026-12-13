@@ -1607,4 +1607,52 @@ describe('Menu in a scrolled container', () => {
       expect(itemRect.bottom).to.be.at.most(footerRect.top - 10 + 1);
     });
   });
+
+  it('scrolls to the element in a shadow root that a host with delegatesFocus gives the focus to', () => {
+    // Tabster does not look into the shadow root here, so the host is the first focusable element of the menu. Focusing
+    // it moves the focus to the button at the end of its shadow root, which is taller than the menu.
+    const attachDelegatingShadowRoot = (host: HTMLDivElement | null) => {
+      if (!host || host.shadowRoot) {
+        return;
+      }
+      const doc = host.ownerDocument;
+      const spacer = doc.createElement('div');
+      spacer.style.height = '200px';
+      const button = doc.createElement('button');
+      button.id = 'delegating-button';
+      button.textContent = 'Menu button';
+      host.attachShadow({ mode: 'open', delegatesFocus: true }).append(spacer, button);
+    };
+
+    mount(
+      <Menu>
+        <MenuTrigger disableButtonEnhancement>
+          <button id="delegating-trigger">Open menu</button>
+        </MenuTrigger>
+        <MenuPopover id="delegating-popover" style={{ maxHeight: '100px', overflowY: 'auto' }}>
+          <div style={{ height: '300px' }}>Details</div>
+          <div id="delegating-host" tabIndex={0} ref={attachDelegatingShadowRoot} />
+          <MenuList>
+            <MenuItem>Action 1</MenuItem>
+          </MenuList>
+        </MenuPopover>
+      </Menu>,
+    );
+    cy.get('#delegating-trigger').focus().realPress('Enter');
+    cy.get('#delegating-host').should($host => {
+      expect($host[0].shadowRoot?.activeElement?.id).to.equal('delegating-button');
+    });
+    cy.get('#delegating-popover').then($popover => {
+      cy.get('#delegating-host')
+        .shadow()
+        .find('#delegating-button')
+        .then($button => {
+          const popoverRect = $popover[0].getBoundingClientRect();
+          const buttonRect = $button[0].getBoundingClientRect();
+          expect($popover[0].scrollTop).to.be.greaterThan(0);
+          expect(buttonRect.top).to.be.at.least(popoverRect.top);
+          expect(buttonRect.bottom).to.be.at.most(popoverRect.bottom);
+        });
+    });
+  });
 });

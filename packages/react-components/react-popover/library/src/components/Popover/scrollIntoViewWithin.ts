@@ -7,7 +7,7 @@
  *
  * @internal
  */
-export function scrollIntoViewWithin(element: HTMLElement, container: HTMLElement): void {
+export function scrollIntoViewWithin(element: Element, container: HTMLElement): void {
   let parent = getComposedParent(element);
   while (parent && parent !== container) {
     parent = getComposedParent(parent);

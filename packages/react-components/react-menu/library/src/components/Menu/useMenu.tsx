@@ -417,7 +417,13 @@ const useMenuOpenState = (
     // it could scroll a container the menu is mounted in. Only the menu's own scroll containers scroll to the focused
     // element. Positioning then places the menu next to the trigger.
     firstFocusable.focus({ preventScroll: true });
-    scrollIntoViewWithin(firstFocusable, menuPopover);
+    // Focusing a shadow host with `delegatesFocus` moves the focus into its shadow root, so scroll to the element that
+    // has the focus.
+    let focusedElement: Element = firstFocusable;
+    while (focusedElement.shadowRoot?.activeElement) {
+      focusedElement = focusedElement.shadowRoot.activeElement;
+    }
+    scrollIntoViewWithin(focusedElement, menuPopover);
   }, [findFirstFocusable, state.menuPopoverRef]);
 
   const firstMount = useFirstMount();

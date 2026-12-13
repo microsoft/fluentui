@@ -189,7 +189,13 @@ export const usePopover_unstable = (props: PopoverProps): PopoverState => {
       // scroll to the focused element. Positioning then places the popover next to the trigger.
       if (firstFocusable) {
         firstFocusable.focus({ preventScroll: true });
-        scrollIntoViewWithin(firstFocusable, contentElement);
+        // Focusing a shadow host with `delegatesFocus` moves the focus into its shadow root, so scroll to the element
+        // that has the focus.
+        let focusedElement: Element = firstFocusable;
+        while (focusedElement.shadowRoot?.activeElement) {
+          focusedElement = focusedElement.shadowRoot.activeElement;
+        }
+        scrollIntoViewWithin(focusedElement, contentElement);
       }
 
       if (shouldFocusContainer) {

@@ -467,6 +467,52 @@ describe('Popover', () => {
       });
     });
 
+    it('scrolls to the element in a shadow root that a host with delegatesFocus gives the focus to', () => {
+      // Tabster does not look into the shadow root here, so the host is the first focusable element of the popover.
+      // Focusing it moves the focus to the button at the end of its shadow root, which is taller than the popover.
+      const attachDelegatingShadowRoot = (host: HTMLDivElement | null) => {
+        if (!host || host.shadowRoot) {
+          return;
+        }
+        const doc = host.ownerDocument;
+        const spacer = doc.createElement('div');
+        spacer.style.height = '200px';
+        const button = doc.createElement('button');
+        button.id = 'delegating-button';
+        button.textContent = 'Popover button';
+        host.attachShadow({ mode: 'open', delegatesFocus: true }).append(spacer, button);
+      };
+
+      mount(
+        <Popover trapFocus>
+          <PopoverTrigger disableButtonEnhancement>
+            <button id="delegating-trigger">Open popover</button>
+          </PopoverTrigger>
+          <PopoverSurface
+            id="delegating-surface"
+            aria-label="Details"
+            style={{ maxHeight: '100px', overflowY: 'auto' }}
+          >
+            <div style={{ height: '300px' }}>Details</div>
+            <div id="delegating-host" tabIndex={0} ref={attachDelegatingShadowRoot} />
+          </PopoverSurface>
+        </Popover>,
+      );
+      cy.get('#delegating-trigger').focus().realPress('Enter');
+      cy.get('#delegating-host').should($host => {
+        expect($host[0].shadowRoot?.activeElement?.id).to.equal('delegating-button');
+      });
+      cy.get('#delegating-surface').then($surface => {
+        cy.get('#delegating-host')
+          .shadow()
+          .find('#delegating-button')
+          .then($button => {
+            expect($surface[0].scrollTop).to.be.greaterThan(0);
+            expectInView($button[0], [$surface[0]]);
+          });
+      });
+    });
+
     describe('with the shadow DOM API of tabster', () => {
       type WindowWithTabsterShadowDOMAPI = Window & { __tabsterShadowDOMAPI?: ReturnType<typeof getShadowDOMAPI> };
 
