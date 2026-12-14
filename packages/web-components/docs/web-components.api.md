@@ -3473,6 +3473,8 @@ export const RadioDefinition: PartialFASTElementDefinition;
 // @public
 export class RadioGroup extends BaseRadioGroup {
     // (undocumented)
+    checkRadio(index?: number, shouldEmit?: boolean): void;
+    // (undocumented)
     disconnectedCallback(): void;
     // (undocumented)
     radiosChanged(prev: Radio[] | undefined, next: Radio[] | undefined): void;
