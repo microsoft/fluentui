@@ -47,7 +47,19 @@ export const useSpinner_unstable = (props: SpinnerProps, ref: React.Ref<HTMLElem
  * @param ref - User provided ref to be passed to the Spinner component.
  */
 export const useSpinnerBase_unstable = (props: SpinnerBaseProps, ref: React.Ref<HTMLElement>): SpinnerBaseState => {
-  const { delay = 0, labelPosition = 'after', role = 'progressbar', label, spinner, spinnerTail, ...rest } = props;
+  const {
+    delay = 0,
+    labelPosition = 'after',
+    role = 'progressbar',
+    label,
+    spinner,
+    spinnerTail,
+    rotationMotion,
+    tailMotion,
+    leadArcMotion,
+    trailArcMotion,
+    ...rest
+  } = props;
   const baseId = useId('spinner');
 
   const nativeRoot = slot.always(
@@ -107,19 +119,19 @@ export const useSpinnerBase_unstable = (props: SpinnerBaseProps, ref: React.Ref<
     spinner: spinnerShortHand,
     spinnerTail: slot.always(spinnerTail, { elementType: 'span' }),
     label: labelShorthand,
-    rotationMotion: motionSlot(props.rotationMotion, {
+    rotationMotion: motionSlot(rotationMotion, {
       elementType: SpinnerRotation,
       defaultProps: {},
     }),
-    tailMotion: motionSlot(props.tailMotion, {
+    tailMotion: motionSlot(tailMotion, {
       elementType: SpinnerTailMotion,
       defaultProps: {},
     }),
-    leadArcMotion: motionSlot(props.leadArcMotion, {
+    leadArcMotion: motionSlot(leadArcMotion, {
       elementType: SpinnerLeadArcMotion,
       defaultProps: {},
     }),
-    trailArcMotion: motionSlot(props.trailArcMotion, {
+    trailArcMotion: motionSlot(trailArcMotion, {
       elementType: SpinnerTrailArcMotion,
       defaultProps: {},
     }),
