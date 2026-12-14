@@ -184,13 +184,19 @@ describe('DataGridSelectionCell', () => {
   });
 
   it.each([
-    { position: 1, radioIndicator: undefined, expectedPosition: '1', expectedSetSize: '1' },
+    { position: 1, radioIndicator: undefined, expectedPosition: '1', expectedSetSize: '3' },
     { position: undefined, radioIndicator: undefined, expectedPosition: null, expectedSetSize: null },
-    { position: 1, radioIndicator: { 'aria-posinset': 8 }, expectedPosition: '8', expectedSetSize: '1' },
+    { position: 1, radioIndicator: { 'aria-posinset': 2 }, expectedPosition: '2', expectedSetSize: '3' },
+    { position: 1, radioIndicator: { 'aria-posinset': 8 }, expectedPosition: '8', expectedSetSize: null },
+    { position: 3, radioIndicator: { 'aria-setsize': 2 }, expectedPosition: null, expectedSetSize: '2' },
+    { position: 3, radioIndicator: { 'aria-setsize': -1 }, expectedPosition: '3', expectedSetSize: '-1' },
   ])(
-    'sets a valid position for the base hook when the row position is $position',
+    'sets a valid position for the base hook when the row position is $position and radioIndicator is $radioIndicator',
     ({ position, radioIndicator, expectedPosition, expectedSetSize }) => {
-      const ctx = mockDataGridContext({ items: ['Alpha'] }, { selection: { selectionMode: 'single' } });
+      const ctx = mockDataGridContext(
+        { items: ['Alpha', 'Bravo', 'Charlie'] },
+        { selection: { selectionMode: 'single' } },
+      );
       const BaseSelectionCell = ({
         radioIndicator: indicator,
       }: Pick<DataGridSelectionCellBaseProps, 'radioIndicator'>) =>

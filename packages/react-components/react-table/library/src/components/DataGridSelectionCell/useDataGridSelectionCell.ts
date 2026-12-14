@@ -106,9 +106,19 @@ const applyRadioPosition = <TState extends DataGridSelectionCellBaseState | Data
   position: number | undefined,
   setSize: number,
 ): TState => {
-  if (state.type === 'radio' && state.radioIndicator && position !== undefined) {
-    state.radioIndicator['aria-posinset'] ??= position;
-    state.radioIndicator['aria-setsize'] ??= setSize;
+  if (state.type !== 'radio' || !state.radioIndicator || position === undefined) {
+    return state;
+  }
+
+  const radioIndicator = state.radioIndicator;
+  const posInSet = radioIndicator['aria-posinset'] ?? position;
+  const size = radioIndicator['aria-setsize'] ?? setSize;
+
+  // Consumer values always win, but an inferred value is only added when the pair stays valid.
+  // An aria-setsize of -1 means the total is unknown.
+  if (size === -1 || posInSet <= size) {
+    radioIndicator['aria-posinset'] = posInSet;
+    radioIndicator['aria-setsize'] = size;
   }
 
   return state;
