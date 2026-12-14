@@ -1,7 +1,7 @@
 import { attr, FASTElement, observable } from '@microsoft/fast-element';
 import { getElementsByIdRefs } from '../patterns/aria-globals.js';
 import { toggleState } from '../utils/element-internals.js';
-import { AnchorARIAElementMappings, type AnchorTarget } from './anchor-button.options.js';
+import { AnchorARIAElementMappings, AnchorAttributes, type AnchorTarget } from './anchor-button.options.js';
 
 /**
  * An Anchor Custom HTML Element.
@@ -448,14 +448,23 @@ export class BaseAnchor extends FASTElement {
   }
 
   /**
-   * Sets reflected ARIA properties on the internal anchor when the corresponding properties on the host change.
+   * Synchronizes navigation attributes and reflected ARIA properties to the internal anchor when the corresponding
+   * properties on the host change.
    *
    * @param source - The source object that triggered the change
    * @param property - The property that changed
    * @internal
    */
   public handleChange(source?: this, property?: string) {
+    if (!property) {
+      return;
+    }
+
     if (property === 'control') {
+      Object.values(AnchorAttributes).forEach(attribute => {
+        this.syncControlAttribute(attribute);
+      });
+
       this.updateFocusVisibleState();
 
       if (this.attributeQueue) {
@@ -473,18 +482,43 @@ export class BaseAnchor extends FASTElement {
       return;
     }
 
-    const mapping = AnchorARIAElementMappings.get(property!);
+    if (property in AnchorAttributes) {
+      this.syncControlAttribute(property as AnchorAttributes);
+      return;
+    }
+
+    const mapping = AnchorARIAElementMappings.get(property);
     if (!mapping) {
       return;
     }
 
     if (!this.control) {
-      (this.attributeQueue ??= new Set()).add(property!);
+      (this.attributeQueue ??= new Set()).add(property);
       return;
     }
 
     const [sourceProperty, targetProperty] = mapping;
     this.control[targetProperty] = getElementsByIdRefs(this, this[sourceProperty]);
+  }
+
+  /**
+   * Writes a navigation attribute to the internal anchor immediately.
+   *
+   * @param attribute - The attribute to synchronize
+   * @internal
+   *
+   * @privateRemarks
+   * Template bindings update the anchor asynchronously. A native anchor reads its attributes when it is activated, so
+   * changes made just before or during a click must already be on the control.
+   */
+  private syncControlAttribute(attribute: AnchorAttributes): void {
+    const value = this[attribute];
+
+    if (value === null || value === undefined) {
+      this.control?.removeAttribute(attribute);
+    } else {
+      this.control?.setAttribute(attribute, value);
+    }
   }
 
   /**

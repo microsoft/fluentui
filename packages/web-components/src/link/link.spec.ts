@@ -355,6 +355,37 @@ test.describe('Link', () => {
     });
   });
 
+  test.describe('should navigate to an href changed in the same task', () => {
+    test('before a programmatic click', async ({ fastPage, page }) => {
+      const { element } = fastPage;
+
+      await fastPage.setTemplate({ attributes: { href: '#old' } });
+
+      await element.evaluate((node: Link) => {
+        node.href = '#new';
+        node.click();
+      });
+
+      await expect(page).toHaveURL(/#new$/);
+    });
+
+    test('inside a click listener', async ({ fastPage, page }) => {
+      const { element } = fastPage;
+
+      await fastPage.setTemplate({ attributes: { href: '#old' } });
+
+      await element.evaluate((node: Link) => {
+        node.addEventListener('click', () => {
+          node.href = '#new';
+        });
+      });
+
+      await element.click();
+
+      await expect(page).toHaveURL(/#new$/);
+    });
+  });
+
   test.describe('should navigate and emit a single click event', () => {
     test('on pointer click', async ({ fastPage, page }) => {
       const { element } = fastPage;
