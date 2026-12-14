@@ -16,12 +16,19 @@ const mount = (element: JSXElement) => {
 
 const popoverContentSelector = '[role="group"]';
 
+// A forwarding wrapper that sets disabledFocusable on its inner Button from a prop of its own
+const WrappedButton = React.forwardRef<HTMLButtonElement, ButtonProps & { busy?: boolean }>(
+  ({ busy, ...props }, ref) => <Button {...props} ref={ref} disabledFocusable={busy} />,
+);
+
 const FocusableGroupExample = ({
   becomesDisabledFocusable = false,
   renderFunction = false,
+  wrapper = false,
 }: {
   becomesDisabledFocusable?: boolean;
   renderFunction?: boolean;
+  wrapper?: boolean;
 }) => {
   const groupAttributes = useFocusableGroup({ tabBehavior: 'limited-trap-focus' });
   const [open, setOpen] = React.useState(false);
@@ -45,6 +52,10 @@ const FocusableGroupExample = ({
         <PopoverTrigger>
           {renderFunction ? (
             renderTrigger
+          ) : wrapper ? (
+            <WrappedButton id="trigger" busy={disabledFocusable}>
+              Trigger
+            </WrappedButton>
           ) : (
             <Button id="trigger" disabledFocusable={disabledFocusable}>
               Trigger
@@ -57,40 +68,59 @@ const FocusableGroupExample = ({
   );
 };
 
+// Tabster handles Escape in a focusable group in a timeout
+const tabsterEscapeWait = 100;
+
+const closesAndKeepsFocusThenLeavesGroup = (element: JSXElement) => {
+  mount(element);
+
+  cy.get('#trigger').focus().realPress('Enter');
+  cy.get(popoverContentSelector).should('exist');
+  cy.realPress('Escape');
+  cy.get(popoverContentSelector).should('not.exist');
+  cy.wait(tabsterEscapeWait);
+  cy.get('#trigger').should('have.focus');
+  cy.realPress('Escape');
+  cy.get('#group').should('have.focus');
+};
+
+// A disabledFocusable button drops its key handlers, so the trigger does not close the popover on Escape
+const leavesGroupAndStaysOpen = (element: JSXElement) => {
+  mount(element);
+
+  cy.get('#trigger').focus().realPress('Enter');
+  cy.get(popoverContentSelector).should('exist');
+  cy.get('#trigger').should('have.attr', 'aria-disabled', 'true').and('have.focus');
+  cy.realPress('Escape');
+  cy.get('#group').should('have.focus');
+  cy.wait(tabsterEscapeWait);
+  cy.get(popoverContentSelector).should('exist');
+};
+
 describe('PopoverTrigger', () => {
   describe('inside a focusable group', () => {
     it('should close on Escape and keep focus on the trigger, then leave the group on the next Escape', () => {
-      mount(<FocusableGroupExample />);
-
-      cy.get('#trigger').focus().realPress('Enter');
-      cy.get(popoverContentSelector).should('exist');
-      cy.realPress('Escape');
-      cy.get(popoverContentSelector).should('not.exist');
-      // Tabster handles Escape in a focusable group in a timeout, so wait before checking that focus stayed
-      cy.wait(100);
-      cy.get('#trigger').should('have.focus');
-      cy.realPress('Escape');
-      cy.get('#group').should('have.focus');
+      closesAndKeepsFocusThenLeavesGroup(<FocusableGroupExample />);
     });
 
-    it('should leave the group on Escape when the trigger becomes disabledFocusable while open', () => {
-      mount(<FocusableGroupExample becomesDisabledFocusable />);
-
-      cy.get('#trigger').focus().realPress('Enter');
-      cy.get(popoverContentSelector).should('exist');
-      cy.get('#trigger').should('have.attr', 'aria-disabled', 'true').and('have.focus');
-      cy.realPress('Escape');
-      cy.get('#group').should('have.focus');
+    it('should close on Escape and keep focus on a trigger from a render function, then leave the group', () => {
+      closesAndKeepsFocusThenLeavesGroup(<FocusableGroupExample renderFunction />);
     });
 
-    it('should leave the group on Escape when a trigger from a render function becomes disabledFocusable while open', () => {
-      mount(<FocusableGroupExample becomesDisabledFocusable renderFunction />);
+    it('should close on Escape and keep focus on a wrapped trigger, then leave the group', () => {
+      closesAndKeepsFocusThenLeavesGroup(<FocusableGroupExample wrapper />);
+    });
 
-      cy.get('#trigger').focus().realPress('Enter');
-      cy.get(popoverContentSelector).should('exist');
-      cy.get('#trigger').should('have.attr', 'aria-disabled', 'true').and('have.focus');
-      cy.realPress('Escape');
-      cy.get('#group').should('have.focus');
+    it('should leave the group on Escape and stay open when the trigger becomes disabledFocusable while open', () => {
+      leavesGroupAndStaysOpen(<FocusableGroupExample becomesDisabledFocusable />);
+    });
+
+    it('should leave the group on Escape and stay open when a trigger from a render function becomes disabledFocusable while open', () => {
+      leavesGroupAndStaysOpen(<FocusableGroupExample becomesDisabledFocusable renderFunction />);
+    });
+
+    it('should leave the group on Escape and stay open when a wrapped trigger becomes disabledFocusable while open', () => {
+      leavesGroupAndStaysOpen(<FocusableGroupExample becomesDisabledFocusable wrapper />);
     });
   });
 });

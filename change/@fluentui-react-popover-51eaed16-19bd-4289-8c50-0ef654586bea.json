@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix: Escape on the trigger of an open Popover does not trigger tabster actions",
+  "comment": "fix: Escape on the trigger of an open Popover closes it and keeps focus on the trigger inside a focusable group",
   "packageName": "@fluentui/react-popover",
   "email": "171317405+jakesalvesen@users.noreply.github.com",
   "dependentChangeType": "patch"

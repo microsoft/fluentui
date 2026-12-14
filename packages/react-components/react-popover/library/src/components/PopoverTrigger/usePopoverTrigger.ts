@@ -1,6 +1,6 @@
 'use client';
 
-import type * as React from 'react';
+import * as React from 'react';
 import {
   applyTriggerPropsToChildren,
   getTriggerChild,
@@ -9,7 +9,8 @@ import {
   useMergedRefs,
   useEventCallback,
 } from '@fluentui/react-utilities';
-import { useMergedTabsterAttributes_unstable, useModalAttributes, useTabsterAttributes } from '@fluentui/react-tabster';
+import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
+import { TabsterMoveFocusEventName, type TabsterMoveFocusEvent, useModalAttributes } from '@fluentui/react-tabster';
 import { usePopoverContext_unstable } from '../../popoverContext';
 import type { PopoverTriggerProps, PopoverTriggerState } from './PopoverTrigger.types';
 import { useARIAButtonProps } from '@fluentui/react-aria';
@@ -35,21 +36,31 @@ export const usePopoverTrigger_unstable = (props: PopoverTriggerProps): PopoverT
   const openOnContext = usePopoverContext_unstable(context => context.openOnContext);
   const { triggerAttributes } = useModalAttributes();
 
-  // Opt the trigger out of tabster's Escape handling while the popover is open. The trigger closes the popover on
-  // Escape and keeps the focus, so without this tabster would also escape a parent groupper and move the focus away.
-  // A trigger with `openOnContext` gets no Escape handler, and a `disabledFocusable` button such as Button drops it
-  // when it renders a `<button>`, so both keep tabster's handling. As an anchor (`as="a"`), such a button keeps it.
-  // The hook cannot see the props of the element that a render function returns, so a trigger from a render function
-  // keeps tabster's handling as well.
-  const mayDropEscapeHandler =
-    !child ||
-    ('disabledFocusable' in child.props &&
-      !!child.props.disabledFocusable &&
-      (!('as' in child.props) || child.props.as === undefined || child.props.as === 'button'));
-  const ignoreEscapeKeyAttribute = useTabsterAttributes({
-    focusable: { ignoreKeydown: { Escape: open && !openOnContext && !mayDropEscapeHandler } },
-  });
-  const tabsterAttributes = useMergedTabsterAttributes_unstable(triggerAttributes, ignoreEscapeKeyAttribute);
+  const { targetDocument } = useFluent();
+  // The Escape keydown on which the trigger closed the popover.
+  const handledEscapeRef = React.useRef<KeyboardEvent | null>(null);
+
+  // In a focusable group, tabster moves the focus from the trigger to the group on Escape. It queues that move while
+  // the keydown is in the capture phase and dispatches `tabster:movefocus` before it moves the focus. The trigger
+  // closes the popover on Escape and keeps the focus, so the move is canceled for an Escape that the trigger handled.
+  // A trigger without an Escape handler, such as one with `openOnContext` or a `disabledFocusable` button that drops
+  // its key handlers, never handles one, so tabster moves the focus as before.
+  React.useEffect(() => {
+    if (!targetDocument) {
+      return;
+    }
+
+    const onTabsterMoveFocus = (e: TabsterMoveFocusEvent) => {
+      if (handledEscapeRef.current && e.detail.relatedEvent === handledEscapeRef.current) {
+        e.preventDefault();
+      }
+    };
+
+    targetDocument.addEventListener(TabsterMoveFocusEventName, onTabsterMoveFocus);
+    return () => {
+      targetDocument.removeEventListener(TabsterMoveFocusEventName, onTabsterMoveFocus);
+    };
+  }, [targetDocument]);
 
   const onContextMenu = (e: React.MouseEvent<HTMLElement>) => {
     if (openOnContext) {
@@ -70,6 +81,7 @@ export const usePopoverTrigger_unstable = (props: PopoverTriggerProps): PopoverT
       // stop propagation to avoid conflicting with other elements that listen for `Escape`
       // e,g: Dialog, Popover, Menu and Tooltip
       e.preventDefault();
+      handledEscapeRef.current = e.nativeEvent;
     }
   };
 
@@ -86,7 +98,7 @@ export const usePopoverTrigger_unstable = (props: PopoverTriggerProps): PopoverT
   };
 
   const contextMenuProps = {
-    ...tabsterAttributes,
+    ...triggerAttributes,
     'aria-expanded': `${open}`,
     ...child?.props,
     onMouseEnter: useEventCallback(mergeCallbacks(child?.props.onMouseEnter, onMouseEnter)),
@@ -98,6 +110,7 @@ export const usePopoverTrigger_unstable = (props: PopoverTriggerProps): PopoverT
   const triggerChildProps = {
     ...contextMenuProps,
     onClick: useEventCallback(mergeCallbacks(child?.props.onClick, onClick)),
+    // eslint-disable-next-line react-hooks/refs
     onKeyDown: useEventCallback(mergeCallbacks(child?.props.onKeyDown, onKeyDown)),
   };
 
