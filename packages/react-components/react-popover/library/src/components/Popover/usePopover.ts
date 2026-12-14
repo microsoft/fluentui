@@ -21,7 +21,7 @@ import { useFocusFinders, useActivateModal } from '@fluentui/react-tabster';
 import { arrowHeights } from '../PopoverSurface/index';
 import type { OpenPopoverEvents, PopoverProps, PopoverState } from './Popover.types';
 import { popoverSurfaceBorderRadius } from './constants';
-import { scrollIntoViewWithin } from './scrollIntoViewWithin';
+import { focusWithoutScrollingOutside } from './focusWithoutScrollingOutside';
 import { presenceMotionSlot } from '@fluentui/react-motion';
 import { PopoverSurfaceMotion } from './PopoverSurfaceMotion';
 
@@ -184,18 +184,12 @@ export const usePopover_unstable = (props: PopoverProps): PopoverState => {
       const shouldFocusContainer = !isNaN(contentElement.getAttribute('tabIndex') ?? undefined);
       const firstFocusable = shouldFocusContainer ? contentElement : findFirstFocusable(contentElement);
 
-      // The popover gets focus before its first positioning pass, while it still has its start position, so
-      // scrolling to it could scroll a container the popover is mounted in. Only the popover's own scroll containers
-      // scroll to the focused element. Positioning then places the popover next to the trigger.
+      // The popover gets focus before its first positioning pass, while it still has its start position, so the
+      // browser's scroll to the focused element could scroll a container the popover is mounted in. Only the
+      // popover's own scroll containers stay scrolled to that element. Positioning then places the popover next to
+      // the trigger.
       if (firstFocusable) {
-        firstFocusable.focus({ preventScroll: true });
-        // Focusing a shadow host with `delegatesFocus` moves the focus into its shadow root, so scroll to the element
-        // that has the focus.
-        let focusedElement: Element = firstFocusable;
-        while (focusedElement.shadowRoot?.activeElement) {
-          focusedElement = focusedElement.shadowRoot.activeElement;
-        }
-        scrollIntoViewWithin(focusedElement, contentElement);
+        focusWithoutScrollingOutside(firstFocusable, contentElement);
       }
 
       if (shouldFocusContainer) {

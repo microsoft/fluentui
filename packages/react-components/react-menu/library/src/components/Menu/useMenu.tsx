@@ -33,7 +33,7 @@ import {
   MENU_ENTER_EVENT,
   useOnMenuMouseEnter,
   useIsSubmenu,
-  scrollIntoViewWithin,
+  focusWithoutScrollingOutside,
 } from '../../utils';
 import { menuItemClassNames } from '../MenuItem/useMenuItemStyles.styles';
 import type {
@@ -413,17 +413,10 @@ const useMenuOpenState = (
       return;
     }
 
-    // The menu gets focus before its first positioning pass, while it still has its start position, so scrolling to
-    // it could scroll a container the menu is mounted in. Only the menu's own scroll containers scroll to the focused
-    // element. Positioning then places the menu next to the trigger.
-    firstFocusable.focus({ preventScroll: true });
-    // Focusing a shadow host with `delegatesFocus` moves the focus into its shadow root, so scroll to the element that
-    // has the focus.
-    let focusedElement: Element = firstFocusable;
-    while (focusedElement.shadowRoot?.activeElement) {
-      focusedElement = focusedElement.shadowRoot.activeElement;
-    }
-    scrollIntoViewWithin(focusedElement, menuPopover);
+    // The menu gets focus before its first positioning pass, while it still has its start position, so the browser's
+    // scroll to the focused element could scroll a container the menu is mounted in. Only the menu's own scroll
+    // containers stay scrolled to that element. Positioning then places the menu next to the trigger.
+    focusWithoutScrollingOutside(firstFocusable, menuPopover);
   }, [findFirstFocusable, state.menuPopoverRef]);
 
   const firstMount = useFirstMount();

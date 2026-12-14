@@ -17,7 +17,113 @@ const popoverTriggerSelector = '[aria-expanded]';
 const popoverContentSelector = '[role="group"]';
 const popoverInteractiveContentSelector = '[role="dialog"]';
 
+// Checks that the element is in view in each of the scroll containers.
+const expectInView = (element: Element, scrollContainers: Element[]) => {
+  const rect = element.getBoundingClientRect();
+  for (const scrollContainer of scrollContainers) {
+    const containerRect = scrollContainer.getBoundingClientRect();
+    expect(rect.top).to.be.at.least(containerRect.top);
+    expect(rect.bottom).to.be.at.most(containerRect.bottom);
+  }
+};
+
 describe('Popover', () => {
+  // These tests wait for a smooth scroll, which needs animation frames. In headless Electron on Linux without video, a
+  // Cypress screenshot, such as the one taken when a test fails, slows animation frames to about one per second for
+  // the rest of the spec file (fixed by cypress-io/cypress#35466 in Cypress 16.4.0), so these tests run first.
+  describe('with smooth scrolling in the popover', () => {
+    it('scrolls to the element in a closed shadow root when the popover and its container scroll smoothly', () => {
+      // A scroll from script cannot reach the button in the closed shadow root, so the browser's own focus scroll has
+      // to show it, while the container keeps its scroll position.
+      let delegatedButton: HTMLButtonElement | undefined;
+      const attachClosedDelegatingShadowRoot = (host: HTMLDivElement | null) => {
+        if (!host || delegatedButton) {
+          return;
+        }
+        const doc = host.ownerDocument;
+        const spacer = doc.createElement('div');
+        spacer.style.height = '200px';
+        delegatedButton = doc.createElement('button');
+        delegatedButton.textContent = 'Popover button';
+        host.attachShadow({ mode: 'closed', delegatesFocus: true }).append(spacer, delegatedButton);
+      };
+
+      mount(
+        <div
+          id="scrolled-container"
+          style={{ height: '200px', overflowY: 'auto', scale: '1', scrollBehavior: 'smooth' }}
+        >
+          <div style={{ height: '600px' }} />
+          <Popover inline trapFocus>
+            <PopoverTrigger disableButtonEnhancement>
+              <button id="scrolled-trigger">Open popover</button>
+            </PopoverTrigger>
+            <PopoverSurface
+              id="scrolled-surface"
+              aria-label="Details"
+              style={{ maxHeight: '100px', overflowY: 'auto', scrollBehavior: 'smooth' }}
+            >
+              <div style={{ height: '300px' }}>Details</div>
+              <div id="scrolled-host" tabIndex={0} ref={attachClosedDelegatingShadowRoot} />
+            </PopoverSurface>
+          </Popover>
+        </div>,
+      );
+      cy.get('#scrolled-container').then($container => {
+        $container[0].scrollTo({ top: $container[0].scrollHeight, behavior: 'instant' });
+      });
+      cy.get('#scrolled-trigger').focus();
+      cy.get('#scrolled-container')
+        .invoke('scrollTop')
+        .then(scrollTop => {
+          expect(scrollTop).to.be.greaterThan(0);
+          cy.get('#scrolled-trigger').realPress('Enter');
+          cy.get('#scrolled-host').should('be.focused');
+          // The popover scrolls smoothly, so the button is in view once that scroll has ended.
+          cy.get('#scrolled-surface').should($surface => {
+            const surfaceRect = $surface[0].getBoundingClientRect();
+            const buttonRect = (delegatedButton as HTMLButtonElement).getBoundingClientRect();
+            expect(delegatedButton?.matches(':focus')).to.equal(true);
+            expect(buttonRect.top).to.be.at.least(surfaceRect.top);
+            expect(buttonRect.bottom).to.be.at.most(surfaceRect.bottom);
+          });
+          cy.get('#scrolled-container').invoke('scrollTop').should('equal', scrollTop);
+        });
+    });
+
+    it('scrolls nested scroll containers with smooth scrolling to its first focusable element', () => {
+      // The popover is inline. In the default portal, a popover with `trapFocus` leaves `aria-hidden` on the Cypress
+      // mount root, and an inline popover in a later test then gets no first focus.
+      mount(
+        <Popover inline trapFocus>
+          <PopoverTrigger disableButtonEnhancement>
+            <button id="smooth-trigger">Open popover</button>
+          </PopoverTrigger>
+          <PopoverSurface
+            id="smooth-surface"
+            aria-label="Details"
+            style={{ maxHeight: '100px', overflowY: 'auto', scrollBehavior: 'smooth' }}
+          >
+            <div style={{ height: '300px' }}>Details</div>
+            <div id="smooth-scroll-container" style={{ height: '50px', overflowY: 'auto', scrollBehavior: 'smooth' }}>
+              <div style={{ height: '200px' }} />
+              <button id="smooth-button">Popover button</button>
+            </div>
+            <div style={{ height: '300px' }} />
+          </PopoverSurface>
+        </Popover>,
+      );
+      cy.get('#smooth-trigger').focus().realPress('Enter');
+      cy.get('#smooth-button').should('be.focused');
+      // The popover and the scroll container scroll smoothly, so the button is in view once both scrolls have ended.
+      cy.get('#smooth-surface').should($surface => {
+        const scrollContainer = $surface.find('#smooth-scroll-container')[0];
+        expect(scrollContainer.scrollTop).to.be.greaterThan(0);
+        expectInView($surface.find('#smooth-button')[0], [scrollContainer, $surface[0]]);
+      });
+    });
+  });
+
   ['uncontrolled', 'controlled'].forEach(scenario => {
     const UncontrolledExample = () => (
       <Popover>
@@ -203,6 +309,81 @@ describe('Popover', () => {
         });
     });
 
+    it('keeps the scroll position of a container with smooth scrolling when an inline popover opens', () => {
+      mount(
+        <div
+          id="scrolled-container"
+          style={{ height: '200px', overflowY: 'auto', scale: '1', scrollBehavior: 'smooth' }}
+        >
+          <div style={{ height: '600px' }} />
+          <Popover inline trapFocus>
+            <PopoverTrigger disableButtonEnhancement>
+              <button id="scrolled-trigger">Open popover</button>
+            </PopoverTrigger>
+            <PopoverSurface aria-label="Details">
+              <button id="scrolled-popover-button">Popover button</button>
+            </PopoverSurface>
+          </Popover>
+        </div>,
+      );
+      cy.get('#scrolled-container').then($container => {
+        $container[0].scrollTo({ top: $container[0].scrollHeight, behavior: 'instant' });
+      });
+      cy.get('#scrolled-trigger').focus();
+      cy.get('#scrolled-container')
+        .invoke('scrollTop')
+        .then(scrollTop => {
+          expect(scrollTop).to.be.greaterThan(0);
+          cy.get('#scrolled-trigger').realPress('Enter');
+          cy.get('#scrolled-popover-button').should('be.focused');
+          // A smooth scroll takes several frames. The wait catches one that is under way.
+          cy.wait(200);
+          cy.get('#scrolled-container').invoke('scrollTop').should('equal', scrollTop);
+          // Smooth scrolling is only turned off for the focus call, and the inline style is back as it was.
+          cy.get('#scrolled-container').should($container => {
+            expect($container[0].style.getPropertyValue('scroll-behavior')).to.equal('smooth');
+            expect($container[0].style.getPropertyPriority('scroll-behavior')).to.equal('');
+          });
+        });
+    });
+
+    it('leaves no inline style on a container whose smooth scrolling comes from a style sheet', () => {
+      mount(
+        <>
+          <style>{'#scrolled-container { height: 200px; overflow-y: auto; scale: 1; scroll-behavior: smooth; }'}</style>
+          <div id="scrolled-container">
+            <div style={{ height: '600px' }} />
+            <Popover inline trapFocus>
+              <PopoverTrigger disableButtonEnhancement>
+                <button id="scrolled-trigger">Open popover</button>
+              </PopoverTrigger>
+              <PopoverSurface aria-label="Details">
+                <button id="scrolled-popover-button">Popover button</button>
+              </PopoverSurface>
+            </Popover>
+          </div>
+        </>,
+      );
+      cy.get('#scrolled-container').then($container => {
+        $container[0].scrollTo({ top: $container[0].scrollHeight, behavior: 'instant' });
+      });
+      cy.get('#scrolled-trigger').focus();
+      cy.get('#scrolled-container')
+        .invoke('scrollTop')
+        .then(scrollTop => {
+          expect(scrollTop).to.be.greaterThan(0);
+          cy.get('#scrolled-trigger').realPress('Enter');
+          cy.get('#scrolled-popover-button').should('be.focused');
+          // A smooth scroll takes several frames. The wait catches one that is under way.
+          cy.wait(200);
+          cy.get('#scrolled-container').invoke('scrollTop').should('equal', scrollTop);
+          // The container had no `style` attribute, and it has none after the focus call.
+          cy.get('#scrolled-container').should($container => {
+            expect($container[0].hasAttribute('style')).to.equal(false);
+          });
+        });
+    });
+
     for (const { name, inline, scale } of [
       { name: 'an inline popover', inline: true, scale: '1' },
       { name: 'an inline popover in a scaled container', inline: true, scale: '0.5' },
@@ -275,47 +456,6 @@ describe('Popover', () => {
       host.attachShadow({ mode }).append(scrollContainer);
       shadowScrollContainers.set(host, scrollContainer);
     };
-
-    // Checks that the element is in view in each of the scroll containers.
-    const expectInView = (element: Element, scrollContainers: Element[]) => {
-      const rect = element.getBoundingClientRect();
-      for (const scrollContainer of scrollContainers) {
-        const containerRect = scrollContainer.getBoundingClientRect();
-        expect(rect.top).to.be.at.least(containerRect.top);
-        expect(rect.bottom).to.be.at.most(containerRect.bottom);
-      }
-    };
-
-    it('scrolls nested scroll containers with smooth scrolling to its first focusable element', () => {
-      mount(
-        <Popover trapFocus>
-          <PopoverTrigger disableButtonEnhancement>
-            <button id="smooth-trigger">Open popover</button>
-          </PopoverTrigger>
-          <PopoverSurface
-            id="smooth-surface"
-            aria-label="Details"
-            style={{ maxHeight: '100px', overflowY: 'auto', scrollBehavior: 'smooth' }}
-          >
-            <div style={{ height: '300px' }}>Details</div>
-            <div id="smooth-scroll-container" style={{ height: '50px', overflowY: 'auto', scrollBehavior: 'smooth' }}>
-              <div style={{ height: '200px' }} />
-              <button id="smooth-button">Popover button</button>
-            </div>
-            <div style={{ height: '300px' }} />
-          </PopoverSurface>
-        </Popover>,
-      );
-      cy.get('#smooth-trigger').focus().realPress('Enter');
-      cy.get('#smooth-button').should('be.focused');
-      // A smooth scroll ends well within a second.
-      cy.wait(1000);
-      cy.get('#smooth-surface').then($surface => {
-        const scrollContainer = $surface.find('#smooth-scroll-container')[0];
-        expect(scrollContainer.scrollTop).to.be.greaterThan(0);
-        expectInView($surface.find('#smooth-button')[0], [scrollContainer, $surface[0]]);
-      });
-    });
 
     it('scrolls a scroll container in a shadow root to a first focusable element assigned to its slot', () => {
       mount(
@@ -510,6 +650,83 @@ describe('Popover', () => {
             expect($surface[0].scrollTop).to.be.greaterThan(0);
             expectInView($button[0], [$surface[0]]);
           });
+      });
+    });
+
+    it('scrolls to the element in a closed shadow root that a host with delegatesFocus gives the focus to', () => {
+      // A closed shadow root does not show which of its elements has the focus, so only the browser's own focus scroll
+      // can show the button at the end of this one, which is taller than the popover.
+      let delegatedButton: HTMLButtonElement | undefined;
+      const attachClosedDelegatingShadowRoot = (host: HTMLDivElement | null) => {
+        if (!host || delegatedButton) {
+          return;
+        }
+        const doc = host.ownerDocument;
+        const spacer = doc.createElement('div');
+        spacer.style.height = '200px';
+        delegatedButton = doc.createElement('button');
+        delegatedButton.textContent = 'Popover button';
+        host.attachShadow({ mode: 'closed', delegatesFocus: true }).append(spacer, delegatedButton);
+      };
+
+      mount(
+        <Popover trapFocus>
+          <PopoverTrigger disableButtonEnhancement>
+            <button id="closed-delegating-trigger">Open popover</button>
+          </PopoverTrigger>
+          <PopoverSurface
+            id="closed-delegating-surface"
+            aria-label="Details"
+            style={{ maxHeight: '100px', overflowY: 'auto' }}
+          >
+            <div style={{ height: '300px' }}>Details</div>
+            <div id="closed-delegating-host" tabIndex={0} ref={attachClosedDelegatingShadowRoot} />
+          </PopoverSurface>
+        </Popover>,
+      );
+      cy.get('#closed-delegating-trigger').focus().realPress('Enter');
+      cy.get('#closed-delegating-host').should('be.focused');
+      cy.get('#closed-delegating-surface').should($surface => {
+        expect(delegatedButton?.matches(':focus')).to.equal(true);
+        expect($surface[0].scrollTop).to.be.greaterThan(0);
+        expectInView(delegatedButton as HTMLButtonElement, [$surface[0]]);
+      });
+    });
+
+    it('scrolls to the element that a focus handler of its first focusable element moves the focus to', () => {
+      const ForwardingPopover = () => {
+        const selectedRef = React.useRef<HTMLButtonElement>(null);
+
+        return (
+          <Popover trapFocus>
+            <PopoverTrigger disableButtonEnhancement>
+              <button id="forwarding-trigger">Open popover</button>
+            </PopoverTrigger>
+            <PopoverSurface
+              id="forwarding-surface"
+              aria-label="Details"
+              style={{ maxHeight: '100px', overflowY: 'auto' }}
+            >
+              <button id="forwarding-first" onFocus={() => selectedRef.current?.focus()}>
+                First
+              </button>
+              <div style={{ height: '300px' }}>Details</div>
+              <button id="forwarding-selected" ref={selectedRef}>
+                Selected
+              </button>
+            </PopoverSurface>
+          </Popover>
+        );
+      };
+
+      mount(<ForwardingPopover />);
+      cy.get('#forwarding-trigger').focus().realPress('Enter');
+      cy.get('#forwarding-selected').should('be.focused');
+      // A scroll back to the first element happens at once. The wait also catches a later one.
+      cy.wait(200);
+      cy.get('#forwarding-surface').then($surface => {
+        expect($surface[0].scrollTop).to.be.greaterThan(0);
+        expectInView($surface.find('#forwarding-selected')[0], [$surface[0]]);
       });
     });
 
