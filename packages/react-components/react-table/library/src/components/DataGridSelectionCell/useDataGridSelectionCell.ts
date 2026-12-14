@@ -5,7 +5,6 @@ import { useEventCallback } from '@fluentui/react-utilities';
 import { useDataGridContext_unstable } from '../../contexts/dataGridContext';
 import { useTableRowIdContext } from '../../contexts/rowIdContext';
 import { useIsInTableHeader } from '../../contexts/tableHeaderContext';
-import { useDataGridRowPositionContext } from '../../contexts/dataGridRowPositionContext';
 import {
   useTableSelectionCell_unstable,
   useTableSelectionCellBase_unstable,
@@ -31,10 +30,8 @@ export const useDataGridSelectionCell_unstable = (
   ref: React.Ref<HTMLElement>,
 ): DataGridSelectionCellState => {
   const subtle = useDataGridContext_unstable(ctx => ctx.subtleSelection);
-  const { props: selectionCellProps, position, setSize } = useDataGridSelectionCellProps(props);
-  const state = useTableSelectionCell_unstable({ subtle, ...selectionCellProps }, ref);
 
-  return applyRadioPosition(state, position, setSize);
+  return useTableSelectionCell_unstable({ subtle, ...useDataGridSelectionCellProps(props) }, ref);
 };
 
 /**
@@ -47,10 +44,7 @@ export const useDataGridSelectionCellBase_unstable = (
   props: DataGridSelectionCellBaseProps,
   ref: React.Ref<HTMLElement>,
 ): DataGridSelectionCellBaseState => {
-  const { props: selectionCellProps, position, setSize } = useDataGridSelectionCellProps(props);
-  const state = useTableSelectionCellBase_unstable(selectionCellProps, ref);
-
-  return applyRadioPosition(state, position, setSize);
+  return useTableSelectionCellBase_unstable(useDataGridSelectionCellProps(props), ref);
 };
 
 /**
@@ -61,11 +55,6 @@ function useDataGridSelectionCellProps<TProps extends DataGridSelectionCellBaseP
 ) {
   const isHeader = useIsInTableHeader();
   const rowId = useTableRowIdContext();
-  const position = useDataGridRowPositionContext();
-  const type = useDataGridContext_unstable(ctx =>
-    ctx.selection.selectionMode === 'multiselect' ? ('checkbox' as const) : ('radio' as const),
-  );
-  const setSize = useDataGridContext_unstable(ctx => ctx.items.length);
   const checked = useDataGridContext_unstable(ctx => {
     if (isHeader && ctx.selection.selectionMode === 'multiselect') {
       return ctx.selection.allRowsSelected ? true : ctx.selection.someRowsSelected ? 'mixed' : false;
@@ -75,6 +64,9 @@ function useDataGridSelectionCellProps<TProps extends DataGridSelectionCellBaseP
   });
 
   const toggleAllRows = useDataGridContext_unstable(ctx => ctx.selection.toggleAllRows);
+  const type = useDataGridContext_unstable(ctx =>
+    ctx.selection.selectionMode === 'multiselect' ? ('checkbox' as const) : ('radio' as const),
+  );
 
   const onClick = useEventCallback((e: React.MouseEvent<HTMLTableCellElement>) => {
     if (isHeader) {
@@ -85,41 +77,14 @@ function useDataGridSelectionCellProps<TProps extends DataGridSelectionCellBaseP
   });
 
   return {
-    props: {
-      as: 'div' as const,
-      role: 'gridcell',
-      checked,
-      type,
-      invisible: isHeader && type === 'radio',
-      'aria-selected': checked === 'mixed' ? undefined : checked,
-      radioIndicator: isHeader ? null : undefined,
-      ...props,
-      onClick,
-    },
-    position,
-    setSize,
+    as: 'div' as const,
+    role: 'gridcell',
+    checked,
+    type,
+    invisible: isHeader && type === 'radio',
+    'aria-selected': checked === 'mixed' ? undefined : checked,
+    radioIndicator: isHeader ? null : undefined,
+    ...props,
+    onClick,
   };
 }
-
-const applyRadioPosition = <TState extends DataGridSelectionCellBaseState | DataGridSelectionCellState>(
-  state: TState,
-  position: number | undefined,
-  setSize: number,
-): TState => {
-  if (state.type !== 'radio' || !state.radioIndicator || position === undefined) {
-    return state;
-  }
-
-  const radioIndicator = state.radioIndicator;
-  const posInSet = radioIndicator['aria-posinset'] ?? position;
-  const size = radioIndicator['aria-setsize'] ?? setSize;
-
-  // Consumer values always win, but an inferred value is only added when the pair stays valid.
-  // An aria-setsize of -1 means the total is unknown.
-  if (size === -1 || posInSet <= size) {
-    radioIndicator['aria-posinset'] = posInSet;
-    radioIndicator['aria-setsize'] = size;
-  }
-
-  return state;
-};

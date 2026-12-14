@@ -1,7 +1,0 @@
-{
-  "type": "minor",
-  "comment": "feat(react-components): export DataGridRowPositionContextProvider and useDataGridRowPositionContext",
-  "packageName": "@fluentui/react-components",
-  "email": "paulmardling@microsoft.com",
-  "dependentChangeType": "patch"
-}

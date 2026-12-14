@@ -90,7 +90,7 @@ export const dataGridBodyClassNames: SlotClassNames<DataGridBodySlots>;
 
 // @public
 export type DataGridBodyProps<TItem = unknown> = Omit<TableBodyProps, 'children'> & {
-    children: RowRenderFunction<TItem>;
+    children: (row: TableRowData<TItem>, index: number) => React_2.ReactNode;
 };
 
 // @public (undocumented)
@@ -210,9 +210,6 @@ export type DataGridRowBaseState = TableRowBaseState & ComponentState<DataGridRo
 
 // @public (undocumented)
 export const dataGridRowClassNames: SlotClassNames<DataGridRowSlots>;
-
-// @public
-export const DataGridRowPositionContextProvider: React_2.Provider<number | undefined>;
 
 // @public
 export type DataGridRowProps<TItem = unknown> = Omit<TableRowProps, 'children'> & Omit<ComponentProps<DataGridRowSlots>, 'children'> & {
@@ -722,9 +719,6 @@ export const useDataGridRow_unstable: (props: DataGridRowProps, ref: React_2.Ref
 
 // @public
 export const useDataGridRowBase_unstable: (props: DataGridRowBaseProps, ref: React_2.Ref<HTMLElement>) => DataGridRowBaseState;
-
-// @public
-export const useDataGridRowPositionContext: () => number | undefined;
 
 // @public
 export const useDataGridRowStyles_unstable: (state: DataGridRowState) => DataGridRowState;

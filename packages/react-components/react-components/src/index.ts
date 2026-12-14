@@ -1109,8 +1109,6 @@ export {
   dataGridSelectionCellClassNames,
   TableRowIdContextProvider,
   useTableRowIdContext,
-  DataGridRowPositionContextProvider,
-  useDataGridRowPositionContext,
   useTableColumnSizing_unstable,
   ColumnIdContextProvider,
   useColumnIdContext,
