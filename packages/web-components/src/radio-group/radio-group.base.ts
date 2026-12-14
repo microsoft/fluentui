@@ -143,7 +143,7 @@ export class BaseRadioGroup extends FASTElement {
     super.connectedCallback();
 
     if (!this.hasAttribute('focusgroup')) {
-      this.setAttribute('focusgroup', 'radiogroup wrap');
+      this.setAttribute('focusgroup', 'radiogroup wrap nomemory');
     }
   }
 
@@ -386,6 +386,9 @@ export class BaseRadioGroup extends FASTElement {
     });
 
     this.checkedIndex = checkedIndex;
+    this.radios?.forEach(radio => {
+      radio.toggleAttribute('focusgroupstart', radio.checked && !radio.disabled);
+    });
     this.setFormValue(this.value);
     this.setValidity();
   }
@@ -455,7 +458,7 @@ export class BaseRadioGroup extends FASTElement {
 
       const index = this.enabledRadios.indexOf(e.target as Radio);
       if (index > -1) {
-        this.checkRadio(index, true);
+        this.checkRadio(index, !this.enabledRadios[index].checked);
       }
 
       this.isNavigating = false;

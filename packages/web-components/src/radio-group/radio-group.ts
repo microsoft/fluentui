@@ -24,6 +24,20 @@ export class RadioGroup extends BaseRadioGroup {
     super.disconnectedCallback();
   }
 
+  public checkRadio(index: number = this.checkedIndex, shouldEmit: boolean = false): void {
+    super.checkRadio(index, shouldEmit);
+
+    // Clear remembered focus so selection determines the next Tab-entry target.
+    this.fg?.update({
+      definition: {
+        behavior: 'radiogroup',
+        axis: undefined,
+        wrap: true,
+        memory: false,
+      },
+    });
+  }
+
   public radiosChanged(prev: Radio[] | undefined, next: Radio[] | undefined): void {
     super.radiosChanged(prev, next);
 
@@ -37,6 +51,7 @@ export class RadioGroup extends BaseRadioGroup {
           behavior: 'radiogroup',
           axis: undefined,
           wrap: true,
+          memory: false,
         },
       });
     } else {

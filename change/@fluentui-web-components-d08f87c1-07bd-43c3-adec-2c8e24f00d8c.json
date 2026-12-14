@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "Preserve programmatic RadioGroup selection and selected-radio focus on Tab entry without emitting a redundant change event.",
+  "packageName": "@fluentui/web-components",
+  "email": "13071055+chrisdholt@users.noreply.github.com"
+}

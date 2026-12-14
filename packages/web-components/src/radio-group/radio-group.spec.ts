@@ -14,7 +14,7 @@ test.describe('RadioGroup', () => {
   test('should set default host attributes when connected', async ({ fastPage }) => {
     await fastPage.setTemplate();
 
-    await expect(fastPage.element).toHaveAttribute('focusgroup', 'radiogroup wrap');
+    await expect(fastPage.element).toHaveAttribute('focusgroup', 'radiogroup wrap nomemory');
   });
 
   for (const focusgroup of ['none', '']) {
@@ -378,31 +378,90 @@ test.describe('RadioGroup', () => {
     await expect(wasChanged).resolves.toBeTruthy();
   });
 
-  test('should set a child radio with a matching `value` to `checked` when value changes', async ({ fastPage }) => {
-    const { element } = fastPage;
-    const radios = element.locator(RadioTagName);
+  for (const initialSelection of ['group value', 'child checked']) {
+    for (const focusHistory of ['first entry', 'previous entry', 'still focused']) {
+      test(`should preserve programmatic selection on Tab-entry with ${initialSelection} and ${focusHistory}`, async ({
+        fastPage,
+        page,
+      }) => {
+        const { element } = fastPage;
+        const radios = element.locator(RadioTagName);
+        const before = page.getByTestId('before');
+        const after = page.getByTestId('after');
 
-    await fastPage.setTemplate({
-      attributes: {
-        value: 'foo',
-      },
-      innerHTML: /* html */ `
-        <${RadioTagName} value="foo"></${RadioTagName}>
-        <${RadioTagName} value="bar"></${RadioTagName}>
-        <${RadioTagName} value="baz"></${RadioTagName}>
-      `,
-    });
+        await fastPage.setTemplate(/* html */ `
+          <input data-testid="before">
+          <${tagName} ${initialSelection === 'group value' ? 'value="foo"' : ''}>
+            <${RadioTagName} value="foo" ${initialSelection === 'child checked' ? 'checked' : ''}>Foo</${RadioTagName}>
+            <${RadioTagName} value="bar">Bar</${RadioTagName}>
+            <${RadioTagName} value="baz">Baz</${RadioTagName}>
+          </${tagName}>
+          <input data-testid="after">
+        `);
 
-    await element.evaluate((node: RadioGroup) => {
-      node.value = 'bar';
-    });
+        await expect.poll(() => element.evaluate((node: RadioGroup) => node.radios?.length)).toBe(3);
+        await expect(element).toHaveJSProperty('value', 'foo');
+        await expect(radios.nth(0)).toHaveJSProperty('checked', true);
 
-    await expect(radios.nth(0)).toHaveJSProperty('checked', false);
+        await before.focus();
+        if (focusHistory !== 'first entry') {
+          await page.keyboard.press('Tab');
+          await expect(radios.nth(0)).toBeFocused();
+          if (focusHistory === 'previous entry') {
+            await before.focus();
+          }
+        }
 
-    await expect(radios.nth(1)).toHaveJSProperty('checked', true);
+        await element.evaluate((node: RadioGroup) => {
+          node.dataset.changeCount = '0';
+          node.addEventListener('change', () => {
+            node.dataset.changeCount = `${Number(node.dataset.changeCount) + 1}`;
+          });
+          node.value = 'bar';
+        });
 
-    await expect(radios.nth(2)).toHaveJSProperty('checked', false);
-  });
+        await expect(focusHistory === 'still focused' ? radios.nth(0) : before).toBeFocused();
+        await expect(element).toHaveJSProperty('value', 'bar');
+        await expect(radios.nth(0)).toHaveJSProperty('checked', false);
+        await expect(radios.nth(1)).toHaveJSProperty('checked', true);
+        await expect(radios.nth(2)).toHaveJSProperty('checked', false);
+        await expect(radios.nth(0)).not.toHaveAttribute('focusgroupstart');
+        await expect(radios.nth(1)).toHaveAttribute('focusgroupstart');
+        await expect(radios.nth(2)).not.toHaveAttribute('focusgroupstart');
+
+        const nativeFocusgroup = await page.evaluate(
+          () => 'focusgroup' in HTMLElement.prototype || 'focusGroup' in HTMLElement.prototype,
+        );
+        if (!nativeFocusgroup) {
+          await expect(radios.nth(0)).toHaveAttribute('tabindex', '-1');
+          await expect(radios.nth(1)).toHaveAttribute('tabindex', '0');
+          await expect(radios.nth(2)).toHaveAttribute('tabindex', '-1');
+        }
+
+        if (focusHistory === 'still focused') {
+          await before.focus();
+        }
+
+        await page.keyboard.press('Tab');
+        await expect(radios.nth(1)).toBeFocused();
+        await expect(element).toHaveJSProperty('value', 'bar');
+        await expect(radios.nth(0)).toHaveJSProperty('checked', false);
+        await expect(radios.nth(1)).toHaveJSProperty('checked', true);
+        await expect(radios.nth(2)).toHaveJSProperty('checked', false);
+        await expect(element).toHaveAttribute('data-change-count', '0');
+
+        await page.keyboard.press('Tab');
+        await expect(after).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(radios.nth(1)).toBeFocused();
+        await expect(element).toHaveJSProperty('value', 'bar');
+        await expect(radios.nth(0)).toHaveJSProperty('checked', false);
+        await expect(radios.nth(1)).toHaveJSProperty('checked', true);
+        await expect(radios.nth(2)).toHaveJSProperty('checked', false);
+        await expect(element).toHaveAttribute('data-change-count', '0');
+      });
+    }
+  }
 
   test('should mark only the last radio defaulted to checked as checked', async ({ fastPage }) => {
     const { element } = fastPage;
