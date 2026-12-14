@@ -64,8 +64,8 @@ export const StoryGrid = (props: Partial<DataGridProps>): React.ReactElement => 
             selectable
               ? {
                   className: styles.selectionCell,
-                  checkboxIndicator: { 'aria-label': 'Select all rows' },
-                  // a single selection grid has no select all
+                  // a single selection grid has no select all, so its header selection cell stays empty
+                  ...(!single && { checkboxIndicator: { 'aria-label': 'Select all rows' } }),
                   radioIndicator: undefined,
                 }
               : undefined

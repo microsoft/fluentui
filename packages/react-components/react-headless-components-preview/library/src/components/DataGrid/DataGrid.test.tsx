@@ -759,6 +759,44 @@ describe('DataGrid family', () => {
       expect(onSelectionChange).not.toHaveBeenCalled();
     });
 
+    describe('the checkbox indicator of the header', () => {
+      const renderHeader = (
+        selectionMode: 'single' | 'multiselect',
+        selectionCell: DataGridRowProps['selectionCell'],
+      ) =>
+        render(
+          <DataGrid items={items} columns={columns} aria-label="People" selectionMode={selectionMode}>
+            <DataGridHeader>
+              <DataGridRow selectionCell={selectionCell}>
+                {({ renderHeaderCell }) => <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>}
+              </DataGridRow>
+            </DataGridHeader>
+          </DataGrid>,
+        );
+      const expectEmptyRadioHeaderCell = (result: ReturnType<typeof renderHeader>) => {
+        const headerSelectionCell = result.getAllByRole('gridcell')[0];
+        expect(headerSelectionCell).toHaveAttribute('data-selection-type', 'radio');
+        expect(headerSelectionCell).toBeEmptyDOMElement();
+        expect(result.queryByRole('checkbox')).toBeNull();
+        expect(result.queryByRole('radio')).toBeNull();
+      };
+
+      it('is rendered in multiselect mode', () => {
+        expect(
+          renderHeader('multiselect', { checkboxIndicator: { 'aria-label': 'Select all rows' } }).getByRole(
+            'checkbox',
+            {
+              name: 'Select all rows',
+            },
+          ),
+        ).toBeInTheDocument();
+      });
+
+      it('is not rendered in single-select mode even when supplied explicitly', () => {
+        expectEmptyRadioHeaderCell(renderHeader('single', { checkboxIndicator: { 'aria-label': 'Select all rows' } }));
+      });
+    });
+
     it('renders no selection cells and no aria-selected without a selection mode', () => {
       const { getByRole, getAllByRole, queryAllByRole } = renderGrid();
 

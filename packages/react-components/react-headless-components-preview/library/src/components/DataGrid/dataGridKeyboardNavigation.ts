@@ -6,6 +6,9 @@ const XLINK_NAMESPACE = 'http://www.w3.org/1999/xlink';
 const GRID_SELECTOR = '[role="grid"], [role="treegrid"]';
 const ROW_SELECTOR = '[role="row"]';
 const CELL_SELECTOR = '[role="gridcell"], [role="columnheader"], [role="rowheader"], [role="cell"]';
+// The radio button of a selection cell, which keeps the grid navigation, unlike the radio groups that authors render in
+// the cells
+const SELECTION_RADIO_SELECTOR = '[data-selection-type] > input[type="radio"]';
 // The controls from which `Home` and `End` move to the edges of the row: the sort button of a sortable header cell,
 // which is always its first child and has no role when it is a native button, the indicator of a selection cell, and
 // action buttons, which have no use for these keys. Other widgets, such as sliders, keep them, including native buttons
@@ -13,7 +16,7 @@ const CELL_SELECTOR = '[role="gridcell"], [role="columnheader"], [role="rowheade
 const ROW_EDGE_CONTROL_SELECTOR = [
   '[role="columnheader"][data-sortable] > :first-child',
   '[data-selection-type] > input[type="checkbox"]',
-  '[data-selection-type] > input[type="radio"]',
+  SELECTION_RADIO_SELECTOR,
   'button:not([role])',
   'input[type="button"]:not([role])',
   'input[type="submit"]:not([role])',
@@ -100,6 +103,27 @@ const isFocusable = (element: HTMLElement): boolean =>
   ) && isRendered(element);
 
 const isEditable = (element: HTMLElement): boolean => element.isContentEditable || element.matches(TEXT_ENTRY_SELECTOR);
+
+/**
+ * Whether the element is a native radio button that the author renders in a cell, rather than the selection indicator,
+ * whose group has another radio button, with the same name and form owner in the same tree, that the arrow keys
+ * natively move to.
+ */
+const isInNativeRadioGroup = (element: HTMLElement): boolean => {
+  if (
+    !isHTMLElement(element, { constructorName: 'HTMLInputElement' }) ||
+    element.type !== 'radio' ||
+    !element.name ||
+    element.matches(SELECTION_RADIO_SELECTOR)
+  ) {
+    return false;
+  }
+
+  const root = element.getRootNode() as Document | ShadowRoot;
+  return Array.from(root.querySelectorAll<HTMLInputElement>('input[type="radio"]')).some(
+    radio => radio !== element && radio.name === element.name && radio.form === element.form,
+  );
+};
 
 /**
  * Whether the element is an editing host, which is focusable without a `tabindex`. Any `contenteditable` value other
@@ -624,9 +648,13 @@ export const handleGridNavigationKeyDown = (
   }
 
   // Like the horizontal arrow keys, the keys of the cell focus mode are left to the media players with controls, to the
-  // items of nested focusgroups, such as a vertical toolbar, and to elements that opt out of the focusgroup of the
-  // grid, also through an ancestor with `focusgroup="none"`
-  if (!event.ctrlKey && (target.matches(MEDIA_CONTROLS_SELECTOR) || !isOwnedByGrid(target, grid))) {
+  // native radio groups in the cells, which move between their radio buttons with the arrow keys, to the items of
+  // nested focusgroups, such as a vertical toolbar, and to elements that opt out of the focusgroup of the grid, also
+  // through an ancestor with `focusgroup="none"`
+  if (
+    !event.ctrlKey &&
+    (target.matches(MEDIA_CONTROLS_SELECTOR) || isInNativeRadioGroup(target) || !isOwnedByGrid(target, grid))
+  ) {
     return;
   }
 
@@ -691,7 +719,8 @@ export const handleGridNavigationKeyDown = (
 
 /**
  * Prevents the horizontal arrow keys at the edges of a row, so that the focusgroup of the grid does not move to the
- * adjacent row.
+ * adjacent row. Without the polyfill, the keys are left to the native radio groups in the cells, but not to the
+ * selection indicators.
  */
 export const stopAtRowEdge = (event: React.KeyboardEvent<HTMLElement>): void => {
   if (
@@ -728,6 +757,13 @@ export const stopAtRowEdge = (event: React.KeyboardEvent<HTMLElement>): void => 
   }
 
   const polyfilled = isPolyfilled(grid);
+  // The browser moves between the radio buttons of a native radio group with the arrow keys, also with native
+  // focusgroup support. The polyfill moves from them like from other items, so with it, they still stop at the edges of
+  // the row instead of moving to the adjacent row.
+  if (!polyfilled && isInNativeRadioGroup(target)) {
+    return;
+  }
+
   const check = createFocusCandidateCheck();
   // Any element may be natively focusable, such as the area of an image map
   const hasNextItem = (forward ? elements.slice(index + 1) : elements.slice(0, index)).some(element =>

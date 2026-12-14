@@ -611,6 +611,110 @@ describe('DataGrid', () => {
     });
   }
 
+  describe('leaves the arrow keys to native radio groups in the cells', () => {
+    const SizeRadios = (props: { name: string }) => (
+      <>
+        <input type="radio" name={`size-${props.name}`} aria-label={`Small ${props.name}`} />
+        <input type="radio" name={`size-${props.name}`} aria-label={`Large ${props.name}`} defaultChecked />
+      </>
+    );
+    const assertRadioGroupKeepsArrowKeys = (root: () => Cypress.Chainable<JQuery<HTMLElement>>) => {
+      const radio = (label: string) => root().find(`input[aria-label="${label}"]`);
+
+      // The last radio of the row wraps to the first radio of its group, rather than staying at the edge of the row
+      radio('Large Alice').focus().realPress('ArrowRight');
+      radio('Small Alice').should('have.focus').and('be.checked');
+      radio('Large Alice').should('not.be.checked');
+
+      // The vertical arrow keys also move within the group, rather than to the adjacent row
+      radio('Small Alice').realPress('ArrowDown');
+      radio('Large Alice').should('have.focus').and('be.checked');
+      radio('Large Alice').realPress('ArrowUp');
+      radio('Small Alice').should('have.focus').and('be.checked');
+      radio('Large Bob').should('be.checked');
+    };
+
+    // The polyfill does not set up the focusgroup in shadow roots, which the browser does with native support
+    it('without the polyfill', () => {
+      mountInShadowRoot(<GridWithCustomLastCell lastCell={item => <SizeRadios name={item.name} />} />);
+      assertRadioGroupKeepsArrowKeys(() => cy.get('[data-testid="shadow-host"]').shadow());
+    });
+
+    it('with native focusgroup support', function () {
+      if (!supportsFocusGroup()) {
+        this.skip();
+      }
+      mount(<GridWithCustomLastCell lastCell={item => <SizeRadios name={item.name} />} />);
+      assertRadioGroupKeepsArrowKeys(() => cy.get<HTMLElement>('body'));
+    });
+
+    // With the polyfill, which handles the keys before React, the documented `focusgroup="none"` wrapper is needed
+    it('wrapped in an element with focusgroup="none"', () => {
+      mount(
+        <GridWithCustomLastCell
+          lastCell={item => (
+            <span {...{ focusgroup: 'none' }}>
+              <SizeRadios name={item.name} />
+            </span>
+          )}
+        />,
+      );
+      assertRadioGroupKeepsArrowKeys(() => cy.get<HTMLElement>('body'));
+    });
+  });
+
+  describe('keeps the grid navigation on the radio selection indicators', () => {
+    const SingleSelectGrid = (props: { radioName?: string }) => (
+      <DataGrid items={items} columns={columns} aria-label="People" selectionMode="single">
+        <DataGridBody<Item>>
+          {({ item, rowId }) => (
+            <DataGridRow<Item>
+              key={rowId}
+              selectionCell={{
+                radioIndicator: {
+                  ...(props.radioName && { name: props.radioName }),
+                  'aria-label': `Select ${item.name}`,
+                },
+              }}
+            >
+              {({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}
+            </DataGridRow>
+          )}
+        </DataGridBody>
+      </DataGrid>
+    );
+    const assertIndicatorsKeepGridNavigation = (root: () => Cypress.Chainable<JQuery<HTMLElement>>) => {
+      const indicator = (name: string) => root().find(`input[aria-label="Select ${name}"]`);
+
+      indicator('Alice').focus().realPress('ArrowLeft');
+      indicator('Alice').should('have.focus');
+      indicator('Bob').should('not.be.checked');
+
+      indicator('Alice').realPress('ArrowDown');
+      indicator('Bob').should('have.focus').and('not.be.checked');
+      indicator('Bob').realPress('ArrowUp');
+      indicator('Alice').should('have.focus');
+      root().find('[role="row"][aria-selected="true"]').should('not.exist');
+    };
+
+    for (const [description, mountGrid, root] of [
+      ['with the focusgroup of the grid', mount, () => cy.get<HTMLElement>('body')],
+      ['without the polyfill', mountInShadowRoot, () => cy.get('[data-testid="shadow-host"]').shadow()],
+    ] as const) {
+      it(description, () => {
+        mountGrid(<SingleSelectGrid />);
+        assertIndicatorsKeepGridNavigation(root);
+      });
+
+      // Each indicator is a group of its own by default, but the edges of the row and the vertical arrow keys stay with
+      // the grid when the author gives the indicators the same name
+      it(`${description}, when they share a name`, () => {
+        mountGrid(<SingleSelectGrid radioName="selection" />);
+        assertIndicatorsKeepGridNavigation(root);
+      });
+    }
+  });
+
   it('moves to frames with Ctrl+End', () => {
     mount(
       <GridWithCustomLastCell
