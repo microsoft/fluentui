@@ -40,10 +40,10 @@ module.exports = (/** @type {ConfigAPI} */ api) => {
     ['@babel/preset-typescript', { allowNamespaces: true }],
   ];
   const plugins = [
-    ['@babel/plugin-proposal-class-properties', { loose: true }],
-    ['@babel/plugin-proposal-nullish-coalescing-operator', { loose: true }],
+    ['@babel/plugin-transform-class-properties', { loose: true }],
+    ['@babel/plugin-transform-nullish-coalescing-operator', { loose: true }],
     ['@babel/plugin-transform-object-rest-spread', { loose: true, useBuiltIns: true }],
-    ['@babel/plugin-proposal-optional-chaining', { loose: true }],
+    ['@babel/plugin-transform-optional-chaining', { loose: true }],
     '@babel/plugin-syntax-dynamic-import',
     ['@babel/plugin-transform-runtime', { useESModules }],
 

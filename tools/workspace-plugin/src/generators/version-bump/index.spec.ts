@@ -51,91 +51,47 @@ describe('version-string-replace generator', () => {
     expect(packageJson.version).toMatchInlineSnapshot(`"9.0.0"`);
   });
 
-  it('should bump dependent dependencies', async () => {
-    tree = setupDummyPackage(tree, {
+  it.each([
+    { range: 'workspace:^', bumpType: 'patch', expected: 'workspace:^' },
+    { range: 'workspace:*', bumpType: 'patch', expected: 'workspace:*' },
+    { range: 'workspace:^', bumpType: 'nightly', expected: 'workspace:*' },
+  ] as const)('should update $range for a $bumpType bump', async ({ range, bumpType, expected }) => {
+    setupDummyPackage(tree, { name: 'make-styles', version: '9.0.0', dependencies: {} });
+    setupDummyPackage(tree, {
       name: 'react-button',
-      version: '9.0.0-alpha.0',
-      dependencies: {
-        '@proj/make-styles': '9.0.0-alpha.1',
-      },
-      projectConfiguration: { tags: ['vNext', 'platform:web'], sourceRoot: 'packages/react-button/src' },
-    });
-    tree = setupDummyPackage(tree, {
-      name: 'make-styles',
-      version: '9.0.0-alpha.0',
-      projectConfiguration: { tags: ['vNext', 'platform:web'], sourceRoot: 'packages/make-styles/src' },
+      dependencies: { '@proj/make-styles': range },
+      devDependencies: { '@proj/make-styles': range },
     });
 
-    await generator(tree, { name: 'make-styles', ...defaultTestOptions });
+    await generator(tree, { name: 'make-styles', bumpType, prereleaseTag: 'nightly' });
 
-    const packageJson = readJson(tree, 'packages/react-button/package.json');
-    expect(packageJson.dependencies).toMatchInlineSnapshot(`
-      Object {
-        "@proj/make-styles": "9.0.0-beta.0",
-      }
-    `);
+    expect(readJson(tree, 'packages/react-button/package.json')).toEqual(
+      expect.objectContaining({
+        dependencies: { '@proj/make-styles': expected },
+        devDependencies: { '@proj/make-styles': expected },
+      }),
+    );
   });
 
-  it('should bump dependent dev depedencies', async () => {
-    tree = setupDummyPackage(tree, {
+  it('should pin workspace dependencies for explicit experimental releases', async () => {
+    setupDummyPackage(tree, { name: 'make-styles', version: '9.0.0', dependencies: {} });
+    setupDummyPackage(tree, {
       name: 'react-button',
-      version: '9.0.0-alpha.0',
-      dependencies: {},
-      devDependencies: {
-        '@proj/make-styles': '9.0.0-alpha.1',
-      },
-      projectConfiguration: { tags: ['vNext', 'platform:web'], sourceRoot: 'packages/react-button/src' },
-    });
-    tree = setupDummyPackage(tree, {
-      name: 'make-styles',
-      version: '9.0.0-alpha.0',
-      projectConfiguration: { tags: ['vNext', 'platform:web'], sourceRoot: 'packages/make-styles/src' },
+      dependencies: { '@proj/make-styles': 'workspace:^', react: '^19.0.0' },
     });
 
-    await generator(tree, { name: 'make-styles', ...defaultTestOptions });
+    await generator(tree, { name: 'make-styles', explicitVersion: '9.0.0-experimental.1' });
 
-    const packageJson = readJson(tree, 'packages/react-button/package.json');
-    expect(packageJson.dependencies).toMatchInlineSnapshot(`Object {}`);
+    expect(readJson(tree, 'packages/react-button/package.json').dependencies).toEqual({
+      '@proj/make-styles': 'workspace:*',
+      react: '^19.0.0',
+    });
   });
 
   it('should downgrade the version to 0.0.0 when `nightly` is selected as the bump type', async () => {
     tree = setupDummyPackage(tree, {
       name: 'make-styles',
       version: '9.0.0-alpha.0',
-      projectConfiguration: { tags: ['vNext', 'platform:web'], sourceRoot: 'packages/make-styles/src' },
-    });
-
-    tree = setupDummyPackage(tree, {
-      name: 'react-button',
-      version: '9.0.0-alpha.0',
-      dependencies: {
-        '@proj/make-styles': '^9.0.0',
-      },
-      devDependencies: {
-        '@proj/make-styles': '^9.0.0',
-      },
-      projectConfiguration: { tags: ['vNext', 'platform:web'], sourceRoot: 'packages/react-button/src' },
-    });
-
-    await generator(tree, { name: 'make-styles', bumpType: 'nightly', prereleaseTag: 'nightly' });
-
-    const packageJson = readJson(tree, 'packages/react-button/package.json');
-    expect(packageJson.dependencies).toMatchInlineSnapshot(`
-      Object {
-        "@proj/make-styles": "0.0.0-nightly.0",
-      }
-    `);
-    expect(packageJson.devDependencies).toMatchInlineSnapshot(`
-      Object {
-        "@proj/make-styles": "0.0.0-nightly.0",
-      }
-    `);
-  });
-
-  it('should remove carets for dependents when `nightly` is selected as the bump type', async () => {
-    tree = setupDummyPackage(tree, {
-      name: 'make-styles',
-      version: '^9.0.0',
       projectConfiguration: { tags: ['vNext', 'platform:web'], sourceRoot: 'packages/make-styles/src' },
     });
 
@@ -185,7 +141,7 @@ describe('version-string-replace generator', () => {
         name: 'react-components',
         version: '9.10.20',
         dependencies: {
-          '@proj/react-button': '^9.1.1',
+          '@proj/react-button': 'workspace:^',
         },
         projectConfiguration: { tags: ['vNext', 'platform:web'], sourceRoot: 'packages/react-components/src' },
       });
@@ -212,14 +168,14 @@ describe('version-string-replace generator', () => {
       const { reactButtonPackageJson, suitePackageJson } = await setupForVersionArgument('react-button');
 
       expect(suitePackageJson.version).toBe('9.10.20');
-      expect(suitePackageJson.dependencies['@proj/react-button']).toBe('9.0.0-experimental.foo.20220101-abc');
+      expect(suitePackageJson.dependencies['@proj/react-button']).toBe('workspace:*');
       expect(reactButtonPackageJson.version).toBe('9.0.0-experimental.foo.20220101-abc');
     });
     it('should bump all packages to <version>', async () => {
       const { reactButtonPackageJson, suitePackageJson } = await setupForVersionArgument('all');
 
       expect(suitePackageJson.version).toBe('9.0.0-experimental.foo.20220101-abc');
-      expect(suitePackageJson.dependencies['@proj/react-button']).toBe('9.0.0-experimental.foo.20220101-abc');
+      expect(suitePackageJson.dependencies['@proj/react-button']).toBe('workspace:*');
       expect(reactButtonPackageJson.version).toBe('9.0.0-experimental.foo.20220101-abc');
     });
   });
@@ -230,8 +186,8 @@ describe('version-string-replace generator', () => {
         name: 'react-button',
         version: '9.0.0-alpha.0',
         dependencies: {
-          '@proj/make-styles': '^9.0.0-alpha.1',
-          '@proj/react-utilities': '^9.0.0-alpha.1',
+          '@proj/make-styles': 'workspace:^',
+          '@proj/react-utilities': 'workspace:^',
         },
         projectConfiguration: { tags: ['vNext', 'platform:web'], sourceRoot: 'packages/react-button/src' },
       });
@@ -240,7 +196,7 @@ describe('version-string-replace generator', () => {
         version: '9.0.0-alpha.0',
         dependencies: {},
         devDependencies: {
-          '@proj/react-utilities': '^9.0.0-alpha.1',
+          '@proj/react-utilities': 'workspace:^',
         },
         projectConfiguration: { tags: ['vNext', 'platform:web'], sourceRoot: 'packages/make-styles/src' },
       });
@@ -260,7 +216,7 @@ describe('version-string-replace generator', () => {
         name: 'babel-make-styles',
         version: '1.0.0',
         dependencies: {
-          '@proj/make-styles': '^9.0.0-alpha.1',
+          '@proj/make-styles': 'workspace:^',
         },
         projectConfiguration: { tags: ['platform:node'], sourceRoot: 'packages/babel-make-styles/src' },
       });
@@ -268,7 +224,7 @@ describe('version-string-replace generator', () => {
         name: 'tokens',
         version: '1.0.0',
         dependencies: {
-          '@proj/make-styles': '^9.0.0-alpha.1',
+          '@proj/make-styles': 'workspace:^',
         },
         projectConfiguration: { tags: ['vNext', 'platform:web'], sourceRoot: 'packages/tokens/src' },
       });
@@ -276,7 +232,7 @@ describe('version-string-replace generator', () => {
         name: 'react-menu',
         version: '9.0.0-beta.11',
         dependencies: {
-          '@proj/make-styles': '^9.0.0-alpha.1',
+          '@proj/make-styles': 'workspace:^',
         },
         projectConfiguration: { tags: ['vNext', 'platform:node'], sourceRoot: 'packages/react-menu/src' },
       });
@@ -307,14 +263,14 @@ describe('version-string-replace generator', () => {
       expect(reactUtilitiesPackageJson.version).toMatchInlineSnapshot(`"9.0.0-beta.0"`);
       expect(reactButtonPakageJson.dependencies).toMatchInlineSnapshot(`
         Object {
-          "@proj/make-styles": "^9.0.0-beta.0",
-          "@proj/react-utilities": "^9.0.0-beta.0",
+          "@proj/make-styles": "workspace:^",
+          "@proj/react-utilities": "workspace:^",
         }
       `);
       expect(makeStylesPackageJson.dependencies).toMatchInlineSnapshot(`Object {}`);
       expect(makeStylesPackageJson.devDependencies).toMatchInlineSnapshot(`
         Object {
-          "@proj/react-utilities": "^9.0.0-beta.0",
+          "@proj/react-utilities": "workspace:^",
         }
       `);
     });
@@ -336,13 +292,13 @@ describe('version-string-replace generator', () => {
       expect(reactUtilitiesPackageJson.version).toEqual('9.0.0-alpha.0');
       expect(reactButtonPackageJson.dependencies).toMatchInlineSnapshot(`
         Object {
-          "@proj/make-styles": "^9.0.0-beta.0",
-          "@proj/react-utilities": "^9.0.0-alpha.1",
+          "@proj/make-styles": "workspace:^",
+          "@proj/react-utilities": "workspace:^",
         }
       `);
       expect(makeStylesPackageJson.devDependencies).toMatchInlineSnapshot(`
         Object {
-          "@proj/react-utilities": "^9.0.0-alpha.1",
+          "@proj/react-utilities": "workspace:^",
         }
       `);
     });
@@ -363,7 +319,7 @@ describe('version-string-replace generator', () => {
         name: 'eslint-plugin-react-components',
         version: '0.2.1',
         dependencies: {
-          '@proj/react-storybook-addon': '^0.6.0',
+          '@proj/react-storybook-addon': 'workspace:^',
         },
         projectConfiguration: {
           tags: ['tools', 'platform:node'],
@@ -407,11 +363,11 @@ describe('version-string-replace generator', () => {
       expect(privateTool.version).toBe('1.0.0');
     });
 
-    it('should update dependency versions for tools dependents', async () => {
+    it('should pin workspace dependencies for tools dependents', async () => {
       await generator(tree, { all: true, scope: 'tools', versionSuffix: suffix });
 
       const eslintPlugin = readJson(tree, 'packages/eslint-plugin-react-components/package.json');
-      expect(eslintPlugin.dependencies['@proj/react-storybook-addon']).toBe(`0.6.0-${suffix}`);
+      expect(eslintPlugin.dependencies['@proj/react-storybook-addon']).toBe('workspace:*');
     });
 
     it('should remove beachball disallowedChangeTypes for tools packages', async () => {
@@ -445,6 +401,7 @@ describe('version-string-replace generator', () => {
 
       expect(storybookAddon.version).toBe('0.6.0');
       expect(eslintPlugin.version).toBe(`0.2.1-${suffix}`);
+      expect(eslintPlugin.dependencies['@proj/react-storybook-addon']).toBe('workspace:^');
     });
   });
 
@@ -485,9 +442,9 @@ function setupDummyPackage(
   const defaults = {
     version: '9.0.0-alpha.40',
     dependencies: {
-      [`@${workspaceConfig.npmScope}/react-make-styles`]: '^9.0.0-alpha.38',
-      [`@${workspaceConfig.npmScope}/react-theme`]: '^9.0.0-alpha.13',
-      [`@${workspaceConfig.npmScope}/react-utilities`]: '^9.0.0-alpha.25',
+      [`@${workspaceConfig.npmScope}/react-make-styles`]: 'workspace:^',
+      [`@${workspaceConfig.npmScope}/react-theme`]: 'workspace:^',
+      [`@${workspaceConfig.npmScope}/react-utilities`]: 'workspace:^',
       tslib: '^2.1.0',
       someThirdPartyDep: '^11.1.2',
     },

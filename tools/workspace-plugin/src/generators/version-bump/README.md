@@ -13,7 +13,9 @@ NPM [semver](https://github.com/npm/node-semver) package and consist of:
 
 Prerelease tags can also be configured.
 
-The generator also bumps the versions in any dependent packages.
+Internal dependencies use the workspace shorthand ranges enforced by Syncpack, so ordinary version bumps only update each package's own version. Beachball resolves dependency ranges when publishing.
+
+Nightly, explicit-version, and version-suffix releases change dependent production and development ranges to `workspace:*` so they publish as exact versions.
 
 <!-- toc -->
 
@@ -34,7 +36,7 @@ The generator also bumps the versions in any dependent packages.
 ## NOTES
 
 - Can bump single package or all packages in a given scope
-- Bumps the package version in all dependent packages
+- Pins dependent workspace ranges for nightly, explicit-version, and version-suffix releases
 - Converged packages are currently only identified as having version `9.x`
 
 ## Usage
