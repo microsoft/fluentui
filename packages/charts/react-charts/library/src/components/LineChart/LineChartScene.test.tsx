@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
+import { Provider_unstable as FluentProvider } from '@fluentui/react-shared-contexts';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { LineChart } from './LineChart';
@@ -1647,4 +1648,463 @@ it('keeps series onLineClick keyboard-accessible across points, roving-points, a
   expect(screen.getByRole('status').textContent).toContain('Press Enter or Space to activate Series B.');
   fireEvent.keyDown(svg, { key: ' ' });
   expect(onLineClickSlotsB).toHaveBeenCalledTimes(1);
+});
+
+it('honors reflowProps min-width across uneven ticks, custom viewBox/insets, and wrap transitions', () => {
+  jest.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+    x: 0,
+    y: 0,
+    left: 0,
+    top: 0,
+    right: 120,
+    bottom: 300,
+    width: 120,
+    height: 300,
+    toJSON: () => ({}),
+  });
+  const categories = [
+    'Category Alpha 01',
+    'Category Beta 02',
+    'Category Gamma 03',
+    'Category Delta 04',
+    'Category Epsilon 05',
+  ];
+  const { container, rerender, unmount } = render(
+    <LineChart
+      data={{
+        chartTitle: 'Min-width reflow scene',
+        lineChartData: [
+          {
+            legend: 'North',
+            color: 'red',
+            data: categories.map((x, index) => ({ x, y: (index + 1) * 10 })),
+          },
+        ],
+      }}
+      getSeriesKey={series => series.legend}
+      xAxisCategoryOrder="data"
+      reflowProps={{ mode: 'min-width' }}
+      hideLegend
+      margins={margins}
+    />,
+  );
+  const svg = container.querySelector('svg')!;
+  const unwrappedWidth = Number(svg.getAttribute('width'));
+  expect(unwrappedWidth).toBeGreaterThan(120);
+  const xTickTexts = Array.from(container.querySelectorAll<SVGTextElement>('.tick text')).filter(text =>
+    categories.includes(text.textContent ?? ''),
+  );
+  expect(xTickTexts).toHaveLength(categories.length);
+  for (const text of xTickTexts) {
+    expect(text.style.visibility).toBe('visible');
+  }
+
+  // Enabling wrapXAxisLables shrinks the required width consistently without sticking to the previous unwrapped width.
+  rerender(
+    <LineChart
+      data={{
+        chartTitle: 'Min-width reflow scene',
+        lineChartData: [
+          {
+            legend: 'North',
+            color: 'red',
+            data: categories.map((x, index) => ({ x, y: (index + 1) * 10 })),
+          },
+        ],
+      }}
+      getSeriesKey={series => series.legend}
+      xAxisCategoryOrder="data"
+      reflowProps={{ mode: 'min-width' }}
+      wrapXAxisLables
+      hideLegend
+      margins={margins}
+    />,
+  );
+  const wrappedWidth = Number(svg.getAttribute('width'));
+  expect(wrappedWidth).toBeLessThan(unwrappedWidth);
+  unmount();
+
+  // Unevenly spaced numeric ticks [0, 1, 100] expand based on the tightest adjacent gap so [0, 1] do not collide.
+  const { container: unevenContainer, unmount: unmountUneven } = render(
+    <LineChart
+      data={{
+        chartTitle: 'Uneven numeric reflow',
+        lineChartData: [
+          {
+            legend: 'North',
+            color: 'red',
+            data: [
+              { x: 0, y: 10 },
+              { x: 1, y: 20 },
+              { x: 100, y: 30 },
+            ],
+          },
+        ],
+      }}
+      getSeriesKey={series => series.legend}
+      tickValues={[0, 1, 100]}
+      xAxis={{ domain: [0, 100], inset: { start: 10, end: 10 } }}
+      reflowProps={{ mode: 'min-width' }}
+      hideLegend
+      margins={margins}
+    />,
+  );
+  expect(Number(unevenContainer.querySelector('svg')!.getAttribute('width'))).toBeGreaterThan(1200);
+  unmountUneven();
+
+  // Custom viewBox with insets wider than the narrow host does not throw during reflow probing.
+  expect(() =>
+    render(
+      <LineChart
+        data={{
+          chartTitle: 'Custom viewBox reflow',
+          lineChartData: [
+            {
+              legend: 'North',
+              color: 'red',
+              data: [
+                { x: 0, y: 10 },
+                { x: 10, y: 20 },
+              ],
+            },
+          ],
+        }}
+        getSeriesKey={series => series.legend}
+        xAxis={{ inset: { start: 55, end: 55 } }}
+        svgProps={{ viewBox: '0 0 600 300' }}
+        reflowProps={{ mode: 'min-width' }}
+        hideLegend
+        margins={margins}
+      />,
+    ),
+  ).not.toThrow();
+
+  // Single-tick chart with large insets widens enough to keep a positive scale range without throwing.
+  const { container: singleTickContainer, unmount: unmountSingleTick } = render(
+    <LineChart
+      data={{
+        chartTitle: 'Single-tick reflow',
+        lineChartData: [{ legend: 'North', color: 'red', data: [{ x: 'Only', y: 10 }] }],
+      }}
+      getSeriesKey={series => series.legend}
+      xAxis={{ inset: { start: 55, end: 55 } }}
+      reflowProps={{ mode: 'min-width' }}
+      hideLegend
+      margins={margins}
+    />,
+  );
+  expect(Number(singleTickContainer.querySelector('svg')!.getAttribute('width'))).toBeGreaterThanOrEqual(131);
+  unmountSingleTick();
+
+  // Oversized horizontal margins (100 + 80 > 120 host) widen using true uncapped margins so plotRect stays positive.
+  let oversizedPlotWidth = 0;
+  const { container: oversizedContainer, unmount: unmountOversized } = render(
+    <LineChart
+      data={{
+        chartTitle: 'Oversized margin reflow',
+        lineChartData: [{ legend: 'North', color: 'red', data: [{ x: 'Only', y: 10 }] }],
+      }}
+      getSeriesKey={series => series.legend}
+      margins={{ left: 100, right: 80, top: 10, bottom: 10 }}
+      xAxis={{ inset: { start: 10, end: 10 } }}
+      reflowProps={{ mode: 'min-width' }}
+      hideLegend
+      onRenderPlotLayers={plot => {
+        oversizedPlotWidth = plot.plotRect.width;
+        return {};
+      }}
+    />,
+  );
+  expect(Number(oversizedContainer.querySelector('svg')!.getAttribute('width'))).toBeGreaterThanOrEqual(201);
+  expect(oversizedPlotWidth).toBeGreaterThan(20);
+  unmountOversized();
+
+  // Already-fitting chart with insets and hidden-label chart do not expand unnecessarily past container width.
+  jest.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(bounds);
+  const { container: fittingContainer, unmount: unmountFitting } = render(
+    <LineChart
+      data={{
+        chartTitle: 'Fitting reflow',
+        lineChartData: [
+          {
+            legend: 'North',
+            color: 'red',
+            data: [
+              { x: 0, y: 10 },
+              { x: 100, y: 20 },
+            ],
+          },
+        ],
+      }}
+      getSeriesKey={series => series.legend}
+      tickValues={[0, 100]}
+      xAxis={{ domain: [0, 100], inset: { start: 10, end: 10 } }}
+      reflowProps={{ mode: 'min-width' }}
+      hideLegend
+      margins={margins}
+    />,
+  );
+  expect(Number(fittingContainer.querySelector('svg')!.getAttribute('width'))).toBe(600);
+  unmountFitting();
+});
+
+it('dims non-emphasized series for emphasizedSeriesKeys and gives controlled emphasis precedence over legend selection', () => {
+  const { container } = render(
+    <LineChart
+      data={{
+        chartTitle: 'Emphasized series scene',
+        lineChartData: [
+          {
+            legend: 'North',
+            color: 'red',
+            data: [
+              { x: 0, y: 10 },
+              { x: 10, y: 20 },
+            ],
+            baselineFill: { value: 0 },
+          },
+          {
+            legend: 'South',
+            color: 'blue',
+            data: [
+              { x: 0, y: 15 },
+              { x: 10, y: 25 },
+            ],
+            baselineFill: { value: 0 },
+          },
+        ],
+      }}
+      width={600}
+      height={300}
+      margins={margins}
+      legendProps={{ selectedLegend: 'South' }}
+      getSeriesKey={series => series.legend.toLowerCase()}
+      interactionState={{ emphasizedSeriesKeys: ['north'] }}
+    />,
+  );
+  const northStroke = container.querySelector('[data-line-chart-series="north"]')!;
+  const southStroke = container.querySelector('[data-line-chart-series="south"]')!;
+  expect(northStroke).toHaveAttribute('opacity', '1');
+  expect(southStroke).toHaveAttribute('opacity', '0.1');
+});
+
+it('retains controlled selection during domain animation without letting pointer or keyboard select offscreen target slots', () => {
+  const rafCallbacks: FrameRequestCallback[] = [];
+  let now = 0;
+  jest.spyOn(window.performance, 'now').mockImplementation(() => now);
+  jest.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => {
+    rafCallbacks.push(cb);
+    return rafCallbacks.length;
+  });
+  jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined);
+
+  const onChange = jest.fn();
+  const motion = {
+    enter: { durationMs: 0, easing: 'linear' },
+    update: { durationMs: 200, easing: 'linear' },
+    exit: { durationMs: 0, easing: 'linear' },
+  };
+  const onOffscreenAction = jest.fn();
+  const makeData = (endX: number): LineChartPoints[] => [
+    {
+      legend: 'Series A',
+      color: 'red',
+      data: [
+        { x: 0, y: 10 },
+        { x: endX, y: 30, onDataPointClick: onOffscreenAction },
+      ],
+    },
+    {
+      legend: 'Series B',
+      color: 'blue',
+      data: [
+        { x: 0, y: 15 },
+        { x: endX, y: 35, onDataPointClick: onOffscreenAction },
+      ],
+    },
+  ];
+  const { container, rerender } = render(
+    <LineChart
+      data={{ chartTitle: 'Animated domain', lineChartData: makeData(10) }}
+      width={600}
+      height={300}
+      hideLegend
+      margins={margins}
+      getSeriesKey={series => series.legend.toLowerCase().replace('series ', '')}
+      getPointKey={(_point, _series, index) => `p${index}`}
+      xAxis={{ domain: [0, 10] }}
+      interactionOptions={{ mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 10, 18] }}
+      motion={motion}
+      interactionState={{ activePoint: { seriesKey: 'a', pointKey: 'p1' }, activeX: 10 }}
+      onInteractionChange={onChange}
+    />,
+  );
+  onChange.mockClear();
+
+  // Keyed update moves p1 from x=10 to x=20 while x domain animates from [0, 10] to [0, 20].
+  rerender(
+    <LineChart
+      data={{ chartTitle: 'Animated domain', lineChartData: makeData(20) }}
+      width={600}
+      height={300}
+      hideLegend
+      margins={margins}
+      getSeriesKey={series => series.legend.toLowerCase().replace('series ', '')}
+      getPointKey={(_point, _series, index) => `p${index}`}
+      xAxis={{ domain: [0, 20] }}
+      interactionOptions={{ mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 10, 18, 20] }}
+      motion={motion}
+      interactionState={{ activePoint: { seriesKey: 'a', pointKey: 'p1' }, activeX: 20 }}
+      onInteractionChange={onChange}
+    />,
+  );
+
+  // Advance partway through the 200ms animation (displayed domain is [0, 15]; slots 18 and 20 are still offscreen).
+  now = 100;
+  act(() => {
+    const pending = rafCallbacks.splice(0, rafCallbacks.length);
+    pending.forEach(cb => cb(100));
+  });
+
+  const clearedCalls = onChange.mock.calls.filter(
+    ([change]: [LineChartInteractionChange]) =>
+      change.reason === 'data-change' && change.state.activePoint === undefined,
+  );
+  expect(clearedCalls).toHaveLength(0);
+
+  // Pressing ArrowDown or Enter while retained activeX=20 is still offscreen does not switch series or fire callbacks.
+  const svg = container.querySelector('svg')!;
+  act(() => svg.focus());
+  onChange.mockClear();
+  fireEvent.keyDown(svg, { key: 'ArrowDown' });
+  fireEvent.keyDown(svg, { key: 'Enter' });
+  expect(onChange).not.toHaveBeenCalled();
+  expect(onOffscreenAction).not.toHaveBeenCalled();
+
+  // Pressing End or hovering near the right edge selects the last onscreen slot (10), never offscreen 18 or 20.
+  fireEvent.keyDown(svg, { key: 'End' });
+  expect(onChange.mock.calls[onChange.mock.calls.length - 1][0].state.activeX).toBe(10);
+
+  onChange.mockClear();
+  act(() => {
+    svg.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 585, clientY: 150 }));
+  });
+  expect(onChange.mock.calls[onChange.mock.calls.length - 1][0].state.activeX).toBe(10);
+});
+
+it('uses targetDocument/popup window for motion RAF and reduced-motion reset and increments committed frameIds by 1', () => {
+  const rafQueue: FrameRequestCallback[] = [];
+  const popupRaf = jest.fn((cb: FrameRequestCallback) => {
+    rafQueue.push(cb);
+    return rafQueue.length;
+  });
+  const popupCancelRaf = jest.fn();
+  const popupMatchMedia = jest.fn().mockReturnValue({
+    matches: true,
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn(),
+  });
+  const globalRafSpy = jest.spyOn(window, 'requestAnimationFrame');
+  let popupNow = 0;
+  const reducedMotionDoc = {
+    defaultView: {
+      matchMedia: popupMatchMedia,
+      requestAnimationFrame: popupRaf,
+      cancelAnimationFrame: popupCancelRaf,
+      performance: { now: () => popupNow },
+    },
+  } as unknown as Document;
+  const noMatchMediaDoc = {
+    defaultView: {
+      requestAnimationFrame: popupRaf,
+      cancelAnimationFrame: popupCancelRaf,
+      performance: { now: () => popupNow },
+    },
+  } as unknown as Document;
+
+  const committedPlots: LineChartPlotContext[] = [];
+  const props = continuousProps();
+  props.motion = {
+    enter: { durationMs: 100, easing: 'linear' },
+    update: { durationMs: 100, easing: 'linear' },
+    exit: { durationMs: 0, easing: 'linear' },
+  };
+  const { rerender, unmount } = render(
+    <React.StrictMode>
+      <FluentProvider value={{ dir: 'ltr', targetDocument: reducedMotionDoc }}>
+        <LineChart
+          {...props}
+          onRenderPlotLayers={plot => ({
+            aboveSeries: (
+              <CommittedPlot
+                plot={plot}
+                onCommit={committed => {
+                  committedPlots.push(committed);
+                }}
+              />
+            ),
+          })}
+        />
+      </FluentProvider>
+    </React.StrictMode>,
+  );
+  expect(popupMatchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
+  expect(committedPlots[committedPlots.length - 1].reducedMotion).toBe(true);
+  expect(globalRafSpy).not.toHaveBeenCalled();
+
+  // Switching to a window without matchMedia and adding a series in the same render starts entrance motion immediately.
+  const updatedProps = continuousProps();
+  updatedProps.motion = props.motion;
+  updatedProps.data = {
+    ...updatedProps.data,
+    lineChartData: [
+      ...updatedProps.data.lineChartData!,
+      {
+        legend: 'B',
+        color: 'blue',
+        data: [
+          { x: 0, y: 5 },
+          { x: 2, y: 15 },
+        ],
+      },
+    ],
+  };
+  rerender(
+    <React.StrictMode>
+      <FluentProvider value={{ dir: 'ltr', targetDocument: noMatchMediaDoc }}>
+        <LineChart
+          {...updatedProps}
+          onRenderPlotLayers={plot => ({
+            aboveSeries: (
+              <CommittedPlot
+                plot={plot}
+                onCommit={committed => {
+                  committedPlots.push(committed);
+                }}
+              />
+            ),
+          })}
+        />
+      </FluentProvider>
+    </React.StrictMode>,
+  );
+  const switchedPlot = committedPlots[committedPlots.length - 1];
+  expect(switchedPlot.reducedMotion).toBe(false);
+  expect(switchedPlot.series.find(s => s.data.legend === 'B')?.phase).toBe('enter');
+  expect(popupRaf).toHaveBeenCalled();
+  expect(rafQueue.length).toBeGreaterThan(0);
+
+  const beforeBatchId = switchedPlot.frameId;
+  // Batch multiple RAF callbacks in a single commit: committed frameId advances by 1 per commit without skipping.
+  popupNow = 50;
+  act(() => {
+    const cb = rafQueue[rafQueue.length - 1];
+    cb(20);
+    cb(40);
+    cb(60);
+  });
+  const afterBatchId = committedPlots[committedPlots.length - 1].frameId;
+  expect(afterBatchId).toBe(beforeBatchId + 1);
+  unmount();
+  expect(popupCancelRaf).toHaveBeenCalled();
 });

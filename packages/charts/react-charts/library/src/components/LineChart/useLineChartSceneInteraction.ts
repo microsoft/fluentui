@@ -31,6 +31,7 @@ type InteractionIndex = {
   hitCache: WeakMap<Pointer, { radius: number; hit: LineChartCurveHit | undefined }>;
   slots: readonly LineChartXValue[];
   slotKeys: ReadonlySet<string>;
+  reconcileSlotKeys: ReadonlySet<string>;
 };
 
 type ClientTransform = Pick<DOMMatrix, 'a' | 'b' | 'c' | 'd' | 'e' | 'f'>;
@@ -91,7 +92,11 @@ function isSlotInPlot(plot: LineChartPlotContext, slot: LineChartXValue): boolea
   );
 }
 
-function createIndex(plot: LineChartPlotContext, xValues: LineChartXValue[] | undefined): InteractionIndex {
+function createIndex(
+  plot: LineChartPlotContext,
+  xValues: LineChartXValue[] | undefined,
+  slotPlot: LineChartPlotContext = plot,
+): InteractionIndex {
   const series = plot.series.filter(item => item.phase !== 'exit');
   const points: IndexedPoint[] = [];
   const bySeries = new Map<string, Map<string, IndexedPoint>>();
@@ -115,17 +120,23 @@ function createIndex(plot: LineChartPlotContext, xValues: LineChartXValue[] | un
     }
   }
   let slots: LineChartXValue[];
+  let reconcileSlots: LineChartXValue[];
+  const isReachableSlot = (slot: LineChartXValue): boolean =>
+    isSlotInPlot(plot, slot) || (slotPlot !== plot && isSlotInPlot(slotPlot, slot));
   if (xValues !== undefined) {
     const seen = new Set<string>();
+    const seenReconcile = new Set<string>();
     slots = [];
+    reconcileSlots = [];
     for (const slot of xValues) {
-      if (!isSlotInPlot(plot, slot)) {
-        continue;
-      }
       const key = xKey(slot);
-      if (!seen.has(key)) {
+      if (isSlotInPlot(plot, slot) && !seen.has(key)) {
         seen.add(key);
         slots.push(slot);
+      }
+      if (isReachableSlot(slot) && !seenReconcile.has(key)) {
+        seenReconcile.add(key);
+        reconcileSlots.push(slot);
       }
     }
     if (plot.xScale.kind !== 'category') {
@@ -133,21 +144,29 @@ function createIndex(plot: LineChartPlotContext, xValues: LineChartXValue[] | un
     }
   } else if (plot.xScale.kind === 'category') {
     slots = plot.xScale.domain.filter(value => observations.has(xKey(value)) && isSlotInPlot(plot, value));
+    reconcileSlots =
+      slotPlot === plot
+        ? slots
+        : slotPlot.xScale.domain.filter(value => observations.has(xKey(value)) && isReachableSlot(value));
   } else {
-    slots = [...observations.values()].filter(value => isSlotInPlot(plot, value)).sort((a, b) => Number(a) - Number(b));
+    const allObs = [...observations.values()];
+    slots = allObs.filter(value => isSlotInPlot(plot, value)).sort((a, b) => Number(a) - Number(b));
+    reconcileSlots = slotPlot === plot ? slots : allObs.filter(isReachableSlot);
   }
-  return { series, points, bySeries, byX, hitCache: new WeakMap(), slots, slotKeys: new Set(slots.map(xKey)) };
+  const slotKeys = new Set(slots.map(xKey));
+  const reconcileSlotKeys = slotPlot === plot ? slotKeys : new Set(reconcileSlots.map(xKey));
+  return { series, points, bySeries, byX, hitCache: new WeakMap(), slots, slotKeys, reconcileSlotKeys };
 }
 
 function normalizeState(state: LineChartInteractionState, index: InteractionIndex): LineChartInteractionState {
   let point = findPoint(index, state.activePoint);
   let activeX = state.activeX;
-  if (activeX !== undefined && !index.slotKeys.has(xKey(activeX))) {
+  if (activeX !== undefined && !index.reconcileSlotKeys.has(xKey(activeX))) {
     activeX = undefined;
   }
   if (
     point &&
-    (!index.slotKeys.has(xKey(point.point.data.x)) ||
+    (!index.reconcileSlotKeys.has(xKey(point.point.data.x)) ||
       (state.activeX !== undefined && !equalX(state.activeX, point.point.data.x)))
   ) {
     point = undefined;
@@ -543,6 +562,7 @@ export function useLineChartSceneInteraction(
   plot: LineChartPlotContext,
   svgRef: React.RefObject<SVGSVGElement | null>,
   semanticPointKeys?: ReadonlyMap<string, ReadonlySet<string>>,
+  targetPlot: LineChartPlotContext = plot,
 ): {
   state: LineChartInteractionState;
   inspection: LineChartResolvedInspection;
@@ -564,8 +584,15 @@ export function useLineChartSceneInteraction(
   const roving = keyboardMode === 'roving-points';
   const slotMode = keyboardMode === 'slots';
   const index = React.useMemo(
-    () => createIndex(plot, props.interactionOptions?.xValues),
-    [plot.series, plot.xScale, plot.plotRect, props.interactionOptions?.xValues],
+    () => createIndex(plot, props.interactionOptions?.xValues, targetPlot),
+    [
+      plot.series,
+      plot.xScale,
+      plot.plotRect,
+      props.interactionOptions?.xValues,
+      targetPlot.xScale,
+      targetPlot.plotRect,
+    ],
   );
   const [uncontrolled, setUncontrolled] = React.useState<LineChartInteractionState>(emptyState);
   const [pointer, setPointer] = React.useState<Pointer>();
@@ -774,7 +801,7 @@ export function useLineChartSceneInteraction(
       slotMode &&
       svgFocused &&
       acceptedKeyboardSlotRef.current !== undefined &&
-      index.slotKeys.has(xKey(acceptedKeyboardSlotRef.current))
+      index.reconcileSlotKeys.has(xKey(acceptedKeyboardSlotRef.current))
         ? acceptedKeyboardSlotRef.current
         : undefined;
     const acceptedSlotPoint = (() => {
@@ -979,9 +1006,11 @@ export function useLineChartSceneInteraction(
         return;
       }
       if (event.key === 'Enter' || event.key === ' ') {
+        if (state.activeX === undefined || !index.slotKeys.has(xKey(state.activeX))) {
+          return;
+        }
         const activePoint = findPoint(index, state.activePoint);
-        const candidates =
-          state.activeX === undefined ? [] : (index.byX.get(xKey(state.activeX)) ?? []).filter(isPointRenderEligible);
+        const candidates = (index.byX.get(xKey(state.activeX)) ?? []).filter(isPointRenderEligible);
         const pointAction = (candidate: IndexedPoint) =>
           candidate.point.data.onDataPointClick ?? candidate.series.data.onLineClick;
         const target =
@@ -997,7 +1026,7 @@ export function useLineChartSceneInteraction(
         return;
       }
       if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-        if (state.activeX === undefined) {
+        if (state.activeX === undefined || !index.slotKeys.has(xKey(state.activeX))) {
           return;
         }
         const clickable = (index.byX.get(xKey(state.activeX)) ?? []).filter(

@@ -164,6 +164,35 @@ export const LineChartSceneAxis = ({
         applyCssProperties(element, presentation.tickLabelStyle);
       }
     }
+    const rawTickWidths = new Map<string, number>();
+    if (x) {
+      selection.selectAll<SVGGElement, LineChartXValue>('.tick').each(function (_, index) {
+        const element = this.querySelector('text');
+        const tick = axis.ticks[index];
+        if (element && tick && typeof element.getBBox === 'function') {
+          const originalText = element.textContent ?? '';
+          rawTickWidths.set(`x-tick-raw:${tick.key}`, element.getBBox().width);
+          if (options.showXAxisLablesTooltip) {
+            const limit = options.noOfCharsToTruncate ?? 4;
+            const truncated = originalText.length > limit ? `${originalText.slice(0, limit)}...` : originalText;
+            element.textContent = truncated;
+            rawTickWidths.set(`x-tick-trunc:${tick.key}:${limit}`, element.getBBox().width);
+            element.textContent = originalText;
+          } else if (options.wrapXAxisLables) {
+            let maxWordWidth = 0;
+            for (const word of originalText.split(/\s+/)) {
+              if (!word) {
+                continue;
+              }
+              element.textContent = word;
+              maxWordWidth = Math.max(maxWordWidth, element.getBBox().width);
+            }
+            element.textContent = originalText;
+            rawTickWidths.set(`x-tick-word:${tick.key}`, maxWordWidth);
+          }
+        }
+      });
+    }
     // These helpers are the same native label layout paths used by CartesianChart.
     if (x && options.xAxis?.tickLayout === 'auto') {
       autoLayoutXAxisLabels(
@@ -193,7 +222,7 @@ export const LineChartSceneAxis = ({
       rotateXAxisLabels({ node: node as unknown as SVGSVGElement, xAxis: labelAxis });
     }
     const measure = () => {
-      const tickWidths = new Map<string, number>();
+      const tickWidths = new Map<string, number>(rawTickWidths);
       selection.selectAll<SVGGElement, LineChartXValue>('.tick').each(function (_, index) {
         const element = this.querySelector('text');
         const tick = axis.ticks[index];

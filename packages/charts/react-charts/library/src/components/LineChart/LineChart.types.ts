@@ -279,7 +279,8 @@ export interface LineChartProps extends CartesianChartProps {
 
   /**
    * @default false
-   * The prop used to enable the perf optimization
+   * The prop used to enable the perf optimization (applies to the default/legacy renderer only; ignored when
+   * opt-in scene capabilities are enabled, as the scene computes layout synchronously without a deferred pass).
    */
   enablePerfOptimization?: boolean;
 

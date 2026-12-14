@@ -429,8 +429,94 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
     };
   }, [props.width, props.height, props.parentRef, props.hideLegend]);
 
-  const viewBox = getViewBox(props.svgProps?.viewBox, size.width, size.height);
-  const basis = `${size.width}:${size.height}:${viewBox.join(':')}:${isRtl}`;
+  const effectiveWidth = React.useMemo(() => {
+    if (
+      props.width !== undefined ||
+      props.svgProps?.viewBox !== undefined ||
+      props.reflowProps?.mode !== 'min-width' ||
+      size.width <= 0
+    ) {
+      return size.width;
+    }
+    const probeProps: LineChartProps = geometryProps.xAxis?.inset
+      ? { ...geometryProps, xAxis: { ...geometryProps.xAxis, inset: undefined } }
+      : geometryProps;
+    const probeWidth = Math.max(
+      size.width,
+      Math.ceil((props.margins?.left ?? 40) + (props.margins?.right ?? 20) + 1000),
+    );
+    const probeLayout = createLineChartLayout(probeProps, probeWidth, size.height, isRtl, id, rowHeights, axisWidths);
+    const insetTotal = Math.max(0, (geometryProps.xAxis?.inset?.start ?? 0) + (geometryProps.xAxis?.inset?.end ?? 0));
+    const horizontalMargins = Math.max(0, probeWidth - probeLayout.plotRect.width);
+    const minInsetWidth = insetTotal > 0 ? Math.ceil(horizontalMargins + insetTotal + 1) : 0;
+    const xAxisConfig = geometryProps.xAxis?.axis;
+    const labelsHidden = xAxisConfig === false || xAxisConfig?.labelsVisible === false;
+    const xTicks = getLineChartXAxisTicks(probeLayout);
+    if (labelsHidden || xTicks.length <= 1 || probeLayout.plotRect.width <= 0) {
+      return Math.max(size.width, minInsetWidth);
+    }
+    const estimateLabelWidth = (label: string, tickKey: string): number => {
+      const rawMeasured = axisWidths.get(`x-tick-raw:${tickKey}`);
+      const charPx = rawMeasured !== undefined && label.length > 0 ? rawMeasured / label.length : 6;
+      if (props.showXAxisLablesTooltip) {
+        const limit = props.noOfCharsToTruncate ?? 4;
+        const measuredTrunc = axisWidths.get(`x-tick-trunc:${tickKey}:${limit}`);
+        if (measuredTrunc !== undefined) {
+          return Math.ceil(measuredTrunc) + 8;
+        }
+        const truncated = label.length > limit ? `${label.slice(0, limit)}...` : label;
+        return Math.ceil(truncated.length * charPx);
+      }
+      if (props.wrapXAxisLables) {
+        const measuredWord = axisWidths.get(`x-tick-word:${tickKey}`);
+        if (measuredWord !== undefined) {
+          return Math.max(Math.ceil(measuredWord) + 8, 30);
+        }
+        const longestWordChars = label.split(/\s+/).reduce((max, word) => Math.max(max, word.length), 0);
+        return Math.max(Math.ceil(longestWordChars * charPx), 30);
+      }
+      const rawWidth = rawMeasured ?? axisWidths.get(`x-tick:${tickKey}`) ?? label.length * 6;
+      return !props.wrapXAxisLables && props.rotateXAxisLables && probeLayout.xScale.kind === 'category'
+        ? Math.ceil(rawWidth * Math.cos(Math.PI / 4))
+        : Math.ceil(rawWidth);
+    };
+    const ordered = [...xTicks]
+      .map(tick => ({ tick, width: estimateLabelWidth(tick.label, tick.key) }))
+      .sort((a, b) => a.tick.position - b.tick.position);
+    const rangeSpan = Math.abs(probeLayout.xScale.range[1] - probeLayout.xScale.range[0]);
+    let requiredRangeSpan = 0;
+    if (rangeSpan > 0) {
+      for (let i = 1; i < ordered.length; i++) {
+        const prev = ordered[i - 1];
+        const curr = ordered[i];
+        const fracGap = (curr.tick.position - prev.tick.position) / rangeSpan;
+        if (fracGap > 1e-6) {
+          const neededPairGap = (prev.width + curr.width) / 2 + 10;
+          requiredRangeSpan = Math.max(requiredRangeSpan, neededPairGap / fracGap);
+        }
+      }
+    }
+    const minChartWidth = Math.ceil(horizontalMargins + insetTotal + requiredRangeSpan);
+    return Math.max(size.width, minInsetWidth, minChartWidth);
+  }, [
+    props.width,
+    props.svgProps?.viewBox,
+    props.reflowProps?.mode,
+    props.wrapXAxisLables,
+    props.showXAxisLablesTooltip,
+    props.noOfCharsToTruncate,
+    props.rotateXAxisLables,
+    size.width,
+    size.height,
+    geometryProps,
+    isRtl,
+    id,
+    rowHeights,
+    axisWidths,
+  ]);
+
+  const viewBox = getViewBox(props.svgProps?.viewBox, effectiveWidth, size.height);
+  const basis = `${effectiveWidth}:${size.height}:${viewBox.join(':')}:${isRtl}`;
   const epoch = React.useRef({ basis, value: 0 });
   if (epoch.current.basis !== basis) {
     epoch.current = { basis, value: epoch.current.value + 1 };
@@ -504,7 +590,7 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
   ]);
   const target = targetState.plot;
   const colorFillBarsContext = targetState.colorFillBarsContext;
-  const frame = useLineChartSceneMotion(target, props.motion);
+  const frame = useLineChartSceneMotion(target, props.motion, rootRef);
   const semanticPointKeys = React.useMemo(() => {
     const result = new Map<string, ReadonlySet<string>>();
     for (const series of target.series) {
@@ -521,9 +607,13 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
     }
     return result;
   }, [target]);
-  const renderFrameId = React.useRef(0);
-  const interactionFrame = { ...frame, frameId: ++renderFrameId.current };
-  const interaction = useLineChartSceneInteraction(activeProps, interactionFrame, svgRef, semanticPointKeys);
+  const committedFrameIdRef = React.useRef(0);
+  const nextFrameId = committedFrameIdRef.current + 1;
+  useIsomorphicLayoutEffect(() => {
+    committedFrameIdRef.current = nextFrameId;
+  });
+  const interactionFrame = { ...frame, frameId: nextFrameId };
+  const interaction = useLineChartSceneInteraction(activeProps, interactionFrame, svgRef, semanticPointKeys, target);
   const plot: LineChartPlotContext = {
     ...interactionFrame,
     interaction: interaction.state,
@@ -589,7 +679,7 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
       observer?.disconnect();
       fonts?.removeEventListener('loadingdone', measure);
     };
-  }, [rows, size.width, props.className]);
+  }, [rows, effectiveWidth, props.className]);
 
   const currentSeries = React.useMemo(() => frame.series.filter(series => series.phase !== 'exit'), [frame.series]);
   const seriesIndexes = React.useMemo(
@@ -684,8 +774,19 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
       (props.colorFillBars ?? []).some(bar => bar.legend === candidateTitle))
       ? candidateTitle
       : undefined;
-  const emphasis = (series: LineChartResolvedSeries): number =>
-    emphasizedTitle && series.data.legend !== emphasizedTitle ? 0.1 : 1;
+  const emphasizedSeriesKeySet = React.useMemo(() => {
+    const keys = interaction.state.emphasizedSeriesKeys;
+    return keys?.length ? new Set(keys) : undefined;
+  }, [interaction.state.emphasizedSeriesKeys]);
+  const emphasis = (series: LineChartResolvedSeries): number => {
+    if (emphasizedSeriesKeySet) {
+      return emphasizedSeriesKeySet.has(series.key) ? 1 : 0.1;
+    }
+    if (emphasizedTitle) {
+      return series.data.legend === emphasizedTitle ? 1 : 0.1;
+    }
+    return 1;
+  };
   const recipes = new Map<string, SeriesRecipe>();
   for (const series of frame.series) {
     const presentation = requireSeriesPresentation(series);
@@ -1099,9 +1200,9 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
           {...safeSvgProps}
           style={{ ...safeSvgProps?.style, display: safeSvgProps?.style?.display ?? 'block' }}
           ref={mergedSvgRef}
-          width={size.width}
+          width={effectiveWidth}
           height={size.height}
-          viewBox={safeSvgProps?.viewBox ?? `0 0 ${size.width} ${size.height}`}
+          viewBox={safeSvgProps?.viewBox ?? `0 0 ${effectiveWidth} ${size.height}`}
           className={mergeClasses(cartesianClasses.chart, safeSvgProps?.className)}
           role={safeSvgProps?.role ?? 'region'}
           aria-label={safeSvgProps?.['aria-label'] ?? chartLabel}
