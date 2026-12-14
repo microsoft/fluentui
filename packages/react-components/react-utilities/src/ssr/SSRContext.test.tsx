@@ -4,7 +4,8 @@ import { renderToString } from 'react-dom/server';
 import { act } from '@testing-library/react';
 import { renderHook } from '@testing-library/react-hooks';
 import { canUseDOM } from './canUseDOM';
-import { SSRProvider, useIsSSR } from './SSRContext';
+import { SSRProvider } from './SSRContext';
+import { useIsSSR } from './useIsSSR';
 
 jest.mock('./canUseDOM', () => {
   const actual = jest.requireActual<typeof import('./canUseDOM')>('./canUseDOM');
