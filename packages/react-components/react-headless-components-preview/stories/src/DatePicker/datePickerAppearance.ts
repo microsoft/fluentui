@@ -1,6 +1,4 @@
-// eslint-disable-next-line import/no-extraneous-dependencies
 import * as React from 'react';
-// eslint-disable-next-line import/no-extraneous-dependencies
 import { CalendarLtrRegular } from '@fluentui/react-icons';
 import type { DatePickerProps } from '@fluentui/react-headless-components-preview/date-picker';
 import { calendarAppearance } from '../Calendar/calendarAppearance';
