@@ -1088,7 +1088,7 @@ it('applies React-style px units to numeric CSS lengths in tickLabelStyle while 
   expect(tickText!.style.letterSpacing).toBe('1.5px');
 });
 
-it('keeps color-fill bars visible in the scene renderer when only a colorFillBar legend is selected in multi-select mode', () => {
+it('keeps color-fill bars, axes, and extension plot projections aligned on source domains when only a colorFillBar legend is selected in multi-select mode', () => {
   // Override the default 300px global getBoundingClientRect mock for the legend container so svg keeps drawable height.
   jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     const isLegend = this.className?.toString().includes('legendContainer');
@@ -1097,6 +1097,22 @@ it('keeps color-fill bars visible in the scene renderer when only a colorFillBar
   });
   const props = continuousProps();
   props.hideLegend = false;
+  props.xAxis = undefined;
+  props.yAxis = undefined;
+  props.data = {
+    chartTitle: 'Source-domain fill bars',
+    lineChartData: [
+      {
+        legend: 'A',
+        color: 'blue',
+        data: [
+          { x: 10, y: 20 },
+          { x: 20, y: 40 },
+        ],
+      },
+    ],
+  };
+  let latestPlot: LineChartPlotContext | undefined;
   const { container } = render(
     <LineChart
       {...props}
@@ -1104,20 +1120,34 @@ it('keeps color-fill bars visible in the scene renderer when only a colorFillBar
         {
           legend: 'Alert Window',
           color: 'red',
-          data: [{ startX: 0, endX: 2 }],
+          data: [{ startX: 12, endX: 14 }],
         },
       ]}
       legendProps={{ canSelectMultipleLegends: true, allowFocusOnLegends: true }}
+      onRenderPlotLayers={plot => {
+        latestPlot = plot;
+        return {};
+      }}
     />,
   );
   const barOption = screen.getByRole('option', { name: 'Alert Window' });
   fireEvent.click(barOption);
-  // Line strokes are hidden when only the fill-bar legend is selected, while the fill bar remains visible.
+  // Line strokes are hidden when only the fill-bar legend is selected, while the fill bar, axes, and plot projection stay aligned on [10, 20].
   expect(container.querySelectorAll('[data-line-chart-series-paint="true"] path')).toHaveLength(0);
   const fillRects = Array.from(container.querySelectorAll('svg rect')).filter(
     rect => rect.getAttribute('fill') === 'red' && Number(rect.getAttribute('height')) > 0,
   );
-  expect(fillRects.length).toBeGreaterThan(0);
+  expect(fillRects).toHaveLength(1);
+  expect(latestPlot?.xScale.kind).toBe('number');
+  if (latestPlot?.xScale.kind === 'number') {
+    expect(latestPlot.xScale.domain[0]).toBeLessThanOrEqual(10);
+    expect(latestPlot.xScale.domain[1]).toBeGreaterThanOrEqual(20);
+  }
+  expect(Number(fillRects[0].getAttribute('x'))).toBeCloseTo(latestPlot!.projectX(12)!, 4);
+  expect(Number(fillRects[0].getAttribute('width'))).toBeCloseTo(
+    latestPlot!.projectX(14)! - latestPlot!.projectX(12)!,
+    4,
+  );
 });
 
 it('renders a responsive chart with baselineFill without throwing before container measurement', () => {

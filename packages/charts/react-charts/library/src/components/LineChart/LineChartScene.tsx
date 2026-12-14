@@ -429,6 +429,33 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
     };
   }, [props.width, props.height, props.parentRef, props.hideLegend]);
 
+  const visibleFillBars = React.useMemo(() => {
+    const bars = props.colorFillBars ?? [];
+    return legendProps?.canSelectMultipleLegends && titles.length
+      ? bars.filter(bar => titles.includes(bar.legend))
+      : bars;
+  }, [props.colorFillBars, legendProps?.canSelectMultipleLegends, titles]);
+  const layoutGeometryProps = React.useMemo(() => {
+    const sourceLines = props.data.lineChartData ?? [];
+    if (!visibleFillBars.length || !sourceLines.length || geometryProps.data.lineChartData?.length) {
+      return geometryProps;
+    }
+    return {
+      ...geometryProps,
+      data: { ...geometryProps.data, lineChartData: sourceLines },
+      getSeriesKey: props.getSeriesKey,
+      getPointKey: props.getPointKey,
+      getSeriesYScaleKey: props.getSeriesYScaleKey,
+    };
+  }, [
+    geometryProps,
+    visibleFillBars.length,
+    props.data.lineChartData,
+    props.getSeriesKey,
+    props.getPointKey,
+    props.getSeriesYScaleKey,
+  ]);
+
   const effectiveWidth = React.useMemo(() => {
     if (
       props.width !== undefined ||
@@ -438,18 +465,21 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
     ) {
       return size.width;
     }
-    const probeProps: LineChartProps = geometryProps.xAxis?.inset
-      ? { ...geometryProps, xAxis: { ...geometryProps.xAxis, inset: undefined } }
-      : geometryProps;
+    const probeProps: LineChartProps = layoutGeometryProps.xAxis?.inset
+      ? { ...layoutGeometryProps, xAxis: { ...layoutGeometryProps.xAxis, inset: undefined } }
+      : layoutGeometryProps;
     const probeWidth = Math.max(
       size.width,
       Math.ceil((props.margins?.left ?? 40) + (props.margins?.right ?? 20) + 1000),
     );
     const probeLayout = createLineChartLayout(probeProps, probeWidth, size.height, isRtl, id, rowHeights, axisWidths);
-    const insetTotal = Math.max(0, (geometryProps.xAxis?.inset?.start ?? 0) + (geometryProps.xAxis?.inset?.end ?? 0));
+    const insetTotal = Math.max(
+      0,
+      (layoutGeometryProps.xAxis?.inset?.start ?? 0) + (layoutGeometryProps.xAxis?.inset?.end ?? 0),
+    );
     const horizontalMargins = Math.max(0, probeWidth - probeLayout.plotRect.width);
     const minInsetWidth = insetTotal > 0 ? Math.ceil(horizontalMargins + insetTotal + 1) : 0;
-    const xAxisConfig = geometryProps.xAxis?.axis;
+    const xAxisConfig = layoutGeometryProps.xAxis?.axis;
     const labelsHidden = xAxisConfig === false || xAxisConfig?.labelsVisible === false;
     const xTicks = getLineChartXAxisTicks(probeLayout);
     if (labelsHidden || xTicks.length <= 1 || probeLayout.plotRect.width <= 0) {
@@ -508,7 +538,7 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
     props.rotateXAxisLables,
     size.width,
     size.height,
-    geometryProps,
+    layoutGeometryProps,
     isRtl,
     id,
     rowHeights,
@@ -521,9 +551,9 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
   if (epoch.current.basis !== basis) {
     epoch.current = { basis, value: epoch.current.value + 1 };
   }
-  const targetState = React.useMemo(() => {
+  const target = React.useMemo(() => {
     const layout = translateLayout(
-      createLineChartLayout(geometryProps, viewBox[2], viewBox[3], isRtl, id, rowHeights, axisWidths),
+      createLineChartLayout(layoutGeometryProps, viewBox[2], viewBox[3], isRtl, id, rowHeights, axisWidths),
       viewBox[0],
       viewBox[1],
     );
@@ -533,51 +563,14 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
       setLineChartYScaleTicks(base, scale.key, getLineChartYScaleTicks(layout, scale.key));
     }
     const result: LineChartPlotContext = { ...base, series: createLineChartGeometry(geometryProps, base, id) };
-    // Preserve source x/y projection and primary-y max for color-fill bars even when multi-select hides all lines.
-    const colorFillBarsContext = (() => {
-      const sourceLines = props.data.lineChartData ?? [];
-      if (!props.colorFillBars?.length || !sourceLines.length || geometryProps.data.lineChartData?.length) {
-        return undefined;
-      }
-      const sourceProps: LineChartProps = {
-        ...geometryProps,
-        data: props.data,
-        getSeriesKey: props.getSeriesKey,
-        getPointKey: props.getPointKey,
-        getSeriesYScaleKey: props.getSeriesYScaleKey,
-      };
-      const sourceLayout = translateLayout(
-        createLineChartLayout(sourceProps, viewBox[2], viewBox[3], isRtl, id, rowHeights, axisWidths),
-        viewBox[0],
-        viewBox[1],
-      );
-      let maximum = -Infinity;
-      for (const [index, series] of sourceLines.entries()) {
-        const scaleKey = props.getSeriesYScaleKey?.(series, index) ?? (series.useSecondaryYScale ? 'secondaryY' : 'y');
-        if (scaleKey !== 'y') {
-          continue;
-        }
-        for (const point of series.data) {
-          if (Number.isFinite(point.y)) {
-            maximum = Math.max(maximum, point.y);
-          }
-        }
-      }
-      const top = Number.isFinite(maximum) ? sourceLayout.projectY('y', maximum) : undefined;
-      return top === undefined ? undefined : { plot: sourceLayout, top };
-    })();
     setLineChartXAxisTicks(result, getLineChartXAxisTicks(base));
     for (const scale of result.yScales) {
       setLineChartYScaleTicks(result, scale.key, getLineChartYScaleTicks(base, scale.key));
     }
-    return { plot: result, colorFillBarsContext };
+    return result;
   }, [
+    layoutGeometryProps,
     geometryProps,
-    props.colorFillBars,
-    props.data,
-    props.getSeriesKey,
-    props.getPointKey,
-    props.getSeriesYScaleKey,
     viewBox[0],
     viewBox[1],
     viewBox[2],
@@ -588,9 +581,32 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
     axisWidths,
     basis,
   ]);
-  const target = targetState.plot;
-  const colorFillBarsContext = targetState.colorFillBarsContext;
   const frame = useLineChartSceneMotion(target, props.motion, rootRef);
+  const colorFillBarFallbackTop = React.useMemo(() => {
+    const sourceLines = props.data.lineChartData ?? [];
+    if (!visibleFillBars.length || !sourceLines.length || geometryProps.data.lineChartData?.length) {
+      return undefined;
+    }
+    let maximum = -Infinity;
+    for (const [index, series] of sourceLines.entries()) {
+      const scaleKey = props.getSeriesYScaleKey?.(series, index) ?? (series.useSecondaryYScale ? 'secondaryY' : 'y');
+      if (scaleKey !== 'y') {
+        continue;
+      }
+      for (const point of series.data) {
+        if (Number.isFinite(point.y)) {
+          maximum = Math.max(maximum, point.y);
+        }
+      }
+    }
+    return Number.isFinite(maximum) ? frame.projectY('y', maximum) : undefined;
+  }, [
+    visibleFillBars.length,
+    props.data.lineChartData,
+    geometryProps.data.lineChartData,
+    props.getSeriesYScaleKey,
+    frame,
+  ]);
   const semanticPointKeys = React.useMemo(() => {
     const result = new Map<string, ReadonlySet<string>>();
     for (const series of target.series) {
@@ -1156,12 +1172,6 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
     'Use Left and Right arrow keys to inspect slots, Up and Down arrow keys to switch actionable series, Enter or Space to activate, Home and End to jump, and Escape to clear.';
   const safeSvgProps = getSecureProps(props.svgProps);
   const defaultSvgTabIndex = rovingPoints && interaction.rovingPoint ? -1 : 0;
-  const visibleFillBars = React.useMemo(() => {
-    const bars = props.colorFillBars ?? [];
-    return legendProps?.canSelectMultipleLegends && titles.length
-      ? bars.filter(bar => titles.includes(bar.legend))
-      : bars;
-  }, [props.colorFillBars, legendProps?.canSelectMultipleLegends, titles]);
 
   // One keyed sibling list preserves the mounted custom subtrees when paint
   // order changes on exit/re-entry. Separate React parents would remount them.
@@ -1410,10 +1420,10 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
           />
           <LineChartSceneColorFillBars
             bars={visibleFillBars}
-            plot={colorFillBarsContext?.plot ?? plot}
+            plot={plot}
             id={id}
             baseline={props.yMinValue ?? 0}
-            fallbackTop={colorFillBarsContext?.top}
+            fallbackTop={colorFillBarFallbackTop}
           />
           <g data-line-chart-series-paint="true">{seriesPaint}</g>
           {activeX !== undefined &&
