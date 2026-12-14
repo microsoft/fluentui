@@ -24,18 +24,18 @@ export class RadioGroup extends BaseRadioGroup {
     super.disconnectedCallback();
   }
 
-  public checkRadio(index: number = this.checkedIndex, shouldEmit: boolean = false): void {
-    super.checkRadio(index, shouldEmit);
+  /**
+   * Synchronizes start markers and refreshes decoration outside the group.
+   *
+   * @internal
+   */
+  protected updateFocusGroupStart(): void {
+    super.updateFocusGroupStart();
 
-    // Clear remembered focus so selection determines the next Tab-entry target.
-    this.fg?.update({
-      definition: {
-        behavior: 'radiogroup',
-        axis: undefined,
-        wrap: true,
-        memory: false,
-      },
-    });
+    // Preserve the current tab stop until no-memory focusout handles re-entry.
+    if (!this.matches(':focus-within')) {
+      this.fg?.update();
+    }
   }
 
   public radiosChanged(prev: Radio[] | undefined, next: Radio[] | undefined): void {
@@ -43,7 +43,7 @@ export class RadioGroup extends BaseRadioGroup {
 
     this.fgItems ??= new ArrayItemCollection<Radio>(
       () => this.enabledRadios?.filter(r => !r.hidden) ?? [],
-      () => this.enabledRadios?.find(r => r.checked) ?? null,
+      () => this.enabledRadios?.find(r => r.checked && !r.hidden) ?? null,
     );
     if (!this.fg) {
       this.fg = new FocusGroup(this, this.fgItems, {

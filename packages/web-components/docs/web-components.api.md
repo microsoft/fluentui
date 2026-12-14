@@ -825,6 +825,8 @@ export class BaseRadioGroup extends FASTElement {
     slottedRadios: Radio[];
     slottedRadiosChanged(prev: Radio[] | undefined, next: Radio[]): void;
     // @internal
+    protected updateFocusGroupStart(): void;
+    // @internal
     get validationMessage(): string;
     get validity(): ValidityState;
     get value(): string | null;
@@ -3473,11 +3475,11 @@ export const RadioDefinition: PartialFASTElementDefinition;
 // @public
 export class RadioGroup extends BaseRadioGroup {
     // (undocumented)
-    checkRadio(index?: number, shouldEmit?: boolean): void;
-    // (undocumented)
     disconnectedCallback(): void;
     // (undocumented)
     radiosChanged(prev: Radio[] | undefined, next: Radio[] | undefined): void;
+    // @internal
+    protected updateFocusGroupStart(): void;
 }
 
 // @public
