@@ -24,6 +24,7 @@ export type CheckboxState = CheckboxBaseState & {
         'data-disabled'?: string;
         'data-checked'?: string;
         'data-label-position'?: CheckboxBaseState['labelPosition'];
+        'data-invalid'?: string;
     };
 };
 

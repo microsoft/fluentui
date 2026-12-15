@@ -12,6 +12,26 @@ polyfillBodyAndObserve();
 
 const mount = (element: JSXElement) => mountBase(<Provider>{element}</Provider>);
 
+const TreeWithActions = () => (
+  <Tree aria-label="Files" navigationMode="treegrid">
+    <TreeItem itemType="leaf" value="readme">
+      <TreeItemLayout
+        actions={{
+          visible: true,
+          children: (
+            <>
+              <button>Rename</button>
+              <button>Delete</button>
+            </>
+          ),
+        }}
+      >
+        README
+      </TreeItemLayout>
+    </TreeItem>
+  </Tree>
+);
+
 describe('Tree', () => {
   it('keeps disabled items navigable while blocking native selection and disclosure', () => {
     const onOpenChange = cy.stub().as('openChange');
@@ -98,7 +118,7 @@ describe('Tree', () => {
     cy.contains('button', 'Rename').should('be.focused').realPress('ArrowLeft');
     cy.contains('[role="treeitem"]', 'README').should('be.focused');
   });
-  it('moves between the actions with ArrowLeft and leaves them from the last action in rtl treegrid mode', () => {
+  it('mirrors the arrow keys between the item and its actions under a native rtl ancestor in treegrid mode', () => {
     mount(
       <div dir="rtl">
         <Tree aria-label="Files" navigationMode="treegrid">
@@ -121,9 +141,99 @@ describe('Tree', () => {
       </div>,
     );
 
-    cy.contains('[role="treeitem"]', 'README').focus().realPress('ArrowRight');
+    cy.contains('[role="treeitem"]', 'README').focus().realPress('ArrowLeft');
     cy.contains('button', 'Rename').should('be.focused').realPress('ArrowLeft');
+    cy.contains('button', 'Delete').should('be.focused').realPress('ArrowRight');
+    cy.contains('button', 'Rename').should('be.focused').realPress('ArrowRight');
+    cy.contains('[role="treeitem"]', 'README').should('be.focused');
+  });
+
+  it('mirrors the arrow keys between the item and its actions under an rtl Provider in treegrid mode', () => {
+    mount(
+      <Provider dir="rtl">
+        <TreeWithActions />
+      </Provider>,
+    );
+
+    cy.contains('[role="treeitem"]', 'README').focus().realPress('ArrowLeft');
+    cy.contains('button', 'Rename').should('be.focused').realPress('ArrowLeft');
+    cy.contains('button', 'Delete').should('be.focused').realPress('ArrowRight');
+    cy.contains('button', 'Rename').should('be.focused').realPress('ArrowRight');
+    cy.contains('[role="treeitem"]', 'README').should('be.focused');
+  });
+
+  it('follows a native ltr ancestor inside an rtl Provider in treegrid mode', () => {
+    mount(
+      <Provider dir="rtl">
+        <div dir="ltr">
+          <TreeWithActions />
+        </div>
+      </Provider>,
+    );
+
+    cy.contains('[role="treeitem"]', 'README').focus().realPress('ArrowRight');
+    cy.contains('button', 'Rename').should('be.focused').realPress('ArrowRight');
     cy.contains('button', 'Delete').should('be.focused').realPress('ArrowLeft');
+    cy.contains('button', 'Rename').should('be.focused').realPress('ArrowLeft');
+    cy.contains('[role="treeitem"]', 'README').should('be.focused');
+  });
+
+  it('follows dir changes of an ancestor inside an rtl Provider without remounting in treegrid mode', () => {
+    mount(
+      <Provider dir="rtl">
+        <div id="dir-host">
+          <TreeWithActions />
+        </div>
+      </Provider>,
+    );
+
+    cy.get('[role="toolbar"]').should('have.attr', 'dir', 'rtl');
+
+    cy.get('#dir-host').invoke('attr', 'dir', 'ltr');
+    cy.contains('[role="treeitem"]', 'README').focus().realPress('ArrowRight');
+    cy.contains('button', 'Rename').should('be.focused');
+    cy.get('[role="toolbar"]').should('not.have.attr', 'dir');
+    cy.contains('button', 'Rename').realPress('ArrowRight');
+    cy.contains('button', 'Delete').should('be.focused').realPress('ArrowLeft');
+    cy.contains('button', 'Rename').should('be.focused').realPress('ArrowLeft');
+    cy.contains('[role="treeitem"]', 'README').should('be.focused');
+
+    cy.get('#dir-host').invoke('removeAttr', 'dir');
+    cy.contains('[role="treeitem"]', 'README').realPress('ArrowLeft');
+    cy.contains('button', 'Rename').should('be.focused');
+    cy.get('[role="toolbar"]').should('have.attr', 'dir', 'rtl');
+    cy.contains('button', 'Rename').realPress('ArrowLeft');
+    cy.contains('button', 'Delete').should('be.focused').realPress('ArrowRight');
+    cy.contains('button', 'Rename').should('be.focused').realPress('ArrowRight');
+    cy.contains('[role="treeitem"]', 'README').should('be.focused');
+  });
+
+  it('follows dir changes of an ancestor while an action stays focused in treegrid mode', () => {
+    mount(
+      <Provider dir="rtl">
+        <div id="dir-host">
+          <TreeWithActions />
+        </div>
+      </Provider>,
+    );
+
+    cy.contains('[role="treeitem"]', 'README').focus().realPress('ArrowLeft');
+    cy.contains('button', 'Rename').should('be.focused');
+    cy.get('[role="toolbar"]').should('have.attr', 'dir', 'rtl');
+
+    cy.get('#dir-host').invoke('attr', 'dir', 'ltr');
+    cy.contains('button', 'Rename').should('be.focused').realPress('ArrowRight');
+    cy.contains('button', 'Delete').should('be.focused');
+    cy.get('[role="toolbar"]').should('not.have.attr', 'dir');
+    cy.contains('button', 'Delete').realPress('ArrowLeft');
+    cy.contains('button', 'Rename').should('be.focused');
+
+    cy.get('#dir-host').invoke('removeAttr', 'dir');
+    cy.contains('button', 'Rename').should('be.focused').realPress('ArrowLeft');
+    cy.contains('button', 'Delete').should('be.focused');
+    cy.get('[role="toolbar"]').should('have.attr', 'dir', 'rtl');
+    cy.contains('button', 'Delete').realPress('ArrowRight');
+    cy.contains('button', 'Rename').should('be.focused').realPress('ArrowRight');
     cy.contains('[role="treeitem"]', 'README').should('be.focused');
   });
 });

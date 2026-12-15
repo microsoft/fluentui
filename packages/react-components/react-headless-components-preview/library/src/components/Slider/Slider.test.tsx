@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { render } from '@testing-library/react';
 import { isConformant } from '../../testing/isConformant';
+import { Field } from '../Field';
 import { Slider } from './Slider';
 
 describe('Slider', () => {
@@ -39,5 +40,35 @@ describe('Slider', () => {
     const { container } = render(<Slider defaultValue={0.5} />);
 
     expect(container.firstElementChild).toHaveAttribute('data-orientation', 'horizontal');
+  });
+
+  it('renders data-invalid on the root when aria-invalid is set', () => {
+    const { getByRole, rerender } = render(<Slider aria-invalid />);
+    const root = getByRole('slider').parentElement!;
+
+    expect(root).toHaveAttribute('data-invalid', '');
+
+    rerender(<Slider aria-invalid="false" />);
+    expect(root).not.toHaveAttribute('data-invalid');
+
+    rerender(<Slider aria-invalid="grammar" />);
+    expect(root).not.toHaveAttribute('data-invalid');
+    expect(getByRole('slider')).toHaveAttribute('aria-invalid', 'grammar');
+  });
+
+  it('renders data-invalid on the root inside an error Field', () => {
+    const { getByRole } = render(
+      <Field label="Field" validationState="error">
+        <Slider />
+      </Field>,
+    );
+
+    expect(getByRole('slider').parentElement).toHaveAttribute('data-invalid', '');
+  });
+
+  it('does not render data-invalid by default', () => {
+    const { getByRole } = render(<Slider />);
+
+    expect(getByRole('slider').parentElement).not.toHaveAttribute('data-invalid');
   });
 });

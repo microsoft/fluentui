@@ -1,10 +1,15 @@
 'use client';
 
 import * as React from 'react';
-import { useEventCallback, useIsomorphicLayoutEffect, useTimeout } from '@fluentui/react-utilities';
+import { useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import { getOwnCarouselAction } from './carouselControls';
 
-type Environment = { visible: boolean; documentVisible: boolean };
+type Environment = {
+  visible: boolean;
+  documentVisible: boolean;
+  /** The window of the document that actually contains the carousel. */
+  getWindow: () => Window | undefined;
+};
 
 export function useCarouselEnvironment(
   targetDocument: Document | undefined,
@@ -13,23 +18,28 @@ export function useCarouselEnvironment(
 ): Environment {
   const [visible, setVisible] = React.useState(false);
   const [documentVisible, setDocumentVisible] = React.useState(true);
+  const getWindow = useEventCallback(
+    () => (rootRef.current?.ownerDocument ?? targetDocument)?.defaultView ?? undefined,
+  );
 
   useIsomorphicLayoutEffect(() => {
+    // The document that actually contains the carousel, e.g. when it is rendered into another window or an iframe
+    const doc = rootRef.current?.ownerDocument ?? targetDocument;
     const updateVisibility = () => {
-      setDocumentVisible(!targetDocument?.hidden);
+      setDocumentVisible(!doc?.hidden);
     };
     updateVisibility();
-    targetDocument?.addEventListener('visibilitychange', updateVisibility);
+    doc?.addEventListener('visibilitychange', updateVisibility);
     return () => {
-      targetDocument?.removeEventListener('visibilitychange', updateVisibility);
+      doc?.removeEventListener('visibilitychange', updateVisibility);
     };
-  }, [targetDocument]);
+  }, [targetDocument, rootRef]);
 
   React.useEffect(() => {
     if (!enabled) {
       return;
     }
-    const Observer = targetDocument?.defaultView?.IntersectionObserver;
+    const Observer = (rootRef.current?.ownerDocument ?? targetDocument)?.defaultView?.IntersectionObserver;
     if (!Observer || !rootRef.current) {
       setVisible(true);
       return;
@@ -48,7 +58,7 @@ export function useCarouselEnvironment(
     return () => observer.disconnect();
   }, [enabled, targetDocument, rootRef]);
 
-  return { visible, documentVisible };
+  return { visible, documentVisible, getWindow };
 }
 
 const isOwnPlayback = (owner: object, target: EventTarget): boolean =>
@@ -70,10 +80,10 @@ export function useCarouselRotation(
   stop: () => void;
   play: () => void;
   onPointerOver: React.PointerEventHandler<HTMLDivElement>;
-  onPointerLeave: () => void;
+  onPointerLeave: React.PointerEventHandler<HTMLDivElement>;
   interrupt: (event: React.SyntheticEvent<HTMLDivElement>) => void;
 } {
-  const { visible, documentVisible } = environment;
+  const { visible, documentVisible, getWindow } = environment;
   const [playing, setPlaying] = React.useState(false);
   const [hovered, setHovered] = React.useState(false);
   // Counts fired timers so the next one is armed even when a controlled owner declines the request.
@@ -93,17 +103,18 @@ export function useCarouselRotation(
     }
     wasAtEnd.current = atEnd;
   }, [atEnd, stop]);
-  const [setTimer, clearTimer] = useTimeout();
   React.useEffect(() => {
-    if (!enabled || !playing || busy || hovered || !visible || !documentVisible) {
+    // Timers run on the window that contains the carousel, so they are throttled and torn down along with it.
+    const win = getWindow();
+    if (!enabled || !playing || busy || hovered || !visible || !documentVisible || !win) {
       return;
     }
-    setTimer(() => {
+    const timer = win.setTimeout(() => {
       advance();
       setTick(current => current + 1);
     }, interval);
-    return clearTimer;
-  }, [enabled, playing, busy, hovered, visible, documentVisible, interval, index, tick, advance, setTimer, clearTimer]);
+    return () => win.clearTimeout(timer);
+  }, [enabled, playing, busy, hovered, visible, documentVisible, interval, index, tick, advance, getWindow]);
 
   return {
     playing: enabled && playing,
@@ -116,12 +127,20 @@ export function useCarouselRotation(
     // Pointing at the playback control neither starts nor ends a suspension: rotation started there runs,
     // but moving from a slide onto Pause keeps it suspended until the pointer leaves the carousel.
     // A nested carousel's playback control is content of this one.
+    // Only a mouse hovers: touch and pen report pointerover on contact, and a swipe that is taken over by scrolling
+    // could otherwise suspend rotation while the carousel still reports that it is playing.
     onPointerOver: useEventCallback((event: React.PointerEvent<HTMLDivElement>) => {
-      if (!isOwnPlayback(owner, event.target)) {
+      if (event.pointerType === 'mouse' && !isOwnPlayback(owner, event.target)) {
         setHovered(true);
       }
     }),
-    onPointerLeave: useEventCallback(() => setHovered(false)),
+    // A touch or pen leaving must not end the suspension of a mouse that still hovers the carousel. A cancelled
+    // mouse pointer is followed by pointerleave, so it is handled here as well.
+    onPointerLeave: useEventCallback((event: React.PointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === 'mouse') {
+        setHovered(false);
+      }
+    }),
     interrupt: useEventCallback((event: React.SyntheticEvent<HTMLDivElement>) => {
       if (!isOwnPlayback(owner, event.target)) {
         stop();
