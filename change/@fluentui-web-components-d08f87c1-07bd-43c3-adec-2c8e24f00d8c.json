@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "Preserve RadioGroup selection on Tab entry and form reset without redundant change events, keep Tab exit working after focused value assignments, and keep visible radios tabbable when a hidden radio is selected.",
+  "packageName": "@fluentui/web-components",
+  "email": "13071055+chrisdholt@users.noreply.github.com"
+}
