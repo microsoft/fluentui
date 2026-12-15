@@ -25,6 +25,10 @@ describe(`beachball configs`, () => {
     throw new Error('Expected the shared Beachball config to define a precommit hook');
   }
 
+  beforeAll(() => {
+    jest.spyOn(console, 'log').mockImplementation();
+  });
+
   beforeEach(() => {
     execSyncMock.mockReset();
     execSyncMock.mockReturnValue(Buffer.from(''));
@@ -101,31 +105,47 @@ describe(`beachball configs`, () => {
   });
 
   it(`should generate v8 release config`, () => {
-    expect(v8Config.scope).toEqual(
-      expect.arrayContaining([
-        'packages/azure-themes',
-        'packages/cra-template',
-        'packages/date-time-utilities',
-        'packages/example-data',
-        'packages/fluent2-theme',
-        'packages/font-icons-mdl2',
-        'packages/foundation-legacy',
-        'packages/merge-styles',
-        'packages/react',
-        'packages/react-date-time',
-        'packages/react-docsite-components',
-        'packages/react-examples',
-        'packages/react-experiments',
-        'packages/react-file-type-icons',
-        'packages/react-focus',
-        'packages/react-hooks',
-        'packages/scheme-utilities',
-        'packages/set-version',
-        'packages/style-utilities',
-        'packages/theme-samples',
-        'packages/utilities',
-      ]),
-    );
+    expect([...v8Config.scope].sort()).toEqual([
+      'packages/api-docs',
+      'packages/azure-themes',
+      'packages/charts/chart-utilities',
+      'packages/charts/react-charting',
+      'packages/codemods',
+      'packages/common-styles',
+      'packages/cra-template',
+      'packages/date-time-utilities',
+      'packages/dom-utilities',
+      'packages/example-data',
+      'packages/fluent2-theme',
+      'packages/font-icons-mdl2',
+      'packages/foundation-legacy',
+      'packages/jest-serializer-merge-styles',
+      'packages/keyboard-key',
+      'packages/merge-styles',
+      'packages/monaco-editor',
+      'packages/public-docsite-setup',
+      'packages/react',
+      'packages/react-cards',
+      'packages/react-date-time',
+      'packages/react-docsite-components',
+      'packages/react-experiments',
+      'packages/react-file-type-icons',
+      'packages/react-focus',
+      'packages/react-hooks',
+      'packages/react-icon-provider',
+      'packages/react-icons-mdl2',
+      'packages/react-icons-mdl2-branded',
+      'packages/react-monaco-editor',
+      'packages/react-window-provider',
+      'packages/scheme-utilities',
+      'packages/set-version',
+      'packages/style-utilities',
+      'packages/test-utilities',
+      'packages/theme',
+      'packages/theme-samples',
+      'packages/utilities',
+      'packages/webpack-utilities',
+    ]);
 
     // Ensure that no vNext packages are included in the v8 release
     expect(v8Config.scope.some(scope => scope.startsWith('packages/react-components'))).toBe(false);
@@ -151,9 +171,10 @@ describe(`beachball configs`, () => {
   });
 
   it(`should generate web-components release config`, () => {
-    expect(webComponentsConfig.scope).toEqual(
-      expect.arrayContaining(['apps/vr-tests-web-components', 'packages/web-components']),
-    );
+    expect([...webComponentsConfig.scope].sort()).toEqual([
+      'packages/charts/chart-web-components',
+      'packages/web-components',
+    ]);
 
     expect(webComponentsConfig.changelog).toEqual(sharedConfig.changelog);
   });

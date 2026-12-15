@@ -36,7 +36,7 @@ extends:
     releaseType: nightly
     label: v9 nightly
     beachballConfig: scripts/beachball/src/release-vNext.config.js
-    nxScope: -p 'tag:vNext' --exclude 'tag:npm:private,tag:tools,tag:charting'
+    nxScope: -p 'tag:vNext' --exclude 'tag:npm:private,tag:tools'
     # release version name will follow a 0.0.0-nightly-{year}{month}{day}-{hour}{minute} format.
     bumpUnofficialVersionsScript: |
       DATE=$(date +"%Y%m%d-%H%M")

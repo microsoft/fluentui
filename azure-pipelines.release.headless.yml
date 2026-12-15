@@ -27,5 +27,5 @@ extends:
     releaseType: official
     label: react-headless
     beachballConfig: scripts/beachball/src/release-headless.config.js
-    nxScope: -p 'tag:react-headless,!tag:npm:private,!tag:type:stories' --exclude 'apps/**'
+    nxScope: -p 'tag:react-headless' --exclude 'tag:npm:private,tag:type:stories,apps/**'
     dryRun: ${{ parameters.dryRun }}

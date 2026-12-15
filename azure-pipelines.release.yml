@@ -28,7 +28,7 @@ extends:
     releaseType: official
     beachballConfig: scripts/beachball/src/release-v8.config.js
     label: react v8
-    nxScope: -p tag:v8 --exclude tag:vNext,tag:tools,ssr-tests,vr-tests,perf-test
+    nxScope: -p tag:v8 --exclude tag:vNext,storybook,ssr-tests,vr-tests,perf-test
     extraOutputs:
       - output: pipelineArtifact
         path: $(BUILD_OUTPUT_PARENT_DIR)/homepage

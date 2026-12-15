@@ -34,7 +34,7 @@ extends:
 
     ${{ if eq(parameters.releaseGroup, 'v9') }}:
       beachballConfig: scripts/beachball/src/release-vNext.config.js
-      nxScope: -p 'tag:vNext' --exclude 'tag:npm:private,tag:tools,tag:charting,tag:react-headless'
+      nxScope: -p 'tag:vNext' --exclude 'tag:npm:private,tag:tools,tag:react-headless'
       # Bumps all v9 packages to a x.x.x-experimental.<feature>.<date>-<hash> version.
       # x.x.x is derived from the current version @fluentui/react-components package.json.
       bumpUnofficialVersionsScript: |
@@ -49,7 +49,7 @@ extends:
 
     ${{ if eq(parameters.releaseGroup, 'headless') }}:
       beachballConfig: scripts/beachball/src/release-headless.config.js
-      nxScope: -p 'tag:react-headless,!tag:npm:private,!tag:type:stories' --exclude 'apps/**'
+      nxScope: -p 'tag:react-headless' --exclude 'tag:npm:private,tag:type:stories,apps/**'
       # Bumps headless packages to a x.x.x-experimental.<feature>.<date>-<hash> version.
       # x.x.x is derived from @fluentui/react-headless-components-preview so it stays on its own 0.x line.
       bumpUnofficialVersionsScript: |
@@ -64,7 +64,7 @@ extends:
 
     ${{ if eq(parameters.releaseGroup, 'tools') }}:
       beachballConfig: scripts/beachball/src/release-tools.config.js
-      nxScope: -p 'tag:tools,!tag:npm:private,!tag:v8' --exclude 'apps/**'
+      nxScope: -p 'tag:tools' --exclude 'tag:npm:private,tag:v8,apps/**'
       # Bumps all tools packages to x.x.x-experimental.<feature>.<date>-<hash> version.
       # x.x.x is each package's own current version.
       bumpUnofficialVersionsScript: |

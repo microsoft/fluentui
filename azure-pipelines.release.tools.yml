@@ -26,5 +26,5 @@ extends:
     releaseType: official
     label: tools
     beachballConfig: scripts/beachball/src/release-tools.config.js
-    nxScope: -p 'tag:tools,!tag:npm:private,!tag:v8' --exclude 'apps/**'
+    nxScope: -p 'tag:tools' --exclude 'tag:npm:private,tag:v8,apps/**'
     dryRun: ${{ parameters.dryRun }}
