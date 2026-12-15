@@ -2,7 +2,7 @@
 
 **The React-based front-end framework for building web experiences.**
 
-[![npm version](https://badge.fury.io/js/%40fluentui%2Freact.svg)](https://badge.fury.io/js/%40fluentui%2Freact) [![Build Status](https://img.shields.io/azure-devops/build/uifabric/fabricpublic/164/master?style=flat-square)](https://dev.azure.com/uifabric/fabricpublic/_build?definitionId=164)
+[![npm version](https://badge.fury.io/js/%40fluentui%2Freact.svg)](https://badge.fury.io/js/%40fluentui%2Freact) [![CI](https://github.com/microsoft/fluentui/actions/workflows/pr.yml/badge.svg?branch=master)](https://github.com/microsoft/fluentui/actions/workflows/pr.yml)
 
 Fluent UI React (formerly Office UI Fabric React) is a collection of robust React-based components designed to make it simple for you to create consistent web experiences using the Fluent Design Language.
 
