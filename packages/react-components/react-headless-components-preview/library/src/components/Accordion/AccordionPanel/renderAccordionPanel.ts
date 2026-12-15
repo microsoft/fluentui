@@ -7,6 +7,11 @@ import type { AccordionPanelState } from './AccordionPanel.types';
 /**
  * Renders the final JSX of the AccordionPanel component, given the state.
  */
-export const renderAccordionPanel = (state: AccordionPanelState): JSXElement => {
-  return renderAccordionPanel_unstable(state as FluentAccordionPanelState);
+export const renderAccordionPanel = (state: AccordionPanelState): JSXElement | null => {
+  const { shouldRender, ...panelState } = state;
+  if (!shouldRender) {
+    return null;
+  }
+
+  return renderAccordionPanel_unstable(panelState as FluentAccordionPanelState);
 };
