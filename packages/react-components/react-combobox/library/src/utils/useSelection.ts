@@ -26,10 +26,10 @@ export const useSelection = (props: SelectionProps): SelectionState => {
 
       // toggle selected state of the option for multiselect
       if (multiselect) {
-        const selectedIndex = selectedOptions.findIndex(o => o === option.value);
+        const selectedIndex = selectedOptions.indexOf(option.value);
         if (selectedIndex > -1) {
           // deselect option
-          newSelection = [...selectedOptions.slice(0, selectedIndex), ...selectedOptions.slice(selectedIndex + 1)];
+          newSelection = selectedOptions.filter((_, i) => i !== selectedIndex);
         } else {
           // select option
           newSelection = [...selectedOptions, option.value];

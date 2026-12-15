@@ -143,7 +143,7 @@ export class BaseRadioGroup extends FASTElement {
     super.connectedCallback();
 
     if (!this.hasAttribute('focusgroup')) {
-      this.setAttribute('focusgroup', 'radiogroup wrap');
+      this.setAttribute('focusgroup', 'radiogroup wrap nomemory');
     }
   }
 
@@ -185,7 +185,6 @@ export class BaseRadioGroup extends FASTElement {
 
       radio.name = this.name ?? radio.name;
       radio.disabled = !!this.disabled || !!radio.disabledAttribute;
-      radio.toggleAttribute('focusgroupstart', radio.checked && !radio.disabled);
     });
 
     if (!this.dirtyState && this.initialValue) {
@@ -205,6 +204,8 @@ export class BaseRadioGroup extends FASTElement {
     if (radioIds) {
       this.setAttribute('aria-owns', radioIds);
     }
+
+    this.updateFocusGroupStart();
   }
 
   /**
@@ -386,8 +387,20 @@ export class BaseRadioGroup extends FASTElement {
     });
 
     this.checkedIndex = checkedIndex;
+    this.updateFocusGroupStart();
     this.setFormValue(this.value);
     this.setValidity();
+  }
+
+  /**
+   * Synchronizes the focus group's entry point with the checked, visible radio.
+   *
+   * @internal
+   */
+  protected updateFocusGroupStart(): void {
+    this.radios?.forEach(radio => {
+      radio.toggleAttribute('focusgroupstart', radio.checked && !radio.disabled && !radio.hidden);
+    });
   }
 
   /**
@@ -436,6 +449,9 @@ export class BaseRadioGroup extends FASTElement {
     this.checkedIndex = -1;
     this.setFormValue(this.value);
     this.setValidity();
+
+    // Child reset callbacks restore checked state after the group's callback.
+    Updates.enqueue(() => this.updateFocusGroupStart());
   }
 
   /**
@@ -455,7 +471,7 @@ export class BaseRadioGroup extends FASTElement {
 
       const index = this.enabledRadios.indexOf(e.target as Radio);
       if (index > -1) {
-        this.checkRadio(index, true);
+        this.checkRadio(index, !this.enabledRadios[index].checked);
       }
 
       this.isNavigating = false;
