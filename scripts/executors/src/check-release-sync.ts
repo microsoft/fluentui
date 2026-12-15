@@ -1,5 +1,4 @@
 import { spawnSync } from 'child_process';
-import https from 'https';
 
 import { getAllPackageInfo } from '@fluentui/scripts-monorepo';
 import * as semver from 'semver';
@@ -47,56 +46,54 @@ function isRetriableStatus(status: number | undefined): boolean {
   return status === 408 || status === 429 || (status !== undefined && status >= 500);
 }
 
-function requestLatestVersion(name: string): Promise<RegistryLookup> {
-  return new Promise(resolve => {
-    const url = `https://registry.npmjs.org/${name.replace('/', '%2F')}`;
+/** Read one tagged version, keeping missing packages distinct from registry failures. */
+async function requestTaggedVersion(name: string, distTag: string): Promise<RegistryLookup> {
+  const url = `https://registry.npmjs.org/${name.replace('/', '%2F')}`;
+  let body: string;
 
-    const request = https.get(url, { timeout: 20000 }, response => {
-      const status = response.statusCode;
-
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(20000) });
+    if (response.status !== 200) {
+      await response.body?.cancel();
       // A 404 is a real answer: the package has never been published.
-      if (status === 404) {
-        response.resume();
-        return resolve({ ok: true, version: undefined });
-      }
+      return response.status === 404
+        ? { ok: true, version: undefined }
+        : { ok: false, reason: `registry responded HTTP ${response.status}` };
+    }
+    body = await response.text();
+  } catch (error) {
+    const timedOut = error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError');
+    return {
+      ok: false,
+      reason: timedOut
+        ? 'registry request timed out'
+        : `registry request failed: ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
 
-      if (status !== 200) {
-        response.resume();
-        return resolve({ ok: false, reason: `registry responded HTTP ${status}` });
-      }
-
-      let body = '';
-      response.setEncoding('utf8');
-      response.on('data', chunk => (body += chunk));
-      response.on('end', () => {
-        try {
-          resolve({ ok: true, version: JSON.parse(body)['dist-tags']?.latest });
-        } catch {
-          resolve({ ok: false, reason: 'registry returned a malformed response' });
-        }
-      });
-    });
-
-    request.on('timeout', () => {
-      request.destroy();
-      resolve({ ok: false, reason: 'registry request timed out' });
-    });
-    request.on('error', error => resolve({ ok: false, reason: `registry request failed: ${error.message}` }));
-  });
+  try {
+    const version: unknown = JSON.parse(body)?.['dist-tags']?.[distTag];
+    if (typeof version !== 'string' || !version) {
+      return { ok: false, reason: `registry response has no valid "${distTag}" dist-tag` };
+    }
+    return { ok: true, version };
+  } catch {
+    return { ok: false, reason: 'registry returned a malformed response' };
+  }
 }
 
 /**
- * Fetch the `latest` dist-tag straight from the registry (much faster than shelling out to npm).
+ * Fetch an official dist-tag straight from the registry (much faster than shelling out to npm).
  *
  * Retries transient failures: this fires one request per public package, so brushing up against
  * rate limiting is realistic, and a diagnostic that quietly downgrades packages on a 429 is worse
  * than useless during an incident.
  */
-async function fetchLatestVersion(name: string, attempts = 3): Promise<RegistryLookup> {
+async function fetchTaggedVersion(name: string, distTag: string, attempts = 3): Promise<RegistryLookup> {
   let last: RegistryLookup = { ok: false, reason: 'no attempt was made' };
 
   for (let attempt = 1; attempt <= attempts; attempt++) {
-    last = await requestLatestVersion(name);
+    last = await requestTaggedVersion(name, distTag);
 
     if (last.ok) {
       return last;
@@ -157,7 +154,7 @@ function getRemoteTags(remote: string): Set<string> | undefined {
   return tags;
 }
 
-interface Options {
+export interface CheckReleaseSyncOptions {
   remote: string;
   json: boolean;
   concurrency: number;
@@ -166,12 +163,12 @@ interface Options {
 }
 
 /**
- * Read package versions either from the working tree or, when `ref` is given, from a git ref.
+ * Read package versions and dist-tags either from the working tree or, when `ref` is given, from a git ref.
  *
  * Reading from a ref matters: running the diagnosis on a stale checkout makes every package that
  * has been released since look like a desync. Pointing at `upstream/master` removes that trap.
  */
-function getLocalVersions(ref: string | undefined): Array<{ name: string; localVersion: string }> {
+function getLocalVersions(ref: string | undefined): Array<{ name: string; localVersion: string; distTag: string }> {
   const allPackages = getAllPackageInfo();
 
   const publicPackages = Object.values(allPackages)
@@ -179,7 +176,11 @@ function getLocalVersions(ref: string | undefined): Array<{ name: string; localV
     .sort((a, b) => a.packageJson.name.localeCompare(b.packageJson.name));
 
   if (!ref) {
-    return publicPackages.map(info => ({ name: info.packageJson.name, localVersion: info.packageJson.version }));
+    return publicPackages.map(info => ({
+      name: info.packageJson.name,
+      localVersion: info.packageJson.version,
+      distTag: info.packageJson.beachball?.tag ?? 'latest',
+    }));
   }
 
   return publicPackages.flatMap(info => {
@@ -192,14 +193,22 @@ function getLocalVersions(ref: string | undefined): Array<{ name: string; localV
     }
 
     try {
-      return [{ name: info.packageJson.name, localVersion: JSON.parse(result.stdout).version }];
+      const packageJson = JSON.parse(result.stdout);
+      return [
+        {
+          name: info.packageJson.name,
+          localVersion: packageJson.version,
+          distTag: packageJson.beachball?.tag ?? 'latest',
+        },
+      ];
     } catch {
       return [];
     }
   });
 }
 
-async function main(options: Options): Promise<void> {
+/** Compare repository versions with the same npm dist-tags used by beachball publish. */
+export async function checkReleaseSync(options: CheckReleaseSyncOptions): Promise<void> {
   const publicPackages = getLocalVersions(options.ref);
 
   if (!options.json) {
@@ -213,15 +222,21 @@ async function main(options: Options): Promise<void> {
   }
 
   const statuses = await mapWithConcurrency(publicPackages, options.concurrency, async pkg => {
-    const lookup = await fetchLatestVersion(pkg.name);
-    const npmVersion = lookup.ok ? lookup.version : undefined;
-
     const result: PackageStatus = {
       name: pkg.name,
       localVersion: pkg.localVersion,
-      npmVersion,
       status: 'in-sync',
     };
+
+    if (!semver.valid(pkg.localVersion)) {
+      result.status = 'error';
+      result.error = `${pkg.name}@${pkg.localVersion}: invalid package version`;
+      return result;
+    }
+
+    const lookup = await fetchTaggedVersion(pkg.name, pkg.distTag);
+    const npmVersion = lookup.ok ? lookup.version : undefined;
+    result.npmVersion = npmVersion;
 
     // Only trust "no version" when the registry actually answered. A failed lookup must never be
     // reported as `unpublished`, because unpublished packages are dropped from the recovery set -
@@ -242,8 +257,7 @@ async function main(options: Options): Promise<void> {
     } else if (semver.valid(npmVersion) && semver.valid(pkg.localVersion)) {
       // Direction matters. `npm-ahead` means the registry has a version the repo never recorded,
       // which is the desync a failed release leaves behind. `repo-ahead` is normal and benign -
-      // it just means the registry's `latest` dist-tag lags the repo (for example a package whose
-      // most recent publishes were prereleases).
+      // it just means the registry's official dist-tag lags unreleased work in the repo.
       result.status = semver.gt(npmVersion, pkg.localVersion) ? 'npm-ahead' : 'repo-ahead';
     } else {
       result.status = 'error';
@@ -294,7 +308,7 @@ async function main(options: Options): Promise<void> {
   console.log(`Checked: ${statuses.length}`);
   console.log(`  in sync:        ${statuses.filter(s => s.status === 'in-sync').length}`);
   console.log(`  npm ahead:      ${npmAhead.length}   <- needs recovery`);
-  console.log(`  repo ahead:     ${repoAhead.length}   (normal: unreleased work or prerelease dist-tag)`);
+  console.log(`  repo ahead:     ${repoAhead.length}   (normal: unreleased work)`);
   console.log(`  never released: ${statuses.filter(s => s.status === 'unpublished').length}`);
   console.log(`  not checked:    ${errored.length}   (registry error or unparseable version)`);
   if (options.checkTags) {
@@ -342,44 +356,46 @@ async function main(options: Options): Promise<void> {
   }
 }
 
-const argv = yargs
-  .option('remote', {
-    type: 'string',
-    describe: 'Git remote to check tags against',
-    default: 'origin',
-  })
-  .option('json', {
-    type: 'boolean',
-    describe: 'Emit machine-readable JSON instead of a table',
-    default: false,
-  })
-  .option('concurrency', {
-    type: 'number',
-    describe: 'Maximum parallel registry requests',
-    default: 12,
-  })
-  .option('ref', {
-    type: 'string',
-    describe:
-      'Read package versions from this git ref instead of the working tree. Use the up-to-date ' +
-      'release branch (e.g. upstream/master) to avoid false positives from a stale checkout.',
-  })
-  .option('check-tags', {
-    type: 'boolean',
-    describe:
-      'Also report published versions that have no git tag on the remote. Informational only - ' +
-      'recovery does not recreate tags. Adds a slow ls-remote over tens of thousands of refs.',
-    default: false,
-  })
-  .strict().argv;
+if (require.main === module) {
+  const argv = yargs
+    .option('remote', {
+      type: 'string',
+      describe: 'Git remote to check tags against',
+      default: 'origin',
+    })
+    .option('json', {
+      type: 'boolean',
+      describe: 'Emit machine-readable JSON instead of a table',
+      default: false,
+    })
+    .option('concurrency', {
+      type: 'number',
+      describe: 'Maximum parallel registry requests',
+      default: 12,
+    })
+    .option('ref', {
+      type: 'string',
+      describe:
+        'Read package versions and dist-tags from this git ref instead of the working tree. Use the up-to-date ' +
+        'release branch (e.g. upstream/master) to avoid false positives from a stale checkout.',
+    })
+    .option('check-tags', {
+      type: 'boolean',
+      describe:
+        'Also report published versions that have no git tag on the remote. Informational only - ' +
+        'recovery does not recreate tags. Adds a slow ls-remote over tens of thousands of refs.',
+      default: false,
+    })
+    .strict().argv;
 
-main({
-  remote: argv.remote,
-  json: argv.json,
-  concurrency: argv.concurrency,
-  ref: argv.ref,
-  checkTags: argv['check-tags'],
-}).catch(err => {
-  console.error('Failed to check release sync state:', err);
-  process.exit(1);
-});
+  checkReleaseSync({
+    remote: argv.remote,
+    json: argv.json,
+    concurrency: argv.concurrency,
+    ref: argv.ref,
+    checkTags: argv['check-tags'],
+  }).catch(err => {
+    console.error('Failed to check release sync state:', err);
+    process.exit(1);
+  });
+}

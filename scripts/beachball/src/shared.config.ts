@@ -1,9 +1,8 @@
 import { execSync } from 'child_process';
-import * as path from 'path';
+import fs from 'fs';
+import path from 'path';
 
-import { readJsonFile, writeJsonFile } from '@nx/devkit';
 import type { BeachballConfig } from 'beachball';
-import * as semver from 'semver';
 
 import baseConfig from '../base.config';
 
@@ -18,9 +17,6 @@ export type ScopedConfig = SharedConfig & { scope: string[] };
  */
 export const config: SharedConfig = {
   ...baseConfig,
-  // This can't be in the base config because people might use different names for remotes,
-  // but it should be safe in release pipelines.
-  branch: 'origin/master',
   changelog: {
     customRenderers: {
       renderHeader,
@@ -29,44 +25,21 @@ export const config: SharedConfig = {
   },
   hooks: {
     /**
-     * For official releases, set prerelease packages' npm dist-tags before packing.
-     * ESRP reads publishConfig.tag from the packed package.json, defaulting to "latest".
-     * Since ESRP only sets one tag per publication, prereleases must use their own tag
-     * (such as "beta") instead of "latest" plus a secondary tag.
+     * Only run during the "pack" step of releases:
+     * For nightly and experimental releases, remove per-package publishConfig.tag from prerelease
+     * packages to ensure that ESRP_NPM_TAG is used as the npm dist-tag.
      */
-    prepublish: (packageRoot, name, bumpedVersion) => {
-      const packageId = `${name}@${bumpedVersion}`;
-      const releaseType = process.env.RELEASE_TYPE; // should be set in pipeline
-      if (!releaseType) {
-        throw new Error(`${packageId}: RELEASE_TYPE must be set before publishing packages`);
-      }
-
-      // Nightly/experimental releases set ESRP_NPM_TAG for the entire release. Don't also
-      // set publishConfig.tag, since ESRP's precedence between the two settings is unclear.
-      if (releaseType !== 'official') {
+    prepublish: packageRoot => {
+      if (process.env.RELEASE_TYPE !== 'nightly' && process.env.RELEASE_TYPE !== 'experimental') {
         return;
-      }
-
-      const parsedVersion = semver.parse(bumpedVersion);
-      if (!parsedVersion) {
-        throw new Error(`${packageId}: invalid package version`);
-      }
-      const prereleaseTag = parsedVersion.prerelease[0];
-      if (prereleaseTag === undefined) {
-        return;
-      }
-
-      if (typeof prereleaseTag === 'number' || semver.validRange(prereleaseTag)) {
-        throw new Error(
-          `${packageId}: prerelease identifier "${prereleaseTag}" is not a usable npm dist-tag. ` +
-            'Use a named prerelease version (e.g. "-beta.0").',
-        );
       }
 
       const packageJsonPath = path.join(packageRoot, 'package.json');
-      const packageJson = readJsonFile(packageJsonPath);
-      packageJson.publishConfig = { ...packageJson.publishConfig, tag: prereleaseTag };
-      writeJsonFile(packageJsonPath, packageJson);
+      const packageJson = require(packageJsonPath);
+      if (packageJson.publishConfig?.tag) {
+        delete packageJson.publishConfig.tag;
+        fs.writeFileSync(packageJsonPath, JSON.stringify(packageJson, null, 2));
+      }
     },
     precommit: () => {
       try {

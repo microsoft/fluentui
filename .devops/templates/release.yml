@@ -205,7 +205,7 @@ extends:
         displayName: Publish
         dependsOn: build
         jobs:
-          - job: npm_publish
+          - job: npmPublish
             displayName: Publish npm packages
             pool:
               name: fluentui-react-1es-pool
@@ -268,6 +268,7 @@ extends:
               #
               # Fluent-specific docs: https://aka.ms/fluentui-esrp
               - script: node "$RELEASE_TOOL_ARTIFACT_PATH/index.mjs"
+                name: esrpPublish
                 displayName: Publish npm packages using ESRP Release API
                 # For a dry run, skip only the publish step (still verify that getting creds worked).
                 condition: and(succeeded(), not(${{ parameters.dryRun }}))
@@ -277,8 +278,8 @@ extends:
                   # and ensures that the release state cache keys are unique.
                   ESRP_PRODUCT_NAME: $(Build.BuildId)
                   # For non-official releases, use the npm tag "experimental" or "nightly".
-                  # The shared.config.ts prepublish hook skips setting publishConfig.tag in package.json
-                  # for these releases to avoid unclear precedence between that and ESRP_NPM_TAG.
+                  # The shared.config.ts prepublish hook removes publishConfig.tag from any prerelease
+                  # packages' package.json to avoid conflicts with ESRP_NPM_TAG.
                   ${{ if ne(parameters.releaseType, 'official') }}:
                     ESRP_NPM_TAG: ${{ parameters.releaseType }}
                   # This controls who can access the releases and add tags in the ESRP release UI.
@@ -351,6 +352,7 @@ extends:
                       git fetch
                       git reset --hard "origin/$BRANCH_PATH"
                     displayName: Push package updates
+                    name: gitPush
                     condition: and(succeeded(), not(${{ parameters.dryRun }}))
                     env:
                       BEACHBALL_GIT_TOKEN: $(createToken.GITHUB_APP_TOKEN)

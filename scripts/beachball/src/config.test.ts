@@ -1,9 +1,10 @@
 import { execSync } from 'child_process';
-import { mkdtempSync, rmSync } from 'fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
-import { readJsonFile, writeJsonFile } from '@nx/devkit';
+import { getAllPackageInfo } from '@fluentui/scripts-monorepo';
+import * as semver from 'semver';
 
 import headlessConfig from './release-headless.config';
 import toolsConfig from './release-tools.config';
@@ -37,7 +38,6 @@ describe(`beachball configs`, () => {
   it(`should generate shared config`, () => {
     expect(sharedConfig).toEqual({
       access: 'public',
-      branch: 'origin/master',
       changehint: "Run 'yarn change' to generate a change file",
       commit: false,
       disallowedChangeTypes: ['major'],
@@ -71,7 +71,6 @@ describe(`beachball configs`, () => {
         '**/SPEC*.md',
         '**/tests/**',
       ],
-      tag: 'latest',
       changelog: {
         customRenderers: {
           renderEntry: expect.any(Function),
@@ -222,89 +221,90 @@ describe(`beachball configs`, () => {
   });
 });
 
-describe('prepublish publishConfig.tag', () => {
-  const prepublish = sharedConfig.hooks.prepublish;
-  if (!prepublish) {
-    throw new Error('Expected the shared Beachball config to define a prepublish hook');
-  }
+describe('prerelease package tags', () => {
+  const prereleasePackages = Object.values(getAllPackageInfo()).filter(
+    ({ packageJson }) =>
+      !packageJson.private &&
+      // this means the package is about to be promoted to stable
+      !packageJson.beachball?.disallowedChangeTypes?.includes('prerelease') &&
+      semver.prerelease(packageJson.version),
+  );
 
-  const packageJson = {
-    name: '@fluentui/test-release-tags',
-    version: '9.0.0-alpha.32',
-    dependencies: { '@fluentui/other': '9.12.0-beta.1' },
-    publishConfig: { access: 'public' },
-  };
-  let packageRoot: string;
-  let packageJsonPath: string;
+  it.each(prereleasePackages)(
+    '$packageJson.name configures the prerelease tag for Beachball and ESRP',
+    ({ packageJson }) => {
+      // The tag must be consistently configured in two different places
+      const tag = packageJson.beachball?.tag;
+      // beachball.tag is used by beachball sync
+      expect(tag).toEqual(expect.any(String));
+      // publishConfig.tag is used when publishing to npm via ESRP
+      expect(packageJson.publishConfig).toEqual(expect.objectContaining({ tag }));
+    },
+  );
 
-  beforeEach(() => {
-    jest.replaceProperty(process, 'env', { ...process.env, RELEASE_TYPE: 'official' });
-    packageRoot = mkdtempSync(join(tmpdir(), 'fluentui-release-tags-'));
-    packageJsonPath = join(packageRoot, 'package.json');
-    writeJsonFile(packageJsonPath, packageJson);
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-    rmSync(packageRoot, { recursive: true, force: true });
-  });
-
-  it('reuses the prepublish hook in other configs', () => {
-    expect(v8Config.hooks?.prepublish).toBe(prepublish);
-    expect(vNextConfig.hooks?.prepublish).toBe(prepublish);
-    expect(toolsConfig.hooks?.prepublish).toBe(prepublish);
-    expect(headlessConfig.hooks?.prepublish).toBe(prepublish);
-    expect(webComponentsConfig.hooks?.prepublish).toBe(prepublish);
-  });
-
-  it('sets the tag from the bumped prerelease version', () => {
-    prepublish(packageRoot, packageJson.name, '9.12.0-beta.1', {});
-
-    expect(readJsonFile(packageJsonPath)).toEqual({
-      ...packageJson,
-      publishConfig: { ...packageJson.publishConfig, tag: 'beta' },
-    });
-  });
-
-  it.each(['9.0.0', '0.1.0'])('leaves package.json unchanged when the bumped version %s is stable', version => {
-    prepublish(packageRoot, packageJson.name, version, {});
-
-    expect(readJsonFile(packageJsonPath)).toEqual(packageJson);
-  });
-
-  it('adds publishConfig when package.json does not declare it', () => {
-    const { publishConfig, ...manifest } = packageJson;
-    writeJsonFile(packageJsonPath, manifest);
-
-    prepublish(packageRoot, packageJson.name, '9.12.0-beta.1', {});
-
-    expect(readJsonFile(packageJsonPath)).toEqual({ ...manifest, publishConfig: { tag: 'beta' } });
-  });
-
-  it.each(['nightly', 'experimental'])('leaves package.json unchanged for release type %s', releaseType => {
-    process.env.RELEASE_TYPE = releaseType;
-    process.env.ESRP_NPM_TAG = releaseType;
-
-    prepublish(packageRoot, packageJson.name, '9.12.0-beta.1', {});
-
-    expect(readJsonFile(packageJsonPath)).toEqual(packageJson);
-  });
-
-  it.each([undefined, ''])('rejects a missing or empty RELEASE_TYPE (%s)', releaseType => {
-    if (releaseType === undefined) {
-      delete process.env.RELEASE_TYPE;
-    } else {
-      process.env.RELEASE_TYPE = releaseType;
+  describe('prepublish hook', () => {
+    const prepublish = sharedConfig.hooks.prepublish;
+    if (!prepublish) {
+      throw new Error('Expected the shared Beachball config to define a prepublish hook');
     }
 
-    expect(() => prepublish(packageRoot, packageJson.name, '9.12.0-beta.1', {})).toThrow(
-      'RELEASE_TYPE must be set before publishing packages',
-    );
-    expect(readJsonFile(packageJsonPath)).toEqual(packageJson);
-  });
+    const packageJson = {
+      name: '@fluentui/test-release-tags',
+      version: '9.0.0-beta.1',
+      beachball: { tag: 'beta' },
+      publishConfig: { tag: 'beta', access: 'public' },
+    };
+    let packageRoot: string;
+    let packageJsonPath: string;
 
-  it.each(['invalid', '9.12.0-0', '9.12.0-v1.0'])('rejects unusable official version or tag %s', version => {
-    expect(() => prepublish(packageRoot, packageJson.name, version, {})).toThrow(`${packageJson.name}@${version}:`);
-    expect(readJsonFile(packageJsonPath)).toEqual(packageJson);
+    beforeEach(() => {
+      jest.replaceProperty(process, 'env', { ...process.env, RELEASE_TYPE: 'nightly' });
+      packageRoot = mkdtempSync(join(tmpdir(), 'fluentui-release-tags-'));
+      packageJsonPath = join(packageRoot, 'package.json');
+      writeFileSync(packageJsonPath, JSON.stringify(packageJson, null, 2));
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+      rmSync(packageRoot, { recursive: true, force: true });
+    });
+
+    it.each(['nightly', 'experimental'])('removes only publishConfig.tag for %s releases', releaseType => {
+      process.env.RELEASE_TYPE = releaseType;
+
+      prepublish(packageRoot, packageJson.name, packageJson.version, {});
+
+      expect(JSON.parse(readFileSync(packageJsonPath, 'utf8'))).toEqual({
+        ...packageJson,
+        publishConfig: { access: 'public' },
+      });
+    });
+
+    it.each(['official', undefined])('leaves package tags unchanged for RELEASE_TYPE=%s', releaseType => {
+      if (releaseType === undefined) {
+        delete process.env.RELEASE_TYPE;
+      } else {
+        process.env.RELEASE_TYPE = releaseType;
+      }
+
+      prepublish(packageRoot, packageJson.name, packageJson.version, {});
+
+      expect(JSON.parse(readFileSync(packageJsonPath, 'utf8'))).toEqual(packageJson);
+    });
+
+    it.each([undefined, { access: 'public' }])(
+      'leaves a package without a publishConfig.tag unchanged (%j)',
+      publishConfig => {
+        const untaggedPackage = { ...packageJson, publishConfig };
+        if (publishConfig === undefined) {
+          delete untaggedPackage.publishConfig;
+        }
+        writeFileSync(packageJsonPath, JSON.stringify(untaggedPackage, null, 2));
+
+        prepublish(packageRoot, packageJson.name, packageJson.version, {});
+
+        expect(JSON.parse(readFileSync(packageJsonPath, 'utf8'))).toEqual(untaggedPackage);
+      },
+    );
   });
 });
