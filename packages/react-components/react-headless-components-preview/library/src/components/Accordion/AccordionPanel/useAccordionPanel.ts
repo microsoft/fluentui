@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useAccordionPanelBase_unstable } from '@fluentui/react-accordion';
+import { useMergedRefs } from '@fluentui/react-utilities';
 
 import type { AccordionPanelProps, AccordionPanelState } from './AccordionPanel.types';
 import { useLayerPresence } from '../../../hooks/top-layer';
@@ -13,25 +14,8 @@ import { toDataAttributeValue } from '../../../utils';
  */
 export const useAccordionPanel = (props: AccordionPanelProps, ref: React.Ref<HTMLElement>): AccordionPanelState => {
   const { unmountOnClose = false, ...baseProps } = props;
-  const panelRef = React.useRef<HTMLDivElement | null>(null);
-  // TODO: Use useMergedRefs once it preserves React 19 ref cleanups: https://github.com/microsoft/fluentui/issues/37423
-  const mergedRef = React.useCallback(
-    (element: HTMLDivElement | null) => {
-      panelRef.current = element;
-      if (typeof ref === 'function') {
-        const cleanup: unknown = ref(element);
-        if (typeof cleanup === 'function') {
-          return () => {
-            panelRef.current = null;
-            cleanup();
-          };
-        }
-      } else if (ref) {
-        Object.assign(ref, { current: element });
-      }
-    },
-    [ref],
-  );
+  const panelRef = React.useRef<HTMLElement | null>(null);
+  const mergedRef = useMergedRefs(ref, panelRef);
   const state: Omit<AccordionPanelState, 'shouldRender'> = useAccordionPanelBase_unstable(baseProps, mergedRef);
 
   /* eslint-disable react-hooks/immutability -- the headless layer decorates the base state's root slot */
