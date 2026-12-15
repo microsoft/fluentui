@@ -1,8 +1,17 @@
 # Change Log - @fluentui/web-components
 
-<!-- This log was last generated on Wed, 09 Dec 2026 04:08:13 GMT and should not be manually modified. -->
+<!-- This log was last generated on Tue, 15 Dec 2026 04:09:22 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## [3.2.7](https://github.com/microsoft/fluentui/tree/@fluentui/web-components_v3.2.7)
+
+Tue, 15 Dec 2026 04:09:22 GMT 
+[Compare changes](https://github.com/microsoft/fluentui/compare/@fluentui/web-components_v3.2.6..@fluentui/web-components_v3.2.7)
+
+### Patches
+
+- Preserve RadioGroup selection on Tab entry and form reset without redundant change events, keep Tab exit working after focused value assignments, and keep visible radios tabbable when a hidden radio is selected. ([PR #37448](https://github.com/microsoft/fluentui/pull/37448) by 13071055+chrisdholt@users.noreply.github.com)
 
 ## [3.2.6](https://github.com/microsoft/fluentui/tree/@fluentui/web-components_v3.2.6)
 
