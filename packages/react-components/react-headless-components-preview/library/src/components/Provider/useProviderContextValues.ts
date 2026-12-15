@@ -1,8 +1,11 @@
 'use client';
 
-import { useFluentProviderContextValues_unstable as useFluentProviderContextValues } from '@fluentui/react-provider';
+import * as React from 'react';
 import type { ProviderContextValues, ProviderState } from './Provider.types';
 
-export const useProviderContextValues = useFluentProviderContextValues as (
-  state: ProviderState,
-) => ProviderContextValues;
+export const useProviderContextValues = (state: ProviderState): ProviderContextValues => {
+  const { dir, targetDocument } = state;
+  const provider = React.useMemo(() => ({ dir, targetDocument }), [dir, targetDocument]);
+
+  return { provider };
+};

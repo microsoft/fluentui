@@ -13,9 +13,9 @@ export const renderDataGridBody_unstable = (state: DataGridBodyState): JSXElemen
 
   return (
     <state.root>
-      {state.rows.map(row => (
+      {state.rows.map((row, index) => (
         <TableRowIdContextProvider key={row.rowId} value={row.rowId}>
-          {state.renderRow(row)}
+          {state.renderRow(row, index)}
         </TableRowIdContextProvider>
       ))}
     </state.root>

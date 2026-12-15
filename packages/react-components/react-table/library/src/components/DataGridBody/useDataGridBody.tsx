@@ -1,7 +1,7 @@
 'use client';
 
 import type * as React from 'react';
-import type { DataGridBodyProps, DataGridBodyState } from './DataGridBody.types';
+import type { DataGridBodyProps, DataGridBodyState, RowRenderFunction } from './DataGridBody.types';
 import { useTableBody_unstable } from '../TableBody/useTableBody';
 import { useDataGridContext_unstable } from '../../contexts/dataGridContext';
 import { useTableContext } from '../../contexts/tableContext';
@@ -25,6 +25,7 @@ export const useDataGridBody_unstable = (props: DataGridBodyProps, ref: React.Re
   return {
     ...baseState,
     rows,
-    renderRow: props.children,
+    // The state type stays loose so custom bodies, such as virtualized ones, can pass their own arguments
+    renderRow: props.children as RowRenderFunction,
   };
 };
