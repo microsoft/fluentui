@@ -71,15 +71,14 @@ export function useInputTriggerSlot(
   const getOptionFromInput = (inputValue: string): OptionValue | undefined => {
     const searchString = inputValue?.trim().toLowerCase();
 
-    if (!searchString || searchString.length === 0) {
+    if (!searchString) {
       activeDescendantController.blur();
       return;
     }
 
-    const matcher = (optionText: string) => optionText.toLowerCase().indexOf(searchString) === 0;
     const match = activeDescendantController.find(id => {
       const option = getOptionById(id);
-      return !!option && matcher(option.text);
+      return !!option && option.text.toLowerCase().indexOf(searchString) === 0;
     });
 
     if (!match) {
@@ -131,7 +130,8 @@ export function useInputTriggerSlot(
    */
   const defaultOnKeyDown = trigger.onKeyDown;
   const onKeyDown = useEventCallback((event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!open && getDropdownActionFromKey(event) === 'Type') {
+    const action = getDropdownActionFromKey(event, { open, multiselect });
+    if (!open && action === 'Type') {
       setOpen(event, true);
     }
 
@@ -143,7 +143,6 @@ export function useInputTriggerSlot(
     }
 
     // update typing state to true if the user is typing
-    const action = getDropdownActionFromKey(event, { open, multiselect });
     if (action === 'Type') {
       isTyping.current = true;
     }
