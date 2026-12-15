@@ -13,7 +13,6 @@ import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts
 import {
   usePositioning,
   resolvePositioningShorthand,
-  mergeArrowOffset,
   usePositioningMouseTarget,
   usePositioningSlideDirection,
 } from '@fluentui/react-positioning';
@@ -284,11 +283,8 @@ function usePopoverRefs(
     state.withArrow = false;
   }
 
-  if (state.withArrow) {
-    positioningOptions.offset = mergeArrowOffset(positioningOptions.offset, arrowHeights[state.size]);
-  }
-
-  const { targetRef: triggerRef, containerRef: contentRef, arrowRef } = usePositioning(positioningOptions);
+  const arrowHeight = state.withArrow ? arrowHeights[state.size] : undefined;
+  const { targetRef: triggerRef, containerRef: contentRef, arrowRef } = usePositioning(positioningOptions, arrowHeight);
 
   return {
     triggerRef,
