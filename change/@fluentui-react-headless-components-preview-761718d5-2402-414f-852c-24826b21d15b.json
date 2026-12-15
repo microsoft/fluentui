@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: Carousel cards re-render only when their own label changes, invalid autoplayInterval values use the default and failed focus recovery cleans up its temporary tabindex",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "vgenaev@gmail.com"
+}

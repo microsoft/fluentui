@@ -42,4 +42,5 @@ export type CarouselViewportState = ComponentState<CarouselViewportSlots> & {
   registerCard: (slide: number) => () => void;
   /** Names each group when there is no nav. */
   getPageLabel: (position: number, total: number) => string;
+  getSlideLabel: (position: number, total: number) => string;
 };

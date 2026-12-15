@@ -17,6 +17,7 @@ import { CarouselAutoplayButton } from './CarouselAutoplayButton';
 import type { CarouselAutoplayButtonProps } from './CarouselAutoplayButton';
 import { useCarouselContext } from './carouselContext';
 import { Provider } from '../Provider';
+import { focusCarouselPage } from './focusCarouselPage';
 
 const items = ['A', 'B', 'C', 'D', 'E'];
 const selected = () => screen.getByRole('tab', { selected: true });
@@ -1128,5 +1129,49 @@ describe('Carousel', () => {
     expect(screen.getByRole('region', { name: 'Field notes' })).toHaveAttribute('aria-roledescription', 'carousel');
     // @ts-expect-error A carousel needs aria-label or aria-labelledby.
     expect(() => render(<Carousel />)).not.toThrow();
+  });
+
+  it.each([0, -1, NaN, Infinity])('uses the default autoplayInterval for %s', autoplayInterval => {
+    jest.useFakeTimers();
+    render(example({ autoplay: true, circular: true, autoplayInterval }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    act(() => jest.advanceTimersByTime(3999));
+    expect(selected()).toHaveAttribute('aria-label', 'Page 1 of 3');
+    act(() => jest.advanceTimersByTime(1));
+    expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
+  });
+});
+
+describe('focusCarouselPage', () => {
+  it('removes its temporary tabindex when focus fails', () => {
+    const container = document.createElement('div');
+    container.setAttribute('inert', '');
+    const page = document.createElement('div');
+    container.appendChild(page);
+    document.body.appendChild(container);
+    try {
+      focusCarouselPage(page);
+      expect(page).not.toHaveAttribute('tabindex');
+    } finally {
+      container.remove();
+    }
+  });
+
+  it('keeps a tabindex that a focus handler set before redirecting focus', () => {
+    const page = document.createElement('div');
+    const other = document.createElement('button');
+    page.addEventListener('focus', () => {
+      page.setAttribute('tabindex', '0');
+      other.focus();
+    });
+    document.body.append(page, other);
+    try {
+      focusCarouselPage(page);
+      expect(other).toHaveFocus();
+      expect(page).toHaveAttribute('tabindex', '0');
+    } finally {
+      page.remove();
+      other.remove();
+    }
   });
 });
