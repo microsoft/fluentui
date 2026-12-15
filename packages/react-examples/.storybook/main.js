@@ -1,3 +1,4 @@
+import { getPreviewChannelGuardHead } from '@fluentui/scripts-storybook';
 import { createStorybookWebpackConfig } from '@fluentui/scripts-webpack';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -16,6 +17,8 @@ const config = /** @type {import('@storybook/react-webpack5').StorybookConfig} *
 
     return merge(customConfig, {});
   },
+
+  previewHead: head => getPreviewChannelGuardHead() + head,
 
   core: {
     disableTelemetry: true,

@@ -4,6 +4,7 @@ const path = require('path');
 const { getIconStoryPatterns, isolateIconBuildCache } = require('./icon-sizing');
 const {
   configureReactIcons,
+  getPreviewChannelGuardHead,
   registerTsPaths,
   registerRules,
   rules,
@@ -38,4 +39,5 @@ module.exports = /** @satisfies {import('@storybook/react-webpack5').StorybookCo
 
     return config;
   },
+  previewHead: head => getPreviewChannelGuardHead() + head,
 });
