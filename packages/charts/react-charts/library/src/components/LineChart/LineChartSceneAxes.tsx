@@ -7,7 +7,12 @@ import { select } from 'd3-selection';
 import { tokens } from '@fluentui/react-theme';
 import { useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
-import { autoLayoutXAxisLabels, createWrapOfXLabels, rotateXAxisLabels } from '../../utilities/index';
+import {
+  autoLayoutXAxisLabels,
+  createWrapOfXLabels,
+  createYAxisLabels,
+  rotateXAxisLabels,
+} from '../../utilities/index';
 import type {
   LineChartAxisStrokeProps,
   LineChartPlotContext,
@@ -194,6 +199,20 @@ export const LineChartSceneAxis = ({
       });
     }
     // These helpers are the same native label layout paths used by CartesianChart.
+    if (!x && options.showYAxisLablesTooltip) {
+      createYAxisLabels(
+        node as unknown as SVGElement,
+        generator,
+        options.noOfCharsToTruncate ?? 4,
+        options.showYAxisLablesTooltip,
+        plot.isRtl,
+      );
+      if (presentation?.tickLabelStyle) {
+        for (const element of selection.selectAll<SVGTextElement, LineChartXValue>('.tick text').nodes()) {
+          applyCssProperties(element, presentation.tickLabelStyle);
+        }
+      }
+    }
     if (x && options.xAxis?.tickLayout === 'auto') {
       autoLayoutXAxisLabels(
         axis.ticks.map(tick => tick.value) as number[],
@@ -270,6 +289,7 @@ export const LineChartSceneAxis = ({
   }, [
     axis,
     plot.geometryVersion,
+    plot.isRtl,
     options.xAxistickSize,
     options.xAxisTickPadding,
     options.tickPadding,

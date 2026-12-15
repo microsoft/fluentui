@@ -453,10 +453,17 @@ export function createLineChartLayout(
     if (presentation !== false) {
       const fontSize =
         typeof presentation?.tickLabelStyle?.fontSize === 'number' ? presentation.tickLabelStyle.fontSize : 10;
+      const yTruncateLimit = props.showYAxisLablesTooltip ? props.noOfCharsToTruncate ?? 4 : undefined;
       const estimatedLabelWidth =
         presentation?.labelsVisible === false
           ? 0
-          : state.ticks.reduce((max, tick) => Math.max(max, tick.label.length * fontSize * 0.6), 0);
+          : state.ticks.reduce((max, tick) => {
+              const charCount =
+                yTruncateLimit !== undefined && tick.label.length > yTruncateLimit
+                  ? yTruncateLimit + 3
+                  : tick.label.length;
+              return Math.max(max, charCount * fontSize * 0.6);
+            }, 0);
       state.width = requireNonnegative(
         axisWidths?.get(`y:${key}`) ?? estimatedLabelWidth + 16 + (presentation?.title ? 24 : 0),
         `${key} axis width`,

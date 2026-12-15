@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
-import { hitTestLineChart } from './lineChartGeometry';
+import { hasVisibleLineChartSeriesGeometry, hitTestLineChart } from './lineChartGeometry';
 import type {
   LineChartCurveHit,
   LineChartInteractionChange,
@@ -33,6 +33,20 @@ type InteractionIndex = {
   slotKeys: ReadonlySet<string>;
   reconcileSlotKeys: ReadonlySet<string>;
 };
+
+export type LineChartSlotAction =
+  | {
+      kind: 'point';
+      reference: LineChartPointReference;
+      series: LineChartResolvedSeries;
+      point: LineChartResolvedPoint;
+      action: () => void;
+    }
+  | {
+      kind: 'series';
+      series: LineChartResolvedSeries;
+      action: () => void;
+    };
 
 type ClientTransform = Pick<DOMMatrix, 'a' | 'b' | 'c' | 'd' | 'e' | 'f'>;
 
@@ -404,8 +418,13 @@ function resolveInspection(
       hit = { ...hit, pointKey: measured.point.key };
     }
   }
+  const pointerActive = Boolean(pointer && insidePlot(pointer.svg, plot));
   const physicalPoint = findPoint(index, focused?.reference);
-  const point = focused?.inspecting ? physicalPoint : findPoint(index, state.activePoint);
+  const point = pointerActive
+    ? findPoint(index, state.activePoint)
+    : focused?.inspecting
+    ? physicalPoint
+    : findPoint(index, state.activePoint);
   let anchorPosition = point && insidePlot(point.point.position, plot) ? point.point.position : undefined;
   if (!anchorPosition && hit) {
     const x =
@@ -448,6 +467,58 @@ function isFocusablePointHost(node: SVGGElement, roving: boolean): boolean {
     return tabIndexAttr !== null;
   }
   return node.tabIndex >= 0;
+}
+
+function isFocusableSeriesActionHost(node: Element): boolean {
+  if (node.closest('[aria-hidden="true"]')) {
+    return false;
+  }
+  return (node as HTMLElement | SVGGElement).tabIndex >= 0;
+}
+
+function slotActions(
+  index: InteractionIndex,
+  plot: LineChartPlotContext,
+  x: LineChartXValue | undefined,
+  isPointEligible: (candidate: IndexedPoint) => boolean,
+): LineChartSlotAction[] {
+  const actions: LineChartSlotAction[] = [];
+  if (x !== undefined) {
+    for (const candidate of index.byX.get(xKey(x)) ?? []) {
+      if (isPointEligible(candidate) && candidate.point.data.onDataPointClick) {
+        actions.push({
+          kind: 'point',
+          reference: candidate.reference,
+          series: candidate.series,
+          point: candidate.point,
+          action: candidate.point.data.onDataPointClick,
+        });
+      }
+    }
+  }
+  for (const series of index.series) {
+    if (
+      series.data.lineOptions?.mode !== 'none' &&
+      series.data.onLineClick &&
+      hasVisibleLineChartSeriesGeometry(series, plot.plotRect)
+    ) {
+      actions.push({
+        kind: 'series',
+        series,
+        action: series.data.onLineClick,
+      });
+    }
+  }
+  return actions;
+}
+
+function sameSlotAction(a: LineChartSlotAction | undefined, b: LineChartSlotAction | undefined): boolean {
+  if (!a || !b || a.kind !== b.kind) {
+    return false;
+  }
+  return a.kind === 'point' && b.kind === 'point'
+    ? equalReference(a.reference, b.reference)
+    : a.series.key === b.series.key;
 }
 
 function pointHost(
@@ -567,6 +638,8 @@ export function useLineChartSceneInteraction(
   state: LineChartInteractionState;
   inspection: LineChartResolvedInspection;
   rovingPoint: LineChartPointReference | undefined;
+  selectedSlotAction: LineChartSlotAction | undefined;
+  slotActionCount: number;
   clientToSvg: (client: LineChartPosition) => LineChartPosition | undefined;
   svgToClient: (svg: LineChartPosition) => LineChartPosition | undefined;
   hitTestClient: (client: LineChartPosition) => LineChartCurveHit | undefined;
@@ -597,6 +670,20 @@ export function useLineChartSceneInteraction(
   const [uncontrolled, setUncontrolled] = React.useState<LineChartInteractionState>(emptyState);
   const [pointer, setPointer] = React.useState<Pointer>();
   const [focused, setFocused] = React.useState<FocusedPoint>();
+  const [slotActionOverride, setSlotActionOverride] = React.useState<
+    | {
+        kind: 'point';
+        reference: LineChartPointReference;
+        slotKey: string | undefined;
+        controlledPoint?: LineChartPointReference;
+      }
+    | {
+        kind: 'series';
+        seriesKey: string;
+        slotKey: string | undefined;
+        controlledPoint?: LineChartPointReference;
+      }
+  >();
   const [, refreshAnchor] = React.useReducer((value: number) => value + 1, 0);
   const [clientTransform, setClientTransform] = React.useState<ClientTransform>();
   const clientTransformRef = React.useRef<ClientTransform | undefined>(undefined);
@@ -626,6 +713,66 @@ export function useLineChartSceneInteraction(
     },
     [isPointInteractable, semanticPointKeys, plot.plotRect],
   );
+  const currentSlotActions = React.useMemo(() => {
+    if (!slotMode) {
+      return [];
+    }
+    const activeSlot =
+      state.activeX !== undefined && index.slotKeys.has(xKey(state.activeX)) ? state.activeX : undefined;
+    if (activeSlot === undefined && index.slots.length > 0 && slotActionOverride?.kind !== 'series') {
+      return [];
+    }
+    return slotActions(index, plot, activeSlot, isPointRenderEligible);
+  }, [slotMode, state.activeX, index, plot, isPointRenderEligible, slotActionOverride]);
+  const selectedSlotAction = React.useMemo<LineChartSlotAction | undefined>(() => {
+    if (!currentSlotActions.length) {
+      return undefined;
+    }
+    const activeSlotKey =
+      state.activeX !== undefined && index.slotKeys.has(xKey(state.activeX)) ? xKey(state.activeX) : undefined;
+    const overrideValid =
+      slotActionOverride !== undefined &&
+      slotActionOverride.slotKey === activeSlotKey &&
+      (props.interactionState === undefined || equalReference(slotActionOverride.controlledPoint, state.activePoint));
+    if (overrideValid && slotActionOverride?.kind === 'series') {
+      const seriesMatch = currentSlotActions.find(
+        action => action.kind === 'series' && action.series.key === slotActionOverride.seriesKey,
+      );
+      if (seriesMatch) {
+        return seriesMatch;
+      }
+    }
+    if (overrideValid && slotActionOverride?.kind === 'point') {
+      const pointOverride = currentSlotActions.find(
+        action => action.kind === 'point' && equalReference(action.reference, slotActionOverride.reference),
+      );
+      if (pointOverride) {
+        return pointOverride;
+      }
+    }
+    if (state.activePoint) {
+      const pointMatch = currentSlotActions.find(
+        action => action.kind === 'point' && equalReference(action.reference, state.activePoint),
+      );
+      if (pointMatch) {
+        return pointMatch;
+      }
+      const seriesMatch = currentSlotActions.find(
+        action => action.kind === 'series' && action.series.key === state.activePoint?.seriesKey,
+      );
+      if (seriesMatch) {
+        return seriesMatch;
+      }
+    }
+    return currentSlotActions[0];
+  }, [
+    currentSlotActions,
+    slotActionOverride,
+    state.activePoint,
+    state.activeX,
+    index.slotKeys,
+    props.interactionState,
+  ]);
   const rovingPoint = React.useMemo<LineChartPointReference | undefined>(() => {
     if (!roving) {
       return undefined;
@@ -814,9 +961,9 @@ export function useLineChartSceneInteraction(
       }
       const slotEligible = (index.byX.get(xKey(acceptedSlotX)) ?? []).filter(isPointRenderEligible);
       return (
-        slotEligible.find(candidate =>
-          Boolean(candidate.point.data.onDataPointClick ?? candidate.series.data.onLineClick),
-        ) ?? nearestPointAtX(index, acceptedSlotX, undefined, undefined, isPointRenderEligible)
+        slotEligible.find(candidate => Boolean(candidate.point.data.onDataPointClick)) ??
+        slotEligible.find(candidate => Boolean(candidate.series.data.onLineClick)) ??
+        nearestPointAtX(index, acceptedSlotX, undefined, undefined, isPointRenderEligible)
       );
     })();
     const next = point
@@ -935,6 +1082,7 @@ export function useLineChartSceneInteraction(
 
   const clearChartInspection = useEventCallback((reason: 'escape' | 'blur' | 'leave') => {
     storePointer(undefined);
+    setSlotActionOverride(undefined);
     acceptedKeyboardSlotRef.current = undefined;
     pendingKeyboardSlotRef.current = undefined;
     acceptedKeyboardSlotPointRef.current = undefined;
@@ -976,11 +1124,13 @@ export function useLineChartSceneInteraction(
     if (related && typeof related.nodeType === 'number' && event.currentTarget.contains(related)) {
       const element = related.nodeType === 1 ? (related as Element) : related.parentElement;
       const point = element?.closest<SVGGElement>('[data-line-chart-point-key]');
+      const seriesAction = element?.closest('[data-line-chart-series-action]');
       if (
         !isCalloutTarget(svgRef.current, event.target as Node) ||
         isCalloutTarget(svgRef.current, related) ||
         isOwnedOverlayTarget(svgRef.current, related) ||
-        (point && isFocusablePointHost(point, roving))
+        (point && isFocusablePointHost(point, roving)) ||
+        (seriesAction && isFocusableSeriesActionHost(seriesAction))
       ) {
         return;
       }
@@ -1006,66 +1156,77 @@ export function useLineChartSceneInteraction(
         return;
       }
       if (event.key === 'Enter' || event.key === ' ') {
-        if (state.activeX === undefined || !index.slotKeys.has(xKey(state.activeX))) {
+        if (!selectedSlotAction) {
           return;
         }
-        const activePoint = findPoint(index, state.activePoint);
-        const candidates = (index.byX.get(xKey(state.activeX)) ?? []).filter(isPointRenderEligible);
-        const pointAction = (candidate: IndexedPoint) =>
-          candidate.point.data.onDataPointClick ?? candidate.series.data.onLineClick;
-        const target =
-          (activePoint && isPointRenderEligible(activePoint) && pointAction(activePoint) ? activePoint : undefined) ??
-          candidates.find(candidate => Boolean(pointAction(candidate)));
-        const action = target ? pointAction(target) : undefined;
-        if (action) {
-          event.preventDefault();
-          if (!event.repeat) {
-            action();
-          }
+        event.preventDefault();
+        if (!event.repeat) {
+          selectedSlotAction.action();
         }
         return;
       }
       if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-        if (state.activeX === undefined || !index.slotKeys.has(xKey(state.activeX))) {
+        if (!currentSlotActions.length) {
           return;
         }
-        const clickable = (index.byX.get(xKey(state.activeX)) ?? []).filter(
-          candidate =>
-            isPointRenderEligible(candidate) &&
-            Boolean(candidate.point.data.onDataPointClick ?? candidate.series.data.onLineClick),
-        );
-        if (!clickable.length) {
-          return;
-        }
-        const currentIndex = state.activePoint
-          ? clickable.findIndex(candidate => equalReference(candidate.reference, state.activePoint))
+        const currentIndex = selectedSlotAction
+          ? currentSlotActions.findIndex(candidate => sameSlotAction(candidate, selectedSlotAction))
           : -1;
         const direction = event.key === 'ArrowDown' ? 1 : -1;
         const nextIndex =
           currentIndex < 0
             ? direction > 0
               ? 0
-              : clickable.length - 1
-            : Math.max(0, Math.min(clickable.length - 1, currentIndex + direction));
-        const nextPoint = clickable[nextIndex];
-        if (props.interactionState === undefined) {
-          acceptedKeyboardSlotRef.current = state.activeX;
-          pendingKeyboardSlotRef.current = undefined;
-          acceptedKeyboardSlotPointRef.current = nextPoint.reference;
-          pendingKeyboardSlotPointRef.current = undefined;
-        } else {
-          pendingKeyboardSlotRef.current = state.activeX;
-          pendingKeyboardSlotPointRef.current = nextPoint.reference;
-        }
-        event.preventDefault();
-        emit(
-          {
-            activeX: state.activeX,
-            activePoint: nextPoint.reference,
-            ...(state.emphasizedSeriesKeys?.length && { emphasizedSeriesKeys: state.emphasizedSeriesKeys }),
-          },
-          'focus',
+              : currentSlotActions.length - 1
+            : Math.max(0, Math.min(currentSlotActions.length - 1, currentIndex + direction));
+        const nextAction = currentSlotActions[nextIndex];
+        const activeSlot =
+          state.activeX !== undefined && index.slotKeys.has(xKey(state.activeX)) ? state.activeX : undefined;
+        const activeSlotKey = activeSlot !== undefined ? xKey(activeSlot) : undefined;
+        const nextPoint =
+          activeSlot === undefined
+            ? undefined
+            : nextAction.kind === 'point'
+            ? nextAction
+            : (index.byX.get(xKey(activeSlot)) ?? []).find(
+                candidate => candidate.series.key === nextAction.series.key && isPointRenderEligible(candidate),
+              ) ?? findPoint(index, state.activePoint);
+        const expectedControlledPoint = activeSlot === undefined ? state.activePoint : nextPoint?.reference;
+        setSlotActionOverride(
+          nextAction.kind === 'point'
+            ? {
+                kind: 'point',
+                reference: nextAction.reference,
+                slotKey: activeSlotKey,
+                controlledPoint: expectedControlledPoint,
+              }
+            : {
+                kind: 'series',
+                seriesKey: nextAction.series.key,
+                slotKey: activeSlotKey,
+                controlledPoint: expectedControlledPoint,
+              },
         );
+        event.preventDefault();
+        if (activeSlot !== undefined) {
+          if (props.interactionState === undefined) {
+            acceptedKeyboardSlotRef.current = activeSlot;
+            pendingKeyboardSlotRef.current = undefined;
+            acceptedKeyboardSlotPointRef.current = nextPoint?.reference;
+            pendingKeyboardSlotPointRef.current = undefined;
+          } else {
+            pendingKeyboardSlotRef.current = activeSlot;
+            pendingKeyboardSlotPointRef.current = nextPoint?.reference;
+          }
+          emit(
+            {
+              activeX: activeSlot,
+              ...(nextPoint && { activePoint: nextPoint.reference }),
+              ...(state.emphasizedSeriesKeys?.length && { emphasizedSeriesKeys: state.emphasizedSeriesKeys }),
+            },
+            'focus',
+          );
+        }
         return;
       }
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
@@ -1093,13 +1254,30 @@ export function useLineChartSceneInteraction(
       }
       const nextX = visibleSlots[nextIndex];
       const sameSlot = currentX !== undefined && equalX(nextX, currentX);
+      if (!sameSlot) {
+        setSlotActionOverride(previousOverride =>
+          currentX === undefined && previousOverride?.kind === 'series'
+            ? {
+                kind: 'series',
+                seriesKey: previousOverride.seriesKey,
+                slotKey: xKey(nextX),
+                controlledPoint:
+                  props.interactionState === undefined
+                    ? (index.byX.get(xKey(nextX)) ?? []).find(
+                        candidate =>
+                          candidate.series.key === previousOverride.seriesKey && isPointRenderEligible(candidate),
+                      )?.reference
+                    : state.activePoint,
+              }
+            : undefined,
+        );
+      }
       const currentActivePoint = sameSlot ? findPoint(index, state.activePoint) : undefined;
       const slotEligible = (index.byX.get(xKey(nextX)) ?? []).filter(isPointRenderEligible);
       const nextPoint =
         (currentActivePoint && isPointRenderEligible(currentActivePoint) ? currentActivePoint : undefined) ??
-        slotEligible.find(candidate =>
-          Boolean(candidate.point.data.onDataPointClick ?? candidate.series.data.onLineClick),
-        ) ??
+        slotEligible.find(candidate => Boolean(candidate.point.data.onDataPointClick)) ??
+        slotEligible.find(candidate => Boolean(candidate.series.data.onLineClick)) ??
         nearestPointAtX(index, nextX, undefined, undefined, isPointRenderEligible);
       if (props.interactionState === undefined) {
         acceptedKeyboardSlotRef.current = nextX;
@@ -1176,6 +1354,13 @@ export function useLineChartSceneInteraction(
         pendingKeyboardSlotRef.current = undefined;
         acceptedKeyboardSlotPointRef.current = undefined;
         pendingKeyboardSlotPointRef.current = undefined;
+        if (index.slots.length > 0) {
+          setSlotActionOverride(previousOverride =>
+            previousOverride?.kind === 'series' && previousOverride.slotKey === undefined
+              ? previousOverride
+              : undefined,
+          );
+        }
       } else if (
         !pointerRef.current &&
         acceptedKeyboardSlotRef.current !== undefined &&
@@ -1183,6 +1368,7 @@ export function useLineChartSceneInteraction(
       ) {
         acceptedKeyboardSlotRef.current = undefined;
         acceptedKeyboardSlotPointRef.current = undefined;
+        setSlotActionOverride(undefined);
       } else if (
         !pointerRef.current &&
         acceptedKeyboardSlotRef.current !== undefined &&
@@ -1190,6 +1376,7 @@ export function useLineChartSceneInteraction(
         !equalReference(state.activePoint, acceptedKeyboardSlotPointRef.current)
       ) {
         acceptedKeyboardSlotPointRef.current = state.activePoint;
+        setSlotActionOverride(undefined);
       }
     }
     const old = previous.current;
@@ -1208,6 +1395,34 @@ export function useLineChartSceneInteraction(
     );
     if (!equalInspection(inspection, committedInspection.current)) {
       refreshAnchor();
+    }
+    const activeElement = svgRef.current?.ownerDocument.activeElement;
+    if (
+      slotMode &&
+      svgRef.current &&
+      activeElement &&
+      svgRef.current.contains(activeElement) &&
+      activeElement !== svgRef.current &&
+      !isOwnedOverlayTarget(svgRef.current, activeElement) &&
+      activeElement.closest?.('[data-line-chart-series]')
+    ) {
+      const seriesKey = activeElement.closest('[data-line-chart-series]')?.getAttribute('data-line-chart-series');
+      reconciling.current = true;
+      try {
+        svgRef.current.focus();
+      } finally {
+        reconciling.current = false;
+      }
+      if (seriesKey) {
+        const activeSlot =
+          state.activeX !== undefined && index.slotKeys.has(xKey(state.activeX)) ? state.activeX : undefined;
+        setSlotActionOverride({
+          kind: 'series',
+          seriesKey,
+          slotKey: activeSlot !== undefined ? xKey(activeSlot) : undefined,
+          controlledPoint: state.activePoint,
+        });
+      }
     }
     const currentFocus = focusedRef.current;
     if (
@@ -1233,8 +1448,11 @@ export function useLineChartSceneInteraction(
           ? { reference: actual.reference, x: actual.point.data.x, slots: index.slots, node, inspecting: true }
           : undefined;
       storeFocus(nextFocus);
+      const pointerActive = Boolean(pointerRef.current && insidePlot(pointerRef.current.svg, plot));
       let nextState: LineChartInteractionState;
-      if (actual) {
+      if (pointerActive) {
+        nextState = resolvePointer(props, plot, index, pointerRef.current, state, isPointInteractable);
+      } else if (actual) {
         nextState = focusState(actual);
       } else if (slotMode && index.slotKeys.has(xKey(currentFocus.x))) {
         const slotPoint = nearestPointAtX(index, currentFocus.x, undefined, undefined, isPointRenderEligible);
@@ -1317,16 +1535,18 @@ export function useLineChartSceneInteraction(
     ) {
       storeFocus({ ...currentFocus, x: survivingFocus.point.data.x, slots: index.slots });
     }
+    const pointerActive = Boolean(pointerRef.current && insidePlot(pointerRef.current.svg, plot));
     if (needsStateRepair(rawState, state)) {
       const invalid = invalidState.current;
       invalidState.current = { raw: rawState, normalized: state };
       if (!invalid || !equalState(invalid.raw, rawState) || !equalState(invalid.normalized, state)) {
-        const next =
-          currentFocus?.inspecting && survivingFocus
-            ? focusState(survivingFocus)
-            : pointerRef.current
-            ? resolvePointer(props, plot, index, pointerRef.current, state, isPointInteractable)
-            : state;
+        const next = pointerActive
+          ? resolvePointer(props, plot, index, pointerRef.current, state, isPointInteractable)
+          : currentFocus?.inspecting && survivingFocus
+          ? focusState(survivingFocus)
+          : pointerRef.current
+          ? resolvePointer(props, plot, index, pointerRef.current, state, isPointInteractable)
+          : state;
         emit(next, 'data-change');
       }
       return;
@@ -1344,10 +1564,12 @@ export function useLineChartSceneInteraction(
         !equalObservations(old.index, index) || !equalOptions(old.options, props.interactionOptions)
           ? 'data-change'
           : 'layout';
-      const point = currentFocus?.inspecting ? findPoint(index, currentFocus.reference) : undefined;
+      const point = !pointerActive && currentFocus?.inspecting ? findPoint(index, currentFocus.reference) : undefined;
       const next =
         reason === 'layout'
           ? state
+          : pointerActive
+          ? resolvePointer(props, plot, index, pointerRef.current, state, isPointInteractable)
           : point
           ? focusState(point)
           : pointerRef.current
@@ -1431,6 +1653,8 @@ export function useLineChartSceneInteraction(
     state,
     inspection,
     rovingPoint,
+    selectedSlotAction,
+    slotActionCount: currentSlotActions.length,
     clientToSvg,
     svgToClient,
     hitTestClient,

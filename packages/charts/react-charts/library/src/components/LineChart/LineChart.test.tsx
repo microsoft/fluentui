@@ -1074,8 +1074,8 @@ describe('LineChart - mouse events', () => {
     expect(screen.getByTestId('callout-action')).toBeInTheDocument();
   });
 
-  it('Should hide unselected line groups when only a colorFillBar legend is selected in multi-select mode', () => {
-    const { container } = render(
+  it('Should hide unselected line groups and retain finite bar coordinates when only a colorFillBar legend is selected in multi-select mode', () => {
+    const { container, rerender } = render(
       <LineChart
         data={basicChartPoints}
         colorFillBars={colorFillBarData}
@@ -1085,11 +1085,46 @@ describe('LineChart - mouse events', () => {
     );
     const legends = screen.getAllByText((content, element) => element!.tagName.toLowerCase() === 'button');
     expect(container.querySelectorAll('line[id^="lineID"]').length).toBeGreaterThan(0);
-    const rectsBefore = container.querySelectorAll('svg rect[fill-opacity]').length;
-    expect(rectsBefore).toBeGreaterThan(0);
+    const rectsBefore = container.querySelectorAll('svg rect[fill-opacity]');
+    expect(rectsBefore.length).toBeGreaterThan(0);
     fireEvent.click(legends[3]!);
     expect(container.querySelectorAll('line[id^="lineID"]')).toHaveLength(0);
-    expect(container.querySelectorAll('svg rect[fill-opacity]').length).toBeGreaterThan(0);
+    const rectsAfter = Array.from(container.querySelectorAll<SVGRectElement>('svg rect[fill-opacity]'));
+    expect(rectsAfter.length).toBeGreaterThan(0);
+    for (const rect of rectsAfter) {
+      const x = Number(rect.getAttribute('x'));
+      const y = Number(rect.getAttribute('y'));
+      const width = Number(rect.getAttribute('width'));
+      const height = Number(rect.getAttribute('height'));
+      expect(Number.isFinite(x)).toBe(true);
+      expect(Number.isFinite(y)).toBe(true);
+      expect(Number.isFinite(width)).toBe(true);
+      expect(width).toBeGreaterThan(0);
+      expect(Number.isFinite(height)).toBe(true);
+      expect(height).toBeGreaterThan(0);
+    }
     expect(legends[3]).toHaveAttribute('aria-selected', 'true');
+
+    // Controlled selectedLegends with only the colorFillBar legend also renders finite positive bar geometry.
+    rerender(
+      <LineChart
+        data={basicChartPoints}
+        colorFillBars={colorFillBarData}
+        legendProps={{
+          allowFocusOnLegends: true,
+          canSelectMultipleLegends: true,
+          selectedLegends: [colorFillBarData[0].legend],
+        }}
+      />,
+    );
+    expect(container.querySelectorAll('line[id^="lineID"]')).toHaveLength(0);
+    const controlledRects = Array.from(container.querySelectorAll<SVGRectElement>('svg rect[fill-opacity]'));
+    expect(controlledRects.length).toBeGreaterThan(0);
+    for (const rect of controlledRects) {
+      expect(Number.isFinite(Number(rect.getAttribute('x')))).toBe(true);
+      expect(Number.isFinite(Number(rect.getAttribute('y')))).toBe(true);
+      expect(Number(rect.getAttribute('width'))).toBeGreaterThan(0);
+      expect(Number(rect.getAttribute('height'))).toBeGreaterThan(0);
+    }
   });
 });

@@ -1495,7 +1495,7 @@ it('activates multiple actionable points per slot via Up/Down and Enter/Space wi
   fireEvent.keyDown(svg, { key: 'ArrowRight' });
   const status = screen.getByRole('status');
   expect(status.textContent).toContain('Press Enter or Space to activate B.');
-  expect(status.textContent).toContain('Use Up and Down arrow keys to choose series.');
+  expect(status.textContent).toContain('Use Up and Down arrow keys to choose action.');
 
   const enterPrevented = !fireEvent.keyDown(svg, { key: 'Enter' });
   const spacePrevented = !fireEvent.keyDown(svg, { key: ' ' });
@@ -1622,62 +1622,142 @@ it('syncs controlled same-slot action overrides across hover-leave and keeps cus
   expect(onClickC).toHaveBeenCalledTimes(0);
 });
 
-it('keeps series onLineClick keyboard-accessible across points, roving-points, and slots modes when points have no callbacks', () => {
-  const onLineClickPoints = jest.fn();
+it('exposes separate series onLineClick actions alongside point actions and for clipped lines across keyboard modes', () => {
+  const onLineClick = jest.fn();
+  const onPoint0Click = jest.fn();
+  const onPoint1Click = jest.fn();
   const pointsProps = continuousProps();
-  pointsProps.optimizeLargeData = true;
-  pointsProps.data.lineChartData![0].onLineClick = onLineClickPoints;
-  pointsProps.data.lineChartData![0].data[0].callOutAccessibilityData = { ariaLabel: 'Series A point 0' };
-  const { unmount } = render(<LineChart {...pointsProps} />);
-  const pointOption = screen.getByRole('option', { name: 'Series A point 0' });
-  act(() => pointOption.focus());
-  expect(!fireEvent.keyDown(pointOption, { key: 'Enter' })).toBe(true);
-  expect(!fireEvent.keyDown(pointOption, { key: ' ' })).toBe(true);
-  expect(!fireEvent.keyDown(pointOption, { key: ' ', repeat: true })).toBe(true);
-  expect(onLineClickPoints).toHaveBeenCalledTimes(2);
-  unmount();
-
-  const onLineClickSlotsA = jest.fn();
-  const onLineClickSlotsB = jest.fn();
-  const slotsProps = continuousProps();
-  slotsProps.optimizeLargeData = true;
-  slotsProps.data = {
-    chartTitle: 'Series drill-down slots',
+  pointsProps.hideLegend = true;
+  pointsProps.data = {
+    chartTitle: 'Series and point callbacks',
     lineChartData: [
       {
         legend: 'Series A',
         color: 'red',
-        onLineClick: onLineClickSlotsA,
+        onLineClick,
         data: [
-          { x: 0, y: 1 },
-          { x: 2, y: 3 },
-        ],
-      },
-      {
-        legend: 'Series B',
-        color: 'blue',
-        onLineClick: onLineClickSlotsB,
-        data: [
-          { x: 0, y: 2 },
-          { x: 2, y: 1 },
+          { x: 0, y: 1, onDataPointClick: onPoint0Click, callOutAccessibilityData: { ariaLabel: 'Series A point 0' } },
+          { x: 2, y: 3, onDataPointClick: onPoint1Click, callOutAccessibilityData: { ariaLabel: 'Series A point 1' } },
         ],
       },
     ],
   };
-  slotsProps.interactionOptions = { mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 2] };
-  const { container } = render(<LineChart {...slotsProps} hideTooltip />);
+
+  // 1. points mode: every point has onDataPointClick AND series has its own accessible series action.
+  const { rerender, unmount, container } = render(<LineChart {...pointsProps} />);
+  const pointOption = screen.getByRole('option', { name: 'Series A point 0' });
+  const seriesButton = screen.getByRole('button', { name: 'Series A' });
+  act(() => pointOption.focus());
+  expect(!fireEvent.keyDown(pointOption, { key: 'Enter' })).toBe(true);
+  expect(onPoint0Click).toHaveBeenCalledTimes(1);
+  expect(onLineClick).toHaveBeenCalledTimes(0);
+
+  act(() => seriesButton.focus());
+  expect(!fireEvent.keyDown(seriesButton, { key: 'Enter' })).toBe(true);
+  expect(!fireEvent.keyDown(seriesButton, { key: ' ' })).toBe(true);
+  expect(!fireEvent.keyDown(seriesButton, { key: ' ', repeat: true })).toBe(true);
+  expect(onLineClick).toHaveBeenCalledTimes(2);
+  expect(onPoint0Click).toHaveBeenCalledTimes(1);
+
+  // 2. roving-points mode: both roving point option and series button remain reachable and actionable.
+  rerender(<LineChart {...pointsProps} interactionOptions={{ mode: 'nearest-x', keyboardMode: 'roving-points' }} />);
+  const rovingSeriesButton = screen.getByRole('button', { name: 'Series A' });
+  act(() => rovingSeriesButton.focus());
+  fireEvent.keyDown(rovingSeriesButton, { key: 'Enter' });
+  expect(onLineClick).toHaveBeenCalledTimes(3);
+  const rovingPointOption = screen.getByRole('option', { name: 'Series A point 0' });
+  act(() => rovingPointOption.focus());
+
+  // 3. slots mode with both point callbacks and series onLineClick: ArrowDown switches from point action to series action.
+  rerender(
+    <LineChart
+      {...pointsProps}
+      hideTooltip
+      interactionOptions={{ mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 2] }}
+    />,
+  );
   const svg = container.querySelector('svg')!;
-  act(() => svg.focus());
-  fireEvent.keyDown(svg, { key: 'ArrowRight' });
-  expect(screen.getByRole('status').textContent).toContain('Press Enter or Space to activate Series A.');
-  expect(container.querySelector('[data-line-chart-selected-action="true"]')).not.toBeNull();
+  expect(document.activeElement).toBe(svg);
+  expect(screen.getByRole('status').textContent).toContain('Press Enter or Space to activate Series A point.');
+  expect(screen.getByRole('status').textContent).toContain('Use Up and Down arrow keys to choose action.');
   fireEvent.keyDown(svg, { key: 'Enter' });
-  expect(onLineClickSlotsA).toHaveBeenCalledTimes(1);
+  expect(onPoint0Click).toHaveBeenCalledTimes(2);
+  expect(onLineClick).toHaveBeenCalledTimes(3);
 
   fireEvent.keyDown(svg, { key: 'ArrowDown' });
-  expect(screen.getByRole('status').textContent).toContain('Press Enter or Space to activate Series B.');
+  expect(screen.getByRole('status').textContent).toContain('Press Enter or Space to activate Series A series.');
   fireEvent.keyDown(svg, { key: ' ' });
-  expect(onLineClickSlotsB).toHaveBeenCalledTimes(1);
+  expect(onLineClick).toHaveBeenCalledTimes(4);
+  expect(onPoint0Click).toHaveBeenCalledTimes(2);
+
+  // Switching from points mode series button focus into slots mode transfers focus cleanly to the SVG and preserves the series action.
+  rerender(<LineChart {...pointsProps} />);
+  const focusSeriesBtn = screen.getByRole('button', { name: 'Series A' });
+  act(() => focusSeriesBtn.focus());
+  rerender(
+    <LineChart
+      {...pointsProps}
+      hideTooltip
+      interactionOptions={{ mode: 'nearest-x', keyboardMode: 'slots', xValues: [0, 2] }}
+    />,
+  );
+  expect(document.activeElement).toBe(container.querySelector('svg'));
+  fireEvent.keyDown(container.querySelector('svg')!, { key: 'Enter' });
+  expect(onLineClick).toHaveBeenCalledTimes(5);
+  unmount();
+
+  // Clicking a point circle without onDataPointClick still falls back to series onLineClick.
+  const onFallbackLineClick = jest.fn();
+  const fallbackProps = continuousProps();
+  fallbackProps.data.lineChartData![0].onLineClick = onFallbackLineClick;
+  const fallbackView = render(<LineChart {...fallbackProps} />);
+  const pointCircle = fallbackView.container.querySelector('[data-line-chart-point-key="0"] circle')!;
+  fireEvent.click(pointCircle);
+  expect(onFallbackLineClick).toHaveBeenCalledTimes(1);
+  fallbackView.unmount();
+
+  // 4. Clipped line crossing exact domain [0, 1] with observations only at x=-1 and x=2 (zero in-plot points).
+  const onClippedLineClick = jest.fn();
+  const clippedBase: LineChartProps = {
+    width: 600,
+    height: 300,
+    hideLegend: true,
+    hideTooltip: true,
+    xAxis: { domain: [0, 1] },
+    data: {
+      chartTitle: 'Clipped crossing line',
+      lineChartData: [
+        {
+          legend: 'Clipped Series',
+          color: 'green',
+          onLineClick: onClippedLineClick,
+          data: [
+            { x: -1, y: 10 },
+            { x: 2, y: 20 },
+          ],
+        },
+      ],
+    },
+  };
+  for (const mode of ['points', 'roving-points'] as const) {
+    const view = render(<LineChart {...clippedBase} interactionOptions={{ mode: 'nearest-x', keyboardMode: mode }} />);
+    expect(view.container.querySelectorAll('[role="option"]')).toHaveLength(0);
+    const clippedSeriesBtn = screen.getByRole('button', { name: 'Clipped Series' });
+    act(() => clippedSeriesBtn.focus());
+    fireEvent.keyDown(clippedSeriesBtn, { key: 'Enter' });
+    view.unmount();
+  }
+  expect(onClippedLineClick).toHaveBeenCalledTimes(2);
+
+  const clippedSlots = render(
+    <LineChart {...clippedBase} interactionOptions={{ mode: 'nearest-x', keyboardMode: 'slots' }} />,
+  );
+  const clippedSvg = clippedSlots.container.querySelector('svg')!;
+  act(() => clippedSvg.focus());
+  expect(screen.getByRole('status').textContent).toContain('Press Enter or Space to activate Clipped Series.');
+  expect(!fireEvent.keyDown(clippedSvg, { key: 'Enter' })).toBe(true);
+  expect(onClippedLineClick).toHaveBeenCalledTimes(3);
+  clippedSlots.unmount();
 });
 
 it('honors reflowProps min-width across uneven ticks, custom viewBox/insets, and wrap transitions', () => {
@@ -1848,6 +1928,38 @@ it('honors reflowProps min-width across uneven ticks, custom viewBox/insets, and
   expect(Number(oversizedContainer.querySelector('svg')!.getAttribute('width'))).toBeGreaterThanOrEqual(201);
   expect(oversizedPlotWidth).toBeGreaterThan(20);
   unmountOversized();
+
+  // No-inset chart with hidden x-axis and 100px/80px margins in a 120px host still preserves a positive plot span.
+  let noInsetPlotWidth = 0;
+  const { container: noInsetContainer, unmount: unmountNoInset } = render(
+    <LineChart
+      data={{
+        chartTitle: 'No-inset oversized margin reflow',
+        lineChartData: [
+          {
+            legend: 'North',
+            color: 'red',
+            data: [
+              { x: 0, y: 10 },
+              { x: 10, y: 20 },
+            ],
+          },
+        ],
+      }}
+      getSeriesKey={series => series.legend}
+      margins={{ left: 100, right: 80, top: 10, bottom: 10 }}
+      xAxis={{ axis: false }}
+      reflowProps={{ mode: 'min-width' }}
+      hideLegend
+      onRenderPlotLayers={plot => {
+        noInsetPlotWidth = plot.plotRect.width;
+        return {};
+      }}
+    />,
+  );
+  expect(Number(noInsetContainer.querySelector('svg')!.getAttribute('width'))).toBeGreaterThan(180);
+  expect(noInsetPlotWidth).toBeGreaterThan(0);
+  unmountNoInset();
 
   // Already-fitting chart with insets and hidden-label chart do not expand unnecessarily past container width.
   jest.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(bounds);
@@ -2137,4 +2249,289 @@ it('uses targetDocument/popup window for motion RAF and reduced-motion reset and
   expect(afterBatchId).toBe(beforeBatchId + 1);
   unmount();
   expect(popupCancelRaf).toHaveBeenCalled();
+});
+
+it('measures responsive host and legend in untransformed layout units under CSS scale transforms', () => {
+  const host = document.createElement('div');
+  Object.defineProperty(host, 'clientWidth', { configurable: true, value: 600 });
+  Object.defineProperty(host, 'clientHeight', { configurable: true, value: 300 });
+  jest.spyOn(host, 'getBoundingClientRect').mockReturnValue({
+    x: 0,
+    y: 0,
+    left: 0,
+    top: 0,
+    right: 1200,
+    bottom: 600,
+    width: 1200,
+    height: 600,
+    toJSON: () => ({}),
+  });
+  const offsetHeightSpy = jest
+    .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+    .mockImplementation(function (this: HTMLElement) {
+      if (this === host) {
+        return 300;
+      }
+      if (this.querySelector('[aria-label="Legends"]')) {
+        return 46; // 30px content + 16px border box
+      }
+      return 0;
+    });
+  const clientHeightSpy = jest
+    .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+    .mockImplementation(function (this: HTMLElement) {
+      if (this === host) {
+        return 300;
+      }
+      if (this.querySelector('[aria-label="Legends"]')) {
+        return 30;
+      }
+      return 0;
+    });
+  const rectSpy = jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this.querySelector('[aria-label="Legends"]')) {
+      return {
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        right: 1200,
+        bottom: 92,
+        width: 1200,
+        height: 92,
+        toJSON: () => ({}),
+      };
+    }
+    return {
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 1200,
+      bottom: 600,
+      width: 1200,
+      height: 600,
+      toJSON: () => ({}),
+    };
+  });
+  try {
+    const props = continuousProps();
+    delete props.width;
+    delete props.height;
+    props.hideLegend = false;
+    props.parentRef = host;
+    const { container } = render(<LineChart {...props} />);
+    const svg = container.querySelector('svg')!;
+    expect(Number(svg.getAttribute('width'))).toBe(600);
+    expect(Number(svg.getAttribute('height'))).toBe(254);
+  } finally {
+    offsetHeightSpy.mockRestore();
+    clientHeightSpy.mockRestore();
+    rectSpy.mockRestore();
+  }
+});
+
+it('keeps SVG node count bounded for optimizeLargeData lines-only series while preserving keyboard navigation and custom markers', () => {
+  const onLineClick = jest.fn();
+  const onPointClick = jest.fn();
+  const largePoints = Array.from({ length: 2000 }, (_, index) => ({
+    x: index,
+    y: (index % 50) + 1,
+    onDataPointClick: index === 0 ? onPointClick : () => undefined,
+  }));
+  const { container, rerender, unmount } = render(
+    <LineChart
+      width={600}
+      height={300}
+      hideLegend
+      hideTooltip
+      optimizeLargeData
+      interactionOptions={{ mode: 'nearest-x', keyboardMode: 'slots' }}
+      data={{
+        chartTitle: 'Bounded large data scene',
+        lineChartData: [
+          {
+            legend: 'Large Series',
+            color: 'blue',
+            onLineClick,
+            baselineFill: { value: 0 },
+            data: largePoints,
+          },
+        ],
+      }}
+    />,
+  );
+  // None of the 2,000 points create per-point groups or hit circles in slots mode when inactive, even with callbacks.
+  expect(container.querySelectorAll('[data-line-chart-point-key]')).toHaveLength(0);
+  expect(container.querySelectorAll('svg *').length).toBeLessThan(150);
+
+  const svg = container.querySelector('svg')!;
+  act(() => svg.focus());
+  fireEvent.keyDown(svg, { key: 'ArrowRight' });
+  expect(screen.getByRole('status').textContent).toContain('0: Large Series 1');
+  expect(container.querySelectorAll('[data-line-chart-point-key]')).toHaveLength(1);
+  fireEvent.keyDown(svg, { key: 'Enter' });
+  expect(onPointClick).toHaveBeenCalledTimes(1);
+  fireEvent.keyDown(svg, { key: 'ArrowDown' });
+  fireEvent.keyDown(svg, { key: 'Enter' });
+  expect(onLineClick).toHaveBeenCalledTimes(1);
+
+  // In roving-points mode, every observation remains reachable via ArrowRight without skipping intermediate points.
+  rerender(
+    <LineChart
+      width={600}
+      height={300}
+      hideLegend
+      hideTooltip
+      optimizeLargeData
+      interactionOptions={{ mode: 'nearest-x', keyboardMode: 'roving-points' }}
+      data={{
+        chartTitle: 'Bounded large data scene',
+        lineChartData: [
+          {
+            legend: 'Large Series',
+            color: 'blue',
+            onLineClick,
+            baselineFill: { value: 0 },
+            data: [
+              { x: 0, y: 1 },
+              { x: 1, y: 2 },
+              { x: 2, y: 3 },
+            ],
+          },
+        ],
+      }}
+    />,
+  );
+  const rovingStart = container.querySelector<SVGGElement>('[data-line-chart-point-key][tabindex="0"]')!;
+  act(() => rovingStart.focus());
+  fireEvent.keyDown(rovingStart, { key: 'ArrowRight' });
+  expect(document.activeElement?.getAttribute('data-line-chart-point-key')).toBe('point-1');
+  unmount();
+
+  // Custom onRenderMarker continues to receive per-point invocations even when optimizeLargeData is set.
+  const renderedPointKeys = new Set<string>();
+  const customMarker = jest.fn(marker => {
+    if (marker) {
+      renderedPointKeys.add(marker.point.key);
+    }
+    return <circle r={2} />;
+  });
+  const customView = render(
+    <LineChart
+      width={600}
+      height={300}
+      hideLegend
+      optimizeLargeData
+      onRenderMarker={customMarker}
+      data={{
+        lineChartData: [
+          {
+            legend: 'Custom',
+            color: 'purple',
+            data: [
+              { x: 0, y: 1 },
+              { x: 1, y: 2 },
+              { x: 2, y: 3 },
+            ],
+          },
+        ],
+      }}
+    />,
+  );
+  expect(renderedPointKeys.size).toBe(3);
+  expect(customView.container.querySelectorAll('[data-line-chart-point-key]')).toHaveLength(3);
+  customView.unmount();
+});
+
+it('truncates y-axis labels before width measurement when showYAxisLablesTooltip is enabled and retains full tooltip text', () => {
+  const originalGetBBox = (SVGElement.prototype as unknown as { getBBox?: () => DOMRect }).getBBox;
+  Object.defineProperty(SVGElement.prototype, 'getBBox', {
+    configurable: true,
+    value: function (this: SVGElement) {
+      if (this.tagName.toLowerCase() === 'g') {
+        let maxWidth = 0;
+        this.querySelectorAll('text').forEach(text => {
+          const tspan = text.querySelector('tspan');
+          const content = tspan ? tspan.textContent ?? '' : text.childNodes[0]?.textContent ?? '';
+          maxWidth = Math.max(maxWidth, content.length * 8);
+        });
+        return { x: 0, y: 0, width: maxWidth, height: 20 };
+      }
+      const tspan = this.querySelector?.('tspan');
+      const content = tspan ? tspan.textContent ?? '' : this.childNodes[0]?.textContent ?? '';
+      return { x: 0, y: 0, width: content.length * 8, height: 12 };
+    },
+  });
+
+  try {
+    let untruncatedPlotWidth = 0;
+    let truncatedPlotWidth = 0;
+    const baseData = {
+      lineChartData: [
+        {
+          legend: 'Revenue',
+          color: 'teal',
+          data: [
+            { x: 0, y: 1000 },
+            { x: 10, y: 2000 },
+          ],
+        },
+      ],
+    };
+    const longFormatter = (value: number | string) => `VeryLongCurrencyLabel_${value}_USD`;
+
+    const untruncated = render(
+      <LineChart
+        width={600}
+        height={300}
+        hideLegend
+        margins={{ left: 20, right: 20, top: 20, bottom: 35 }}
+        getSeriesKey={series => series.legend}
+        yAxisTickValues={[1000, 2000]}
+        yAxisTickFormat={longFormatter}
+        data={baseData}
+        onRenderPlotLayers={plot => {
+          untruncatedPlotWidth = plot.plotRect.width;
+          return {};
+        }}
+      />,
+    );
+    untruncated.unmount();
+
+    const truncated = render(
+      <LineChart
+        width={600}
+        height={300}
+        hideLegend
+        margins={{ left: 20, right: 20, top: 20, bottom: 35 }}
+        getSeriesKey={series => series.legend}
+        yAxisTickValues={[1000, 2000]}
+        yAxisTickFormat={longFormatter}
+        showYAxisLablesTooltip
+        noOfCharsToTruncate={5}
+        data={baseData}
+        onRenderPlotLayers={plot => {
+          truncatedPlotWidth = plot.plotRect.width;
+          return {};
+        }}
+      />,
+    );
+    const yTickTspans = Array.from(truncated.container.querySelectorAll('.tick text tspan')).map(
+      node => node.textContent,
+    );
+    expect(yTickTspans).toContain('VeryL...');
+    const yTickTitles = Array.from(truncated.container.querySelectorAll('.tick text title')).map(
+      node => node.textContent,
+    );
+    expect(yTickTitles).toContain('VeryLongCurrencyLabel_1000_USD');
+    expect(truncatedPlotWidth).toBeGreaterThan(untruncatedPlotWidth);
+    truncated.unmount();
+  } finally {
+    if (originalGetBBox) {
+      Object.defineProperty(SVGElement.prototype, 'getBBox', { configurable: true, value: originalGetBBox });
+    } else {
+      Reflect.deleteProperty(SVGElement.prototype, 'getBBox');
+    }
+  }
 });

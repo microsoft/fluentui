@@ -1338,15 +1338,34 @@ const LegacyLineChart = React.forwardRef<HTMLDivElement, LineChartProps>(
       return lines;
     }
 
+    function _getCurrentSelectedColorFillBars(): ColorFillBarsProps[] {
+      const bars = props.colorFillBars ?? [];
+      if (!bars.length) {
+        return [];
+      }
+      const controlled =
+        props.legendProps?.selectedLegends ??
+        (props.legendProps?.canSelectMultipleLegends && props.legendProps.selectedLegend !== undefined
+          ? props.legendProps.selectedLegend
+            ? [props.legendProps.selectedLegend]
+            : []
+          : undefined);
+      if (controlled !== undefined) {
+        return controlled.length ? bars.filter(bar => controlled.includes(bar.legend)) : bars;
+      }
+      return isSelectedLegend ? selectedColorBarLegend : bars;
+    }
+
     function _createColorFillBars(containerHeight: number) {
       const colorFillBars: JSXElement[] = [];
-      if (isSelectedLegend) {
-        _colorFillBars.current = selectedColorBarLegend;
-      } else {
-        _colorFillBars.current = props.colorFillBars!;
-      }
+      const selectedLines = props.legendProps?.canSelectMultipleLegends ? _getCurrentSelectedLinePoints() : _points;
+      const barScalePoints =
+        selectedLines.length > 0 ? selectedLines : _injectIndexPropertyInLineChartData(props.data.lineChartData);
+      _colorFillBars.current = props.legendProps?.canSelectMultipleLegends
+        ? _getCurrentSelectedColorFillBars()
+        : props.colorFillBars ?? [];
 
-      const yMinMaxValues = findNumericMinMaxOfY(_points);
+      const yMinMaxValues = findNumericMinMaxOfY(barScalePoints);
       const FILL_Y_PADDING = 3;
       for (let i = 0; i < _colorFillBars.current.length; i++) {
         const colorFillBar = _colorFillBars.current[i];
@@ -1361,8 +1380,14 @@ const LegacyLineChart = React.forwardRef<HTMLDivElement, LineChartProps>(
         for (let j = 0; j < colorFillBar.data.length; j++) {
           const startX = colorFillBar.data[j].startX;
           const endX = colorFillBar.data[j].endX;
+          const hasControlledSelection =
+            (props.legendProps?.selectedLegends?.length ?? 0) > 0 ||
+            Boolean(props.legendProps?.canSelectMultipleLegends && props.legendProps.selectedLegend);
           const opacity =
-            _legendHighlighted(colorFillBar.legend) || _noLegendHighlighted() || isSelectedLegend
+            _legendHighlighted(colorFillBar.legend) ||
+            _noLegendHighlighted() ||
+            isSelectedLegend ||
+            hasControlledSelection
               ? _getColorFillBarOpacity(colorFillBar)
               : 0.1;
           colorFillBars.push(
@@ -1828,9 +1853,11 @@ const LegacyLineChart = React.forwardRef<HTMLDivElement, LineChartProps>(
 
     _isXAxisDateType = getXAxisType(_points);
     let points = _points;
+    let cartesianPoints = _points;
     if (legendProps && !!legendProps.canSelectMultipleLegends) {
       points = _getCurrentSelectedLinePoints();
       calloutPointsRef.current = calloutData(points);
+      cartesianPoints = points.length === 0 && _getCurrentSelectedColorFillBars().length > 0 ? _points : points;
     }
 
     let legendBars = null;
@@ -1878,7 +1905,7 @@ const LegacyLineChart = React.forwardRef<HTMLDivElement, LineChartProps>(
       <CartesianChart
         {...props}
         chartTitle={_getChartTitle()}
-        points={points}
+        points={cartesianPoints}
         chartType={ChartTypes.LineChart}
         calloutProps={calloutProps}
         tickParams={tickParams}

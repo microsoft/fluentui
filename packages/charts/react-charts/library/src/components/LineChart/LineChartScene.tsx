@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { mergeClasses } from '@griffel/react';
-import { useId, useIsomorphicLayoutEffect, useMergedRefs } from '@fluentui/react-utilities';
+import { isHTMLElement, useId, useIsomorphicLayoutEffect, useMergedRefs } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
 import type { ScaleTime } from 'd3-scale';
 import { tokens } from '@fluentui/react-theme';
@@ -40,7 +40,7 @@ import {
   setLineChartXAxisTicks,
   setLineChartYScaleTicks,
 } from './lineChartScales';
-import { createLineChartGeometry } from './lineChartGeometry';
+import { createLineChartGeometry, hasVisibleLineChartSeriesGeometry } from './lineChartGeometry';
 import {
   getLineChartMotionStage,
   getLineChartSeriesPresentation,
@@ -138,6 +138,30 @@ function pointXLabel(point: LineChartResolvedPoint, props: LineChartProps): stri
 
 function translatedRect(rect: LineChartRect, x: number, y: number): LineChartRect {
   return { ...rect, x: rect.x + x, y: rect.y + y };
+}
+
+function measureUntransformedBox(element: Element): { width: number; height: number } {
+  const box = element.getBoundingClientRect();
+  if (isHTMLElement(element)) {
+    const width =
+      element.offsetWidth > 0
+        ? element.offsetWidth
+        : element.clientWidth > 0
+        ? element.clientWidth
+        : element.offsetHeight > 0 || element.clientHeight > 0
+        ? 0
+        : box.width;
+    const height =
+      element.offsetHeight > 0
+        ? element.offsetHeight
+        : element.clientHeight > 0
+        ? element.clientHeight
+        : element.offsetWidth > 0 || element.clientWidth > 0
+        ? 0
+        : box.height;
+    return { width, height };
+  }
+  return { width: box.width, height: box.height };
 }
 
 function requireSeriesPresentation(
@@ -389,6 +413,8 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
       props.yMinValue,
       props.yScaleType,
       props.yScales,
+      props.showYAxisLablesTooltip,
+      props.noOfCharsToTruncate,
       props.xAxisAnnotation,
       props.yAxisAnnotation,
       props.titleStyles,
@@ -402,12 +428,12 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
       return;
     }
     const measure = () => {
-      const box = host.getBoundingClientRect();
+      const box = measureUntransformedBox(host);
       const legend = legendElementRef.current;
       const legendStyle = legend ? host.ownerDocument.defaultView?.getComputedStyle(legend) : undefined;
       const legendHeight = props.hideLegend
         ? 0
-        : (legend?.getBoundingClientRect().height ?? 0) +
+        : (legend ? measureUntransformedBox(legend).height : 0) +
           (Number.parseFloat(legendStyle?.marginTop ?? '0') || 0) +
           (Number.parseFloat(legendStyle?.marginBottom ?? '0') || 0);
       const width = props.width ?? box.width;
@@ -468,9 +494,30 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
     const probeProps: LineChartProps = layoutGeometryProps.xAxis?.inset
       ? { ...layoutGeometryProps, xAxis: { ...layoutGeometryProps.xAxis, inset: undefined } }
       : layoutGeometryProps;
+    let axisReservedEstimate = 0;
+    const yTruncLimit = props.showYAxisLablesTooltip ? props.noOfCharsToTruncate ?? 4 : undefined;
+    for (const series of layoutGeometryProps.data.lineChartData ?? []) {
+      for (const point of series.data) {
+        if (Number.isFinite(point.y)) {
+          const formatted = props.yAxisTickFormat
+            ? typeof props.yAxisTickFormat === 'function'
+              ? String(props.yAxisTickFormat(point.y))
+              : String(point.y)
+            : String(point.y);
+          const chars =
+            yTruncLimit !== undefined && formatted.length > yTruncLimit ? yTruncLimit + 3 : formatted.length;
+          axisReservedEstimate = Math.max(axisReservedEstimate, chars * 12 + 40);
+        }
+      }
+    }
+    axisWidths.forEach((value, key) => {
+      if (key.startsWith('y:')) {
+        axisReservedEstimate += Math.max(0, value);
+      }
+    });
     const probeWidth = Math.max(
       size.width,
-      Math.ceil((props.margins?.left ?? 40) + (props.margins?.right ?? 20) + 1000),
+      Math.ceil((props.margins?.left ?? 40) + (props.margins?.right ?? 20) + axisReservedEstimate + 10000),
     );
     const probeLayout = createLineChartLayout(probeProps, probeWidth, size.height, isRtl, id, rowHeights, axisWidths);
     const insetTotal = Math.max(
@@ -478,12 +525,13 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
       (layoutGeometryProps.xAxis?.inset?.start ?? 0) + (layoutGeometryProps.xAxis?.inset?.end ?? 0),
     );
     const horizontalMargins = Math.max(0, probeWidth - probeLayout.plotRect.width);
-    const minInsetWidth = insetTotal > 0 ? Math.ceil(horizontalMargins + insetTotal + 1) : 0;
+    const minDrawablePlotSpan = Math.max(insetTotal + 1, 32);
+    const minDrawableWidth = Math.ceil(horizontalMargins + minDrawablePlotSpan);
     const xAxisConfig = layoutGeometryProps.xAxis?.axis;
     const labelsHidden = xAxisConfig === false || xAxisConfig?.labelsVisible === false;
     const xTicks = getLineChartXAxisTicks(probeLayout);
     if (labelsHidden || xTicks.length <= 1 || probeLayout.plotRect.width <= 0) {
-      return Math.max(size.width, minInsetWidth);
+      return Math.max(size.width, minDrawableWidth);
     }
     const estimateLabelWidth = (label: string, tickKey: string): number => {
       const rawMeasured = axisWidths.get(`x-tick-raw:${tickKey}`);
@@ -527,7 +575,7 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
       }
     }
     const minChartWidth = Math.ceil(horizontalMargins + insetTotal + requiredRangeSpan);
-    return Math.max(size.width, minInsetWidth, minChartWidth);
+    return Math.max(size.width, minDrawableWidth, minChartWidth);
   }, [
     props.width,
     props.svgProps?.viewBox,
@@ -803,6 +851,42 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
     }
     return 1;
   };
+  const keyboardMode = props.interactionOptions?.keyboardMode ?? 'points';
+  const rovingPoints = keyboardMode === 'roving-points';
+  const slotKeyboard = keyboardMode === 'slots';
+  const isBoundedLargeDataSeries = (series: LineChartResolvedSeries): boolean => {
+    if (!slotKeyboard || !props.optimizeLargeData || props.onRenderMarker) {
+      return false;
+    }
+    const mode = series.data.lineOptions?.mode;
+    return !mode?.includes('markers') && !mode?.includes('text');
+  };
+  const shouldRenderSeriesPoint = (series: LineChartResolvedSeries, point: LineChartResolvedPoint): boolean => {
+    if (!isBoundedLargeDataSeries(series)) {
+      return true;
+    }
+    const showHighlight = props.interactionOptions?.showDefaultHighlight !== false;
+    const active =
+      showHighlight && interaction.state.activeX !== undefined && sameX(point.data.x, interaction.state.activeX);
+    const focused =
+      showHighlight &&
+      interaction.inspection.focusedPoint?.seriesKey === series.key &&
+      interaction.inspection.focusedPoint.pointKey === point.key;
+    if (active || focused) {
+      return true;
+    }
+    const mode = series.data.lineOptions?.mode;
+    const isolated = (mode === undefined || mode.includes('lines')) && !connectedPoints(series.segments).has(point.key);
+    if (isolated && !series.data.hideNonActiveDots) {
+      return true;
+    }
+    const index = getPointIndex(series.points).order.get(point.key) ?? -1;
+    const boundary = index === 0 || index === series.points.length - 1 || series.points.length === 1;
+    if (!series.data.hideNonActiveDots && props.allowMultipleShapesForPoints && boundary) {
+      return true;
+    }
+    return false;
+  };
   const recipes = new Map<string, SeriesRecipe>();
   for (const series of frame.series) {
     const presentation = requireSeriesPresentation(series);
@@ -820,6 +904,9 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
       : defaultSeriesVisual(visual, borderClassName);
     const markers = new Map<string, JSXElement | null>();
     for (const point of series.points) {
+      if (!shouldRenderSeriesPoint(series, point)) {
+        continue;
+      }
       const marker: LineChartMarkerProps = {
         point,
         series,
@@ -863,17 +950,57 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
 
   const strokeHost = (series: LineChartResolvedSeries): JSXElement => {
     const presentation = requireSeriesPresentation(series);
+    const exit = series.phase === 'exit';
+    const lineAction = series.data.onLineClick;
+    const strokeVisual = recipes.get(presentation.key)?.stroke;
+    const interactiveSeries =
+      !exit &&
+      !slotKeyboard &&
+      Boolean(lineAction) &&
+      supportsPointInteraction(series) &&
+      hasVisibleLineChartSeriesGeometry(series, target.plotRect);
+    const fallbackAnchor =
+      interactiveSeries && !strokeVisual
+        ? series.points.find(point => semanticPointKeys.get(series.key)?.has(point.key) ?? false)
+        : undefined;
     return (
       <g
         key={`stroke:${presentation.key}`}
         opacity={recipes.get(presentation.key)?.opacity}
         data-line-chart-series={series.key}
+        data-line-chart-series-action={interactiveSeries ? series.key : undefined}
         clipPath={`url(#${presentation.plotClipPathId})`}
         mask={series.revealMaskId ? `url(#${series.revealMaskId})` : undefined}
         pointerEvents="none"
-        aria-hidden="true"
+        role={interactiveSeries ? 'button' : undefined}
+        aria-label={interactiveSeries ? series.data.legend : undefined}
+        aria-hidden={interactiveSeries ? undefined : 'true'}
+        tabIndex={interactiveSeries ? 0 : undefined}
+        onClick={interactiveSeries ? lineAction : undefined}
+        onKeyDown={
+          interactiveSeries && lineAction
+            ? event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  if (!event.repeat) {
+                    lineAction();
+                  }
+                }
+              }
+            : undefined
+        }
       >
-        {recipes.get(presentation.key)?.stroke}
+        {strokeVisual ??
+          (fallbackAnchor && (
+            <circle
+              cx={fallbackAnchor.position.x}
+              cy={fallbackAnchor.position.y}
+              r={8}
+              fill="transparent"
+              stroke="none"
+              aria-hidden="true"
+            />
+          ))}
       </g>
     );
   };
@@ -904,25 +1031,29 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
       </g>
     );
   };
-  const keyboardMode = props.interactionOptions?.keyboardMode ?? 'points';
-  const rovingPoints = keyboardMode === 'roving-points';
-  const slotKeyboard = keyboardMode === 'slots';
-  const markerHosts = (series: LineChartResolvedSeries): JSXElement => {
+  const markerHosts = (series: LineChartResolvedSeries): JSXElement | null => {
     const presentation = requireSeriesPresentation(series);
     const exit = series.phase === 'exit';
     const semanticKeys = semanticPointKeys.get(series.key);
-    const hasPoints = !exit && !slotKeyboard && (semanticKeys?.size ?? 0) > 0;
+    const renderedPoints = isBoundedLargeDataSeries(series)
+      ? series.points.filter(point => shouldRenderSeriesPoint(series, point))
+      : series.points;
+    if (!renderedPoints.length) {
+      return null;
+    }
+    const hasFocusablePoints =
+      !exit && !slotKeyboard && renderedPoints.some(point => semanticKeys?.has(point.key) ?? false);
     return (
       <g
         key={`markers:${presentation.key}`}
         clipPath={`url(#${presentation.markerClipPathId})`}
         opacity={recipes.get(presentation.key)?.opacity}
-        role={hasPoints ? 'listbox' : undefined}
-        aria-label={hasPoints ? series.data.legend : undefined}
-        aria-hidden={exit || slotKeyboard || undefined}
+        role={hasFocusablePoints ? 'listbox' : undefined}
+        aria-label={hasFocusablePoints ? series.data.legend : undefined}
+        aria-hidden={exit || slotKeyboard || !hasFocusablePoints || undefined}
         pointerEvents={exit ? 'none' : undefined}
       >
-        {series.points.map(point => {
+        {renderedPoints.map(point => {
           const focused =
             !exit &&
             !slotKeyboard &&
@@ -934,7 +1065,7 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
           const isRovingStop =
             !rovingPoints ||
             (interaction.rovingPoint?.seriesKey === series.key && interaction.rovingPoint.pointKey === point.key);
-          const pointAction = point.data.onDataPointClick ?? series.data.onLineClick;
+          const pointAction = point.data.onDataPointClick;
           return (
             <g
               key={point.key}
@@ -1122,51 +1253,62 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
     }
     return fallback;
   };
-  const selectedSlotAction = React.useMemo(() => {
-    if (!slotKeyboard || activeX === undefined) {
-      return undefined;
-    }
-    const actionable = activePoints.filter(({ series, point }) =>
-      Boolean(point.data.onDataPointClick ?? series.data.onLineClick),
-    );
-    if (!actionable.length) {
-      return undefined;
-    }
-    return {
-      count: actionable.length,
-      selected:
-        actionable.find(
-          ({ series, point }) =>
-            interaction.state.activePoint?.seriesKey === series.key &&
-            interaction.state.activePoint.pointKey === point.key,
-        ) ?? actionable[0],
-    };
-  }, [slotKeyboard, activeX, activePoints, interaction.state.activePoint]);
+  const selectedSlotAction = interaction.selectedSlotAction;
+  const slotActionCount = interaction.slotActionCount;
   const slotAnnouncement = React.useMemo(() => {
-    if (!slotKeyboard || activeX === undefined) {
+    if (!slotKeyboard || (activeX === undefined && !selectedSlotAction)) {
       return '';
     }
     const values = activePoints.map(({ series, point }) => ({
       legend: series.data.legend,
       y: formatCalloutY(point.data.yAxisCalloutData, point.data.y),
     }));
-    if (props.interactionOptions?.formatSlotAnnouncement) {
+    if (props.interactionOptions?.formatSlotAnnouncement && activeX !== undefined) {
       return props.interactionOptions.formatSlotAnnouncement(activeX, values);
     }
     const xText =
-      activeX instanceof Date
+      activeX === undefined
+        ? ''
+        : activeX instanceof Date
         ? formatDateToLocaleString(activeX, props.culture, props.useUTC === true || props.useUTC === 'utc')
         : String(activeX);
-    if (!values.length) {
-      return `${xText}: no data`;
-    }
-    const base = `${xText}: ${values.map(entry => `${entry.legend} ${entry.y}`).join(', ')}`;
+    const base =
+      activeX === undefined
+        ? ''
+        : values.length
+        ? `${xText}: ${values.map(entry => `${entry.legend} ${entry.y}`).join(', ')}`
+        : `${xText}: no data`;
     if (!selectedSlotAction) {
       return base;
     }
-    const switchHint = selectedSlotAction.count > 1 ? ' Use Up and Down arrow keys to choose series.' : '';
-    return `${base}. Press Enter or Space to activate ${selectedSlotAction.selected.series.data.legend}.${switchHint}`;
-  }, [slotKeyboard, activeX, activePoints, selectedSlotAction, props.culture, props.useUTC, props.interactionOptions]);
+    const sameSeriesPointActions = activePoints.filter(
+      ({ series, point }) => series.key === selectedSlotAction.series.key && Boolean(point.data.onDataPointClick),
+    );
+    const hasSameSeriesLine = Boolean(selectedSlotAction.series.data.onLineClick);
+    let targetName = selectedSlotAction.series.data.legend;
+    if (selectedSlotAction.kind === 'point') {
+      if (sameSeriesPointActions.length > 1) {
+        const pointDetail = pointLabel(selectedSlotAction.series, selectedSlotAction.point, props);
+        targetName = pointDetail;
+      } else if (hasSameSeriesLine) {
+        targetName = `${selectedSlotAction.series.data.legend} point`;
+      }
+    } else if (sameSeriesPointActions.length > 0) {
+      targetName = `${selectedSlotAction.series.data.legend} series`;
+    }
+    const switchHint = slotActionCount > 1 ? ' Use Up and Down arrow keys to choose action.' : '';
+    const actionPrompt = `Press Enter or Space to activate ${targetName}.${switchHint}`;
+    return base ? `${base}. ${actionPrompt}` : actionPrompt;
+  }, [
+    slotKeyboard,
+    activeX,
+    activePoints,
+    selectedSlotAction,
+    slotActionCount,
+    props.culture,
+    props.useUTC,
+    props.interactionOptions,
+  ]);
   const slotInstructionsText =
     props.interactionOptions?.slotInstructions ??
     'Use Left and Right arrow keys to inspect slots, Up and Down arrow keys to switch actionable series, Enter or Space to activate, Home and End to jump, and Escape to clear.';
@@ -1361,13 +1503,57 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
             if (interaction.isOwnedOverlay(clickTarget)) {
               return;
             }
+            const seriesActionHost =
+              typeof clickTarget.closest === 'function' ? clickTarget.closest('[data-line-chart-series-action]') : null;
+            if (seriesActionHost) {
+              safeSvgProps?.onClick?.(event);
+              return;
+            }
             const pointHost =
               typeof clickTarget.closest === 'function' ? clickTarget.closest('[data-line-chart-point-key]') : null;
-            if (!pointHost) {
-              const hit = interaction.hitTestClient({ x: event.clientX, y: event.clientY });
-              if (hit?.withinRadius) {
-                currentSeries.find(series => series.key === hit.seriesKey)?.data.onLineClick?.();
+            if (pointHost) {
+              const pointSeriesKey = pointHost.getAttribute('data-line-chart-series-key');
+              const pointKey = pointHost.getAttribute('data-line-chart-point-key');
+              const clickedSeries = currentSeries.find(series => series.key === pointSeriesKey);
+              const clickedPoint = clickedSeries?.points.find(point => point.key === pointKey);
+              if (!clickedPoint?.data.onDataPointClick) {
+                clickedSeries?.data.onLineClick?.();
               }
+              safeSvgProps?.onClick?.(event);
+              return;
+            }
+            const clientPos = { x: event.clientX, y: event.clientY };
+            const pointerSvg = interaction.clientToSvg(clientPos);
+            if (pointerSvg && inPlot({ position: pointerSvg } as LineChartResolvedPoint, frame.plotRect)) {
+              let bestPointClick: (() => void) | undefined;
+              let bestDistSq = 64; // r=8 hit radius matching point circle
+              for (const series of currentSeries) {
+                if (!supportsPointInteraction(series)) {
+                  continue;
+                }
+                const eligibleKeys = semanticPointKeys.get(series.key);
+                for (const point of series.points) {
+                  if (!point.data.onDataPointClick || !(eligibleKeys?.has(point.key) ?? false)) {
+                    continue;
+                  }
+                  const dx = pointerSvg.x - point.position.x;
+                  const dy = pointerSvg.y - point.position.y;
+                  const d2 = dx * dx + dy * dy;
+                  if (d2 <= bestDistSq) {
+                    bestDistSq = d2;
+                    bestPointClick = point.data.onDataPointClick;
+                  }
+                }
+              }
+              if (bestPointClick) {
+                bestPointClick();
+                safeSvgProps?.onClick?.(event);
+                return;
+              }
+            }
+            const hit = interaction.hitTestClient(clientPos);
+            if (hit?.withinRadius) {
+              currentSeries.find(series => series.key === hit.seriesKey)?.data.onLineClick?.();
             }
             safeSvgProps?.onClick?.(event);
           }}
@@ -1445,8 +1631,8 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
             <g pointerEvents="none" aria-hidden="true" clipPath={`url(#${frame.markerClipPathId})`}>
               {activePoints.map(({ series, point }) => {
                 const isSelectedAction =
-                  selectedSlotAction?.selected.series.key === series.key &&
-                  selectedSlotAction?.selected.point.key === point.key;
+                  selectedSlotAction?.series.key === series.key &&
+                  (selectedSlotAction.kind === 'series' || selectedSlotAction.point.key === point.key);
                 return (
                   <circle
                     key={`${series.key}:${point.key}`}

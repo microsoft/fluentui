@@ -774,6 +774,14 @@ function closestPosition(candidate: HitCandidate, pointer: LineChartPosition): L
   return { x: evaluate(x, t), y: evaluate(y, t) };
 }
 
+/** Exact check whether a resolved series paints any visible line or point geometry inside plotRect. */
+export function hasVisibleLineChartSeriesGeometry(series: LineChartResolvedSeries, plotRect: LineChartRect): boolean {
+  if (series.phase === 'exit' || plotRect.width <= 0 || plotRect.height <= 0) {
+    return false;
+  }
+  return Boolean(getSeriesIndex(series, plotRect).hits?.root);
+}
+
 /** Nearest semantic centerline/point in the plot clip, independent of the threshold. */
 export function hitTestLineChart(
   series: readonly LineChartResolvedSeries[],

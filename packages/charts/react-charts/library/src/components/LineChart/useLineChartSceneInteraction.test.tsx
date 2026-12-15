@@ -1180,4 +1180,51 @@ describe('useLineChartSceneInteraction', () => {
     fireEvent.keyDown(dateSvg, { key: 'ArrowRight' });
     expect(lastChange(dateOnChange).state.activeX).toEqual(d1);
   });
+
+  it('anchors pointer inspection to the hovered selection while retaining focusedPoint and restoring keyboard anchor on leave', () => {
+    const onChange = jest.fn();
+    const plot = scene(
+      [
+        [1, 10],
+        [5, 40],
+      ],
+      { keys: ['p1', 'p5'] },
+    );
+    const view = render(<Harness plot={plot} onChange={onChange} />);
+    const svg = view.getByLabelText('chart') as unknown as SVGSVGElement;
+    const focusedPoint = view.getByRole('button', { name: 'a:p1' });
+
+    act(() => focusedPoint.focus());
+    expect(lastChange(onChange)).toMatchObject({
+      reason: 'focus',
+      state: { activeX: 1, activePoint: { seriesKey: 'a', pointKey: 'p1' } },
+      inspection: {
+        focusedPoint: { seriesKey: 'a', pointKey: 'p1' },
+        anchor: { svg: { x: 10, y: 10 } },
+      },
+    });
+
+    // Moving the pointer to x=5 (svg x=50 -> client x=100) must anchor to x=5 while keeping focusedPoint on p1.
+    pointer(svg, 100, 90);
+    expect(lastChange(onChange)).toMatchObject({
+      reason: 'pointer',
+      state: { activeX: 5, activePoint: { seriesKey: 'a', pointKey: 'p5' } },
+      inspection: {
+        focusedPoint: { seriesKey: 'a', pointKey: 'p1' },
+        anchor: { svg: { x: 50, y: 40 } },
+      },
+    });
+    expect(document.activeElement).toBe(focusedPoint);
+
+    // Leaving pointer inspection restores keyboard inspection and anchor back to x=1.
+    fireEvent.pointerLeave(svg);
+    expect(lastChange(onChange)).toMatchObject({
+      reason: 'leave',
+      state: { activeX: 1, activePoint: { seriesKey: 'a', pointKey: 'p1' } },
+      inspection: {
+        focusedPoint: { seriesKey: 'a', pointKey: 'p1' },
+        anchor: { svg: { x: 10, y: 10 } },
+      },
+    });
+  });
 });
