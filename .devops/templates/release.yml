@@ -277,7 +277,7 @@ extends:
                   # and ensures that the release state cache keys are unique.
                   ESRP_PRODUCT_NAME: $(Build.BuildId)
                   # For non-official releases, use the npm tag "experimental" or "nightly".
-                  # The release-vNext.config.js prepublish hook skips setting publishConfig.tag in package.json
+                  # The shared.config.ts prepublish hook skips setting publishConfig.tag in package.json
                   # for these releases to avoid unclear precedence between that and ESRP_NPM_TAG.
                   ${{ if ne(parameters.releaseType, 'official') }}:
                     ESRP_NPM_TAG: ${{ parameters.releaseType }}

@@ -43,6 +43,7 @@ describe(`beachball configs`, () => {
       disallowedChangeTypes: ['major'],
       generateChangelog: true,
       hooks: {
+        prepublish: expect.any(Function),
         precommit: expect.any(Function),
       },
       ignorePatterns: [
@@ -222,9 +223,9 @@ describe(`beachball configs`, () => {
 });
 
 describe('prepublish publishConfig.tag', () => {
-  const prepublish = vNextConfig.hooks.prepublish;
+  const prepublish = sharedConfig.hooks.prepublish;
   if (!prepublish) {
-    throw new Error('Expected the vNext Beachball config to define a prepublish hook');
+    throw new Error('Expected the shared Beachball config to define a prepublish hook');
   }
 
   const packageJson = {
@@ -246,6 +247,14 @@ describe('prepublish publishConfig.tag', () => {
   afterEach(() => {
     jest.restoreAllMocks();
     rmSync(packageRoot, { recursive: true, force: true });
+  });
+
+  it('reuses the prepublish hook in other configs', () => {
+    expect(v8Config.hooks?.prepublish).toBe(prepublish);
+    expect(vNextConfig.hooks?.prepublish).toBe(prepublish);
+    expect(toolsConfig.hooks?.prepublish).toBe(prepublish);
+    expect(headlessConfig.hooks?.prepublish).toBe(prepublish);
+    expect(webComponentsConfig.hooks?.prepublish).toBe(prepublish);
   });
 
   it('sets the tag from the bumped prerelease version', () => {
