@@ -1109,6 +1109,7 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
                   cx={point.position.x}
                   cy={point.position.y}
                   r={8}
+                  clipPath={`url(#${presentation.plotClipPathId})`}
                   fill="transparent"
                   stroke="none"
                   aria-hidden="true"
@@ -1348,458 +1349,470 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
       }}
     >
       <div ref={wrapperRef} className={cartesianClasses.chartWrapper} style={{ position: 'relative' }}>
-        <svg
-          {...safeSvgProps}
-          style={{ ...safeSvgProps?.style, display: safeSvgProps?.style?.display ?? 'block' }}
-          ref={mergedSvgRef}
-          width={effectiveWidth}
-          height={size.height}
-          viewBox={safeSvgProps?.viewBox ?? `0 0 ${effectiveWidth} ${size.height}`}
-          className={mergeClasses(cartesianClasses.chart, safeSvgProps?.className)}
-          role={safeSvgProps?.role ?? 'region'}
-          aria-label={safeSvgProps?.['aria-label'] ?? chartLabel}
-          aria-describedby={
-            slotKeyboard
-              ? [safeSvgProps?.['aria-describedby'], slotInstructionsId, slotAnnouncement ? slotStatusId : undefined]
-                  .filter(Boolean)
-                  .join(' ')
-              : safeSvgProps?.['aria-describedby']
-          }
-          tabIndex={safeSvgProps?.tabIndex ?? defaultSvgTabIndex}
-          onPointerDownCapture={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onPointerDownCapture?.(event);
+        <div
+          className={cartesianClasses.plotContainer}
+          style={{
+            position: 'relative',
+            width: effectiveWidth > 0 ? effectiveWidth : '100%',
+            height: 'auto',
           }}
-          onPointerDown={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
+        >
+          <svg
+            {...safeSvgProps}
+            style={{ ...safeSvgProps?.style, display: safeSvgProps?.style?.display ?? 'block' }}
+            ref={mergedSvgRef}
+            width={effectiveWidth}
+            height={size.height}
+            viewBox={safeSvgProps?.viewBox ?? `0 0 ${effectiveWidth} ${size.height}`}
+            className={mergeClasses(cartesianClasses.chart, safeSvgProps?.className)}
+            role={safeSvgProps?.role ?? 'region'}
+            aria-label={safeSvgProps?.['aria-label'] ?? chartLabel}
+            aria-describedby={
+              slotKeyboard
+                ? [safeSvgProps?.['aria-describedby'], slotInstructionsId, slotAnnouncement ? slotStatusId : undefined]
+                    .filter(Boolean)
+                    .join(' ')
+                : safeSvgProps?.['aria-describedby']
             }
-            safeSvgProps?.onPointerDown?.(event);
-          }}
-          onPointerMoveCapture={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onPointerMoveCapture?.(event);
-          }}
-          onPointerMove={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            interaction.onPointerMove(event);
-            safeSvgProps?.onPointerMove?.(event);
-          }}
-          onPointerUpCapture={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onPointerUpCapture?.(event);
-          }}
-          onPointerUp={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onPointerUp?.(event);
-          }}
-          onPointerCancelCapture={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onPointerCancelCapture?.(event);
-          }}
-          onPointerCancel={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onPointerCancel?.(event);
-          }}
-          onGotPointerCaptureCapture={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onGotPointerCaptureCapture?.(event);
-          }}
-          onGotPointerCapture={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onGotPointerCapture?.(event);
-          }}
-          onLostPointerCaptureCapture={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onLostPointerCaptureCapture?.(event);
-          }}
-          onLostPointerCapture={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onLostPointerCapture?.(event);
-          }}
-          onPointerOverCapture={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onPointerOverCapture?.(event);
-          }}
-          onPointerOver={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onPointerOver?.(event);
-          }}
-          onPointerOutCapture={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onPointerOutCapture?.(event);
-          }}
-          onPointerOut={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onPointerOut?.(event);
-          }}
-          onPointerLeave={event => {
-            interaction.onPointerLeave(event);
-            safeSvgProps?.onPointerLeave?.(event);
-          }}
-          onKeyDownCapture={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onKeyDownCapture?.(event);
-          }}
-          onKeyDown={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            interaction.onKeyDown(event);
-            safeSvgProps?.onKeyDown?.(event);
-          }}
-          onKeyUpCapture={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onKeyUpCapture?.(event);
-          }}
-          onKeyUp={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onKeyUp?.(event);
-          }}
-          onClickCapture={event => {
-            if (interaction.isOwnedOverlay(event.target as Node | null)) {
-              return;
-            }
-            safeSvgProps?.onClickCapture?.(event);
-          }}
-          onClick={event => {
-            const clickTarget = event.target as Element;
-            if (interaction.isOwnedOverlay(clickTarget)) {
-              return;
-            }
-            const seriesActionHost =
-              typeof clickTarget.closest === 'function' ? clickTarget.closest('[data-line-chart-series-action]') : null;
-            if (seriesActionHost) {
-              safeSvgProps?.onClick?.(event);
-              return;
-            }
-            const pointHost =
-              typeof clickTarget.closest === 'function' ? clickTarget.closest('[data-line-chart-point-key]') : null;
-            if (pointHost) {
-              const pointSeriesKey = pointHost.getAttribute('data-line-chart-series-key');
-              const pointKey = pointHost.getAttribute('data-line-chart-point-key');
-              const clickedSeries = currentSeries.find(series => series.key === pointSeriesKey);
-              const clickedPoint = clickedSeries?.points.find(point => point.key === pointKey);
-              if (!clickedPoint?.data.onDataPointClick) {
-                clickedSeries?.data.onLineClick?.();
+            tabIndex={safeSvgProps?.tabIndex ?? defaultSvgTabIndex}
+            onPointerDownCapture={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
               }
-              safeSvgProps?.onClick?.(event);
-              return;
-            }
-            const clientPos = { x: event.clientX, y: event.clientY };
-            const pointerSvg = interaction.clientToSvg(clientPos);
-            if (pointerSvg && inPlot({ position: pointerSvg } as LineChartResolvedPoint, frame.plotRect)) {
-              let bestPointClick: (() => void) | undefined;
-              let bestDistSq = 64; // r=8 hit radius matching point circle
-              for (const series of currentSeries) {
-                if (!supportsPointInteraction(series)) {
-                  continue;
-                }
-                const eligibleKeys = semanticPointKeys.get(series.key);
-                for (const point of series.points) {
-                  if (!point.data.onDataPointClick || !(eligibleKeys?.has(point.key) ?? false)) {
-                    continue;
-                  }
-                  const dx = pointerSvg.x - point.position.x;
-                  const dy = pointerSvg.y - point.position.y;
-                  const d2 = dx * dx + dy * dy;
-                  if (d2 <= bestDistSq) {
-                    bestDistSq = d2;
-                    bestPointClick = point.data.onDataPointClick;
-                  }
-                }
+              safeSvgProps?.onPointerDownCapture?.(event);
+            }}
+            onPointerDown={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
               }
-              if (bestPointClick) {
-                bestPointClick();
+              safeSvgProps?.onPointerDown?.(event);
+            }}
+            onPointerMoveCapture={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              safeSvgProps?.onPointerMoveCapture?.(event);
+            }}
+            onPointerMove={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              interaction.onPointerMove(event);
+              safeSvgProps?.onPointerMove?.(event);
+            }}
+            onPointerUpCapture={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              safeSvgProps?.onPointerUpCapture?.(event);
+            }}
+            onPointerUp={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              safeSvgProps?.onPointerUp?.(event);
+            }}
+            onPointerCancelCapture={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              safeSvgProps?.onPointerCancelCapture?.(event);
+            }}
+            onPointerCancel={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              safeSvgProps?.onPointerCancel?.(event);
+            }}
+            onGotPointerCaptureCapture={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              safeSvgProps?.onGotPointerCaptureCapture?.(event);
+            }}
+            onGotPointerCapture={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              safeSvgProps?.onGotPointerCapture?.(event);
+            }}
+            onLostPointerCaptureCapture={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              safeSvgProps?.onLostPointerCaptureCapture?.(event);
+            }}
+            onLostPointerCapture={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              safeSvgProps?.onLostPointerCapture?.(event);
+            }}
+            onPointerOverCapture={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              safeSvgProps?.onPointerOverCapture?.(event);
+            }}
+            onPointerOver={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              safeSvgProps?.onPointerOver?.(event);
+            }}
+            onPointerOutCapture={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              safeSvgProps?.onPointerOutCapture?.(event);
+            }}
+            onPointerOut={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              safeSvgProps?.onPointerOut?.(event);
+            }}
+            onPointerLeave={event => {
+              interaction.onPointerLeave(event);
+              safeSvgProps?.onPointerLeave?.(event);
+            }}
+            onKeyDownCapture={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              safeSvgProps?.onKeyDownCapture?.(event);
+            }}
+            onKeyDown={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              interaction.onKeyDown(event);
+              safeSvgProps?.onKeyDown?.(event);
+            }}
+            onKeyUpCapture={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              safeSvgProps?.onKeyUpCapture?.(event);
+            }}
+            onKeyUp={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              safeSvgProps?.onKeyUp?.(event);
+            }}
+            onClickCapture={event => {
+              if (interaction.isOwnedOverlay(event.target as Node | null)) {
+                return;
+              }
+              safeSvgProps?.onClickCapture?.(event);
+            }}
+            onClick={event => {
+              const clickTarget = event.target as Element;
+              if (interaction.isOwnedOverlay(clickTarget)) {
+                return;
+              }
+              const seriesActionHost =
+                typeof clickTarget.closest === 'function'
+                  ? clickTarget.closest('[data-line-chart-series-action]')
+                  : null;
+              if (seriesActionHost) {
                 safeSvgProps?.onClick?.(event);
                 return;
               }
-            }
-            const hit = interaction.hitTestClient(clientPos);
-            if (hit?.withinRadius) {
-              currentSeries.find(series => series.key === hit.seriesKey)?.data.onLineClick?.();
-            }
-            safeSvgProps?.onClick?.(event);
-          }}
-        >
-          <defs>
-            <clipPath id={frame.plotClipPathId}>
-              <rect {...frame.plotRect} />
-            </clipPath>
-            <clipPath id={frame.markerClipPathId}>
-              <rect {...frame.markerClipRect} />
-            </clipPath>
-            {frame.series.map(series => {
-              const presentation = requireSeriesPresentation(series);
-              const bounds = presentation.markerClipRect;
-              const progress = series.transition.revealProgress;
-              return (
-                <React.Fragment key={presentation.key}>
-                  <clipPath id={presentation.plotClipPathId}>
-                    <rect {...presentation.plotClipRect} />
-                  </clipPath>
-                  <clipPath id={presentation.markerClipPathId}>
-                    <rect {...presentation.markerClipRect} />
-                  </clipPath>
-                  {series.revealMaskId && (
-                    <mask id={series.revealMaskId} maskUnits="userSpaceOnUse" {...bounds}>
-                      <rect
-                        x={frame.isRtl ? bounds.x + bounds.width * (1 - progress) : bounds.x}
-                        y={bounds.y}
-                        width={bounds.width * progress}
-                        height={bounds.height}
-                        fill="white"
-                      />
-                    </mask>
-                  )}
-                  {recipes.get(presentation.key)?.gradient}
-                </React.Fragment>
-              );
-            })}
-            {layers?.defs}
-          </defs>
-          <rect {...frame.plotRect} fill="transparent" pointerEvents="all" aria-hidden="true" />
-          <g aria-hidden="true" pointerEvents="none">
-            {layers?.belowGrid}
-          </g>
-          <LineChartSceneRules
-            plot={plot}
-            options={activeProps}
-            gridOpacity={getLineChartMotionStage(frame, 'grid').revealProgress}
-            axisOpacity={getLineChartMotionStage(frame, 'axes').revealProgress}
-          />
-          <LineChartSceneColorFillBars
-            bars={visibleFillBars}
-            plot={plot}
-            id={id}
-            baseline={props.yMinValue ?? 0}
-            fallbackTop={colorFillBarFallbackTop}
-          />
-          <g data-line-chart-series-paint="true">{seriesPaint}</g>
-          {activeX !== undefined &&
-            props.interactionOptions?.showDefaultGuide !== false &&
-            frame.projectX(activeX) !== undefined && (
-              <line
-                x1={frame.projectX(activeX)}
-                x2={frame.projectX(activeX)}
-                y1={frame.plotRect.y}
-                y2={frame.plotRect.y + frame.plotRect.height}
-                clipPath={`url(#${frame.plotClipPathId})`}
-                stroke={tokens.colorNeutralForeground1}
-                strokeDasharray="5 5"
-                pointerEvents="none"
-                aria-hidden="true"
-              />
-            )}
-          {props.interactionOptions?.showDefaultHighlight !== false && (
-            <g pointerEvents="none" aria-hidden="true" clipPath={`url(#${frame.markerClipPathId})`}>
-              {activePoints.map(({ series, point }) => {
-                const isSelectedAction =
-                  selectedSlotAction?.series.key === series.key &&
-                  (selectedSlotAction.kind === 'series' || selectedSlotAction.point.key === point.key);
+              const pointHost =
+                typeof clickTarget.closest === 'function' ? clickTarget.closest('[data-line-chart-point-key]') : null;
+              if (pointHost) {
+                const pointSeriesKey = pointHost.getAttribute('data-line-chart-series-key');
+                const pointKey = pointHost.getAttribute('data-line-chart-point-key');
+                const clickedSeries = currentSeries.find(series => series.key === pointSeriesKey);
+                const clickedPoint = clickedSeries?.points.find(point => point.key === pointKey);
+                if (!clickedPoint?.data.onDataPointClick) {
+                  clickedSeries?.data.onLineClick?.();
+                }
+                safeSvgProps?.onClick?.(event);
+                return;
+              }
+              const clientPos = { x: event.clientX, y: event.clientY };
+              const pointerSvg = interaction.clientToSvg(clientPos);
+              if (pointerSvg && inPlot({ position: pointerSvg } as LineChartResolvedPoint, frame.plotRect)) {
+                let bestPointClick: (() => void) | undefined;
+                let bestDistSq = 64; // r=8 hit radius matching point circle
+                for (const series of currentSeries) {
+                  if (!supportsPointInteraction(series)) {
+                    continue;
+                  }
+                  const eligibleKeys = semanticPointKeys.get(series.key);
+                  for (const point of series.points) {
+                    if (!point.data.onDataPointClick || !(eligibleKeys?.has(point.key) ?? false)) {
+                      continue;
+                    }
+                    const dx = pointerSvg.x - point.position.x;
+                    const dy = pointerSvg.y - point.position.y;
+                    const d2 = dx * dx + dy * dy;
+                    if (d2 <= bestDistSq) {
+                      bestDistSq = d2;
+                      bestPointClick = point.data.onDataPointClick;
+                    }
+                  }
+                }
+                if (bestPointClick) {
+                  bestPointClick();
+                  safeSvgProps?.onClick?.(event);
+                  return;
+                }
+              }
+              const hit = interaction.hitTestClient(clientPos);
+              if (hit?.withinRadius) {
+                currentSeries.find(series => series.key === hit.seriesKey)?.data.onLineClick?.();
+              }
+              safeSvgProps?.onClick?.(event);
+            }}
+          >
+            <defs>
+              <clipPath id={frame.plotClipPathId}>
+                <rect {...frame.plotRect} />
+              </clipPath>
+              <clipPath id={frame.markerClipPathId}>
+                <rect {...frame.markerClipRect} />
+              </clipPath>
+              {frame.series.map(series => {
+                const presentation = requireSeriesPresentation(series);
+                const bounds = presentation.markerClipRect;
+                const progress = series.transition.revealProgress;
                 return (
-                  <circle
-                    key={`${series.key}:${point.key}`}
-                    cx={point.position.x}
-                    cy={point.position.y}
-                    r={isSelectedAction ? 7 : 5.5}
-                    fill={tokens.colorNeutralBackground1}
-                    stroke={point.data.markerColor ?? series.stroke.color}
-                    strokeWidth={isSelectedAction ? 3 : 2}
-                    data-line-chart-selected-action={isSelectedAction ? 'true' : undefined}
-                  />
+                  <React.Fragment key={presentation.key}>
+                    <clipPath id={presentation.plotClipPathId}>
+                      <rect {...presentation.plotClipRect} />
+                    </clipPath>
+                    <clipPath id={presentation.markerClipPathId}>
+                      <rect {...presentation.markerClipRect} />
+                    </clipPath>
+                    {series.revealMaskId && (
+                      <mask id={series.revealMaskId} maskUnits="userSpaceOnUse" {...bounds}>
+                        <rect
+                          x={frame.isRtl ? bounds.x + bounds.width * (1 - progress) : bounds.x}
+                          y={bounds.y}
+                          width={bounds.width * progress}
+                          height={bounds.height}
+                          fill="white"
+                        />
+                      </mask>
+                    )}
+                    {recipes.get(presentation.key)?.gradient}
+                  </React.Fragment>
+                );
+              })}
+              {layers?.defs}
+            </defs>
+            <rect {...frame.plotRect} fill="transparent" pointerEvents="all" aria-hidden="true" />
+            <g aria-hidden="true" pointerEvents="none">
+              {layers?.belowGrid}
+            </g>
+            <LineChartSceneRules
+              plot={plot}
+              options={activeProps}
+              gridOpacity={getLineChartMotionStage(frame, 'grid').revealProgress}
+              axisOpacity={getLineChartMotionStage(frame, 'axes').revealProgress}
+            />
+            <LineChartSceneColorFillBars
+              bars={visibleFillBars}
+              plot={plot}
+              id={id}
+              baseline={props.yMinValue ?? 0}
+              fallbackTop={colorFillBarFallbackTop}
+              emphasizedLegend={emphasizedSeriesKeySet ? undefined : emphasizedTitle}
+            />
+            <g data-line-chart-series-paint="true">{seriesPaint}</g>
+            {activeX !== undefined &&
+              props.interactionOptions?.showDefaultGuide !== false &&
+              frame.projectX(activeX) !== undefined && (
+                <line
+                  x1={frame.projectX(activeX)}
+                  x2={frame.projectX(activeX)}
+                  y1={frame.plotRect.y}
+                  y2={frame.plotRect.y + frame.plotRect.height}
+                  clipPath={`url(#${frame.plotClipPathId})`}
+                  stroke={tokens.colorNeutralForeground1}
+                  strokeDasharray="5 5"
+                  pointerEvents="none"
+                  aria-hidden="true"
+                />
+              )}
+            {props.interactionOptions?.showDefaultHighlight !== false && (
+              <g pointerEvents="none" aria-hidden="true" clipPath={`url(#${frame.markerClipPathId})`}>
+                {activePoints.map(({ series, point }) => {
+                  const isSelectedAction =
+                    selectedSlotAction?.series.key === series.key &&
+                    (selectedSlotAction.kind === 'series' || selectedSlotAction.point.key === point.key);
+                  return (
+                    <circle
+                      key={`${series.key}:${point.key}`}
+                      cx={point.position.x}
+                      cy={point.position.y}
+                      r={isSelectedAction ? 7 : 5.5}
+                      fill={tokens.colorNeutralBackground1}
+                      stroke={point.data.markerColor ?? series.stroke.color}
+                      strokeWidth={isSelectedAction ? 3 : 2}
+                      data-line-chart-selected-action={isSelectedAction ? 'true' : undefined}
+                    />
+                  );
+                })}
+              </g>
+            )}
+            <g aria-hidden="true" pointerEvents="none">
+              {layers?.aboveSeries}
+            </g>
+            {interactiveOverlay !== undefined && interactiveOverlay !== null && (
+              <g data-line-chart-interactive-overlay="true">{interactiveOverlay}</g>
+            )}
+            <g opacity={getLineChartMotionStage(frame, 'labels').revealProgress}>
+              {frame.axes.map(axis => (
+                <LineChartSceneAxis
+                  key={`${axis.orientation}:${axis.scaleKey}`}
+                  axis={axis}
+                  options={activeProps}
+                  plot={plot}
+                  titleClassName={mergeClasses(cartesianClasses.axisTitle, props.styles?.axisTitle)}
+                  onMeasure={measureAxis}
+                  className={mergeClasses(
+                    axis.orientation === 'x' ? cartesianClasses.xAxis : cartesianClasses.yAxis,
+                    axis.orientation === 'x' ? props.styles?.xAxis : props.styles?.yAxis,
+                  )}
+                />
+              ))}
+              {rows.map(row => {
+                const resolved = frame.xAxisLabelRows.find(candidate => candidate.key === row.key);
+                if (!resolved) {
+                  return null;
+                }
+                const visual = { row: resolved, plot, ticks: getLineChartXAxisTicks(frame), pass: 'paint' as const };
+                return row.layout === 'reserved' ? (
+                  <g key={row.key} pointerEvents="none" aria-hidden="true">
+                    {row.onRender(visual)}
+                  </g>
+                ) : (
+                  <foreignObject
+                    key={row.key}
+                    {...resolved.rect}
+                    pointerEvents="none"
+                    aria-hidden="true"
+                    style={{ overflow: 'hidden' }}
+                  >
+                    <div style={{ width: '100%' }}>{row.onRender(visual)}</div>
+                  </foreignObject>
                 );
               })}
             </g>
-          )}
-          <g aria-hidden="true" pointerEvents="none">
-            {layers?.aboveSeries}
-          </g>
-          {interactiveOverlay !== undefined && interactiveOverlay !== null && (
-            <g data-line-chart-interactive-overlay="true">{interactiveOverlay}</g>
-          )}
-          <g opacity={getLineChartMotionStage(frame, 'labels').revealProgress}>
-            {frame.axes.map(axis => (
-              <LineChartSceneAxis
-                key={`${axis.orientation}:${axis.scaleKey}`}
-                axis={axis}
-                options={activeProps}
-                plot={plot}
-                titleClassName={mergeClasses(cartesianClasses.axisTitle, props.styles?.axisTitle)}
-                onMeasure={measureAxis}
-                className={mergeClasses(
-                  axis.orientation === 'x' ? cartesianClasses.xAxis : cartesianClasses.yAxis,
-                  axis.orientation === 'x' ? props.styles?.xAxis : props.styles?.yAxis,
-                )}
+            {props.eventAnnotationProps && (
+              <EventsAnnotation
+                {...props.eventAnnotationProps}
+                scale={eventScale}
+                chartYTop={frame.plotRect.y + (props.eventAnnotationProps.labelHeight ?? 36)}
+                chartYBottom={frame.plotRect.y + frame.plotRect.height}
               />
-            ))}
-            {rows.map(row => {
-              const resolved = frame.xAxisLabelRows.find(candidate => candidate.key === row.key);
-              if (!resolved) {
-                return null;
-              }
-              const visual = { row: resolved, plot, ticks: getLineChartXAxisTicks(frame), pass: 'paint' as const };
-              return row.layout === 'reserved' ? (
-                <g key={row.key} pointerEvents="none" aria-hidden="true">
-                  {row.onRender(visual)}
-                </g>
-              ) : (
-                <foreignObject
-                  key={row.key}
-                  {...resolved.rect}
-                  pointerEvents="none"
-                  aria-hidden="true"
-                  style={{ overflow: 'hidden' }}
-                >
-                  <div style={{ width: '100%' }}>{row.onRender(visual)}</div>
-                </foreignObject>
-              );
-            })}
-          </g>
-          {props.eventAnnotationProps && (
-            <EventsAnnotation
-              {...props.eventAnnotationProps}
-              scale={eventScale}
-              chartYTop={frame.plotRect.y + (props.eventAnnotationProps.labelHeight ?? 36)}
-              chartYBottom={frame.plotRect.y + frame.plotRect.height}
+            )}
+            <LineChartSceneCaptions
+              options={activeProps}
+              plot={plot}
+              className={mergeClasses(cartesianClasses.axisAnnotation, props.styles?.axisAnnotation)}
             />
+          </svg>
+          {slotKeyboard && (
+            <>
+              <div
+                id={slotInstructionsId}
+                style={{
+                  position: 'absolute',
+                  width: 1,
+                  height: 1,
+                  overflow: 'hidden',
+                  clipPath: 'inset(50%)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {slotInstructionsText}
+              </div>
+              <div
+                id={slotStatusId}
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                style={{
+                  position: 'absolute',
+                  width: 1,
+                  height: 1,
+                  overflow: 'hidden',
+                  clipPath: 'inset(50%)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {slotAnnouncement}
+              </div>
+            </>
           )}
-          <LineChartSceneCaptions
-            options={activeProps}
-            plot={plot}
-            className={mergeClasses(cartesianClasses.axisAnnotation, props.styles?.axisAnnotation)}
-          />
-        </svg>
-        {slotKeyboard && (
-          <>
-            <div
-              id={slotInstructionsId}
-              style={{
-                position: 'absolute',
-                width: 1,
-                height: 1,
-                overflow: 'hidden',
-                clipPath: 'inset(50%)',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {slotInstructionsText}
-            </div>
-            <div
-              id={slotStatusId}
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-              style={{
-                position: 'absolute',
-                width: 1,
-                height: 1,
-                overflow: 'hidden',
-                clipPath: 'inset(50%)',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {slotAnnouncement}
-            </div>
-          </>
-        )}
-        <ChartAnnotationLayer
-          annotations={annotations}
-          context={{
-            plotRect: plot.plotRect,
-            svgRect: plot.svgRect,
-            isRtl,
-            xScale: value =>
-              plot.projectX(
-                plot.xScale.kind === 'date' && typeof value === 'number' && Number.isFinite(value)
-                  ? new Date(value)
-                  : value,
-              ) ?? NaN,
-            yScalePrimary: value => plot.projectY('y', Number(value)) ?? NaN,
-            yScaleSecondary: value => plot.projectY('secondaryY', Number(value)) ?? NaN,
-            projectY: plot.projectY,
-            yScales: plot.yScales,
-            frameId: plot.frameId,
-            layoutEpoch: plot.layoutEpoch,
-          }}
-          plot={plot}
-          chartRef={svgRef}
-          annotationLayout={props.annotationLayout}
-          onRenderAnnotationContent={props.onRenderAnnotationContent}
-          onRenderAnnotationConnector={props.onRenderAnnotationConnector}
-          className={mergeClasses(cartesianClasses.annotationLayer, props.styles?.annotationLayer)}
-        />
-        {rows.some(row => row.layout === 'measured') && (
-          <div
-            aria-hidden="true"
-            ref={element => element?.setAttribute('inert', '')}
-            style={{
-              position: 'absolute',
-              visibility: 'hidden',
-              pointerEvents: 'none',
-              top: 0,
-              left: 0,
-              width: frame.plotRect.width,
+          <ChartAnnotationLayer
+            annotations={annotations}
+            context={{
+              plotRect: plot.plotRect,
+              svgRect: plot.svgRect,
+              isRtl,
+              xScale: value =>
+                plot.projectX(
+                  plot.xScale.kind === 'date' && typeof value === 'number' && Number.isFinite(value)
+                    ? new Date(value)
+                    : value,
+                ) ?? NaN,
+              yScalePrimary: value => plot.projectY('y', Number(value)) ?? NaN,
+              yScaleSecondary: value => plot.projectY('secondaryY', Number(value)) ?? NaN,
+              projectY: plot.projectY,
+              yScales: plot.yScales,
+              frameId: plot.frameId,
+              layoutEpoch: plot.layoutEpoch,
             }}
-          >
-            {rows
-              .filter(row => row.layout === 'measured')
-              .map(row => {
-                const resolved = frame.xAxisLabelRows.find(candidate => candidate.key === row.key)!;
-                return (
-                  <div
-                    key={row.key}
-                    ref={element => {
-                      if (element) {
-                        rowRefs.current.set(row.key, element);
-                      } else {
-                        rowRefs.current.delete(row.key);
-                      }
-                    }}
-                    style={{ width: frame.plotRect.width }}
-                  >
-                    {row.onRender({ row: resolved, ticks: getLineChartXAxisTicks(frame), plot, pass: 'measure' })}
-                  </div>
-                );
-              })}
-          </div>
-        )}
+            plot={plot}
+            chartRef={svgRef}
+            annotationLayout={props.annotationLayout}
+            onRenderAnnotationContent={props.onRenderAnnotationContent}
+            onRenderAnnotationConnector={props.onRenderAnnotationConnector}
+            className={mergeClasses(cartesianClasses.annotationLayer, props.styles?.annotationLayer)}
+          />
+          {rows.some(row => row.layout === 'measured') && (
+            <div
+              aria-hidden="true"
+              ref={element => element?.setAttribute('inert', '')}
+              style={{
+                position: 'absolute',
+                visibility: 'hidden',
+                pointerEvents: 'none',
+                top: 0,
+                left: 0,
+                width: frame.plotRect.width,
+              }}
+            >
+              {rows
+                .filter(row => row.layout === 'measured')
+                .map(row => {
+                  const resolved = frame.xAxisLabelRows.find(candidate => candidate.key === row.key)!;
+                  return (
+                    <div
+                      key={row.key}
+                      ref={element => {
+                        if (element) {
+                          rowRefs.current.set(row.key, element);
+                        } else {
+                          rowRefs.current.delete(row.key);
+                        }
+                      }}
+                      style={{ width: frame.plotRect.width }}
+                    >
+                      {row.onRender({ row: resolved, ticks: getLineChartXAxisTicks(frame), plot, pass: 'measure' })}
+                    </div>
+                  );
+                })}
+            </div>
+          )}
+        </div>
       </div>
       {!props.hideLegend && (
         <div

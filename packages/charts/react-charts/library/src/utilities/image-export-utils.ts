@@ -280,7 +280,17 @@ function cloneStyledSVG(chartContainer: HTMLElement | null | undefined, isRTL: b
       Math.abs(annotationRect.height - height) < 0.5 &&
       Math.abs(annotationRect.left - svg.getBoundingClientRect().left) < 0.5 &&
       Math.abs(annotationRect.top - svg.getBoundingClientRect().top) < 0.5;
+    const hasNonIdentityCssTransform = (value: string | null | undefined): boolean =>
+      Boolean(value && value !== 'none' && value !== 'matrix(1, 0, 0, 1, 0, 0)');
+    const hasRootAnnotationTransform =
+      hasNonIdentityCssTransform(annotationSvg.getAttribute('transform')) ||
+      (['transform', 'translate', 'rotate', 'scale'] as const).some(
+        prop =>
+          hasNonIdentityCssTransform(annotationSvg.style.getPropertyValue(prop)) ||
+          hasNonIdentityCssTransform(annotationClone?.style.getPropertyValue(prop)),
+      );
     const sameCoordinateSpace =
+      !hasRootAnnotationTransform &&
       sameRenderedViewport &&
       (!hasValidViewBox ||
         (hasValidAnnotationViewBox &&
@@ -334,6 +344,11 @@ function cloneStyledSVG(chartContainer: HTMLElement | null | undefined, isRTL: b
         const annH = hasValidAnnotationViewBox ? parsedAnnotationViewBox[3] : height;
         const annX = hasValidAnnotationViewBox ? parsedAnnotationViewBox[0] : 0;
         const annY = hasValidAnnotationViewBox ? parsedAnnotationViewBox[1] : 0;
+        // Clear copied/inline root transform properties because annotationCtm already incorporates them.
+        for (const prop of ['transform', 'translate', 'rotate', 'scale'] as const) {
+          annotationClone.style.removeProperty(prop);
+        }
+        annotationClone.removeAttribute('transform');
         d3Select(annotationClone).attr('x', annX).attr('y', annY).attr('width', annW).attr('height', annH);
         wrapper.append(() => annotationClone as SVGSVGElement);
       } else {

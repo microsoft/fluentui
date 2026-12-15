@@ -1367,6 +1367,91 @@ it('preserves translated and scaled svgProps viewBox and annotation viewport dur
       expect(legacyOverlay!.getAttribute('width')).toBe('600');
       expect(legacyOverlay!.getAttribute('height')).toBe('300');
 
+      // Translated annotation overlay root clears its inline/computed transform on the exported clone so CTM composition does not double-apply it.
+      capturedSvgDataUrls.length = 0;
+      const translatedRef = React.createRef<{ chartContainer: HTMLElement | null; toImage?: () => Promise<string> }>();
+      Object.defineProperty(SVGSVGElement.prototype, 'getScreenCTM', {
+        configurable: true,
+        value: function (this: SVGSVGElement) {
+          if (this.getAttribute('data-chart-annotation-svg') === 'true') {
+            return {
+              a: 1,
+              b: 0,
+              c: 0,
+              d: 1,
+              e: 10,
+              f: 0,
+              inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: -10, f: 0 }),
+            };
+          }
+          return {
+            a: 1,
+            b: 0,
+            c: 0,
+            d: 1,
+            e: 0,
+            f: 0,
+            inverse: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+          };
+        },
+      });
+      const translatedView = render(
+        <LineChart
+          data={{
+            chartTitle: 'Translated overlay export',
+            lineChartData: [
+              {
+                legend: 'A',
+                color: 'red',
+                data: [
+                  { x: 0, y: 1 },
+                  { x: 2, y: 3 },
+                ],
+              },
+            ],
+          }}
+          width={600}
+          height={300}
+          hideLegend
+          getSeriesKey={series => series.legend}
+          annotations={[
+            {
+              id: 'translated-note',
+              text: 'Translated note',
+              coordinates: { type: 'data', x: 1, y: 2 },
+              connector: {},
+            },
+          ]}
+          componentRef={translatedRef}
+        />,
+      );
+      const liveAnnotationSvg = translatedView.container.querySelector<SVGSVGElement>(
+        '[data-chart-annotation-svg="true"]',
+      )!;
+      liveAnnotationSvg.style.transform = 'translateX(10px)';
+      liveAnnotationSvg.style.setProperty('translate', '10px 0px');
+      const liveGroup = liveAnnotationSvg.querySelector('g')!;
+      liveGroup.style.transform = 'translateY(4px)';
+      await translatedRef.current!.toImage!();
+      expect(capturedSvgDataUrls).toHaveLength(1);
+      const translatedEncoded = capturedSvgDataUrls[0].replace(/^data:image\/svg\+xml;base64,/, '');
+      const translatedParsed = new DOMParser().parseFromString(
+        Buffer.from(translatedEncoded, 'base64').toString('utf8'),
+        'image/svg+xml',
+      );
+      const translatedWrapper = translatedParsed.documentElement.querySelector(
+        '[data-chart-annotation-export-wrapper="true"]',
+      );
+      expect(translatedWrapper).not.toBeNull();
+      expect(translatedWrapper!.getAttribute('transform')).toBe('matrix(1 0 0 1 10 0)');
+      const exportedOverlay = translatedWrapper!.querySelector<SVGElement>('[data-chart-annotation-svg="true"]')!;
+      expect(exportedOverlay.style.transform).toBe('');
+      expect(exportedOverlay.style.getPropertyValue('translate')).toBe('');
+      expect(exportedOverlay.getAttribute('transform')).toBeNull();
+      // Descendant transform inside the annotation overlay remains intact.
+      expect(exportedOverlay.querySelector('g')!.style.transform).toBe('translateY(4px)');
+      translatedView.unmount();
+
       // Non-CTM fallback preserves offset/sized annotation overlay bounds and defer/slice preserveAspectRatio.
       capturedSvgDataUrls.length = 0;
       const fallbackRef = React.createRef<{ chartContainer: HTMLElement | null; toImage?: () => Promise<string> }>();
@@ -1961,6 +2046,47 @@ it('honors reflowProps min-width across uneven ticks, custom viewBox/insets, and
   expect(noInsetPlotWidth).toBeGreaterThan(0);
   unmountNoInset();
 
+  // Annotations in min-width mode share an effective-width inner plotContainer with the wider plot SVG.
+  const { container: annotatedReflowContainer, unmount: unmountAnnotatedReflow } = render(
+    <LineChart
+      data={{
+        chartTitle: 'Annotated min-width reflow',
+        lineChartData: [
+          {
+            legend: 'North',
+            color: 'red',
+            data: categories.map((x, index) => ({ x, y: (index + 1) * 10 })),
+          },
+        ],
+      }}
+      getSeriesKey={series => series.legend}
+      xAxisCategoryOrder="data"
+      reflowProps={{ mode: 'min-width' }}
+      hideLegend
+      margins={margins}
+      annotations={[
+        {
+          id: 'peak-note',
+          text: 'Peak',
+          coordinates: { type: 'data', x: 'Category Epsilon 05', y: 50 },
+          connector: {},
+        },
+      ]}
+    />,
+  );
+  const reflowSvg = annotatedReflowContainer.querySelector('svg')!;
+  const reflowSvgWidth = Number(reflowSvg.getAttribute('width'));
+  expect(reflowSvgWidth).toBeGreaterThan(120);
+  const annotationLayerRoot = annotatedReflowContainer.querySelector<HTMLElement>(
+    '[data-chart-annotation-layer="true"]',
+  )!;
+  const plotContainer = annotationLayerRoot.parentElement as HTMLElement;
+  expect(plotContainer.contains(reflowSvg)).toBe(true);
+  expect(plotContainer.style.width).toBe(`${reflowSvgWidth}px`);
+  const annotationOverlaySvg = annotationLayerRoot.querySelector<SVGSVGElement>('[data-chart-annotation-svg="true"]')!;
+  expect(annotationOverlaySvg.getAttribute('viewBox')).toBe(reflowSvg.getAttribute('viewBox'));
+  unmountAnnotatedReflow();
+
   // Already-fitting chart with insets and hidden-label chart do not expand unnecessarily past container width.
   jest.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(bounds);
   const { container: fittingContainer, unmount: unmountFitting } = render(
@@ -2534,4 +2660,114 @@ it('truncates y-axis labels before width measurement when showYAxisLablesTooltip
       Reflect.deleteProperty(SVGElement.prototype, 'getBBox');
     }
   }
+});
+
+it('clips point hit circles to plotClipPathId while keeping marker visuals on markerClipPathId and dims unselected colorFillBars on legend hover/select', () => {
+  jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this.querySelector('[aria-label="Legends"]')) {
+      return {
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        right: 600,
+        bottom: 32,
+        width: 600,
+        height: 32,
+        toJSON: () => ({}),
+      };
+    }
+    return bounds;
+  });
+  const { container, rerender } = render(
+    <LineChart
+      width={600}
+      height={300}
+      margins={margins}
+      markerClipPadding={8}
+      getSeriesKey={series => series.legend}
+      colorFillBars={[
+        { legend: 'Band A', color: 'green', data: [{ startX: 0, endX: 5 }] },
+        { legend: 'Band B', color: 'orange', applyPattern: true, data: [{ startX: 5, endX: 10 }] },
+      ]}
+      data={{
+        chartTitle: 'Marker clip and fill bar emphasis',
+        lineChartData: [
+          {
+            legend: 'Line 1',
+            color: 'blue',
+            lineOptions: { mode: 'lines+markers' },
+            data: [
+              { x: 0, y: 10 },
+              { x: 10, y: 20 },
+            ],
+          },
+        ],
+      }}
+    />,
+  );
+
+  // Verify the marker host uses marker-clip while the transparent r=8 hit circle uses plot-clip.
+  const pointHost = container.querySelector<SVGGElement>('[data-line-chart-point-key]')!;
+  const markerHostGroup = pointHost.parentElement!;
+  expect(markerHostGroup.getAttribute('clip-path')).toContain('marker-clip');
+  const hitCircle = Array.from(pointHost.querySelectorAll('circle')).find(
+    circle => circle.getAttribute('fill') === 'transparent' && circle.getAttribute('r') === '8',
+  )!;
+  expect(hitCircle).toBeDefined();
+  expect(hitCircle.getAttribute('clip-path')).toContain('plot-clip');
+  expect(hitCircle.getAttribute('clip-path')).not.toContain('marker-clip');
+
+  const getBandRects = () =>
+    Array.from(container.querySelectorAll<SVGRectElement>('svg > g[clip-path] > rect')).filter(rect => {
+      const op = rect.getAttribute('opacity');
+      return op === '0.4' || op === '1' || op === '0.1';
+    });
+
+  // Initially both bands have their full base opacities (0.4 and 1).
+  let bandRects = getBandRects();
+  expect(bandRects).toHaveLength(2);
+  expect(bandRects[0]).toHaveAttribute('opacity', '0.4');
+  expect(bandRects[1]).toHaveAttribute('opacity', '1');
+
+  // Hovering 'Band A' legend dims 'Band B' to 0.1 while keeping 'Band A' at 0.4.
+  const bandAButton = screen.getByRole('option', { name: /Band A/i });
+  fireEvent.mouseOver(bandAButton);
+  bandRects = getBandRects();
+  expect(bandRects[0]).toHaveAttribute('opacity', '0.4');
+  expect(bandRects[1]).toHaveAttribute('opacity', '0.1');
+  fireEvent.mouseOut(bandAButton);
+
+  // Selecting 'Band B' in single-select mode dims 'Band A' to 0.1 while keeping 'Band B' at 1.
+  rerender(
+    <LineChart
+      width={600}
+      height={300}
+      margins={margins}
+      markerClipPadding={8}
+      getSeriesKey={series => series.legend}
+      legendProps={{ selectedLegend: 'Band B' }}
+      colorFillBars={[
+        { legend: 'Band A', color: 'green', data: [{ startX: 0, endX: 5 }] },
+        { legend: 'Band B', color: 'orange', applyPattern: true, data: [{ startX: 5, endX: 10 }] },
+      ]}
+      data={{
+        chartTitle: 'Marker clip and fill bar emphasis',
+        lineChartData: [
+          {
+            legend: 'Line 1',
+            color: 'blue',
+            lineOptions: { mode: 'lines+markers' },
+            data: [
+              { x: 0, y: 10 },
+              { x: 10, y: 20 },
+            ],
+          },
+        ],
+      }}
+    />,
+  );
+  bandRects = getBandRects();
+  expect(bandRects[0]).toHaveAttribute('opacity', '0.1');
+  expect(bandRects[1]).toHaveAttribute('opacity', '1');
 });

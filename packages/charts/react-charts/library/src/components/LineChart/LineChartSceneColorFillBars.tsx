@@ -26,12 +26,14 @@ export const LineChartSceneColorFillBars = ({
   id,
   baseline,
   fallbackTop,
+  emphasizedLegend,
 }: {
   bars: ColorFillBarsProps[];
   plot: LineChartPlotContext;
   id: string;
   baseline: number;
   fallbackTop?: number;
+  emphasizedLegend?: string;
 }): JSXElement => {
   if (!bars.length) {
     return <></>;
@@ -58,8 +60,10 @@ export const LineChartSceneColorFillBars = ({
           ) : null,
         )}
       </defs>
-      {bars.map((bar, index) =>
-        bar.data.map((range, rangeIndex) => {
+      {bars.map((bar, index) => {
+        const baseOpacity = bar.applyPattern ? 1 : 0.4;
+        const barOpacity = emphasizedLegend && bar.legend !== emphasizedLegend ? 0.1 : baseOpacity;
+        return bar.data.map((range, rangeIndex) => {
           const start = plot.projectX(range.startX);
           const end = plot.projectX(range.endX);
           return start === undefined || end === undefined ? null : (
@@ -70,11 +74,11 @@ export const LineChartSceneColorFillBars = ({
               width={Math.abs(end - start)}
               height={Math.abs(bottom - top) + 3}
               fill={bar.applyPattern ? `url(#${id}-color-fill-${index})` : getColorFromToken(bar.color)}
-              opacity={bar.applyPattern ? 1 : 0.4}
+              opacity={barOpacity}
             />
           );
-        }),
-      )}
+        });
+      })}
     </g>
   );
 };
