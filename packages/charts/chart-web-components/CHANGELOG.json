@@ -2,6 +2,20 @@
   "name": "@fluentui/chart-web-components",
   "entries": [
     {
+      "date": "Tue, 15 Dec 2026 04:09:22 GMT",
+      "version": "0.0.105",
+      "tag": "@fluentui/chart-web-components_v0.0.105",
+      "comments": {
+        "patch": [
+          {
+            "author": "beachball",
+            "package": "@fluentui/chart-web-components",
+            "comment": "Bump @fluentui/web-components to v3.2.7"
+          }
+        ]
+      }
+    },
+    {
       "date": "Wed, 09 Dec 2026 04:08:13 GMT",
       "version": "0.0.104",
       "tag": "@fluentui/chart-web-components_v0.0.104",
