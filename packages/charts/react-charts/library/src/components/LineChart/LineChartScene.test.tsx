@@ -2771,3 +2771,260 @@ it('clips point hit circles to plotClipPathId while keeping marker visuals on ma
   expect(bandRects[0]).toHaveAttribute('opacity', '0.1');
   expect(bandRects[1]).toHaveAttribute('opacity', '1');
 });
+
+test('matches legacy lineBorderWidth calculation (strokeWidth + lineBorderWidth)', () => {
+  const { container } = render(
+    <LineChart
+      width={600}
+      height={300}
+      margins={margins}
+      hideLegend
+      getSeriesKey={series => series.legend}
+      data={{
+        chartTitle: 'Border width parity',
+        lineChartData: [
+          {
+            legend: 'North',
+            color: 'blue',
+            lineOptions: { strokeWidth: 4, lineBorderWidth: 4, lineBorderColor: '#ffffff' },
+            data: [
+              { x: 0, y: 10 },
+              { x: 10, y: 20 },
+            ],
+          },
+        ],
+      }}
+    />,
+  );
+
+  const seriesGroup = container.querySelector<SVGGElement>('[data-line-chart-series="North"]')!;
+  const paths = Array.from(seriesGroup.querySelectorAll<SVGPathElement>('path'));
+  const borderPath = paths.find(path => path.getAttribute('stroke') === '#ffffff');
+  const strokePath = paths.find(path => path.getAttribute('stroke') === 'blue');
+  expect(borderPath).toBeDefined();
+  expect(strokePath).toBeDefined();
+  expect(borderPath!.getAttribute('stroke-width')).toBe('8');
+  expect(strokePath!.getAttribute('stroke-width')).toBe('4');
+});
+
+test('suppresses single-point callout in nearest-series mode when hovered series has no observation at the active slot', () => {
+  let latestPlot: LineChartPlotContext | undefined;
+  const onRenderCalloutPerDataPoint = jest.fn(() => <div data-testid="single-callout">Custom</div>);
+
+  const { container } = render(
+    <LineChart
+      width={600}
+      height={300}
+      margins={margins}
+      hideLegend
+      isCalloutForStack={false}
+      interactionOptions={{ mode: 'nearest-series', hitRadius: 24 }}
+      getSeriesKey={series => series.legend}
+      onRenderPlotLayers={plot => {
+        latestPlot = plot;
+        return {};
+      }}
+      onRenderCalloutPerDataPoint={onRenderCalloutPerDataPoint}
+      data={{
+        chartTitle: 'Mixed availability nearest-series',
+        lineChartData: [
+          {
+            legend: 'North',
+            color: 'blue',
+            lineOptions: { connectGaps: true },
+            data: [
+              { x: 0, y: 90 },
+              { x: 2, y: 90 },
+            ],
+          },
+          {
+            legend: 'South',
+            color: 'green',
+            data: [
+              { x: 0, y: 10 },
+              { x: 1, y: 10 },
+              { x: 2, y: 10 },
+            ],
+          },
+        ],
+      }}
+    />,
+  );
+
+  const svg = container.querySelector('svg')!;
+  const xAtSlot1 = latestPlot!.projectX(1)!;
+  const yNorth = latestPlot!.projectY('y', 90)!;
+  const ySouth = latestPlot!.projectY('y', 10)!;
+
+  // Hover North's connected curve at x=1 where only South has an observation: no South callout should appear.
+  fireEvent(svg, new MouseEvent('pointermove', { bubbles: true, clientX: xAtSlot1, clientY: yNorth }));
+  expect(container.querySelector('[data-line-chart-callout="true"]')).toBeNull();
+  expect(onRenderCalloutPerDataPoint).not.toHaveBeenCalled();
+
+  // Hover South at x=1 where South has an observation: South's callout should appear.
+  fireEvent(svg, new MouseEvent('pointermove', { bubbles: true, clientX: xAtSlot1, clientY: ySouth }));
+  expect(container.querySelector('[data-line-chart-callout="true"]')).not.toBeNull();
+  expect(onRenderCalloutPerDataPoint).toHaveBeenCalledWith(
+    expect.objectContaining({
+      x: 1,
+      values: [expect.objectContaining({ legend: 'South', y: 10 })],
+    }),
+  );
+});
+
+test('filters hideCallout points from callout payloads and suppresses popover when all active points hide callouts', () => {
+  const onRenderCalloutPerStack = jest.fn(data => <div data-testid="stack-callout">{data?.values.length}</div>);
+
+  const { container, rerender } = render(
+    <LineChart
+      width={600}
+      height={300}
+      margins={margins}
+      hideLegend
+      getSeriesKey={series => series.legend}
+      interactionState={{ activeX: 1 }}
+      onRenderCalloutPerStack={onRenderCalloutPerStack}
+      data={{
+        chartTitle: 'Hide callout filtering',
+        lineChartData: [
+          {
+            legend: 'Primary',
+            color: 'blue',
+            data: [
+              { x: 0, y: 10 },
+              { x: 1, y: 20 },
+            ],
+          },
+          {
+            legend: 'Helper',
+            color: 'gray',
+            data: [
+              { x: 0, y: 15, hideCallout: true },
+              { x: 1, y: 25, hideCallout: true },
+            ],
+          },
+        ],
+      }}
+    />,
+  );
+
+  // Geometry and keyboard markers for the helper series remain intact, while callout only receives Primary.
+  expect(container.querySelector('[data-line-chart-series="Helper"]')).not.toBeNull();
+  expect(container.querySelectorAll('[data-line-chart-point-key]')).toHaveLength(4);
+  expect(container.querySelector('[data-line-chart-callout="true"]')).not.toBeNull();
+  expect(onRenderCalloutPerStack).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      x: 1,
+      values: [expect.objectContaining({ legend: 'Primary', y: 20 })],
+    }),
+  );
+
+  // When every active point has hideCallout: true, suppress the popover entirely.
+  onRenderCalloutPerStack.mockClear();
+  rerender(
+    <LineChart
+      width={600}
+      height={300}
+      margins={margins}
+      hideLegend
+      getSeriesKey={series => series.legend}
+      interactionState={{ activeX: 1 }}
+      onRenderCalloutPerStack={onRenderCalloutPerStack}
+      data={{
+        chartTitle: 'Hide callout filtering',
+        lineChartData: [
+          {
+            legend: 'Helper',
+            color: 'gray',
+            data: [
+              { x: 0, y: 15, hideCallout: true },
+              { x: 1, y: 25, hideCallout: true },
+            ],
+          },
+        ],
+      }}
+    />,
+  );
+
+  expect(container.querySelector('[data-line-chart-callout="true"]')).toBeNull();
+  expect(onRenderCalloutPerStack).not.toHaveBeenCalled();
+});
+
+test('preserves axis descriptions and keyed-scale titles in the default accessible SVG label', () => {
+  const { container } = render(
+    <LineChart
+      width={600}
+      height={300}
+      margins={margins}
+      xAxisTitle="Hours"
+      yAxisTitle="Temperature (°C)"
+      getSeriesKey={series => series.legend}
+      getSeriesYScaleKey={series => (series.legend === 'Humidity' ? 'humidity' : 'y')}
+      yScales={[
+        { key: 'y', axis: { title: 'Temperature (°C)' } },
+        { key: 'humidity', axis: { side: 'right', title: 'Humidity (%)' } },
+      ]}
+      data={{
+        chartTitle: 'Observations',
+        lineChartData: [
+          {
+            legend: 'Temp',
+            color: 'blue',
+            data: [
+              { x: 0, y: 20 },
+              { x: 1, y: 22 },
+            ],
+          },
+          {
+            legend: 'Humidity',
+            color: 'green',
+            data: [
+              { x: 0, y: 50 },
+              { x: 1, y: 55 },
+            ],
+          },
+        ],
+      }}
+    />,
+  );
+
+  const svg = container.querySelector('svg')!;
+  const label = svg.getAttribute('aria-label')!;
+  expect(label).toContain('Observations');
+  expect(label).toContain('The X axis displays Hours.');
+  expect(label).toContain('The Y axis displays Temperature (°C).');
+  expect(label).toContain('The humidity Y axis displays Humidity (%).');
+});
+
+test('updates scene geometry when showRoundOffXTickValues is toggled', () => {
+  let latestPlot: LineChartPlotContext | undefined;
+  const baseProps: LineChartProps = {
+    width: 600,
+    height: 300,
+    margins,
+    getSeriesKey: series => series.legend,
+    onRenderPlotLayers: plot => {
+      latestPlot = plot;
+      return {};
+    },
+    data: {
+      chartTitle: 'ShowRoundOffXTickValues toggle',
+      lineChartData: [
+        {
+          legend: 'Series',
+          color: 'blue',
+          data: [
+            { x: 0.13, y: 10 },
+            { x: 0.87, y: 20 },
+          ],
+        },
+      ],
+    },
+  };
+
+  const { rerender } = render(<LineChart {...({ ...baseProps, showRoundOffXTickValues: false } as LineChartProps)} />);
+  expect(latestPlot!.xScale.domain).toEqual([0.13, 0.87]);
+
+  rerender(<LineChart {...({ ...baseProps, showRoundOffXTickValues: true } as LineChartProps)} />);
+  expect(latestPlot!.xScale.domain).toEqual([0.1, 0.9]);
+});

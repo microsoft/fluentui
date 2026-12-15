@@ -703,7 +703,9 @@ export function createLineChartLayout(
         .filter(tick => +tick.value >= +resolvedDomain[0] && +tick.value <= +resolvedDomain[1]);
     } else {
       const scale = (log ? scaleLog() : scaleLinear()).domain(domain).range(xRange);
-      if (xOptions.domain === undefined && xOptions.nice !== false) {
+      const showRoundOffXTickValues = (props as { showRoundOffXTickValues?: boolean }).showRoundOffXTickValues;
+      const shouldNiceX = xOptions.nice ?? showRoundOffXTickValues ?? true;
+      if (xOptions.domain === undefined && shouldNiceX !== false) {
         scale.nice(xOptions.nice === true ? xCount : undefined);
       }
       const resolvedDomain = scale.domain() as [number, number];

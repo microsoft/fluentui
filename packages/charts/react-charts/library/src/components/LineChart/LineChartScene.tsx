@@ -36,6 +36,8 @@ import { useImageExport } from '../../utilities/hooks';
 import {
   createLineChartLayout,
   getLineChartXAxisTicks,
+  getLineChartXOptions,
+  getLineChartYScaleOptions,
   getLineChartYScaleTicks,
   setLineChartXAxisTicks,
   setLineChartYScaleTicks,
@@ -261,7 +263,7 @@ function defaultSeriesVisual({ series }: LineChartSeriesProps, borderClassName?:
           className={borderClassName}
           stroke={series.stroke.borderColor ?? tokens.colorNeutralBackground1}
           strokeWidth={
-            Number.parseFloat(String(series.stroke.width)) + 2 * Number.parseFloat(String(series.stroke.borderWidth))
+            Number.parseFloat(String(series.stroke.width)) + Number.parseFloat(String(series.stroke.borderWidth))
           }
         />
       )}
@@ -388,6 +390,7 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
       props.markerClipPadding,
       props.optimizeLargeData,
       props.roundedTicks,
+      (props as { showRoundOffXTickValues?: boolean }).showRoundOffXTickValues,
       props.secondaryYAxistitle,
       props.secondaryYScaleOptions,
       props.secondaryYScaleType,
@@ -1154,17 +1157,24 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
             .filter(point => eligibleKeys?.has(point.key) ?? false)
             .map(point => ({ series, point }));
         });
+  const calloutPoints = activePoints.filter(({ point }) => !point.data.hideCallout);
+  const inspectedSeriesKey =
+    interaction.state.activePoint?.seriesKey ??
+    (props.interactionOptions?.mode === 'nearest-series' ? interaction.inspection.hit?.seriesKey : undefined);
   const selectedPoint =
-    activePoints.find(
+    calloutPoints.find(
       ({ series, point }) =>
         interaction.state.activePoint?.seriesKey === series.key && interaction.state.activePoint.pointKey === point.key,
-    ) ?? activePoints[0];
+    ) ??
+    (props.isCalloutForStack === false && inspectedSeriesKey !== undefined
+      ? calloutPoints.find(({ series }) => series.key === inspectedSeriesKey)
+      : calloutPoints[0]);
   const calloutData: CustomizedCalloutData | undefined =
-    activeX === undefined
+    activeX === undefined || !calloutPoints.length
       ? undefined
       : {
           x: activeX,
-          values: activePoints.map(({ series, point }) => ({
+          values: calloutPoints.map(({ series, point }) => ({
             legend: series.data.legend,
             y: point.data.y,
             color: series.stroke.color,
@@ -1173,22 +1183,24 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
           })),
         };
   const customData: CustomizedCalloutData | undefined =
-    props.isCalloutForStack === false && selectedPoint && calloutData
-      ? {
-          x: calloutData.x,
-          values: [
-            {
-              legend: selectedPoint.series.data.legend,
-              y: selectedPoint.point.data.y,
-              color: selectedPoint.series.stroke.color,
-              xAxisCalloutData: selectedPoint.point.data.xAxisCalloutData,
-              yAxisCalloutData: selectedPoint.point.data.yAxisCalloutData,
-            },
-          ],
-        }
+    props.isCalloutForStack === false
+      ? selectedPoint && calloutData
+        ? {
+            x: calloutData.x,
+            values: [
+              {
+                legend: selectedPoint.series.data.legend,
+                y: selectedPoint.point.data.y,
+                color: selectedPoint.series.stroke.color,
+                xAxisCalloutData: selectedPoint.point.data.xAxisCalloutData,
+                yAxisCalloutData: selectedPoint.point.data.yAxisCalloutData,
+              },
+            ],
+          }
+        : undefined
       : calloutData;
   const customCallout =
-    !props.hideTooltip && customData && activePoints.length
+    !props.hideTooltip && customData && customData.values.length
       ? (props.isCalloutForStack === false
           ? props.onRenderCalloutPerDataPoint
           : props.onRenderCalloutPerStack ?? props.onRenderCalloutPerDataPoint)?.(customData)
@@ -1234,10 +1246,26 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
       }) as unknown as ScaleTime<number, number>,
     [frame.projectX, frame.xScale],
   );
-  const chartLabel =
+  const xAxisPresentation = getLineChartXOptions(props).axis;
+  const xAxisResolvedTitle = xAxisPresentation === false ? undefined : xAxisPresentation?.title;
+  const xAxisFallback =
+    frame.xScale.kind === 'category' ? 'categories' : frame.xScale.kind === 'date' ? 'time' : 'values';
+  const axisDescriptions = [
+    `The X axis displays ${xAxisResolvedTitle || xAxisFallback}.`,
+    ...frame.yScales.map(scale => {
+      const yAxisPresentation = getLineChartYScaleOptions(props, scale.key).axis;
+      const yAxisResolvedTitle = yAxisPresentation === false ? undefined : yAxisPresentation?.title;
+      const axisName = scale.key === 'y' ? 'Y' : scale.key === 'secondaryY' ? 'secondary Y' : `${scale.key} Y`;
+      return `The ${axisName} axis displays ${yAxisResolvedTitle || 'values'}.`;
+    }),
+  ].join(' ');
+  const chartBaseLabel =
     props.data.chartTitleAccessibilityData?.ariaLabel ??
     props.data.chartTitle ??
-    legendItems.map(legend => legend.title).join(', ');
+    (legendItems.length ? legendItems.map(legend => legend.title).join(', ') : 'Chart.');
+  const chartLabel = props.data.chartTitleAccessibilityData?.ariaLabel
+    ? chartBaseLabel
+    : `${chartBaseLabel}${/[.!?]\s*$/.test(chartBaseLabel) ? ' ' : '. '}${axisDescriptions}`;
   const slotStatusId = `${id}-slot-status`;
   const slotInstructionsId = `${id}-slot-instructions`;
   const formatCalloutY = (
@@ -1864,7 +1892,7 @@ export const LineChartScene = React.forwardRef<HTMLDivElement, LineChartProps>((
             }
             color={selectedPoint.series.stroke.color}
             descriptionMessage={calloutData ? props.getCalloutDescriptionMessage?.(calloutData) : undefined}
-            YValueHover={activePoints.map(({ series, point }) => ({
+            YValueHover={calloutPoints.map(({ series, point }) => ({
               legend: series.data.legend,
               y: point.data.y,
               color: series.stroke.color,

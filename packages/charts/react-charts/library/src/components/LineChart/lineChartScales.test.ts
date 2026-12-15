@@ -558,6 +558,31 @@ describe('LineChart scale layout', () => {
     expect(minimum.plotRect).toEqual({ x: 150, y: 0, width: 300, height: 400 });
   });
 
+  it('honors showRoundOffXTickValues when xAxis.nice is omitted', () => {
+    const props = makeProps([
+      {
+        legend: 'Fractional',
+        data: [
+          { x: 0.13, y: 10 },
+          { x: 0.87, y: 20 },
+        ],
+      },
+    ]);
+
+    const rounded = layout(props);
+    expect(rounded.xScale.domain).toEqual([0.1, 0.9]);
+
+    const exact = layout({ ...props, showRoundOffXTickValues: false } as LineChartProps);
+    expect(exact.xScale.domain).toEqual([0.13, 0.87]);
+
+    const explicitNice = layout({
+      ...props,
+      showRoundOffXTickValues: false,
+      xAxis: { nice: true },
+    } as LineChartProps);
+    expect(explicitNice.xScale.domain).toEqual([0.1, 0.9]);
+  });
+
   it.each([
     { yScales: [{ key: 'x' }] },
     { yScales: [{ key: 'duplicate' }, { key: 'duplicate' }] },
