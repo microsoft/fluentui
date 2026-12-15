@@ -93,7 +93,7 @@ export function useColumnResize<TItem>(
 
 /**
  * Column sizing feature state shared by the styled and the base plugins, which provide the keyboard resizing and the
- * resize handle component.
+ * resize handle component. The styled plugin also provides a class name for the handle of the last column.
  */
 export function useColumnSizingFeature<TItem>(
   tableState: TableFeaturesState<TItem>,
@@ -101,6 +101,7 @@ export function useColumnSizingFeature<TItem>(
   { measureElementRef, columnResizeState }: ColumnResize,
   { toggleInteractiveMode, getKeyboardResizingProps }: KeyboardResizing,
   ResizeHandle: React.ComponentType<TableResizeHandleProps>,
+  lastColumnResizeHandleClassName?: string,
 ): TableFeaturesState<TItem> {
   const { columns } = tableState;
   // Creates the mouse handler and attaches the state to it
@@ -145,6 +146,7 @@ export function useColumnSizingFeature<TItem>(
           const aside =
             isLastColumn && autoFitColumns ? null : (
               <ResizeHandle
+                className={isLastColumn ? lastColumnResizeHandleClassName : undefined}
                 onMouseDown={getOnMouseDown(columnId)}
                 onTouchStart={getOnMouseDown(columnId)}
                 {...getKeyboardResizingProps(columnId, col?.width || 0)}
@@ -158,7 +160,16 @@ export function useColumnSizingFeature<TItem>(
               }
             : {};
         },
-        [getColumnById, columns, dragging, getKeyboardResizingProps, getOnMouseDown, autoFitColumns, ResizeHandle],
+        [
+          getColumnById,
+          columns,
+          dragging,
+          getKeyboardResizingProps,
+          getOnMouseDown,
+          autoFitColumns,
+          ResizeHandle,
+          lastColumnResizeHandleClassName,
+        ],
       ),
       getTableCellProps: React.useCallback(
         (columnId: TableColumnId) => {
