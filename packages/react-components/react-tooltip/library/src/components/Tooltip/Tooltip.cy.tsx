@@ -337,4 +337,132 @@ describe('Tooltip', () => {
         });
     });
   });
+
+  // Regression for https://github.com/microsoft/fluentui/issues/37454
+  describe('controlled tooltip when the pointer comes back before its hide is rendered', () => {
+    const hideDelay = 377;
+    let originalSetTimeout: typeof window.setTimeout | undefined;
+
+    afterEach(() => {
+      if (originalSetTimeout) {
+        window.setTimeout = originalSetTimeout;
+        originalSetTimeout = undefined;
+      }
+    });
+
+    const dispatchPointerOver = () => {
+      document.getElementById('trigger')?.dispatchEvent(
+        new PointerEvent('pointerover', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          relatedTarget: document.body,
+          pointerType: 'mouse',
+          isPrimary: true,
+        }),
+      );
+    };
+
+    // The tooltip reads window.setTimeout when it renders. The wrapper runs the callback of the next hide timer,
+    // then brings the pointer back to the trigger: in the same task, or after the given time.
+    const wrapNextHideTimer = (comeBackAfterMs: number) => {
+      const progress = { armed: false, hideTimerRan: false };
+      originalSetTimeout = window.setTimeout;
+      const nativeSetTimeout = window.setTimeout.bind(window) as unknown as (
+        handler: () => void,
+        timeout?: number,
+      ) => number;
+
+      window.setTimeout = ((handler: () => void, timeout?: number) => {
+        if (!progress.armed || timeout !== hideDelay) {
+          return nativeSetTimeout(handler, timeout);
+        }
+
+        progress.armed = false;
+        return nativeSetTimeout(() => {
+          handler();
+          progress.hideTimerRan = true;
+          if (comeBackAfterMs === 0) {
+            dispatchPointerOver();
+          } else {
+            nativeSetTimeout(dispatchPointerOver, comeBackAfterMs);
+          }
+        }, timeout);
+      }) as unknown as typeof window.setTimeout;
+
+      return progress;
+    };
+
+    const ControlledTooltip = (props: { onVisibleChange: (visible: boolean) => void }): React.ReactElement => {
+      const [visible, setVisible] = React.useState(false);
+
+      return (
+        <Tooltip
+          content="Controlled tooltip"
+          relationship="description"
+          visible={visible}
+          hideDelay={hideDelay}
+          onVisibleChange={(_, data) => {
+            props.onVisibleChange(data.visible);
+            setVisible(data.visible);
+          }}
+        >
+          <Button id="trigger">Trigger</Button>
+        </Tooltip>
+      );
+    };
+
+    const leaveAndComeBack = (comeBackAfterMs: number) => {
+      const visibleChanges: boolean[] = [];
+      const progress = wrapNextHideTimer(comeBackAfterMs);
+
+      mount(<ControlledTooltip onVisibleChange={visible => visibleChanges.push(visible)} />);
+
+      hoverTrigger();
+      cy.get('[role="tooltip"]').should('be.visible');
+      cy.wrap(visibleChanges).should('deep.equal', [true]);
+
+      cy.then(() => {
+        progress.armed = true;
+      });
+      cy.get('body').realHover({ position: 'bottomRight' });
+      cy.wrap(progress).its('hideTimerRan').should('eq', true);
+
+      // The tooltip asked to show again after its hide, and it is visible after that
+      cy.wrap(visibleChanges).should('deep.equal', [true, false, true]);
+      cy.get('[role="tooltip"]').should('be.visible');
+    };
+
+    it('shows the tooltip again when the pointer comes back 60ms after the hide timer fires', () => {
+      leaveAndComeBack(60);
+    });
+
+    it('shows the tooltip again when the pointer comes back in the same task as the hide request', () => {
+      leaveAndComeBack(0);
+    });
+  });
+
+  describe('tooltips sharing the visibility context', () => {
+    it('shows another tooltip at once while one tooltip is visible', () => {
+      mount(
+        <>
+          <Tooltip content="First tooltip" relationship="description" showDelay={0}>
+            <Button id="trigger">First</Button>
+          </Tooltip>
+          <Tooltip content="Second tooltip" relationship="description" showDelay={60000}>
+            <Button id="second-trigger">Second</Button>
+          </Tooltip>
+        </>,
+      );
+
+      hoverTrigger();
+      cy.contains('[role="tooltip"]', 'First tooltip').should('be.visible');
+
+      // The second show delay is far longer than the command timeout, so the second tooltip can only show through
+      // the 0ms delay for a tooltip that comes after another visible one
+      cy.get('#second-trigger').realHover();
+      cy.contains('[role="tooltip"]', 'Second tooltip').should('be.visible');
+      cy.contains('[role="tooltip"]', 'First tooltip').should('not.be.visible');
+    });
+  });
 });

@@ -195,8 +195,10 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
         return;
       }
 
-      // Show immediately if another tooltip is already visible
-      const delay = context.visibleTooltip ? 0 : state.showDelay;
+      // Show immediately if another tooltip is already visible. While this tooltip is still visible, for example
+      // when its hide timer has fired but the hide is not rendered yet, wait for the show delay so the hide renders
+      // first.
+      const delay = context.visibleTooltip && !visible ? 0 : state.showDelay;
 
       setDelayTimeout(() => {
         setVisible(ev, { visible: true });
@@ -204,7 +206,7 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
 
       ev.persist(); // Persist the event since the setVisible call will happen asynchronously
     },
-    [setDelayTimeout, setVisible, state.showDelay, context],
+    [setDelayTimeout, setVisible, state.showDelay, context, visible],
   );
 
   const isNavigatingWithKeyboard = useIsNavigatingWithKeyboard();
