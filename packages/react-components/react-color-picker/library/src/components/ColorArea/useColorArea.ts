@@ -25,7 +25,7 @@ export const useColorAreaBase_unstable = (
   props: ColorAreaBaseProps,
   ref: React.Ref<HTMLDivElement>,
 ): ColorAreaBaseState => {
-  const { targetDocument } = useFluent();
+  const { targetDocument, dir } = useFluent();
   const rootRef = React.useRef<HTMLDivElement>(null);
   const xRef = React.useRef<HTMLInputElement>(null);
   const yRef = React.useRef<HTMLInputElement>(null);
@@ -58,7 +58,11 @@ export const useColorAreaBase_unstable = (
       return;
     }
 
-    const coordinates = getCoordinates(rootRef.current, event);
+    const coordinates = getCoordinates(rootRef.current, event, dir);
+    if (!coordinates) {
+      return;
+    }
+
     const newColor: HsvColor = {
       ...hsvColor,
       s: coordinates.x,
@@ -81,6 +85,11 @@ export const useColorAreaBase_unstable = (
   }, []);
 
   const handleRootOnPointerDown: React.PointerEventHandler<HTMLDivElement> = useEventCallback(event => {
+    // Only the primary button (left mouse button, touch or pen contact) starts a drag.
+    if (event.button !== 0) {
+      return;
+    }
+
     event.stopPropagation();
     event.preventDefault();
 
@@ -89,11 +98,12 @@ export const useColorAreaBase_unstable = (
     // A previous drag may still be attached if its end event never arrived.
     stopDragging();
 
-    if (!targetDocument) {
+    // Prefer the element's own document so dragging works when rendered into an iframe.
+    const doc = event.currentTarget.ownerDocument ?? targetDocument;
+    if (!doc) {
       return;
     }
 
-    const doc = targetDocument;
     const handlePointerMove = (moveEvent: PointerEvent) => {
       // No buttons pressed: the pointer was released where we could not observe it (e.g. outside the window).
       if (moveEvent.buttons === 0) {
@@ -133,6 +143,8 @@ export const useColorAreaBase_unstable = (
     let deltaX = 0;
     let deltaY = 0;
     let axis: 'x' | 'y' = 'x';
+    // The x axis is visually mirrored in RTL, so horizontal arrow keys must be mirrored too.
+    const horizontalDirection = dir === 'rtl' ? -1 : 1;
 
     switch (event.key) {
       case 'ArrowUp':
@@ -153,14 +165,14 @@ export const useColorAreaBase_unstable = (
         event.preventDefault();
 
         axis = 'x';
-        deltaX = -1;
+        deltaX = -horizontalDirection;
 
         break;
       case 'ArrowRight':
         event.preventDefault();
 
         axis = 'x';
-        deltaX = 1;
+        deltaX = horizontalDirection;
 
         break;
     }
@@ -177,6 +189,12 @@ export const useColorAreaBase_unstable = (
 
     setColor(newColor);
     setActiveAxis(axis);
+
+    // Keep DOM focus on the input of the axis being adjusted so assistive technologies announce it.
+    const axisInput = axis === 'x' ? xRef.current : yRef.current;
+    if (axisInput && axisInput !== event.target) {
+      axisInput.focus();
+    }
 
     onChange?.(event, { type: 'change', event, color: newColor });
   });

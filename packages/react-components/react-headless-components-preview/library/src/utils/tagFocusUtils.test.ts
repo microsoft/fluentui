@@ -134,3 +134,53 @@ describe('isLastFocusableTag', () => {
     expect(isLastFocusableTag(container, outside)).toBe(false);
   });
 });
+
+describe('unavailable tags', () => {
+  it.each([
+    ['disabled', (el: HTMLElement) => el.setAttribute('disabled', '')],
+    ['hidden', (el: HTMLElement) => (el.hidden = true)],
+    ['inert', (el: HTMLElement) => el.setAttribute('inert', '')],
+    ['aria-hidden', (el: HTMLElement) => el.setAttribute('aria-hidden', 'true')],
+    ['display: none', (el: HTMLElement) => (el.style.display = 'none')],
+    ['visibility: hidden', (el: HTMLElement) => (el.style.visibility = 'hidden')],
+  ])('skips a trailing %s tag', (_, makeUnavailable) => {
+    const available = makeButton();
+    const unavailable = makeButton();
+    makeUnavailable(unavailable);
+    const availableFocusSpy = jest.spyOn(available, 'focus');
+    const container = makeContainer(available, unavailable);
+
+    focusLastTag(container);
+
+    expect(availableFocusSpy).toHaveBeenCalledTimes(1);
+    expect(isLastFocusableTag(container, available)).toBe(true);
+    expect(isLastFocusableTag(container, unavailable)).toBe(false);
+  });
+
+  it.each([
+    ['data-disabled', (el: HTMLElement) => el.setAttribute('data-disabled', '')],
+    ['aria-disabled', (el: HTMLElement) => el.setAttribute('aria-disabled', 'true')],
+  ])('skips a trailing non-button tag marked with %s', (_, makeDisabled) => {
+    const available = makeTagSpan();
+    const disabled = makeTagSpan();
+    makeDisabled(disabled);
+    const availableFocusSpy = jest.spyOn(available, 'focus');
+    const container = makeContainer(available, disabled);
+
+    focusLastTag(container);
+
+    expect(availableFocusSpy).toHaveBeenCalledTimes(1);
+    expect(isLastFocusableTag(container, available)).toBe(true);
+    expect(isLastFocusableTag(container, disabled)).toBe(false);
+  });
+
+  it('skips a tag inside a hidden wrapper', () => {
+    const available = makeButton();
+    const wrapper = document.createElement('div');
+    wrapper.style.display = 'none';
+    wrapper.appendChild(makeButton());
+    const container = makeContainer(available, wrapper);
+
+    expect(isLastFocusableTag(container, available)).toBe(true);
+  });
+});

@@ -19,11 +19,12 @@ export const useTagPickerList = (props: TagPickerListProps, ref: React.Ref<HTMLD
   const popoverId = useTagPickerContext_unstable(ctx => ctx.popoverId);
   const open = useTagPickerContext_unstable(ctx => ctx.open);
   const setOpen = useTagPickerContext_unstable(ctx => ctx.setOpen);
+  const multiselect = useTagPickerContext_unstable(ctx => ctx.selectionMode === 'multiselect');
 
   const listboxSlot = useListboxSlot(props, useMergedRefs(popoverRef, ref), {
-    state: { multiselect: true, open, setOpen },
+    state: { multiselect, open, setOpen },
     triggerRef,
-    defaultProps: { id: popoverId, 'aria-multiselectable': props.multiselect ?? true },
+    defaultProps: { id: popoverId, 'aria-multiselectable': props.multiselect ?? (multiselect || undefined) },
   });
 
   return {

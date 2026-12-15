@@ -186,6 +186,22 @@ describe('Calendar rendering and public API', () => {
     expect(todayCell).not.toHaveAttribute('aria-selected', 'true');
   });
 
+  it('renders an invalid controlled value as an empty selection', () => {
+    const { container, getByRole, rerender } = render(<Calendar today={today} value={today} />);
+    expect(container.querySelector('td[data-selected]')).not.toBeNull();
+
+    expect(() => rerender(<Calendar today={today} value={new Date(NaN)} />)).not.toThrow();
+
+    expect(container.querySelector('td[data-selected]')).toBeNull();
+    expect(getByRole('grid', { name: /September 2020/ })).toBeInTheDocument();
+  });
+
+  it('ignores an invalid default value', () => {
+    const { container } = render(<Calendar today={today} defaultValue={new Date(NaN)} />);
+
+    expect(container.querySelector('td[data-selected]')).toBeNull();
+  });
+
   it('warns once when a controlled value is outside the configured bounds', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     const value = new Date(2020, 8, 18);
@@ -2218,6 +2234,59 @@ describe('Calendar month grid', () => {
       expect(getByRole('gridcell', { name: /^October / })).toHaveAttribute('tabindex', '0');
     });
 
+    it('moves the tab stop off a month that became disabled while focused once focus leaves it', () => {
+      const renderPicker = (minDate?: Date) => (
+        <>
+          <MonthPicker displayedDate={today} minDate={minDate} />
+          <button>Outside</button>
+        </>
+      );
+      const { container, getByRole, rerender } = render(renderPicker());
+      const october = getByRole('gridcell', { name: /^October / });
+      act(() => october.focus());
+      rerender(renderPicker(new Date(2020, 10, 1)));
+      expect(october).toHaveAttribute('tabindex', '0');
+
+      act(() => getByRole('button', { name: 'Outside' }).focus());
+
+      expect(october).not.toHaveAttribute('tabindex', '0');
+      expect(container.querySelectorAll('[role="gridcell"][tabindex="0"]')).toHaveLength(1);
+      expect(getByRole('gridcell', { name: /^November / })).toHaveAttribute('tabindex', '0');
+    });
+
+    it.each(['span', 'input'] as const)(
+      'moves the tab stop off a disabled month once focus leaves a %s inside it',
+      Child => {
+        const renderCell: CalendarProps['renderCell'] = (props, cell, defaultRender) =>
+          cell.type === 'month' ? (
+            <div {...(props.root as {})}>
+              <Child tabIndex={-1} aria-label={`child-${cell.key}`} />
+            </div>
+          ) : (
+            defaultRender(props)
+          );
+        const renderPicker = (minDate?: Date) => (
+          <>
+            <MonthPicker displayedDate={today} minDate={minDate} renderCell={renderCell} />
+            <button>Outside</button>
+          </>
+        );
+        const { container, getAllByRole, getByRole, rerender } = render(renderPicker());
+        const october = getAllByRole('gridcell')[9];
+        act(() => october.focus());
+        act(() => (october.firstElementChild as HTMLElement).focus());
+        expect(october.firstElementChild).toHaveFocus();
+        rerender(renderPicker(new Date(2020, 10, 1)));
+        expect(october).toHaveAttribute('tabindex', '0');
+
+        act(() => getByRole('button', { name: 'Outside' }).focus());
+
+        expect(october).not.toHaveAttribute('tabindex', '0');
+        expect(container.querySelectorAll('[role="gridcell"][tabindex="0"]')).toHaveLength(1);
+        expect(getAllByRole('gridcell')[10]).toHaveAttribute('tabindex', '0');
+      },
+    );
+
     it('keeps the active month focused when a maximum bound clamps the displayed month', () => {
       const { container, getByRole, rerender } = render(<MonthPicker displayedDate={today} />);
       const september = getByRole('gridcell', { name: /^September / });
@@ -2421,6 +2490,62 @@ describe('Calendar month grid', () => {
         });
         expect(cells.every(cell => cell.querySelector('button')!.disabled)).toBe(true);
         expect(cells.filter(cell => cell.tabIndex === 0)).toHaveLength(0);
+      });
+
+      it('moves the Tab stop off a month that becomes unavailable while focus is elsewhere', () => {
+        const restrictMarch = Array.from({ length: 31 }, (_, index) => new Date(2020, 2, index + 1));
+        const { getAllByRole, rerender } = render(<MonthPicker value={today} />);
+        const march = getAllByRole('gridcell')[2];
+        act(() => march.focus());
+        expect(march).toHaveAttribute('tabindex', '0');
+        act(() => march.blur());
+
+        rerender(<MonthPicker value={today} restrictedDates={restrictMarch} />);
+
+        const cells = getAllByRole('gridcell');
+        expect(cells[2].querySelector('button')).toBeDisabled();
+        expect(cells[2]).not.toHaveAttribute('tabindex', '0');
+        const tabStops = cells.filter(cell => cell.tabIndex === 0);
+        expect(tabStops).toHaveLength(1);
+        expect(tabStops[0].querySelector('button')).not.toBeDisabled();
+      });
+
+      it('does not move the Tab stop onto a restricted month with PageUp', () => {
+        const restrictSeptember2019 = Array.from({ length: 30 }, (_, index) => new Date(2019, 8, index + 1));
+        const { getAllByRole, getByRole } = render(
+          <MonthPicker value={today} restrictedDates={restrictSeptember2019} />,
+        );
+        const september = getAllByRole('gridcell')[8];
+        act(() => september.focus());
+
+        fireEvent.keyDown(september, { key: 'PageUp' });
+
+        const cells = getAllByRole('gridcell');
+        expect(getByRole('grid', { name: /2019/ })).toBeInTheDocument();
+        expect(cells[8].querySelector('button')).toBeDisabled();
+        expect(cells[8]).not.toHaveAttribute('tabindex', '0');
+        const tabStops = cells.filter(cell => cell.tabIndex === 0);
+        expect(tabStops).toHaveLength(1);
+        expect(tabStops[0].querySelector('button')).not.toBeDisabled();
+      });
+
+      it('does not move the Tab stop onto a restricted month with PageDown', () => {
+        const restrictSeptember2021 = Array.from({ length: 30 }, (_, index) => new Date(2021, 8, index + 1));
+        const { getAllByRole, getByRole } = render(
+          <MonthPicker value={today} restrictedDates={restrictSeptember2021} />,
+        );
+        const september = getAllByRole('gridcell')[8];
+        act(() => september.focus());
+
+        fireEvent.keyDown(september, { key: 'PageDown' });
+
+        const cells = getAllByRole('gridcell');
+        expect(getByRole('grid', { name: /2021/ })).toBeInTheDocument();
+        expect(cells[8].querySelector('button')).toBeDisabled();
+        expect(cells[8]).not.toHaveAttribute('tabindex', '0');
+        const tabStops = cells.filter(cell => cell.tabIndex === 0);
+        expect(tabStops).toHaveLength(1);
+        expect(tabStops[0].querySelector('button')).not.toBeDisabled();
       });
 
       it('provides one Tab entry point', () => {
@@ -2703,6 +2828,44 @@ describe('Calendar year grid', () => {
       expect(getByRole('gridcell', { name: '2028' })).toHaveFocus();
       expect(getByRole('gridcell', { name: '2028' })).toHaveAttribute('tabindex', '0');
     });
+
+    it('moves the tab stop off a year that became disabled while focused once focus leaves it', () => {
+      const renderPicker = (maxDate?: Date) => (
+        <>
+          <YearPicker maxDate={maxDate} />
+          <button>Outside</button>
+        </>
+      );
+      const { container, getByRole, rerender } = render(renderPicker());
+      const year = getByRole('gridcell', { name: '2028' });
+      act(() => year.focus());
+      rerender(renderPicker(new Date(2027, 11, 31)));
+      expect(year).toHaveAttribute('tabindex', '0');
+
+      act(() => getByRole('button', { name: 'Outside' }).focus());
+
+      expect(year).not.toHaveAttribute('tabindex', '0');
+      expect(container.querySelectorAll('[role="gridcell"][tabindex="0"]')).toHaveLength(1);
+      expect(getByRole('gridcell', { name: '2027' })).toHaveAttribute('tabindex', '0');
+    });
+
+    it.each([
+      [false, '2027'],
+      [true, '2028'],
+    ])(
+      'with allFocusable=%s, puts the tab stop on %s when the tab-stop year becomes unavailable while focus is elsewhere',
+      (allFocusable, name) => {
+        const { container, getByRole, rerender } = render(<YearPicker allFocusable={allFocusable} />);
+        act(() => getByRole('gridcell', { name: '2028' }).focus());
+        act(() => getByRole('gridcell', { name: '2028' }).blur());
+
+        rerender(<YearPicker allFocusable={allFocusable} maxDate={new Date(2027, 11, 31)} />);
+
+        expect(getByRole('gridcell', { name: '2028' })).toHaveAttribute('aria-disabled', 'true');
+        expect(container.querySelectorAll('[role="gridcell"][tabindex="0"]')).toHaveLength(1);
+        expect(getByRole('gridcell', { name })).toHaveAttribute('tabindex', '0');
+      },
+    );
 
     it('renders a range of twelve years starting at the displayed year', () => {
       const { container, getAllByRole } = render(<YearPicker />);
