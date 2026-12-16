@@ -449,6 +449,8 @@ export class BaseAnchor extends FASTElement {
     controlAriaRoledescription?: string | null;
     download?: string;
     // @internal
+    static readonly elementIdentity = "link";
+    // @internal
     elementInternals: ElementInternals;
     // @internal
     focusHandler(e: Event): boolean;
