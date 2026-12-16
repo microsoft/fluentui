@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix(react-utilities): run merged callback-ref cleanups on detach",
+  "packageName": "@fluentui/react-utilities",
+  "email": "viktorgenaev@microsoft.com"
+}
