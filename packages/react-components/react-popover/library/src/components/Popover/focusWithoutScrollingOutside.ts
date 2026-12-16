@@ -2,7 +2,8 @@ import { isHTMLElement } from '@fluentui/react-utilities';
 
 /**
  * Gives `element` the focus and lets the browser scroll to the focused element, then puts back the scroll position of
- * each element outside `container`, so only `container` and the scroll containers in it stay scrolled.
+ * each element outside `container`, so only `container` and the scroll containers in it stay scrolled. These scrolls
+ * are instant, also in an element with `scroll-behavior: smooth`.
  *
  * The browser's own scroll keeps scroll padding and scroll margins and handles transforms and shadow roots. It also
  * goes to the element that ends up with the focus when that is not `element`: an element in a shadow root whose host
@@ -17,17 +18,21 @@ export function focusWithoutScrollingOutside(element: HTMLElement, container: HT
   // screen. WebKit scrolls later, and that scroll is not put back.
   const win = container.ownerDocument.defaultView;
   const outside: { ancestor: Element; left: number; top: number }[] = [];
-  const smoothOutside: HTMLElement[] = [];
   for (let ancestor = getComposedParent(container); ancestor; ancestor = getComposedParent(ancestor)) {
     outside.push({ ancestor, left: ancestor.scrollLeft, top: ancestor.scrollTop });
-    if (isHTMLElement(ancestor) && win?.getComputedStyle(ancestor).scrollBehavior === 'smooth') {
-      smoothOutside.push(ancestor);
-    }
   }
 
   // An element with `scroll-behavior: smooth` only starts to scroll during the focus call, so its scroll position could
-  // not be put back after it. For the length of the call it scrolls at once, like the other elements outside.
-  const restoreScrollBehavior = smoothOutside.map(disableSmoothScroll);
+  // not be put back after it. Chromium before version 130 also runs the scrolls of a focus call one after another, and
+  // putting back a scroll position stops the ones that have not ended, so `container` would not scroll to the
+  // focused element. For the length of the call, `element` and each element it is in scroll at once.
+  const smooth: HTMLElement[] = [];
+  for (let current: Element | null = element; current; current = getComposedParent(current)) {
+    if (isHTMLElement(current) && win?.getComputedStyle(current).scrollBehavior === 'smooth') {
+      smooth.push(current);
+    }
+  }
+  const restoreScrollBehavior = smooth.map(disableSmoothScroll);
   try {
     element.focus();
   } finally {

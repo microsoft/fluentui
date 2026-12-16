@@ -28,9 +28,6 @@ const expectInView = (element: Element, scrollContainers: Element[]) => {
 };
 
 describe('Popover', () => {
-  // These tests wait for a smooth scroll, which needs animation frames. In headless Electron on Linux without video, a
-  // Cypress screenshot, such as the one taken when a test fails, slows animation frames to about one per second for
-  // the rest of the spec file (fixed by cypress-io/cypress#35466 in Cypress 16.4.0), so these tests run first.
   describe('with smooth scrolling in the popover', () => {
     it('scrolls to the element in a closed shadow root when the popover and its container scroll smoothly', () => {
       // A scroll from script cannot reach the button in the closed shadow root, so the browser's own focus scroll has
@@ -79,8 +76,9 @@ describe('Popover', () => {
           expect(scrollTop).to.be.greaterThan(0);
           cy.get('#scrolled-trigger').realPress('Enter');
           cy.get('#scrolled-host').should('be.focused');
-          // The popover scrolls smoothly, so the button is in view once that scroll has ended.
-          cy.get('#scrolled-surface').should($surface => {
+          // The focus call scrolls the popover at once, also with smooth scrolling, so the button is in view as soon as
+          // it has the focus.
+          cy.get('#scrolled-surface').then($surface => {
             const surfaceRect = $surface[0].getBoundingClientRect();
             const buttonRect = (delegatedButton as HTMLButtonElement).getBoundingClientRect();
             expect(delegatedButton?.matches(':focus')).to.equal(true);
@@ -115,8 +113,9 @@ describe('Popover', () => {
       );
       cy.get('#smooth-trigger').focus().realPress('Enter');
       cy.get('#smooth-button').should('be.focused');
-      // The popover and the scroll container scroll smoothly, so the button is in view once both scrolls have ended.
-      cy.get('#smooth-surface').should($surface => {
+      // The focus call scrolls the popover and the scroll container at once, also with smooth scrolling, so the button
+      // is in view as soon as it has the focus.
+      cy.get('#smooth-surface').then($surface => {
         const scrollContainer = $surface.find('#smooth-scroll-container')[0];
         expect(scrollContainer.scrollTop).to.be.greaterThan(0);
         expectInView($surface.find('#smooth-button')[0], [scrollContainer, $surface[0]]);

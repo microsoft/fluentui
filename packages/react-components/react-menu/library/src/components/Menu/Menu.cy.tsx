@@ -42,9 +42,6 @@ const mount = (element: JSXElement) => {
   mountBase(<FluentProvider theme={teamsLightTheme}>{element}</FluentProvider>);
 };
 
-// This test waits for a smooth scroll, which needs animation frames. In headless Electron on Linux without video, a
-// Cypress screenshot, such as the one taken when a test fails, slows animation frames to about one per second for the
-// rest of the spec file (fixed by cypress-io/cypress#35466 in Cypress 16.4.0), so this test runs first.
 describe('Menu with smooth scrolling', () => {
   it('scrolls to the element in a closed shadow root when the menu and its container scroll smoothly', () => {
     // A scroll from script cannot reach the button in the closed shadow root, so the browser's own focus scroll has to
@@ -92,8 +89,9 @@ describe('Menu with smooth scrolling', () => {
         expect(scrollTop).to.be.greaterThan(0);
         cy.get('#scrolled-trigger').realPress('Enter');
         cy.get('#scrolled-host').should('be.focused');
-        // The menu scrolls smoothly, so the button is in view once that scroll has ended.
-        cy.get('#scrolled-popover').should($popover => {
+        // The focus call scrolls the menu at once, also with smooth scrolling, so the button is in view as soon as it
+        // has the focus.
+        cy.get('#scrolled-popover').then($popover => {
           const popoverRect = $popover[0].getBoundingClientRect();
           const buttonRect = (delegatedButton as HTMLButtonElement).getBoundingClientRect();
           expect(delegatedButton?.matches(':focus')).to.equal(true);
