@@ -38,6 +38,7 @@ describe(`beachball configs`, () => {
   it(`should generate shared config`, () => {
     expect(sharedConfig).toEqual({
       access: 'public',
+      branch: 'master',
       changehint: "Run 'yarn change' to generate a change file",
       commit: false,
       disallowedChangeTypes: ['major'],
@@ -230,18 +231,20 @@ describe('prerelease package tags', () => {
       semver.prerelease(packageJson.version),
   );
 
+  // Any prerelease package must explicitly declare its prerelease tag in both `beachball.tag`
+  // (for beachball) and `publishConfig.tag` (for ESRP publishing). The duplication is unfortunate,
+  // but it's trivially validated here and is the easiest way to ensure the same tag is used
+  // in both contexts. (shared.config.ts also removes the )
   it.each(prereleasePackages)(
     '$packageJson.name configures the prerelease tag for Beachball and ESRP',
     ({ packageJson }) => {
-      // The tag must be consistently configured in two different places
       const tag = packageJson.beachball?.tag;
-      // beachball.tag is used by beachball sync
       expect(tag).toEqual(expect.any(String));
-      // publishConfig.tag is used when publishing to npm via ESRP
       expect(packageJson.publishConfig).toEqual(expect.objectContaining({ tag }));
     },
   );
 
+  // See comment in shared.config.ts for why this is needed
   describe('prepublish hook', () => {
     const prepublish = sharedConfig.hooks.prepublish;
     if (!prepublish) {
