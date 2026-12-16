@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: Tooltip hides at once when its trigger loses focus, also when the pointer leaves right after",
+  "packageName": "@fluentui/react-tooltip",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
