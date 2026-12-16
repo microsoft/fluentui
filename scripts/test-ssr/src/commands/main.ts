@@ -65,7 +65,8 @@ type StoryFilterResult = {
 export function getStoriesPaths(options: MainParams): StoryFilterResult {
   const { exclude, stories } = options;
   const root = process.cwd();
-  const absoluteExcludedStoriesPath = exclude.map(excludePath => path.resolve(root, excludePath));
+  const toMatchPath = (filePath: string) => filePath.split(path.sep).join(path.posix.sep);
+  const absoluteExcludedStoriesPath = exclude.map(excludePath => toMatchPath(path.resolve(root, excludePath)));
 
   const { allowedStories, excludedStories } = globSync(stories, { windowsPathsNoEscape: process.platform === 'win32' })
     .sort((a, b) => a.localeCompare(b, 'en'))
@@ -77,7 +78,7 @@ export function getStoriesPaths(options: MainParams): StoryFilterResult {
 
         const absoluteStoriesPath = path.resolve(root, storyPath);
 
-        const isExcludedPath = match.isMatch(absoluteStoriesPath, absoluteExcludedStoriesPath);
+        const isExcludedPath = match.isMatch(toMatchPath(absoluteStoriesPath), absoluteExcludedStoriesPath);
 
         if (isExcludedPath) {
           acc.excludedStories.push(absoluteStoriesPath);

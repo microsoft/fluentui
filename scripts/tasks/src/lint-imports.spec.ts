@@ -45,17 +45,21 @@ describe('example import linting', () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  it.each([path.posix, path.win32])(
-    'allows relative imports in ShadowDOM examples with $sep separators',
-    async paths => {
-      jest
-        .mocked(globSync)
-        .mockReturnValue([paths.join(process.cwd(), 'src', 'ShadowDOM', 'ShadowDOM.Button.Example.tsx')]);
+  it('allows relative imports in ShadowDOM examples with native separators', async () => {
+    jest.mocked(globSync).mockReturnValue([path.join(root, 'src', 'ShadowDOM', 'ShadowDOM.Button.Example.tsx')]);
 
-      await expect(lintImportTaskAll()).resolves.toBeUndefined();
-      expect(console.error).not.toHaveBeenCalled();
-    },
-  );
+    await expect(lintImportTaskAll()).resolves.toBeUndefined();
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  (process.platform === 'win32' ? it.skip : it)('preserves literal backslashes in POSIX file paths', async () => {
+    const file = path.join(root, 'src', 'Literal\\Name.ts');
+    fs.writeFileSync(file, "import { helper } from './ShadowDOM/ShadowHelper';");
+    jest.mocked(globSync).mockReturnValue([file]);
+
+    await expect(lintImportTaskAll()).resolves.toBeUndefined();
+    expect(console.error).not.toHaveBeenCalled();
+  });
 
   it('still rejects relative imports in ordinary examples', async () => {
     jest.mocked(globSync).mockReturnValue([path.join(process.cwd(), 'src', 'Button', 'Button.Example.tsx')]);

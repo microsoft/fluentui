@@ -142,8 +142,7 @@ function lintImports(
       exportDefault: { count: 0, matches: {} },
     };
 
-    for (const nativeFile of files) {
-      const file = nativeFile.replace(/\\/g, '/');
+    for (const file of files) {
       const isExample = file.includes('.Example.') && !file.includes('.scss');
 
       if (!file.includes('.test.ts')) {
@@ -277,7 +276,7 @@ function lintImports(
       const isScss = importPath.endsWith('.scss');
       // Shadow DOM stories are just for manual review/testing
       // and not published to the doc site.
-      const isShadowDomExample = filePath.includes('ShadowDOM/ShadowDOM.');
+      const isShadowDomExample = filePath.split(path.sep).join(path.posix.sep).includes('ShadowDOM/ShadowDOM.');
 
       const isExcluded = isScss || isShadowDomExample;
 

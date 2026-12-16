@@ -38,10 +38,17 @@ describe('SSR story discovery', () => {
     });
   });
 
+  (process.platform === 'win32' ? it.skip : it)('preserves POSIX escapes in exclusion patterns', () => {
+    expect(getStoriesPaths({ stories: '**/*.stories.ts*', exclude: ['**/Button\\[Primary\\].stories.tsx'] })).toEqual({
+      allowedStories: [path.join(root, 'Button.stories.tsx'), path.join(root, 'nested', 'Nested.stories.tsx')],
+      excludedStories: [path.join(root, 'Button[Primary].stories.tsx')],
+    });
+  });
+
   (process.platform === 'win32' ? it : it.skip)('accepts native Windows pattern separators', () => {
-    expect(getStoriesPaths({ stories: '**\\Nested.stories.tsx', exclude: [] })).toEqual({
-      allowedStories: [path.join(root, 'nested', 'Nested.stories.tsx')],
-      excludedStories: [],
+    expect(getStoriesPaths({ stories: '**\\*.stories.ts*', exclude: ['**\\nested\\**'] })).toEqual({
+      allowedStories: [path.join(root, 'Button.stories.tsx'), path.join(root, 'Button[Primary].stories.tsx')],
+      excludedStories: [path.join(root, 'nested', 'Nested.stories.tsx')],
     });
   });
 });
