@@ -61,6 +61,18 @@ describe('example import linting', () => {
     expect(console.error).not.toHaveBeenCalled();
   });
 
+  (process.platform === 'win32' ? it.skip : it)(
+    'does not treat a POSIX backslash as a ShadowDOM directory',
+    async () => {
+      const file = path.join(root, 'src', 'ShadowDOM\\ShadowDOM.Button.Example.tsx');
+      fs.writeFileSync(file, "import { helper } from './ShadowDOM/ShadowHelper';\nexport const Example = helper;");
+      jest.mocked(globSync).mockReturnValue([file]);
+
+      await expect(lintImportTaskAll()).rejects.toThrow('lint failed');
+      expect(console.error).toHaveBeenCalledWith(expect.stringContaining('example files are using relative imports'));
+    },
+  );
+
   it('still rejects relative imports in ordinary examples', async () => {
     jest.mocked(globSync).mockReturnValue([path.join(process.cwd(), 'src', 'Button', 'Button.Example.tsx')]);
 

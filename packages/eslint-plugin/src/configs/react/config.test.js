@@ -1,5 +1,8 @@
 // @ts-check
 const { Linter } = require('eslint');
+
+jest.mock('@fluentui/eslint-plugin-react-components', () => ({}), { virtual: true });
+
 const config = require('./config');
 
 describe('React Griffel configuration', () => {
