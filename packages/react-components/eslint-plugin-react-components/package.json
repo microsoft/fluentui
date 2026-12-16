@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@swc/helpers": "^0.5.1",
-    "@typescript-eslint/utils": "^8.75.0"
+    "@typescript-eslint/utils": "8.58.0"
   },
   "peerDependencies": {
     "eslint": "^8.57.0 || ^9.0.0",

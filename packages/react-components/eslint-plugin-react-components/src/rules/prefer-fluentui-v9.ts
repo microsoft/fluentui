@@ -11,7 +11,6 @@ type MessageIds = 'replaceFluent8With9' | 'replaceIconWithJsx' | 'replaceStackWi
 export const rule = createRule<Options, MessageIds>({
   name: RULE_NAME,
   meta: {
-    defaultOptions: [],
     type: 'problem',
     docs: {
       description: 'This rule ensures the use of Fluent UI v9 counterparts for Fluent UI v8 components.',
@@ -24,6 +23,7 @@ export const rule = createRule<Options, MessageIds>({
       replaceFocusZoneWithTabster: `Avoid using {{ fluent8 }} from '@fluentui/react', as this package has already migrated to Fluent UI 9. Use the equivalent [Tabster](https://tabster.io/) hook instead.`,
     },
   },
+  defaultOptions: [],
   create(context) {
     /**
      * Reports a migration warning for a given component name and AST node.
