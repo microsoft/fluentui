@@ -52,6 +52,27 @@ describe('example import linting', () => {
     expect(console.error).not.toHaveBeenCalled();
   });
 
+  it('discovers real native paths and rejects only ordinary examples', async () => {
+    jest.mocked(globSync).mockImplementation(jest.requireActual<typeof import('glob')>('glob').globSync);
+
+    await expect(lintImportTaskAll()).rejects.toThrow('lint failed');
+    expect(globSync).toHaveReturnedWith(
+      expect.arrayContaining([
+        path.join(root, 'src', 'Button', 'Button.Example.tsx'),
+        path.join(root, 'src', 'ShadowDOM', 'ShadowDOM.Button.Example.tsx'),
+      ]),
+    );
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining(path.join('Button', 'Button.Example.tsx')));
+    expect(console.error).not.toHaveBeenCalledWith(
+      expect.stringContaining(path.join('ShadowDOM', 'ShadowDOM.Button.Example.tsx')),
+    );
+
+    fs.rmSync(path.join(root, 'src', 'Button'), { recursive: true });
+    jest.mocked(console.error).mockClear();
+    await expect(lintImportTaskAll()).resolves.toBeUndefined();
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
   (process.platform === 'win32' ? it.skip : it)('preserves literal backslashes in POSIX file paths', async () => {
     const file = path.join(root, 'src', 'Literal\\Name.ts');
     fs.writeFileSync(file, "import { helper } from './ShadowDOM/ShadowHelper';");

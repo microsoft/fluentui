@@ -16,7 +16,7 @@
   "dependencies": {
     "@swc/helpers": "^0.5.1",
     "fast-glob": "^3.3.3",
-    "ts-morph": "^26.0.0",
+    "ts-morph": "^25.0.1",
     "yargs": "^17.7.2"
   },
   "devDependencies": {
