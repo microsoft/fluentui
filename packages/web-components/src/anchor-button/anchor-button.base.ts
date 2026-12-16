@@ -24,6 +24,14 @@ export class BaseAnchor extends FASTElement {
   private attributeQueue?: Set<string>;
 
   /**
+   * The element identity. This static property should NOT be overridden by subclasses. It is designed to provide an
+   * unambiguous name for the custom element and its subclass custom elements, regardless of their tag names.
+   * @readonly
+   * @internal
+   */
+  static readonly elementIdentity = 'link';
+
+  /**
    * The internal {@link https://developer.mozilla.org/docs/Web/API/ElementInternals | `ElementInternals`} instance for the component.
    *
    * @internal
