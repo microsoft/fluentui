@@ -4,7 +4,7 @@ import type { ExtractorMessageCategory, ExtractorResult } from '@microsoft/api-e
 import { workspaceRoot } from '@nx/devkit';
 import chalk from 'chalk';
 import { isCI } from 'ci-info';
-import * as glob from 'glob';
+import { globSync } from 'glob';
 import { ApiExtractorOptions, TaskFunction, apiExtractorVerifyTask, logger, series, task } from 'just-scripts';
 import type * as ApiExtractorTypes from 'just-scripts/src/tasks/apiExtractorTypes';
 
@@ -177,8 +177,8 @@ function getConfig() {
     configName: string,
   ];
 
-  const configs: Config[] = glob
-    .sync(path.join(process.cwd(), 'config/api-extractor*.json'))
+  const configs: Config[] = globSync('config/api-extractor*.json', { cwd: process.cwd(), absolute: true })
+    .sort((a, b) => a.localeCompare(b, 'en'))
     .map(configPath => [configPath, configPath.replace(/.*\bapi-extractor(?:\.(.*))?\.json$/, '$1') || 'default']);
 
   const configsToExecute = configs.filter(([, configName]) => configName !== 'local');

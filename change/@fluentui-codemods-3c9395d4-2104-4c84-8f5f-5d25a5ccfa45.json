@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "Update glob and preserve codemod and configuration file discovery.",
+  "packageName": "@fluentui/codemods",
+  "email": "223556219+Copilot@users.noreply.github.com"
+}

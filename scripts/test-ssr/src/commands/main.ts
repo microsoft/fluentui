@@ -3,7 +3,7 @@ import * as path from 'path';
 
 import { launch } from '@fluentui/scripts-puppeteer';
 import chalk from 'chalk';
-import * as glob from 'glob';
+import { globSync } from 'glob';
 import * as match from 'micromatch';
 import type { Browser } from 'puppeteer';
 import * as React from 'react';
@@ -67,26 +67,28 @@ function getStoriesPaths(options: MainParams): StoryFilterResult {
   const root = process.cwd();
   const absoluteExcludedStoriesPath = exclude.map(excludePath => path.resolve(root, excludePath));
 
-  const { allowedStories, excludedStories } = glob.sync(stories).reduce<StoryFilterResult>(
-    (acc, storyPath) => {
-      if (storyPath.includes('index.stories.ts')) {
+  const { allowedStories, excludedStories } = globSync(stories, { windowsPathsNoEscape: true })
+    .sort((a, b) => a.localeCompare(b, 'en'))
+    .reduce<StoryFilterResult>(
+      (acc, storyPath) => {
+        if (storyPath.includes('index.stories.ts')) {
+          return acc;
+        }
+
+        const absoluteStoriesPath = path.resolve(root, storyPath);
+
+        const isExcludedPath = match.isMatch(absoluteStoriesPath, absoluteExcludedStoriesPath);
+
+        if (isExcludedPath) {
+          acc.excludedStories.push(absoluteStoriesPath);
+          return acc;
+        }
+
+        acc.allowedStories.push(absoluteStoriesPath);
         return acc;
-      }
-
-      const absoluteStoriesPath = path.resolve(root, storyPath);
-
-      const isExcludedPath = match.isMatch(absoluteStoriesPath, absoluteExcludedStoriesPath);
-
-      if (isExcludedPath) {
-        acc.excludedStories.push(absoluteStoriesPath);
-        return acc;
-      }
-
-      acc.allowedStories.push(absoluteStoriesPath);
-      return acc;
-    },
-    { allowedStories: [], excludedStories: [] },
-  );
+      },
+      { allowedStories: [], excludedStories: [] },
+    );
 
   // Log the results
   if (allowedStories.length > 0) {

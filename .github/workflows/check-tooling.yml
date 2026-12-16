@@ -30,6 +30,12 @@ jobs:
 
       - run: yarn install --immutable
 
+      - name: Check report file discovery on Linux and Windows
+        run: yarn nx run visual-regression-assert:test --runInBand
+
+      - name: Check codemod file discovery on Linux and Windows
+        run: yarn nx run codemods:just -- jest --runInBand --testNamePattern=file.discovery
+
       - run: yarn nx run scripts-executors:test --testNamePattern='smoke test'
 
       - run: yarn nx run workspace-plugin:test --testNamePattern='prepare-initial-release generator'
