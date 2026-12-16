@@ -192,6 +192,7 @@ extends:
                     --config "$BEACHBALL_CONFIG" \
                     -b "origin/$BRANCH_PATH"
                 displayName: Pack packages
+                name: packPackages
                 condition: and(succeeded(), not(${{ parameters.dryRun }}))
                 env:
                   BEACHBALL_CONFIG: ${{ parameters.beachballConfig }}

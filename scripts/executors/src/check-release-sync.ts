@@ -1,17 +1,22 @@
-import { spawnSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
+import path from 'path';
 
 import { getAllPackageInfo } from '@fluentui/scripts-monorepo';
+import { normalizePath, workspaceRoot } from '@nx/devkit';
+import type { BeachballConfig } from 'beachball';
 import * as semver from 'semver';
 import yargs from 'yargs';
 
 /**
- * Read-only diagnosis of drift between the local repo and the npm registry.
+ * Read-only diagnosis of drift between a release's packages and the public npm registry.
  *
  * Used by the `release-recovery` skill to work out what a failed release left behind.
  *
- * The failure mode that matters is `npm-ahead`: the package was published but the version bump never
- * reached the repo. That is the "publish succeeded, git push failed" desync, and it is what recovery
- * repairs.
+ * The failure mode of interest is `npm-ahead`: npm's selected dist-tag is newer than the selected ref's
+ * version. This can indicate the "publish succeeded, git push failed" desync, where the package was
+ * published but the version bump never reached the target branch. However, an older checkout or a
+ * later release can produce the same result. This alone does not establish that recovery is needed.
+ * Exact published versions, changelogs and change files must be verified separately.
  *
  * Missing release tags can also be reported via `--check-tags`, but they are informational only.
  * Recovery deliberately does NOT recreate them: a recovery commit is not the commit the release was
@@ -36,7 +41,7 @@ interface PackageStatus {
 
 /**
  * Outcome of a registry lookup. A missing version is only meaningful when the lookup itself
- * succeeded, so "package is not published" and "we could not reach the registry" have to stay
+ * succeeded, so "version is not published under this dist-tag" and "we could not reach the registry" have to stay
  * distinguishable - otherwise a flaky registry silently reports healthy packages as unreleased.
  */
 type RegistryLookup = { ok: true; version?: string } | { ok: false; reason: string };
@@ -46,7 +51,7 @@ function isRetriableStatus(status: number | undefined): boolean {
   return status === 408 || status === 429 || (status !== undefined && status >= 500);
 }
 
-/** Read one tagged version, keeping missing packages distinct from registry failures. */
+/** Read one tagged version, keeping unpublished versions distinct from registry failures. */
 async function requestTaggedVersion(name: string, distTag: string): Promise<RegistryLookup> {
   const url = `https://registry.npmjs.org/${name.replace('/', '%2F')}`;
   let body: string;
@@ -55,7 +60,7 @@ async function requestTaggedVersion(name: string, distTag: string): Promise<Regi
     const response = await fetch(url, { signal: AbortSignal.timeout(20000) });
     if (response.status !== 200) {
       await response.body?.cancel();
-      // A 404 is a real answer: the package has never been published.
+      // A 404 is a real answer: the package was not found.
       return response.status === 404
         ? { ok: true, version: undefined }
         : { ok: false, reason: `registry responded HTTP ${response.status}` };
@@ -72,7 +77,14 @@ async function requestTaggedVersion(name: string, distTag: string): Promise<Regi
   }
 
   try {
-    const version: unknown = JSON.parse(body)?.['dist-tags']?.[distTag];
+    const distTags: Record<string, unknown> | undefined = JSON.parse(body)?.['dist-tags'];
+    if (!distTags || typeof distTags !== 'object' || Array.isArray(distTags)) {
+      return { ok: false, reason: 'registry returned a malformed response' };
+    }
+    const version = distTags[distTag];
+    if (version === undefined) {
+      return { ok: true, version: undefined };
+    }
     if (typeof version !== 'string' || !version) {
       return { ok: false, reason: `registry response has no valid "${distTag}" dist-tag` };
     }
@@ -155,65 +167,89 @@ function getRemoteTags(remote: string): Set<string> | undefined {
 }
 
 export interface CheckReleaseSyncOptions {
+  ref: string;
+  config: string;
   remote: string;
   json: boolean;
   concurrency: number;
-  ref?: string;
   checkTags: boolean;
 }
 
 /**
- * Read package versions and dist-tags either from the working tree or, when `ref` is given, from a git ref.
+ * Read package versions and effective dist-tags using the working tree's repository beachball config.
  *
- * Reading from a ref matters: running the diagnosis on a stale checkout makes every package that
- * has been released since look like a desync. Pointing at `upstream/master` removes that trap.
+ * When the specified ref differs from HEAD, read package versions and beachball configs from that ref.
+ * (Must assume `options.config` is unchanged since it's loaded with `require()`.)
  */
-function getLocalVersions(ref: string | undefined): Array<{ name: string; localVersion: string; distTag: string }> {
-  const allPackages = getAllPackageInfo();
-
-  const publicPackages = Object.values(allPackages)
-    .filter(info => !info.packageJson.private)
-    .sort((a, b) => a.packageJson.name.localeCompare(b.packageJson.name));
-
-  if (!ref) {
-    return publicPackages.map(info => ({
-      name: info.packageJson.name,
-      localVersion: info.packageJson.version,
-      distTag: info.packageJson.beachball?.tag ?? 'latest',
-    }));
+function getLocalVersions(
+  options: CheckReleaseSyncOptions,
+): Array<{ name: string; localVersion: string; distTag: string }> {
+  const gitOptions = { cwd: workspaceRoot, encoding: 'utf8' } as const;
+  const ref = execFileSync(
+    'git',
+    ['rev-parse', '--verify', '--end-of-options', `${options.ref}^{commit}`],
+    gitOptions,
+  ).trim();
+  const head = execFileSync('git', ['rev-parse', '--verify', 'HEAD'], gitOptions).trim();
+  const useRefPackageJson = ref !== head;
+  if (useRefPackageJson) {
+    console.warn(
+      `\n[WARN] --ref "${options.ref}" (${ref}) differs from HEAD (${head}).\n` +
+        'Reading package versions and Beachball settings from --ref, but assuming the repository ' +
+        'Beachball config is unchanged from the working tree.\n',
+    );
   }
 
-  return publicPackages.flatMap(info => {
-    const gitPath = `${info.packagePath.replace(/\\/g, '/')}/package.json`;
-    const result = spawnSync('git', ['show', `${ref}:${gitPath}`], { encoding: 'utf8' });
+  const config: BeachballConfig & { scope: string[] } = require(path.resolve(workspaceRoot, options.config));
+  const scopedPaths = new Set(config.scope.map(normalizePath));
+  const includedPackages = Object.values(getAllPackageInfo())
+    .filter(info => !info.packageJson.private && scopedPaths.has(normalizePath(info.packagePath)))
+    .sort((a, b) => a.packageJson.name.localeCompare(b.packageJson.name));
 
-    if (result.status !== 0) {
-      // Package does not exist on that ref yet - not a desync, just newer than the ref.
-      return [];
+  if (!includedPackages.length) {
+    throw new Error('No publishable packages matched the release scope in the working tree');
+  }
+
+  return includedPackages.flatMap(({ packageJson: info, packagePath }) => {
+    let packageJson: { version: string; beachball?: BeachballConfig } = info;
+    if (useRefPackageJson) {
+      const gitPath = `${normalizePath(packagePath)}/package.json`;
+      const result = spawnSync('git', ['show', `${ref}:${gitPath}`], gitOptions);
+      if (result.status !== 0) {
+        // Package may be added/deleted/renamed
+        console.warn(
+          `[WARN] Skipping ${info.name}: could not read ${gitPath} at ${options.ref}: ` +
+            (result.error?.message ?? result.stderr.trim()),
+        );
+        return [];
+      }
+      packageJson = JSON.parse(result.stdout);
     }
 
-    try {
-      const packageJson = JSON.parse(result.stdout);
-      return [
-        {
-          name: info.packageJson.name,
-          localVersion: packageJson.version,
-          distTag: packageJson.beachball?.tag ?? 'latest',
-        },
-      ];
-    } catch {
-      return [];
+    const localVersion = packageJson.version;
+    if (typeof localVersion !== 'string') {
+      throw new Error(`Missing or invalid package version for ${info.name} at ${options.ref}`);
     }
+
+    // Get the effective dist-tag (this is an unfortunate duplication of logic from beachball since
+    // we shouldn't import its internal helpers)
+    const distTag =
+      (packageJson.beachball?.tag ?? config.tag) ||
+      (packageJson.beachball?.defaultNpmTag ?? config.defaultNpmTag) ||
+      'latest';
+    if (typeof distTag !== 'string' || !distTag) {
+      throw new Error(`Invalid npm dist-tag for ${info.name}`);
+    }
+    return [{ name: info.name, localVersion, distTag }];
   });
 }
 
 /** Compare repository versions with the same npm dist-tags used by beachball publish. */
 export async function checkReleaseSync(options: CheckReleaseSyncOptions): Promise<void> {
-  const publicPackages = getLocalVersions(options.ref);
+  const publicPackages = getLocalVersions(options);
 
   if (!options.json) {
-    const source = options.ref ? `git ref "${options.ref}"` : 'the working tree';
-    console.log(`Checking ${publicPackages.length} public package(s) from ${source} against the npm registry...\n`);
+    console.log(`Checking ${publicPackages.length} public package(s) at ${options.ref} against the npm registry...\n`);
   }
 
   const remoteTags = options.checkTags ? getRemoteTags(options.remote) : undefined;
@@ -255,9 +291,9 @@ export async function checkReleaseSync(options: CheckReleaseSyncOptions): Promis
     if (npmVersion === pkg.localVersion) {
       result.status = 'in-sync';
     } else if (semver.valid(npmVersion) && semver.valid(pkg.localVersion)) {
-      // Direction matters. `npm-ahead` means the registry has a version the repo never recorded,
-      // which is the desync a failed release leaves behind. `repo-ahead` is normal and benign -
-      // it just means the registry's official dist-tag lags unreleased work in the repo.
+      // Direction matters. `npm-ahead` means the registry's selected dist-tag is newer than the
+      // selected ref's version, which can indicate the desync a failed release leaves behind.
+      // `repo-ahead` is normal and benign: the selected dist-tag may lag unreleased work.
       result.status = semver.gt(npmVersion, pkg.localVersion) ? 'npm-ahead' : 'repo-ahead';
     } else {
       result.status = 'error';
@@ -282,6 +318,7 @@ export async function checkReleaseSync(options: CheckReleaseSyncOptions): Promis
       JSON.stringify(
         {
           generatedAt: new Date().toISOString(),
+          ref: options.ref,
           remote: options.remote,
           totals: {
             checked: statuses.length,
@@ -309,7 +346,7 @@ export async function checkReleaseSync(options: CheckReleaseSyncOptions): Promis
   console.log(`  in sync:        ${statuses.filter(s => s.status === 'in-sync').length}`);
   console.log(`  npm ahead:      ${npmAhead.length}   <- needs recovery`);
   console.log(`  repo ahead:     ${repoAhead.length}   (normal: unreleased work)`);
-  console.log(`  never released: ${statuses.filter(s => s.status === 'unpublished').length}`);
+  console.log(`  unpublished:    ${statuses.filter(s => s.status === 'unpublished').length}`);
   console.log(`  not checked:    ${errored.length}   (registry error or unparseable version)`);
   if (options.checkTags) {
     console.log(`  missing tags:   ${remoteTags ? missingTags.length : 'n/a'}   (informational only)`);
@@ -358,6 +395,16 @@ export async function checkReleaseSync(options: CheckReleaseSyncOptions): Promis
 
 if (require.main === module) {
   const argv = yargs
+    .option('ref', {
+      type: 'string',
+      describe: 'Git ref whose package versions should be compared with npm',
+      demandOption: true,
+    })
+    .option('config', {
+      type: 'string',
+      describe: 'Selected Beachball release configuration in the working tree',
+      demandOption: true,
+    })
     .option('remote', {
       type: 'string',
       describe: 'Git remote to check tags against',
@@ -373,12 +420,6 @@ if (require.main === module) {
       describe: 'Maximum parallel registry requests',
       default: 12,
     })
-    .option('ref', {
-      type: 'string',
-      describe:
-        'Read package versions and dist-tags from this git ref instead of the working tree. Use the up-to-date ' +
-        'release branch (e.g. upstream/master) to avoid false positives from a stale checkout.',
-    })
     .option('check-tags', {
       type: 'boolean',
       describe:
@@ -389,10 +430,11 @@ if (require.main === module) {
     .strict().argv;
 
   checkReleaseSync({
+    ref: argv.ref,
+    config: argv.config,
     remote: argv.remote,
     json: argv.json,
     concurrency: argv.concurrency,
-    ref: argv.ref,
     checkTags: argv['check-tags'],
   }).catch(err => {
     console.error('Failed to check release sync state:', err);

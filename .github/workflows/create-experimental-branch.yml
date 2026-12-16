@@ -18,7 +18,7 @@ jobs:
         env:
           FEATURE_NAME: ${{ github.event.inputs.feature-name }}
         # Regex for kebab-case: lowercase letters, numbers, and dashes. Must not start/end with dash.
-        # Must quote FEATURE_NAME to prevent arbitary shell expansion.
+        # Must quote FEATURE_NAME to prevent arbitrary shell expansion.
         run: |
           if [[ ! "$FEATURE_NAME" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
             echo "::error::Invalid feature name '$FEATURE_NAME'. It must be dash-case (e.g., foo-bar, no spaces, no camelCase)."
