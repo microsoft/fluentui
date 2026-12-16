@@ -5149,7 +5149,7 @@ exports[`VerticalBarChart - mouse events Should render callout correctly on mous
                 class="fui-cart__calloutContentY"
                 style="color: blue; font-size: var(--fontSizeHero700); line-height: var(--lineHeightHero700);"
               >
-                50,000
+                20%
               </div>
             </div>
           </div>
