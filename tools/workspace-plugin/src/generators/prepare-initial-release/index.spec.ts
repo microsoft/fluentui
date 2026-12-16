@@ -162,7 +162,7 @@ describe('prepare-initial-release generator', () => {
 
         expect(utils.docsite.pkgJson().dependencies).toEqual(
           expect.objectContaining({
-            '@proj/react-one-compat': '*',
+            '@proj/react-one-compat': 'workspace:^',
           }),
         );
 
@@ -227,7 +227,7 @@ describe('prepare-initial-release generator', () => {
 
         expect(utils.docsite.pkgJson().dependencies).toEqual(
           expect.objectContaining({
-            '@proj/react-one-compat': '*',
+            '@proj/react-one-compat': 'workspace:^',
           }),
         );
       });
@@ -262,7 +262,7 @@ describe('prepare-initial-release generator', () => {
 
         expect(utils.docsite.pkgJson().dependencies).toEqual(
           expect.objectContaining({
-            '@proj/react-one-preview': '*',
+            '@proj/react-one-preview': 'workspace:^',
           }),
         );
 
@@ -327,7 +327,7 @@ describe('prepare-initial-release generator', () => {
 
         expect(utils.docsite.pkgJson().dependencies).toEqual(
           expect.objectContaining({
-            '@proj/react-one-preview': '*',
+            '@proj/react-one-preview': 'workspace:^',
           }),
         );
       });
@@ -521,7 +521,7 @@ describe('prepare-initial-release generator', () => {
 
         // v9 vr-tests
         const vrTestDeps = utils.vrTest.pkgJson().dependencies ?? {};
-        expect(vrTestDeps).toEqual(expect.objectContaining({ '@proj/react-one': '>=9.0.0-alpha' }));
+        expect(vrTestDeps).toEqual(expect.objectContaining({ '@proj/react-one': 'workspace:^' }));
         expect(vrTestDeps[`@proj/${projectName}`]).toEqual(undefined);
         expect(tree.read('apps/vr-tests-react-components/src/stories/One.stories.tsx', 'utf-8')).toEqual(
           expect.stringContaining(stripIndents`
@@ -532,7 +532,7 @@ describe('prepare-initial-release generator', () => {
 
         // react-components suite
         expect(utils.suite.pkgJson().dependencies).toEqual(
-          expect.objectContaining({ '@proj/react-one': '9.0.0-alpha.0' }),
+          expect.objectContaining({ '@proj/react-one': 'workspace:*' }),
         );
         expect(tree.read('packages/react-components/react-components/src/index.ts', 'utf-8')).toEqual(
           expect.stringContaining(stripIndents`
@@ -609,7 +609,7 @@ describe('prepare-initial-release generator', () => {
         expect(dependencies[`@proj/${projectName}`]).toEqual(undefined);
         expect(dependencies).toEqual(
           expect.objectContaining({
-            '@proj/react-components': '*',
+            '@proj/react-components': 'workspace:^',
           }),
         );
 

@@ -84,7 +84,7 @@ function initialRelease(tree: Tree, options: NormalizedSchema) {
 
   updateJson<PackageJson>(tree, docsite.paths.packageJson, json => {
     json.dependencies = json.dependencies ?? {};
-    json.dependencies[options.npmPackageName] = '*';
+    json.dependencies[options.npmPackageName] = 'workspace:^';
     return json;
   });
 
@@ -213,7 +213,7 @@ async function stableRelease(tree: Tree, options: NormalizedSchema & { isSplitPr
   });
   updateJson<PackageJson>(tree, reactComponentsProject.paths.packageJson, json => {
     json.dependencies = json.dependencies ?? {};
-    json.dependencies[newPackage.npmName] = newPackage.version;
+    json.dependencies[newPackage.npmName] = 'workspace:*';
     return json;
   });
 
@@ -291,10 +291,7 @@ async function stableRelease(tree: Tree, options: NormalizedSchema & { isSplitPr
     updateJson<PackageJson>(tree, reactComponentsVrTestsProject.paths.packageJson, json => {
       json.dependencies = json.dependencies ?? {};
       delete json.dependencies[currentPackage.npmName];
-      // when going from preview to stable, package version changes to `9.0.0-alpha` in order to beachball properly bump to `9.0.0` stable.
-      // thus dependency on the package within workspace packages cannot use `*` but `>=9.0.0-alpha`
-      // on CI (release,pr) this is being checked normalized via [normalize-package-dependencies generator](tools/workspace-plugin/src/generators/normalize-package-dependencies/index.ts)
-      json.dependencies[newPackage.npmName] = '>=9.0.0-alpha';
+      json.dependencies[newPackage.npmName] = 'workspace:^';
       return json;
     });
     visitNotIgnoredFiles(
@@ -319,7 +316,7 @@ async function stableRelease(tree: Tree, options: NormalizedSchema & { isSplitPr
       updateJson<PackageJson>(tree, joinPathFragments(projectConfig.projectConfig.root, 'package.json'), json => {
         json.dependencies = json.dependencies ?? {};
         delete json.dependencies[currentPackage.npmName];
-        json.dependencies[suiteNpmProjectName] = '*';
+        json.dependencies[suiteNpmProjectName] = 'workspace:^';
         return json;
       });
     });
