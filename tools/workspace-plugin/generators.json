@@ -70,11 +70,6 @@
       "schema": "./src/generators/move-packages/schema.json",
       "description": "Generator move-packages"
     },
-    "normalize-package-dependencies": {
-      "implementation": "./src/generators/normalize-package-dependencies/index.ts",
-      "schema": "./src/generators/normalize-package-dependencies/schema.json",
-      "description": "Normalizes all projects dependencies within package.json (used on CI)"
-    },
     "verify-peer-dependencies": {
       "implementation": "./src/generators/verify-peer-dependencies/index.ts",
       "schema": "./src/generators/verify-peer-dependencies/schema.json",
@@ -84,21 +79,6 @@
       "implementation": "./src/generators/version-bump/index.ts",
       "schema": "./src/generators/version-bump/schema.json",
       "description": "Bumps packages. The allowed package bumps the same ones available from the official (used on CI)"
-    },
-    "dependency-mismatch": {
-      "implementation": "./src/generators/dependency-mismatch/index.ts",
-      "schema": "./src/generators/dependency-mismatch/schema.json",
-      "description": "Fixes any dependency mismatches caused by beachball scoping (used on CI)"
-    },
-    "rc-caret": {
-      "implementation": "./src/generators/rc-caret/index.ts",
-      "schema": "./src/generators/rc-caret/schema.json",
-      "description": "DEPRECATED: Short-lived workspace generator that converts pinned Fluent UI RC dependencies to be caret dependencies"
-    },
-    "migrate-fixed-versions": {
-      "implementation": "./src/generators/migrate-fixed-versions/index.ts",
-      "schema": "./src/generators/migrate-fixed-versions/schema.json",
-      "description": "DEPRECATED: Migrate converged package dependencies from carets to fixed versions"
     },
     "split-library-in-two": {
       "factory": "./src/generators/split-library-in-two/generator",

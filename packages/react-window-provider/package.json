@@ -18,7 +18,7 @@
     "clean": "yarn run -T just-scripts clean"
   },
   "dependencies": {
-    "@fluentui/set-version": "^8.2.24",
+    "@fluentui/set-version": "workspace:^",
     "tslib": "^2.1.0"
   },
   "peerDependencies": {

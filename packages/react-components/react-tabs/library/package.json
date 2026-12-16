@@ -12,12 +12,12 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@fluentui/react-context-selector": "^9.2.22",
-    "@fluentui/react-jsx-runtime": "^9.4.8",
-    "@fluentui/react-shared-contexts": "^9.26.5",
-    "@fluentui/react-tabster": "^9.26.20",
-    "@fluentui/react-theme": "^9.2.3",
-    "@fluentui/react-utilities": "^9.27.1",
+    "@fluentui/react-context-selector": "workspace:^",
+    "@fluentui/react-jsx-runtime": "workspace:^",
+    "@fluentui/react-shared-contexts": "workspace:^",
+    "@fluentui/react-tabster": "workspace:^",
+    "@fluentui/react-theme": "workspace:^",
+    "@fluentui/react-utilities": "workspace:^",
     "@griffel/react": "^1.5.32",
     "@swc/helpers": "^0.5.1"
   },

@@ -12,7 +12,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@fluentui/tokens": "1.0.0-alpha.25",
+    "@fluentui/tokens": "workspace:*",
     "@swc/helpers": "^0.5.1"
   },
   "beachball": {

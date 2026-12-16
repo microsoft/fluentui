@@ -22,8 +22,8 @@
     "start": "yarn run -T just-scripts dev:storybook"
   },
   "dependencies": {
-    "@fluentui/react": "^8.125.11",
-    "@fluentui/set-version": "^8.2.24",
+    "@fluentui/react": "workspace:^",
+    "@fluentui/set-version": "workspace:^",
     "tslib": "^2.1.0"
   }
 }

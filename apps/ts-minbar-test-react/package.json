@@ -5,7 +5,7 @@
   "description": "Testing Fluent UI React v8 compatibility for minimally supported TypeScript version",
   "license": "MIT",
   "dependencies": {
-    "@fluentui/react": "*"
+    "@fluentui/react": "workspace:^"
   },
   "scripts": {
     "type-check": "yarn run -T tsc -p .",

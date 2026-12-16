@@ -25,10 +25,10 @@
     "verify-packaging": "yarn run -T just-scripts verify-packaging"
   },
   "dependencies": {
-    "@fluentui/dom-utilities": "^2.3.10",
-    "@fluentui/merge-styles": "^8.6.16",
-    "@fluentui/react-window-provider": "^2.3.2",
-    "@fluentui/set-version": "^8.2.24",
+    "@fluentui/dom-utilities": "workspace:^",
+    "@fluentui/merge-styles": "workspace:^",
+    "@fluentui/react-window-provider": "workspace:^",
+    "@fluentui/set-version": "workspace:^",
     "tslib": "^2.1.0"
   },
   "peerDependencies": {

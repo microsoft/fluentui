@@ -2571,12 +2571,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/azure-themes@npm:*, @fluentui/azure-themes@npm:^8.6.154, @fluentui/azure-themes@workspace:packages/azure-themes":
+"@fluentui/azure-themes@workspace:^, @fluentui/azure-themes@workspace:packages/azure-themes":
   version: 0.0.0-use.local
   resolution: "@fluentui/azure-themes@workspace:packages/azure-themes"
   dependencies:
-    "@fluentui/react": "npm:^8.125.11"
-    "@fluentui/set-version": "npm:^8.2.24"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -2594,11 +2594,11 @@ __metadata:
     "@swc/helpers": "npm:^0.5.1"
     find-up: "npm:^5.0.0"
   peerDependencies:
-    "@fluentui/global-context": 9.0.0-beta.106
+    "@fluentui/global-context": "workspace:*"
   languageName: unknown
   linkType: soft
 
-"@fluentui/babel-preset-storybook-full-source@npm:^0.1.5, @fluentui/babel-preset-storybook-full-source@workspace:packages/react-components/babel-preset-storybook-full-source":
+"@fluentui/babel-preset-storybook-full-source@workspace:^, @fluentui/babel-preset-storybook-full-source@workspace:packages/react-components/babel-preset-storybook-full-source":
   version: 0.0.0-use.local
   resolution: "@fluentui/babel-preset-storybook-full-source@workspace:packages/react-components/babel-preset-storybook-full-source"
   dependencies:
@@ -2613,20 +2613,20 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/chart-docsite@workspace:apps/chart-docsite"
   dependencies:
-    "@fluentui/react-charts": "npm:*"
-    "@fluentui/react-storybook-addon": "npm:*"
-    "@fluentui/react-storybook-addon-export-to-sandbox": "npm:*"
+    "@fluentui/react-charts": "workspace:^"
+    "@fluentui/react-storybook-addon": "workspace:^"
+    "@fluentui/react-storybook-addon-export-to-sandbox": "workspace:^"
     react: "npm:19.2.0"
     react-dom: "npm:19.2.0"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
 
-"@fluentui/chart-utilities@npm:^1.1.41, @fluentui/chart-utilities@workspace:packages/charts/chart-utilities":
+"@fluentui/chart-utilities@workspace:^, @fluentui/chart-utilities@workspace:packages/charts/chart-utilities":
   version: 0.0.0-use.local
   resolution: "@fluentui/chart-utilities@workspace:packages/charts/chart-utilities"
   dependencies:
-    "@fluentui/set-version": "npm:^8.2.24"
+    "@fluentui/set-version": "workspace:^"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -2635,8 +2635,8 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/chart-web-components@workspace:packages/charts/chart-web-components"
   dependencies:
-    "@fluentui/tokens": "npm:^1.0.0-alpha.25"
-    "@fluentui/web-components": "npm:^3.2.7"
+    "@fluentui/tokens": "workspace:^"
+    "@fluentui/web-components": "workspace:^"
     "@microsoft/fast-web-utilities": "npm:^6.0.0"
     "@storybook/html": "npm:9.1.17"
     "@storybook/html-vite": "npm:9.1.17"
@@ -2699,10 +2699,10 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/component-selector-preview@workspace:packages/react-components/component-selector-preview/library"
   dependencies:
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -2717,11 +2717,11 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/date-time-utilities@npm:^8.6.11, @fluentui/date-time-utilities@workspace:packages/date-time-utilities":
+"@fluentui/date-time-utilities@workspace:^, @fluentui/date-time-utilities@workspace:packages/date-time-utilities":
   version: 0.0.0-use.local
   resolution: "@fluentui/date-time-utilities@workspace:packages/date-time-utilities"
   dependencies:
-    "@fluentui/set-version": "npm:^8.2.24"
+    "@fluentui/set-version": "workspace:^"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -2736,11 +2736,11 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fluentui/dom-utilities@npm:^2.3.10, @fluentui/dom-utilities@workspace:packages/dom-utilities":
+"@fluentui/dom-utilities@workspace:^, @fluentui/dom-utilities@workspace:packages/dom-utilities":
   version: 0.0.0-use.local
   resolution: "@fluentui/dom-utilities@workspace:packages/dom-utilities"
   dependencies:
-    "@fluentui/set-version": "npm:^8.2.24"
+    "@fluentui/set-version": "workspace:^"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -2759,7 +2759,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/eslint-plugin@npm:*, @fluentui/eslint-plugin@workspace:packages/eslint-plugin":
+"@fluentui/eslint-plugin@workspace:^, @fluentui/eslint-plugin@workspace:packages/eslint-plugin":
   version: 0.0.0-use.local
   resolution: "@fluentui/eslint-plugin@workspace:packages/eslint-plugin"
   dependencies:
@@ -2791,7 +2791,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/example-data@npm:*, @fluentui/example-data@npm:^8.4.25, @fluentui/example-data@workspace:packages/example-data":
+"@fluentui/example-data@workspace:^, @fluentui/example-data@workspace:packages/example-data":
   version: 0.0.0-use.local
   resolution: "@fluentui/example-data@workspace:packages/example-data"
   dependencies:
@@ -2799,12 +2799,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/fluent2-theme@npm:*, @fluentui/fluent2-theme@npm:^8.107.158, @fluentui/fluent2-theme@workspace:packages/fluent2-theme":
+"@fluentui/fluent2-theme@workspace:^, @fluentui/fluent2-theme@workspace:packages/fluent2-theme":
   version: 0.0.0-use.local
   resolution: "@fluentui/fluent2-theme@workspace:packages/fluent2-theme"
   dependencies:
-    "@fluentui/react": "npm:^8.125.11"
-    "@fluentui/set-version": "npm:^8.2.24"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -2843,16 +2843,16 @@ __metadata:
     "@eslint/compat": "npm:1.3.0"
     "@eslint/js": "npm:9.26.0"
     "@floating-ui/dom": "npm:1.6.12"
-    "@fluentui/react-compiler-analyzer": "npm:*"
+    "@fluentui/react-compiler-analyzer": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.339"
     "@fluentui/react-icons-atomic-webpack-loader": "npm:0.0.6"
     "@fluentui/react-icons-font-subsetting-webpack-plugin": "npm:2.0.339"
     "@fluentui/react-icons-northstar": "npm:0.66.5"
-    "@fluentui/react-integration-tester": "npm:*"
+    "@fluentui/react-integration-tester": "workspace:^"
     "@fluentui/react-northstar": "npm:0.66.5"
-    "@fluentui/scripts-test-ssr": "npm:*"
-    "@fluentui/storybook-llms-extractor": "npm:*"
-    "@fluentui/verify-bundle-isolation": "npm:*"
+    "@fluentui/scripts-test-ssr": "workspace:^"
+    "@fluentui/storybook-llms-extractor": "workspace:^"
+    "@fluentui/verify-bundle-isolation": "workspace:^"
     "@griffel/babel-preset": "npm:1.5.8"
     "@griffel/eslint-plugin": "npm:^2.0.0"
     "@griffel/jest-serializer": "npm:1.1.24"
@@ -3131,25 +3131,25 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/font-icons-mdl2@npm:*, @fluentui/font-icons-mdl2@npm:^8.5.77, @fluentui/font-icons-mdl2@workspace:packages/font-icons-mdl2":
+"@fluentui/font-icons-mdl2@workspace:^, @fluentui/font-icons-mdl2@workspace:packages/font-icons-mdl2":
   version: 0.0.0-use.local
   resolution: "@fluentui/font-icons-mdl2@workspace:packages/font-icons-mdl2"
   dependencies:
-    "@fluentui/set-version": "npm:^8.2.24"
-    "@fluentui/style-utilities": "npm:^8.15.5"
-    "@fluentui/utilities": "npm:^8.17.4"
+    "@fluentui/set-version": "workspace:^"
+    "@fluentui/style-utilities": "workspace:^"
+    "@fluentui/utilities": "workspace:^"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
 
-"@fluentui/foundation-legacy@npm:*, @fluentui/foundation-legacy@npm:^8.6.10, @fluentui/foundation-legacy@workspace:packages/foundation-legacy":
+"@fluentui/foundation-legacy@workspace:^, @fluentui/foundation-legacy@workspace:packages/foundation-legacy":
   version: 0.0.0-use.local
   resolution: "@fluentui/foundation-legacy@workspace:packages/foundation-legacy"
   dependencies:
-    "@fluentui/merge-styles": "npm:^8.6.16"
-    "@fluentui/set-version": "npm:^8.2.24"
-    "@fluentui/style-utilities": "npm:^8.15.5"
-    "@fluentui/utilities": "npm:^8.17.4"
+    "@fluentui/merge-styles": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
+    "@fluentui/style-utilities": "workspace:^"
+    "@fluentui/utilities": "workspace:^"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -3161,8 +3161,8 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/global-context@workspace:packages/react-components/global-context"
   dependencies:
-    "@fluentui/react-context-selector": "npm:^9.2.22"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-context-selector": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
     "@types/react": ">=16.14.0 <20.0.0"
@@ -3177,11 +3177,11 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/jest-serializer-merge-styles@workspace:packages/jest-serializer-merge-styles"
   dependencies:
-    "@fluentui/merge-styles": "npm:^8.6.16"
+    "@fluentui/merge-styles": "workspace:^"
   languageName: unknown
   linkType: soft
 
-"@fluentui/keyboard-key@npm:^0.4.23, @fluentui/keyboard-key@workspace:packages/keyboard-key":
+"@fluentui/keyboard-key@workspace:^, @fluentui/keyboard-key@workspace:packages/keyboard-key":
   version: 0.0.0-use.local
   resolution: "@fluentui/keyboard-key@workspace:packages/keyboard-key"
   dependencies:
@@ -3189,7 +3189,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/keyboard-keys@npm:^9.0.10, @fluentui/keyboard-keys@workspace:packages/react-components/keyboard-keys":
+"@fluentui/keyboard-keys@workspace:^, @fluentui/keyboard-keys@workspace:packages/react-components/keyboard-keys":
   version: 0.0.0-use.local
   resolution: "@fluentui/keyboard-keys@workspace:packages/react-components/keyboard-keys"
   dependencies:
@@ -3197,16 +3197,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/merge-styles@npm:*, @fluentui/merge-styles@npm:^8.6.16, @fluentui/merge-styles@workspace:packages/merge-styles":
+"@fluentui/merge-styles@workspace:^, @fluentui/merge-styles@workspace:packages/merge-styles":
   version: 0.0.0-use.local
   resolution: "@fluentui/merge-styles@workspace:packages/merge-styles"
   dependencies:
-    "@fluentui/set-version": "npm:^8.2.24"
+    "@fluentui/set-version": "workspace:^"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
 
-"@fluentui/monaco-editor@npm:^1.3.25, @fluentui/monaco-editor@workspace:packages/monaco-editor":
+"@fluentui/monaco-editor@workspace:^, @fluentui/monaco-editor@workspace:packages/monaco-editor":
   version: 0.0.0-use.local
   resolution: "@fluentui/monaco-editor@workspace:packages/monaco-editor"
   dependencies:
@@ -3220,15 +3220,15 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/perf-test-react-components@workspace:apps/perf-test-react-components"
   dependencies:
-    "@fluentui/react-avatar": "npm:*"
-    "@fluentui/react-button": "npm:*"
-    "@fluentui/react-components": "npm:*"
-    "@fluentui/react-field": "npm:*"
-    "@fluentui/react-persona": "npm:*"
-    "@fluentui/react-provider": "npm:*"
-    "@fluentui/react-spinbutton": "npm:*"
-    "@fluentui/react-theme": "npm:*"
-    "@fluentui/scripts-perf-test-flamegrill": "npm:*"
+    "@fluentui/react-avatar": "workspace:^"
+    "@fluentui/react-button": "workspace:^"
+    "@fluentui/react-components": "workspace:^"
+    "@fluentui/react-field": "workspace:^"
+    "@fluentui/react-persona": "workspace:^"
+    "@fluentui/react-provider": "workspace:^"
+    "@fluentui/react-spinbutton": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/scripts-perf-test-flamegrill": "workspace:^"
     "@griffel/core": "npm:^1.16.0"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
     react: "npm:19.2.0"
@@ -3241,9 +3241,9 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/perf-test@workspace:apps/perf-test"
   dependencies:
-    "@fluentui/example-data": "npm:*"
-    "@fluentui/react": "npm:*"
-    "@fluentui/scripts-perf-test-flamegrill": "npm:*"
+    "@fluentui/example-data": "workspace:^"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/scripts-perf-test-flamegrill": "workspace:^"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
     react: "npm:19.2.0"
     react-dom: "npm:19.2.0"
@@ -3257,7 +3257,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/priority-overflow@npm:^9.4.4, @fluentui/priority-overflow@workspace:packages/react-components/priority-overflow":
+"@fluentui/priority-overflow@workspace:^, @fluentui/priority-overflow@workspace:packages/react-components/priority-overflow":
   version: 0.0.0-use.local
   resolution: "@fluentui/priority-overflow@workspace:packages/react-components/priority-overflow"
   dependencies:
@@ -3265,19 +3265,19 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/public-docsite-resources@npm:*, @fluentui/public-docsite-resources@workspace:apps/public-docsite-resources":
+"@fluentui/public-docsite-resources@workspace:^, @fluentui/public-docsite-resources@workspace:apps/public-docsite-resources":
   version: 0.0.0-use.local
   resolution: "@fluentui/public-docsite-resources@workspace:apps/public-docsite-resources"
   dependencies:
-    "@fluentui/azure-themes": "npm:*"
-    "@fluentui/font-icons-mdl2": "npm:*"
-    "@fluentui/react": "npm:*"
-    "@fluentui/react-charting": "npm:*"
-    "@fluentui/react-docsite-components": "npm:*"
-    "@fluentui/react-examples": "npm:*"
-    "@fluentui/react-monaco-editor": "npm:*"
-    "@fluentui/set-version": "npm:*"
-    "@fluentui/theme-samples": "npm:*"
+    "@fluentui/azure-themes": "workspace:^"
+    "@fluentui/font-icons-mdl2": "workspace:^"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/react-charting": "workspace:^"
+    "@fluentui/react-docsite-components": "workspace:^"
+    "@fluentui/react-examples": "workspace:^"
+    "@fluentui/react-monaco-editor": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
+    "@fluentui/theme-samples": "workspace:^"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
     office-ui-fabric-core: "npm:^11.0.0"
     react: "npm:19.2.0"
@@ -3286,7 +3286,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/public-docsite-setup@npm:*, @fluentui/public-docsite-setup@npm:^0.3.34, @fluentui/public-docsite-setup@workspace:packages/public-docsite-setup":
+"@fluentui/public-docsite-setup@workspace:^, @fluentui/public-docsite-setup@workspace:packages/public-docsite-setup":
   version: 0.0.0-use.local
   resolution: "@fluentui/public-docsite-setup@workspace:packages/public-docsite-setup"
   bin:
@@ -3298,10 +3298,10 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/public-docsite-v9-headless@workspace:apps/public-docsite-v9-headless"
   dependencies:
-    "@fluentui/react-headless-components-preview": "npm:*"
-    "@fluentui/react-storybook-addon": "npm:*"
-    "@fluentui/react-storybook-addon-export-to-sandbox": "npm:*"
-    "@fluentui/react-storybook-addon-playground": "npm:*"
+    "@fluentui/react-headless-components-preview": "workspace:^"
+    "@fluentui/react-storybook-addon": "workspace:^"
+    "@fluentui/react-storybook-addon-export-to-sandbox": "workspace:^"
+    "@fluentui/react-storybook-addon-playground": "workspace:^"
     react: "npm:19.2.0"
     react-dom: "npm:19.2.0"
     tslib: "npm:^2.1.0"
@@ -3312,25 +3312,25 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/public-docsite-v9@workspace:apps/public-docsite-v9"
   dependencies:
-    "@fluentui/react": "npm:*"
-    "@fluentui/react-calendar-compat": "npm:*"
-    "@fluentui/react-calendar-preview": "npm:*"
-    "@fluentui/react-components": "npm:*"
-    "@fluentui/react-datepicker-compat": "npm:*"
-    "@fluentui/react-icons-compat": "npm:*"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/react-calendar-compat": "workspace:^"
+    "@fluentui/react-calendar-preview": "workspace:^"
+    "@fluentui/react-components": "workspace:^"
+    "@fluentui/react-datepicker-compat": "workspace:^"
+    "@fluentui/react-icons-compat": "workspace:^"
     "@fluentui/react-icons-northstar": "npm:*"
-    "@fluentui/react-menu-grid-preview": "npm:*"
-    "@fluentui/react-migration-v0-v9": "npm:*"
-    "@fluentui/react-migration-v8-v9": "npm:*"
-    "@fluentui/react-motion-components-preview": "npm:*"
+    "@fluentui/react-menu-grid-preview": "workspace:^"
+    "@fluentui/react-migration-v0-v9": "workspace:^"
+    "@fluentui/react-migration-v8-v9": "workspace:^"
+    "@fluentui/react-motion-components-preview": "workspace:^"
     "@fluentui/react-northstar": "npm:*"
-    "@fluentui/react-range-slider-preview": "npm:*"
-    "@fluentui/react-storybook-addon": "npm:*"
-    "@fluentui/react-storybook-addon-export-to-sandbox": "npm:*"
-    "@fluentui/react-storybook-addon-playground": "npm:*"
-    "@fluentui/react-timepicker-compat": "npm:*"
-    "@fluentui/recipes": "npm:*"
-    "@fluentui/theme-designer": "npm:*"
+    "@fluentui/react-range-slider-preview": "workspace:^"
+    "@fluentui/react-storybook-addon": "workspace:^"
+    "@fluentui/react-storybook-addon-export-to-sandbox": "workspace:^"
+    "@fluentui/react-storybook-addon-playground": "workspace:^"
+    "@fluentui/react-timepicker-compat": "workspace:^"
+    "@fluentui/recipes": "workspace:^"
+    "@fluentui/theme-designer": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@microsoft/applicationinsights-web": "npm:^3.4.3"
     react: "npm:19.2.0"
@@ -3345,21 +3345,21 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/public-docsite@workspace:apps/public-docsite"
   dependencies:
-    "@fluentui/fluent2-theme": "npm:*"
-    "@fluentui/font-icons-mdl2": "npm:*"
-    "@fluentui/public-docsite-resources": "npm:*"
-    "@fluentui/public-docsite-setup": "npm:*"
-    "@fluentui/react": "npm:*"
-    "@fluentui/react-docsite-components": "npm:*"
-    "@fluentui/react-examples": "npm:*"
-    "@fluentui/react-experiments": "npm:*"
-    "@fluentui/react-file-type-icons": "npm:*"
-    "@fluentui/react-icons-mdl2": "npm:*"
-    "@fluentui/react-icons-mdl2-branded": "npm:*"
-    "@fluentui/set-version": "npm:*"
-    "@fluentui/theme": "npm:*"
-    "@fluentui/theme-samples": "npm:*"
-    "@fluentui/utilities": "npm:*"
+    "@fluentui/fluent2-theme": "workspace:^"
+    "@fluentui/font-icons-mdl2": "workspace:^"
+    "@fluentui/public-docsite-resources": "workspace:^"
+    "@fluentui/public-docsite-setup": "workspace:^"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/react-docsite-components": "workspace:^"
+    "@fluentui/react-examples": "workspace:^"
+    "@fluentui/react-experiments": "workspace:^"
+    "@fluentui/react-file-type-icons": "workspace:^"
+    "@fluentui/react-icons-mdl2": "workspace:^"
+    "@fluentui/react-icons-mdl2-branded": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
+    "@fluentui/theme": "workspace:^"
+    "@fluentui/theme-samples": "workspace:^"
+    "@fluentui/utilities": "workspace:^"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
     office-ui-fabric-core: "npm:^11.0.0"
     react: "npm:19.2.0"
@@ -3376,20 +3376,20 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-accordion@npm:*, @fluentui/react-accordion@npm:^9.12.6, @fluentui/react-accordion@workspace:packages/react-components/react-accordion/library":
+"@fluentui/react-accordion@workspace:^, @fluentui/react-accordion@workspace:packages/react-components/react-accordion/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-accordion@workspace:packages/react-components/react-accordion/library"
   dependencies:
-    "@fluentui/react-aria": "npm:^9.17.17"
-    "@fluentui/react-context-selector": "npm:^9.2.22"
+    "@fluentui/react-aria": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-motion": "npm:^9.16.6"
-    "@fluentui/react-motion-components-preview": "npm:^0.15.11"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-motion": "workspace:^"
+    "@fluentui/react-motion-components-preview": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -3401,17 +3401,17 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-alert@npm:9.0.2-beta.1, @fluentui/react-alert@workspace:packages/react-components/deprecated/react-alert":
+"@fluentui/react-alert@workspace:*, @fluentui/react-alert@workspace:packages/react-components/deprecated/react-alert":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-alert@workspace:packages/react-components/deprecated/react-alert"
   dependencies:
-    "@fluentui/react-avatar": "npm:^9.11.11"
-    "@fluentui/react-button": "npm:^9.11.4"
+    "@fluentui/react-avatar": "workspace:^"
+    "@fluentui/react-button": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.239"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -3429,15 +3429,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-aria@npm:^9.17.17, @fluentui/react-aria@workspace:packages/react-components/react-aria/library":
+"@fluentui/react-aria@workspace:^, @fluentui/react-aria@workspace:packages/react-components/react-aria/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-aria@workspace:packages/react-components/react-aria/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
     "@types/react": ">=16.14.0 <20.0.0"
@@ -3454,20 +3454,20 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-avatar@npm:*, @fluentui/react-avatar@npm:^9.11.11, @fluentui/react-avatar@workspace:packages/react-components/react-avatar/library":
+"@fluentui/react-avatar@workspace:^, @fluentui/react-avatar@workspace:packages/react-components/react-avatar/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-avatar@workspace:packages/react-components/react-avatar/library"
   dependencies:
-    "@fluentui/react-badge": "npm:^9.5.9"
-    "@fluentui/react-context-selector": "npm:^9.2.22"
+    "@fluentui/react-badge": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-popover": "npm:^9.14.11"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-tooltip": "npm:^9.10.9"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-popover": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-tooltip": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
     es6-weak-map: "npm:^2.0.2"
@@ -3486,15 +3486,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-badge@npm:*, @fluentui/react-badge@npm:^9.5.9, @fluentui/react-badge@workspace:packages/react-components/react-badge/library":
+"@fluentui/react-badge@workspace:^, @fluentui/react-badge@workspace:packages/react-components/react-badge/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-badge@workspace:packages/react-components/react-badge/library"
   dependencies:
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -3537,18 +3537,19 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-breadcrumb@npm:*, @fluentui/react-breadcrumb@npm:^9.4.9, @fluentui/react-breadcrumb@workspace:packages/react-components/react-breadcrumb/library":
+"@fluentui/react-breadcrumb@workspace:^, @fluentui/react-breadcrumb@workspace:packages/react-components/react-breadcrumb/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-breadcrumb@workspace:packages/react-components/react-breadcrumb/library"
   dependencies:
-    "@fluentui/react-aria": "npm:^9.17.17"
-    "@fluentui/react-button": "npm:^9.11.4"
+    "@fluentui/react-aria": "workspace:^"
+    "@fluentui/react-button": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-link": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -3566,17 +3567,18 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-button@npm:*, @fluentui/react-button@npm:^9.11.4, @fluentui/react-button@workspace:packages/react-components/react-button/library":
+"@fluentui/react-button@workspace:^, @fluentui/react-button@workspace:packages/react-components/react-button/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-button@workspace:packages/react-components/react-button/library"
   dependencies:
-    "@fluentui/react-aria": "npm:^9.17.17"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-aria": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -3594,19 +3596,19 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-calendar-compat@npm:*, @fluentui/react-calendar-compat@npm:^0.4.9, @fluentui/react-calendar-compat@workspace:packages/react-components/react-calendar-compat/library":
+"@fluentui/react-calendar-compat@workspace:^, @fluentui/react-calendar-compat@workspace:packages/react-components/react-calendar-compat/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-calendar-compat@workspace:packages/react-components/react-calendar-compat/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
+    "@fluentui/keyboard-keys": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-motion": "npm:^9.16.6"
-    "@fluentui/react-motion-components-preview": "npm:^0.15.11"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-motion": "workspace:^"
+    "@fluentui/react-motion-components-preview": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -3624,21 +3626,21 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-calendar-preview@npm:*, @fluentui/react-calendar-preview@workspace:packages/react-components/react-calendar-preview/library":
+"@fluentui/react-calendar-preview@workspace:^, @fluentui/react-calendar-preview@workspace:packages/react-components/react-calendar-preview/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-calendar-preview@workspace:packages/react-components/react-calendar-preview/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-context-selector": "npm:^9.2.22"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-motion": "npm:^9.16.6"
-    "@fluentui/react-motion-components-preview": "npm:^0.15.11"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
-    "@fluentui/scripts-cypress": "npm:*"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-motion": "workspace:^"
+    "@fluentui/react-motion-components-preview": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
+    "@fluentui/scripts-cypress": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -3656,17 +3658,17 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-card@npm:*, @fluentui/react-card@npm:^9.7.5, @fluentui/react-card@workspace:packages/react-components/react-card/library":
+"@fluentui/react-card@workspace:^, @fluentui/react-card@workspace:packages/react-components/react-card/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-card@workspace:packages/react-components/react-card/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-text": "npm:^9.6.22"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-text": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -3678,13 +3680,13 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-cards@npm:*, @fluentui/react-cards@npm:^0.207.11, @fluentui/react-cards@workspace:packages/react-cards":
+"@fluentui/react-cards@workspace:^, @fluentui/react-cards@workspace:packages/react-cards":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-cards@workspace:packages/react-cards"
   dependencies:
-    "@fluentui/foundation-legacy": "npm:^8.6.10"
-    "@fluentui/react": "npm:^8.125.11"
-    "@fluentui/set-version": "npm:^8.2.24"
+    "@fluentui/foundation-legacy": "workspace:^"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
     tslib: "npm:^2.1.0"
   peerDependencies:
@@ -3701,20 +3703,20 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-carousel@npm:*, @fluentui/react-carousel@npm:^9.9.17, @fluentui/react-carousel@workspace:packages/react-components/react-carousel/library":
+"@fluentui/react-carousel@workspace:^, @fluentui/react-carousel@workspace:packages/react-components/react-carousel/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-carousel@workspace:packages/react-components/react-carousel/library"
   dependencies:
-    "@fluentui/react-aria": "npm:^9.17.17"
-    "@fluentui/react-button": "npm:^9.11.4"
-    "@fluentui/react-context-selector": "npm:^9.2.22"
+    "@fluentui/react-aria": "workspace:^"
+    "@fluentui/react-button": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-tooltip": "npm:^9.10.9"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-tooltip": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
     embla-carousel: "npm:^8.5.1"
@@ -3729,14 +3731,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-charting@npm:*, @fluentui/react-charting@npm:^5.25.15, @fluentui/react-charting@workspace:packages/charts/react-charting":
+"@fluentui/react-charting@workspace:^, @fluentui/react-charting@workspace:packages/charts/react-charting":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-charting@workspace:packages/charts/react-charting"
   dependencies:
-    "@fluentui/chart-utilities": "npm:^1.1.41"
-    "@fluentui/react-focus": "npm:^8.10.10"
-    "@fluentui/set-version": "npm:^8.2.24"
-    "@fluentui/theme-samples": "npm:^8.7.230"
+    "@fluentui/chart-utilities": "workspace:^"
+    "@fluentui/react-focus": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
+    "@fluentui/theme-samples": "workspace:^"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
     "@types/d3-array": "npm:^3.0.0"
     "@types/d3-axis": "npm:^3.0.0"
@@ -3763,7 +3765,7 @@ __metadata:
     jest-canvas-mock: "npm:2.4.0"
     tslib: "npm:^2.1.0"
   peerDependencies:
-    "@fluentui/react": ^8.125.11
+    "@fluentui/react": "workspace:^"
     "@types/react": ">=16.8.0 <20.0.0"
     "@types/react-dom": ">=16.8.0 <20.0.0"
     react: ">=16.8.0 <20.0.0"
@@ -3780,20 +3782,20 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-charts@npm:*, @fluentui/react-charts@workspace:packages/charts/react-charts/library":
+"@fluentui/react-charts@workspace:^, @fluentui/react-charts@workspace:packages/charts/react-charts/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-charts@workspace:packages/charts/react-charts/library"
   dependencies:
-    "@fluentui/chart-utilities": "npm:^1.1.41"
-    "@fluentui/react-button": "npm:^9.11.4"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-overflow": "npm:^9.9.6"
-    "@fluentui/react-popover": "npm:^9.14.11"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-tooltip": "npm:^9.10.9"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/chart-utilities": "workspace:^"
+    "@fluentui/react-button": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-overflow": "workspace:^"
+    "@fluentui/react-popover": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-tooltip": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
     "@types/d3-array": "npm:^3.0.0"
@@ -3832,18 +3834,18 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-checkbox@npm:*, @fluentui/react-checkbox@npm:^9.6.7, @fluentui/react-checkbox@workspace:packages/react-components/react-checkbox/library":
+"@fluentui/react-checkbox@workspace:^, @fluentui/react-checkbox@workspace:packages/react-components/react-checkbox/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-checkbox@workspace:packages/react-components/react-checkbox/library"
   dependencies:
-    "@fluentui/react-field": "npm:^9.5.7"
+    "@fluentui/react-field": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-label": "npm:^9.4.7"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-label": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -3861,16 +3863,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-color-picker@npm:*, @fluentui/react-color-picker@npm:^9.3.4, @fluentui/react-color-picker@workspace:packages/react-components/react-color-picker/library":
+"@fluentui/react-color-picker@workspace:^, @fluentui/react-color-picker@workspace:packages/react-components/react-color-picker/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-color-picker@workspace:packages/react-components/react-color-picker/library"
   dependencies:
-    "@fluentui/react-context-selector": "npm:^9.2.22"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-context-selector": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -3886,9 +3888,9 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/react-colorpicker-compat@workspace:packages/react-components/react-colorpicker-compat"
   dependencies:
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -3903,22 +3905,22 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-combobox@npm:*, @fluentui/react-combobox@npm:^9.17.10, @fluentui/react-combobox@workspace:packages/react-components/react-combobox/library":
+"@fluentui/react-combobox@workspace:^, @fluentui/react-combobox@workspace:packages/react-components/react-combobox/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-combobox@workspace:packages/react-components/react-combobox/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-aria": "npm:^9.17.17"
-    "@fluentui/react-context-selector": "npm:^9.2.22"
-    "@fluentui/react-field": "npm:^9.5.7"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-aria": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
+    "@fluentui/react-field": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-portal": "npm:^9.8.18"
-    "@fluentui/react-positioning": "npm:^9.23.5"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-portal": "workspace:^"
+    "@fluentui/react-positioning": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -3931,7 +3933,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-compiler-analyzer@npm:*, @fluentui/react-compiler-analyzer@workspace:tools/react-compiler-analyzer":
+"@fluentui/react-compiler-analyzer@workspace:^, @fluentui/react-compiler-analyzer@workspace:tools/react-compiler-analyzer":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-compiler-analyzer@workspace:tools/react-compiler-analyzer"
   dependencies:
@@ -3985,70 +3987,70 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fluentui/react-components@npm:*, @fluentui/react-components@npm:^9.75.3, @fluentui/react-components@workspace:packages/react-components/react-components":
+"@fluentui/react-components@workspace:^, @fluentui/react-components@workspace:packages/react-components/react-components":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-components@workspace:packages/react-components/react-components"
   dependencies:
-    "@fluentui/react-accordion": "npm:^9.12.6"
-    "@fluentui/react-alert": "npm:9.0.2-beta.1"
-    "@fluentui/react-aria": "npm:^9.17.17"
-    "@fluentui/react-avatar": "npm:^9.11.11"
-    "@fluentui/react-badge": "npm:^9.5.9"
-    "@fluentui/react-breadcrumb": "npm:^9.4.9"
-    "@fluentui/react-button": "npm:^9.11.4"
-    "@fluentui/react-card": "npm:^9.7.5"
-    "@fluentui/react-carousel": "npm:^9.9.17"
-    "@fluentui/react-checkbox": "npm:^9.6.7"
-    "@fluentui/react-color-picker": "npm:^9.3.4"
-    "@fluentui/react-combobox": "npm:^9.17.10"
-    "@fluentui/react-dialog": "npm:^9.18.7"
-    "@fluentui/react-divider": "npm:^9.7.7"
-    "@fluentui/react-drawer": "npm:^9.13.6"
-    "@fluentui/react-field": "npm:^9.5.7"
-    "@fluentui/react-image": "npm:^9.4.7"
-    "@fluentui/react-infobutton": "npm:9.0.1-beta.1"
-    "@fluentui/react-infolabel": "npm:^9.4.29"
-    "@fluentui/react-input": "npm:^9.8.10"
-    "@fluentui/react-label": "npm:^9.4.7"
-    "@fluentui/react-link": "npm:^9.8.7"
-    "@fluentui/react-list": "npm:^9.7.1"
-    "@fluentui/react-menu": "npm:^9.25.10"
-    "@fluentui/react-message-bar": "npm:^9.7.10"
-    "@fluentui/react-motion": "npm:^9.16.6"
-    "@fluentui/react-nav": "npm:^9.4.11"
-    "@fluentui/react-overflow": "npm:^9.9.6"
-    "@fluentui/react-persona": "npm:^9.7.13"
-    "@fluentui/react-popover": "npm:^9.14.11"
-    "@fluentui/react-portal": "npm:^9.8.18"
-    "@fluentui/react-positioning": "npm:^9.23.5"
-    "@fluentui/react-progress": "npm:^9.5.8"
-    "@fluentui/react-provider": "npm:^9.22.24"
-    "@fluentui/react-radio": "npm:^9.6.8"
-    "@fluentui/react-rating": "npm:^9.4.9"
-    "@fluentui/react-search": "npm:^9.4.10"
-    "@fluentui/react-select": "npm:^9.5.9"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-skeleton": "npm:^9.7.8"
-    "@fluentui/react-slider": "npm:^9.6.9"
-    "@fluentui/react-spinbutton": "npm:^9.6.9"
-    "@fluentui/react-spinner": "npm:^9.8.8"
-    "@fluentui/react-swatch-picker": "npm:^9.6.4"
-    "@fluentui/react-switch": "npm:^9.7.8"
-    "@fluentui/react-table": "npm:^9.20.0"
-    "@fluentui/react-tabs": "npm:^9.12.7"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-tag-picker": "npm:^9.11.0"
-    "@fluentui/react-tags": "npm:^9.9.10"
-    "@fluentui/react-teaching-popover": "npm:^9.7.10"
-    "@fluentui/react-text": "npm:^9.6.22"
-    "@fluentui/react-textarea": "npm:^9.7.9"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-toast": "npm:^9.8.6"
-    "@fluentui/react-toolbar": "npm:^9.8.8"
-    "@fluentui/react-tooltip": "npm:^9.10.9"
-    "@fluentui/react-tree": "npm:^9.17.2"
-    "@fluentui/react-utilities": "npm:^9.27.1"
-    "@fluentui/react-virtualizer": "npm:9.0.0-alpha.116"
+    "@fluentui/react-accordion": "workspace:^"
+    "@fluentui/react-alert": "workspace:*"
+    "@fluentui/react-aria": "workspace:^"
+    "@fluentui/react-avatar": "workspace:^"
+    "@fluentui/react-badge": "workspace:^"
+    "@fluentui/react-breadcrumb": "workspace:^"
+    "@fluentui/react-button": "workspace:^"
+    "@fluentui/react-card": "workspace:^"
+    "@fluentui/react-carousel": "workspace:^"
+    "@fluentui/react-checkbox": "workspace:^"
+    "@fluentui/react-color-picker": "workspace:^"
+    "@fluentui/react-combobox": "workspace:^"
+    "@fluentui/react-dialog": "workspace:^"
+    "@fluentui/react-divider": "workspace:^"
+    "@fluentui/react-drawer": "workspace:^"
+    "@fluentui/react-field": "workspace:^"
+    "@fluentui/react-image": "workspace:^"
+    "@fluentui/react-infobutton": "workspace:*"
+    "@fluentui/react-infolabel": "workspace:^"
+    "@fluentui/react-input": "workspace:^"
+    "@fluentui/react-label": "workspace:^"
+    "@fluentui/react-link": "workspace:^"
+    "@fluentui/react-list": "workspace:^"
+    "@fluentui/react-menu": "workspace:^"
+    "@fluentui/react-message-bar": "workspace:^"
+    "@fluentui/react-motion": "workspace:^"
+    "@fluentui/react-nav": "workspace:^"
+    "@fluentui/react-overflow": "workspace:^"
+    "@fluentui/react-persona": "workspace:^"
+    "@fluentui/react-popover": "workspace:^"
+    "@fluentui/react-portal": "workspace:^"
+    "@fluentui/react-positioning": "workspace:^"
+    "@fluentui/react-progress": "workspace:^"
+    "@fluentui/react-provider": "workspace:^"
+    "@fluentui/react-radio": "workspace:^"
+    "@fluentui/react-rating": "workspace:^"
+    "@fluentui/react-search": "workspace:^"
+    "@fluentui/react-select": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-skeleton": "workspace:^"
+    "@fluentui/react-slider": "workspace:^"
+    "@fluentui/react-spinbutton": "workspace:^"
+    "@fluentui/react-spinner": "workspace:^"
+    "@fluentui/react-swatch-picker": "workspace:^"
+    "@fluentui/react-switch": "workspace:^"
+    "@fluentui/react-table": "workspace:^"
+    "@fluentui/react-tabs": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-tag-picker": "workspace:^"
+    "@fluentui/react-tags": "workspace:^"
+    "@fluentui/react-teaching-popover": "workspace:^"
+    "@fluentui/react-text": "workspace:^"
+    "@fluentui/react-textarea": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-toast": "workspace:^"
+    "@fluentui/react-toolbar": "workspace:^"
+    "@fluentui/react-tooltip": "workspace:^"
+    "@fluentui/react-tree": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
+    "@fluentui/react-virtualizer": "workspace:*"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4067,7 +4069,7 @@ __metadata:
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
-    "@fluentui/react-conformance": ^0.20.1
+    "@fluentui/react-conformance": "workspace:^"
     "@types/react": ">=16.14.0 <20.0.0"
     react-dom: ">=16.14.0 <20.0.0"
     typescript: ^4.3.0
@@ -4097,12 +4099,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-context-selector@npm:*, @fluentui/react-context-selector@npm:^9.2.22, @fluentui/react-context-selector@workspace:packages/react-components/react-context-selector":
+"@fluentui/react-context-selector@workspace:^, @fluentui/react-context-selector@workspace:packages/react-components/react-context-selector":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-context-selector@workspace:packages/react-components/react-context-selector"
   dependencies:
-    "@fluentui/react-utilities": "npm:^9.27.1"
-    "@fluentui/scripts-cypress": "npm:*"
+    "@fluentui/react-utilities": "workspace:^"
+    "@fluentui/scripts-cypress": "workspace:^"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
     "@types/react": ">=16.14.0 <20.0.0"
@@ -4118,8 +4120,8 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/react-date-time@workspace:packages/react-date-time"
   dependencies:
-    "@fluentui/react": "npm:^8.125.11"
-    "@fluentui/set-version": "npm:^8.2.24"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -4135,22 +4137,23 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-datepicker-compat@npm:*, @fluentui/react-datepicker-compat@workspace:packages/react-components/react-datepicker-compat/library":
+"@fluentui/react-datepicker-compat@workspace:^, @fluentui/react-datepicker-compat@workspace:packages/react-components/react-datepicker-compat/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-datepicker-compat@workspace:packages/react-components/react-datepicker-compat/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-calendar-compat": "npm:^0.4.9"
-    "@fluentui/react-field": "npm:^9.5.7"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-calendar-compat": "workspace:^"
+    "@fluentui/react-field": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-input": "npm:^9.8.10"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-portal": "npm:^9.8.18"
-    "@fluentui/react-positioning": "npm:^9.23.5"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-input": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-popover": "workspace:^"
+    "@fluentui/react-portal": "workspace:^"
+    "@fluentui/react-positioning": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4172,10 +4175,10 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/react-datepicker-preview@workspace:packages/react-components/react-datepicker-preview/library"
   dependencies:
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4193,22 +4196,22 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-dialog@npm:*, @fluentui/react-dialog@npm:^9.18.7, @fluentui/react-dialog@workspace:packages/react-components/react-dialog/library":
+"@fluentui/react-dialog@workspace:^, @fluentui/react-dialog@workspace:packages/react-components/react-dialog/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-dialog@workspace:packages/react-components/react-dialog/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-aria": "npm:^9.17.17"
-    "@fluentui/react-context-selector": "npm:^9.2.22"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-aria": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-motion": "npm:^9.16.6"
-    "@fluentui/react-motion-components-preview": "npm:^0.15.11"
-    "@fluentui/react-portal": "npm:^9.8.18"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-motion": "workspace:^"
+    "@fluentui/react-motion-components-preview": "workspace:^"
+    "@fluentui/react-portal": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4226,14 +4229,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-divider@npm:*, @fluentui/react-divider@npm:^9.7.7, @fluentui/react-divider@workspace:packages/react-components/react-divider/library":
+"@fluentui/react-divider@workspace:^, @fluentui/react-divider@workspace:packages/react-components/react-divider/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-divider@workspace:packages/react-components/react-divider/library"
   dependencies:
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4245,17 +4248,17 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-docsite-components@npm:*, @fluentui/react-docsite-components@npm:^8.16.11, @fluentui/react-docsite-components@workspace:packages/react-docsite-components":
+"@fluentui/react-docsite-components@workspace:^, @fluentui/react-docsite-components@workspace:packages/react-docsite-components":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-docsite-components@workspace:packages/react-docsite-components"
   dependencies:
-    "@fluentui/example-data": "npm:^8.4.25"
-    "@fluentui/public-docsite-setup": "npm:^0.3.34"
-    "@fluentui/react": "npm:^8.125.11"
-    "@fluentui/react-hooks": "npm:^8.10.4"
-    "@fluentui/react-monaco-editor": "npm:^1.8.15"
-    "@fluentui/set-version": "npm:^8.2.24"
-    "@fluentui/theme": "npm:^2.7.4"
+    "@fluentui/example-data": "workspace:^"
+    "@fluentui/public-docsite-setup": "workspace:^"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/react-hooks": "workspace:^"
+    "@fluentui/react-monaco-editor": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
+    "@fluentui/theme": "workspace:^"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
     "@types/color-check": "npm:0.0.0"
     "@types/react-custom-scrollbars": "npm:^4.0.5"
@@ -4279,19 +4282,19 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-drawer@npm:*, @fluentui/react-drawer@npm:^9.13.6, @fluentui/react-drawer@workspace:packages/react-components/react-drawer/library":
+"@fluentui/react-drawer@workspace:^, @fluentui/react-drawer@workspace:packages/react-components/react-drawer/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-drawer@workspace:packages/react-components/react-drawer/library"
   dependencies:
-    "@fluentui/react-dialog": "npm:^9.18.7"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-motion": "npm:^9.16.6"
-    "@fluentui/react-motion-components-preview": "npm:^0.15.11"
-    "@fluentui/react-portal": "npm:^9.8.18"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-dialog": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-motion": "workspace:^"
+    "@fluentui/react-motion-components-preview": "workspace:^"
+    "@fluentui/react-portal": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4303,32 +4306,32 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-examples@npm:*, @fluentui/react-examples@workspace:packages/react-examples":
+"@fluentui/react-examples@workspace:^, @fluentui/react-examples@workspace:packages/react-examples":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-examples@workspace:packages/react-examples"
   dependencies:
-    "@fluentui/azure-themes": "npm:^8.6.154"
-    "@fluentui/date-time-utilities": "npm:^8.6.11"
-    "@fluentui/dom-utilities": "npm:^2.3.10"
-    "@fluentui/example-data": "npm:^8.4.25"
-    "@fluentui/font-icons-mdl2": "npm:^8.5.77"
-    "@fluentui/foundation-legacy": "npm:^8.6.10"
-    "@fluentui/merge-styles": "npm:^8.6.16"
-    "@fluentui/react": "npm:^8.125.11"
-    "@fluentui/react-cards": "npm:^0.207.11"
-    "@fluentui/react-charting": "npm:^5.25.15"
-    "@fluentui/react-docsite-components": "npm:^8.16.11"
-    "@fluentui/react-experiments": "npm:^8.16.11"
-    "@fluentui/react-file-type-icons": "npm:^8.18.4"
-    "@fluentui/react-focus": "npm:^8.10.10"
-    "@fluentui/react-hooks": "npm:^8.10.4"
-    "@fluentui/react-icons-mdl2": "npm:^1.4.10"
-    "@fluentui/react-window-provider": "npm:^2.3.2"
-    "@fluentui/scheme-utilities": "npm:^8.3.75"
-    "@fluentui/style-utilities": "npm:^8.15.5"
-    "@fluentui/theme": "npm:^2.7.4"
-    "@fluentui/theme-samples": "npm:^8.7.230"
-    "@fluentui/utilities": "npm:^8.17.4"
+    "@fluentui/azure-themes": "workspace:^"
+    "@fluentui/date-time-utilities": "workspace:^"
+    "@fluentui/dom-utilities": "workspace:^"
+    "@fluentui/example-data": "workspace:^"
+    "@fluentui/font-icons-mdl2": "workspace:^"
+    "@fluentui/foundation-legacy": "workspace:^"
+    "@fluentui/merge-styles": "workspace:^"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/react-cards": "workspace:^"
+    "@fluentui/react-charting": "workspace:^"
+    "@fluentui/react-docsite-components": "workspace:^"
+    "@fluentui/react-experiments": "workspace:^"
+    "@fluentui/react-file-type-icons": "workspace:^"
+    "@fluentui/react-focus": "workspace:^"
+    "@fluentui/react-hooks": "workspace:^"
+    "@fluentui/react-icons-mdl2": "workspace:^"
+    "@fluentui/react-window-provider": "workspace:^"
+    "@fluentui/scheme-utilities": "workspace:^"
+    "@fluentui/style-utilities": "workspace:^"
+    "@fluentui/theme": "workspace:^"
+    "@fluentui/theme-samples": "workspace:^"
+    "@fluentui/utilities": "workspace:^"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
     "@types/d3-fetch": "npm:^3.0.1"
     "@types/d3-format": "npm:^3.0.0"
@@ -4342,20 +4345,20 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-experiments@npm:*, @fluentui/react-experiments@npm:^8.16.11, @fluentui/react-experiments@workspace:packages/react-experiments":
+"@fluentui/react-experiments@workspace:^, @fluentui/react-experiments@workspace:packages/react-experiments":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-experiments@workspace:packages/react-experiments"
   dependencies:
-    "@fluentui/example-data": "npm:^8.4.25"
-    "@fluentui/font-icons-mdl2": "npm:^8.5.77"
-    "@fluentui/foundation-legacy": "npm:^8.6.10"
-    "@fluentui/merge-styles": "npm:^8.6.16"
-    "@fluentui/react": "npm:^8.125.11"
-    "@fluentui/react-hooks": "npm:^8.10.4"
-    "@fluentui/set-version": "npm:^8.2.24"
-    "@fluentui/style-utilities": "npm:^8.15.5"
-    "@fluentui/theme": "npm:^2.7.4"
-    "@fluentui/utilities": "npm:^8.17.4"
+    "@fluentui/example-data": "workspace:^"
+    "@fluentui/font-icons-mdl2": "workspace:^"
+    "@fluentui/foundation-legacy": "workspace:^"
+    "@fluentui/merge-styles": "workspace:^"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/react-hooks": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
+    "@fluentui/style-utilities": "workspace:^"
+    "@fluentui/theme": "workspace:^"
+    "@fluentui/utilities": "workspace:^"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
     "@types/deep-assign": "npm:^0.1.1"
     "@types/prop-types": "npm:15.7.1"
@@ -4377,16 +4380,17 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-field@npm:*, @fluentui/react-field@npm:^9.5.7, @fluentui/react-field@workspace:packages/react-components/react-field/library":
+"@fluentui/react-field@workspace:^, @fluentui/react-field@workspace:packages/react-components/react-field/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-field@workspace:packages/react-components/react-field/library"
   dependencies:
+    "@fluentui/react-context-selector": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-label": "npm:^9.4.7"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-label": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4398,12 +4402,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-file-type-icons@npm:*, @fluentui/react-file-type-icons@npm:^8.18.4, @fluentui/react-file-type-icons@workspace:packages/react-file-type-icons":
+"@fluentui/react-file-type-icons@workspace:^, @fluentui/react-file-type-icons@workspace:packages/react-file-type-icons":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-file-type-icons@workspace:packages/react-file-type-icons"
   dependencies:
-    "@fluentui/set-version": "npm:^8.2.24"
-    "@fluentui/style-utilities": "npm:^8.15.5"
+    "@fluentui/set-version": "workspace:^"
+    "@fluentui/style-utilities": "workspace:^"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -4411,15 +4415,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-focus@npm:^8.10.10, @fluentui/react-focus@workspace:packages/react-focus":
+"@fluentui/react-focus@workspace:^, @fluentui/react-focus@workspace:packages/react-focus":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-focus@workspace:packages/react-focus"
   dependencies:
-    "@fluentui/keyboard-key": "npm:^0.4.23"
-    "@fluentui/merge-styles": "npm:^8.6.16"
-    "@fluentui/set-version": "npm:^8.2.24"
-    "@fluentui/style-utilities": "npm:^8.15.5"
-    "@fluentui/utilities": "npm:^8.17.4"
+    "@fluentui/keyboard-key": "workspace:^"
+    "@fluentui/merge-styles": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
+    "@fluentui/style-utilities": "workspace:^"
+    "@fluentui/utilities": "workspace:^"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -4433,64 +4437,65 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-headless-components-preview@npm:*, @fluentui/react-headless-components-preview@workspace:packages/react-components/react-headless-components-preview/library":
+"@fluentui/react-headless-components-preview@workspace:^, @fluentui/react-headless-components-preview@workspace:packages/react-components/react-headless-components-preview/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-headless-components-preview@workspace:packages/react-components/react-headless-components-preview/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-accordion": "npm:^9.12.6"
-    "@fluentui/react-aria": "npm:^9.17.17"
-    "@fluentui/react-avatar": "npm:^9.11.11"
-    "@fluentui/react-badge": "npm:^9.5.9"
-    "@fluentui/react-breadcrumb": "npm:^9.4.9"
-    "@fluentui/react-button": "npm:^9.11.4"
-    "@fluentui/react-card": "npm:^9.7.5"
-    "@fluentui/react-checkbox": "npm:^9.6.7"
-    "@fluentui/react-color-picker": "npm:^9.3.4"
-    "@fluentui/react-combobox": "npm:^9.17.10"
-    "@fluentui/react-context-selector": "npm:^9.2.22"
-    "@fluentui/react-divider": "npm:^9.7.7"
-    "@fluentui/react-drawer": "npm:^9.13.6"
-    "@fluentui/react-field": "npm:^9.5.7"
-    "@fluentui/react-image": "npm:^9.4.7"
-    "@fluentui/react-input": "npm:^9.8.10"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-label": "npm:^9.4.7"
-    "@fluentui/react-link": "npm:^9.8.7"
-    "@fluentui/react-list": "npm:^9.7.1"
-    "@fluentui/react-menu": "npm:^9.25.10"
-    "@fluentui/react-message-bar": "npm:^9.7.10"
-    "@fluentui/react-nav": "npm:^9.4.11"
-    "@fluentui/react-overflow": "npm:^9.9.6"
-    "@fluentui/react-persona": "npm:^9.7.13"
-    "@fluentui/react-popover": "npm:^9.14.11"
-    "@fluentui/react-positioning": "npm:^9.23.5"
-    "@fluentui/react-progress": "npm:^9.5.8"
-    "@fluentui/react-provider": "npm:^9.22.24"
-    "@fluentui/react-radio": "npm:^9.6.8"
-    "@fluentui/react-range-slider-preview": "npm:^0.1.1"
-    "@fluentui/react-rating": "npm:^9.4.9"
-    "@fluentui/react-search": "npm:^9.4.10"
-    "@fluentui/react-select": "npm:^9.5.9"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-skeleton": "npm:^9.7.8"
-    "@fluentui/react-slider": "npm:^9.6.9"
-    "@fluentui/react-spinbutton": "npm:^9.6.9"
-    "@fluentui/react-spinner": "npm:^9.8.8"
-    "@fluentui/react-swatch-picker": "npm:^9.6.4"
-    "@fluentui/react-switch": "npm:^9.7.8"
-    "@fluentui/react-tabs": "npm:^9.12.7"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-tag-picker": "npm:^9.11.0"
-    "@fluentui/react-tags": "npm:^9.9.10"
-    "@fluentui/react-teaching-popover": "npm:^9.7.10"
-    "@fluentui/react-textarea": "npm:^9.7.9"
-    "@fluentui/react-toast": "npm:^9.8.6"
-    "@fluentui/react-toolbar": "npm:^9.8.8"
-    "@fluentui/react-tooltip": "npm:^9.10.9"
-    "@fluentui/react-tree": "npm:^9.17.2"
-    "@fluentui/react-utilities": "npm:^9.27.1"
-    "@fluentui/scripts-cypress": "npm:*"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-accordion": "workspace:^"
+    "@fluentui/react-aria": "workspace:^"
+    "@fluentui/react-avatar": "workspace:^"
+    "@fluentui/react-badge": "workspace:^"
+    "@fluentui/react-breadcrumb": "workspace:^"
+    "@fluentui/react-button": "workspace:^"
+    "@fluentui/react-card": "workspace:^"
+    "@fluentui/react-checkbox": "workspace:^"
+    "@fluentui/react-color-picker": "workspace:^"
+    "@fluentui/react-combobox": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
+    "@fluentui/react-dialog": "workspace:^"
+    "@fluentui/react-divider": "workspace:^"
+    "@fluentui/react-drawer": "workspace:^"
+    "@fluentui/react-field": "workspace:^"
+    "@fluentui/react-image": "workspace:^"
+    "@fluentui/react-input": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-label": "workspace:^"
+    "@fluentui/react-link": "workspace:^"
+    "@fluentui/react-list": "workspace:^"
+    "@fluentui/react-menu": "workspace:^"
+    "@fluentui/react-message-bar": "workspace:^"
+    "@fluentui/react-nav": "workspace:^"
+    "@fluentui/react-overflow": "workspace:^"
+    "@fluentui/react-persona": "workspace:^"
+    "@fluentui/react-popover": "workspace:^"
+    "@fluentui/react-positioning": "workspace:^"
+    "@fluentui/react-progress": "workspace:^"
+    "@fluentui/react-provider": "workspace:^"
+    "@fluentui/react-radio": "workspace:^"
+    "@fluentui/react-range-slider-preview": "workspace:^"
+    "@fluentui/react-rating": "workspace:^"
+    "@fluentui/react-search": "workspace:^"
+    "@fluentui/react-select": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-skeleton": "workspace:^"
+    "@fluentui/react-slider": "workspace:^"
+    "@fluentui/react-spinbutton": "workspace:^"
+    "@fluentui/react-spinner": "workspace:^"
+    "@fluentui/react-swatch-picker": "workspace:^"
+    "@fluentui/react-switch": "workspace:^"
+    "@fluentui/react-tabs": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-tag-picker": "workspace:^"
+    "@fluentui/react-tags": "workspace:^"
+    "@fluentui/react-teaching-popover": "workspace:^"
+    "@fluentui/react-textarea": "workspace:^"
+    "@fluentui/react-toast": "workspace:^"
+    "@fluentui/react-toolbar": "workspace:^"
+    "@fluentui/react-tooltip": "workspace:^"
+    "@fluentui/react-tree": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
+    "@fluentui/scripts-cypress": "workspace:^"
     "@oddbird/popover-polyfill": "npm:^0.6.1"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4502,13 +4507,13 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-hooks@npm:*, @fluentui/react-hooks@npm:^8.10.4, @fluentui/react-hooks@workspace:packages/react-hooks":
+"@fluentui/react-hooks@workspace:^, @fluentui/react-hooks@workspace:packages/react-hooks":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-hooks@workspace:packages/react-hooks"
   dependencies:
-    "@fluentui/react-window-provider": "npm:^2.3.2"
-    "@fluentui/set-version": "npm:^8.2.24"
-    "@fluentui/utilities": "npm:^8.17.4"
+    "@fluentui/react-window-provider": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
+    "@fluentui/utilities": "workspace:^"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -4516,12 +4521,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-icon-provider@npm:^1.4.10, @fluentui/react-icon-provider@workspace:packages/react-icon-provider":
+"@fluentui/react-icon-provider@workspace:^, @fluentui/react-icon-provider@workspace:packages/react-icon-provider":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-icon-provider@workspace:packages/react-icon-provider"
   dependencies:
-    "@fluentui/set-version": "npm:^8.2.24"
-    "@fluentui/style-utilities": "npm:^8.15.5"
+    "@fluentui/set-version": "workspace:^"
+    "@fluentui/style-utilities": "workspace:^"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -4549,14 +4554,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-icons-compat@npm:*, @fluentui/react-icons-compat@workspace:packages/react-components/react-icons-compat/library":
+"@fluentui/react-icons-compat@workspace:^, @fluentui/react-icons-compat@workspace:packages/react-components/react-icons-compat/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-icons-compat@workspace:packages/react-components/react-icons-compat/library"
   dependencies:
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4585,12 +4590,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fluentui/react-icons-mdl2-branded@npm:*, @fluentui/react-icons-mdl2-branded@workspace:packages/react-icons-mdl2-branded":
+"@fluentui/react-icons-mdl2-branded@workspace:^, @fluentui/react-icons-mdl2-branded@workspace:packages/react-icons-mdl2-branded":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-icons-mdl2-branded@workspace:packages/react-icons-mdl2-branded"
   dependencies:
-    "@fluentui/react-icons-mdl2": "npm:^1.4.10"
-    "@fluentui/set-version": "npm:^8.2.24"
+    "@fluentui/react-icons-mdl2": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -4600,13 +4605,13 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-icons-mdl2@npm:*, @fluentui/react-icons-mdl2@npm:^1.4.10, @fluentui/react-icons-mdl2@workspace:packages/react-icons-mdl2":
+"@fluentui/react-icons-mdl2@workspace:^, @fluentui/react-icons-mdl2@workspace:packages/react-icons-mdl2":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-icons-mdl2@workspace:packages/react-icons-mdl2"
   dependencies:
-    "@fluentui/react-icon-provider": "npm:^1.4.10"
-    "@fluentui/set-version": "npm:^8.2.24"
-    "@fluentui/utilities": "npm:^8.17.4"
+    "@fluentui/react-icon-provider": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
+    "@fluentui/utilities": "workspace:^"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
     tslib: "npm:^2.1.0"
   peerDependencies:
@@ -4648,14 +4653,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-image@npm:*, @fluentui/react-image@npm:^9.4.7, @fluentui/react-image@workspace:packages/react-components/react-image/library":
+"@fluentui/react-image@workspace:^, @fluentui/react-image@workspace:packages/react-components/react-image/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-image@workspace:packages/react-components/react-image/library"
   dependencies:
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4667,17 +4672,17 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-infobutton@npm:9.0.1-beta.1, @fluentui/react-infobutton@workspace:packages/react-components/deprecated/react-infobutton":
+"@fluentui/react-infobutton@workspace:*, @fluentui/react-infobutton@workspace:packages/react-components/deprecated/react-infobutton":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-infobutton@workspace:packages/react-components/deprecated/react-infobutton"
   dependencies:
     "@fluentui/react-icons": "npm:^2.0.237"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-label": "npm:^9.4.7"
-    "@fluentui/react-popover": "npm:^9.14.11"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-label": "workspace:^"
+    "@fluentui/react-popover": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4695,18 +4700,18 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-infolabel@npm:*, @fluentui/react-infolabel@npm:^9.4.29, @fluentui/react-infolabel@workspace:packages/react-components/react-infolabel/library":
+"@fluentui/react-infolabel@workspace:^, @fluentui/react-infolabel@workspace:packages/react-components/react-infolabel/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-infolabel@workspace:packages/react-components/react-infolabel/library"
   dependencies:
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-label": "npm:^9.4.7"
-    "@fluentui/react-popover": "npm:^9.14.11"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-label": "workspace:^"
+    "@fluentui/react-popover": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4724,15 +4729,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-input@npm:*, @fluentui/react-input@npm:^9.8.10, @fluentui/react-input@workspace:packages/react-components/react-input/library":
+"@fluentui/react-input@workspace:^, @fluentui/react-input@workspace:packages/react-components/react-input/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-input@workspace:packages/react-components/react-input/library"
   dependencies:
-    "@fluentui/react-field": "npm:^9.5.7"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-field": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4744,7 +4749,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-integration-tester@npm:*, @fluentui/react-integration-tester@workspace:tools/react-integration-tester":
+"@fluentui/react-integration-tester@workspace:^, @fluentui/react-integration-tester@workspace:tools/react-integration-tester":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-integration-tester@workspace:tools/react-integration-tester"
   dependencies:
@@ -4756,11 +4761,11 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-jsx-runtime@npm:^9.4.8, @fluentui/react-jsx-runtime@workspace:packages/react-components/react-jsx-runtime":
+"@fluentui/react-jsx-runtime@workspace:^, @fluentui/react-jsx-runtime@workspace:packages/react-components/react-jsx-runtime":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-jsx-runtime@workspace:packages/react-components/react-jsx-runtime"
   dependencies:
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-utilities": "workspace:^"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
     "@types/react": ">=16.14.0 <20.0.0"
@@ -4777,14 +4782,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-label@npm:*, @fluentui/react-label@npm:^9.4.7, @fluentui/react-label@workspace:packages/react-components/react-label/library":
+"@fluentui/react-label@workspace:^, @fluentui/react-label@workspace:packages/react-components/react-label/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-label@workspace:packages/react-components/react-label/library"
   dependencies:
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4802,16 +4807,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-link@npm:*, @fluentui/react-link@npm:^9.8.7, @fluentui/react-link@workspace:packages/react-components/react-link/library":
+"@fluentui/react-link@workspace:^, @fluentui/react-link@workspace:packages/react-components/react-link/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-link@workspace:packages/react-components/react-link/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4829,18 +4834,18 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-list@npm:*, @fluentui/react-list@npm:^9.7.1, @fluentui/react-list@workspace:packages/react-components/react-list/library":
+"@fluentui/react-list@workspace:^, @fluentui/react-list@workspace:packages/react-components/react-list/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-list@workspace:packages/react-components/react-list/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-checkbox": "npm:^9.6.7"
-    "@fluentui/react-context-selector": "npm:^9.2.22"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-checkbox": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4858,19 +4863,19 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-menu-grid-preview@npm:*, @fluentui/react-menu-grid-preview@workspace:packages/react-components/react-menu-grid-preview/library":
+"@fluentui/react-menu-grid-preview@workspace:^, @fluentui/react-menu-grid-preview@workspace:packages/react-components/react-menu-grid-preview/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-menu-grid-preview@workspace:packages/react-components/react-menu-grid-preview/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
+    "@fluentui/keyboard-keys": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-menu": "npm:^9.25.10"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-table": "npm:^9.20.0"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-menu": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-table": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4888,23 +4893,23 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-menu@npm:*, @fluentui/react-menu@npm:^9.25.10, @fluentui/react-menu@workspace:packages/react-components/react-menu/library":
+"@fluentui/react-menu@workspace:^, @fluentui/react-menu@workspace:packages/react-components/react-menu/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-menu@workspace:packages/react-components/react-menu/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-aria": "npm:^9.17.17"
-    "@fluentui/react-context-selector": "npm:^9.2.22"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-aria": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-motion": "npm:^9.16.6"
-    "@fluentui/react-motion-components-preview": "npm:^0.15.11"
-    "@fluentui/react-portal": "npm:^9.8.18"
-    "@fluentui/react-positioning": "npm:^9.23.5"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-motion": "workspace:^"
+    "@fluentui/react-motion-components-preview": "workspace:^"
+    "@fluentui/react-portal": "workspace:^"
+    "@fluentui/react-positioning": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4922,19 +4927,19 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-message-bar@npm:*, @fluentui/react-message-bar@npm:^9.7.10, @fluentui/react-message-bar@workspace:packages/react-components/react-message-bar/library":
+"@fluentui/react-message-bar@workspace:^, @fluentui/react-message-bar@workspace:packages/react-components/react-message-bar/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-message-bar@workspace:packages/react-components/react-message-bar/library"
   dependencies:
-    "@fluentui/react-button": "npm:^9.11.4"
+    "@fluentui/react-button": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-link": "npm:^9.8.7"
-    "@fluentui/react-motion": "npm:^9.16.6"
-    "@fluentui/react-motion-components-preview": "npm:^0.15.11"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-link": "workspace:^"
+    "@fluentui/react-motion": "workspace:^"
+    "@fluentui/react-motion-components-preview": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4952,19 +4957,19 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-migration-v0-v9@npm:*, @fluentui/react-migration-v0-v9@workspace:packages/react-components/react-migration-v0-v9/library":
+"@fluentui/react-migration-v0-v9@workspace:^, @fluentui/react-migration-v0-v9@workspace:packages/react-components/react-migration-v0-v9/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-migration-v0-v9@workspace:packages/react-components/react-migration-v0-v9/library"
   dependencies:
-    "@fluentui/react-aria": "npm:^9.17.17"
-    "@fluentui/react-components": "npm:^9.75.3"
-    "@fluentui/react-context-selector": "npm:^9.2.22"
+    "@fluentui/react-aria": "workspace:^"
+    "@fluentui/react-components": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -4983,15 +4988,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-migration-v8-v9@npm:*, @fluentui/react-migration-v8-v9@workspace:packages/react-components/react-migration-v8-v9/library":
+"@fluentui/react-migration-v8-v9@workspace:^, @fluentui/react-migration-v8-v9@workspace:packages/react-components/react-migration-v8-v9/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-migration-v8-v9@workspace:packages/react-components/react-migration-v8-v9/library"
   dependencies:
     "@ctrl/tinycolor": "npm:^3.3.4"
-    "@fluentui/fluent2-theme": "npm:^8.107.158"
-    "@fluentui/react": "npm:^8.125.11"
-    "@fluentui/react-components": "npm:^9.75.3"
-    "@fluentui/react-hooks": "npm:^8.10.4"
+    "@fluentui/fluent2-theme": "workspace:^"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/react-components": "workspace:^"
+    "@fluentui/react-hooks": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
@@ -5004,15 +5009,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-monaco-editor@npm:*, @fluentui/react-monaco-editor@npm:^1.8.15, @fluentui/react-monaco-editor@workspace:packages/react-monaco-editor":
+"@fluentui/react-monaco-editor@workspace:^, @fluentui/react-monaco-editor@workspace:packages/react-monaco-editor":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-monaco-editor@workspace:packages/react-monaco-editor"
   dependencies:
-    "@fluentui/example-data": "npm:^8.4.25"
-    "@fluentui/monaco-editor": "npm:^1.3.25"
-    "@fluentui/react": "npm:^8.125.11"
-    "@fluentui/react-charting": "npm:^5.25.15"
-    "@fluentui/react-hooks": "npm:^8.10.4"
+    "@fluentui/example-data": "workspace:^"
+    "@fluentui/monaco-editor": "workspace:^"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/react-charting": "workspace:^"
+    "@fluentui/react-hooks": "workspace:^"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
     "@types/react-syntax-highlighter": "npm:^10.2.1"
     raw-loader: "npm:4.0.2"
@@ -5030,21 +5035,21 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/react-motion-components-preview-stories@workspace:packages/react-components/react-motion-components-preview/stories"
   dependencies:
-    "@fluentui/react-components": "npm:*"
+    "@fluentui/react-components": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-motion": "npm:*"
-    "@fluentui/react-motion-components-preview": "npm:*"
-    "@fluentui/react-shared-contexts": "npm:*"
+    "@fluentui/react-motion": "workspace:^"
+    "@fluentui/react-motion-components-preview": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
     react: "npm:^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0"
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-motion-components-preview@npm:*, @fluentui/react-motion-components-preview@npm:^0.15.11, @fluentui/react-motion-components-preview@workspace:packages/react-components/react-motion-components-preview/library":
+"@fluentui/react-motion-components-preview@workspace:^, @fluentui/react-motion-components-preview@workspace:packages/react-components/react-motion-components-preview/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-motion-components-preview@workspace:packages/react-components/react-motion-components-preview/library"
   dependencies:
-    "@fluentui/react-motion": "npm:*"
-    "@fluentui/react-utilities": "npm:*"
+    "@fluentui/react-motion": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
     "@types/react": ">=16.14.0 <20.0.0"
@@ -5061,12 +5066,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-motion@npm:*, @fluentui/react-motion@npm:^9.16.6, @fluentui/react-motion@workspace:packages/react-components/react-motion/library":
+"@fluentui/react-motion@workspace:^, @fluentui/react-motion@workspace:packages/react-components/react-motion/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-motion@workspace:packages/react-components/react-motion/library"
   dependencies:
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
     "@types/react": ">=16.14.0 <20.0.0"
@@ -5083,23 +5088,24 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-nav@npm:*, @fluentui/react-nav@npm:^9.4.11, @fluentui/react-nav@workspace:packages/react-components/react-nav/library":
+"@fluentui/react-nav@workspace:^, @fluentui/react-nav@workspace:packages/react-components/react-nav/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-nav@workspace:packages/react-components/react-nav/library"
   dependencies:
-    "@fluentui/react-aria": "npm:^9.17.17"
-    "@fluentui/react-button": "npm:^9.11.4"
-    "@fluentui/react-divider": "npm:^9.7.7"
-    "@fluentui/react-drawer": "npm:^9.13.6"
+    "@fluentui/react-aria": "workspace:^"
+    "@fluentui/react-button": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
+    "@fluentui/react-divider": "workspace:^"
+    "@fluentui/react-drawer": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-motion": "npm:^9.16.6"
-    "@fluentui/react-motion-components-preview": "npm:^0.15.11"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-tooltip": "npm:^9.10.9"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-motion": "workspace:^"
+    "@fluentui/react-motion-components-preview": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-tooltip": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5188,13 +5194,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-overflow@npm:^9.9.6, @fluentui/react-overflow@workspace:packages/react-components/react-overflow/library":
+"@fluentui/react-overflow@workspace:^, @fluentui/react-overflow@workspace:packages/react-components/react-overflow/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-overflow@workspace:packages/react-components/react-overflow/library"
   dependencies:
-    "@fluentui/priority-overflow": "npm:^9.4.4"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/priority-overflow": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5212,16 +5219,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-persona@npm:*, @fluentui/react-persona@npm:^9.7.13, @fluentui/react-persona@workspace:packages/react-components/react-persona/library":
+"@fluentui/react-persona@workspace:^, @fluentui/react-persona@workspace:packages/react-components/react-persona/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-persona@workspace:packages/react-components/react-persona/library"
   dependencies:
-    "@fluentui/react-avatar": "npm:^9.11.11"
-    "@fluentui/react-badge": "npm:^9.5.9"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-avatar": "workspace:^"
+    "@fluentui/react-badge": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5239,22 +5246,22 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-popover@npm:*, @fluentui/react-popover@npm:^9.14.11, @fluentui/react-popover@workspace:packages/react-components/react-popover/library":
+"@fluentui/react-popover@workspace:^, @fluentui/react-popover@workspace:packages/react-components/react-popover/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-popover@workspace:packages/react-components/react-popover/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-aria": "npm:^9.17.17"
-    "@fluentui/react-context-selector": "npm:^9.2.22"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-motion": "npm:^9.16.6"
-    "@fluentui/react-motion-components-preview": "npm:^0.15.11"
-    "@fluentui/react-portal": "npm:^9.8.18"
-    "@fluentui/react-positioning": "npm:^9.23.5"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-aria": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-motion": "workspace:^"
+    "@fluentui/react-motion-components-preview": "workspace:^"
+    "@fluentui/react-portal": "workspace:^"
+    "@fluentui/react-positioning": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5266,7 +5273,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-portal-compat-context@npm:^9.0.17, @fluentui/react-portal-compat-context@npm:^9.0.6, @fluentui/react-portal-compat-context@workspace:packages/react-components/react-portal-compat-context":
+"@fluentui/react-portal-compat-context@npm:^9.0.6, @fluentui/react-portal-compat-context@workspace:^, @fluentui/react-portal-compat-context@workspace:packages/react-components/react-portal-compat-context":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-portal-compat-context@workspace:packages/react-components/react-portal-compat-context"
   dependencies:
@@ -5284,11 +5291,11 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/react-portal-compat@workspace:packages/react-components/react-portal-compat"
   dependencies:
-    "@fluentui/react-portal-compat-context": "npm:^9.0.17"
-    "@fluentui/react-tabster": "npm:^9.26.20"
+    "@fluentui/react-portal-compat-context": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
-    "@fluentui/react-components": ^9.75.3
+    "@fluentui/react-components": "workspace:^"
     "@types/react": ">=16.14.0 <20.0.0"
     react: ">=16.14.0 <20.0.0"
   peerDependenciesMeta:
@@ -5303,13 +5310,13 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-portal@npm:*, @fluentui/react-portal@npm:^9.8.18, @fluentui/react-portal@workspace:packages/react-components/react-portal/library":
+"@fluentui/react-portal@workspace:^, @fluentui/react-portal@workspace:packages/react-components/react-portal/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-portal@workspace:packages/react-components/react-portal/library"
   dependencies:
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5328,13 +5335,13 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-positioning@npm:*, @fluentui/react-positioning@npm:^9.23.5, @fluentui/react-positioning@workspace:packages/react-components/react-positioning/library":
+"@fluentui/react-positioning@workspace:^, @fluentui/react-positioning@workspace:packages/react-components/react-positioning/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-positioning@workspace:packages/react-components/react-positioning/library"
   dependencies:
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
     use-sync-external-store: "npm:^1.4.0"
@@ -5353,16 +5360,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-progress@npm:*, @fluentui/react-progress@npm:^9.5.8, @fluentui/react-progress@workspace:packages/react-components/react-progress/library":
+"@fluentui/react-progress@workspace:^, @fluentui/react-progress@workspace:packages/react-components/react-progress/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-progress@workspace:packages/react-components/react-progress/library"
   dependencies:
-    "@fluentui/react-field": "npm:^9.5.7"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-motion": "npm:^9.16.6"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-field": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-motion": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5391,16 +5398,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-provider@npm:*, @fluentui/react-provider@npm:^9.22.24, @fluentui/react-provider@workspace:packages/react-components/react-provider/library":
+"@fluentui/react-provider@workspace:^, @fluentui/react-provider@workspace:packages/react-components/react-provider/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-provider@workspace:packages/react-components/react-provider/library"
   dependencies:
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/core": "npm:^1.16.0"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
@@ -5419,17 +5426,17 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-radio@npm:*, @fluentui/react-radio@npm:^9.6.8, @fluentui/react-radio@workspace:packages/react-components/react-radio/library":
+"@fluentui/react-radio@workspace:^, @fluentui/react-radio@workspace:packages/react-components/react-radio/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-radio@workspace:packages/react-components/react-radio/library"
   dependencies:
-    "@fluentui/react-field": "npm:^9.5.7"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-label": "npm:^9.4.7"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-field": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-label": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5447,17 +5454,17 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-range-slider-preview@npm:*, @fluentui/react-range-slider-preview@npm:^0.1.1, @fluentui/react-range-slider-preview@workspace:packages/react-components/react-range-slider-preview/library":
+"@fluentui/react-range-slider-preview@workspace:^, @fluentui/react-range-slider-preview@workspace:packages/react-components/react-range-slider-preview/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-range-slider-preview@workspace:packages/react-components/react-range-slider-preview/library"
   dependencies:
-    "@fluentui/react-field": "npm:^9.5.7"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
-    "@fluentui/scripts-cypress": "npm:*"
+    "@fluentui/react-field": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
+    "@fluentui/scripts-cypress": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5475,16 +5482,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-rating@npm:*, @fluentui/react-rating@npm:^9.4.9, @fluentui/react-rating@workspace:packages/react-components/react-rating/library":
+"@fluentui/react-rating@workspace:^, @fluentui/react-rating@workspace:packages/react-components/react-rating/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-rating@workspace:packages/react-components/react-rating/library"
   dependencies:
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5502,16 +5509,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-search@npm:*, @fluentui/react-search@npm:^9.4.10, @fluentui/react-search@workspace:packages/react-components/react-search/library":
+"@fluentui/react-search@workspace:^, @fluentui/react-search@workspace:packages/react-components/react-search/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-search@workspace:packages/react-components/react-search/library"
   dependencies:
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-input": "npm:^9.8.10"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-input": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5529,16 +5536,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-select@npm:*, @fluentui/react-select@npm:^9.5.9, @fluentui/react-select@workspace:packages/react-components/react-select/library":
+"@fluentui/react-select@workspace:^, @fluentui/react-select@workspace:packages/react-components/react-select/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-select@workspace:packages/react-components/react-select/library"
   dependencies:
-    "@fluentui/react-field": "npm:^9.5.7"
+    "@fluentui/react-field": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5556,11 +5563,11 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-shared-contexts@npm:*, @fluentui/react-shared-contexts@npm:^9.26.5, @fluentui/react-shared-contexts@workspace:packages/react-components/react-shared-contexts/library":
+"@fluentui/react-shared-contexts@workspace:^, @fluentui/react-shared-contexts@workspace:packages/react-components/react-shared-contexts/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-shared-contexts@workspace:packages/react-components/react-shared-contexts/library"
   dependencies:
-    "@fluentui/react-theme": "npm:^9.2.3"
+    "@fluentui/react-theme": "workspace:^"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
     "@types/react": ">=16.14.0 <20.0.0"
@@ -5577,14 +5584,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-skeleton@npm:*, @fluentui/react-skeleton@npm:^9.7.8, @fluentui/react-skeleton@workspace:packages/react-components/react-skeleton/library":
+"@fluentui/react-skeleton@workspace:^, @fluentui/react-skeleton@workspace:packages/react-components/react-skeleton/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-skeleton@workspace:packages/react-components/react-skeleton/library"
   dependencies:
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-field": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5602,16 +5610,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-slider@npm:*, @fluentui/react-slider@npm:^9.6.9, @fluentui/react-slider@workspace:packages/react-components/react-slider/library":
+"@fluentui/react-slider@workspace:^, @fluentui/react-slider@workspace:packages/react-components/react-slider/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-slider@workspace:packages/react-components/react-slider/library"
   dependencies:
-    "@fluentui/react-field": "npm:^9.5.7"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-field": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5629,17 +5637,17 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-spinbutton@npm:*, @fluentui/react-spinbutton@npm:^9.6.9, @fluentui/react-spinbutton@workspace:packages/react-components/react-spinbutton/library":
+"@fluentui/react-spinbutton@workspace:^, @fluentui/react-spinbutton@workspace:packages/react-components/react-spinbutton/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-spinbutton@workspace:packages/react-components/react-spinbutton/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-field": "npm:^9.5.7"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-field": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5657,15 +5665,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-spinner@npm:*, @fluentui/react-spinner@npm:^9.8.8, @fluentui/react-spinner@workspace:packages/react-components/react-spinner/library":
+"@fluentui/react-spinner@workspace:^, @fluentui/react-spinner@workspace:packages/react-components/react-spinner/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-spinner@workspace:packages/react-components/react-spinner/library"
   dependencies:
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-label": "npm:^9.4.7"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-label": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5677,11 +5685,11 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-storybook-addon-export-to-sandbox@npm:*, @fluentui/react-storybook-addon-export-to-sandbox@npm:^0.4.0, @fluentui/react-storybook-addon-export-to-sandbox@workspace:packages/react-components/react-storybook-addon-export-to-sandbox":
+"@fluentui/react-storybook-addon-export-to-sandbox@workspace:^, @fluentui/react-storybook-addon-export-to-sandbox@workspace:packages/react-components/react-storybook-addon-export-to-sandbox":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-storybook-addon-export-to-sandbox@workspace:packages/react-components/react-storybook-addon-export-to-sandbox"
   dependencies:
-    "@fluentui/babel-preset-storybook-full-source": "npm:^0.1.5"
+    "@fluentui/babel-preset-storybook-full-source": "workspace:^"
     "@swc/helpers": "npm:^0.5.1"
     babel-loader: "npm:^9.1.3"
     codesandbox-import-utils: "npm:^2.2.3"
@@ -5691,14 +5699,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-storybook-addon-playground@npm:*, @fluentui/react-storybook-addon-playground@workspace:packages/react-components/react-storybook-addon-playground":
+"@fluentui/react-storybook-addon-playground@workspace:^, @fluentui/react-storybook-addon-playground@workspace:packages/react-components/react-storybook-addon-playground":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-storybook-addon-playground@workspace:packages/react-components/react-storybook-addon-playground"
   dependencies:
-    "@fluentui/react-components": "npm:^9.75.3"
+    "@fluentui/react-components": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@swc/helpers": "npm:^0.5.1"
     lz-string: "npm:^1.5.0"
     postcss: "npm:8.5.18"
@@ -5719,24 +5727,24 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-storybook-addon@npm:*, @fluentui/react-storybook-addon@workspace:packages/react-components/react-storybook-addon":
+"@fluentui/react-storybook-addon@workspace:^, @fluentui/react-storybook-addon@workspace:packages/react-components/react-storybook-addon":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-storybook-addon@workspace:packages/react-components/react-storybook-addon"
   dependencies:
-    "@fluentui/react-aria": "npm:^9.17.17"
-    "@fluentui/react-button": "npm:^9.11.4"
+    "@fluentui/react-aria": "workspace:^"
+    "@fluentui/react-button": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-label": "npm:^9.4.7"
-    "@fluentui/react-link": "npm:^9.8.7"
-    "@fluentui/react-menu": "npm:^9.25.10"
-    "@fluentui/react-provider": "npm:^9.22.24"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-spinner": "npm:^9.8.8"
-    "@fluentui/react-switch": "npm:^9.7.8"
-    "@fluentui/react-text": "npm:^9.6.22"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-toast": "npm:^9.8.6"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-label": "workspace:^"
+    "@fluentui/react-link": "workspace:^"
+    "@fluentui/react-menu": "workspace:^"
+    "@fluentui/react-provider": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-spinner": "workspace:^"
+    "@fluentui/react-switch": "workspace:^"
+    "@fluentui/react-text": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-toast": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5758,18 +5766,18 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-swatch-picker@npm:*, @fluentui/react-swatch-picker@npm:^9.6.4, @fluentui/react-swatch-picker@workspace:packages/react-components/react-swatch-picker/library":
+"@fluentui/react-swatch-picker@workspace:^, @fluentui/react-swatch-picker@workspace:packages/react-components/react-swatch-picker/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-swatch-picker@workspace:packages/react-components/react-swatch-picker/library"
   dependencies:
-    "@fluentui/react-context-selector": "npm:^9.2.22"
-    "@fluentui/react-field": "npm:^9.5.7"
+    "@fluentui/react-context-selector": "workspace:^"
+    "@fluentui/react-field": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5787,18 +5795,18 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-switch@npm:*, @fluentui/react-switch@npm:^9.7.8, @fluentui/react-switch@workspace:packages/react-components/react-switch/library":
+"@fluentui/react-switch@workspace:^, @fluentui/react-switch@workspace:packages/react-components/react-switch/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-switch@workspace:packages/react-components/react-switch/library"
   dependencies:
-    "@fluentui/react-field": "npm:^9.5.7"
+    "@fluentui/react-field": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-label": "npm:^9.4.7"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-label": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5816,22 +5824,22 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-table@npm:*, @fluentui/react-table@npm:^9.20.0, @fluentui/react-table@workspace:packages/react-components/react-table/library":
+"@fluentui/react-table@workspace:^, @fluentui/react-table@workspace:packages/react-components/react-table/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-table@workspace:packages/react-components/react-table/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-aria": "npm:^9.17.17"
-    "@fluentui/react-avatar": "npm:^9.11.11"
-    "@fluentui/react-checkbox": "npm:^9.6.7"
-    "@fluentui/react-context-selector": "npm:^9.2.22"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-aria": "workspace:^"
+    "@fluentui/react-avatar": "workspace:^"
+    "@fluentui/react-checkbox": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-radio": "npm:^9.6.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-radio": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5849,16 +5857,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-tabs@npm:*, @fluentui/react-tabs@npm:^9.12.7, @fluentui/react-tabs@workspace:packages/react-components/react-tabs/library":
+"@fluentui/react-tabs@workspace:^, @fluentui/react-tabs@workspace:packages/react-components/react-tabs/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-tabs@workspace:packages/react-components/react-tabs/library"
   dependencies:
-    "@fluentui/react-context-selector": "npm:^9.2.22"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-context-selector": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5870,13 +5878,13 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-tabster@npm:^9.26.20, @fluentui/react-tabster@workspace:packages/react-components/react-tabster":
+"@fluentui/react-tabster@workspace:^, @fluentui/react-tabster@workspace:packages/react-components/react-tabster":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-tabster@workspace:packages/react-components/react-tabster"
   dependencies:
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
     keyborg: "npm:^3.498.0"
@@ -5896,24 +5904,24 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-tag-picker@npm:*, @fluentui/react-tag-picker@npm:^9.11.0, @fluentui/react-tag-picker@workspace:packages/react-components/react-tag-picker/library":
+"@fluentui/react-tag-picker@workspace:^, @fluentui/react-tag-picker@workspace:packages/react-components/react-tag-picker/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-tag-picker@workspace:packages/react-components/react-tag-picker/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-aria": "npm:^9.17.17"
-    "@fluentui/react-combobox": "npm:^9.17.10"
-    "@fluentui/react-context-selector": "npm:^9.2.22"
-    "@fluentui/react-field": "npm:^9.5.7"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-aria": "workspace:^"
+    "@fluentui/react-combobox": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
+    "@fluentui/react-field": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-portal": "npm:^9.8.18"
-    "@fluentui/react-positioning": "npm:^9.23.5"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-tags": "npm:^9.9.10"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-portal": "workspace:^"
+    "@fluentui/react-positioning": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-tags": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5932,18 +5940,19 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-tags@npm:*, @fluentui/react-tags@npm:^9.9.10, @fluentui/react-tags@workspace:packages/react-components/react-tags/library":
+"@fluentui/react-tags@workspace:^, @fluentui/react-tags@workspace:packages/react-components/react-tags/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-tags@workspace:packages/react-components/react-tags/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-avatar": "npm:^9.11.11"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-aria": "workspace:^"
+    "@fluentui/react-avatar": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -5961,21 +5970,21 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-teaching-popover@npm:*, @fluentui/react-teaching-popover@npm:^9.7.10, @fluentui/react-teaching-popover@workspace:packages/react-components/react-teaching-popover/library":
+"@fluentui/react-teaching-popover@workspace:^, @fluentui/react-teaching-popover@workspace:packages/react-components/react-teaching-popover/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-teaching-popover@workspace:packages/react-components/react-teaching-popover/library"
   dependencies:
-    "@fluentui/react-aria": "npm:^9.17.17"
-    "@fluentui/react-button": "npm:^9.11.4"
-    "@fluentui/react-context-selector": "npm:^9.2.22"
+    "@fluentui/react-aria": "workspace:^"
+    "@fluentui/react-button": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-popover": "npm:^9.14.11"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
-    "@fluentui/scripts-cypress": "npm:*"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-popover": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
+    "@fluentui/scripts-cypress": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
     use-sync-external-store: "npm:^1.4.0"
@@ -5994,14 +6003,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-text@npm:*, @fluentui/react-text@npm:^9.6.22, @fluentui/react-text@workspace:packages/react-components/react-text/library":
+"@fluentui/react-text@workspace:^, @fluentui/react-text@workspace:packages/react-components/react-text/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-text@workspace:packages/react-components/react-text/library"
   dependencies:
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -6019,15 +6028,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-textarea@npm:*, @fluentui/react-textarea@npm:^9.7.9, @fluentui/react-textarea@workspace:packages/react-components/react-textarea/library":
+"@fluentui/react-textarea@workspace:^, @fluentui/react-textarea@workspace:packages/react-components/react-textarea/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-textarea@workspace:packages/react-components/react-textarea/library"
   dependencies:
-    "@fluentui/react-field": "npm:^9.5.7"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-field": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -6053,11 +6062,11 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-theme@npm:*, @fluentui/react-theme@npm:^9.2.3, @fluentui/react-theme@workspace:packages/react-components/react-theme/library":
+"@fluentui/react-theme@workspace:^, @fluentui/react-theme@workspace:packages/react-components/react-theme/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-theme@workspace:packages/react-components/react-theme/library"
   dependencies:
-    "@fluentui/tokens": "npm:1.0.0-alpha.25"
+    "@fluentui/tokens": "workspace:*"
     "@swc/helpers": "npm:^0.5.1"
   languageName: unknown
   linkType: soft
@@ -6068,17 +6077,17 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-timepicker-compat@npm:*, @fluentui/react-timepicker-compat@workspace:packages/react-components/react-timepicker-compat/library":
+"@fluentui/react-timepicker-compat@workspace:^, @fluentui/react-timepicker-compat@workspace:packages/react-components/react-timepicker-compat/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-timepicker-compat@workspace:packages/react-components/react-timepicker-compat/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-combobox": "npm:^9.17.10"
-    "@fluentui/react-field": "npm:^9.5.7"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-combobox": "workspace:^"
+    "@fluentui/react-field": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -6100,10 +6109,10 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/react-timepicker-preview@workspace:packages/react-components/react-timepicker-preview/library"
   dependencies:
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -6121,21 +6130,21 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-toast@npm:*, @fluentui/react-toast@npm:^9.8.6, @fluentui/react-toast@workspace:packages/react-components/react-toast/library":
+"@fluentui/react-toast@workspace:^, @fluentui/react-toast@workspace:packages/react-components/react-toast/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-toast@workspace:packages/react-components/react-toast/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-aria": "npm:^9.17.17"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-aria": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-motion": "npm:^9.16.6"
-    "@fluentui/react-motion-components-preview": "npm:^0.15.11"
-    "@fluentui/react-portal": "npm:^9.8.18"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-motion": "workspace:^"
+    "@fluentui/react-motion-components-preview": "workspace:^"
+    "@fluentui/react-portal": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -6153,18 +6162,19 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-toolbar@npm:*, @fluentui/react-toolbar@npm:^9.8.8, @fluentui/react-toolbar@workspace:packages/react-components/react-toolbar/library":
+"@fluentui/react-toolbar@workspace:^, @fluentui/react-toolbar@workspace:packages/react-components/react-toolbar/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-toolbar@workspace:packages/react-components/react-toolbar/library"
   dependencies:
-    "@fluentui/react-button": "npm:^9.11.4"
-    "@fluentui/react-context-selector": "npm:^9.2.22"
-    "@fluentui/react-divider": "npm:^9.7.7"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-button": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
+    "@fluentui/react-divider": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-radio": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -6182,18 +6192,18 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-tooltip@npm:*, @fluentui/react-tooltip@npm:^9.10.9, @fluentui/react-tooltip@workspace:packages/react-components/react-tooltip/library":
+"@fluentui/react-tooltip@workspace:^, @fluentui/react-tooltip@workspace:packages/react-components/react-tooltip/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-tooltip@workspace:packages/react-components/react-tooltip/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-portal": "npm:^9.8.18"
-    "@fluentui/react-positioning": "npm:^9.23.5"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-portal": "workspace:^"
+    "@fluentui/react-positioning": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -6211,24 +6221,25 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-tree@npm:*, @fluentui/react-tree@npm:^9.17.2, @fluentui/react-tree@workspace:packages/react-components/react-tree/library":
+"@fluentui/react-tree@workspace:^, @fluentui/react-tree@workspace:packages/react-components/react-tree/library":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-tree@workspace:packages/react-components/react-tree/library"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-avatar": "npm:^9.11.11"
-    "@fluentui/react-button": "npm:^9.11.4"
-    "@fluentui/react-checkbox": "npm:^9.6.7"
-    "@fluentui/react-context-selector": "npm:^9.2.22"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-aria": "workspace:^"
+    "@fluentui/react-avatar": "workspace:^"
+    "@fluentui/react-button": "workspace:^"
+    "@fluentui/react-checkbox": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-motion": "npm:^9.16.6"
-    "@fluentui/react-motion-components-preview": "npm:^0.15.11"
-    "@fluentui/react-radio": "npm:^9.6.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-tabster": "npm:^9.26.20"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-motion": "workspace:^"
+    "@fluentui/react-motion-components-preview": "workspace:^"
+    "@fluentui/react-radio": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-tabster": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -6251,10 +6262,10 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/react-utilities-compat@workspace:packages/react-components/react-utilities-compat/library"
   dependencies:
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -6263,12 +6274,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-utilities@npm:*, @fluentui/react-utilities@npm:^9.27.1, @fluentui/react-utilities@workspace:packages/react-components/react-utilities":
+"@fluentui/react-utilities@workspace:^, @fluentui/react-utilities@workspace:packages/react-components/react-utilities":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-utilities@workspace:packages/react-components/react-utilities"
   dependencies:
-    "@fluentui/keyboard-keys": "npm:^9.0.10"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
+    "@fluentui/keyboard-keys": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
     "@types/react": ">=16.14.0 <20.0.0"
@@ -6279,13 +6290,13 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-virtualizer@npm:9.0.0-alpha.116, @fluentui/react-virtualizer@workspace:packages/react-components/deprecated/react-virtualizer":
+"@fluentui/react-virtualizer@workspace:*, @fluentui/react-virtualizer@workspace:packages/react-components/deprecated/react-virtualizer":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-virtualizer@workspace:packages/react-components/deprecated/react-virtualizer"
   dependencies:
-    "@fluentui/react-jsx-runtime": "npm:^9.4.8"
-    "@fluentui/react-shared-contexts": "npm:^9.26.5"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-jsx-runtime": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -6298,11 +6309,11 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-window-provider@npm:^2.3.2, @fluentui/react-window-provider@workspace:packages/react-window-provider":
+"@fluentui/react-window-provider@workspace:^, @fluentui/react-window-provider@workspace:packages/react-window-provider":
   version: 0.0.0-use.local
   resolution: "@fluentui/react-window-provider@workspace:packages/react-window-provider"
   dependencies:
-    "@fluentui/set-version": "npm:^8.2.24"
+    "@fluentui/set-version": "workspace:^"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -6310,22 +6321,22 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react@npm:*, @fluentui/react@npm:^8.125.11, @fluentui/react@workspace:packages/react":
+"@fluentui/react@workspace:^, @fluentui/react@workspace:packages/react":
   version: 0.0.0-use.local
   resolution: "@fluentui/react@workspace:packages/react"
   dependencies:
-    "@fluentui/date-time-utilities": "npm:^8.6.11"
-    "@fluentui/font-icons-mdl2": "npm:^8.5.77"
-    "@fluentui/foundation-legacy": "npm:^8.6.10"
-    "@fluentui/merge-styles": "npm:^8.6.16"
-    "@fluentui/react-focus": "npm:^8.10.10"
-    "@fluentui/react-hooks": "npm:^8.10.4"
-    "@fluentui/react-portal-compat-context": "npm:^9.0.17"
-    "@fluentui/react-window-provider": "npm:^2.3.2"
-    "@fluentui/set-version": "npm:^8.2.24"
-    "@fluentui/style-utilities": "npm:^8.15.5"
-    "@fluentui/theme": "npm:^2.7.4"
-    "@fluentui/utilities": "npm:^8.17.4"
+    "@fluentui/date-time-utilities": "workspace:^"
+    "@fluentui/font-icons-mdl2": "workspace:^"
+    "@fluentui/foundation-legacy": "workspace:^"
+    "@fluentui/merge-styles": "workspace:^"
+    "@fluentui/react-focus": "workspace:^"
+    "@fluentui/react-hooks": "workspace:^"
+    "@fluentui/react-portal-compat-context": "workspace:^"
+    "@fluentui/react-window-provider": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
+    "@fluentui/style-utilities": "workspace:^"
+    "@fluentui/theme": "workspace:^"
+    "@fluentui/utilities": "workspace:^"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
     office-ui-fabric-core: "npm:^11.0.0"
     tslib: "npm:^2.1.0"
@@ -6337,15 +6348,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/recipes@npm:*, @fluentui/recipes@workspace:packages/react-components/recipes":
+"@fluentui/recipes@workspace:^, @fluentui/recipes@workspace:packages/react-components/recipes":
   version: 0.0.0-use.local
   resolution: "@fluentui/recipes@workspace:packages/react-components/recipes"
   dependencies:
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-provider": "npm:^9.22.24"
-    "@fluentui/react-text": "npm:^9.6.22"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-provider": "workspace:^"
+    "@fluentui/react-text": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
@@ -6354,12 +6365,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/scheme-utilities@npm:*, @fluentui/scheme-utilities@npm:^8.3.75, @fluentui/scheme-utilities@workspace:packages/scheme-utilities":
+"@fluentui/scheme-utilities@workspace:^, @fluentui/scheme-utilities@workspace:packages/scheme-utilities":
   version: 0.0.0-use.local
   resolution: "@fluentui/scheme-utilities@workspace:packages/scheme-utilities"
   dependencies:
-    "@fluentui/set-version": "npm:^8.2.24"
-    "@fluentui/theme": "npm:^2.7.4"
+    "@fluentui/set-version": "workspace:^"
+    "@fluentui/theme": "workspace:^"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -6380,13 +6391,13 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-beachball@workspace:scripts/beachball"
   dependencies:
-    "@fluentui/scripts-github": "npm:*"
-    "@fluentui/scripts-monorepo": "npm:*"
-    "@fluentui/scripts-ts-node": "npm:*"
+    "@fluentui/scripts-github": "workspace:^"
+    "@fluentui/scripts-monorepo": "workspace:^"
+    "@fluentui/scripts-ts-node": "workspace:^"
   languageName: unknown
   linkType: soft
 
-"@fluentui/scripts-cypress@npm:*, @fluentui/scripts-cypress@workspace:scripts/cypress":
+"@fluentui/scripts-cypress@workspace:^, @fluentui/scripts-cypress@workspace:scripts/cypress":
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-cypress@workspace:scripts/cypress"
   languageName: unknown
@@ -6396,8 +6407,8 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-executors@workspace:scripts/executors"
   dependencies:
-    "@fluentui/scripts-monorepo": "npm:*"
-    "@fluentui/scripts-utils": "npm:*"
+    "@fluentui/scripts-monorepo": "workspace:^"
+    "@fluentui/scripts-utils": "workspace:^"
   languageName: unknown
   linkType: soft
 
@@ -6405,12 +6416,12 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-generators@workspace:scripts/generators"
   dependencies:
-    "@fluentui/scripts-monorepo": "npm:*"
-    "@fluentui/scripts-projects-test": "npm:*"
+    "@fluentui/scripts-monorepo": "workspace:^"
+    "@fluentui/scripts-projects-test": "workspace:^"
   languageName: unknown
   linkType: soft
 
-"@fluentui/scripts-github@npm:*, @fluentui/scripts-github@workspace:scripts/github":
+"@fluentui/scripts-github@workspace:^, @fluentui/scripts-github@workspace:scripts/github":
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-github@workspace:scripts/github"
   languageName: unknown
@@ -6420,8 +6431,8 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-jest@workspace:scripts/jest"
   dependencies:
-    "@fluentui/scripts-monorepo": "npm:*"
-    "@fluentui/scripts-utils": "npm:*"
+    "@fluentui/scripts-monorepo": "workspace:^"
+    "@fluentui/scripts-utils": "workspace:^"
   languageName: unknown
   linkType: soft
 
@@ -6429,16 +6440,16 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-lint-staged@workspace:scripts/lint-staged"
   dependencies:
-    "@fluentui/scripts-monorepo": "npm:*"
-    "@fluentui/scripts-utils": "npm:*"
+    "@fluentui/scripts-monorepo": "workspace:^"
+    "@fluentui/scripts-utils": "workspace:^"
   languageName: unknown
   linkType: soft
 
-"@fluentui/scripts-monorepo@npm:*, @fluentui/scripts-monorepo@workspace:scripts/monorepo":
+"@fluentui/scripts-monorepo@workspace:^, @fluentui/scripts-monorepo@workspace:scripts/monorepo":
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-monorepo@workspace:scripts/monorepo"
   dependencies:
-    "@fluentui/scripts-utils": "npm:*"
+    "@fluentui/scripts-utils": "workspace:^"
   languageName: unknown
   linkType: soft
 
@@ -6448,7 +6459,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/scripts-perf-test-flamegrill@npm:*, @fluentui/scripts-perf-test-flamegrill@workspace:scripts/perf-test-flamegrill":
+"@fluentui/scripts-perf-test-flamegrill@workspace:^, @fluentui/scripts-perf-test-flamegrill@workspace:scripts/perf-test-flamegrill":
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-perf-test-flamegrill@workspace:scripts/perf-test-flamegrill"
   peerDependencies:
@@ -6460,25 +6471,25 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/scripts-prettier@npm:*, @fluentui/scripts-prettier@workspace:scripts/prettier":
+"@fluentui/scripts-prettier@workspace:^, @fluentui/scripts-prettier@workspace:scripts/prettier":
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-prettier@workspace:scripts/prettier"
   dependencies:
-    "@fluentui/scripts-monorepo": "npm:*"
+    "@fluentui/scripts-monorepo": "workspace:^"
   languageName: unknown
   linkType: soft
 
-"@fluentui/scripts-projects-test@npm:*, @fluentui/scripts-projects-test@workspace:scripts/projects-test":
+"@fluentui/scripts-projects-test@workspace:^, @fluentui/scripts-projects-test@workspace:scripts/projects-test":
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-projects-test@workspace:scripts/projects-test"
   dependencies:
-    "@fluentui/scripts-monorepo": "npm:*"
-    "@fluentui/scripts-puppeteer": "npm:*"
-    "@fluentui/scripts-utils": "npm:*"
+    "@fluentui/scripts-monorepo": "workspace:^"
+    "@fluentui/scripts-puppeteer": "workspace:^"
+    "@fluentui/scripts-utils": "workspace:^"
   languageName: unknown
   linkType: soft
 
-"@fluentui/scripts-puppeteer@npm:*, @fluentui/scripts-puppeteer@workspace:scripts/puppeteer":
+"@fluentui/scripts-puppeteer@workspace:^, @fluentui/scripts-puppeteer@workspace:scripts/puppeteer":
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-puppeteer@workspace:scripts/puppeteer"
   languageName: unknown
@@ -6488,7 +6499,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-storybook@workspace:scripts/storybook"
   dependencies:
-    "@fluentui/scripts-monorepo": "npm:*"
+    "@fluentui/scripts-monorepo": "workspace:^"
   languageName: unknown
   linkType: soft
 
@@ -6496,20 +6507,20 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-tasks@workspace:scripts/tasks"
   dependencies:
-    "@fluentui/scripts-monorepo": "npm:*"
-    "@fluentui/scripts-prettier": "npm:*"
-    "@fluentui/scripts-utils": "npm:*"
+    "@fluentui/scripts-monorepo": "workspace:^"
+    "@fluentui/scripts-prettier": "workspace:^"
+    "@fluentui/scripts-utils": "workspace:^"
     flamegrill: "npm:0.2.0"
     just-scripts: "npm:1.8.2"
   languageName: unknown
   linkType: soft
 
-"@fluentui/scripts-test-ssr@npm:*, @fluentui/scripts-test-ssr@workspace:scripts/test-ssr":
+"@fluentui/scripts-test-ssr@workspace:^, @fluentui/scripts-test-ssr@workspace:scripts/test-ssr":
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-test-ssr@workspace:scripts/test-ssr"
   dependencies:
-    "@fluentui/scripts-puppeteer": "npm:*"
-    "@fluentui/scripts-ts-node": "npm:*"
+    "@fluentui/scripts-puppeteer": "workspace:^"
+    "@fluentui/scripts-ts-node": "workspace:^"
   bin:
     test-ssr: ./bin/test-ssr.js
   languageName: unknown
@@ -6521,7 +6532,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/scripts-ts-node@npm:*, @fluentui/scripts-ts-node@workspace:scripts/ts-node":
+"@fluentui/scripts-ts-node@workspace:^, @fluentui/scripts-ts-node@workspace:scripts/ts-node":
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-ts-node@workspace:scripts/ts-node"
   languageName: unknown
@@ -6531,12 +6542,12 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-update-release-notes@workspace:scripts/update-release-notes"
   dependencies:
-    "@fluentui/scripts-github": "npm:*"
-    "@fluentui/scripts-monorepo": "npm:*"
+    "@fluentui/scripts-github": "workspace:^"
+    "@fluentui/scripts-monorepo": "workspace:^"
   languageName: unknown
   linkType: soft
 
-"@fluentui/scripts-utils@npm:*, @fluentui/scripts-utils@workspace:scripts/utils":
+"@fluentui/scripts-utils@workspace:^, @fluentui/scripts-utils@workspace:scripts/utils":
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-utils@workspace:scripts/utils"
   languageName: unknown
@@ -6546,12 +6557,12 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-webpack@workspace:scripts/webpack"
   dependencies:
-    "@fluentui/scripts-monorepo": "npm:*"
-    "@fluentui/scripts-utils": "npm:*"
+    "@fluentui/scripts-monorepo": "workspace:^"
+    "@fluentui/scripts-utils": "workspace:^"
   languageName: unknown
   linkType: soft
 
-"@fluentui/set-version@npm:*, @fluentui/set-version@npm:^8.2.24, @fluentui/set-version@workspace:packages/set-version":
+"@fluentui/set-version@workspace:^, @fluentui/set-version@workspace:packages/set-version":
   version: 0.0.0-use.local
   resolution: "@fluentui/set-version@workspace:packages/set-version"
   dependencies:
@@ -6563,8 +6574,8 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/ssr-tests-v9@workspace:apps/ssr-tests-v9"
   dependencies:
-    "@fluentui/react-components": "npm:*"
-    "@fluentui/react-utilities": "npm:*"
+    "@fluentui/react-components": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
   languageName: unknown
   linkType: soft
 
@@ -6594,7 +6605,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fluentui/storybook-llms-extractor@npm:*, @fluentui/storybook-llms-extractor@workspace:tools/storybook-llms-extractor":
+"@fluentui/storybook-llms-extractor@workspace:^, @fluentui/storybook-llms-extractor@workspace:tools/storybook-llms-extractor":
   version: 0.0.0-use.local
   resolution: "@fluentui/storybook-llms-extractor@workspace:tools/storybook-llms-extractor"
   dependencies:
@@ -6610,14 +6621,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/storybook@npm:*, @fluentui/storybook@workspace:packages/storybook":
+"@fluentui/storybook@workspace:^, @fluentui/storybook@workspace:packages/storybook":
   version: 0.0.0-use.local
   resolution: "@fluentui/storybook@workspace:packages/storybook"
   dependencies:
-    "@fluentui/azure-themes": "npm:^8.6.154"
-    "@fluentui/react": "npm:^8.125.11"
-    "@fluentui/theme": "npm:^2.7.4"
-    "@fluentui/theme-samples": "npm:^8.7.230"
+    "@fluentui/azure-themes": "workspace:^"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/theme": "workspace:^"
+    "@fluentui/theme-samples": "workspace:^"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -6625,14 +6636,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/style-utilities@npm:^8.15.5, @fluentui/style-utilities@workspace:packages/style-utilities":
+"@fluentui/style-utilities@workspace:^, @fluentui/style-utilities@workspace:packages/style-utilities":
   version: 0.0.0-use.local
   resolution: "@fluentui/style-utilities@workspace:packages/style-utilities"
   dependencies:
-    "@fluentui/merge-styles": "npm:^8.6.16"
-    "@fluentui/set-version": "npm:^8.2.24"
-    "@fluentui/theme": "npm:^2.7.4"
-    "@fluentui/utilities": "npm:^8.17.4"
+    "@fluentui/merge-styles": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
+    "@fluentui/theme": "workspace:^"
+    "@fluentui/utilities": "workspace:^"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
     tslib: "npm:^2.1.0"
   languageName: unknown
@@ -6660,16 +6671,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/theme-designer@npm:*, @fluentui/theme-designer@workspace:packages/react-components/theme-designer":
+"@fluentui/theme-designer@workspace:^, @fluentui/theme-designer@workspace:packages/react-components/theme-designer":
   version: 0.0.0-use.local
   resolution: "@fluentui/theme-designer@workspace:packages/react-components/theme-designer"
   dependencies:
-    "@fluentui/react-components": "npm:^9.75.3"
-    "@fluentui/react-context-selector": "npm:^9.2.22"
+    "@fluentui/react-components": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.245"
-    "@fluentui/react-storybook-addon-export-to-sandbox": "npm:^0.4.0"
-    "@fluentui/react-theme": "npm:^9.2.3"
-    "@fluentui/react-utilities": "npm:^9.27.1"
+    "@fluentui/react-storybook-addon-export-to-sandbox": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     "@swc/helpers": "npm:^0.5.1"
     codesandbox-import-utils: "npm:^2.2.3"
@@ -6680,24 +6691,24 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/theme-samples@npm:*, @fluentui/theme-samples@npm:^8.7.230, @fluentui/theme-samples@workspace:packages/theme-samples":
+"@fluentui/theme-samples@workspace:^, @fluentui/theme-samples@workspace:packages/theme-samples":
   version: 0.0.0-use.local
   resolution: "@fluentui/theme-samples@workspace:packages/theme-samples"
   dependencies:
-    "@fluentui/react": "npm:^8.125.11"
-    "@fluentui/scheme-utilities": "npm:^8.3.75"
-    "@fluentui/set-version": "npm:^8.2.24"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/scheme-utilities": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
 
-"@fluentui/theme@npm:*, @fluentui/theme@npm:^2.7.4, @fluentui/theme@workspace:packages/theme":
+"@fluentui/theme@workspace:^, @fluentui/theme@workspace:packages/theme":
   version: 0.0.0-use.local
   resolution: "@fluentui/theme@workspace:packages/theme"
   dependencies:
-    "@fluentui/merge-styles": "npm:^8.6.16"
-    "@fluentui/set-version": "npm:^8.2.24"
-    "@fluentui/utilities": "npm:^8.17.4"
+    "@fluentui/merge-styles": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
+    "@fluentui/utilities": "workspace:^"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -6709,13 +6720,13 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/theming-designer@workspace:apps/theming-designer"
   dependencies:
-    "@fluentui/font-icons-mdl2": "npm:*"
-    "@fluentui/foundation-legacy": "npm:*"
-    "@fluentui/merge-styles": "npm:*"
-    "@fluentui/react": "npm:*"
-    "@fluentui/react-docsite-components": "npm:*"
-    "@fluentui/scheme-utilities": "npm:*"
-    "@fluentui/set-version": "npm:*"
+    "@fluentui/font-icons-mdl2": "workspace:^"
+    "@fluentui/foundation-legacy": "workspace:^"
+    "@fluentui/merge-styles": "workspace:^"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/react-docsite-components": "workspace:^"
+    "@fluentui/scheme-utilities": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
     "@microsoft/load-themed-styles": "npm:^1.10.26"
     react: "npm:19.2.0"
     react-dom: "npm:19.2.0"
@@ -6723,7 +6734,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/tokens@npm:1.0.0-alpha.25, @fluentui/tokens@npm:>=1.0.0-alpha, @fluentui/tokens@npm:^1.0.0-alpha.25, @fluentui/tokens@workspace:packages/tokens":
+"@fluentui/tokens@workspace:*, @fluentui/tokens@workspace:^, @fluentui/tokens@workspace:packages/tokens":
   version: 0.0.0-use.local
   resolution: "@fluentui/tokens@workspace:packages/tokens"
   dependencies:
@@ -6735,7 +6746,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/ts-minbar-test-react-components@workspace:apps/ts-minbar-test-react-components"
   dependencies:
-    "@fluentui/react-components": "npm:*"
+    "@fluentui/react-components": "workspace:^"
   languageName: unknown
   linkType: soft
 
@@ -6743,7 +6754,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/ts-minbar-test-react@workspace:apps/ts-minbar-test-react"
   dependencies:
-    "@fluentui/react": "npm:*"
+    "@fluentui/react": "workspace:^"
   languageName: unknown
   linkType: soft
 
@@ -6753,14 +6764,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/utilities@npm:*, @fluentui/utilities@npm:^8.17.4, @fluentui/utilities@workspace:packages/utilities":
+"@fluentui/utilities@workspace:^, @fluentui/utilities@workspace:packages/utilities":
   version: 0.0.0-use.local
   resolution: "@fluentui/utilities@workspace:packages/utilities"
   dependencies:
-    "@fluentui/dom-utilities": "npm:^2.3.10"
-    "@fluentui/merge-styles": "npm:^8.6.16"
-    "@fluentui/react-window-provider": "npm:^2.3.2"
-    "@fluentui/set-version": "npm:^8.2.24"
+    "@fluentui/dom-utilities": "workspace:^"
+    "@fluentui/merge-styles": "workspace:^"
+    "@fluentui/react-window-provider": "workspace:^"
+    "@fluentui/set-version": "workspace:^"
     tslib: "npm:^2.1.0"
   peerDependencies:
     "@types/react": ">=16.8.0 <20.0.0"
@@ -6768,7 +6779,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/verify-bundle-isolation@npm:*, @fluentui/verify-bundle-isolation@workspace:tools/verify-bundle-isolation":
+"@fluentui/verify-bundle-isolation@workspace:^, @fluentui/verify-bundle-isolation@workspace:tools/verify-bundle-isolation":
   version: 0.0.0-use.local
   resolution: "@fluentui/verify-bundle-isolation@workspace:tools/verify-bundle-isolation"
   dependencies:
@@ -6804,8 +6815,8 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/visual-regression-utilities@workspace:tools/visual-regression-utilities"
   dependencies:
-    "@fluentui/react-provider": "npm:^9.22.24"
-    "@fluentui/react-theme": "npm:^9.2.3"
+    "@fluentui/react-provider": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
     "@swc/helpers": "npm:^0.5.1"
   peerDependencies:
     "@storybook/react": ^9.1.17
@@ -6818,67 +6829,67 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/vr-tests-react-components@workspace:apps/vr-tests-react-components"
   dependencies:
-    "@fluentui/react-accordion": "npm:*"
-    "@fluentui/react-avatar": "npm:*"
-    "@fluentui/react-badge": "npm:*"
-    "@fluentui/react-breadcrumb": "npm:*"
-    "@fluentui/react-button": "npm:*"
-    "@fluentui/react-calendar-compat": "npm:*"
-    "@fluentui/react-card": "npm:*"
-    "@fluentui/react-carousel": "npm:*"
-    "@fluentui/react-charts": "npm:*"
-    "@fluentui/react-checkbox": "npm:*"
-    "@fluentui/react-color-picker": "npm:*"
-    "@fluentui/react-combobox": "npm:*"
-    "@fluentui/react-context-selector": "npm:*"
-    "@fluentui/react-datepicker-compat": "npm:*"
-    "@fluentui/react-dialog": "npm:*"
-    "@fluentui/react-divider": "npm:*"
-    "@fluentui/react-drawer": "npm:*"
-    "@fluentui/react-field": "npm:*"
+    "@fluentui/react-accordion": "workspace:^"
+    "@fluentui/react-avatar": "workspace:^"
+    "@fluentui/react-badge": "workspace:^"
+    "@fluentui/react-breadcrumb": "workspace:^"
+    "@fluentui/react-button": "workspace:^"
+    "@fluentui/react-calendar-compat": "workspace:^"
+    "@fluentui/react-card": "workspace:^"
+    "@fluentui/react-carousel": "workspace:^"
+    "@fluentui/react-charts": "workspace:^"
+    "@fluentui/react-checkbox": "workspace:^"
+    "@fluentui/react-color-picker": "workspace:^"
+    "@fluentui/react-combobox": "workspace:^"
+    "@fluentui/react-context-selector": "workspace:^"
+    "@fluentui/react-datepicker-compat": "workspace:^"
+    "@fluentui/react-dialog": "workspace:^"
+    "@fluentui/react-divider": "workspace:^"
+    "@fluentui/react-drawer": "workspace:^"
+    "@fluentui/react-field": "workspace:^"
     "@fluentui/react-icons": "npm:^2.0.306"
-    "@fluentui/react-image": "npm:*"
-    "@fluentui/react-infolabel": "npm:*"
-    "@fluentui/react-input": "npm:*"
-    "@fluentui/react-label": "npm:*"
-    "@fluentui/react-link": "npm:*"
-    "@fluentui/react-list": "npm:*"
-    "@fluentui/react-menu": "npm:*"
-    "@fluentui/react-message-bar": "npm:*"
-    "@fluentui/react-nav": "npm:*"
-    "@fluentui/react-persona": "npm:*"
-    "@fluentui/react-popover": "npm:*"
-    "@fluentui/react-portal": "npm:*"
-    "@fluentui/react-positioning": "npm:*"
-    "@fluentui/react-progress": "npm:*"
-    "@fluentui/react-provider": "npm:*"
-    "@fluentui/react-radio": "npm:*"
-    "@fluentui/react-range-slider-preview": "npm:*"
-    "@fluentui/react-rating": "npm:*"
-    "@fluentui/react-search": "npm:*"
-    "@fluentui/react-select": "npm:*"
-    "@fluentui/react-shared-contexts": "npm:*"
-    "@fluentui/react-skeleton": "npm:*"
-    "@fluentui/react-slider": "npm:*"
-    "@fluentui/react-spinbutton": "npm:*"
-    "@fluentui/react-spinner": "npm:*"
-    "@fluentui/react-storybook-addon": "npm:*"
-    "@fluentui/react-swatch-picker": "npm:*"
-    "@fluentui/react-switch": "npm:*"
-    "@fluentui/react-table": "npm:*"
-    "@fluentui/react-tabs": "npm:*"
-    "@fluentui/react-tag-picker": "npm:*"
-    "@fluentui/react-tags": "npm:*"
-    "@fluentui/react-teaching-popover": "npm:*"
-    "@fluentui/react-text": "npm:*"
-    "@fluentui/react-textarea": "npm:*"
-    "@fluentui/react-theme": "npm:*"
-    "@fluentui/react-timepicker-compat": "npm:*"
-    "@fluentui/react-toast": "npm:*"
-    "@fluentui/react-toolbar": "npm:*"
-    "@fluentui/react-tooltip": "npm:*"
-    "@fluentui/react-tree": "npm:*"
-    "@fluentui/react-utilities": "npm:*"
+    "@fluentui/react-image": "workspace:^"
+    "@fluentui/react-infolabel": "workspace:^"
+    "@fluentui/react-input": "workspace:^"
+    "@fluentui/react-label": "workspace:^"
+    "@fluentui/react-link": "workspace:^"
+    "@fluentui/react-list": "workspace:^"
+    "@fluentui/react-menu": "workspace:^"
+    "@fluentui/react-message-bar": "workspace:^"
+    "@fluentui/react-nav": "workspace:^"
+    "@fluentui/react-persona": "workspace:^"
+    "@fluentui/react-popover": "workspace:^"
+    "@fluentui/react-portal": "workspace:^"
+    "@fluentui/react-positioning": "workspace:^"
+    "@fluentui/react-progress": "workspace:^"
+    "@fluentui/react-provider": "workspace:^"
+    "@fluentui/react-radio": "workspace:^"
+    "@fluentui/react-range-slider-preview": "workspace:^"
+    "@fluentui/react-rating": "workspace:^"
+    "@fluentui/react-search": "workspace:^"
+    "@fluentui/react-select": "workspace:^"
+    "@fluentui/react-shared-contexts": "workspace:^"
+    "@fluentui/react-skeleton": "workspace:^"
+    "@fluentui/react-slider": "workspace:^"
+    "@fluentui/react-spinbutton": "workspace:^"
+    "@fluentui/react-spinner": "workspace:^"
+    "@fluentui/react-storybook-addon": "workspace:^"
+    "@fluentui/react-swatch-picker": "workspace:^"
+    "@fluentui/react-switch": "workspace:^"
+    "@fluentui/react-table": "workspace:^"
+    "@fluentui/react-tabs": "workspace:^"
+    "@fluentui/react-tag-picker": "workspace:^"
+    "@fluentui/react-tags": "workspace:^"
+    "@fluentui/react-teaching-popover": "workspace:^"
+    "@fluentui/react-text": "workspace:^"
+    "@fluentui/react-textarea": "workspace:^"
+    "@fluentui/react-theme": "workspace:^"
+    "@fluentui/react-timepicker-compat": "workspace:^"
+    "@fluentui/react-toast": "workspace:^"
+    "@fluentui/react-toolbar": "workspace:^"
+    "@fluentui/react-tooltip": "workspace:^"
+    "@fluentui/react-tree": "workspace:^"
+    "@fluentui/react-utilities": "workspace:^"
     "@griffel/react": "npm:^1.5.32"
     react: "npm:19.2.0"
     react-dom: "npm:19.2.0"
@@ -6890,8 +6901,8 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/vr-tests-web-components@workspace:apps/vr-tests-web-components"
   dependencies:
-    "@fluentui/tokens": "npm:>=1.0.0-alpha"
-    "@fluentui/web-components": "npm:*"
+    "@fluentui/tokens": "workspace:^"
+    "@fluentui/web-components": "workspace:^"
     "@microsoft/fast-element": "npm:^3.0.0"
     html-react-parser: "npm:4.0.0"
     react: "npm:19.2.0"
@@ -6904,27 +6915,27 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/vr-tests@workspace:apps/vr-tests"
   dependencies:
-    "@fluentui/example-data": "npm:*"
-    "@fluentui/font-icons-mdl2": "npm:*"
-    "@fluentui/react": "npm:*"
-    "@fluentui/react-charting": "npm:*"
-    "@fluentui/react-experiments": "npm:*"
-    "@fluentui/react-hooks": "npm:*"
-    "@fluentui/react-icons-mdl2": "npm:*"
-    "@fluentui/storybook": "npm:*"
-    "@fluentui/theme-samples": "npm:*"
+    "@fluentui/example-data": "workspace:^"
+    "@fluentui/font-icons-mdl2": "workspace:^"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/react-charting": "workspace:^"
+    "@fluentui/react-experiments": "workspace:^"
+    "@fluentui/react-hooks": "workspace:^"
+    "@fluentui/react-icons-mdl2": "workspace:^"
+    "@fluentui/storybook": "workspace:^"
+    "@fluentui/theme-samples": "workspace:^"
     react: "npm:19.2.0"
     react-dom: "npm:19.2.0"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
 
-"@fluentui/web-components@npm:*, @fluentui/web-components@npm:^3.2.7, @fluentui/web-components@workspace:packages/web-components":
+"@fluentui/web-components@workspace:^, @fluentui/web-components@workspace:packages/web-components":
   version: 0.0.0-use.local
   resolution: "@fluentui/web-components@workspace:packages/web-components"
   dependencies:
     "@custom-elements-manifest/analyzer": "npm:0.10.10"
-    "@fluentui/tokens": "npm:^1.0.0-alpha.25"
+    "@fluentui/tokens": "workspace:^"
     "@storybook/html": "npm:9.1.17"
     "@storybook/html-vite": "npm:9.1.17"
     "@tensile-perf/web-components": "npm:~0.2.2"
@@ -6946,7 +6957,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/web-features-generator@workspace:tools/web-features"
   dependencies:
-    "@fluentui/eslint-plugin": "npm:*"
+    "@fluentui/eslint-plugin": "workspace:^"
   languageName: unknown
   linkType: soft
 
@@ -28878,11 +28889,11 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "rit-tests-v8@workspace:apps/rit-tests-v8"
   dependencies:
-    "@fluentui/font-icons-mdl2": "npm:*"
-    "@fluentui/react": "npm:*"
-    "@fluentui/react-cards": "npm:*"
-    "@fluentui/react-examples": "npm:*"
-    "@fluentui/react-hooks": "npm:*"
+    "@fluentui/font-icons-mdl2": "workspace:^"
+    "@fluentui/react": "workspace:^"
+    "@fluentui/react-cards": "workspace:^"
+    "@fluentui/react-examples": "workspace:^"
+    "@fluentui/react-hooks": "workspace:^"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft
@@ -28891,12 +28902,12 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "rit-tests-v9@workspace:apps/rit-tests-v9"
   dependencies:
-    "@fluentui/react-calendar-compat": "npm:*"
-    "@fluentui/react-components": "npm:*"
-    "@fluentui/react-datepicker-compat": "npm:*"
-    "@fluentui/react-menu-grid-preview": "npm:*"
-    "@fluentui/react-migration-v8-v9": "npm:*"
-    "@fluentui/react-timepicker-compat": "npm:*"
+    "@fluentui/react-calendar-compat": "workspace:^"
+    "@fluentui/react-components": "workspace:^"
+    "@fluentui/react-datepicker-compat": "workspace:^"
+    "@fluentui/react-menu-grid-preview": "workspace:^"
+    "@fluentui/react-migration-v8-v9": "workspace:^"
+    "@fluentui/react-timepicker-compat": "workspace:^"
     tslib: "npm:^2.1.0"
   languageName: unknown
   linkType: soft

@@ -12,9 +12,10 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@fluentui/priority-overflow": "^9.4.4",
-    "@fluentui/react-shared-contexts": "^9.26.5",
-    "@fluentui/react-utilities": "^9.27.1",
+    "@fluentui/priority-overflow": "workspace:^",
+    "@fluentui/react-shared-contexts": "workspace:^",
+    "@fluentui/react-theme": "workspace:^",
+    "@fluentui/react-utilities": "workspace:^",
     "@griffel/react": "^1.5.32",
     "@swc/helpers": "^0.5.1"
   },
