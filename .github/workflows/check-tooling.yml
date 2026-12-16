@@ -5,6 +5,8 @@ on:
       - yarn.lock
       - tools/workspace-plugin/**
       - scripts/executors/**
+      - tools/visual-regression-assert/**
+      - packages/codemods/**
   workflow_dispatch:
 
 env:

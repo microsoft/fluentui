@@ -145,6 +145,7 @@ const isPotentialCustomHook = (name: string): boolean =>
 export const rule = createRule<[RuleOptions?], MessageIds>({
   name: RULE_NAME,
   meta: {
+    defaultOptions: [{ rscUnsafeFunctions: RSC_UNSAFE_FUNCTIONS }],
     type: 'problem',
     docs: {
       description: "Enforce 'use client' directive for Client React components",
@@ -173,7 +174,6 @@ export const rule = createRule<[RuleOptions?], MessageIds>({
     ],
     fixable: 'code',
   },
-  defaultOptions: [{ rscUnsafeFunctions: RSC_UNSAFE_FUNCTIONS }],
   create(context, [options]) {
     const sourceCode = context.sourceCode;
 

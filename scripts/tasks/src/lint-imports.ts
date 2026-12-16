@@ -142,7 +142,8 @@ function lintImports(
       exportDefault: { count: 0, matches: {} },
     };
 
-    for (const file of files) {
+    for (const nativeFile of files) {
+      const file = nativeFile.replace(/\\/g, '/');
       const isExample = file.includes('.Example.') && !file.includes('.scss');
 
       if (!file.includes('.test.ts')) {

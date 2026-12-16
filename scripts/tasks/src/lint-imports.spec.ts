@@ -1,0 +1,66 @@
+import * as fs from 'fs';
+import * as path from 'path';
+
+import { globSync } from 'glob';
+
+import { lintImportTaskAll } from './lint-imports';
+
+jest.mock('glob', () => ({ globSync: jest.fn() }));
+jest.mock('@fluentui/scripts-monorepo', () => ({
+  findGitRoot: () => process.cwd(),
+  getAllPackageInfo: () => ({}),
+}));
+jest.mock('@fluentui/scripts-utils', () => ({
+  readConfig: () => ({ name: '@test/examples' }),
+}));
+
+describe('example import linting', () => {
+  let root: string;
+  const cwd = process.cwd();
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(__dirname, '.glob-fixture-'));
+    for (const [directory, filename] of [
+      ['ShadowDOM', 'ShadowDOM.Button.Example.tsx'],
+      ['Button', 'Button.Example.tsx'],
+    ]) {
+      const source = path.join(root, 'src', directory);
+      fs.mkdirSync(source, { recursive: true });
+      fs.writeFileSync(
+        path.join(source, filename),
+        "import { helper } from './ShadowHelper';\nexport const Example = helper;",
+      );
+      fs.writeFileSync(path.join(source, 'ShadowHelper.ts'), 'export const helper = 1;');
+    }
+    process.chdir(root);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    jest.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('lint failed');
+    });
+  });
+
+  afterEach(() => {
+    process.chdir(cwd);
+    jest.restoreAllMocks();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it.each([path.posix, path.win32])(
+    'allows relative imports in ShadowDOM examples with $sep separators',
+    async paths => {
+      jest
+        .mocked(globSync)
+        .mockReturnValue([paths.join(process.cwd(), 'src', 'ShadowDOM', 'ShadowDOM.Button.Example.tsx')]);
+
+      await expect(lintImportTaskAll()).resolves.toBeUndefined();
+      expect(console.error).not.toHaveBeenCalled();
+    },
+  );
+
+  it('still rejects relative imports in ordinary examples', async () => {
+    jest.mocked(globSync).mockReturnValue([path.join(process.cwd(), 'src', 'Button', 'Button.Example.tsx')]);
+
+    await expect(lintImportTaskAll()).rejects.toThrow('lint failed');
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('example files are using relative imports'));
+  });
+});

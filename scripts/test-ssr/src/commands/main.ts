@@ -62,12 +62,12 @@ type StoryFilterResult = {
 /**
  * Filters stories based on glob patterns and exclude patterns, then logs the results.
  */
-function getStoriesPaths(options: MainParams): StoryFilterResult {
+export function getStoriesPaths(options: MainParams): StoryFilterResult {
   const { exclude, stories } = options;
   const root = process.cwd();
   const absoluteExcludedStoriesPath = exclude.map(excludePath => path.resolve(root, excludePath));
 
-  const { allowedStories, excludedStories } = globSync(stories, { windowsPathsNoEscape: true })
+  const { allowedStories, excludedStories } = globSync(stories, { windowsPathsNoEscape: process.platform === 'win32' })
     .sort((a, b) => a.localeCompare(b, 'en'))
     .reduce<StoryFilterResult>(
       (acc, storyPath) => {

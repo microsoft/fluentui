@@ -2,7 +2,6 @@
 
 /** @type {import("syncpack").RcFile} */
 const config = {
-  dependencyTypes: ['prod', 'dev'],
   source: [
     'package.json',
     'packages/*/package.json',

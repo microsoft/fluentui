@@ -1,0 +1,47 @@
+import * as fs from 'fs';
+import * as path from 'path';
+
+import { getStoriesPaths } from './main';
+
+describe('SSR story discovery', () => {
+  let root: string;
+  const cwd = process.cwd();
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(__dirname, '.glob-fixture-'));
+    process.chdir(root);
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    for (const filename of ['Button[Primary].stories.tsx', 'Button.stories.tsx', 'index.stories.ts']) {
+      fs.writeFileSync(path.join(root, filename), '');
+    }
+    fs.mkdirSync(path.join(root, 'nested'));
+    fs.writeFileSync(path.join(root, 'nested', 'Nested.stories.tsx'), '');
+  });
+
+  afterEach(() => {
+    process.chdir(cwd);
+    jest.restoreAllMocks();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  (process.platform === 'win32' ? it.skip : it)('preserves POSIX escapes for literal brackets', () => {
+    expect(getStoriesPaths({ stories: '**/Button\\[Primary\\].stories.tsx', exclude: [] })).toEqual({
+      allowedStories: [path.join(root, 'Button[Primary].stories.tsx')],
+      excludedStories: [],
+    });
+  });
+
+  it('keeps exclusion, index filtering and deterministic ordering', () => {
+    expect(getStoriesPaths({ stories: '**/*.stories.ts*', exclude: ['**/nested/**'] })).toEqual({
+      allowedStories: [path.join(root, 'Button.stories.tsx'), path.join(root, 'Button[Primary].stories.tsx')],
+      excludedStories: [path.join(root, 'nested', 'Nested.stories.tsx')],
+    });
+  });
+
+  (process.platform === 'win32' ? it : it.skip)('accepts native Windows pattern separators', () => {
+    expect(getStoriesPaths({ stories: '**\\Nested.stories.tsx', exclude: [] })).toEqual({
+      allowedStories: [path.join(root, 'nested', 'Nested.stories.tsx')],
+      excludedStories: [],
+    });
+  });
+});

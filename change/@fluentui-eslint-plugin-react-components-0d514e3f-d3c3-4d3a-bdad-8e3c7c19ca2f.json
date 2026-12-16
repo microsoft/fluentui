@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "Update file discovery and lint tool dependencies to maintained minimatch paths.",
+  "packageName": "@fluentui/eslint-plugin-react-components",
+  "email": "223556219+Copilot@users.noreply.github.com"
+}
