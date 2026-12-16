@@ -36,7 +36,7 @@ jobs:
         run: yarn nx run visual-regression-assert:test --runInBand
 
       - name: Check codemod file discovery on Linux and Windows
-        run: yarn nx run codemods:just -- jest --runInBand --testNamePattern=file.discovery
+        run: yarn nx run codemods:test-discovery
 
       - run: yarn nx run scripts-executors:test --testNamePattern='smoke test'
 
