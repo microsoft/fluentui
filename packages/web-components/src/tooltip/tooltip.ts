@@ -101,7 +101,7 @@ export class Tooltip extends FASTElement {
     super.connectedCallback();
 
     this.popover ??= 'auto';
-    this.elementInternals.ariaHidden = 'true';
+    this.ariaHidden ??= 'true';
 
     const anchorElement = this.anchorElement;
     const controlElement = this.controlElement;
@@ -166,7 +166,7 @@ export class Tooltip extends FASTElement {
     }
 
     setTimeout(() => {
-      this.elementInternals.ariaHidden = 'false';
+      this.ariaHidden = 'false';
       this.showPopover();
     }, delay);
   }
@@ -184,7 +184,7 @@ export class Tooltip extends FASTElement {
         return;
       }
 
-      this.elementInternals.ariaHidden = 'true';
+      this.ariaHidden = 'true';
       this.hidePopover();
     }, delay);
   }
