@@ -5,35 +5,47 @@
 ```ts
 
 import type { AccordionBaseState } from '@fluentui/react-accordion';
+import { AccordionContextValue } from '@fluentui/react-accordion';
 import { AccordionContextValues } from '@fluentui/react-accordion';
 import type { AccordionHeaderBaseState } from '@fluentui/react-accordion';
+import { AccordionHeaderContextValue } from '@fluentui/react-accordion';
 import { AccordionHeaderContextValues } from '@fluentui/react-accordion';
 import { AccordionHeaderBaseProps as AccordionHeaderProps } from '@fluentui/react-accordion';
 import { AccordionHeaderSlots } from '@fluentui/react-accordion';
+import { AccordionItemContextValue } from '@fluentui/react-accordion';
+import { AccordionItemContextValues } from '@fluentui/react-accordion';
 import { AccordionItemProps } from '@fluentui/react-accordion';
 import { AccordionItemSlots } from '@fluentui/react-accordion';
 import type { AccordionItemState as AccordionItemState_2 } from '@fluentui/react-accordion';
+import type { AccordionPanelBaseProps } from '@fluentui/react-accordion';
 import type { AccordionPanelBaseState } from '@fluentui/react-accordion';
-import { AccordionPanelBaseProps as AccordionPanelProps } from '@fluentui/react-accordion';
 import { AccordionPanelSlots } from '@fluentui/react-accordion';
 import { AccordionBaseProps as AccordionProps } from '@fluentui/react-accordion';
 import { AccordionSlots } from '@fluentui/react-accordion';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
-import type * as React_2 from 'react';
+import * as React_2 from 'react';
 import { renderAccordion_unstable as renderAccordion } from '@fluentui/react-accordion';
 import { renderAccordionHeader_unstable as renderAccordionHeader } from '@fluentui/react-accordion';
 import { renderAccordionItem_unstable as renderAccordionItem } from '@fluentui/react-accordion';
 import { useAccordionContext_unstable as useAccordionContext } from '@fluentui/react-accordion';
+import { useAccordionHeaderContext_unstable as useAccordionHeaderContext } from '@fluentui/react-accordion';
+import { useAccordionItemContext_unstable as useAccordionItemContext } from '@fluentui/react-accordion';
 import { useAccordionItemContextValues_unstable as useAccordionItemContextValues } from '@fluentui/react-accordion';
 
 // @public
 export const Accordion: ForwardRefComponent<AccordionProps>;
 
+export { AccordionContextValue }
+
 export { AccordionContextValues }
 
 // @public
 export const AccordionHeader: ForwardRefComponent<AccordionHeaderProps>;
+
+export { AccordionHeaderContextValue }
+
+export { AccordionHeaderContextValues }
 
 export { AccordionHeaderProps }
 
@@ -51,6 +63,10 @@ export type AccordionHeaderState = AccordionHeaderBaseState & {
 // @public
 export const AccordionItem: ForwardRefComponent<AccordionItemProps>;
 
+export { AccordionItemContextValue }
+
+export { AccordionItemContextValues }
+
 export { AccordionItemProps }
 
 export { AccordionItemSlots }
@@ -66,12 +82,16 @@ export type AccordionItemState = AccordionItemState_2 & {
 // @public
 export const AccordionPanel: ForwardRefComponent<AccordionPanelProps>;
 
-export { AccordionPanelProps }
+// @public (undocumented)
+export type AccordionPanelProps = AccordionPanelBaseProps & {
+    unmountOnClose?: boolean;
+};
 
 export { AccordionPanelSlots }
 
 // @public (undocumented)
 export type AccordionPanelState = AccordionPanelBaseState & {
+    shouldRender: boolean;
     root: {
         'data-open'?: string;
     };
@@ -96,7 +116,7 @@ export { renderAccordionHeader }
 export { renderAccordionItem }
 
 // @public
-export const renderAccordionPanel: (state: AccordionPanelState) => JSXElement;
+export const renderAccordionPanel: (state: AccordionPanelState) => JSXElement | null;
 
 // @public
 export const useAccordion: (props: AccordionProps, ref: React_2.Ref<HTMLElement>) => AccordionState;
@@ -109,11 +129,15 @@ export const useAccordionContextValues: (state: AccordionState) => AccordionCont
 // @public
 export const useAccordionHeader: (props: AccordionHeaderProps, ref: React_2.Ref<HTMLElement>) => AccordionHeaderState;
 
+export { useAccordionHeaderContext }
+
 // @public
 export const useAccordionHeaderContextValues: (state: AccordionHeaderState) => AccordionHeaderContextValues;
 
 // @public
 export const useAccordionItem: (props: AccordionItemProps, ref: React_2.Ref<HTMLElement>) => AccordionItemState;
+
+export { useAccordionItemContext }
 
 export { useAccordionItemContextValues }
 

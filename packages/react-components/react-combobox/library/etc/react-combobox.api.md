@@ -286,11 +286,15 @@ export const useComboboxBaseState: (props: ComboboxBaseProps & {
     editable?: boolean;
     disabled?: boolean;
     freeform?: boolean;
+    valueFromSelectedOptions?: boolean;
     activeDescendantController: ActiveDescendantImperativeRef;
 }) => ComboboxBaseState;
 
 // @public (undocumented)
 export function useComboboxContextValues(state: Omit<ComboboxBaseState, 'freeform'> & Pick<ComboboxState, 'activeDescendantController'>): ComboboxBaseContextValues;
+
+// @internal
+export function useComboboxExpandIconSlot(expandIconFromProps: Slot<'span'> | undefined | null, options: UseComboboxExpandIconSlotOptions): SlotComponentType<ExtractSlotProps<Slot<'span'>>> | undefined;
 
 // @internal (undocumented)
 export function useComboboxFilter<T extends {

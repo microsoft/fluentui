@@ -1,4 +1,4 @@
-import { getIntrinsicElementProps, slot } from '@fluentui/react-utilities';
+import { slot } from '@fluentui/react-utilities';
 import type * as React from 'react';
 import type { MenuDividerProps, MenuDividerState } from './MenuDivider.types';
 
@@ -11,7 +11,7 @@ export const useMenuDivider_unstable = (props: MenuDividerProps, ref: React.Ref<
       root: 'div',
     },
     root: slot.always(
-      getIntrinsicElementProps('div', {
+      {
         role: 'presentation',
         'aria-hidden': true,
         ...props,
@@ -19,7 +19,7 @@ export const useMenuDivider_unstable = (props: MenuDividerProps, ref: React.Ref<
         // `ref` is wrongly assigned to be `HTMLElement` instead of `HTMLDivElement`
         // but since it would be a breaking change to fix it, we are casting ref to it's proper type
         ref: ref as React.Ref<HTMLDivElement>,
-      }),
+      },
       { elementType: 'div' },
     ),
   };

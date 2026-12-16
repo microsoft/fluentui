@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix: dismiss trapFocus Popover on programmatic focus-out when the popover was opened via mouse (seed focus guard from the active element on listener registration)",
+  "comment": "fix: dismiss a focus-trapping Popover when focus leaves content that received focus during mount",
   "packageName": "@fluentui/react-popover",
   "email": "petrduda@microsoft.com",
   "dependentChangeType": "patch"

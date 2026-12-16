@@ -1,0 +1,6 @@
+{
+  "type": "none",
+  "comment": "chore: generate TimePicker and Carousel bundle-size fixtures",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "vgenaev@gmail.com"
+}

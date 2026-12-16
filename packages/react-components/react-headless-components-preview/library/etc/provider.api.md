@@ -6,32 +6,46 @@
 
 import type { ComponentProps } from '@fluentui/react-utilities';
 import type { ComponentState } from '@fluentui/react-utilities';
-import { FluentProviderContextValues } from '@fluentui/react-provider';
-import { FluentProviderProps } from '@fluentui/react-provider';
 import type { JSXElement } from '@fluentui/react-utilities';
-import * as React_2 from 'react';
+import type { ProviderContextValue_unstable } from '@fluentui/react-shared-contexts';
+import type * as React_2 from 'react';
 import type { Slot } from '@fluentui/react-utilities';
 import { useFluent_unstable as useProviderContext } from '@fluentui/react-shared-contexts';
 
 // @public
-export const Provider: React_2.ForwardRefExoticComponent<Omit<ProviderSlots, "root"> & React_2.FragmentProps & Pick<FluentProviderProps, "dir" | "targetDocument"> & React_2.RefAttributes<HTMLDivElement>>;
+export const Provider: ComponentWithoutRef<ProviderProps>;
 
 // @public
-export type ProviderProps = ComponentProps<ProviderSlots> & Pick<FluentProviderProps, 'dir' | 'targetDocument'>;
+export type ProviderContextValues = {
+    provider: ProviderContextValue_unstable;
+};
 
 // @public
-export type ProviderState = ComponentState<ProviderSlots> & Pick<FluentProviderProps, 'dir' | 'targetDocument'>;
-
-// @public
-export const renderProvider: (state: ProviderState, contextValues: FluentProviderContextValues) => JSXElement;
+export type ProviderProps = ComponentProps<ProviderSlots> & {
+    dir?: ProviderContextValue_unstable['dir'];
+    targetDocument?: ProviderContextValue_unstable['targetDocument'];
+};
 
 // @public (undocumented)
-export const useProvider: (props: ProviderProps, ref: React_2.Ref<HTMLDivElement>) => ProviderState;
+export type ProviderSlots = {
+    root: Slot<{
+        children?: React_2.ReactNode;
+    }>;
+};
+
+// @public
+export type ProviderState = ComponentState<ProviderSlots> & ProviderContextValue_unstable;
+
+// @public
+export const renderProvider: (state: ProviderState, contextValues: ProviderContextValues) => JSXElement;
+
+// @public (undocumented)
+export const useProvider: (props: ProviderProps) => ProviderState;
 
 export { useProviderContext }
 
 // @public (undocumented)
-export const useProviderContextValues: (state: ProviderState) => FluentProviderContextValues;
+export const useProviderContextValues: (state: ProviderState) => ProviderContextValues;
 
 // (No @packageDocumentation comment for this package)
 

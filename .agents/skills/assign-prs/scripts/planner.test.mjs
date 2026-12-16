@@ -40,10 +40,30 @@ test('parses repeatable and equals-form options using Node argument parsing', ()
       account: undefined,
       reviewers: 2,
       staleDays: 0,
+      apply: false,
+      maxRequests: undefined,
     },
   );
   assert.throws(() => parseArguments(['--reviewers=0']), /Invalid --reviewers/);
   assert.throws(() => parseArguments(['--unknown=value']), /Unknown option/);
+});
+
+test('--apply requires a pinned --account and explicit --repo, and caps requests per run', () => {
+  assert.deepEqual(parseArguments(['--apply', '--account', 'octocat', '--repo', 'microsoft/fluentui']), {
+    repos: ['microsoft/fluentui'],
+    teams: [],
+    account: 'octocat',
+    reviewers: undefined,
+    staleDays: undefined,
+    apply: true,
+    maxRequests: 20,
+  });
+  const pinned = ['--apply', '--account=octocat', '--repo=microsoft/fluentui'];
+  assert.equal(parseArguments([...pinned, '--max-requests=5']).maxRequests, 5);
+  assert.throws(() => parseArguments(['--apply', '--repo=microsoft/fluentui']), /--apply requires --account/);
+  assert.throws(() => parseArguments(['--apply', '--account=octocat']), /--apply requires --repo/);
+  assert.throws(() => parseArguments(['--account=octocat', '--max-requests=5']), /--max-requests requires --apply/);
+  assert.throws(() => parseArguments([...pinned, '--max-requests=0']), /Invalid --max-requests/);
 });
 
 test('deduplicates overlapping queues within a repository, not across repositories', () => {
@@ -92,6 +112,45 @@ test('routes nested paths ahead of broad patterns and falls back to scope', () =
   assert.equal(detectArea(profile, issue()), 'motion');
   assert.equal(detectArea(profile, issue({ files: ['change/a.json'] })), 'motion');
   assert.equal(detectArea(profile, issue({ title: 'chore: misc', files: ['unknown/file'] })), null);
+});
+
+test('icons profile defaults to build while preserving explicit package and ownership areas', async () => {
+  const iconsProfile = (await loadProfiles()).find(entry => entry.repo === 'microsoft/fluentui-system-icons');
+  const cases = [
+    ['packages/react-icons/src/index.ts', 'react-icons'],
+    ['packages/react-icons-file-type/src/index.ts', 'react-icons'],
+    ['packages/svg-icons/src/index.ts', 'react-icons'],
+    ['packages/svg-sprites/src/index.ts', 'react-icons'],
+    ['packages/eslint-plugin-react-icons/src/index.ts', 'build'],
+    ['packages/react-icons-atomic-webpack-loader/src/index.ts', 'build'],
+    ['packages/react-icons-font-subsetting-webpack-plugin/src/index.ts', 'build'],
+    ['packages/react-icons-svg-sprite-subsetting-webpack-plugin/src/index.ts', 'build'],
+    ['packages/docsite/src/index.ts', 'docs'],
+    ['packages/icon-app/src/index.ts', 'docs'],
+    ['packages/react-native-icons/src/index.ts', 'platforms'],
+    ['android/build.gradle', 'platforms'],
+    ['ios/Package.swift', 'platforms'],
+    ['flutter/pubspec.yaml', 'platforms'],
+    ['assets/icon.svg', 'assets'],
+    ['nx.json', 'build'],
+    ['.yarnrc.yml', 'build'],
+    ['packages/new-package/src/index.ts', 'build'],
+  ];
+
+  for (const [file, expected] of cases) {
+    assert.equal(detectArea(iconsProfile, issue({ title: 'chore: misc', files: [file] })), expected, file);
+  }
+  assert.equal(
+    detectArea(iconsProfile, issue({ files: ['packages/react-icons/src/index.ts', 'change/icons.json'] })),
+    'react-icons',
+  );
+});
+
+test('icons profile recognizes explicit tooling scopes when there are no matching files', async () => {
+  const iconsProfile = (await loadProfiles()).find(entry => entry.repo === 'microsoft/fluentui-system-icons');
+  for (const scope of ['eslint-plugin-react-icons', 'webpack']) {
+    assert.equal(detectArea(iconsProfile, issue({ title: `fix(${scope}): tooling`, files: [] })), 'build', scope);
+  }
 });
 
 test('counts existing coverage only in the matched area and requests the shortfall', () => {

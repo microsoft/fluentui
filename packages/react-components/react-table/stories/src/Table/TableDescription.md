@@ -12,5 +12,13 @@ plugins hooks such as `useTableSort` and `useTableSelection` as a part of `useTa
 that as the feature set expands, users will not need to pay the bundle size price for features that they do not intend
 to use. Please consult the usage examples below for more details.
 
+## Single-selection radio positions
+
+When using single selection, provide each radio's position and the total number of radios through `radioIndicator`.
+This lets assistive technology announce the radio's position in the set. For example, the second radio in a set of four
+can use `radioIndicator={{ 'aria-posinset': 2, 'aria-setsize': 4 }}`. The Table examples demonstrate calculating these
+values from the rendered rows. For virtualized tables, use the logical item index and total rather than the mounted row
+count.
+
 > ⚠️ Once there is any kind of keyboard navigation on the component it must follow the
 > [aria role="grid" pattern](https://www.w3.org/WAI/ARIA/apg/patterns/grid/examples/data-grids/)

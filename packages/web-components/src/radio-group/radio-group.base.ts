@@ -1,6 +1,5 @@
 import { attr, FASTElement, Observable, observable, Updates } from '@microsoft/fast-element';
 import type { Radio } from '../radio/radio.js';
-import { isRadio } from '../radio/radio.options.js';
 import { RadioGroupOrientation } from './radio-group.options.js';
 
 /**
@@ -12,6 +11,14 @@ import { RadioGroupOrientation } from './radio-group.options.js';
  * @public
  */
 export class BaseRadioGroup extends FASTElement {
+  /**
+   * The element identity. This static property should NOT be overridden by subclasses. It is designed to provide an
+   * unambiguous name for the custom element and its subclass custom elements, regardless of their tag names.
+   * @readonly
+   * @internal
+   */
+  static readonly elementIdentity = 'radio-group';
+
   private isNavigating = false;
 
   /**
@@ -132,6 +139,14 @@ export class BaseRadioGroup extends FASTElement {
     this.elementInternals.ariaOrientation = this.orientation ?? RadioGroupOrientation.horizontal;
   }
 
+  public connectedCallback(): void {
+    super.connectedCallback();
+
+    if (!this.hasAttribute('focusgroup')) {
+      this.setAttribute('focusgroup', 'radiogroup wrap nomemory');
+    }
+  }
+
   /**
    * The collection of all child radios.
    *
@@ -170,7 +185,6 @@ export class BaseRadioGroup extends FASTElement {
 
       radio.name = this.name ?? radio.name;
       radio.disabled = !!this.disabled || !!radio.disabledAttribute;
-      radio.toggleAttribute('focusgroupstart', radio.checked && !radio.disabled);
     });
 
     if (!this.dirtyState && this.initialValue) {
@@ -190,6 +204,8 @@ export class BaseRadioGroup extends FASTElement {
     if (radioIds) {
       this.setAttribute('aria-owns', radioIds);
     }
+
+    this.updateFocusGroupStart();
   }
 
   /**
@@ -228,7 +244,9 @@ export class BaseRadioGroup extends FASTElement {
    */
   slottedRadiosChanged(prev: Radio[] | undefined, next: Radio[]): void {
     Updates.enqueue(() => {
-      this.radios = [...this.querySelectorAll('*')].filter((x): x is Radio => isRadio(x));
+      this.radios = [...this.querySelectorAll('*')].filter(
+        (x): x is Radio => 'elementIdentity' in x.constructor && x.constructor.elementIdentity === 'radio',
+      );
     });
   }
 
@@ -369,8 +387,20 @@ export class BaseRadioGroup extends FASTElement {
     });
 
     this.checkedIndex = checkedIndex;
+    this.updateFocusGroupStart();
     this.setFormValue(this.value);
     this.setValidity();
+  }
+
+  /**
+   * Synchronizes the focus group's entry point with the checked, visible radio.
+   *
+   * @internal
+   */
+  protected updateFocusGroupStart(): void {
+    this.radios?.forEach(radio => {
+      radio.toggleAttribute('focusgroupstart', radio.checked && !radio.disabled && !radio.hidden);
+    });
   }
 
   /**
@@ -419,6 +449,9 @@ export class BaseRadioGroup extends FASTElement {
     this.checkedIndex = -1;
     this.setFormValue(this.value);
     this.setValidity();
+
+    // Child reset callbacks restore checked state after the group's callback.
+    Updates.enqueue(() => this.updateFocusGroupStart());
   }
 
   /**
@@ -438,7 +471,7 @@ export class BaseRadioGroup extends FASTElement {
 
       const index = this.enabledRadios.indexOf(e.target as Radio);
       if (index > -1) {
-        this.checkRadio(index, true);
+        this.checkRadio(index, !this.enabledRadios[index].checked);
       }
 
       this.isNavigating = false;

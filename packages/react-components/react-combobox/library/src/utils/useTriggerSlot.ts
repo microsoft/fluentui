@@ -1,23 +1,25 @@
 'use client';
 
-import * as React from 'react';
+import type * as React from 'react';
 import { useSetKeyboardNavigation } from '@fluentui/react-tabster';
 import type { ActiveDescendantImperativeRef } from '@fluentui/react-aria';
 import { mergeCallbacks, slot, useEventCallback, useMergedRefs } from '@fluentui/react-utilities';
 import type { ExtractSlotProps, Slot, SlotComponentType } from '@fluentui/react-utilities';
 import { getDropdownActionFromKey } from '../utils/dropdownKeyActions';
 import type { ComboboxBaseState } from './ComboboxBase.types';
-import type { OptionValue } from './OptionCollection.types';
+import { isTabKeyEventHandled, markTabKeyEventHandled } from './handledTabKeyEvents';
+import { useSelectOptionOnMoveFocus } from '../hooks/useSelectOptionOnMoveFocus';
 
 export type UseTriggerSlotState = Pick<
   ComboboxBaseState,
   'open' | 'getOptionById' | 'selectOption' | 'setOpen' | 'multiselect' | 'setHasFocus'
 >;
 
-type UseTriggerSlotOptions = {
+export type UseTriggerSlotOptions = {
   state: UseTriggerSlotState;
   defaultProps: unknown;
   activeDescendantController: ActiveDescendantImperativeRef;
+  shouldCloseOnBlur?: (event: React.FocusEvent<HTMLButtonElement> & React.FocusEvent<HTMLInputElement>) => boolean;
 };
 
 export function useTriggerSlot(
@@ -42,11 +44,19 @@ export function useTriggerSlot(
   options: UseTriggerSlotOptions & { elementType: 'input' | 'button' },
 ): SlotComponentType<ExtractSlotProps<Slot<'button'>>> | SlotComponentType<ExtractSlotProps<Slot<'input'>>> {
   const {
-    state: { open, setOpen, setHasFocus },
+    state: { open, setOpen, setHasFocus, getOptionById, selectOption, multiselect },
     defaultProps,
     elementType,
     activeDescendantController,
+    shouldCloseOnBlur,
   } = options;
+  const selectOptionOnMoveFocusRef = useSelectOptionOnMoveFocus<HTMLButtonElement | HTMLInputElement>({
+    activeDescendantController,
+    getOptionById,
+    multiselect,
+    open,
+    selectOption,
+  });
 
   const trigger = slot.always(triggerSlotFromProp, {
     defaultProps: {
@@ -59,13 +69,14 @@ export function useTriggerSlot(
   });
 
   // handle trigger focus/blur
-  const triggerRef = React.useRef<HTMLButtonElement | HTMLInputElement>(null);
-  trigger.ref = useMergedRefs(triggerRef, trigger.ref, ref) as React.Ref<HTMLButtonElement & HTMLInputElement>;
+  trigger.ref = useMergedRefs<HTMLButtonElement | HTMLInputElement>(selectOptionOnMoveFocusRef, trigger.ref, ref);
 
   // the trigger should open/close the popup on click or blur
   trigger.onBlur = mergeCallbacks((event: React.FocusEvent<HTMLButtonElement> & React.FocusEvent<HTMLInputElement>) => {
-    setOpen(event, false);
-    setHasFocus(false);
+    if (shouldCloseOnBlur?.(event) ?? true) {
+      setOpen(event, false);
+      setHasFocus(false);
+    }
   }, trigger.onBlur);
 
   trigger.onFocus = mergeCallbacks(
@@ -99,87 +110,52 @@ function useTriggerKeydown(
 ) {
   const { activeDescendantController, getOptionById, setOpen, selectOption, multiselect, open } = options;
 
-  const getActiveOption = React.useCallback(() => {
-    const activeOptionId = activeDescendantController.active();
-    return activeOptionId ? getOptionById(activeOptionId) : undefined;
-  }, [activeDescendantController, getOptionById]);
-
-  const first = () => {
-    activeDescendantController.first();
-  };
-
-  const last = () => {
-    activeDescendantController.last();
-  };
-
-  const next = (activeOption: OptionValue | undefined) => {
-    if (activeOption) {
-      activeDescendantController.next();
-    } else {
-      activeDescendantController.first();
-    }
-  };
-
-  const previous = (activeOption: OptionValue | undefined) => {
-    if (activeOption) {
-      activeDescendantController.prev();
-    } else {
-      activeDescendantController.first();
-    }
-  };
-
-  const pageUp = () => {
-    for (let i = 0; i < 10; i++) {
-      activeDescendantController.prev();
-    }
-  };
-
-  const pageDown = () => {
-    for (let i = 0; i < 10; i++) {
-      activeDescendantController.next();
-    }
-  };
-
   const setKeyboardNavigation = useSetKeyboardNavigation();
   return useEventCallback((e: React.KeyboardEvent<HTMLInputElement> & React.KeyboardEvent<HTMLButtonElement>) => {
-    const action = getDropdownActionFromKey(e, { open, multiselect });
-    const activeOption = getActiveOption();
+    if (e.defaultPrevented) {
+      return;
+    }
 
-    switch (action) {
-      case 'First':
-      case 'Last':
-      case 'Next':
-      case 'Previous':
-      case 'PageDown':
-      case 'PageUp':
-      case 'Open':
-      case 'Close':
-      case 'CloseSelect':
-      case 'Select':
-        e.preventDefault();
-        break;
+    const action = getDropdownActionFromKey(e, { open, multiselect });
+    const activeOptionId = activeDescendantController.active();
+    const activeOption = activeOptionId ? getOptionById(activeOptionId) : undefined;
+
+    if (action !== 'None' && action !== 'Type' && action !== 'Tab') {
+      e.preventDefault();
     }
 
     setKeyboardNavigation(true);
 
     switch (action) {
       case 'First':
-        first();
+        activeDescendantController.first();
         break;
       case 'Last':
-        last();
+        activeDescendantController.last();
         break;
       case 'Next':
-        next(activeOption);
+        if (activeOption) {
+          activeDescendantController.next();
+        } else {
+          activeDescendantController.first();
+        }
         break;
       case 'Previous':
-        previous(activeOption);
+        if (activeOption) {
+          activeDescendantController.prev();
+        } else {
+          activeDescendantController.first();
+        }
         break;
       case 'PageDown':
-        pageDown();
+        for (let i = 0; i < 10; i++) {
+          activeDescendantController.next();
+        }
         break;
       case 'PageUp':
-        pageUp();
+        for (let i = 0; i < 10; i++) {
+          activeDescendantController.prev();
+        }
         break;
       case 'Open':
         setOpen(e, true);
@@ -196,7 +172,15 @@ function useTriggerKeydown(
         activeOption && selectOption(e, activeOption);
         break;
       case 'Tab':
-        !multiselect && activeOption && selectOption(e, activeOption);
+        if (!multiselect && activeOption) {
+          const nativeEvent = e.nativeEvent;
+          if (isTabKeyEventHandled(nativeEvent)) {
+            return;
+          }
+
+          markTabKeyEventHandled(nativeEvent);
+          selectOption(e, activeOption);
+        }
         break;
     }
   });

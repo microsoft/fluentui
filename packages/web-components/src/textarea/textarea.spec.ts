@@ -1,7 +1,7 @@
 import { expect, test } from '../../test/playwright/index.js';
 import { tagName as LabelTagName } from '../label/label.options.js';
 import type { TextArea } from './textarea.js';
-import { tagName, TextAreaAppearance, TextAreaResize, TextAreaSize } from './textarea.options.js';
+import { tagName, TextAreaSize } from './textarea.options.js';
 
 test.describe('TextArea', () => {
   test.use({
@@ -51,7 +51,6 @@ test.describe('TextArea', () => {
         required: true,
         disabled: true,
         readonly: true,
-        spellcheck: true,
         autocomplete: 'on',
         maxlength: '100',
         minlength: '10',
@@ -62,11 +61,109 @@ test.describe('TextArea', () => {
     await expect(control).toHaveJSProperty('required', true);
     await expect(control).toHaveJSProperty('disabled', true);
     await expect(control).toHaveJSProperty('readOnly', true);
-    await expect(control).toHaveJSProperty('spellcheck', true);
     await expect(control).toHaveJSProperty('autocomplete', 'on');
     await expect(control).toHaveJSProperty('maxLength', 100);
     await expect(control).toHaveJSProperty('minLength', 10);
     await expect(control).toHaveJSProperty('placeholder', 'Placeholder');
+  });
+
+  test.describe('spellcheck', () => {
+    const attributeCases = [
+      { value: 'true', expected: true },
+      { value: 'false', expected: false },
+      { value: '', expected: true },
+      { value: 'anything', expected: false },
+    ] as const;
+
+    for (const { value, expected } of attributeCases) {
+      test(`should propagate \`spellcheck="${value}"\` to the internal control`, async ({ fastPage }) => {
+        const { element } = fastPage;
+        const control = element.locator('textarea');
+
+        await fastPage.setTemplate(/* html */ `
+          <div spellcheck="false">
+            <${tagName}></${tagName}>
+          </div>
+        `);
+
+        await element.evaluate((node, attributeValue) => {
+          node.setAttribute('spellcheck', attributeValue);
+        }, value);
+
+        await expect(element).toHaveAttribute('spellcheck', value);
+        await expect(element).toHaveJSProperty('spellcheck', expected);
+        await expect(control).toHaveAttribute('spellcheck', expected.toString());
+        await expect(control).toHaveJSProperty('spellcheck', expected);
+      });
+    }
+
+    for (const spellcheck of [true, false]) {
+      test(`should propagate a ${spellcheck} \`spellcheck\` property to the internal control`, async ({ fastPage }) => {
+        const { element } = fastPage;
+        const control = element.locator('textarea');
+
+        await fastPage.setTemplate();
+
+        await element.evaluate((node: HTMLElement, value) => {
+          node.spellcheck = value;
+        }, spellcheck);
+
+        await expect(element).toHaveAttribute('spellcheck', spellcheck.toString());
+        await expect(element).toHaveJSProperty('spellcheck', spellcheck);
+        await expect(control).toHaveAttribute('spellcheck', spellcheck.toString());
+        await expect(control).toHaveJSProperty('spellcheck', spellcheck);
+      });
+    }
+
+    for (const value of ['null', 'undefined'] as const) {
+      test(`should propagate a ${value} \`spellcheck\` property to the internal control`, async ({ fastPage }) => {
+        const { element } = fastPage;
+        const control = element.locator('textarea');
+
+        await fastPage.setTemplate();
+
+        await element.evaluate((node, nullishValue) => {
+          Reflect.set(node, 'spellcheck', nullishValue === 'null' ? null : undefined);
+        }, value);
+
+        await expect(element).not.toHaveAttribute('spellcheck');
+        await expect(element).toHaveJSProperty('spellcheck', value === 'null' ? null : undefined);
+        await expect(control).not.toHaveAttribute('spellcheck');
+      });
+    }
+
+    test('should propagate removal of the host `spellcheck` attribute to the internal control', async ({
+      fastPage,
+    }) => {
+      const { element } = fastPage;
+      const control = element.locator('textarea');
+
+      await fastPage.setTemplate(/* html */ `
+        <div spellcheck="false">
+          <${tagName} spellcheck="true"></${tagName}>
+        </div>
+      `);
+
+      await element.evaluate(node => {
+        node.removeAttribute('spellcheck');
+      });
+
+      await expect(element).not.toHaveAttribute('spellcheck');
+      await expect(element).toHaveJSProperty('spellcheck', null);
+      await expect(control).not.toHaveAttribute('spellcheck');
+    });
+
+    test('should use the browser default when `spellcheck` is unset', async ({ fastPage }) => {
+      const { element } = fastPage;
+      const control = element.locator('textarea');
+
+      await fastPage.setTemplate();
+
+      await expect(element).toHaveAttribute('spellcheck', 'false');
+      await expect(element).toHaveJSProperty('spellcheck', false);
+      await expect(control).toHaveAttribute('spellcheck', 'false');
+      await expect(control).toHaveJSProperty('spellcheck', false);
+    });
   });
 
   test('should be associated with the given external labels', async ({ fastPage, page }) => {
@@ -115,22 +212,6 @@ test.describe('TextArea', () => {
   });
 
   test.describe('visual styles', () => {
-    test('should set the `appearance` property to match the `appearance` attribute', async ({ fastPage }) => {
-      const { element } = fastPage;
-
-      await fastPage.setTemplate();
-
-      for (const appearance of Object.values(TextAreaAppearance)) {
-        await test.step(appearance, async () => {
-          await fastPage.updateTemplate(element, { attributes: { appearance } });
-
-          await expect(element).toHaveJSProperty('appearance', appearance);
-
-          await expect(element).toHaveAttribute('appearance', appearance);
-        });
-      }
-    });
-
     test('should toggle auto-resize attribute', async ({ fastPage }) => {
       const { element } = fastPage;
 
@@ -173,36 +254,6 @@ test.describe('TextArea', () => {
       });
 
       expect(autoSizerIsInsideRoot).toBe(true);
-    });
-
-    test('should toggle block attribute', async ({ fastPage }) => {
-      const { element } = fastPage;
-
-      await fastPage.setTemplate({ attributes: { block: true } });
-
-      await expect(element).toHaveJSProperty('block', true);
-
-      await element.evaluate((node: TextArea) => {
-        node.block = false;
-      });
-
-      await expect(element).not.toHaveAttribute('block');
-    });
-
-    test('should set the `resize` property to match the `resize` attribute', async ({ fastPage }) => {
-      const { element } = fastPage;
-
-      await fastPage.setTemplate();
-
-      for (const resize of Object.values(TextAreaResize)) {
-        await test.step(resize, async () => {
-          await fastPage.updateTemplate(element, { attributes: { resize } });
-
-          await expect(element).toHaveJSProperty('resize', resize);
-
-          await expect(element).toHaveAttribute('resize', resize);
-        });
-      }
     });
 
     test('should set the `size` property to match the `size` attribute', async ({ fastPage }) => {
@@ -322,13 +373,13 @@ test.describe('TextArea', () => {
         `,
       });
 
-      await expect(label).toHaveJSProperty('disabled', true);
+      await expect(label).toHaveAttribute('disabled');
 
       await element.evaluate((el: TextArea) => {
         el.disabled = false;
       });
 
-      await expect(label).toHaveJSProperty('disabled', false);
+      await expect(label).not.toHaveAttribute('disabled');
     });
 
     for (const size of Object.values(TextAreaSize)) {
@@ -343,7 +394,7 @@ test.describe('TextArea', () => {
           `,
         });
 
-        await expect(label).toHaveJSProperty('size', size);
+        await expect(label).toHaveAttribute('size', size);
       });
     }
   });

@@ -21,6 +21,7 @@ export const useComboboxBaseState = (
     editable?: boolean;
     disabled?: boolean;
     freeform?: boolean;
+    valueFromSelectedOptions?: boolean;
     activeDescendantController: ActiveDescendantImperativeRef;
   },
 ): ComboboxBaseState => {
@@ -37,6 +38,7 @@ export const useComboboxBaseState = (
     size = 'medium',
     activeDescendantController,
     freeform = false,
+    valueFromSelectedOptions = true,
     disabled = false,
     onActiveOptionChange = null,
   } = props;
@@ -112,6 +114,10 @@ export const useComboboxBaseState = (
       return props.defaultValue;
     }
 
+    if (!valueFromSelectedOptions) {
+      return undefined;
+    }
+
     const selectedOptionsText = getOptionsMatchingValue(optionValue => {
       return selectedOptions.includes(optionValue);
     }).map(option => option.text);
@@ -127,7 +133,7 @@ export const useComboboxBaseState = (
     // we do not want to accidentally override defaultValue on a second render
     // unless another value is intentionally set
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [controllableValue, editable, getOptionsMatchingValue, multiselect, selectedOptions]);
+  }, [controllableValue, editable, getOptionsMatchingValue, multiselect, selectedOptions, valueFromSelectedOptions]);
 
   // Handle open state, which is shared with options in context
   const [open, setOpenState] = useControllableState({
@@ -138,7 +144,7 @@ export const useComboboxBaseState = (
 
   const setOpen = React.useCallback(
     (event: ComboboxBaseOpenEvents, newState: boolean) => {
-      if (disabled) {
+      if (disabled || newState === open) {
         return;
       }
       onOpenChange?.(event, { open: newState });
@@ -149,7 +155,7 @@ export const useComboboxBaseState = (
         setOpenState(newState);
       });
     },
-    [onOpenChange, setOpenState, setValue, freeform, disabled],
+    [disabled, freeform, onOpenChange, open, setOpenState, setValue],
   );
 
   // update active option based on change in open state
@@ -175,12 +181,15 @@ export const useComboboxBaseState = (
       activeDescendantController.first();
     }
     // this should only be run in response to changes in the open state or children
-  }, [open, children, disableAutoFocus, activeDescendantController, getOptionById]);
+  }, [open, children, disableAutoFocus, activeDescendantController]);
 
   const onActiveDescendantChange = useEventCallback((event: ActiveDescendantChangeEvent) => {
+    if (!onActiveOptionChange) {
+      return;
+    }
     const previousOption = event.detail.previousId ? optionCollection.getOptionById(event.detail.previousId) : null;
     const nextOption = optionCollection.getOptionById(event.detail.id);
-    onActiveOptionChange?.(event, { event, type: 'change', previousOption, nextOption });
+    onActiveOptionChange(event, { event, type: 'change', previousOption, nextOption });
   });
 
   return {

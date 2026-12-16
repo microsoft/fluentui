@@ -1,9 +1,8 @@
 'use client';
 
-import { getIntrinsicElementProps, useEventCallback, slot } from '@fluentui/react-utilities';
-import type { TreeCheckedChangeData, TreeProps, TreeState } from '../Tree';
+import { useEventCallback, slot } from '@fluentui/react-utilities';
+import type { TreeBaseProps, TreeBaseState, TreeCheckedChangeData } from '../components/Tree/Tree.types';
 import * as React from 'react';
-import { Collapse } from '@fluentui/react-motion-components-preview';
 import type { TreeContextValue, TreeItemRequest } from '../contexts/treeContext';
 import { createCheckedItems } from '../utils/createCheckedItems';
 import { treeDataTypes } from '../utils/tokens';
@@ -18,12 +17,23 @@ import { ImmutableMap } from '../utils/ImmutableMap';
  * @param ref - reference to root HTMLElement of tree
  */
 export function useRootTree(
-  props: TreeProps,
+  props: TreeBaseProps,
   ref: React.Ref<HTMLElement>,
-): Omit<TreeState & TreeContextValue, 'treeType'> {
+): Omit<TreeBaseState & Omit<TreeContextValue, 'appearance' | 'size'>, 'treeType'> {
   warnIfNoProperPropsRootTree(props);
 
-  const { appearance = 'subtle', size = 'medium', selectionMode = 'none' } = props;
+  const {
+    selectionMode = 'none',
+    // Handled through `props` below, they must not reach the root
+    navigationMode: _navigationMode,
+    openItems: _openItems,
+    defaultOpenItems: _defaultOpenItems,
+    onOpenChange: _onOpenChange,
+    onNavigation: _onNavigation,
+    checkedItems: _checkedItems,
+    onCheckedChange: _onCheckedChange,
+    ...rest
+  } = props;
 
   const openItems = React.useMemo(() => ImmutableSet.from(props.openItems), [props.openItems]);
   const checkedItems = React.useMemo(() => createCheckedItems(props.checkedItems), [props.checkedItems]);
@@ -81,14 +91,11 @@ export function useRootTree(
   return {
     components: {
       root: 'div',
-      collapseMotion: Collapse,
     },
     contextType: 'root',
     selectionMode,
     navigationMode: props.navigationMode ?? 'tree',
     open: true,
-    appearance,
-    size,
     level: 1,
     openItems,
     checkedItems,
@@ -97,22 +104,21 @@ export function useRootTree(
       // noop
     },
     root: slot.always(
-      getIntrinsicElementProps('div', {
+      {
         // FIXME:
         // `ref` is wrongly assigned to be `HTMLElement` instead of `HTMLDivElement`
         // but since it would be a breaking change to fix it, we are casting ref to it's proper type
         ref: ref as React.Ref<HTMLDivElement>,
         role: 'tree',
         'aria-multiselectable': selectionMode === 'multiselect' ? true : undefined,
-        ...props,
-      }),
+        ...rest,
+      },
       { elementType: 'div' },
     ),
-    collapseMotion: undefined,
   };
 }
 
-function warnIfNoProperPropsRootTree(props: Pick<TreeProps, 'aria-label' | 'aria-labelledby'>) {
+function warnIfNoProperPropsRootTree(props: Pick<TreeBaseProps, 'aria-label' | 'aria-labelledby'>) {
   if (process.env.NODE_ENV === 'development') {
     if (!props['aria-label'] && !props['aria-labelledby']) {
       // eslint-disable-next-line no-console

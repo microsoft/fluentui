@@ -6,7 +6,7 @@ import { mergeCallbacks, useEventCallback } from '@fluentui/react-utilities';
 import type { ExtractSlotProps, Slot, SlotComponentType } from '@fluentui/react-utilities';
 import { ArrowLeft, ArrowRight } from '@fluentui/keyboard-keys';
 import type { ComboboxProps } from '../Combobox/Combobox.types';
-import type { UseTriggerSlotState } from '../../utils/useTriggerSlot';
+import type { UseTriggerSlotOptions, UseTriggerSlotState } from '../../utils/useTriggerSlot';
 import { useTriggerSlot } from '../../utils/useTriggerSlot';
 import type { ComboboxBaseState } from '../../utils/ComboboxBase.types';
 import type { OptionValue } from '../../utils/OptionCollection.types';
@@ -20,6 +20,7 @@ type UseInputTriggerSlotOptions = {
   freeform: boolean | undefined;
   defaultProps?: Partial<ComboboxProps>;
   activeDescendantController: ActiveDescendantImperativeRef;
+  shouldCloseOnBlur?: UseTriggerSlotOptions['shouldCloseOnBlur'];
 };
 
 /**
@@ -49,6 +50,7 @@ export function useInputTriggerSlot(
     freeform,
     defaultProps,
     activeDescendantController,
+    shouldCloseOnBlur,
   } = options;
 
   const onBlur = (event: React.FocusEvent<HTMLInputElement>) => {
@@ -69,15 +71,14 @@ export function useInputTriggerSlot(
   const getOptionFromInput = (inputValue: string): OptionValue | undefined => {
     const searchString = inputValue?.trim().toLowerCase();
 
-    if (!searchString || searchString.length === 0) {
+    if (!searchString) {
       activeDescendantController.blur();
       return;
     }
 
-    const matcher = (optionText: string) => optionText.toLowerCase().indexOf(searchString) === 0;
     const match = activeDescendantController.find(id => {
       const option = getOptionById(id);
-      return !!option && matcher(option.text);
+      return !!option && option.text.toLowerCase().indexOf(searchString) === 0;
     });
 
     if (!match) {
@@ -108,6 +109,7 @@ export function useInputTriggerSlot(
     defaultProps,
     elementType: 'input',
     activeDescendantController,
+    shouldCloseOnBlur,
   });
 
   // eslint-disable-next-line react-hooks/immutability
@@ -128,7 +130,8 @@ export function useInputTriggerSlot(
    */
   const defaultOnKeyDown = trigger.onKeyDown;
   const onKeyDown = useEventCallback((event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!open && getDropdownActionFromKey(event) === 'Type') {
+    const action = getDropdownActionFromKey(event, { open, multiselect });
+    if (!open && action === 'Type') {
       setOpen(event, true);
     }
 
@@ -140,7 +143,6 @@ export function useInputTriggerSlot(
     }
 
     // update typing state to true if the user is typing
-    const action = getDropdownActionFromKey(event, { open, multiselect });
     if (action === 'Type') {
       isTyping.current = true;
     }

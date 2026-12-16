@@ -13,9 +13,8 @@ import type { ForwardRefComponent } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
 import type { PopoverContextValue as PopoverContextValue_2 } from '@fluentui/react-popover';
 import type { PopoverTriggerChildProps } from '@fluentui/react-popover';
-import type { PositioningProps as PositioningProps_2 } from '@fluentui/react-positioning';
-import type { PositioningShorthandValue } from '@fluentui/react-positioning';
-import * as React_2 from 'react';
+import { PositioningShorthand } from '@fluentui/react-positioning';
+import type * as React_2 from 'react';
 import { renderTeachingPopoverBody_unstable as renderTeachingPopoverBody } from '@fluentui/react-teaching-popover';
 import { renderTeachingPopoverCarouselCard_unstable as renderTeachingPopoverCarouselCard } from '@fluentui/react-teaching-popover';
 import { renderTeachingPopoverCarouselNav_unstable as renderTeachingPopoverCarouselNav } from '@fluentui/react-teaching-popover';
@@ -52,6 +51,7 @@ import { TeachingPopoverTitleBaseProps as TeachingPopoverTitleProps } from '@flu
 import { TeachingPopoverTitleSlots } from '@fluentui/react-teaching-popover';
 import { TeachingPopoverTitleBaseState as TeachingPopoverTitleState } from '@fluentui/react-teaching-popover';
 import type { TriggerProps } from '@fluentui/react-utilities';
+import { UsePositioningReturn } from '@fluentui/react-positioning';
 import { useTeachingPopoverBody_unstable as useTeachingPopoverBody } from '@fluentui/react-teaching-popover';
 import { useTeachingPopoverCarouselBase_unstable as useTeachingPopoverCarousel } from '@fluentui/react-teaching-popover';
 import { useTeachingPopoverCarouselCard_unstable as useTeachingPopoverCarouselCard } from '@fluentui/react-teaching-popover';
@@ -67,7 +67,7 @@ import { useTeachingPopoverTitleBase_unstable as useTeachingPopoverTitle } from 
 export type NavButtonRenderFunction = TeachingPopoverCarouselNavState['renderNavButton'];
 
 // @public
-export const renderTeachingPopover: (state: TeachingPopoverState, contextValues: TeachingPopoverContextValues) => React_2.ReactElement;
+export const renderTeachingPopover: (state: TeachingPopoverState, contextValues: TeachingPopoverContextValues) => JSXElement;
 
 export { renderTeachingPopoverBody }
 
@@ -105,10 +105,7 @@ export const renderTeachingPopoverTitle: (state: TeachingPopoverTitleState) => J
 export const renderTeachingPopoverTrigger: (state: TeachingPopoverTriggerState) => JSXElement | null;
 
 // @public
-export const TeachingPopover: {
-    (props: TeachingPopoverProps): JSXElement;
-    displayName: string;
-};
+export const TeachingPopover: ComponentWithoutRef<TeachingPopoverProps>;
 
 // @public
 export type TeachingPopoverBaseBridgedContextValue = Pick<PopoverContextValue_2, 'open' | 'setOpen' | 'toggleOpen' | 'triggerRef' | 'contentRef' | 'arrowRef' | 'openOnHover' | 'openOnContext' | 'withArrow'>;
@@ -213,6 +210,11 @@ export const TeachingPopoverFooter: ForwardRefComponent<TeachingPopoverFooterPro
 
 export { TeachingPopoverFooterProps }
 
+// @public (undocumented)
+export type TeachingPopoverFooterSlots = {
+    root: NonNullable<Slot<'div'>>;
+};
+
 export { TeachingPopoverFooterState }
 
 // @public (undocumented)
@@ -236,11 +238,11 @@ export type TeachingPopoverProps = {
     positioning?: PositioningShorthand;
     withArrow?: boolean;
     id?: string;
-    trapFocus?: boolean;
+    inertTrapFocus?: boolean;
 };
 
 // @public
-export type TeachingPopoverState = Required<Pick<TeachingPopoverProps, 'open' | 'trapFocus'>> & Pick<TeachingPopoverProps, 'onOpenChange' | 'openOnContext' | 'openOnHover' | 'withArrow'> & {
+export type TeachingPopoverState = Required<Pick<TeachingPopoverProps, 'open' | 'inertTrapFocus'>> & Pick<TeachingPopoverProps, 'onOpenChange' | 'openOnContext' | 'openOnHover' | 'withArrow'> & {
     setOpen: (e: OpenPopoverEvents, open: boolean) => void;
     toggleOpen: (e: OpenPopoverEvents) => void;
     triggerRef: React_2.RefObject<HTMLElement | null>;
@@ -256,8 +258,9 @@ export type TeachingPopoverState = Required<Pick<TeachingPopoverProps, 'open' | 
         x: number;
         y: number;
     } | undefined) => void;
-    positioning: PositioningReturn;
+    positioning: UsePositioningReturn;
     surfaceId: string;
+    shouldRenderSurface: boolean;
 };
 
 // @public
@@ -291,7 +294,7 @@ export { TeachingPopoverTitleSlots }
 export { TeachingPopoverTitleState }
 
 // @public
-export const TeachingPopoverTrigger: React_2.FC<TeachingPopoverTriggerProps>;
+export const TeachingPopoverTrigger: ComponentWithoutRef<TeachingPopoverTriggerProps>;
 
 // @public
 export type TeachingPopoverTriggerChildProps<Type extends ARIAButtonType = ARIAButtonType> = PopoverTriggerChildProps<Type, HeadlessPopoverTriggerChildExtras>;

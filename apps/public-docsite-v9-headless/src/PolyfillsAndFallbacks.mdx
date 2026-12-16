@@ -12,21 +12,10 @@ explain what to do when a capability is missing.
 
 ## Supporting Older Browsers
 
-Products that support browsers without native CSS anchor positioning need to decide what placement
-experience to provide. Fluent UI Headless leaves that tradeoff to the consuming product:
-
-1. **Load a polyfill only where needed.** Check for native support before downloading an
-   anchor-positioning polyfill. This keeps the common path lean and requires little application code,
-   although a polyfill may implement only part of the positioning behavior listed in the
-   [browser support matrix](?path=/docs/overview-browser-support--docs#detailed-feature-support).
-2. **Use product-owned positioning logic.** When `CSS.supports('anchor-name', '--x')` returns `false`,
-   hand the layer to a measurement-based positioner. This adds implementation work, but lets the
-   product control placement, flipping, and collision handling.
-3. **Allow static placement.** Keep the native fallback behavior: the surface opens, but it may appear
-   at its document position rather than beside the trigger. Products aimed primarily at browsers with
-   native support may find this sufficient.
-
-Base the decision on the browser capabilities present at runtime rather than a browser identity list.
+Overlays don't need a polyfill for CSS anchor positioning: when the browser doesn't support it, Fluent UI Headless
+positions them in JavaScript with `@fluentui/react-positioning` (see
+[CSS anchor positioning](#css-anchor-positioning) below). Base any other decision on the browser capabilities present
+at runtime rather than a browser identity list.
 
 ## focusgroup
 
@@ -56,9 +45,12 @@ if (!hasPopover) {
 ## CSS anchor positioning
 
 Overlays are positioned relative to their trigger with
-[CSS anchor positioning](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_anchor_positioning).
-The headless library does **not** include a JavaScript positioning fallback, so without support these
-overlays render at their static position. Use the feature detection and fallback options above, and
-load any polyfill before Fluent UI Headless renders. Consult the
-[browser support matrix](?path=/docs/overview-browser-support--docs#detailed-feature-support) for the
-individual CSS properties Fluent UI Headless uses.
+[CSS anchor positioning](https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_anchor_positioning). When the browser
+doesn't support it, or an option can't be expressed with CSS (for example `autoSize`, boundaries, function offsets,
+an arrow or a virtual target), the overlay is positioned in JavaScript by `@fluentui/react-positioning` instead. The
+engine is selected at runtime, no polyfill is needed.
+
+The two engines read the direction from different places: CSS from the containing block of the overlay, JavaScript
+from the closest Fluent `Provider` (`dir`). Set both, so that `before` and `after` resolve to the same side. Consult
+the [browser support matrix](?path=/docs/overview-browser-support--docs#detailed-feature-support) for the individual
+CSS properties Fluent UI Headless uses.
