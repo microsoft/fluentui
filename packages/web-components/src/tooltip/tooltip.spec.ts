@@ -66,7 +66,7 @@ test.describe('Tooltip', () => {
     await expect(element).toHaveJSProperty('elementInternals.role', 'tooltip');
   });
 
-  test('should have the `aria-describedby` attribute set to the tooltip id', async ({ fastPage, page }) => {
+  test('should include the tooltip in the anchor `ariaDescribedByElements`', async ({ fastPage, page }) => {
     const { element } = fastPage;
     const button = page.locator('button');
 
@@ -80,13 +80,14 @@ test.describe('Tooltip', () => {
     await expect(element).toHaveAttribute('id');
 
     const id = await element.evaluate((node: Tooltip) => node.id);
+    const describedByIds = await button.evaluate((node: HTMLElement & { ariaDescribedByElements?: Element[] | null }) =>
+      (node.ariaDescribedByElements ?? []).map(el => el.id),
+    );
 
-    await expect(button).toHaveAttribute('aria-describedby', id);
+    expect(describedByIds).toEqual([id]);
   });
 
-  test('should remove the tooltip id from `aria-describedby` attribute when tooltip is removed', async ({
-    fastPage,
-  }) => {
+  test('should remove the tooltip from the anchor `ariaDescribedByElements` when removed', async ({ fastPage }) => {
     const { element, page } = fastPage;
     const button = page.locator('button');
 
@@ -100,14 +101,18 @@ test.describe('Tooltip', () => {
 
     const id1 = await element.nth(0).evaluate((node: Tooltip) => node.id);
     const id2 = await element.nth(1).evaluate((node: Tooltip) => node.id);
+    const getDescribedByIds = () =>
+      button.evaluate((node: HTMLElement & { ariaDescribedByElements?: Element[] | null }) =>
+        (node.ariaDescribedByElements ?? []).map(el => el.id),
+      );
 
-    await expect(button).toHaveAttribute('aria-describedby', [id1, id2].join(' '));
+    expect(await getDescribedByIds()).toEqual([id1, id2]);
 
     await element.nth(0).evaluate(node => {
       node.remove();
     });
 
-    await expect(button).toHaveAttribute('aria-describedby', id2);
+    expect(await getDescribedByIds()).toEqual([id2]);
 
     await button.evaluate(
       (node, [tagName, id]) => {
@@ -120,7 +125,7 @@ test.describe('Tooltip', () => {
       [tagName, id1],
     );
 
-    await expect(button).toHaveAttribute('aria-describedby', [id2, id1].join(' '));
+    expect(await getDescribedByIds()).toEqual([id2, id1]);
   });
 
   test('should not be visible by default', async ({ fastPage }) => {
