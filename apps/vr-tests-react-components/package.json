@@ -35,7 +35,7 @@
     "@fluentui/react-divider": "workspace:^",
     "@fluentui/react-drawer": "workspace:^",
     "@fluentui/react-field": "workspace:^",
-    "@fluentui/react-icons": "^2.0.306",
+    "@fluentui/react-icons": "^2.0.245",
     "@fluentui/react-image": "workspace:^",
     "@fluentui/react-infolabel": "workspace:^",
     "@fluentui/react-input": "workspace:^",

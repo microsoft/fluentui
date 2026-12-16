@@ -3318,12 +3318,12 @@ __metadata:
     "@fluentui/react-components": "workspace:^"
     "@fluentui/react-datepicker-compat": "workspace:^"
     "@fluentui/react-icons-compat": "workspace:^"
-    "@fluentui/react-icons-northstar": "npm:*"
+    "@fluentui/react-icons-northstar": "npm:^0.66.5"
     "@fluentui/react-menu-grid-preview": "workspace:^"
     "@fluentui/react-migration-v0-v9": "workspace:^"
     "@fluentui/react-migration-v8-v9": "workspace:^"
     "@fluentui/react-motion-components-preview": "workspace:^"
-    "@fluentui/react-northstar": "npm:*"
+    "@fluentui/react-northstar": "npm:^0.66.5"
     "@fluentui/react-range-slider-preview": "workspace:^"
     "@fluentui/react-storybook-addon": "workspace:^"
     "@fluentui/react-storybook-addon-export-to-sandbox": "workspace:^"
@@ -4619,7 +4619,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/react-icons-northstar@npm:*, @fluentui/react-icons-northstar@npm:0.66.5, @fluentui/react-icons-northstar@npm:^0.66.5":
+"@fluentui/react-icons-northstar@npm:0.66.5, @fluentui/react-icons-northstar@npm:^0.66.5":
   version: 0.66.5
   resolution: "@fluentui/react-icons-northstar@npm:0.66.5"
   dependencies:
@@ -4635,7 +4635,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fluentui/react-icons@npm:^2.0.237, @fluentui/react-icons@npm:^2.0.239, @fluentui/react-icons@npm:^2.0.245, @fluentui/react-icons@npm:^2.0.306, @fluentui/react-icons@npm:^2.0.339":
+"@fluentui/react-icons@npm:^2.0.237, @fluentui/react-icons@npm:^2.0.239, @fluentui/react-icons@npm:^2.0.245, @fluentui/react-icons@npm:^2.0.339":
   version: 2.0.341
   resolution: "@fluentui/react-icons@npm:2.0.341"
   dependencies:
@@ -5155,7 +5155,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fluentui/react-northstar@npm:*, @fluentui/react-northstar@npm:0.66.5":
+"@fluentui/react-northstar@npm:0.66.5, @fluentui/react-northstar@npm:^0.66.5":
   version: 0.66.5
   resolution: "@fluentui/react-northstar@npm:0.66.5"
   dependencies:
@@ -6847,7 +6847,7 @@ __metadata:
     "@fluentui/react-divider": "workspace:^"
     "@fluentui/react-drawer": "workspace:^"
     "@fluentui/react-field": "workspace:^"
-    "@fluentui/react-icons": "npm:^2.0.306"
+    "@fluentui/react-icons": "npm:^2.0.245"
     "@fluentui/react-image": "workspace:^"
     "@fluentui/react-infolabel": "workspace:^"
     "@fluentui/react-input": "workspace:^"

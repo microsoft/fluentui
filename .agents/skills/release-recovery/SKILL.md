@@ -222,12 +222,6 @@ yarn beachball bump --config "$RELEASE_CONFIG" --no-fetch
 
 Do **not** run `beachball sync` first or add change files from after `RELEASE_SHA`: either can change the replay.
 
-Since `bump` does not run Beachball's `precommit` hook, run it from the selected config; do not run `prepublish`:
-
-```bash
-node -e 'require(require("path").resolve(process.argv[1])).hooks.precommit(process.cwd())' "$RELEASE_CONFIG"
-```
-
 Check the output logs for errors. Stop and resolve any failure before proceeding.
 
 #### Sync mode

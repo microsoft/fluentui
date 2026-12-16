@@ -20,11 +20,6 @@ jest.mock('child_process', () => ({
 
 describe(`beachball configs`, () => {
   const execSyncMock = jest.mocked(execSync);
-  const precommit = sharedConfig.hooks.precommit;
-
-  if (!precommit) {
-    throw new Error('Expected the shared Beachball config to define a precommit hook');
-  }
 
   beforeAll(() => {
     jest.spyOn(console, 'log').mockImplementation();
@@ -45,7 +40,6 @@ describe(`beachball configs`, () => {
       generateChangelog: true,
       hooks: {
         prepublish: expect.any(Function),
-        precommit: expect.any(Function),
       },
       ignorePatterns: [
         '**/*.{shot,snap}',
@@ -79,30 +73,6 @@ describe(`beachball configs`, () => {
         },
       },
     });
-  });
-
-  it(`should normalize package dependencies and update the lockfile before committing`, () => {
-    precommit(process.cwd());
-
-    expect(execSyncMock.mock.calls).toEqual([
-      ['yarn nx g @fluentui/workspace-plugin:dependency-mismatch'],
-      ['yarn nx g @fluentui/workspace-plugin:normalize-package-dependencies'],
-      ['yarn install --mode=update-lockfile'],
-    ]);
-  });
-
-  it(`should log precommit finalization failures`, () => {
-    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation();
-    const error = new Error('dependency normalization failed');
-    execSyncMock.mockImplementationOnce(() => {
-      throw error;
-    });
-
-    expect(() => precommit(process.cwd())).not.toThrow();
-    expect(consoleErrorSpy).toHaveBeenCalledWith(error);
-    expect(execSyncMock).toHaveBeenCalledTimes(1);
-
-    consoleErrorSpy.mockRestore();
   });
 
   it(`should generate v8 release config`, () => {

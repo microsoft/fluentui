@@ -5,6 +5,8 @@ Workspace Generator that validates peer dependency **forwarding chains** and pee
 A peer dependency is a promise about what the _consumer_ must provide. This generator checks that the
 promises we make are internally consistent and satisfiable.
 
+Workspace peer ranges are resolved against the referenced package's current version for validation and compatibility checks. Fixes preserve the selected original workspace range.
+
 ### How peers resolve, by installer
 
 | Installer                                        | Resolution                                                                                                 |

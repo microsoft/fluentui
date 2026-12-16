@@ -18,6 +18,49 @@ describe('verify-peer-dependencies generator', () => {
     jest.restoreAllMocks();
   });
 
+  describe('workspace peer ranges', () => {
+    it.each([
+      { declared: 'workspace:*', required: 'workspace:^', compatible: true },
+      { declared: 'workspace:~', required: 'workspace:^', compatible: true },
+      { declared: 'workspace:^', required: 'workspace:*', compatible: false },
+      { declared: 'workspace:^8.0.0', required: 'workspace:^', compatible: false },
+    ])('should compare $declared against $required', async ({ declared, required, compatible }) => {
+      setupPackage(tree, 'react-theme', { version: '9.2.0' });
+      setupPackage(tree, 'react-portal', { peerDependencies: { '@proj/react-theme': required } });
+      setupPackage(tree, 'react-dialog', {
+        dependencies: { '@proj/react-portal': 'workspace:^' },
+        peerDependencies: { '@proj/react-theme': declared },
+      });
+
+      if (compatible) {
+        await expect(generator(tree)).resolves.toBeUndefined();
+      } else {
+        await expect(generator(tree)).rejects.toThrow('peer dependency violations found (1)');
+      }
+    });
+
+    it('should reject invalid workspace peer ranges', async () => {
+      setupPackage(tree, 'react-theme', {});
+      setupPackage(tree, 'react-dialog', { peerDependencies: { '@proj/react-theme': 'workspace:invalid' } });
+
+      await expect(generator(tree)).rejects.toThrow('peer dependency violations found (1)');
+    });
+
+    it('should preserve the narrowest workspace range when fixing peer forwards', async () => {
+      setupPackage(tree, 'react-theme', { version: '9.2.0' });
+      setupPackage(tree, 'react-portal', { peerDependencies: { '@proj/react-theme': 'workspace:^' } });
+      setupPackage(tree, 'react-combobox', { peerDependencies: { '@proj/react-theme': 'workspace:*' } });
+      const { readPackageJson } = setupPackage(tree, 'react-dialog', {
+        dependencies: { '@proj/react-portal': 'workspace:^', '@proj/react-combobox': 'workspace:^' },
+      });
+
+      await generator(tree, { fix: true });
+
+      expect(readPackageJson().peerDependencies).toEqual({ '@proj/react-theme': 'workspace:*' });
+      await expect(generator(tree, { checks: 'all' })).resolves.toBeUndefined();
+    });
+  });
+
   describe('missing-peer-forward (opt-in)', () => {
     const checks = 'missing-peer-forward';
 

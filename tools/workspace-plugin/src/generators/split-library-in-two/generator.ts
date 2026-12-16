@@ -507,7 +507,7 @@ function getWorkspaceDependencies(tree: Tree, imports: string[]) {
   imports.forEach(importPath => {
     const projectName = importPath.replace(npmPackagePrefix, '');
     if (importPath.startsWith(npmPackagePrefix) && allProjects.has(projectName)) {
-      dependencies[importPath] = '*';
+      dependencies[importPath] = 'workspace:^';
     }
   });
 
