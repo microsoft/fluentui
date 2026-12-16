@@ -1077,3 +1077,29 @@ describe('Render empty chart calling with respective to props', () => {
     expect(htmlAfter).not.toBe(htmlBefore);
   });
 });
+
+describe('Vertical bar chart - Callout after focus', () => {
+  beforeEach(sharedBeforeEach);
+  afterEach(sharedAfterEach);
+
+  test('Updates the callout when hovering another bar after focusing a bar', async () => {
+    const data: VerticalBarChartDataPoint[] = [
+      { x: 300, y: 1, legend: 'Days', xAxisCalloutData: 'First bar', yAxisCalloutData: '1 day' },
+      { x: 310, y: 17, legend: 'Days', xAxisCalloutData: 'Second bar', yAxisCalloutData: '17 days' },
+      { x: 320, y: 13, legend: 'Days', xAxisCalloutData: 'Third bar' },
+    ];
+    render(<VerticalBarChart data={data} mode="histogram" hideLegend hideLabels showYAxisLables={false} />);
+
+    const firstBar = await screen.findByRole('option', { name: /First bar/ });
+    fireEvent.focus(firstBar);
+    expect(await screen.findByText('1 day')).toBeVisible();
+
+    fireEvent.mouseOver(screen.getByRole('option', { name: /Second bar/ }));
+    expect(await screen.findByText('17 days')).toBeVisible();
+    expect(screen.queryByText('1 day')).not.toBeInTheDocument();
+
+    fireEvent.mouseOver(screen.getByRole('option', { name: /Third bar/ }));
+    expect(await screen.findByText('13')).toBeVisible();
+    expect(screen.queryByText('17 days')).not.toBeInTheDocument();
+  });
+});
