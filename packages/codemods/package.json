@@ -23,8 +23,8 @@
     "update-snapshots": "yarn run -T just-scripts jest -u"
   },
   "dependencies": {
-    "glob": "^14.0.9",
-    "ts-morph": "^26.0.0",
+    "glob": "^10.5.0",
+    "ts-morph": "^25.0.1",
     "tslib": "^2.1.0",
     "yargs": "^13.3.2"
   }
