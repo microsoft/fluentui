@@ -20,8 +20,6 @@ test-ssr "./stories/**/*.stories.tsx" --exclude "**/react-portal/**" "**/react-p
 On Windows, story patterns accept either slash style as a path separator. On POSIX,
 backslashes escape glob characters, for example `'**/Button\[Primary\].stories.tsx'`
 matches a filename containing literal brackets. Quote patterns so the shell does not expand them.
-Relative exclusions match paths relative to the working directory, so glob characters
-in the checkout's directory name stay literal. Absolute exclusion patterns are also supported.
 
 The utility produces assets for testing, this includes:
 
