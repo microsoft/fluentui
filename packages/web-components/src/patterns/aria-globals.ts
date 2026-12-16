@@ -1,6 +1,5 @@
-//Copied from @microsoft/fast-foundation
-
 import { attr } from '@microsoft/fast-element';
+import { getElementByIdFromRoot } from '../utils/root-active-element.js';
 
 /**
  * Some states and properties are applicable to all host language elements regardless of whether a role is applied.
@@ -237,14 +236,11 @@ export class ARIAGlobalStatesAndProperties {
  * @returns An array of Elements corresponding to the IDs, or null if none are found.
  */
 export function getElementsByIdRefs(node: Node, newValue?: string | null) {
-  const root = node.getRootNode();
   return (
     newValue
       ?.trim()
       .split(/\s+/)
-      .map((id): Element | null | undefined =>
-        root instanceof ShadowRoot ? root.getElementById(id) : node.ownerDocument?.getElementById(id),
-      )
+      .map((id): Element | null => getElementByIdFromRoot(node, id))
       .filter((element): element is Element => element instanceof Element) ?? null
   );
 }
