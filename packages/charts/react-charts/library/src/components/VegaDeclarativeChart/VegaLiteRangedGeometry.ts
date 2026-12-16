@@ -91,6 +91,17 @@ const numeric = (value: unknown, temporal: boolean = false): number => {
   }
   return temporal ? new Date(value).getTime() : Number(value);
 };
+const finiteExtent = (values: number[], includeZero = false): [number, number] => {
+  let minimum = includeZero ? 0 : Infinity;
+  let maximum = includeZero ? 0 : -Infinity;
+  for (const value of values) {
+    if (Number.isFinite(value)) {
+      minimum = Math.min(minimum, value);
+      maximum = Math.max(maximum, value);
+    }
+  }
+  return [minimum, maximum];
+};
 // Scalar labels only: String(object) could execute valueOf/toString/Symbol.toPrimitive.
 const scalarText = (value: unknown): string | undefined => {
   if (value instanceof Date) {
@@ -384,10 +395,9 @@ function positionScale(
         ])
   ).filter(Number.isFinite);
   // Domains consume already-prepared rows, including BOTH endpoints, without mutating or reaggregating them.
-  const domain = (sharedDomain ?? channel.scale?.domain)?.map(value => numeric(value, temporal)) ?? [
-    Math.min(...values, ...(!temporal && channel.scale?.zero !== false ? [0] : [])),
-    Math.max(...values, ...(!temporal && channel.scale?.zero !== false ? [0] : [])),
-  ];
+  const domain =
+    (sharedDomain ?? channel.scale?.domain)?.map(value => numeric(value, temporal)) ??
+    finiteExtent(values, !temporal && channel.scale?.zero !== false);
   if (domain.length < 2 || !domain.every(Number.isFinite)) {
     domain.splice(0, domain.length, 0, 1);
   }
@@ -447,10 +457,7 @@ function offsetScale(channel: Position | undefined, rows: VegaRangedRow[], span:
     };
   }
   const values = rows.map(row => numeric(channelValue(channel, row))).filter(Number.isFinite);
-  const domain = channel.scale?.domain?.map(value => numeric(value)) ?? [
-    Math.min(0, ...values),
-    Math.max(0, ...values),
-  ];
+  const domain = channel.scale?.domain?.map(value => numeric(value)) ?? finiteExtent(values, true);
   if (domain.length < 2 || !domain.every(Number.isFinite)) {
     domain.splice(0, domain.length, 0, 1);
   }
@@ -570,7 +577,7 @@ function sharedPositionDomain(layouts: UnitLayout[], axis: 'x' | 'y'): (string |
       );
     })
     .filter(Number.isFinite);
-  const domain = values.length ? [Math.min(...values), Math.max(...values)] : [0, 1];
+  const domain = values.length ? finiteExtent(values) : [0, 1];
   if (first.scale?.domain && numeric(first.scale.domain[0], temporal) > numeric(first.scale.domain[1], temporal)) {
     domain.reverse();
   }

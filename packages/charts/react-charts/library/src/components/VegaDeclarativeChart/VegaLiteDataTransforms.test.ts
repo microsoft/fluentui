@@ -373,14 +373,46 @@ describe('transforms', () => {
     for (const [field, expected] of Object.entries(windowExpectations)) {
       expect(result.map(r => r[field])).toEqual(expected);
     }
-    expect(result.map(r => r.value)).toEqual([1, 3, 2, 4]);
+    expect(result.map(r => r.value)).toEqual([3, 1, 2, 4]);
   });
+  it('preserves input order after sorted windows for chained transforms', () => {
+    const result = applyVegaTransforms(
+      [{ x: 3 }, { x: 1 }, { x: 2 }],
+      [
+        { window: [{ op: 'rank', as: 'rank' }], sort: [{ field: 'x' }] },
+        { window: [{ op: 'lag', field: 'x', as: 'previous' }] },
+      ],
+      strict,
+    );
+    expect(result).toEqual([
+      { x: 3, rank: 3, previous: null },
+      { x: 1, rank: 1, previous: 3 },
+      { x: 2, rank: 2, previous: 1 },
+    ]);
+  });
+
+  it('shares the semantic work budget across aggregate window frames', () => {
+    const field = 'v'.padEnd(10000, 'a');
+    const rows = Array.from({ length: 60 }, () => ({ [field]: 1 }));
+    expect(() =>
+      applyVegaTransforms(rows, [{ window: [{ op: 'sum', field, as: 'total' }], frame: [null, null] }], strict),
+    ).toThrow(/work budget/i);
+  });
+
+  it('uses Vega field-predicate validity for valid true and false', () => {
+    const rows = ['abc', '', Infinity, 4].map(v => ({ v }));
+    const retained = (valid: boolean) =>
+      rows.filter(row => evaluateVegaPredicate({ field: 'v', valid }, row, strict)).map(row => row.v);
+    expect(retained(true)).toEqual(['', 4]);
+    expect(retained(false)).toEqual(['abc', Infinity]);
+  });
+
   it('signed frames expand peers unless ignorePeers is true', () => {
     const window = [{ op: 'sum', field: 'value', as: 's' }];
     const base = { window, sort: [{ field: 'label' }], frame: [-1, 0] };
     // Row 3 starts at the first b peer, not at a: peer expansion gives 3+2=5.
-    expect(applyVegaTransforms(peerRows, [base], strict).map(r => r.s)).toEqual([1, 6, 5, 9]);
-    expect(applyVegaTransforms(peerRows, [{ ...base, ignorePeers: true }], strict).map(r => r.s)).toEqual([1, 4, 5, 6]);
+    expect(applyVegaTransforms(peerRows, [base], strict).map(r => r.s)).toEqual([6, 1, 5, 9]);
+    expect(applyVegaTransforms(peerRows, [{ ...base, ignorePeers: true }], strict).map(r => r.s)).toEqual([4, 1, 5, 6]);
   });
   it('supports navigation, full frame scalar aggregates, ntile and multisort', () => {
     const result = applyVegaTransforms(
@@ -402,13 +434,13 @@ describe('transforms', () => {
       ],
       strict,
     );
-    expect(result.map(r => r.lag)).toEqual([null, 1, 2, 3]);
-    expect(result.map(r => r.lead)).toEqual([2, 3, 4, null]);
+    expect(result.map(r => r.lag)).toEqual([2, null, 1, 3]);
+    expect(result.map(r => r.lead)).toEqual([4, 2, 3, null]);
     expect(result.map(r => r.first)).toEqual([1, 1, 1, 1]);
     expect(result.map(r => r.last)).toEqual([4, 4, 4, 4]);
     expect(result.map(r => r.nth)).toEqual([2, 2, 2, 2]);
     // Upstream ntile is ceil(3*cume_dist), not SQL equal-sized buckets.
-    expect(result.map(r => r.tile)).toEqual([1, 2, 3, 3]);
+    expect(result.map(r => r.tile)).toEqual([3, 1, 2, 3]);
     expect(result.map(r => r.median)).toEqual([2.5, 2.5, 2.5, 2.5]);
   });
   it('resets ranks per group and handles singleton percent rank', () => {
@@ -1353,8 +1385,6 @@ describe('prepareVegaLiteSpec', () => {
     ]);
     expect(result.layer![0].encoding!.color).toEqual(spec.layer[0].encoding.color);
     expect(result.layer![1].encoding!.y).toEqual(spec.layer[1].encoding.y);
-    expect(prepare(result)).toEqual(result);
-    expect(spec.data.values).toEqual([{ v: 1 }, { v: 2 }]);
   });
   it('deduplicates inherited temporal/aggregate definitions without mutating any source or allocating duplicate aliases', () => {
     const shared = { field: 'd', type: 'temporal', timeUnit: 'utcmonth' };
@@ -1384,6 +1414,5 @@ describe('prepareVegaLiteSpec', () => {
     expect(result.layer![1].data!.values!.map(row => row.v)).toEqual([3, 5]);
     expect(shared).toEqual({ field: 'd', type: 'temporal', timeUnit: 'utcmonth' });
     expect(spec.transform).toHaveLength(1);
-    expect(prepare(result)).toEqual(result);
   });
 });

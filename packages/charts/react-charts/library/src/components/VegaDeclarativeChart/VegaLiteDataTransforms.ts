@@ -107,6 +107,15 @@ function clone<T>(input: T, expression = false, options?: VegaSemanticOptions, o
 
 const missing = (value: unknown): boolean => value == null || value === '';
 const valid = (value: unknown): boolean => !missing(value) && !(typeof value === 'number' && Number.isNaN(value));
+const predicateValid = (value: unknown): boolean => {
+  const scalar =
+    value instanceof Date
+      ? Date.prototype.getTime.call(value)
+      : typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean'
+      ? Number(value)
+      : NaN;
+  return value != null && Number.isFinite(scalar);
+};
 function numeric(value: unknown): number | undefined {
   if (!valid(value)) {
     return undefined;
@@ -450,7 +459,7 @@ export function evaluateVegaPredicate(predicate: unknown, row: VegaDataRow, opti
         value = timeUnit(value, own(p, 'timeUnit'));
       }
       if (own(p, 'valid') !== undefined) {
-        return valid(value) === own(p, 'valid');
+        return predicateValid(value) === own(p, 'valid');
       }
       if (Object.prototype.hasOwnProperty.call(p, 'equal')) {
         return sameValue(value, own(p, 'equal'));
@@ -676,6 +685,7 @@ function aggregateRows(
 }
 
 function windowRows(rows: VegaDataRow[], transform: VegaDataRow, options?: VegaSemanticOptions): VegaDataRow[] {
+  options = context(options);
   const measures = list(own(transform, 'window'));
   const sort = list(own(transform, 'sort'));
   const navigation = [
@@ -707,7 +717,7 @@ function windowRows(rows: VegaDataRow[], transform: VegaDataRow, options?: VegaS
     }
     if (!navigation.includes(operation(op)?.name ?? '')) {
       try {
-        aggregateVegaValues([], text(own(measure, 'field')), op, { mode: 'strict' });
+        aggregateVegaValues([], text(own(measure, 'field')), op, { ...options, mode: 'strict' });
       } catch (error) {
         fail(options, error);
       }
@@ -735,7 +745,16 @@ function windowRows(rows: VegaDataRow[], transform: VegaDataRow, options?: VegaS
   if (lower !== null && upper !== null && lower > upper) {
     throw new Error('Vega semantics: reversed window frame');
   }
-  const result: VegaDataRow[] = [];
+  const sourcePositions = new Map<VegaDataRow, number[]>();
+  rows.forEach((row, position) => {
+    const positions = sourcePositions.get(row);
+    if (positions) {
+      positions.push(position);
+    } else {
+      sourcePositions.set(row, [position]);
+    }
+  });
+  const output: VegaDataRow[] = new Array(rows.length);
   const needsFrame = measures.some(
     measure =>
       !navigation.includes(operation(own(measure, 'op'))?.name ?? '') ||
@@ -744,9 +763,9 @@ function windowRows(rows: VegaDataRow[], transform: VegaDataRow, options?: VegaS
   spend(options, rows.length * (measures.length + sort.length + 1));
   for (const group of groups(rows, fields(own(transform, 'groupby')))) {
     const ordered = group.rows
-      .map((row, index) => ({ row, index }))
-      .sort((a, b) => cmp(a.row, b.row) || a.index - b.index)
-      .map(v => v.row);
+      .map((row, index) => ({ row, index, position: sourcePositions.get(row)!.shift()! }))
+      .sort((a, b) => cmp(a.row, b.row) || a.index - b.index);
+    const orderedRows = ordered.map(entry => entry.row);
     const size = ordered.length;
     const starts: number[] = [];
     const ends: number[] = [];
@@ -754,7 +773,7 @@ function windowRows(rows: VegaDataRow[], transform: VegaDataRow, options?: VegaS
     let rank = 0;
     for (let start = 0; start < size; ) {
       let end = start + 1;
-      while (sort.length && end < size && cmp(ordered[start], ordered[end]) === 0) {
+      while (sort.length && end < size && cmp(ordered[start].row, ordered[end].row) === 0) {
         end++;
       }
       rank++;
@@ -765,7 +784,7 @@ function windowRows(rows: VegaDataRow[], transform: VegaDataRow, options?: VegaS
       }
       start = end;
     }
-    ordered.forEach((source, index) => {
+    ordered.forEach((entry, index) => {
       let start = lower === null ? 0 : Math.max(0, Math.min(size, index + lower));
       let end = upper === null ? size : Math.max(0, Math.min(size, index + upper + 1));
       if (own(transform, 'ignorePeers') !== true && sort.length && start < end) {
@@ -775,8 +794,8 @@ function windowRows(rows: VegaDataRow[], transform: VegaDataRow, options?: VegaS
       if (needsFrame) {
         spend(options, Math.max(0, end - start) * measures.length);
       }
-      const frameRows = needsFrame ? ordered.slice(start, Math.max(start, end)) : [];
-      const row = clone(source, false, options);
+      const frameRows = needsFrame ? orderedRows.slice(start, Math.max(start, end)) : [];
+      const row = clone(entry.row, false, options);
       for (const measure of measures) {
         const op = own(measure, 'op');
         const name = operation(op)?.name;
@@ -813,10 +832,10 @@ function windowRows(rows: VegaDataRow[], transform: VegaDataRow, options?: VegaS
             value = Math.ceil(integer(1, 1) * (ends[index] / size));
             break;
           case 'lag':
-            value = at(ordered, index - (integer(1, 0) || 1));
+            value = at(orderedRows, index - (integer(1, 0) || 1));
             break;
           case 'lead':
-            value = at(ordered, index + (integer(1, 0) || 1));
+            value = at(orderedRows, index + (integer(1, 0) || 1));
             break;
           case 'first_value':
             value = at(frameRows, 0);
@@ -829,7 +848,7 @@ function windowRows(rows: VegaDataRow[], transform: VegaDataRow, options?: VegaS
             break;
           default:
             try {
-              value = aggregateVegaValues(frameRows, field, op, { mode: 'strict' });
+              value = aggregateVegaValues(frameRows, field, op, { ...options, mode: 'strict' });
             } catch (error) {
               fail(options, error);
               value = index + 1;
@@ -837,10 +856,10 @@ function windowRows(rows: VegaDataRow[], transform: VegaDataRow, options?: VegaS
         }
         put(row, as, value);
       }
-      result.push(row);
+      output[entry.position] = row;
     });
   }
-  return result;
+  return output;
 }
 
 function quantileRows(rows: VegaDataRow[], transform: VegaDataRow, options?: VegaSemanticOptions): VegaDataRow[] {

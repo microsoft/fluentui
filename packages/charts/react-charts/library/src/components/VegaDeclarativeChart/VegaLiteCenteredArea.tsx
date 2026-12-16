@@ -11,6 +11,7 @@ import type { VegaLiteSemanticMode, VegaLiteSpec } from './VegaLiteTypes';
 import { readVegaField } from './VegaLiteField';
 import { getVegaCenterStack } from './VegaLiteStackGeometry';
 import { getVegaColor } from './VegaLiteColorAdapter';
+import { VEGA_MAX_DATA_ROWS } from './VegaLiteBudgets';
 import { buildVegaTooltip, renderVegaTooltip } from './VegaLiteTooltip';
 import { useIsDarkTheme } from './VegaDeclarativeChartHooks';
 import { useVegaLiteCenteredAreaStyles } from './useVegaLiteCenteredAreaStyles.styles';
@@ -91,7 +92,7 @@ type Vertex = {
   lower: number;
   upper: number;
 };
-function stackedVertices(spec: VegaLiteSpec): Vertex[] {
+function stackedVertices(spec: VegaLiteSpec, maxVertices: number): Vertex[] {
   const x = spec.encoding!.x!;
   const y = spec.encoding!.y! as Position;
   const color = spec.encoding!.color;
@@ -122,10 +123,17 @@ function stackedVertices(spec: VegaLiteSpec): Vertex[] {
       upper: 0,
     });
   }
+  if (vertices.length > maxVertices) {
+    throw new Error(`Vega centered-area geometry exceeds the ${VEGA_MAX_DATA_ROWS}-vertex work limit`);
+  }
   // Vega-Lite path stacks impute the observed cross-product (not empty scale-domain categories).
   if (y.impute !== null) {
     const categories = new Map(vertices.map(vertex => [scalarKey(vertex.category), vertex.category]));
     const seriesValues = new Map(vertices.map(vertex => [scalarKey(vertex.series), vertex.series]));
+    const projected = categories.size * seriesValues.size;
+    if (!Number.isSafeInteger(projected) || projected > maxVertices) {
+      throw new Error(`Vega centered-area imputation exceeds the ${VEGA_MAX_DATA_ROWS}-vertex work limit`);
+    }
     const present = new Set(
       vertices.map(vertex => JSON.stringify([scalarKey(vertex.category), scalarKey(vertex.series)])),
     );
@@ -215,7 +223,12 @@ export function getVegaCenteredAreaGeometry(
   }
   const units = unitsFor(spec);
   result.units = units;
-  const stacks = units.map(stackedVertices);
+  let remaining = VEGA_MAX_DATA_ROWS;
+  const stacks = units.map(unit => {
+    const stack = stackedVertices(unit, remaining);
+    remaining -= stack.length;
+    return stack;
+  });
   const vertices = stacks.flat();
   const x = units[0].encoding!.x! as Position;
   const y = units[0].encoding!.y! as Position;

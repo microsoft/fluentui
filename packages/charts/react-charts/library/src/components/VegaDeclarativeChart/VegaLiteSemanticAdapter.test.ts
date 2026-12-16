@@ -259,7 +259,7 @@ describe('VegaLite semantic adapter integration', () => {
       { joinaggregate: [{ op: 'median', field: 'amount', as: 'middle' }], groupby: ['category'] },
       { window: [{ op: 'dense_rank', as: 'rank' }], sort: [{ field: 'middle', order: 'descending' }] },
     ];
-    expect(bar(spec, colors(), false, strict).data?.map(point => point.y)).toEqual([1, 1, 2, 2, 2]);
+    expect(bar(spec, colors(), false, strict).data?.map(point => point.y)).toEqual([2, 2, 2, 1, 1]);
   });
 
   it('prepares parent and layer transforms exactly once and inherits encodings', () => {
@@ -756,6 +756,26 @@ describe('VegaLite semantic adapter integration', () => {
       { title: 'Later', value: '2' },
     ]);
     expect(JSON.stringify(content)).not.toContain('SECRET');
+  });
+
+  it('keeps enabled tooltips active when a sibling layer disables them', () => {
+    const spec: VegaLiteSpec = {
+      data: { values: [{ x: 1, disabled: 2, enabled: 3 }] },
+      layer: [
+        { mark: 'line', encoding: { y: { field: 'disabled', type: 'quantitative' }, tooltip: null } },
+        { mark: 'line', encoding: { y: { field: 'enabled', type: 'quantitative' }, tooltip: [{ field: 'enabled' }] } },
+      ],
+      encoding: { x: { field: 'x', type: 'quantitative' } },
+    };
+    const props = line(spec, colors(), false, strict);
+    expect(props.hideTooltip).not.toBe(true);
+    const content = props.data!.lineChartData!.map(series =>
+      props.onRenderCalloutPerDataPoint?.({
+        x: series.data[0].x,
+        values: [{ legend: series.legend, y: series.data[0].y, color: series.color ?? '' }],
+      }),
+    );
+    expect(content.some(item => item !== null && tooltipFields(item).some(field => field.value === '3'))).toBe(true);
   });
 
   it('does not leak private fields into the shared default encoding projection', () => {

@@ -382,6 +382,7 @@ function attachSemanticTooltips<T extends object>(
   const props = result as unknown as VegaDataRow;
   const bindings: TooltipBinding[] = [];
   let hasTooltipContent = false;
+  let matchedTooltipBindings = 0;
   const key = (x: unknown, y: unknown, legend: unknown): string =>
     JSON.stringify(
       [x, y, legend].map(value =>
@@ -438,11 +439,12 @@ function attachSemanticTooltips<T extends object>(
       return;
     }
     const tooltip = buildVegaTooltip(match.spec, match.row, options);
+    matchedTooltipBindings++;
     hasTooltipContent ||= tooltip.fields.length > 0;
     // An empty string triggers the native renderer's unfiltered ARIA fallback.
     point.callOutAccessibilityData = { ariaLabel: tooltip.ariaLabel || 'Data point' };
     if (tooltip.disabled) {
-      props.hideTooltip = true;
+      return;
     }
     bindings.push({ point, x, legend, row: match.row, spec: match.spec });
   };
@@ -498,7 +500,7 @@ function attachSemanticTooltips<T extends object>(
     }
   }
   // Null custom content otherwise falls back to the native unfiltered callout.
-  if (bindings.length > 0 && !hasTooltipContent) {
+  if (matchedTooltipBindings > 0 && !hasTooltipContent) {
     props.hideTooltip = true;
   }
   if (props.hideTooltip) {

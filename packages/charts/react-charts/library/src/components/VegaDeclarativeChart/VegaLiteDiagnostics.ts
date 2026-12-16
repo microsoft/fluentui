@@ -221,7 +221,10 @@ export function validateVegaLiteSpec(spec: unknown, options: VegaLiteDiagnosticO
   return inspectVegaLiteSpec(spec, options).diagnostics;
 }
 
-export function inspectVegaLiteSpec(spec: unknown, options: VegaLiteDiagnosticOptions) {
+export function inspectVegaLiteSpec(
+  spec: unknown,
+  options: VegaLiteDiagnosticOptions,
+): { diagnostics: VegaLiteDiagnostic[]; exceedsLegacyDepth: boolean } {
   const diagnostics: VegaLiteDiagnostic[] = [];
   const inspection = { diagnostics, exceedsLegacyDepth: false };
   const reported = new Set<string>();

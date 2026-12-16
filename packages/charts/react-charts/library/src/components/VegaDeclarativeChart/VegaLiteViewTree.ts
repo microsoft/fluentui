@@ -178,6 +178,14 @@ function compare(a: unknown, b: unknown): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
+function finiteNumber(value: unknown): number | undefined {
+  if ((typeof value !== 'number' && typeof value !== 'string') || (typeof value === 'string' && !value.trim())) {
+    return undefined;
+  }
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
+}
+
 function definitions(spec: RecordValue, channel: Channel): ScaleField[] {
   const layers = own(spec, 'layer');
   if (Array.isArray(layers)) {
@@ -415,9 +423,7 @@ function shareDomain(fields: ScaleField[], charge?: (work: number) => void): voi
   charge?.(fields.length);
   let domain: unknown[];
   if (numeric) {
-    const values = fields
-      .flatMap(field => domainValues(field, charge))
-      .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+    const values = fields.flatMap(field => domainValues(field, charge).flatMap(value => finiteNumber(value) ?? []));
     if (!values.length) {
       return;
     }
@@ -441,6 +447,15 @@ function shareDomain(fields: ScaleField[], charge?: (work: number) => void): voi
       max = Math.max(0, max);
     }
     domain = [min, max];
+    const authored = fields.find(field => field.explicit);
+    const authoredDomain = own(own(authored?.definition, 'scale'), 'domain');
+    if (
+      Array.isArray(authoredDomain) &&
+      authoredDomain.length >= 2 &&
+      finiteNumber(authoredDomain[0])! > finiteNumber(authoredDomain[1])!
+    ) {
+      domain.reverse();
+    }
   } else if (temporal) {
     const dates = fields
       .flatMap(field =>
@@ -457,6 +472,16 @@ function shareDomain(fields: ScaleField[], charge?: (work: number) => void): voi
       new Date(times.reduce((a, b) => Math.min(a, b), Infinity)),
       new Date(times.reduce((a, b) => Math.max(a, b), -Infinity)),
     ];
+    const authored = fields.find(field => field.explicit);
+    const authoredDomain = own(own(authored?.definition, 'scale'), 'domain');
+    if (Array.isArray(authoredDomain) && authoredDomain.length >= 2) {
+      const utc = own(own(authored?.definition, 'scale'), 'type') === 'utc';
+      const first = temporalDate(authoredDomain[0], utc);
+      const last = temporalDate(authoredDomain[1], utc);
+      if (first && last && first.getTime() > last.getTime()) {
+        domain.reverse();
+      }
+    }
   } else {
     const distinct = new Map<string, unknown>();
     fields
@@ -470,11 +495,21 @@ function shareDomain(fields: ScaleField[], charge?: (work: number) => void): voi
       .forEach(value => distinct.set(valueKey(value), value));
     domain = Array.from(distinct.values());
     if (!fields.some(field => field.explicit)) {
-      domain.sort(compare);
+      const sortField = fields.find(field => own(field.definition, 'sort') !== undefined);
+      const sort = own(sortField?.definition, 'sort');
+      if (Array.isArray(sort)) {
+        const positions = new Map(sort.map((value, index) => [valueKey(value), index]));
+        domain.sort((a, b) => (positions.get(valueKey(a)) ?? Infinity) - (positions.get(valueKey(b)) ?? Infinity));
+      } else if (sort !== null) {
+        domain.sort(compare);
+        if (sort === 'descending') {
+          domain.reverse();
+        }
+      }
     }
-    if (!domain.length) {
-      return;
-    }
+  }
+  if (!domain.length) {
+    return;
   }
   fields.forEach(field =>
     set(field.definition, 'scale', { ...record(own(field.definition, 'scale')), domain: clone(domain, charge) }),

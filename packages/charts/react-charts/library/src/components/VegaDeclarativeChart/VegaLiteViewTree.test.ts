@@ -141,6 +141,48 @@ describe('buildVegaViewTree', () => {
       },
     };
 
+    it('normalizes accepted numeric strings and preserves authored continuous domain direction', () => {
+      const quantitative = (values: Array<Record<string, unknown>>, domain?: (string | number)[]): VegaLiteSpec => ({
+        mark: 'point',
+        data: { values },
+        encoding: {
+          x: { field: 'value', type: 'quantitative', ...(domain ? { scale: { domain } } : {}) },
+        },
+      });
+      expect(
+        units(buildVegaViewTree(quantitative([{ value: 10 }, { value: '100' }])))[0].spec.encoding?.x?.scale?.domain,
+      ).toEqual([0, 100]);
+      expect(units(buildVegaViewTree(quantitative([], [100, 0])))[0].spec.encoding?.x?.scale?.domain).toEqual([100, 0]);
+
+      const temporal: VegaLiteSpec = {
+        mark: 'point',
+        data: { values: [] },
+        encoding: {
+          x: { field: 'when', type: 'temporal', scale: { domain: ['2026-10-02', '2026-10-01'] } },
+        },
+      };
+      expect(units(buildVegaViewTree(temporal))[0].spec.encoding?.x?.scale?.domain).toEqual([
+        new Date('2026-10-02'),
+        new Date('2026-10-01'),
+      ]);
+    });
+
+    it.each([
+      ['descending', ['B', 'A']],
+      [
+        ['A', 'B'],
+        ['A', 'B'],
+      ],
+      [null, ['B', 'A']],
+    ])('honors categorical domain sort %j', (sort, expected) => {
+      const spec = {
+        mark: 'point',
+        data: { values: [{ category: 'B' }, { category: 'A' }] },
+        encoding: { x: { field: 'category', type: 'nominal', sort } },
+      } as VegaLiteSpec;
+      expect(units(buildVegaViewTree(spec))[0].spec.encoding?.x?.scale?.domain).toEqual(expected);
+    });
+
     it('uses the finished prepared center-area stack, not its largest raw contribution', () => {
       const spec = JSON.parse(JSON.stringify(centered)) as VegaLiteSpec;
       freeze(spec);

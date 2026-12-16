@@ -189,6 +189,13 @@ describe('pure Vega 6.4 centered area geometry', () => {
     expect(geometry(signed).points.map(p => p.value)).toEqual([-2, -2, -4, -8]);
   });
 
+  it('rejects sparse centered-area imputation before allocating its cross-product', () => {
+    const spec = centeredAreaSpec({
+      data: { values: Array.from({ length: 320 }, (_, index) => ({ x: index, value: 1, series: `S${index}` })) },
+    });
+    expect(() => geometry(spec)).toThrow(/imputation.*work limit/i);
+  });
+
   it('generates closed filled D3 polygons between the actual lower/upper endpoints', () => {
     expect(geometry().series.map(item => item.d)).toEqual(['M0,20L200,0L200,20L0,40Z', 'M0,40L200,20L200,100L0,80Z']);
     expect(geometry().series[1].points[0]).toMatchObject({ x: 0, yLower: 80, yUpper: 40 });

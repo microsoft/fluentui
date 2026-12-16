@@ -126,6 +126,21 @@ describe('explicit plot-space coordinates', () => {
     ]);
   });
 
+  it('calculates inferred ranged domains at the supported row cap without spreading arguments', () => {
+    const spec = rangedSpec({
+      ...horizontalRangeSpec,
+      data: {
+        values: Array.from({ length: 100000 }, (_, index) => ({
+          task: 'A',
+          value: index,
+          baseline: index + 1,
+        })),
+      },
+      encoding: { ...horizontalRangeSpec.encoding, x: { ...horizontalRangeSpec.encoding!.x, scale: undefined } },
+    });
+    expect(getVegaRangedGeometry(spec, 200, 100).marks).toHaveLength(100000);
+  });
+
   it('preserves horizontal primary/secondary endpoints before rectangle sorting', () => {
     const geometry = getVegaRangedGeometry(horizontalRangeSpec, 200, 100);
     expect(geometry.marks.map(({ x, y, width, height, roundedEnd }) => ({ x, y, width, height, roundedEnd }))).toEqual([

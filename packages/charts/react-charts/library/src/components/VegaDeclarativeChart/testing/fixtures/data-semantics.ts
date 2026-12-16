@@ -33,13 +33,13 @@ export const peerRows = [
 ];
 
 export const windowExpectations = {
-  row: [1, 2, 3, 4],
-  rank: [1, 2, 2, 4],
-  dense: [1, 2, 2, 3],
-  percent: [0, 1 / 3, 1 / 3, 1],
-  cume: [1 / 4, 3 / 4, 3 / 4, 1],
-  sum: [1, 6, 6, 10],
-  other: [10, 60, 60, 100],
+  row: [2, 1, 3, 4],
+  rank: [2, 1, 2, 4],
+  dense: [2, 1, 2, 3],
+  percent: [1 / 3, 0, 1 / 3, 1],
+  cume: [3 / 4, 1 / 4, 3 / 4, 1],
+  sum: [6, 1, 6, 10],
+  other: [60, 10, 60, 100],
 };
 
 // UTC Wednesday 2024-02-14. Vega v6.4.0 uses 2012: leap year, Sunday January 1.
