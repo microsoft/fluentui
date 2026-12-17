@@ -29,7 +29,7 @@ describe('MenuList', () => {
 
   it('should not scroll the list when the hovered item is cut off by it', () => {
     mount(
-      <div id="scroller" style={{ width: 'max-content', height: 90, overflowY: 'auto', border: '1px solid black' }}>
+      <div id="scroller" style={{ width: 'max-content', height: 90, overflowY: 'auto' }}>
         <MenuList>
           {['Cut', 'Paste', 'Edit', 'Share', 'Delete'].map(item => (
             <MenuItem key={item}>{item}</MenuItem>
