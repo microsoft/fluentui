@@ -25,6 +25,7 @@ import { partitionAvatarGroupItems } from '@fluentui/react-avatar';
 import { PartitionAvatarGroupItemsOptions } from '@fluentui/react-avatar';
 import { PositioningShorthand } from '@fluentui/react-positioning';
 import type * as React_2 from 'react';
+import type { RefAttributes } from '@fluentui/react-utilities';
 import { renderAvatarGroup_unstable as renderAvatarGroup } from '@fluentui/react-avatar';
 import { renderAvatarGroupItem_unstable as renderAvatarGroupItem } from '@fluentui/react-avatar';
 import type { Slot } from '@fluentui/react-utilities';

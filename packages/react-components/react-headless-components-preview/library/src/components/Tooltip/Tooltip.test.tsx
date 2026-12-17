@@ -1,14 +1,25 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { FluentProvider } from '@fluentui/react-provider';
-import { resetIdsForTests } from '@fluentui/react-utilities';
+import { resetIdsForTests, useEventCallback } from '@fluentui/react-utilities';
+import type { FluentTriggerComponent, JSXElement } from '@fluentui/react-utilities';
 import { isConformant } from '../../testing/isConformant';
 import type { IsConformantOptions } from '@fluentui/react-conformance';
 import { Tooltip } from './Tooltip';
 import { useTooltip } from './useTooltip';
 import { renderTooltip } from './renderTooltip';
-import type { TooltipProps } from './Tooltip.types';
+import type { TooltipProps, TooltipState } from './Tooltip.types';
+import { Dialog, DialogSurface, DialogTrigger } from '../Dialog';
+import { Popover, PopoverSurface, PopoverTrigger } from '../Popover';
+import { Menu, MenuItem, MenuList, MenuPopover, MenuTrigger } from '../Menu';
+
+// Mimics an outer trigger (e.g. MenuTrigger) cloning the Tooltip element with its own props.
+const OuterTrigger = ({ children, ...props }: { children: JSXElement } & Record<string, unknown>) =>
+  React.cloneElement(children, props);
+
+const isTooltipOpen = () => screen.queryByRole('tooltip')?.hasAttribute('data-open') ?? false;
 
 export const getTooltipElement: IsConformantOptions['getTargetElement'] = () => {
   return screen.queryByRole('tooltip') as HTMLElement;
@@ -304,5 +315,390 @@ describe('Tooltip', () => {
     expect(notCancelled).toBe(false);
     // Prevented, not stopped: the page still sees it, and enclosing layers skip it.
     expect(onOuterKeyDown).toHaveReturnedWith(true);
+  });
+  describe('trigger composition', () => {
+    it('forwards its ref to the trigger element', () => {
+      const ref = React.createRef<HTMLElement>();
+      const childRef = React.createRef<HTMLButtonElement>();
+      render(
+        <Tooltip ref={ref} content="Tip" relationship="label">
+          <button ref={childRef}>Trigger</button>
+        </Tooltip>,
+      );
+
+      expect(ref.current).toBe(screen.getByRole('button'));
+      expect(childRef.current).toBe(screen.getByRole('button'));
+      expect((Tooltip as FluentTriggerComponent).isFluentTriggerComponent).toBe(true);
+    });
+
+    it('forwards outer trigger props, running child, forwarded and own handlers in order', () => {
+      jest.useFakeTimers();
+      const consoleError = jest.spyOn(console, 'error');
+      const calls: string[] = [];
+      render(
+        <OuterTrigger
+          data-open=""
+          aria-haspopup="menu"
+          onPointerEnter={() => calls.push('forwarded')}
+          onClick={(e: React.MouseEvent) => calls.push(`forwarded:${e.isDefaultPrevented()}`)}
+        >
+          <Tooltip content="Tip" relationship="description" showDelay={0} escapeScope={() => true}>
+            <button
+              onPointerEnter={() => calls.push('child')}
+              onClick={e => {
+                calls.push('child');
+                e.preventDefault();
+              }}
+            >
+              Trigger
+            </button>
+          </Tooltip>
+        </OuterTrigger>,
+      );
+      const button = screen.getByRole('button');
+
+      userEvent.hover(button);
+      act(() => jest.runAllTimers());
+      expect(calls).toEqual(['child', 'forwarded']);
+      expect(isTooltipOpen()).toBe(true);
+
+      calls.length = 0;
+      // The pointer is already on the button, so don't re-enter it
+      userEvent.click(button, undefined, { skipHover: true });
+      act(() => jest.runAllTimers());
+
+      expect(calls).toEqual(['child', 'forwarded:true']);
+      // Releasing the pointer on the trigger hides the tooltip
+      expect(isTooltipOpen()).toBe(false);
+      expect(button).toHaveAttribute('data-open');
+      expect(button).toHaveAttribute('aria-haspopup', 'menu');
+      // `escapeScope` isn't an unknown prop of the DOM element
+      expect(consoleError).not.toHaveBeenCalled();
+      consoleError.mockRestore();
+      jest.useRealTimers();
+    });
+
+    it('merges forwarded aria ID lists without erasing the tooltip reference', () => {
+      const { rerender } = render(
+        <OuterTrigger aria-describedby={undefined}>
+          <Tooltip content={{ children: 'Tip', id: 'tip' }} relationship="description">
+            <button>Trigger</button>
+          </Tooltip>
+        </OuterTrigger>,
+      );
+      expect(screen.getByRole('button')).toHaveAttribute('aria-describedby', 'tip');
+
+      rerender(
+        <OuterTrigger aria-describedby="help">
+          <Tooltip content={{ children: 'Tip', id: 'tip' }} relationship="description">
+            <button>Trigger</button>
+          </Tooltip>
+        </OuterTrigger>,
+      );
+      expect(screen.getByRole('button')).toHaveAttribute('aria-describedby', 'tip help');
+
+      rerender(
+        <OuterTrigger aria-labelledby="outer">
+          <Tooltip content={{ children: <span>Tip</span>, id: 'tip' }} relationship="label">
+            <button>Trigger</button>
+          </Tooltip>
+        </OuterTrigger>,
+      );
+      expect(screen.getByRole('button')).toHaveAttribute('aria-labelledby', 'tip outer');
+
+      rerender(
+        <OuterTrigger aria-labelledby=" outer  child ">
+          <Tooltip content={<span>Tip</span>} relationship="label">
+            <button aria-labelledby="child">Trigger</button>
+          </Tooltip>
+        </OuterTrigger>,
+      );
+      expect(screen.getByRole('button')).toHaveAttribute('aria-labelledby', 'child outer');
+
+      rerender(
+        <OuterTrigger aria-labelledby={'outer\u00A0id'}>
+          <Tooltip content={<span>Tip</span>} relationship="label">
+            <button aria-labelledby="child">Trigger</button>
+          </Tooltip>
+        </OuterTrigger>,
+      );
+      expect(screen.getByRole('button')).toHaveAttribute('aria-labelledby', 'child outer\u00A0id');
+    });
+
+    it("keeps the child's handler when an outer trigger forwards an undefined one", () => {
+      const onClick = jest.fn();
+      render(
+        <OuterTrigger onClick={undefined}>
+          <Tooltip content="Tip" relationship="description">
+            <button onClick={onClick}>Trigger</button>
+          </Tooltip>
+        </OuterTrigger>,
+      );
+
+      userEvent.click(screen.getByRole('button'));
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the child's and the tooltip's aria-label when an outer trigger forwards an undefined one", () => {
+      const { rerender } = render(
+        <OuterTrigger aria-label={undefined}>
+          <Tooltip relationship="label" content="Edit">
+            <button />
+          </Tooltip>
+        </OuterTrigger>,
+      );
+      expect(screen.getByRole('button', { name: 'Edit' })).toHaveAttribute('aria-label', 'Edit');
+
+      rerender(
+        <OuterTrigger aria-label={undefined}>
+          <Tooltip relationship="label" content="Edit">
+            <button aria-label="Child label" />
+          </Tooltip>
+        </OuterTrigger>,
+      );
+      expect(screen.getByRole('button')).toHaveAttribute('aria-label', 'Child label');
+    });
+
+    it('lets a ref callback focus the trigger as it attaches', () => {
+      jest.useFakeTimers();
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      expect(() =>
+        render(
+          <Tooltip ref={node => node?.focus()} content="Tip" relationship="description" showDelay={0}>
+            <button>Trigger</button>
+          </Tooltip>,
+        ),
+      ).not.toThrow();
+      act(() => jest.runAllTimers());
+
+      expect(screen.getByRole('button')).toHaveFocus();
+      expect(isTooltipOpen()).toBe(true);
+      expect(consoleError).not.toHaveBeenCalled();
+      consoleError.mockRestore();
+      jest.useRealTimers();
+    });
+
+    it.each([
+      [
+        'DialogTrigger',
+        (trigger: JSXElement) => (
+          <Dialog>
+            <DialogTrigger>{trigger}</DialogTrigger>
+            <DialogSurface>Popup</DialogSurface>
+          </Dialog>
+        ),
+      ],
+      [
+        'PopoverTrigger',
+        (trigger: JSXElement) => (
+          <Popover>
+            <PopoverTrigger>{trigger}</PopoverTrigger>
+            <PopoverSurface>Popup</PopoverSurface>
+          </Popover>
+        ),
+      ],
+      [
+        'MenuTrigger',
+        (trigger: JSXElement) => (
+          <Menu>
+            <MenuTrigger>{trigger}</MenuTrigger>
+            <MenuPopover>
+              <MenuList>
+                <MenuItem>Popup</MenuItem>
+              </MenuList>
+            </MenuPopover>
+          </Menu>
+        ),
+      ],
+    ])('composes inside %s', (_, wrap) => {
+      jest.useFakeTimers();
+      const ref = React.createRef<HTMLElement>();
+      const onClick = jest.fn();
+      render(
+        wrap(
+          <Tooltip ref={ref} content="Tip" relationship="description" showDelay={0}>
+            <button onClick={onClick}>Trigger</button>
+          </Tooltip>,
+        ),
+      );
+      const button = screen.getByRole('button', { name: 'Trigger' });
+
+      userEvent.hover(button);
+      act(() => jest.runAllTimers());
+      expect(isTooltipOpen()).toBe(true);
+
+      userEvent.click(button);
+      act(() => jest.runAllTimers());
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(ref.current).toBe(button);
+      expect(screen.getByText('Popup')).toBeInTheDocument();
+      expect(isTooltipOpen()).toBe(false);
+      jest.useRealTimers();
+    });
+  });
+
+  it('wires the arrow element to positioning', () => {
+    let arrowRef: TooltipState['arrowRef'];
+    const ArrowTooltip = (props: TooltipProps) => {
+      const state = useTooltip(props);
+      arrowRef = state.arrowRef;
+      return renderTooltip(state);
+    };
+    render(
+      <ArrowTooltip content="Tip" relationship="label" visible withArrow>
+        <button>Trigger</button>
+      </ArrowTooltip>,
+    );
+
+    expect((arrowRef as React.RefObject<HTMLElement>).current).toBe(
+      screen.getByRole('tooltip').querySelector('[data-arrow]'),
+    );
+  });
+
+  it.each([false, true])(
+    'calls onVisibleChange once per change outside state updaters in StrictMode (controlled: %s)',
+    controlled => {
+      jest.useFakeTimers();
+      const consoleError = jest.spyOn(console, 'error');
+      const onVisibleChange = jest.fn();
+      const Example = () => {
+        const [visible, setVisible] = React.useState(false);
+        return (
+          <Tooltip
+            content="Tip"
+            relationship="description"
+            showDelay={0}
+            hideDelay={0}
+            visible={controlled ? visible : undefined}
+            onVisibleChange={(ev, data) => {
+              onVisibleChange(data.visible);
+              setVisible(data.visible);
+            }}
+          >
+            <button>Trigger</button>
+          </Tooltip>
+        );
+      };
+      render(
+        <React.StrictMode>
+          <Example />
+        </React.StrictMode>,
+      );
+
+      userEvent.hover(screen.getByRole('button'));
+      act(() => jest.runAllTimers());
+      expect(isTooltipOpen()).toBe(true);
+      userEvent.unhover(screen.getByRole('button'));
+      act(() => jest.runAllTimers());
+
+      expect(isTooltipOpen()).toBe(false);
+      expect(onVisibleChange.mock.calls).toEqual([[true], [false]]);
+      expect(consoleError).not.toHaveBeenCalled();
+      consoleError.mockRestore();
+      jest.useRealTimers();
+    },
+  );
+
+  describe('when the trigger expands a popup', () => {
+    const Example = ({ expanded, ...props }: Partial<TooltipProps> & { expanded: Record<string, string> }) => (
+      <Tooltip content="Tip" relationship="description" showDelay={100} {...props}>
+        <button {...expanded}>Trigger</button>
+      </Tooltip>
+    );
+    const menuExpanded = { 'aria-haspopup': 'menu', 'aria-expanded': 'true' };
+
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it('hides the tooltip and blocks showing it until the popup collapses', () => {
+      const onVisibleChange = jest.fn();
+      const { rerender } = render(<Example expanded={{}} onVisibleChange={onVisibleChange} />);
+      userEvent.hover(screen.getByRole('button'));
+      act(() => jest.runAllTimers());
+      expect(isTooltipOpen()).toBe(true);
+
+      rerender(<Example expanded={menuExpanded} onVisibleChange={onVisibleChange} />);
+      expect(onVisibleChange).toHaveBeenLastCalledWith(undefined, { visible: false });
+      userEvent.unhover(screen.getByRole('button'));
+      userEvent.hover(screen.getByRole('button'));
+      act(() => jest.runAllTimers());
+      expect(isTooltipOpen()).toBe(false);
+
+      // A show pending when the popup opens is dropped too
+      rerender(<Example expanded={{}} onVisibleChange={onVisibleChange} />);
+      userEvent.unhover(screen.getByRole('button'));
+      userEvent.hover(screen.getByRole('button'));
+      rerender(<Example expanded={{ role: 'combobox', 'aria-expanded': 'true' }} onVisibleChange={onVisibleChange} />);
+      rerender(<Example expanded={{}} onVisibleChange={onVisibleChange} />);
+      act(() => jest.runAllTimers());
+      expect(isTooltipOpen()).toBe(false);
+    });
+
+    it('asks a controlled parent to hide only once, even if it keeps the tooltip visible', () => {
+      const onVisibleChange = jest.fn();
+      const { rerender } = render(<Example visible expanded={{}} onVisibleChange={onVisibleChange} />);
+      rerender(<Example visible expanded={menuExpanded} onVisibleChange={onVisibleChange} />);
+      rerender(<Example visible expanded={menuExpanded} onVisibleChange={onVisibleChange} />);
+      // The pointer enters and is released on the trigger, then leaves it
+      userEvent.click(screen.getByRole('button'));
+      act(() => jest.runAllTimers());
+      userEvent.unhover(screen.getByRole('button'));
+      act(() => jest.runAllTimers());
+
+      expect(onVisibleChange).toHaveBeenCalledTimes(1);
+      expect(onVisibleChange).toHaveBeenCalledWith(undefined, { visible: false });
+      expect(isTooltipOpen()).toBe(false);
+    });
+
+    it("notifies a parent's useEventCallback handler when mounted expanded", () => {
+      const consoleError = jest.spyOn(console, 'error');
+      const parentCallback = jest.fn();
+      const Parent = () => {
+        const onVisibleChange = useEventCallback(parentCallback);
+        return <Example visible expanded={menuExpanded} onVisibleChange={onVisibleChange} />;
+      };
+
+      expect(() => render(<Parent />)).not.toThrow();
+
+      expect(parentCallback).toHaveBeenCalledTimes(1);
+      expect(parentCallback).toHaveBeenCalledWith(undefined, { visible: false });
+      expect(consoleError).not.toHaveBeenCalled();
+      consoleError.mockRestore();
+    });
+
+    it('unmounts a string label tooltip', () => {
+      render(<Example relationship="label" visible expanded={menuExpanded} />);
+
+      expect(screen.queryByRole('tooltip')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Tip' })).toBeInTheDocument();
+    });
+
+    it('keeps a hidden label tooltip referenced, so the trigger keeps its name', () => {
+      render(
+        <Popover open>
+          <PopoverTrigger>
+            <Tooltip relationship="label" content={<span>Options</span>} visible>
+              <button />
+            </Tooltip>
+          </PopoverTrigger>
+          <PopoverSurface>Popup</PopoverSurface>
+        </Popover>,
+      );
+      const button = screen.getByRole('button', { name: 'Options' });
+
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      expect(isTooltipOpen()).toBe(false);
+    });
+
+    it('still shows for an expanded disclosure', () => {
+      render(<Example expanded={{ 'aria-expanded': 'true' }} />);
+      userEvent.hover(screen.getByRole('button'));
+      act(() => jest.runAllTimers());
+
+      expect(isTooltipOpen()).toBe(true);
+    });
   });
 });

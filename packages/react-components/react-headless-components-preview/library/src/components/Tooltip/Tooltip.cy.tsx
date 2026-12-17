@@ -6,6 +6,9 @@ import { FluentProvider } from '@fluentui/react-provider';
 import { Tooltip } from './Tooltip';
 import { Dialog } from '../Dialog/Dialog';
 import { DialogSurface } from '../Dialog/DialogSurface/DialogSurface';
+import { DialogTrigger } from '../Dialog/DialogTrigger/DialogTrigger';
+import { Popover, PopoverSurface, PopoverTrigger } from '../Popover';
+import { Menu, MenuItem, MenuList, MenuPopover, MenuTrigger } from '../Menu';
 import type { TooltipProps } from './Tooltip.types';
 import type { JSXElement } from '@fluentui/react-utilities';
 
@@ -339,5 +342,122 @@ describe('Tooltip', () => {
       );
       cy.get(tooltipSelector).should('exist');
     });
+  });
+
+  describe('inside popup triggers', () => {
+    type Wrap = (trigger: JSXElement) => JSXElement;
+    const examples: [string, Wrap][] = [
+      [
+        'DialogTrigger',
+        trigger => (
+          <Dialog>
+            <DialogTrigger>{trigger}</DialogTrigger>
+            <DialogSurface>
+              <DialogTrigger>
+                <button id="close">Close</button>
+              </DialogTrigger>
+            </DialogSurface>
+          </Dialog>
+        ),
+      ],
+      [
+        'PopoverTrigger',
+        trigger => (
+          <Popover>
+            <PopoverTrigger>{trigger}</PopoverTrigger>
+            <PopoverSurface>
+              <button id="close">Close</button>
+            </PopoverSurface>
+          </Popover>
+        ),
+      ],
+      [
+        'MenuTrigger',
+        trigger => (
+          <Menu>
+            <MenuTrigger>{trigger}</MenuTrigger>
+            <MenuPopover>
+              <MenuList>
+                <MenuItem id="close">Close</MenuItem>
+              </MenuList>
+            </MenuPopover>
+          </Menu>
+        ),
+      ],
+    ];
+
+    const showDelay = 50;
+    const renderExample = (wrap: Wrap, ref?: React.Ref<HTMLElement>, onVisibleChange?: () => void) =>
+      wrap(
+        <Tooltip
+          ref={ref}
+          content="Tooltip content"
+          relationship="description"
+          showDelay={showDelay}
+          hideDelay={0}
+          onVisibleChange={onVisibleChange}
+        >
+          <button id="trigger">Trigger</button>
+        </Tooltip>,
+      );
+
+    // Waits past the show delay, so a pending or stray show would have happened.
+    const expectTooltipHidden = () => {
+      cy.wait(showDelay * 2);
+      cy.get(tooltipSelector).should('not.be.visible');
+    };
+
+    examples.forEach(([name, wrap]) => {
+      it(`forwards its ref and the ${name} props to the trigger, and hides for the popup`, () => {
+        const ref = React.createRef<HTMLElement>();
+        mount(renderExample(wrap, ref));
+        cy.get('#trigger').then($trigger => expect(ref.current).to.equal($trigger[0]));
+        cy.get('#trigger').trigger('pointerover');
+        cy.get(tooltipSelector).should('be.visible');
+
+        // The unstyled tooltip overlaps the trigger, so dispatch the click on the trigger directly.
+        cy.get('#trigger').click({ force: true });
+        cy.get('#close').should('be.visible');
+        if (name !== 'DialogTrigger') {
+          cy.get('#trigger').should('have.attr', 'aria-expanded', 'true').and('have.attr', 'data-open');
+        }
+        expectTooltipHidden();
+
+        cy.get(name === 'PopoverTrigger' ? '#trigger' : '#close').click({ force: true });
+        cy.get('#close').should('not.exist');
+        if (name === 'DialogTrigger') {
+          // A native <dialog> restores focus to the trigger on close without calling `focus()`, so Keyborg reports
+          // it as a user focus (`isFocusedProgrammatically: false`) and the tooltip shows, even within a
+          // FluentProvider. Only the focus restoration is asserted here.
+          cy.focused().should('have.id', 'trigger');
+        } else {
+          cy.get('#trigger').should('not.have.attr', 'data-open');
+          expectTooltipHidden();
+        }
+      });
+    });
+
+    examples
+      .filter(([name]) => name !== 'DialogTrigger')
+      .forEach(([name, wrap]) => {
+        it(`stays hidden while its ${name} popup is open, without a pointerup to hide it`, () => {
+          const onVisibleChange = cy.stub().as('onVisibleChange');
+          mount(renderExample(wrap, undefined, onVisibleChange));
+          // Expand the popup with the keyboard, so no pointerup hides the tooltip.
+          cy.get('#trigger').focus().realPress('Enter');
+          cy.get('#close').should('be.visible');
+          cy.get('#trigger').should('have.attr', 'data-open');
+          expectTooltipHidden();
+          // Focusing the trigger may have shown the tooltip before the popup opened; only what follows matters.
+          cy.get('@onVisibleChange').invoke('resetHistory');
+
+          // The pointer comes back to the trigger while the popup is open.
+          cy.get('#trigger').trigger('pointerout', { force: true }).trigger('pointerover', { force: true });
+          expectTooltipHidden();
+          cy.get('@onVisibleChange').should('not.have.been.calledWithMatch', Cypress.sinon.match.any, {
+            visible: true,
+          });
+        });
+      });
   });
 });
