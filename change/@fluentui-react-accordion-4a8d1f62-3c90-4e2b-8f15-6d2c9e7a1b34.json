@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat(react-accordion): adapt collapseMotion slot to temporal CollapseParams while preserving deprecated outSize compatibility",
+  "packageName": "@fluentui/react-accordion",
+  "email": "robert@robertpenner.com",
+  "dependentChangeType": "patch"
+}

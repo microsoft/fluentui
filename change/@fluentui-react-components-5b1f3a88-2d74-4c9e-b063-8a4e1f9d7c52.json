@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat(react-components): re-export motion slot compatibility param types for Dialog, AccordionPanel, and Tree",
+  "packageName": "@fluentui/react-components",
+  "email": "robert@robertpenner.com",
+  "dependentChangeType": "patch"
+}
