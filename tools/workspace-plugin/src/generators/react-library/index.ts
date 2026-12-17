@@ -40,6 +40,10 @@ export default async function (tree: Tree, schema: ReactLibraryGeneratorSchema) 
 
   await formatFiles(tree);
 
+  if (schema.skipInstall) {
+    return;
+  }
+
   return () => {
     installPackagesTask(
       tree,
@@ -146,7 +150,9 @@ function updateTsConfigBase(tree: Tree, options: NormalizedSchema) {
   updateJson<TsConfig>(tree, options.paths.rootTsconfig, json => {
     json.compilerOptions.paths = json.compilerOptions.paths ?? {};
 
-    json.compilerOptions.paths[npmName] = [joinPathFragments(options.projectConfig.sourceRoot as string, 'index.ts')];
+    json.compilerOptions.paths[npmName] = [
+      `./${joinPathFragments(options.projectConfig.sourceRoot as string, 'index.ts')}`,
+    ];
     return json;
   });
 

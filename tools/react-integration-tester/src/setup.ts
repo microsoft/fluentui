@@ -285,7 +285,14 @@ function prepareTsConfigTemplate(options: {
 
   const target = tsConfig.compilerOptions?.target ?? 'ES2019';
   const lib = tsConfig.compilerOptions?.lib ?? ['ES2019', 'DOM'];
-  const moduleResolution = tsConfig.compilerOptions?.moduleResolution ?? 'node';
+  /**
+   * NOTE: `bundler` - TypeScript 6 rejects the previous `node`/node10 default with TS5107.
+   *
+   * The generated config declares no `baseUrl` for the very same reason (TS5101): TypeScript 6
+   * resolves `paths` relative to the config file which declares them, which is exactly what
+   * `baseUrl: '.'` used to express here.
+   */
+  const moduleResolution = tsConfig.compilerOptions?.moduleResolution ?? 'bundler';
 
   return {
     pathToProjectConfig: options.projectTsConfigPath,

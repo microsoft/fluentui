@@ -33,6 +33,7 @@
     "@fluentui/set-version": "^8.2.24",
     "@fluentui/theme-samples": "^8.7.230",
     "@microsoft/load-themed-styles": "^1.10.26",
+    "@swc/helpers": "^0.5.23",
     "@types/d3-array": "^3.0.0",
     "@types/d3-axis": "^3.0.0",
     "@types/d3-color": "^3.0.0",

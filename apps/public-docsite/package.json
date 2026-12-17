@@ -23,7 +23,7 @@
     "clean": "yarn run -T just-scripts clean",
     "code-style": "yarn run -T just-scripts code-style",
     "start": "yarn run -T just-scripts dev",
-    "type-check": "yarn run -T tsc -p . --noEmit --baseUrl . && yarn run -T tsc -p tsconfig.spec.json --noEmit --baseUrl . && yarn run -T tsc -p tsconfig.e2e.json --noEmit"
+    "type-check": "node ../../scripts/tasks/bin/type-check-project.js && node ../../scripts/tasks/bin/type-check-project.js -p tsconfig.spec.json && yarn run -T tsc -p tsconfig.e2e.json --noEmit"
   },
   "license": "MIT",
   "devDependencies": {

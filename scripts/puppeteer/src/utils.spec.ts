@@ -17,6 +17,13 @@ describe(`utils`, () => {
   });
 
   describe(`#launch`, () => {
+    const platformDescriptor = Object.getOwnPropertyDescriptor(process, 'platform')!;
+
+    afterEach(() => {
+      Object.defineProperty(process, 'platform', platformDescriptor);
+      jest.restoreAllMocks();
+    });
+
     function setup() {
       const puppeteerLaunchSpy = jest.spyOn(puppeteer, 'launch').mockImplementation(_options => {
         return Promise.resolve({} as puppeteer.Browser);
@@ -24,6 +31,28 @@ describe(`utils`, () => {
 
       return { puppeteerLaunchSpy };
     }
+
+    it.each([
+      ['linux', 'false', false],
+      ['linux', undefined, false],
+      ['linux', '', false],
+      ['linux', 'true', true],
+      ['linux', '1', true],
+      ['darwin', 'true', false],
+      ['win32', 'true', false],
+    ] as const)('should respect sandbox defaults on %s with CI=%s', async (platform, ci, disableSandbox) => {
+      Object.defineProperty(process, 'platform', { ...platformDescriptor, value: platform });
+      jest.replaceProperty(process, 'env', ci === undefined ? {} : { CI: ci });
+      const { puppeteerLaunchSpy } = setup();
+      const options = { headless: true, args: ['--disable-dev-shm-usage'] };
+
+      await launch(options);
+
+      expect(puppeteerLaunchSpy).toHaveBeenCalledWith(
+        disableSandbox ? { ...options, args: [...options.args, '--no-sandbox', '--disable-setuid-sandbox'] } : options,
+      );
+      expect(options.args).toEqual(['--disable-dev-shm-usage']);
+    });
 
     it('should call .launch() 5 times before a failure', async () => {
       const { puppeteerLaunchSpy } = setup();

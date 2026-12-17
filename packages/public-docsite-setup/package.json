@@ -22,5 +22,8 @@
     "just": "yarn run -T just-scripts",
     "lint": "yarn run -T just-scripts lint && yarn run -T eslint ./bin/*.js ./scripts/*.js"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "@swc/helpers": "^0.5.23"
+  }
 }

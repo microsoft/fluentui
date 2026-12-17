@@ -18,6 +18,9 @@
     "start-test": "yarn run -T just-scripts jest-watch",
     "test": "yarn run -T just-scripts test"
   },
+  "dependencies": {
+    "@swc/helpers": "^0.5.23"
+  },
   "peerDependencies": {
     "@types/react": ">=16.8.0 <20.0.0",
     "enzyme": "^3.0.0",

@@ -158,6 +158,9 @@ describe('collectConfiguredTypings', () => {
         noLib: true,
         strict: true,
         types: [],
+        // mirrors the Monaco editor compiler options (`src/playground/compiler.ts`)
+        module: ts.ModuleKind.CommonJS,
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- Monaco's bundled TypeScript only resolves `node` (Node10)
         moduleResolution: ts.ModuleResolutionKind.Node10,
       };
       const host: ts.CompilerHost = {

@@ -1,5 +1,11 @@
 {
+  "ts-node": {
+    "compilerOptions": {
+      "ignoreDeprecations": "6.0"
+    }
+  },
   "compilerOptions": {
+    "rootDir": "../..",
     "target": "ES2019",
     "module": "esnext",
     "strictFunctionTypes": false,
@@ -7,7 +13,9 @@
     "noEmit": true,
     "jsx": "react",
     "experimentalDecorators": true,
-    "moduleResolution": "node",
+    "strict": false,
+    "moduleResolution": "bundler",
+    "resolvePackageJsonExports": false,
     "isolatedModules": true
   },
   "exclude": ["node_modules"],

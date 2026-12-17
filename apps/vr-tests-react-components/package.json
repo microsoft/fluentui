@@ -12,7 +12,7 @@
     "lint": "yarn run -T just-scripts lint",
     "start": "yarn run -T storybook dev",
     "test": "yarn run -T just-scripts test",
-    "type-check": "yarn run -T tsc -p . --noEmit --baseUrl .",
+    "type-check": "node ../../scripts/tasks/bin/type-check-project.js",
     "test-vr": "yarn test-vr:storybook --url dist/storybook \"$@\" && yarn test-vr:storybook --url dist/storybook-fonts \"$@\"",
     "test-vr:storybook": "yarn run -T storywright --browsers chromium --destpath dist/screenshots --waitTimeScreenshot 500 --concurrency 4 --headless true --bailOnStoriesError --stepsApi parameters"
   },

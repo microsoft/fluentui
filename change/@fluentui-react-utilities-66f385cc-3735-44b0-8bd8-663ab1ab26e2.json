@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "Align SWC helper dependencies with TypeScript 6 build output.",
+  "packageName": "@fluentui/react-utilities",
+  "email": "viktorgenaev@microsoft.com"
+}

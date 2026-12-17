@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import type { RefAttributes } from '@fluentui/react-utilities';
 import { useCalendarDay_unstable } from './useCalendarDay';
 import { useCalendarDayStyles_unstable } from './useCalendarDayStyles.styles';
 import { renderCalendarDay_unstable } from './renderCalendarDay';
@@ -11,12 +12,13 @@ import type { CalendarDayHandle, CalendarDayProps } from './CalendarDay.types';
  * days, including the weekday header row and the leading and trailing transition weeks used by the
  * navigation motion.
  */
-export const CalendarDay = React.forwardRef<CalendarDayHandle, CalendarDayProps>((props, ref) => {
-  const state = useCalendarDay_unstable(props, ref);
+export const CalendarDay: React.ForwardRefExoticComponent<CalendarDayProps & RefAttributes<CalendarDayHandle>> =
+  React.forwardRef<CalendarDayHandle, CalendarDayProps>((props, ref) => {
+    const state = useCalendarDay_unstable(props, ref);
 
-  useCalendarDayStyles_unstable(state);
+    useCalendarDayStyles_unstable(state);
 
-  return renderCalendarDay_unstable(state);
-});
+    return renderCalendarDay_unstable(state);
+  });
 
 CalendarDay.displayName = 'CalendarDay';

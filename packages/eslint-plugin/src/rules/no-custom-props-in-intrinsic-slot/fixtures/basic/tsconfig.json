@@ -4,8 +4,7 @@
     "noEmit": true,
     "jsx": "react",
     "lib": ["ES2019", "dom"],
-    "types": [],
-    "baseUrl": "."
+    "types": []
   },
   "include": ["src/**/*"]
 }

@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: annotate `CalendarDay`, `CalendarMonth` and `CalendarYear` with their public forward-ref types so the published type declarations do not reference unpublished modules",
+  "packageName": "@fluentui/react-calendar-preview",
+  "email": "vgenaev@gmail.com"
+}

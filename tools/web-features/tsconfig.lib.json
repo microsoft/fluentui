@@ -6,7 +6,8 @@
     "outDir": "../../dist/out-tsc",
     "types": ["node"],
     "module": "CommonJS",
-    "moduleResolution": "Node10"
+    "moduleResolution": "bundler",
+    "resolvePackageJsonExports": false
   },
   "exclude": ["**/*.spec.ts", "**/*.test.ts"],
   "include": ["./src/**/*.ts", "./src/**/*.js"]

@@ -1,0 +1,12 @@
+diff --git a/lib/enableTypeScript.js b/lib/enableTypeScript.js
+--- a/lib/enableTypeScript.js
++++ b/lib/enableTypeScript.js
+@@ -17,7 +17,7 @@
+                 strict: false,
+                 skipLibCheck: true,
+                 skipDefaultLibCheck: true,
+-                moduleResolution: 'node',
++                moduleResolution: 'bundler',
+                 allowJs: true,
+                 esModuleInterop: true,
+             },

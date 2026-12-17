@@ -1,6 +1,7 @@
 {
   "compilerOptions": {
-    "moduleResolution": "Node",
+    "moduleResolution": "nodenext",
+    "module": "nodenext",
     "target": "ES2020",
     "jsx": "react",
     "skipLibCheck": true,

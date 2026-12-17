@@ -5,6 +5,8 @@ import { runInNewContext } from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { transformSync } from '@swc/core';
 import type { SnapshotResolver } from 'jest-snapshot';
+import * as ts from 'typescript';
+import { create } from 'ts-node';
 
 function render(name: string, data: Record<string, unknown>) {
   const filename = join(__dirname, '../files', `${name}.template`);
@@ -19,6 +21,65 @@ function getCypressImportSpecifier(data: Record<string, unknown>): string {
   }
   return JSON.parse(match[1]);
 }
+
+it.each([
+  'packages/react-components/react-portal-compat/tsconfig.json',
+  'packages/react-components/react-headless-components-preview/library/tsconfig.json',
+  'packages/react-examples/tsconfig.rit.json',
+])('loads Cypress configs without changing normal compiler diagnostics (%s)', project => {
+  const projectPath = join(__dirname, '../../../..', project);
+  const generatedProjectPath = join(__dirname, '../../../../tmp/rit/react-18/loader-regression/tsconfig.json');
+  const service = create({
+    project: generatedProjectPath,
+    readFile: filename =>
+      filename === generatedProjectPath ? JSON.stringify({ extends: projectPath }) : ts.sys.readFile(filename),
+    compiler: require.resolve('typescript'),
+    // Match Cypress's bundled ts-node registration, not the browser build's bundler settings.
+    compilerOptions: { module: 'commonjs', moduleResolution: 'node' },
+    transpileOnly: true,
+  });
+  const filename = join(projectPath, '..', 'cypress.config.ts');
+  expect(service.compile('export const answer: number = 42;', filename)).toContain('exports.answer = 42');
+  expect(() => service.compile('export const answer = ;', filename)).toThrow();
+
+  const config = ts.getParsedCommandLineOfConfigFile(
+    projectPath,
+    {},
+    {
+      ...ts.sys,
+      onUnRecoverableConfigFileDiagnostic: diagnostic => {
+        throw new Error(ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'));
+      },
+    },
+  );
+  expect(config?.options.ignoreDeprecations).toBeUndefined();
+  expect(config?.options.moduleResolution).toBe(ts.ModuleResolutionKind.Bundler);
+});
+
+it('generates compatible compiler options for v8 example stories', () => {
+  const configPath = join(__dirname, '../../../../packages/react-examples/tsconfig.rit.json');
+  const { config } = ts.readConfigFile(configPath, ts.sys.readFile);
+  const generated = JSON.parse(
+    render('tsconfig.json', {
+      relativePathToProjectRoot: '.',
+      usedNodeModulesDirRelative: '.',
+      tsconfig: {
+        pathToProjectConfig: 'tsconfig.json',
+        target: config.compilerOptions.target,
+        moduleResolution: config.compilerOptions.moduleResolution,
+        lib: ['es2019', 'dom'],
+        strictMode: config.compilerOptions.strict,
+        relativeExcludePaths: [],
+        relativeIncludePaths: [],
+        relativeFilesPaths: [],
+      },
+    }),
+  );
+  const { options } = ts.convertCompilerOptionsFromJson(generated.compilerOptions, __dirname);
+  const program = ts.createProgram([], options);
+
+  expect(program.getOptionsDiagnostics().map(diagnostic => diagnostic.messageText)).toEqual([]);
+});
 
 describe.each([
   { name: 'Windows', path: win32, root: 'C:\\workspace "quoted" & <tag>\\project' },

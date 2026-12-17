@@ -13,7 +13,6 @@
     "skipLibCheck": true,
     "types": [],
     "typeRoots": <%- JSON.stringify([`${usedNodeModulesDirRelative}/node_modules/@types`]) %>,
-    "baseUrl": ".",
     "paths": {
       "react/jsx-runtime": <%- JSON.stringify([`${usedNodeModulesDirRelative}/node_modules/@types/react/jsx-runtime.d.ts`]) %>,
       "react": <%- JSON.stringify([`${usedNodeModulesDirRelative}/node_modules/@types/react/index.d.ts`]) %>,

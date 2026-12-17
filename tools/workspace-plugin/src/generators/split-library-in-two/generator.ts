@@ -257,7 +257,7 @@ function makeSrcLibrary(tree: Tree, options: Options, logger: CLIOutput) {
   updateJson(tree, filePaths.rootTsConfig, (json: TsConfig) => {
     json.compilerOptions.paths = json.compilerOptions.paths ?? {};
     json.compilerOptions.paths[`@${options.npmScope}/${options.projectConfig.name}`] = [
-      `${newProjectSourceRoot}/index.ts`,
+      `./${newProjectSourceRoot}/index.ts`,
     ];
     return json;
   });
@@ -402,7 +402,7 @@ module.exports = [
 
   updateJson(tree, '/tsconfig.base.json', (json: TsConfig) => {
     json.compilerOptions.paths = json.compilerOptions.paths ?? {};
-    json.compilerOptions.paths[`@${options.npmScope}/${newProjectName}`] = [`${newProjectSourceRoot}/index.ts`];
+    json.compilerOptions.paths[`@${options.npmScope}/${newProjectName}`] = [`./${newProjectSourceRoot}/index.ts`];
     return json;
   });
 }

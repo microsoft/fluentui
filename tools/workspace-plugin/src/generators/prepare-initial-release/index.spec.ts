@@ -14,6 +14,7 @@ import childProcess from 'child_process';
 import path from 'node:path';
 
 import type { PackageJson, TsConfig } from '../../types';
+import { getTsConfigOptionDiagnostics } from '../../utils-testing';
 
 import generator from './index';
 import { visitNotGitIgnoredFiles } from './lib/utils';
@@ -56,6 +57,9 @@ describe('prepare-initial-release generator', () => {
       ...getBlankGraphMock(),
     };
     tree = createTreeWithEmptyWorkspace();
+    writeJson(tree, 'tsconfig.base.json', {
+      compilerOptions: { rootDir: '.', sourceMap: true, module: 'esnext', moduleResolution: 'bundler', paths: {} },
+    });
     tree.write(
       '.nxignore',
       stripIndents`
@@ -497,14 +501,17 @@ describe('prepare-initial-release generator', () => {
         );
         expect(utils.project.global.tsBase().compilerOptions.paths).toEqual(
           expect.objectContaining({
-            '@proj/react-one': ['packages/react-one/src/index.ts'],
+            '@proj/react-one': ['./packages/react-one/src/index.ts'],
           }),
         );
         expect(utils.project.global.tsBaseAll().compilerOptions.paths).toEqual(
           expect.objectContaining({
-            '@proj/react-one': ['packages/react-one/src/index.ts'],
+            '@proj/react-one': ['./packages/react-one/src/index.ts'],
           }),
         );
+        expect(utils.project.global.tsBase().compilerOptions).not.toHaveProperty('baseUrl');
+        expect(getTsConfigOptionDiagnostics(tree, 'tsconfig.base.json')).toEqual([]);
+        expect(getTsConfigOptionDiagnostics(tree, 'tsconfig.base.all.json')).toEqual([]);
 
         // project updates
 
@@ -854,16 +861,19 @@ describe('prepare-initial-release generator', () => {
         );
         expect(utils.project.library.global.tsBase().compilerOptions.paths).toEqual(
           expect.objectContaining({
-            '@proj/react-one': ['packages/react-one/library/src/index.ts'],
-            '@proj/react-one-stories': ['packages/react-one/stories/src/index.ts'],
+            '@proj/react-one': ['./packages/react-one/library/src/index.ts'],
+            '@proj/react-one-stories': ['./packages/react-one/stories/src/index.ts'],
           }),
         );
         expect(utils.project.library.global.tsBaseAll().compilerOptions.paths).toEqual(
           expect.objectContaining({
-            '@proj/react-one': ['packages/react-one/library/src/index.ts'],
-            '@proj/react-one-stories': ['packages/react-one/stories/src/index.ts'],
+            '@proj/react-one': ['./packages/react-one/library/src/index.ts'],
+            '@proj/react-one-stories': ['./packages/react-one/stories/src/index.ts'],
           }),
         );
+        expect(utils.project.library.global.tsBase().compilerOptions).not.toHaveProperty('baseUrl');
+        expect(getTsConfigOptionDiagnostics(tree, 'tsconfig.base.json')).toEqual([]);
+        expect(getTsConfigOptionDiagnostics(tree, 'tsconfig.base.all.json')).toEqual([]);
       });
     });
   });
@@ -1050,11 +1060,11 @@ These are not production-ready components and **should never be used in product*
   const updatedCodeowners = currentCodeowners + `${options.root} @org/universe @johnwick\n`;
   tree.write(codeownersPath, updatedCodeowners);
   updateJson<TsConfig>(tree, tsConfigBasePath, json => {
-    json.compilerOptions.paths![npmName] = [indexFile];
+    json.compilerOptions.paths![npmName] = [`./${indexFile}`];
     return json;
   });
   updateJson<TsConfig>(tree, tsConfigBaseAllPath, json => {
-    json.compilerOptions.paths![npmName] = [indexFile];
+    json.compilerOptions.paths![npmName] = [`./${indexFile}`];
     return json;
   });
 

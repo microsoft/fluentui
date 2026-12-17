@@ -3,8 +3,12 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "tools/storybook-llms-extractor/src",
   "projectType": "library",
+  "implicitDependencies": ["!eslint-plugin"],
   "tags": ["platform:any", "tools"],
   "targets": {
+    "lint": {
+      "dependsOn": ["build", { "target": "build", "projects": "eslint-plugin-react-components" }]
+    },
     "build": {
       "executor": "@nx/js:swc",
       "outputs": ["{options.outputPath}"],

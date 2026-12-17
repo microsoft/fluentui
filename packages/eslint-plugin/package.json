@@ -14,9 +14,9 @@
     "@griffel/eslint-plugin": "^2.0.0",
     "@nx/eslint-plugin": "22.7.9",
     "@rnx-kit/eslint-plugin": "^0.8.4",
-    "@typescript-eslint/eslint-plugin": "8.46.2",
-    "@typescript-eslint/type-utils": "^8.46.2",
-    "@typescript-eslint/utils": "^8.46.2",
+    "@typescript-eslint/eslint-plugin": "8.64.0",
+    "@typescript-eslint/type-utils": "^8.64.0",
+    "@typescript-eslint/utils": "^8.64.0",
     "eslint-config-airbnb-extended": "2.1.2",
     "eslint-config-prettier": "^10.1.8",
     "eslint-import-resolver-typescript": "^3.7.0",
@@ -31,11 +31,11 @@
     "globals": "13.24.0",
     "jju": "^1.4.0",
     "minimatch": "^3.1.5",
-    "typescript-eslint": "^8.46.2"
+    "typescript-eslint": "^8.64.0"
   },
   "peerDependencies": {
     "eslint": "^9.0.0",
-    "typescript": "^5.0.0"
+    "typescript": ">=5.0.0 <7.0.0"
   },
   "files": [
     "src"

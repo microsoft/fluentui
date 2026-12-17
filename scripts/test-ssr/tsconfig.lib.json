@@ -2,7 +2,8 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "module": "CommonJS",
-    "moduleResolution": "Node10",
+    "moduleResolution": "bundler",
+    "rootDir": "./src",
     "noEmit": false,
     "lib": ["ES2019"],
     "outDir": "../../dist/out-tsc",

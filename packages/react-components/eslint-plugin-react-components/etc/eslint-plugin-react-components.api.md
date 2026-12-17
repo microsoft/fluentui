@@ -5,8 +5,8 @@
 ```ts
 
 import type { ESLint } from 'eslint';
-import { RuleListener } from '@typescript-eslint/utils/dist/ts-eslint';
-import { RuleModule } from '@typescript-eslint/utils/dist/ts-eslint';
+import { RuleListener } from '@typescript-eslint/utils/ts-eslint';
+import { RuleModule } from '@typescript-eslint/utils/ts-eslint';
 
 // @public (undocumented)
 export const configs: {
@@ -16,7 +16,7 @@ export const configs: {
     };
     'flat/recommended': {
         plugins: {
-            [x: string]: ESLint.Plugin;
+            [pluginName: string]: ESLint.Plugin;
         };
         rules: {};
     };
@@ -27,6 +27,11 @@ export const meta: {
     name: string;
     version: string;
 };
+
+// @public
+export interface RuleOptions {
+    rscUnsafeFunctions?: string[];
+}
 
 // @public (undocumented)
 export const rules: {

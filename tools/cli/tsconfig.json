@@ -2,7 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "module": "commonjs",
-    "noEmit": true
+    "noEmit": true,
+    // TypeScript 6 defaults `types` to `[]`; ts-node compiles `jest.config.ts` against this config
+    "types": ["node"]
   },
   "files": [],
   "include": [],
