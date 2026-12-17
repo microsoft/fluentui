@@ -116,9 +116,16 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
 
   const [setDelayTimeout, clearDelayTimeout] = useTooltipTimeout(containerRef);
 
+  // True from when this tooltip asks to hide until that hide is rendered or the tooltip asks to show again
+  const hideRequestedRef = React.useRef(false);
+  useIsomorphicLayoutEffect(() => {
+    hideRequestedRef.current = false;
+  }, [visible]);
+
   const setVisible = React.useCallback(
     (ev: React.PointerEvent<HTMLElement> | React.FocusEvent<HTMLElement> | undefined, data: OnVisibleChangeData) => {
       clearDelayTimeout();
+      hideRequestedRef.current = !data.visible;
       setVisibleInternal(oldVisible => {
         if (data.visible !== oldVisible) {
           onVisibleChange?.(ev, data);
@@ -195,10 +202,11 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
         return;
       }
 
-      // Show immediately if another tooltip is already visible. While this tooltip is still visible, for example
-      // when its hide timer has fired but the hide is not rendered yet, wait for the show delay so the hide renders
-      // first.
-      const delay = context.visibleTooltip && !visible ? 0 : state.showDelay;
+      // Show immediately if another tooltip is already visible. While this tooltip has asked to hide and that hide
+      // is not rendered yet, for example right after its hide timer has fired, wait for the show delay so the hide
+      // renders first.
+      const isHideNotRendered = visible && hideRequestedRef.current;
+      const delay = context.visibleTooltip && !isHideNotRendered ? 0 : state.showDelay;
 
       setDelayTimeout(() => {
         setVisible(ev, { visible: true });

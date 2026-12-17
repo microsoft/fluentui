@@ -339,7 +339,7 @@ describe('Tooltip', () => {
   });
 
   // Regression for https://github.com/microsoft/fluentui/issues/37454
-  describe('controlled tooltip when the pointer comes back before its hide is rendered', () => {
+  describe('controlled tooltip', () => {
     const hideDelay = 377;
     let originalSetTimeout: typeof window.setTimeout | undefined;
 
@@ -393,22 +393,34 @@ describe('Tooltip', () => {
       return progress;
     };
 
-    const ControlledTooltip = (props: { onVisibleChange: (visible: boolean) => void }): React.ReactElement => {
+    const ControlledTooltip = (props: {
+      onVisibleChange: (visible: boolean) => void;
+      showDelay?: number;
+    }): React.ReactElement => {
       const [visible, setVisible] = React.useState(false);
 
       return (
-        <Tooltip
-          content="Controlled tooltip"
-          relationship="description"
-          visible={visible}
-          hideDelay={hideDelay}
-          onVisibleChange={(_, data) => {
-            props.onVisibleChange(data.visible);
-            setVisible(data.visible);
-          }}
-        >
-          <Button id="trigger">Trigger</Button>
-        </Tooltip>
+        <>
+          <Tooltip
+            content="Controlled tooltip"
+            relationship="description"
+            visible={visible}
+            showDelay={props.showDelay}
+            hideDelay={hideDelay}
+            onVisibleChange={(_, data) => {
+              props.onVisibleChange(data.visible);
+              setVisible(data.visible);
+            }}
+          >
+            <Button id="trigger">Trigger</Button>
+          </Tooltip>
+          <Button id="parent-show" onClick={() => setVisible(true)}>
+            Show
+          </Button>
+          <Button id="parent-hide" onClick={() => setVisible(false)}>
+            Hide
+          </Button>
+        </>
       );
     };
 
@@ -439,6 +451,70 @@ describe('Tooltip', () => {
 
     it('shows the tooltip again when the pointer comes back in the same task as the hide request', () => {
       leaveAndComeBack(0);
+    });
+
+    // The pointer enters the trigger of the visible tooltip again, and the parent hides the tooltip 30ms later.
+    // Timers run in the order of their delays, so a 0ms show request runs before the parent hides the tooltip, and a
+    // show request that waits for the show delay would run after it.
+    const parentHideShowDelay = 100;
+    const enterAgainThenParentHides = () => {
+      const parentHidesAfterMs = 30;
+      const progress = { showDelayPassed: false };
+
+      cy.then(() => {
+        dispatchPointerOver();
+        window.setTimeout(() => document.getElementById('parent-hide')?.click(), parentHidesAfterMs);
+        window.setTimeout(() => {
+          progress.showDelayPassed = true;
+        }, parentHidesAfterMs + parentHideShowDelay + 100);
+      });
+      cy.wrap(progress).its('showDelayPassed').should('eq', true);
+    };
+
+    it('stays hidden when its parent hides it after the trigger of the visible tooltip is entered again', () => {
+      const visibleChanges: boolean[] = [];
+
+      mount(
+        <ControlledTooltip showDelay={parentHideShowDelay} onVisibleChange={visible => visibleChanges.push(visible)} />,
+      );
+
+      // The tooltip is visible and has not asked to hide
+      hoverTrigger();
+      cy.get('[role="tooltip"]').should('be.visible');
+      cy.wrap(visibleChanges).should('deep.equal', [true]);
+
+      enterAgainThenParentHides();
+
+      // No show request was left to run after the parent hid the tooltip
+      cy.wrap(visibleChanges).should('deep.equal', [true]);
+      cy.get('[role="tooltip"]').should('not.be.visible');
+    });
+
+    it('stays hidden when its parent shows it after a hide and hides it after the trigger is entered', () => {
+      const visibleChanges: boolean[] = [];
+
+      mount(
+        <ControlledTooltip showDelay={parentHideShowDelay} onVisibleChange={visible => visibleChanges.push(visible)} />,
+      );
+
+      // The tooltip shows and hides once, so its last request was to hide, and that hide is rendered
+      hoverTrigger();
+      cy.get('[role="tooltip"]').should('be.visible');
+      cy.get('body').realHover({ position: 'bottomRight' });
+      cy.get('[role="tooltip"]').should('not.be.visible');
+      cy.wrap(visibleChanges).should('deep.equal', [true, false]);
+
+      // The parent shows the tooltip on its own
+      cy.then(() => {
+        document.getElementById('parent-show')?.click();
+      });
+      cy.get('[role="tooltip"]').should('be.visible');
+
+      enterAgainThenParentHides();
+
+      // No show request was left to run after the parent hid the tooltip
+      cy.wrap(visibleChanges).should('deep.equal', [true, false]);
+      cy.get('[role="tooltip"]').should('not.be.visible');
     });
   });
 
