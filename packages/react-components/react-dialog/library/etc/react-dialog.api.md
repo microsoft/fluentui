@@ -61,6 +61,11 @@ export type DialogActionsState = ComponentState<DialogActionsSlots> & Pick<Requi
 export type DialogBackdropContextValue = boolean;
 
 // @public (undocumented)
+export type DialogBackdropMotionParams = FadeParams & {
+    outOpacity?: number;
+};
+
+// @public (undocumented)
 export const DialogBackdropProvider: React_2.Provider<boolean | undefined>;
 
 // @public
@@ -160,7 +165,7 @@ export const DialogProvider: React_2.Provider<DialogContextValue | undefined> & 
 
 // @public (undocumented)
 export type DialogSlots = {
-    surfaceMotion: Slot<PresenceMotionSlotProps<ScaleParams>>;
+    surfaceMotion: Slot<PresenceMotionSlotProps<DialogSurfaceMotionParams>>;
 };
 
 // @public (undocumented)
@@ -186,6 +191,11 @@ export type DialogSurfaceContextValues = {
 // @public
 export type DialogSurfaceElement = HTMLElement;
 
+// @public (undocumented)
+export type DialogSurfaceMotionParams = ScaleParams & {
+    outScale?: number;
+};
+
 // @public
 export type DialogSurfaceProps = ComponentProps<Partial<DialogSurfaceSlots>> & Pick<PortalProps, 'mountNode'>;
 
@@ -196,7 +206,7 @@ export const DialogSurfaceProvider: React_2.Provider<boolean | undefined>;
 export type DialogSurfaceSlots = {
     backdrop?: Slot<DialogBackdropSlotProps>;
     root: Slot<'div'>;
-    backdropMotion: Slot<PresenceMotionSlotProps<FadeParams>>;
+    backdropMotion: Slot<PresenceMotionSlotProps<DialogBackdropMotionParams>>;
 };
 
 // @public
