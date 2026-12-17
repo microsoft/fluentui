@@ -34,6 +34,7 @@ import { ChartAnnotationLayer } from './Annotations/ChartAnnotationLayer';
 import type { ChartAnnotationContext } from './Annotations/ChartAnnotationLayer.types';
 import { ChartPopover } from './ChartPopover';
 import { useFocusableGroup, useArrowNavigationGroup } from '@fluentui/react-tabster';
+import { useFluent_unstable } from '@fluentui/react-shared-contexts';
 
 const HORIZONTAL_MARGIN_FOR_YAXIS_TITLE = 24;
 const VERTICAL_MARGIN_FOR_XAXIS_TITLE = 20;
@@ -94,6 +95,8 @@ export const CartesianChart: React.FunctionComponent<ModifiedCartesianChartProps
   ModifiedCartesianChartProps
 >(({ hideTickOverlap = true, ...props }, forwardedRef) => {
   const chartContainer = React.useRef<HTMLDivElement | null>(null);
+  const { targetDocument } = useFluent_unstable();
+  const [, relayoutAxesForTextScale] = React.useReducer((version: number) => version + 1, 0);
   let legendContainer: HTMLDivElement;
   const minLegendContainerHeight: number = 40;
   const xAxisElement = React.useRef<SVGSVGElement | null>(null);
@@ -129,6 +132,18 @@ export const CartesianChart: React.FunctionComponent<ModifiedCartesianChartProps
   const classes = useCartesianChartStyles(props);
   const focusAttributes = useFocusableGroup();
   const arrowAttributes = useArrowNavigationGroup({ circular: true, axis: 'horizontal' });
+  React.useEffect(() => {
+    const root = targetDocument?.documentElement;
+    const MutationObserver = targetDocument?.defaultView?.MutationObserver;
+    if (!root || !MutationObserver) {
+      return;
+    }
+
+    const observer = new MutationObserver(() => relayoutAxesForTextScale());
+    observer.observe(root, { attributes: true, attributeFilter: ['class', 'style'] });
+    return () => observer.disconnect();
+  }, [targetDocument]);
+
   // ComponentdidMount and Componentwillunmount logic
   React.useEffect(() => {
     _fitParentContainer();

@@ -2,6 +2,10 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "module": "CommonJS",
+    "allowImportingTsExtensions": true,
+    "esModuleInterop": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "strictNullChecks": true,
     "outDir": "dist",
     "types": ["jest", "node", "@testing-library/jest-dom"]
   },
@@ -12,6 +16,7 @@
     "**/*.test.tsx",
     "**/*.d.ts",
     "./src/testing/**/*.ts",
-    "./src/testing/**/*.tsx"
+    "./src/testing/**/*.tsx",
+    "./scripts/browser/**/*.ts"
   ]
 }

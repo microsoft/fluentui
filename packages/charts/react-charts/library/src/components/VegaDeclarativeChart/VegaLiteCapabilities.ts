@@ -1,5 +1,7 @@
 import type { VegaLiteSpec } from './VegaLiteTypes';
 import { readVegaOwnData } from './VegaLiteField';
+import { getVegaLayerUnits } from '../GeometryChart/geometryLayers';
+export { getVegaLayerUnits };
 
 /** Private native IDs and the point-container strategy used by semantic tooltip binding. */
 export const nativeTooltipBinding = {

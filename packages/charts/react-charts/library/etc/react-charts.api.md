@@ -74,7 +74,7 @@ export interface AnnotationPoint {
 export const ARC_PADDING = 2;
 
 // @public (undocumented)
-export const AreaChart: React_2.FunctionComponent<AreaChartProps>;
+export const AreaChart: ForwardRefComponent<AreaChartProps>;
 
 // @public (undocumented)
 export interface AreaChartAreaPoint {
@@ -93,9 +93,10 @@ export interface AreaChartDataSetPoint {
 // @public
 export interface AreaChartProps extends CartesianChartProps {
     culture?: string;
-    data: ChartProps;
+    data?: ChartProps;
     enableGradient?: boolean;
     enablePerfOptimization?: boolean;
+    geometry?: GeometryChartSpec;
     mode?: 'tozeroy' | 'tonexty';
     onRenderCalloutPerDataPoint?: RenderFunction<CustomizedCalloutData>;
     onRenderCalloutPerStack?: RenderFunction<CustomizedCalloutData>;
@@ -978,6 +979,174 @@ export type GaugeChartVariant = 'single-segment' | 'multiple-segments';
 // @public (undocumented)
 export type GaugeValueFormat = 'percentage' | 'fraction';
 
+// @public
+export const GeometryChart: ForwardRefComponent<GeometryChartProps>;
+
+// @public (undocumented)
+export type GeometryChartAxis = {
+    title?: string | null;
+    format?: string;
+    values?: (string | number)[];
+    tickCount?: number;
+};
+
+// @public (undocumented)
+export type GeometryChartColor = {
+    field?: string;
+    type?: string;
+    value?: string;
+    legend?: {
+        title?: string | null;
+        disable?: boolean;
+    } | null;
+    scale?: GeometryChartScale | null;
+    condition?: {
+        test: string;
+        value: string;
+    };
+};
+
+// @public (undocumented)
+export type GeometryChartData = {
+    values?: GeometryChartRow[];
+};
+
+// @public (undocumented)
+export type GeometryChartEncoding = {
+    x?: GeometryChartPosition;
+    y?: GeometryChartPosition;
+    x2?: GeometryChartPosition;
+    y2?: GeometryChartPosition;
+    xOffset?: GeometryChartPosition;
+    yOffset?: GeometryChartPosition;
+    color?: GeometryChartColor;
+    order?: GeometryChartPosition | GeometryChartPosition[];
+    detail?: GeometryChartPosition | GeometryChartPosition[];
+    tooltip?: boolean | null | GeometryChartTooltipField | GeometryChartTooltipField[];
+};
+
+// @public (undocumented)
+export type GeometryChartInterpolation = 'linear' | 'step' | 'step-before' | 'step-after' | 'basis' | 'cardinal' | 'monotone' | 'natural';
+
+// @public (undocumented)
+export type GeometryChartMark = 'bar' | 'rect' | 'tick' | 'area';
+
+// @public (undocumented)
+export type GeometryChartMarkDefinition = {
+    type: GeometryChartMarkName;
+    orient?: 'horizontal' | 'vertical';
+    cornerRadiusEnd?: number;
+    width?: number;
+    height?: number;
+    size?: number;
+    thickness?: number;
+    color?: string;
+    opacity?: number;
+    fillOpacity?: number;
+    interpolate?: GeometryChartInterpolation | (string & {});
+    tooltip?: boolean | null;
+};
+
+// @public (undocumented)
+export type GeometryChartMarkName = GeometryChartMark | (string & {});
+
+// @public (undocumented)
+export type GeometryChartPosition = {
+    field?: string;
+    type?: string;
+    axis?: GeometryChartAxis | null;
+    value?: number | string | Date;
+    datum?: number | string | Date;
+    scale?: GeometryChartScale | null;
+    sort?: GeometryChartSort;
+    bin?: boolean | object;
+    stack?: null | 'zero' | 'center' | 'normalize';
+    aggregate?: string | Record<string, unknown>;
+    title?: string;
+    timeUnit?: string;
+    impute?: null;
+};
+
+// @public
+export type GeometryChartProps = Omit<React_2.ComponentPropsWithoutRef<'div'>, 'children'> & {
+    spec: GeometryChartSpec;
+    width?: number;
+    height?: number;
+    hideTitle?: boolean;
+    selectedLegends?: string[];
+    onLegendChange?: (keys: string[]) => void;
+    renderTooltip?: (row: GeometryChartRow, unit?: GeometryChartSpec) => React_2.ReactNode;
+    getAriaLabel?: (row: GeometryChartRow, unit?: GeometryChartSpec) => string;
+};
+
+// @public
+export type GeometryChartRow = Record<string, unknown>;
+
+// @public (undocumented)
+export type GeometryChartScale = {
+    type?: string;
+    domain?: (number | string)[];
+    range?: (number | string)[];
+    scheme?: string;
+    zero?: boolean;
+    reverse?: boolean;
+    paddingInner?: number;
+    paddingOuter?: number;
+    clamp?: boolean;
+};
+
+// @public (undocumented)
+export type GeometryChartSort = 'ascending' | 'descending' | null | string[] | {
+    field?: string;
+    op?: string | Record<string, unknown>;
+    order?: 'ascending' | 'descending';
+};
+
+// @public
+export type GeometryChartSpec = {
+    mark?: GeometryChartMarkName | GeometryChartMarkDefinition;
+    data?: GeometryChartData;
+    encoding?: GeometryChartEncoding;
+    layer?: GeometryChartSpec[];
+    title?: string | {
+        text: string;
+        subtitle?: string;
+    };
+    description?: string;
+    width?: number | 'container';
+    height?: number | 'container';
+    config?: Record<string, unknown>;
+    resolve?: {
+        scale?: Record<string, string | undefined>;
+        axis?: Record<string, string | undefined>;
+        legend?: Record<string, string>;
+    };
+    concat?: unknown;
+    hconcat?: unknown;
+    vconcat?: unknown;
+    facet?: unknown;
+    repeat?: unknown;
+    spec?: unknown;
+};
+
+// @public (undocumented)
+export type GeometryChartTooltip = {
+    fields: {
+        title: string;
+        value: string;
+    }[];
+    ariaLabel: string;
+    disabled: boolean;
+};
+
+// @public (undocumented)
+export type GeometryChartTooltipField = {
+    field: string;
+    title?: string;
+    format?: string;
+    tooltip?: boolean;
+};
+
 // @public (undocumented)
 export const getChartValueLabel: (chartValue: number, minValue: number, maxValue: number, chartValueFormat?: GaugeValueFormat | ((sweepFraction: [number, number]) => string), forCallout?: boolean) => string;
 
@@ -1182,7 +1351,7 @@ export enum HorizontalBarChartVariant {
 }
 
 // @public (undocumented)
-export const HorizontalBarChartWithAxis: React_2.FunctionComponent<HorizontalBarChartWithAxisProps>;
+export const HorizontalBarChartWithAxis: ForwardRefComponent<HorizontalBarChartWithAxisProps>;
 
 // @public (undocumented)
 export interface HorizontalBarChartWithAxisDataPoint {
@@ -1205,6 +1374,7 @@ export interface HorizontalBarChartWithAxisProps extends CartesianChartProps {
     culture?: string;
     data?: HorizontalBarChartWithAxisDataPoint[];
     enableGradient?: boolean;
+    geometry?: GeometryChartSpec;
     hideLabels?: boolean;
     onRenderCalloutPerDataPoint?: RenderFunction<HorizontalBarChartWithAxisDataPoint>;
     roundCorners?: boolean;
@@ -2060,7 +2230,7 @@ export interface VegaSchema {
 }
 
 // @public
-export const VerticalBarChart: React_2.FunctionComponent<VerticalBarChartProps>;
+export const VerticalBarChart: ForwardRefComponent<VerticalBarChartProps>;
 
 // @public (undocumented)
 export interface VerticalBarChartDataPoint {
@@ -2084,6 +2254,7 @@ export interface VerticalBarChartProps extends CartesianChartProps {
     culture?: string;
     data?: VerticalBarChartDataPoint[];
     enableGradient?: boolean;
+    geometry?: GeometryChartSpec;
     hideLabels?: boolean;
     lineLegendColor?: string;
     lineLegendText?: string;

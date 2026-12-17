@@ -14,6 +14,7 @@ import type {
   CartesianChartProps,
   ChildProps,
 } from '../CommonComponents/CartesianChart.types';
+import type { GeometryChartSpec } from '../GeometryChart';
 
 export type { ChildProps, RefArrayData, Basestate, LineChartDataPoint, LineChartPoints, Margins };
 
@@ -22,10 +23,10 @@ export type { ChildProps, RefArrayData, Basestate, LineChartDataPoint, LineChart
  * {@docCategory AreaChart}
  */
 export interface AreaChartProps extends CartesianChartProps {
-  /**
-   * Data to render in the chart.
-   */
-  data: ChartProps;
+  /** Native centered area geometry. Takes precedence over legacy data when provided. */
+  geometry?: GeometryChartSpec;
+  /** Data to render in the chart; optional when native geometry is supplied. */
+  data?: ChartProps;
 
   /**
    * Call to provide customized styling that will layer on top of the variant rules.

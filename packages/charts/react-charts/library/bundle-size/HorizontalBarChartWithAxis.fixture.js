@@ -1,4 +1,4 @@
-import { HorizontalBarChartWithAxisChart } from '@fluentui/react-charts';
+import { HorizontalBarChartWithAxis } from '@fluentui/react-charts';
 
 console.log(HorizontalBarChartWithAxis);
 

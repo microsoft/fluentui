@@ -1,8 +1,82 @@
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import * as React from 'react';
 import { ChartTypes, createNumericYAxis, createStringYAxis, XAxisTypes } from '../../utilities/index';
 import { CartesianChart } from './CartesianChart';
 import type { ModifiedCartesianChartProps } from './CartesianChart.types';
+
+describe('CartesianChart text scaling', () => {
+  it('recalculates overlapping string ticks when the root font size changes', async () => {
+    const getRect = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      top: 0,
+      left: 0,
+      right: 300,
+      bottom: 200,
+      width: 300,
+      height: 200,
+      toJSON: () => '',
+    });
+    const getContext = jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
+      const context = {
+        font: '',
+        measureText: (text: string) => ({
+          width: text.length * parseFloat(document.documentElement.style.fontSize || '16') * 0.6,
+        }),
+      };
+      return context as unknown as CanvasRenderingContext2D;
+    });
+    const originalFontSize = document.documentElement.style.fontSize;
+    document.documentElement.style.fontSize = '16px';
+    const labels = Array.from({ length: 12 }, (_, index) => `Sep ${index + 1}`);
+
+    try {
+      const { container } = render(
+        <CartesianChart
+          points={[]}
+          chartType={ChartTypes.VerticalStackedBarChart}
+          xAxisType={XAxisTypes.StringAxis}
+          width={300}
+          height={200}
+          legendBars={null}
+          hideLegend
+          hideTooltip
+          tickParams={{}}
+          datasetForXAxisDomain={labels}
+          getDomainNRangeValues={() => ({
+            dStartValue: 0,
+            dEndValue: labels.length - 1,
+            rStartValue: 40,
+            rEndValue: 280,
+          })}
+          getMinMaxOfYAxis={() => ({ startValue: 0, endValue: 24 })}
+          createYAxis={createNumericYAxis}
+          createStringYAxis={createStringYAxis}
+        >
+          {() => null}
+        </CartesianChart>,
+      );
+      const tickCount = () => container.querySelectorAll('svg [id^="xAxisGElement"] .tick text').length;
+      const initialTickCount = tickCount();
+      await act(async () => {
+        document.documentElement.style.fontSize = '32px';
+        await new Promise(resolve => {
+          setTimeout(resolve, 0);
+        });
+      });
+      expect(tickCount()).toBeLessThan(initialTickCount);
+    } finally {
+      await act(async () => {
+        document.documentElement.style.fontSize = originalFontSize;
+        await new Promise(resolve => {
+          setTimeout(resolve, 0);
+        });
+      });
+      getContext.mockRestore();
+      getRect.mockRestore();
+    }
+  });
+});
 
 describe('CartesianChart events', () => {
   it('separates keyboard blur from mouse leave', () => {

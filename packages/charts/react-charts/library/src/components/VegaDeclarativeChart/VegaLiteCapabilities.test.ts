@@ -3,6 +3,8 @@ import * as React from 'react';
 // eslint-disable-next-line import/no-extraneous-dependencies -- Supplied by the monorepo for adjacent tests.
 import { render } from '@testing-library/react';
 import { classifyPreparedVegaChart, nativeTooltipBinding, vegaSemanticMarkChannels } from './VegaLiteCapabilities';
+import { getVegaLayerUnits } from './VegaLiteCapabilities';
+import { getVegaCenteredAreaUnits } from './VegaLiteCenteredAreaCapabilities';
 import type { VegaNativeChartKind } from './VegaLiteCapabilities';
 import type { VegaLiteSpec } from './VegaLiteTypes';
 import * as adapter from './VegaLiteSchemaAdapter';
@@ -92,6 +94,29 @@ const nativeCases = [
   ],
   ['polar', 'arc', { theta: x, radius: y }, 'transformVegaLiteToPolarChartProps', { strategy: 'polar' }],
 ] as const;
+
+it('shares prepared layer inheritance without mutating units or executing transforms', () => {
+  const source: VegaLiteSpec = freeze({
+    data: { values: [{ x: 1 }] },
+    encoding: { x, y },
+    config: { mark: { tooltip: false } },
+    layer: [
+      { mark: 'bar', encoding: { y: { field: 'other', type: 'quantitative' } } },
+      { mark: 'area', data: { values: [] }, config: { mark: { tooltip: true } } },
+    ],
+  });
+  expect(getVegaCenteredAreaUnits).toBe(getVegaLayerUnits);
+  expect(getVegaLayerUnits(source)).toEqual([
+    {
+      mark: 'bar',
+      data: source.data,
+      encoding: { x, y: { field: 'other', type: 'quantitative' } },
+      config: { mark: { tooltip: false } },
+    },
+    { mark: 'area', data: { values: [] }, encoding: { x, y }, config: { mark: { tooltip: true } } },
+  ]);
+  expect(getVegaLayerUnits({ ...source, layer: undefined })[0].layer).toBeUndefined();
+});
 
 beforeEach(() => {
   jest.clearAllMocks();

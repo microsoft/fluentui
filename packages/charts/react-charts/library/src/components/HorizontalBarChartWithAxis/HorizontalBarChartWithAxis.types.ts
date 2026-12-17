@@ -5,12 +5,15 @@ import type {
   CartesianChartStyles,
   HorizontalBarChartWithAxisDataPoint,
 } from '../../index';
+import type { GeometryChartSpec } from '../GeometryChart';
 
 /**
  * Horizontal Bar Chart with Axis properties
  * {@docCategory HorizontalBarChartWithAxis}
  */
 export interface HorizontalBarChartWithAxisProps extends CartesianChartProps {
+  /** Native ranged bar, rect or tick geometry. Takes precedence over legacy data when provided. */
+  geometry?: GeometryChartSpec;
   /**
    * Data to render in the chart.
    */

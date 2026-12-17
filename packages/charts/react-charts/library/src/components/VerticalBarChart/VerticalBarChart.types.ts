@@ -6,15 +6,16 @@ import type {
   VerticalBarChartDataPoint,
 } from '../../index';
 import type { LineChartLineOptions } from '../../types/index';
+import type { GeometryChartSpec } from '../GeometryChart';
 
 /**
  * Vertical Bar Chart properties
  * {@docCategory VerticalBarChart}
  */
 export interface VerticalBarChartProps extends CartesianChartProps {
-  /**
-   * Data to render in the chart.
-   */
+  /** Native ranged bar, rect or tick geometry. Takes precedence over legacy data when provided. */
+  geometry?: GeometryChartSpec;
+  /** Data to render in the chart. */
   data?: VerticalBarChartDataPoint[];
 
   /**

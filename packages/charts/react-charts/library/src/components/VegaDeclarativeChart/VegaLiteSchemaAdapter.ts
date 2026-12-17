@@ -570,8 +570,8 @@ function attachSemanticTooltips<T extends object>(
   }
   if (
     tooltipBinding.strategy === 'xy-series' ||
-    tooltipBinding.strategy === 'stacked' ||
-    tooltipBinding.strategy === 'grouped'
+    tooltipBinding.strategy === 'grouped' ||
+    (tooltipBinding.strategy === 'stacked' && ownValue(props, 'isCalloutForStack') === true)
   ) {
     props.onRenderCalloutPerStack = content;
   }

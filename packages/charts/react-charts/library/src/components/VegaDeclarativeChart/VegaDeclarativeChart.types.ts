@@ -72,6 +72,7 @@ export type VegaUnitViewPlan = ViewPlanBase & {
   /** Retain the exact WeakMap provenance before producing any presentation copies. */
   readonly sourceSpec: VegaLiteSpec;
   readonly nativeSpec: VegaLiteSpec;
+  /** Author-facing source for ordinary legacy root units: keeps raw field/axis metadata separate from projected aliases. */
   readonly legacySource?: VegaLiteSpec;
   readonly title?: string;
   readonly composed: boolean;

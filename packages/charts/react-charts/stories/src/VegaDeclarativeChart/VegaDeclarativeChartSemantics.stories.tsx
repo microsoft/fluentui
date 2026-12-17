@@ -585,7 +585,7 @@ const facetMissingSpec: VegaLiteSpec = {
 };
 const facetMissingSchema: VegaSchema = { vegaLiteSpec: facetMissingSpec };
 const facetKnownSchema: VegaSchema = {
-  vegaLiteSpec: { ...facetMissingSpec, transform: [{ filter: { field: 'region', valid: true } }] },
+  vegaLiteSpec: { ...facetMissingSpec, transform: [{ filter: 'isValid(datum.region)' }] },
 };
 
 export const FacetMissingCells = (): JSXElement => {

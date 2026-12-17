@@ -47,6 +47,8 @@ import {
   sortAxisCategories,
 } from '../../utilities/index';
 import { useImageExport } from '../../utilities/hooks';
+import { VegaLiteRangedChart } from '../GeometryChart/RangedChart';
+import type { ForwardRefComponent } from '@fluentui/react-utilities';
 
 enum CircleVisbility {
   show = 'visibility',
@@ -60,10 +62,23 @@ const MIN_DOMAIN_MARGIN = 8;
  * VerticalBarchart component
  * {@docCategory VerticalBarChart}
  */
-export const VerticalBarChart: React.FunctionComponent<VerticalBarChartProps> = React.forwardRef<
-  HTMLDivElement,
-  VerticalBarChartProps
->((_props, forwardedRef) => {
+export const VerticalBarChart: ForwardRefComponent<VerticalBarChartProps> = React.forwardRef((props, ref) => {
+  if (props.geometry) {
+    return (
+      <VegaLiteRangedChart
+        spec={props.geometry}
+        width={props.width}
+        height={props.height}
+        className={props.className}
+        ref={ref}
+      />
+    );
+  }
+  return <LegacyVerticalBarChart {...props} ref={ref} />;
+});
+VerticalBarChart.displayName = 'VerticalBarChart';
+
+const LegacyVerticalBarChart: ForwardRefComponent<VerticalBarChartProps> = React.forwardRef((_props, forwardedRef) => {
   const props: VerticalBarChartProps = {
     xAxisCategoryOrder: 'default',
     maxBarWidth: 24,
@@ -1210,4 +1225,4 @@ export const VerticalBarChart: React.FunctionComponent<VerticalBarChartProps> = 
     <div id={_emptyChartId} role={'alert'} style={{ opacity: '0' }} aria-label={'Graph has no data to display'} />
   );
 });
-VerticalBarChart.displayName = 'VerticalBarChart';
+LegacyVerticalBarChart.displayName = 'LegacyVerticalBarChart';

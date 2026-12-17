@@ -71,6 +71,7 @@ interface GVSingleDatasetPoint {
 }
 
 type GVBCLineSeries = LineSeries<string, number>;
+type GVBCLinePoint = GVBCLineSeries['data'][number];
 
 export const GroupedVerticalBarChart: React.FC<GroupedVerticalBarChartProps> = React.forwardRef<
   HTMLDivElement,
@@ -143,7 +144,8 @@ export const GroupedVerticalBarChart: React.FC<GroupedVerticalBarChartProps> = R
     _xAxisOuterPadding = getScalePadding(props.xAxisOuterPadding);
   };
 
-  const _convertLinePoint = (point: GVBCLineSeries['data'][number], series: GVBCLineSeries): GVBarChartSeriesPoint => ({
+  // dataV2 line points use a different public shape; normalize callout fields for the shared native point contract.
+  const _convertLinePoint = (point: GVBCLinePoint, series: GVBCLineSeries): GVBarChartSeriesPoint => ({
     ...point,
     key: series.legend,
     legend: series.legend,

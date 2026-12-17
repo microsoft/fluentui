@@ -26,9 +26,8 @@ import {
   transformVegaLiteToPolarChartProps,
   getChartType,
 } from './VegaLiteSchemaAdapter';
-import { VegaLiteRangedChart } from './VegaLiteRangedChart';
-import type { VegaLiteRangedChartProps } from './VegaLiteRangedChart';
-import { VegaLiteCenteredArea } from './VegaLiteCenteredArea';
+import { GeometryChart } from '../GeometryChart';
+import type { GeometryChartProps, GeometryChartSpec } from '../GeometryChart';
 import { getVegaRenderRoute } from './VegaLiteRenderRoute';
 import type { VegaRenderRoute } from './VegaLiteRenderRoute';
 import type { VegaNativeChartKind } from './VegaLiteCapabilities';
@@ -67,28 +66,31 @@ const ResponsivePolarChart = withResponsiveContainer(PolarChart);
 // Strip ResponsiveContainer's native-only metadata before the geometry DOM boundary.
 type GeometryRouteProps = { route: Exclude<VegaRenderRoute, 'native'> };
 const ResponsiveRangedContent: ForwardRefComponent<
-  VegaLiteRangedChartProps & ResponsiveChildProps & GeometryRouteProps
+  Omit<GeometryChartProps, 'spec'> & {
+    spec: VegaLiteSpec;
+    semanticMode?: VegaLiteSemanticMode;
+  } & ResponsiveChildProps &
+    GeometryRouteProps
 > = React.forwardRef(
   (
     { spec, semanticMode, route, width, height: _height, styles: _styles, shouldResize: _shouldResize, ...props },
     ref,
   ) => {
     const renderTooltip = React.useCallback(
-      (row: Record<string, unknown>, unitSpec?: VegaLiteSpec) =>
-        renderVegaTooltip(unitSpec ?? spec, row, { mode: semanticMode }),
+      (row: Record<string, unknown>, unitSpec?: GeometryChartSpec) =>
+        renderVegaTooltip((unitSpec as unknown as VegaLiteSpec) ?? spec, row, { mode: semanticMode }),
       [spec, semanticMode],
     );
     const getAriaLabel = React.useCallback(
-      (row: Record<string, unknown>, unitSpec?: VegaLiteSpec) =>
-        buildVegaTooltip(unitSpec ?? spec, row, { mode: semanticMode }).ariaLabel,
+      (row: Record<string, unknown>, unitSpec?: GeometryChartSpec) =>
+        buildVegaTooltip((unitSpec as unknown as VegaLiteSpec) ?? spec, row, { mode: semanticMode }).ariaLabel,
       [spec, semanticMode],
     );
-    const Renderer = route === 'centered-area' ? VegaLiteCenteredArea : VegaLiteRangedChart;
+
     return (
-      <Renderer
+      <GeometryChart
         {...props}
-        spec={spec}
-        semanticMode={semanticMode}
+        spec={spec as unknown as GeometryChartSpec}
         width={width}
         // The responsive host measures the whole title/plot/legend surface. Never feed
         // that total back into SVG height: authored height defines the viewport only.
@@ -152,13 +154,7 @@ const VegaNativeUnit: ForwardRefComponent<UnitProps> = React.forwardRef(
           string,
           unknown
         >;
-        if (
-          chartType.type === 'stacked-bar' &&
-          !transformed.isCalloutForStack &&
-          transformed.onRenderCalloutPerDataPoint
-        ) {
-          delete transformed.onRenderCalloutPerStack;
-        }
+        // The native stacked chart prioritizes stack callbacks over point callbacks; the adapter binds only the active callback mode.
         // Preserve unauthored native captions for ordinary legacy units.
         if (view.legacySource) {
           const encoding = { ...view.legacySource.encoding, ...view.legacySource.layer?.[0]?.encoding };

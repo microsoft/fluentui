@@ -24,3 +24,22 @@ export * from './ChartTable';
 export * from './AnnotationOnlyChart';
 export * from './PolarChart';
 export * from './VegaDeclarativeChart';
+export { GeometryChart } from './components/GeometryChart';
+export type {
+  GeometryChartProps,
+  GeometryChartSpec,
+  GeometryChartRow,
+  GeometryChartMark,
+  GeometryChartMarkName,
+  GeometryChartMarkDefinition,
+  GeometryChartEncoding,
+  GeometryChartPosition,
+  GeometryChartScale,
+  GeometryChartAxis,
+  GeometryChartColor,
+  GeometryChartSort,
+  GeometryChartInterpolation,
+  GeometryChartTooltip,
+  GeometryChartTooltipField,
+  GeometryChartData,
+} from './components/GeometryChart';
