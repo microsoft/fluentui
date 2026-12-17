@@ -5,6 +5,7 @@ import { isConformant } from '../../testing/isConformant';
 import { Enter, Space } from '@fluentui/keyboard-keys';
 import { mockUseMenuContext } from '../../testing/mockUseMenuContext';
 import { MenuTriggerContextProvider } from '../../contexts/menuTriggerContext';
+import { MenuListProvider } from '../../contexts/menuListContext';
 
 jest.mock('../../contexts/menuContext');
 
@@ -32,6 +33,36 @@ describe('MenuItemLink', () => {
   it('renders a default state', () => {
     const result = render(<MenuItemLink href="#">Default MenuItemLink</MenuItemLink>);
     expect(result.container).toMatchSnapshot();
+  });
+
+  it('should focus the item on mousemove', () => {
+    // Arrange
+    const { getByRole } = render(<MenuItemLink href="#">Item</MenuItemLink>);
+
+    // Act
+    const menuitem = getByRole('menuitem');
+    fireEvent.mouseMove(menuitem);
+
+    // Assert
+    expect(document.activeElement).toBe(menuitem);
+  });
+
+  it('should pass the item to the first character navigation of the list on a character keydown', () => {
+    // Arrange
+    const setFocusByFirstCharacter = jest.fn();
+    const { getByRole } = render(
+      <MenuListProvider value={{ setFocusByFirstCharacter }}>
+        <MenuItemLink href="#">Item</MenuItemLink>
+      </MenuListProvider>,
+    );
+
+    // Act
+    const menuitem = getByRole('menuitem');
+    fireEvent.keyDown(menuitem, { key: 'i' });
+
+    // Assert
+    expect(setFocusByFirstCharacter).toHaveBeenCalledTimes(1);
+    expect(setFocusByFirstCharacter).toHaveBeenCalledWith(expect.anything(), menuitem);
   });
 
   it('should swallow click events is `disabled` prop is set', () => {

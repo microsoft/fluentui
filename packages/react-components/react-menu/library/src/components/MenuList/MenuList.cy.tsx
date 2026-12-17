@@ -6,7 +6,7 @@ import { teamsLightTheme } from '@fluentui/react-theme';
 
 import { menuItemSelector, menuSelector } from '../../testing/selectors';
 
-import { MenuList, MenuItem, Menu, MenuTrigger, MenuPopover } from '@fluentui/react-menu';
+import { MenuList, MenuItem, MenuItemLink, Menu, MenuTrigger, MenuPopover } from '@fluentui/react-menu';
 import type { JSXElement } from '@fluentui/react-utilities';
 const mount = (element: JSXElement) => {
   mountBase(<FluentProvider theme={teamsLightTheme}>{element}</FluentProvider>);
@@ -81,6 +81,34 @@ describe('MenuList', () => {
       cy.get('button').first().focus().realPress('Tab');
       cy.get(menuItemSelector).first().should('be.focused').realPress('Tab');
       cy.get('button').eq(1).should('be.focused');
+    });
+  });
+
+  describe('With menu item links', () => {
+    it('should focus each menu item link on hover', () => {
+      mount(
+        <MenuList>
+          <MenuItemLink href="#">Home</MenuItemLink>
+          <MenuItemLink href="#">Shop</MenuItemLink>
+          <MenuItemLink href="#">Contact</MenuItemLink>
+        </MenuList>,
+      );
+      cy.get(menuItemSelector).each(el => {
+        cy.wrap(el).trigger('mousemove').should('be.focused');
+      });
+    });
+
+    it('should focus the item that starts with a character typed on a menu item link', () => {
+      mount(
+        <MenuList>
+          <MenuItemLink href="#">Home</MenuItemLink>
+          <MenuItem>Shop</MenuItem>
+          <MenuItemLink href="#">Contact</MenuItemLink>
+        </MenuList>,
+      );
+      cy.get(menuItemSelector).eq(0).focus().type('c');
+      cy.get(menuItemSelector).eq(2).should('be.focused').type('s');
+      cy.get(menuItemSelector).eq(1).should('be.focused');
     });
   });
 });
