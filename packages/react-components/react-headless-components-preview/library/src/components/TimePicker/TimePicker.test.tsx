@@ -1,10 +1,15 @@
 import * as React from 'react';
 import { act, render, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { slot } from '@fluentui/react-utilities';
 import { isConformant } from '../../testing/isConformant';
+import { Option } from '../Dropdown/Option';
 import { Field } from '../Field';
 import { TimePicker } from './TimePicker';
 import type { TimePickerProps } from './TimePicker.types';
+import { renderTimePicker as renderTimePickerState } from './renderTimePicker';
+import { useTimePicker } from './useTimePicker';
+import { useTimePickerContextValues } from './useTimePickerContextValues';
 
 const dateAnchor = new Date('November 25, 2021 01:00:00');
 
@@ -90,6 +95,94 @@ describe('TimePicker', () => {
     const { container, getByRole } = render(<TimePicker aria-label="Time" open dateAnchor={dateAnchor} />);
 
     expect(container.firstElementChild).toContainElement(getByRole('listbox'));
+  });
+
+  const ComposedTimePicker = React.forwardRef<HTMLInputElement, TimePickerProps>((props, ref) => {
+    const state = useTimePicker(props, ref);
+    if (state.listbox && slot.resolveShorthand(props.listbox)?.children === undefined) {
+      state.listbox.children = state.timeOptions.map(option => (
+        <Option key={option.key} value={option.key} text={option.text} data-custom-option>
+          <span>{option.text}</span>
+        </Option>
+      ));
+    }
+    return renderTimePickerState(state, useTimePickerContextValues(state));
+  });
+
+  it('supports composing options from state with filtering and pointer selection', () => {
+    const onChange = jest.fn();
+    const { getByRole, getAllByRole } = render(
+      <ComposedTimePicker aria-label="Time" dateAnchor={dateAnchor} startHour={8} endHour={10} onChange={onChange} />,
+    );
+
+    userEvent.type(getByRole('combobox'), '8:3');
+    const options = getAllByRole('option');
+    expect(options).toHaveLength(1);
+    expect(options[0]).toHaveAttribute('data-custom-option');
+    expect(options[0]).toHaveTextContent('8:30 AM');
+    userEvent.click(options[0]);
+
+    expect(getByRole('combobox')).toHaveValue('8:30 AM');
+    expect(onChange).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ value: new Date('November 25, 2021 08:30:00'), errorType: undefined }),
+    );
+  });
+
+  it('supports keyboard selection and empty results with composed options', () => {
+    const onChange = jest.fn();
+    const { getByRole, queryAllByRole } = render(
+      <ComposedTimePicker aria-label="Time" dateAnchor={dateAnchor} startHour={8} endHour={9} onChange={onChange} />,
+    );
+
+    userEvent.type(getByRole('combobox'), 'missing');
+    expect(queryAllByRole('option')).toHaveLength(0);
+    expect(getByRole('listbox')).toHaveAttribute('data-empty');
+
+    userEvent.clear(getByRole('combobox'));
+    userEvent.type(getByRole('combobox'), '8:3');
+    fireEvent.keyDown(getByRole('combobox'), { key: 'ArrowDown' });
+    fireEvent.keyDown(getByRole('combobox'), { key: 'Enter' });
+
+    expect(getByRole('combobox')).toHaveValue('8:30 AM');
+    expect(onChange).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ type: 'keydown', value: new Date('November 25, 2021 08:30:00') }),
+    );
+  });
+
+  it('preserves consumer listbox children, wrappers and refs when composing', () => {
+    const headerRef = React.createRef<HTMLDivElement>();
+    const optionRef = React.createRef<HTMLDivElement>();
+    const CustomOption = () => (
+      <Option ref={optionRef} value={nine.toISOString()} text="9:00 AM">
+        Custom time
+      </Option>
+    );
+    const { getByRole, getByText, getAllByRole } = render(
+      <ComposedTimePicker
+        aria-label="Time"
+        dateAnchor={dateAnchor}
+        open
+        listbox={{
+          children: (
+            <>
+              <div ref={headerRef} role="presentation">
+                Suggested times
+              </div>
+              <div role="group" aria-label="Morning">
+                <CustomOption />
+              </div>
+            </>
+          ),
+        }}
+      />,
+    );
+
+    expect(headerRef.current).toBe(getByText('Suggested times'));
+    expect(getByRole('group', { name: 'Morning' })).toContainElement(optionRef.current);
+    expect(getAllByRole('option')).toEqual([optionRef.current]);
+    expect(optionRef.current).toHaveTextContent('Custom time');
   });
 
   it('marks the selected option', () => {
