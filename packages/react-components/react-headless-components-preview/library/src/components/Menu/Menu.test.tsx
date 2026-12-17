@@ -1,10 +1,14 @@
 import * as React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { createPortal } from 'react-dom';
 import userEvent from '@testing-library/user-event';
+import { slot } from '@fluentui/react-utilities';
+import type { FluentTriggerComponent } from '@fluentui/react-utilities';
+import type { MenuPopoverState } from '@fluentui/react-menu';
 import { Menu } from './Menu';
 import { MenuTrigger } from './MenuTrigger/MenuTrigger';
 import { MenuPopover } from './MenuPopover/MenuPopover';
+import { renderMenuPopover } from './MenuPopover/renderMenuPopover';
 import { MenuList } from './MenuList/MenuList';
 import { MenuItem } from './MenuItem/MenuItem';
 import { MenuItemCheckbox } from './MenuItemCheckbox/MenuItemCheckbox';
@@ -15,6 +19,8 @@ import { MenuDivider } from './MenuDivider/MenuDivider';
 import { MenuGroup } from './MenuGroup/MenuGroup';
 import { MenuGroupHeader } from './MenuGroupHeader/MenuGroupHeader';
 import { MenuSplitGroup } from './MenuSplitGroup/MenuSplitGroup';
+import { useMenuContext } from './menuContext';
+import type { MenuContextValue } from './menuContext';
 
 describe('Menu', () => {
   describe('close focus restoration', () => {
@@ -227,6 +233,209 @@ describe('Menu', () => {
 
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     expect(trigger).toHaveAttribute('data-open', '');
+
+    userEvent.click(trigger);
+
+    expect(trigger).not.toHaveAttribute('aria-expanded');
+    expect(trigger).not.toHaveAttribute('data-open');
+  });
+
+  it('detects a nested Menu inside a MenuList as a submenu', async () => {
+    const { getByText, queryByText } = render(
+      <Menu defaultOpen>
+        <MenuTrigger>
+          <button>Trigger</button>
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            {/* No `openOnHover`: hover opening only happens if this Menu detects it is a submenu. */}
+            <Menu hoverDelay={0}>
+              <MenuTrigger>
+                <MenuItem>Submenu trigger</MenuItem>
+              </MenuTrigger>
+              <MenuPopover>
+                <MenuList>
+                  <MenuItem>Nested item</MenuItem>
+                </MenuList>
+              </MenuPopover>
+            </Menu>
+          </MenuList>
+        </MenuPopover>
+      </Menu>,
+    );
+
+    const submenuTrigger = getByText('Submenu trigger').closest('[aria-haspopup="menu"]')!;
+    // Root triggers omit aria-expanded when closed, submenu triggers report false
+    expect(submenuTrigger).toHaveAttribute('aria-expanded', 'false');
+    expect(submenuTrigger).toHaveAttribute('data-has-submenu');
+    expect(queryByText('Nested item')).toBeNull();
+
+    fireEvent.mouseMove(submenuTrigger);
+
+    await waitFor(() => expect(queryByText('Nested item')).not.toBeNull());
+    expect(submenuTrigger).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  describe('MenuTrigger', () => {
+    it.each<[string, () => React.ReactElement | null]>([
+      ['a portal', () => createPortal(<span>Portal trigger</span>, document.body)],
+      ['a string', () => 'String trigger' as unknown as React.ReactElement],
+      [
+        'a Fragment',
+        () => (
+          <>
+            <button>Fragment trigger</button>
+          </>
+        ),
+      ],
+    ])('does not throw when a render function returns %s while open', (_, renderTrigger) => {
+      expect(() =>
+        render(
+          <Menu open>
+            <MenuTrigger>{renderTrigger}</MenuTrigger>
+            <MenuPopover>
+              <MenuList>
+                <MenuItem>Item 1</MenuItem>
+              </MenuList>
+            </MenuPopover>
+          </Menu>,
+        ),
+      ).not.toThrow();
+    });
+
+    it('clears a consumer data-open while closed and sets it while open', () => {
+      const { getByText } = render(
+        <Menu>
+          <MenuTrigger>
+            <button data-open="">Trigger</button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem>Item 1</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>,
+      );
+
+      const trigger = getByText('Trigger');
+      expect(trigger).not.toHaveAttribute('data-open');
+
+      userEvent.click(trigger);
+      expect(trigger).toHaveAttribute('data-open', '');
+
+      userEvent.click(trigger);
+      expect(trigger).not.toHaveAttribute('data-open');
+    });
+
+    it('sets data-open on the element inside a stacked Fluent trigger', () => {
+      const StackedTrigger = ({ children }: { children: React.ReactElement }) => children;
+      (StackedTrigger as FluentTriggerComponent).isFluentTriggerComponent = true;
+
+      const { getByText } = render(
+        <Menu>
+          <MenuTrigger>
+            <StackedTrigger>
+              <button data-open="">Trigger</button>
+            </StackedTrigger>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem>Item 1</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>,
+      );
+
+      const trigger = getByText('Trigger');
+      expect(trigger).not.toHaveAttribute('data-open');
+      expect(trigger).not.toHaveAttribute('aria-expanded');
+
+      userEvent.click(trigger);
+      expect(trigger).toHaveAttribute('data-open', '');
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+      userEvent.click(trigger);
+      expect(trigger).not.toHaveAttribute('data-open');
+      expect(trigger).not.toHaveAttribute('aria-expanded');
+    });
+
+    it('passes data-open to a render function so it lands on the element spreading the trigger props', () => {
+      const { getByRole, getByTestId } = render(
+        <Menu>
+          <MenuTrigger>
+            {triggerProps => (
+              <span data-testid="wrapper">
+                <button {...triggerProps}>Open</button>
+              </span>
+            )}
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem>Item 1</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>,
+      );
+
+      const trigger = getByRole('button', { name: 'Open' });
+      const wrapper = getByTestId('wrapper');
+      expect(trigger).not.toHaveAttribute('data-open');
+      expect(trigger).not.toHaveAttribute('aria-expanded');
+
+      userEvent.click(trigger);
+      expect(trigger).toHaveAttribute('data-open', '');
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(wrapper).not.toHaveAttribute('data-open');
+      expect(wrapper).not.toHaveAttribute('aria-expanded');
+
+      userEvent.click(trigger);
+      expect(trigger).not.toHaveAttribute('data-open');
+      expect(trigger).not.toHaveAttribute('aria-expanded');
+      expect(wrapper).not.toHaveAttribute('data-open');
+    });
+
+    it('sets data-open on the element spreading the trigger props inside a Fragment', () => {
+      const { getByRole } = render(
+        <Menu>
+          <MenuTrigger>
+            {triggerProps => (
+              <>
+                <button {...triggerProps}>Open</button>
+              </>
+            )}
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem>Item 1</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>,
+      );
+
+      const trigger = getByRole('button', { name: 'Open' });
+      expect(trigger).not.toHaveAttribute('data-open');
+
+      userEvent.click(trigger);
+      expect(trigger).toHaveAttribute('data-open', '');
+
+      userEvent.click(trigger);
+      expect(trigger).not.toHaveAttribute('data-open');
+    });
+  });
+
+  describe('renderMenuPopover', () => {
+    it('renders only the root and ignores safeZone', () => {
+      const state = {
+        components: { root: 'div' },
+        root: slot.always({ 'data-testid': 'root' } as React.HTMLAttributes<HTMLDivElement>, { elementType: 'div' }),
+        safeZone: <span data-testid="safe-zone" />,
+      } as unknown as MenuPopoverState;
+
+      const { getByTestId, queryByTestId } = render(renderMenuPopover(state));
+
+      expect(getByTestId('root')).toBeInTheDocument();
+      expect(queryByTestId('safe-zone')).not.toBeInTheDocument();
+    });
   });
 
   it('sets role="menu" on MenuList and links aria-labelledby to trigger id', () => {
@@ -415,6 +624,282 @@ describe('Menu', () => {
   // Arrow navigation is handled by Tabster (useArrowNavigationGroup).
   // Tabster's behavior is comprehensively tested in @fluentui/react-tabster.
   // E2E and integration tests should verify arrow navigation works correctly in the browser.
+
+  describe('openOnContext', () => {
+    const renderContextMenu = (triggerProps: React.ButtonHTMLAttributes<HTMLButtonElement> = {}) => {
+      const onOpenChange = jest.fn();
+      const view = render(
+        <Menu openOnContext onOpenChange={onOpenChange}>
+          <MenuTrigger>
+            <button {...triggerProps}>Trigger</button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem>Item 1</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>,
+      );
+      return { ...view, onOpenChange, trigger: view.getByText('Trigger') };
+    };
+
+    it('defers opening while the right button is still down until pointerup', () => {
+      const { trigger, onOpenChange } = renderContextMenu();
+
+      const notCanceled = fireEvent.contextMenu(trigger, { button: 2, buttons: 2, clientX: 10, clientY: 20 });
+
+      expect(notCanceled).toBe(false);
+      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(trigger).not.toHaveAttribute('data-open');
+
+      fireEvent.pointerUp(document);
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onOpenChange).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'contextmenu' }),
+        expect.objectContaining({ open: true, type: 'menuTriggerContextMenu' }),
+      );
+      expect(trigger).toHaveAttribute('data-open', '');
+    });
+
+    it.each([
+      ['a keyboard context menu', { button: 0, buttons: 0 }],
+      ['a right click released before contextmenu', { button: 2, buttons: 0 }],
+    ])('opens immediately for %s and ignores a later pointerup', (_, init) => {
+      const { trigger, onOpenChange } = renderContextMenu();
+
+      fireEvent.contextMenu(trigger, init);
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onOpenChange).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'contextmenu' }),
+        expect.objectContaining({ open: true, type: 'menuTriggerContextMenu' }),
+      );
+      expect(trigger).toHaveAttribute('data-open', '');
+
+      fireEvent.pointerUp(document);
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['an immediate', { button: 2, buttons: 0 }],
+      ['a deferred', { button: 2, buttons: 2 }],
+    ])('reports the React synthetic event to onOpenChange for %s open', (_, init) => {
+      const { trigger, onOpenChange } = renderContextMenu();
+      const contextMenuEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, ...init });
+
+      fireEvent(trigger, contextMenuEvent);
+      fireEvent.pointerUp(document);
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      const [event, data] = onOpenChange.mock.calls[0];
+      expect(event.nativeEvent).toBe(contextMenuEvent);
+      expect(data.event).toBe(event);
+      expect(typeof data.event.isDefaultPrevented).toBe('function');
+    });
+
+    /** jsdom has no `PointerEvent`, so `pointerId` is defined on a `MouseEvent`. */
+    const createPointerEvent = (type: string, pointerId: number, init: MouseEventInit = {}) => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, ...init });
+      Object.defineProperty(event, 'pointerId', { value: pointerId });
+      return event;
+    };
+
+    it('only completes a pending open on pointerup from the pointer that requested it', () => {
+      const { trigger, onOpenChange } = renderContextMenu();
+
+      fireEvent(trigger, createPointerEvent('contextmenu', 1, { button: 2, buttons: 2 }));
+      fireEvent(document, createPointerEvent('pointercancel', 2));
+      fireEvent(document, createPointerEvent('pointerup', 2));
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(trigger).not.toHaveAttribute('data-open');
+
+      fireEvent(document, createPointerEvent('pointerup', 1));
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(trigger).toHaveAttribute('data-open', '');
+    });
+
+    it('ignores touch pointers for a pending open requested by a MouseEvent without a pointerId', () => {
+      const { trigger, onOpenChange } = renderContextMenu();
+      const createTypedPointerEvent = (type: string, pointerId: number, pointerType: string) => {
+        const event = createPointerEvent(type, pointerId);
+        Object.defineProperty(event, 'pointerType', { value: pointerType });
+        return event;
+      };
+
+      fireEvent(trigger, new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, buttons: 2 }));
+      fireEvent(document, createTypedPointerEvent('pointercancel', 2, 'touch'));
+      fireEvent(document, createTypedPointerEvent('pointerup', 2, 'touch'));
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(trigger).not.toHaveAttribute('data-open');
+
+      fireEvent(document, createTypedPointerEvent('pointerup', 1, 'mouse'));
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(trigger).toHaveAttribute('data-open', '');
+    });
+
+    it('opens on a pen pointerup for a pending open requested by a MouseEvent without a pointerId', () => {
+      const { trigger, onOpenChange } = renderContextMenu();
+      const penPointerUp = createPointerEvent('pointerup', 3);
+      Object.defineProperty(penPointerUp, 'pointerType', { value: 'pen' });
+      const mousePointerUp = createPointerEvent('pointerup', 1);
+      Object.defineProperty(mousePointerUp, 'pointerType', { value: 'mouse' });
+
+      fireEvent(trigger, new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, buttons: 2 }));
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      fireEvent(document, penPointerUp);
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(trigger).toHaveAttribute('data-open', '');
+
+      fireEvent(document, mousePointerUp);
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+    });
+
+    it('cancels a pending open on pointercancel from the pointer that requested it', () => {
+      const { trigger, onOpenChange } = renderContextMenu();
+
+      fireEvent(trigger, createPointerEvent('contextmenu', 1, { button: 2, buttons: 2 }));
+      fireEvent(document, createPointerEvent('pointercancel', 1));
+      fireEvent(document, createPointerEvent('pointerup', 1));
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(trigger).not.toHaveAttribute('data-open');
+    });
+
+    it('cancels a pending open on pointercancel', () => {
+      const { trigger, onOpenChange } = renderContextMenu();
+
+      fireEvent.contextMenu(trigger, { button: 2, buttons: 2 });
+      fireEvent.pointerCancel(document);
+      fireEvent.pointerUp(document);
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(trigger).not.toHaveAttribute('data-open');
+    });
+
+    it('cancels a pending right click open when another context menu is requested', () => {
+      const { trigger, onOpenChange } = renderContextMenu();
+
+      fireEvent.contextMenu(trigger, { button: 2, buttons: 2 });
+      fireEvent.contextMenu(trigger, { button: 2, buttons: 2 });
+      fireEvent.pointerUp(document);
+      fireEvent.pointerUp(document);
+
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+    });
+
+    it('removes a pending right click listener on unmount', () => {
+      const { trigger, onOpenChange, unmount } = renderContextMenu();
+
+      fireEvent.contextMenu(trigger, { button: 2, buttons: 2 });
+      unmount();
+      fireEvent.pointerUp(document);
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['an undispatched', () => new MouseEvent('contextmenu', { button: 2, buttons: 2 })],
+      [
+        'a saved',
+        () => {
+          const savedEvent = new MouseEvent('contextmenu', { bubbles: true, button: 2, buttons: 2 });
+          document.body.dispatchEvent(savedEvent);
+          return savedEvent;
+        },
+      ],
+    ])('opens immediately for %s right-button MouseEvent passed directly to setOpen', (_, createEvent) => {
+      const onOpenChange = jest.fn();
+      let setOpen: MenuContextValue['setOpen'] | undefined;
+      const CaptureSetOpen = () => {
+        setOpen = useMenuContext(ctx => ctx.setOpen);
+        return null;
+      };
+      const { getByText } = render(
+        <Menu openOnContext onOpenChange={onOpenChange}>
+          <MenuTrigger>
+            <button>
+              Trigger
+              <CaptureSetOpen />
+            </button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem>Item 1</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>,
+      );
+
+      const nativeEvent = createEvent();
+      expect(nativeEvent.eventPhase).toBe(0);
+      expect(() =>
+        act(() => {
+          setOpen!(nativeEvent, {
+            open: true,
+            type: 'menuTriggerContextMenu',
+            event: nativeEvent as unknown as React.MouseEvent<HTMLElement>,
+          });
+        }),
+      ).not.toThrow();
+      expect(onOpenChange).toHaveBeenCalledTimes(1);
+      expect(onOpenChange).toHaveBeenCalledWith(nativeEvent, expect.objectContaining({ event: nativeEvent }));
+      expect(getByText('Trigger')).toHaveAttribute('data-open', '');
+    });
+
+    it.each([
+      ['disabled', { disabled: true }],
+      ['aria-disabled', { 'aria-disabled': true }],
+    ] as const)('does not open when the trigger is %s', (_, triggerProps) => {
+      const { trigger, onOpenChange } = renderContextMenu(triggerProps);
+
+      fireEvent.contextMenu(trigger, { button: 0 });
+      fireEvent.contextMenu(trigger, { button: 2 });
+      fireEvent.pointerUp(document);
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+
+    it('does not open when the event target inside the trigger is aria-disabled', () => {
+      const onOpenChange = jest.fn();
+      const { getByText } = render(
+        <Menu openOnContext onOpenChange={onOpenChange}>
+          <MenuTrigger>
+            <div>
+              <span aria-disabled="true">Disabled target</span>
+            </div>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem>Item 1</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>,
+      );
+
+      fireEvent.contextMenu(getByText('Disabled target'), { button: 0 });
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+
+    it('does not open when the consumer prevents the contextmenu event', () => {
+      const { trigger, onOpenChange } = renderContextMenu({ onContextMenu: e => e.preventDefault() });
+
+      fireEvent.contextMenu(trigger, { button: 0 });
+      fireEvent.contextMenu(trigger, { button: 2 });
+      fireEvent.pointerUp(document);
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+  });
 
   describe('MenuItemCheckbox', () => {
     it('renders role="menuitemcheckbox"', () => {

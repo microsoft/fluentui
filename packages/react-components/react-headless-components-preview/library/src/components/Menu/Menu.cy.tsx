@@ -219,6 +219,68 @@ describe('Menu', () => {
     cy.get('#item-1').should('not.exist');
   });
 
+  it('opens on right click near the pointer with openOnContext', () => {
+    mount(
+      <Menu openOnContext>
+        <MenuTrigger>
+          <div id="context-area" style={{ width: 300, height: 200 }}>
+            Right click here
+          </div>
+        </MenuTrigger>
+        <MenuPopover id="context-surface">
+          <MenuList>
+            <MenuItem id="context-item">Action</MenuItem>
+          </MenuList>
+        </MenuPopover>
+      </Menu>,
+    );
+
+    cy.get('#context-area').realClick({ button: 'right', x: 150, y: 100 });
+    cy.get('#context-surface').should('be.visible');
+    cy.get('#context-area').should('have.attr', 'data-open', '');
+    cy.get('#context-area').then($area => {
+      const area = $area[0].getBoundingClientRect();
+      const clickX = area.left + 150;
+      const clickY = area.top + 100;
+
+      cy.get('#context-surface').should($surface => {
+        const surface = $surface[0].getBoundingClientRect();
+        expect(surface.left).to.be.closeTo(clickX, 2);
+        expect(surface.top).to.be.closeTo(clickY, 2);
+      });
+    });
+  });
+
+  it('toggles data-open and aria-expanded on a render function trigger', () => {
+    mount(
+      <Menu>
+        <MenuTrigger>
+          {props => (
+            <button {...props} id="render-trigger">
+              Options
+            </button>
+          )}
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            <MenuItem id="render-item">New</MenuItem>
+          </MenuList>
+        </MenuPopover>
+      </Menu>,
+    );
+
+    cy.get('#render-trigger').should('not.have.attr', 'data-open');
+    cy.get('#render-trigger').should('not.have.attr', 'aria-expanded');
+    cy.get('#render-trigger').realClick();
+    cy.get('#render-item').should('be.visible');
+    cy.get('#render-trigger').should('have.attr', 'data-open', '');
+    cy.get('#render-trigger').should('have.attr', 'aria-expanded', 'true');
+    cy.get('#render-trigger').realClick();
+    cy.get('#render-item').should('not.exist');
+    cy.get('#render-trigger').should('not.have.attr', 'data-open');
+    cy.get('#render-trigger').should('not.have.attr', 'aria-expanded');
+  });
+
   describe('with Tooltip wrapping MenuTrigger', () => {
     const TooltipWrappedMenuExample = () => (
       <Menu>
