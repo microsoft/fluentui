@@ -378,6 +378,87 @@ test.describe('RadioGroup', () => {
     await expect(wasChanged).resolves.toBeTruthy();
   });
 
+  test.describe('activation with an existing selection', () => {
+    test.beforeEach(async ({ fastPage }) => {
+      const { element } = fastPage;
+
+      await fastPage.setTemplate(/* html */ `
+        <${tagName} value="blue">
+          <${RadioTagName} value="blue">Blue</${RadioTagName}>
+          <${RadioTagName} value="red">Red</${RadioTagName}>
+        </${tagName}>
+        <button>Outside the group</button>
+      `);
+
+      await expect(element).toHaveJSProperty('value', 'blue');
+      await element.evaluate((node: RadioGroup) => {
+        node.dataset.changeCount = '0';
+        node.addEventListener('change', () => {
+          node.dataset.changeCount = `${Number(node.dataset.changeCount) + 1}`;
+        });
+      });
+    });
+
+    test('should not select an unchecked radio when focused programmatically', async ({ fastPage }) => {
+      const { element } = fastPage;
+      const red = element.locator(`${RadioTagName}[value="red"]`);
+
+      await red.focus();
+
+      await expect(red).toBeFocused();
+      await expect(red).toHaveJSProperty('checked', false);
+      await expect(element).toHaveJSProperty('value', 'blue');
+      await expect(element).toHaveAttribute('data-change-count', '0');
+    });
+
+    test('should preserve selection when the pointer is released away from the radio', async ({ fastPage, page }) => {
+      const { element } = fastPage;
+      const red = element.locator(`${RadioTagName}[value="red"]`);
+
+      await red.hover();
+      await page.mouse.down();
+      await expect(red).toBeFocused();
+      await expect(element).toHaveJSProperty('value', 'blue');
+      await expect(element).toHaveAttribute('data-change-count', '0');
+
+      await page.getByRole('button', { name: 'Outside the group' }).hover();
+      await page.mouse.up();
+
+      await expect(red).toHaveJSProperty('checked', false);
+      await expect(element).toHaveJSProperty('value', 'blue');
+      await expect(element).toHaveAttribute('data-change-count', '0');
+    });
+
+    test('should select the radio and emit one change when the click completes', async ({ fastPage, page }) => {
+      const { element } = fastPage;
+      const red = element.locator(`${RadioTagName}[value="red"]`);
+
+      await red.hover();
+      await page.mouse.down();
+      await expect(element).toHaveJSProperty('value', 'blue');
+      await expect(element).toHaveAttribute('data-change-count', '0');
+      await page.mouse.up();
+
+      await expect(red).toHaveJSProperty('checked', true);
+      await expect(element.locator(`${RadioTagName}[value="blue"]`)).toHaveJSProperty('checked', false);
+      await expect(element).toHaveJSProperty('value', 'red');
+      await expect(element).toHaveAttribute('data-change-count', '1');
+    });
+
+    test('should select the focused radio once with Space', async ({ fastPage }) => {
+      const { element } = fastPage;
+      const red = element.locator(`${RadioTagName}[value="red"]`);
+
+      await red.focus();
+      await expect(element).toHaveJSProperty('value', 'blue');
+      await red.press('Space');
+
+      await expect(red).toHaveJSProperty('checked', true);
+      await expect(element).toHaveJSProperty('value', 'red');
+      await expect(element).toHaveAttribute('data-change-count', '1');
+    });
+  });
+
   for (const initialSelection of ['group value', 'child checked']) {
     for (const focusHistory of [
       'first entry',
