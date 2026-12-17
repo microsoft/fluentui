@@ -8,7 +8,7 @@ import baseConfig from '../base.config';
 
 import { renderEntry, renderHeader } from './customRenderers';
 
-type SharedConfig = typeof baseConfig & Required<Pick<BeachballConfig, 'branch' | 'changelog' | 'hooks'>>;
+type SharedConfig = typeof baseConfig & Required<Pick<BeachballConfig, 'branch' | 'changelog' | 'hooks' | 'registry'>>;
 
 export type ScopedConfig = SharedConfig & { scope: string[] };
 
@@ -17,6 +17,8 @@ export type ScopedConfig = SharedConfig & { scope: string[] };
  */
 export const config: SharedConfig = {
   ...baseConfig,
+  // In beachball v3 alpha, this is required if BEACHBALL_NPM_TOKEN is used.
+  registry: 'https://registry.npmjs.org',
   changelog: {
     customRenderers: {
       renderHeader,
