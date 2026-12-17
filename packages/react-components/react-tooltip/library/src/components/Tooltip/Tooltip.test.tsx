@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Tooltip } from './Tooltip';
+import { Portal } from '@fluentui/react-portal';
 import { isConformant } from '../../testing/isConformant';
 import type { IsConformantOptions } from '@fluentui/react-conformance';
 import type { PositioningImperativeRef, PositioningVirtualElement } from '@fluentui/react-positioning';
@@ -275,6 +276,125 @@ describe('Tooltip', () => {
 
     expect(getComputedStyle(tooltip).visibility).not.toBe('hidden');
     expect(onPositioningEnd).toHaveBeenLastCalledWith(positioningEvent);
+  });
+
+  describe('Escape', () => {
+    const hiddenByEscape = expect.objectContaining({
+      visible: false,
+      documentKeyboardEvent: expect.objectContaining({ key: 'Escape' }),
+    });
+
+    it('hides on an Escape from outside any modal surface and prevents it', () => {
+      const onVisibleChange = jest.fn();
+      const result = render(
+        <Tooltip content="Tooltip content" relationship="label" visible onVisibleChange={onVisibleChange}>
+          <button>Trigger</button>
+        </Tooltip>,
+      );
+
+      const notPrevented = fireEvent.keyDown(result.getByText('Trigger'), { key: 'Escape' });
+
+      expect(notPrevented).toBe(false);
+      expect(onVisibleChange).toHaveBeenCalledWith(undefined, hiddenByEscape);
+    });
+
+    it('leaves an Escape from inside a modal surface that does not hold the tooltip to that surface', () => {
+      const onVisibleChange = jest.fn();
+      const result = render(
+        <>
+          <Tooltip content="Tooltip content" relationship="label" visible onVisibleChange={onVisibleChange}>
+            <button>Trigger</button>
+          </Tooltip>
+          {/* As when a modal Dialog opens over the trigger while the tooltip waits out its hide delay */}
+          <div role="dialog" aria-modal="true">
+            <button>In the dialog</button>
+          </div>
+        </>,
+      );
+
+      const notPrevented = fireEvent.keyDown(result.getByText('In the dialog'), { key: 'Escape' });
+
+      expect(notPrevented).toBe(true);
+      expect(onVisibleChange).not.toHaveBeenCalled();
+    });
+
+    it('hides on an Escape from inside a modal surface that holds the tooltip and prevents it', () => {
+      const onVisibleChange = jest.fn();
+      const result = render(
+        <div role="dialog" aria-modal="true">
+          <Tooltip content="Tooltip content" relationship="label" visible onVisibleChange={onVisibleChange}>
+            <button>Trigger</button>
+          </Tooltip>
+        </div>,
+      );
+
+      const notPrevented = fireEvent.keyDown(result.getByText('Trigger'), { key: 'Escape' });
+
+      expect(notPrevented).toBe(false);
+      expect(onVisibleChange).toHaveBeenCalledWith(undefined, hiddenByEscape);
+    });
+
+    it('hides on an Escape from inside a modal surface that holds the tooltip through a portal and prevents it', () => {
+      const onVisibleChange = jest.fn();
+      const result = render(
+        <div role="dialog" aria-modal="true">
+          <button>In the dialog</button>
+          {/* As for a Tooltip in a Popover that is open in a modal Dialog */}
+          <Portal>
+            <Tooltip content="Tooltip content" relationship="label" visible onVisibleChange={onVisibleChange}>
+              <button>Trigger</button>
+            </Tooltip>
+          </Portal>
+        </div>,
+      );
+
+      const notPrevented = fireEvent.keyDown(result.getByText('In the dialog'), { key: 'Escape' });
+
+      expect(notPrevented).toBe(false);
+      expect(onVisibleChange).toHaveBeenCalledWith(undefined, hiddenByEscape);
+    });
+
+    it('leaves an Escape from content portaled out of a modal surface that does not hold the tooltip to that surface', () => {
+      const onVisibleChange = jest.fn();
+      const result = render(
+        <>
+          <Tooltip content="Tooltip content" relationship="label" visible onVisibleChange={onVisibleChange}>
+            <button>Trigger</button>
+          </Tooltip>
+          <div role="dialog" aria-modal="true">
+            {/* As for a Menu that is open in a modal Dialog */}
+            <Portal>
+              <button>In a menu</button>
+            </Portal>
+          </div>
+        </>,
+      );
+
+      const notPrevented = fireEvent.keyDown(result.getByText('In a menu'), { key: 'Escape' });
+
+      expect(notPrevented).toBe(true);
+      expect(onVisibleChange).not.toHaveBeenCalled();
+    });
+
+    it('leaves an Escape from a modal surface nested in one that holds the tooltip to the nested surface', () => {
+      const onVisibleChange = jest.fn();
+      const result = render(
+        <div role="dialog" aria-modal="true">
+          <Tooltip content="Tooltip content" relationship="label" visible onVisibleChange={onVisibleChange}>
+            <button>Trigger</button>
+          </Tooltip>
+          {/* As for a Popover with trapFocus rendered inline in the dialog */}
+          <div role="dialog" aria-modal="true">
+            <button>In the popover</button>
+          </div>
+        </div>,
+      );
+
+      const notPrevented = fireEvent.keyDown(result.getByText('In the popover'), { key: 'Escape' });
+
+      expect(notPrevented).toBe(true);
+      expect(onVisibleChange).not.toHaveBeenCalled();
+    });
   });
 
   describe('arrow offset', () => {
