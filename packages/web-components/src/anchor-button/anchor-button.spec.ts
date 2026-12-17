@@ -133,6 +133,30 @@ test.describe('Anchor Button', () => {
     ).toEqual(['owns']);
   });
 
+  test('should name the link from a label in the adopted document', async ({ fastPage, page, tagName }) => {
+    await fastPage.setTemplate('');
+
+    await page.evaluate(tagName => {
+      const iframe = document.createElement('iframe');
+      document.body.append(iframe);
+
+      const iframeDocument = iframe.contentDocument!;
+      const label = iframeDocument.createElement('span');
+      label.id = 'label';
+      label.textContent = 'Label in the iframe';
+      iframeDocument.body.append(label);
+
+      const anchor = document.createElement(tagName);
+      anchor.setAttribute('href', '#');
+      anchor.textContent = 'Anchor in the iframe';
+      const anchorButton = iframeDocument.adoptNode(anchor);
+      iframeDocument.body.append(anchorButton);
+      anchorButton.setAttribute('control-aria-labelledby', 'label');
+    }, tagName);
+
+    await expect(page.frameLocator('iframe').getByRole('link')).toHaveAccessibleName('Label in the iframe');
+  });
+
   test.describe('should navigate to the provided URL', () => {
     test('when clicked', async ({ fastPage, page }) => {
       const { element } = fastPage;

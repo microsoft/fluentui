@@ -235,12 +235,12 @@ export class ARIAGlobalStatesAndProperties {
  * @param newValue A string of space-separated IDs to look up within the root.
  * @returns An array of Elements corresponding to the IDs, or null if none are found.
  */
-export function getElementsByIdRefs(node: Node, newValue?: string | null) {
+export function getElementsByIdRefs(node: Node, newValue?: string | null): Element[] | null {
   return (
     newValue
       ?.trim()
       .split(/\s+/)
-      .map((id): Element | null => getElementByIdFromRoot(node, id))
-      .filter((element): element is Element => element instanceof Element) ?? null
+      .map(id => getElementByIdFromRoot(node, id))
+      .filter(element => element !== null) ?? null
   );
 }

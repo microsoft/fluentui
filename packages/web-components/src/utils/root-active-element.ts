@@ -16,22 +16,19 @@ export function getRootActiveElement(element: Node): Element | null {
 }
 
 /**
- * Returns an element by ID from the node's root.
+ * Returns an element by ID from the node's document or fragment root.
+ * If the root does not support ID lookup, searches the owner document instead.
  *
- * @param node - The node whose root will be searched.
+ * @param node - The node that determines where to search.
  * @param id - The element ID.
  * @internal
  */
 export function getElementByIdFromRoot(node: Node, id: string): HTMLElement | null {
   const rootNode = node.getRootNode();
 
-  if (rootNode instanceof ShadowRoot) {
-    return rootNode.getElementById(id);
+  if (rootNode.nodeType === Node.DOCUMENT_NODE || rootNode.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
+    return (rootNode as Document | DocumentFragment).getElementById(id) as HTMLElement | null;
   }
 
-  if (rootNode.ownerDocument) {
-    return rootNode.ownerDocument.getElementById(id);
-  }
-
-  return document.getElementById(id);
+  return rootNode.ownerDocument?.getElementById(id) ?? null;
 }
