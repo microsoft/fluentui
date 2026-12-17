@@ -84,7 +84,6 @@
     "disallowedChangeTypes": [
       "major",
       "minor"
-    ],
-    "tag": "alpha"
+    ]
   }
 }
