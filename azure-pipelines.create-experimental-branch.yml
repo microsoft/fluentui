@@ -1,0 +1,106 @@
+pr: none
+trigger: none
+
+name: 'experimental_branch_$(Date:yyyyMMdd)$(Rev:.r)'
+
+parameters:
+  - name: featureName
+    displayName: Feature name in dash-case (without experimental/)
+    type: string
+
+resources:
+  repositories:
+    - repository: OfficePipelineTemplates
+      type: git
+      name: 1ESPipelineTemplates/OfficePipelineTemplates
+      ref: refs/tags/release
+
+extends:
+  template: v1/Office.Official.PipelineTemplate.yml@OfficePipelineTemplates
+  parameters:
+    pool:
+      name: Azure-Pipelines-1ESPT-ExDShared
+      image: windows-latest
+      os: windows
+    stages:
+      - stage: create
+        displayName: Create experimental branch
+        jobs:
+          - job: create_branch
+            pool:
+              name: fluentui-react-1es-pool
+              image: 1ES-PT-Ubuntu-24.04
+              os: linux
+            timeoutInMinutes: 15
+            variables:
+              - template: /.devops/templates/variables/variables.yml@self
+            steps:
+              - checkout: self
+                fetchDepth: 1
+                fetchTags: false
+
+              # Regex for kebab-case: lowercase letters, numbers, and dashes. Must not start/end with dash.
+              # Must quote FEATURE_NAME to prevent arbitrary shell expansion.
+              - bash: |
+                  if [[ ! "$FEATURE_NAME" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+                    echo "##vso[task.logissue type=error]Invalid feature name '$FEATURE_NAME'. It must be dash-case (e.g., foo-bar, no spaces, no camelCase)."
+                    exit 1
+                  fi
+                  if [[ "$BUILD_SOURCEBRANCH" != refs/heads/master ]]; then
+                    echo "##vso[task.logissue type=error]This pipeline must run from master."
+                    exit 1
+                  fi
+                displayName: Validate branch and feature name
+                env:
+                  FEATURE_NAME: ${{ parameters.featureName }}
+
+              # Install Node and globally install beachball for beachball-auth-helper
+              - template: /.devops/templates/steps/setup.yml@self
+                parameters:
+                  releaseType: official
+                  installNodeOnly: true
+              - script: |
+                  BEACHBALL_VERSION=$(node -p "require('./package.json').devDependencies.beachball")
+                  npm install --global "beachball@$BEACHBALL_VERSION"
+                displayName: Install Beachball
+                env:
+                  # Global installs ignore the project .npmrc unless it is used as the user config.
+                  NPM_CONFIG_USERCONFIG: $(Build.SourcesDirectory)/.npmrc
+
+              # Use the same Key Vault-backed GitHub App as the release pipelines.
+              - task: AzureCLI@2
+                name: createToken
+                displayName: Create GitHub App token
+                inputs:
+                  azureSubscription: ogx-oss-release-bot
+                  scriptType: bash
+                  scriptLocation: inlineScript
+                  inlineScript: beachball-auth-helper create-github-app-token
+                env:
+                  APP_CLIENT_ID: Iv23ligBoU5jc9SIFnGR
+                  KEY_ID: https://ogx-oss-release-keyvault.vault.azure.net/keys/office-ogx-auth-helper-key
+                  REPOSITORY: $(Build.Repository.Name)
+                  PERMISSIONS: contents:write
+                  CI_OUTPUT_NAME: GITHUB_APP_TOKEN
+
+              - bash: |
+                  echo "Getting master SHA..."
+                  # Fetch the current tip of the master branch to use as the starting point
+                  MASTER_SHA=$(gh api "repos/$REPOSITORY/branches/master" --template '{{.commit.sha}}')
+
+                  echo "Creating branch $BRANCH_NAME at $MASTER_SHA..."
+                  # Create a new git reference (branch) pointing to the master's SHA
+                  gh api "repos/$REPOSITORY/git/refs" \
+                    -f ref="refs/heads/$BRANCH_NAME" \
+                    -f sha="$MASTER_SHA"
+                displayName: Create branch using GitHub API
+                env:
+                  GH_TOKEN: $(createToken.GITHUB_APP_TOKEN)
+                  REPOSITORY: $(Build.Repository.Name)
+                  BRANCH_NAME: 'experimental/${{ parameters.featureName }}'
+
+              - bash: beachball-auth-helper revoke-github-app-token
+                displayName: Revoke GitHub App token
+                condition: and(always(), ne(variables['createToken.GITHUB_APP_TOKEN'], ''))
+                env:
+                  TOKEN: $(createToken.GITHUB_APP_TOKEN)
