@@ -32,7 +32,6 @@ export default async function (tree: Tree, schema: VersionBumpGeneratorSchema) {
 function runMigrationOnProject(tree: Tree, schema: ValidatedSchema, userLog: UserLog) {
   const options = normalizeOptions(tree, schema);
   const packageJsonPath = options.paths.packageJson;
-  let nextVersion = '';
 
   if (schema.exclude.includes(schema.name)) {
     userLog.push({ type: 'info', message: `excluding ${schema.name} from version bump` });
@@ -40,13 +39,7 @@ function runMigrationOnProject(tree: Tree, schema: ValidatedSchema, userLog: Use
   }
 
   updateJson(tree, packageJsonPath, (packageJson: PackageJson) => {
-    nextVersion = bumpVersion(
-      packageJson,
-      schema.bumpType,
-      schema.prereleaseTag,
-      schema.explicitVersion,
-      schema.versionSuffix,
-    );
+    const nextVersion = bumpVersion(packageJson, schema);
 
     // explicitVersion, versionSuffix, or nightly releases should bypass beachball disallowed changetypes
     if (
@@ -54,86 +47,40 @@ function runMigrationOnProject(tree: Tree, schema: ValidatedSchema, userLog: Use
       packageJsonHasBeachballConfig(packageJson) &&
       packageJson.beachball?.disallowedChangeTypes
     ) {
-      packageJson.beachball.disallowedChangeTypes = undefined;
+      packageJson.beachball.disallowedChangeTypes = [];
     }
     packageJson.version = nextVersion;
 
     return packageJson;
   });
 
-  if (nextVersion) {
-    updatePackageDependents({ tree, nextVersion, userLog, schema });
+  if (!schema.bumpType || schema.bumpType === 'nightly') {
+    pinPackageDependents(tree, schema, userLog);
   }
 }
 
-function updatePackageDependents(options: {
-  tree: Tree;
-  nextVersion: string;
-  userLog: UserLog;
-  schema: ValidatedSchema;
-}) {
-  const { tree, nextVersion, userLog, schema } = options;
-  const npmScope = getNpmScope(tree);
-  const projects = getProjects(tree);
+/** Pins dependent workspace ranges so nightly and experimental releases publish exact dependency versions. */
+function pinPackageDependents(tree: Tree, schema: ValidatedSchema, userLog: UserLog) {
+  const dependencyName = `@${getNpmScope(tree)}/${schema.name}`;
 
-  projects.forEach((project, projectName) => {
-    const projectConfig = projects.get(projectName)!;
+  getProjects(tree).forEach(project => {
+    const packageJsonPath = joinPathFragments(project.root, 'package.json');
+    updateJson<PackageJson>(tree, packageJsonPath, packageJson => {
+      for (const depType of ['dependencies', 'devDependencies'] as const) {
+        const dependencies = packageJson[depType];
+        if (dependencies?.[dependencyName]) {
+          dependencies[dependencyName] = 'workspace:*';
+          userLog.push({
+            type: 'info',
+            message: `pinning ${depType} entry ${dependencyName} in ${packageJsonPath}`,
+          });
+        }
+      }
 
-    updatePackageDependent({
-      tree,
-      nextVersion,
-      dependencyName: `@${npmScope}/${schema.name}`,
-      packageJsonPath: joinPathFragments(projectConfig?.root, 'package.json'),
-      userLog,
-      bumpType: schema.bumpType,
+      return packageJson;
     });
   });
 }
-
-function updatePackageDependent(options: {
-  tree: Tree;
-  nextVersion: string;
-  dependencyName: string;
-  packageJsonPath: string;
-  userLog: UserLog;
-  bumpType: ValidatedSchema['bumpType'];
-}) {
-  const { tree, nextVersion, dependencyName, packageJsonPath, userLog, bumpType } = options;
-
-  updateJson(tree, packageJsonPath, (packageJson: PackageJson) => {
-    if (packageJson.dependencies?.[dependencyName]) {
-      userLog.push({
-        type: 'info',
-        message: `bumping dependency ${dependencyName} in ${packageJsonPath}`,
-      });
-
-      bumpDependency({ dependencies: packageJson.dependencies, dependencyName, version: nextVersion, bumpType });
-    }
-
-    if (packageJson.devDependencies?.[dependencyName]) {
-      userLog.push({
-        type: 'info',
-        message: `bumping devDependency ${dependencyName} in ${packageJsonPath}`,
-      });
-      bumpDependency({ dependencies: packageJson.devDependencies, dependencyName, version: nextVersion, bumpType });
-    }
-
-    return packageJson;
-  });
-}
-
-const bumpDependency = (options: {
-  dependencies: NonNullable<PackageJson['dependencies'] | PackageJson['devDependencies']>;
-  dependencyName: string;
-  version: string;
-  bumpType: ValidatedSchema['bumpType'];
-}) => {
-  const { dependencies, dependencyName, version, bumpType } = options;
-
-  const hasCaret = dependencies[dependencyName].includes('^');
-  const versionToBump = hasCaret && bumpType && bumpType !== 'nightly' ? `^${version}` : version;
-  dependencies[dependencyName] = versionToBump;
-};
 
 function runBatchMigration(tree: Tree, schema: ValidatedSchema, userLog: UserLog) {
   const projects = getProjects(tree);
@@ -161,11 +108,10 @@ function runBatchMigration(tree: Tree, schema: ValidatedSchema, userLog: UserLog
 
 function bumpVersion(
   packageJson: PackageJson,
-  bumpType: ValidatedSchema['bumpType'],
-  prereleaseTag?: string,
-  version?: string,
-  versionSuffix?: string,
+  schema: Pick<ValidatedSchema, 'bumpType' | 'prereleaseTag' | 'explicitVersion' | 'versionSuffix'>,
 ) {
+  const { bumpType, prereleaseTag, explicitVersion: version, versionSuffix } = schema;
+
   if (version) {
     return version;
   }

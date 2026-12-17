@@ -49,8 +49,8 @@ export async function packProjectPackages(logger: Function, project: string): Pr
   const tmpDirectory = createTempDir('project-packed-');
   logger(`✔️ Temporary directory for packed packages was created: ${tmpDirectory}`);
 
-  await shEcho('which npm', tmpDirectory);
-  await shEcho('npm --version', tmpDirectory);
+  await shEcho('which yarn', tmpDirectory);
+  await shEcho('yarn --version', tmpDirectory);
 
   await Promise.all(
     projectDependencies.map(async projectConfig => {
@@ -70,11 +70,9 @@ export async function packProjectPackages(logger: Function, project: string): Pr
         );
       }
 
-      // Use `npm pack` because `yarn pack` incorrectly calculates the included files when the
-      // files to include/exclude are specified by .npmignore rather than package.json `files`.
-      // (--quiet outputs only the .tgz filename, not all the included files)
-      const packFile = (await sh(`npm pack --quiet ${packagePath}`, tmpDirectory, true /*pipeOutputToResult*/)).trim();
-      const packedPackagePath = path.join(tmpDirectory, packFile);
+      // Yarn resolves workspace: ranges in the packed package.json (and yarn v4 respects .npmignore)
+      const packedPackagePath = path.join(tmpDirectory, `${packageName}.tgz`);
+      await sh(`yarn pack --out "${packedPackagePath}"`, packagePath);
 
       // need to normalize to include npm Scope for other apis
       packedPackages[`@fluentui/${packageName}`] = packedPackagePath;

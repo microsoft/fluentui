@@ -330,6 +330,20 @@ function getUnverifiedFloor(options: { declaredDependencyRange: string; inspecte
   return lowest.version;
 }
 
+/** Resolves workspace shorthand for semver checks, leaving unresolved workspace peers unverified. */
+function resolveWorkspaceRange(range: string, version: string | undefined) {
+  if (!range.startsWith('workspace:')) {
+    return range;
+  }
+
+  const workspaceRange = range.slice('workspace:'.length);
+  if (['*', '^', '~'].includes(workspaceRange)) {
+    return version ? `${workspaceRange === '*' ? '' : workspaceRange}${version}` : range;
+  }
+
+  return workspaceRange;
+}
+
 function collectViolations(
   tree: Tree,
   options: {
@@ -362,7 +376,9 @@ function collectViolations(
     };
     trace?.verified.push(traced);
 
-    violations.push(...getManifestViolations({ packageName, packageJsonPath, packageJson, isChecked, checks }));
+    violations.push(
+      ...getManifestViolations({ packageName, packageJsonPath, packageJson, isChecked, checks, packages }),
+    );
 
     for (const [dependencyName, declaredDependencyRange] of Object.entries(packageJson.dependencies ?? {})) {
       const resolvedDependency = getDependencyManifest(tree, { packages, dependencyName });
@@ -383,6 +399,7 @@ function collectViolations(
         : getUnverifiedFloor({ declaredDependencyRange, inspectedVersion: dependencyManifest.version });
 
       for (const [peer, requiredRange] of Object.entries(dependencyManifest.peerDependencies ?? {})) {
+        const peerVersion = packages.get(peer)?.packageJson.version;
         if (!isChecked(peer)) {
           if (trace) {
             trace.skippedRequirements.filtered++;
@@ -420,7 +437,7 @@ function collectViolations(
           requiredRange,
           verdict: !declaredRange
             ? 'not declared'
-            : isRangeCompatible(declaredRange, requiredRange)
+            : isRangeCompatible(declaredRange, requiredRange, peerVersion)
             ? `satisfied by peer '${declaredRange}'`
             : `INCOMPATIBLE with peer '${declaredRange}'`,
         });
@@ -440,7 +457,7 @@ function collectViolations(
           continue;
         }
 
-        if (checks.has('incompatible-peer-range') && !isRangeCompatible(declaredRange, requiredRange)) {
+        if (checks.has('incompatible-peer-range') && !isRangeCompatible(declaredRange, requiredRange, peerVersion)) {
           violations.push({
             kind: 'incompatible-peer-range',
             packageName,
@@ -513,17 +530,19 @@ function getManifestViolations(options: {
   packageJson: PackageJson;
   isChecked: (peer: string) => boolean;
   checks: Set<ViolationKind>;
+  packages: Map<string, PackageEntry>;
 }) {
-  const { packageName, packageJsonPath, packageJson, isChecked, checks } = options;
+  const { packageName, packageJsonPath, packageJson, isChecked, checks, packages } = options;
   const violations: Violation[] = [];
   const peerDependencies = packageJson.peerDependencies ?? {};
 
   for (const [peer, range] of Object.entries(peerDependencies)) {
-    if (!isChecked(peer) || NON_SEMVER_RANGE.test(range)) {
+    const resolvedRange = resolveWorkspaceRange(range, packages.get(peer)?.packageJson.version);
+    if (!isChecked(peer) || NON_SEMVER_RANGE.test(resolvedRange)) {
       continue;
     }
 
-    if (checks.has('invalid-peer-range') && semver.validRange(range) === null) {
+    if (checks.has('invalid-peer-range') && semver.validRange(resolvedRange) === null) {
       violations.push({ kind: 'invalid-peer-range', packageName, packageJsonPath, peer, declaredRange: range });
     }
   }
@@ -611,7 +630,9 @@ function isSubset(sub: string, dom: string) {
  * Unlike `missing-peer-forward` this is installer-independent - it is version math, not
  * resolution mechanics.
  */
-function isRangeCompatible(declaredRange: string, requiredRange: string) {
+function isRangeCompatible(declaredRange: string, requiredRange: string, workspaceVersion?: string) {
+  declaredRange = resolveWorkspaceRange(declaredRange, workspaceVersion);
+  requiredRange = resolveWorkspaceRange(requiredRange, workspaceVersion);
   if (NON_SEMVER_RANGE.test(declaredRange) || NON_SEMVER_RANGE.test(requiredRange)) {
     return true;
   }
@@ -643,7 +664,10 @@ function applyFixes(tree: Tree, options: { packages: Map<string, PackageEntry>; 
     const resolved = new Map<string, string>();
 
     for (const [peer, peerViolations] of groupBy(packageViolations, violation => violation.peer)) {
-      const range = getNarrowestRange(peerViolations.map(violation => violation.requiredRange!));
+      const range = getNarrowestRange(
+        peerViolations.map(violation => violation.requiredRange!),
+        packages.get(peer)?.packageJson.version,
+      );
 
       if (range === null) {
         logger.warn(
@@ -682,7 +706,7 @@ function applyFixes(tree: Tree, options: { packages: Map<string, PackageEntry>; 
  * promises more than the strictest dependency allows. Returns `null` when no candidate
  * dominates - that needs a human.
  */
-function getNarrowestRange(ranges: string[]) {
+function getNarrowestRange(ranges: string[], workspaceVersion?: string) {
   const unique = [...new Set(ranges)];
 
   if (unique.length === 1) {
@@ -691,9 +715,13 @@ function getNarrowestRange(ranges: string[]) {
 
   return (
     unique.find(candidate =>
-      unique.every(other =>
-        semver.validRange(candidate) && semver.validRange(other) ? isSubset(candidate, other) : candidate === other,
-      ),
+      unique.every(other => {
+        const resolvedCandidate = resolveWorkspaceRange(candidate, workspaceVersion);
+        const resolvedOther = resolveWorkspaceRange(other, workspaceVersion);
+        return semver.validRange(resolvedCandidate) && semver.validRange(resolvedOther)
+          ? isSubset(resolvedCandidate, resolvedOther)
+          : candidate === other;
+      }),
     ) ?? null
   );
 }

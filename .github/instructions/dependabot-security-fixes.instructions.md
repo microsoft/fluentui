@@ -33,9 +33,21 @@ The npm `open-pull-requests-limit` controls the number of scheduled version-upda
 
 GitHub triggers automatic security updates independently of the configured version update schedule. Dependabot groups only minor and patch security updates under the explicit YAML rules. Major security remediations do not match those groups and are never included in `/dependabot-rollup`, so compatibility work stays isolated for focused review.
 
+### In-range dependency updates
+
+When the desired dependency version satisfies an existing declared range, use `yarn set resolution` to update the lockfile. Do not add a dependency or a `resolutions` override to the root `package.json` just to select that version, and leave the existing dependency range unchanged.
+
+For example, to select `@swc/helpers` version `0.5.23` for the existing range `^0.5.1`:
+
+```bash
+yarn set resolution '@swc/helpers@npm:^0.5.1' 'npm:0.5.23'
+```
+
+Use the existing descriptor from `yarn.lock` and verify that the target version satisfies its range; this command does not validate compatibility. It updates the lockfile's resolution table, not a persistent manifest override, which is preferable because it reduces maintenance overhead and prevents compatibility issues in the future.
+
 ### Manual Resolution via Yarn Resolutions
 
-For complex monorepo scenarios where automatic updates fail, security vulnerabilities can be resolved by adding Yarn resolutions to `package.json`:
+For security fixes that cannot be handled by selecting an in-range version, a persistent Yarn `resolutions` override in the root `package.json` may be necessary:
 
 ```json
 {
@@ -64,7 +76,7 @@ The following resolutions are maintained for security purposes:
 
 1. Run `yarn npm audit --severity ${SEVERITY}` to identify vulnerabilities (where SEVERITY can be: low, moderate, high, critical)
 2. Check if Yarn resolutions are blocking updates
-3. Update resolutions to secure versions
+3. Use `yarn set resolution` for in-range fixes; change declared ranges or persistent overrides only when necessary
 4. Run `yarn install` to update yarn.lock
 5. Verify fixes with `yarn npm audit --severity ${SEVERITY}`
 6. Test that builds still work

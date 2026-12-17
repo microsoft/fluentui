@@ -1,4 +1,3 @@
-import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 
@@ -39,27 +38,6 @@ export const config: SharedConfig = {
       if (packageJson.publishConfig?.tag) {
         delete packageJson.publishConfig.tag;
         fs.writeFileSync(packageJsonPath, JSON.stringify(packageJson, null, 2));
-      }
-    },
-    precommit: () => {
-      try {
-        const generators = [
-          // Fixes any dependency mismatches caused by beachball scoping
-          'dependency-mismatch',
-          // Fixes unwanted pre-release dependency bumps caused by beachball
-          'normalize-package-dependencies',
-        ];
-
-        generators.forEach(generator => {
-          const cmd = `yarn nx g @fluentui/workspace-plugin:${generator}`;
-          const out = execSync(cmd);
-          console.log(out.toString());
-        });
-
-        const out = execSync('yarn install --mode=update-lockfile');
-        console.log(out.toString());
-      } catch (err) {
-        console.error(err);
       }
     },
   },

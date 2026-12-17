@@ -12,11 +12,11 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@fluentui/react-utilities": "^9.27.1",
+    "@fluentui/react-utilities": "workspace:^",
     "@swc/helpers": "^0.5.1"
   },
   "devDependencies": {
-    "@fluentui/scripts-cypress": "*"
+    "@fluentui/scripts-cypress": "workspace:^"
   },
   "peerDependencies": {
     "@types/react": ">=16.14.0 <20.0.0",

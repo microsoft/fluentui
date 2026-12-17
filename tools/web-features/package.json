@@ -4,6 +4,6 @@
   "private": true,
   "main": "src/generate.js",
   "devDependencies": {
-    "@fluentui/eslint-plugin": "*"
+    "@fluentui/eslint-plugin": "workspace:^"
   }
 }

@@ -19,11 +19,11 @@
     "@types/react-syntax-highlighter": "^10.2.1"
   },
   "dependencies": {
-    "@fluentui/example-data": "^8.4.25",
-    "@fluentui/monaco-editor": "^1.3.25",
-    "@fluentui/react": "^8.125.11",
-    "@fluentui/react-charting": "^5.25.15",
-    "@fluentui/react-hooks": "^8.10.4",
+    "@fluentui/example-data": "workspace:^",
+    "@fluentui/monaco-editor": "workspace:^",
+    "@fluentui/react": "workspace:^",
+    "@fluentui/react-charting": "workspace:^",
+    "@fluentui/react-hooks": "workspace:^",
     "@microsoft/load-themed-styles": "^1.10.26",
     "raw-loader": "4.0.2",
     "react-syntax-highlighter": "^10.1.3",

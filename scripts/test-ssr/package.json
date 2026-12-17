@@ -6,7 +6,7 @@
     "test-ssr": "./bin/test-ssr.js"
   },
   "dependencies": {
-    "@fluentui/scripts-puppeteer": "*",
-    "@fluentui/scripts-ts-node": "*"
+    "@fluentui/scripts-puppeteer": "workspace:^",
+    "@fluentui/scripts-ts-node": "workspace:^"
   }
 }

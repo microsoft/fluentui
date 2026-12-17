@@ -125,9 +125,9 @@ describe('split-library-in-two generator', () => {
       expect.objectContaining({
         name: '@proj/react-hello',
         devDependencies: {
-          '@proj/react-one-for-test': '*',
-          '@proj/react-provider': '*',
-          '@proj/react-theme': '*',
+          '@proj/react-one-for-test': 'workspace:^',
+          '@proj/react-provider': 'workspace:^',
+          '@proj/react-theme': 'workspace:^',
         },
       }),
     );
@@ -173,9 +173,9 @@ describe('split-library-in-two generator', () => {
     expect(readJson(tree, `${storiesConfig.root}/package.json`)).toMatchInlineSnapshot(`
       Object {
         "devDependencies": Object {
-          "@proj/react-components": "*",
-          "@proj/react-one-compat": "*",
-          "@proj/react-two-preview": "*",
+          "@proj/react-components": "workspace:^",
+          "@proj/react-one-compat": "workspace:^",
+          "@proj/react-two-preview": "workspace:^",
         },
         "name": "@proj/react-hello-stories",
         "private": true,

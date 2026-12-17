@@ -28,10 +28,10 @@
     "jest-canvas-mock": "2.4.0"
   },
   "dependencies": {
-    "@fluentui/chart-utilities": "^1.1.41",
-    "@fluentui/react-focus": "^8.10.10",
-    "@fluentui/set-version": "^8.2.24",
-    "@fluentui/theme-samples": "^8.7.230",
+    "@fluentui/chart-utilities": "workspace:^",
+    "@fluentui/react-focus": "workspace:^",
+    "@fluentui/set-version": "workspace:^",
+    "@fluentui/theme-samples": "workspace:^",
     "@microsoft/load-themed-styles": "^1.10.26",
     "@types/d3-array": "^3.0.0",
     "@types/d3-axis": "^3.0.0",
@@ -58,7 +58,7 @@
     "tslib": "^2.1.0"
   },
   "peerDependencies": {
-    "@fluentui/react": "^8.125.11",
+    "@fluentui/react": "workspace:^",
     "@types/react": ">=16.8.0 <20.0.0",
     "@types/react-dom": ">=16.8.0 <20.0.0",
     "react": ">=16.8.0 <20.0.0",

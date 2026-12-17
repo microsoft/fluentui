@@ -67,8 +67,8 @@
     "chromedriver": "^151.0.0"
   },
   "dependencies": {
-    "@fluentui/tokens": "^1.0.0-alpha.25",
-    "@fluentui/web-components": "^3.2.7",
+    "@fluentui/tokens": "workspace:^",
+    "@fluentui/web-components": "workspace:^",
     "@microsoft/fast-web-utilities": "^6.0.0",
     "@types/d3-selection": "^3.0.0",
     "@types/d3-shape": "^3.0.0",

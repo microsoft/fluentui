@@ -4,9 +4,9 @@
   "private": true,
   "main": "src/index.ts",
   "dependencies": {
-    "@fluentui/scripts-monorepo": "*",
-    "@fluentui/scripts-prettier": "*",
-    "@fluentui/scripts-utils": "*",
+    "@fluentui/scripts-monorepo": "workspace:^",
+    "@fluentui/scripts-prettier": "workspace:^",
+    "@fluentui/scripts-utils": "workspace:^",
     "flamegrill": "0.2.0",
     "just-scripts": "1.8.2"
   }

@@ -4,8 +4,8 @@
   "private": true,
   "main": "src/index.ts",
   "dependencies": {
-    "@fluentui/scripts-monorepo": "*",
-    "@fluentui/scripts-puppeteer": "*",
-    "@fluentui/scripts-utils": "*"
+    "@fluentui/scripts-monorepo": "workspace:^",
+    "@fluentui/scripts-puppeteer": "workspace:^",
+    "@fluentui/scripts-utils": "workspace:^"
   }
 }

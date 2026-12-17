@@ -24,9 +24,9 @@
     "update-snapshots": "yarn run -T just-scripts jest -u"
   },
   "dependencies": {
-    "@fluentui/merge-styles": "^8.6.16",
-    "@fluentui/set-version": "^8.2.24",
-    "@fluentui/utilities": "^8.17.4",
+    "@fluentui/merge-styles": "workspace:^",
+    "@fluentui/set-version": "workspace:^",
+    "@fluentui/utilities": "workspace:^",
     "tslib": "^2.1.0"
   },
   "peerDependencies": {

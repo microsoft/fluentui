@@ -12,7 +12,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@fluentui/react-theme": "^9.2.3",
+    "@fluentui/react-theme": "workspace:^",
     "@swc/helpers": "^0.5.1"
   },
   "peerDependencies": {

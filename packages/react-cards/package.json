@@ -17,9 +17,9 @@
     "build": "yarn run -T just-scripts build"
   },
   "dependencies": {
-    "@fluentui/foundation-legacy": "^8.6.10",
-    "@fluentui/react": "^8.125.11",
-    "@fluentui/set-version": "^8.2.24",
+    "@fluentui/foundation-legacy": "workspace:^",
+    "@fluentui/react": "workspace:^",
+    "@fluentui/set-version": "workspace:^",
     "@microsoft/load-themed-styles": "^1.10.26",
     "tslib": "^2.1.0"
   },

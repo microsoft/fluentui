@@ -104,27 +104,18 @@ function updatePackageJsonDependencies(tree: Tree, options: NormalizedSchema) {
     const errors: string[] = [];
 
     Object.keys(deps).forEach(npmPackageName => {
-      try {
-        const workspaceProjectName = npmPackageName.replace(`@${options.workspaceConfig.npmScope}/`, '');
-        const workspacePackage = allProjects.get(workspaceProjectName);
-        if (!workspacePackage) {
-          throw new Error(`Package '${workspaceProjectName}' not found in workspace`);
-        }
-        const workspacePackageJson = readJson<PackageJson>(
-          tree,
-          joinPathFragments(workspacePackage?.root, 'package.json'),
-        );
-        const versionRange = '^' + workspacePackageJson.version;
-
-        deps[npmPackageName] = versionRange;
-      } catch {
-        const monorepoDepVersion = rootPkgJsonDeps.devDeps[npmPackageName];
-        if (!monorepoDepVersion) {
-          errors.push(`- ${npmPackageName}`);
-          return;
-        }
-        deps[npmPackageName] = '^' + monorepoDepVersion.replace(/[\^~]/, '');
+      const workspaceProjectName = npmPackageName.replace(`@${options.workspaceConfig.npmScope}/`, '');
+      if (allProjects.has(workspaceProjectName)) {
+        deps[npmPackageName] = 'workspace:^';
+        return;
       }
+
+      const monorepoDepVersion = rootPkgJsonDeps.devDeps[npmPackageName];
+      if (!monorepoDepVersion) {
+        errors.push(`- ${npmPackageName}`);
+        return;
+      }
+      deps[npmPackageName] = '^' + monorepoDepVersion.replace(/[\^~]/, '');
     });
 
     if (errors.length > 0) {

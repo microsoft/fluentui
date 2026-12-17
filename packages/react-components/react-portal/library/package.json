@@ -12,9 +12,9 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@fluentui/react-shared-contexts": "^9.26.5",
-    "@fluentui/react-tabster": "^9.26.20",
-    "@fluentui/react-utilities": "^9.27.1",
+    "@fluentui/react-shared-contexts": "workspace:^",
+    "@fluentui/react-tabster": "workspace:^",
+    "@fluentui/react-utilities": "workspace:^",
     "@griffel/react": "^1.5.32",
     "@swc/helpers": "^0.5.1"
   },

@@ -19,8 +19,8 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@fluentui/react-motion": "*",
-    "@fluentui/react-utilities": "*",
+    "@fluentui/react-motion": "workspace:^",
+    "@fluentui/react-utilities": "workspace:^",
     "@swc/helpers": "^0.5.1"
   },
   "peerDependencies": {
