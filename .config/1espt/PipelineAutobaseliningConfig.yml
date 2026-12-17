@@ -149,3 +149,12 @@ pipelines:
           lastModifiedDate: 2026-12-17
         roslyn:
           lastModifiedDate: 2026-12-17
+  38835:
+    retail:
+      binary:
+        binskim:
+          lastModifiedDate: 2026-12-17
+        spotbugs:
+          lastModifiedDate: 2026-12-17
+        roslyn:
+          lastModifiedDate: 2026-12-17
