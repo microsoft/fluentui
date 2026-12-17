@@ -447,6 +447,8 @@ export class BaseAnchor extends FASTElement {
     controlAriaOwns?: string | null;
     controlAriaRelevant?: 'additions' | 'additions text' | 'all' | 'removals' | 'text' | string | null;
     controlAriaRoledescription?: string | null;
+    // (undocumented)
+    disconnectedCallback(): void;
     download?: string;
     // @internal
     static readonly elementIdentity = "link";
