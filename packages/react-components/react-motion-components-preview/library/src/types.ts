@@ -55,10 +55,10 @@ export type PresenceEasing = {
  */
 export type PresenceDelay = {
   /** Time (ms) to delay the enter transition. */
-  delay?: number;
+  delay?: EffectTiming['delay'];
 
   /** Time (ms) to delay the exit transition. Defaults to the `delay` param for symmetry. */
-  exitDelay?: number;
+  exitDelay?: EffectTiming['delay'];
 };
 
 /**

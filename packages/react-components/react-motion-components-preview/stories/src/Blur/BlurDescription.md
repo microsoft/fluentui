@@ -24,4 +24,4 @@ The root enters from `fromRadius` to `inRadius` and exits from `inRadius` to `to
 </Blur.Out>
 ```
 
-Blur includes a fade by default. Set `animateOpacity={false}` for blur-only playback. Both one-way components accept `duration`, `easing`, and `delay`; explicit exit-prefixed timing on `.Out` takes precedence. Finishing `.Out` does not unmount its child.
+Blur includes a fade by default. Set `animateOpacity={false}` for blur-only playback. Both one-way components accept `duration`, `easing`, and `delay` (mapping onto exit timing on `.Out`). Finishing `.Out` does not unmount its child.

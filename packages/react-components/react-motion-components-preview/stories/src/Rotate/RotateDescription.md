@@ -24,4 +24,4 @@ The root enters from `fromAngle` to `inAngle` and exits from `inAngle` to `toAng
 </Rotate.Out>
 ```
 
-Rotation includes a fade by default. Set `animateOpacity={false}` for rotation-only playback. Both one-way components accept `duration`, `easing`, and `delay`; explicit exit-prefixed timing on `.Out` takes precedence. Finishing `.Out` does not unmount its child.
+Rotation includes a fade by default. Set `animateOpacity={false}` for rotation-only playback. Both one-way components accept `duration`, `easing`, and `delay` (mapping onto exit timing on `.Out`). Finishing `.Out` does not unmount its child.
