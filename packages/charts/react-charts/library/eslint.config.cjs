@@ -25,6 +25,10 @@ module.exports = [
     },
   },
   {
+    files: ['scripts/browser/**/*.ts'],
+    rules: { '@fluentui/react-components/enforce-use-client': 'off' },
+  },
+  {
     files: ['src/**/*.{ts,tsx}'],
     rules: {
       '@typescript-eslint/naming-convention': 'warn',

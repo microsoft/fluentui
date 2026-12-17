@@ -6,6 +6,10 @@
   "tags": ["platform:web", "vNext", "charting"],
   "implicitDependencies": [],
   "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": { "cwd": "{projectRoot}", "command": "yarn run -T eslint src scripts/browser" }
+    },
     "test-browser:line-pointer": {
       "executor": "nx:run-commands",
       "cache": false,
