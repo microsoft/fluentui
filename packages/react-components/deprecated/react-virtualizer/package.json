@@ -29,6 +29,7 @@
     }
   },
   "beachball": {
+    "tag": "alpha",
     "disallowedChangeTypes": [
       "major",
       "minor",
@@ -37,6 +38,9 @@
       "preminor",
       "prepatch"
     ]
+  },
+  "publishConfig": {
+    "tag": "alpha"
   },
   "exports": {
     ".": {
