@@ -1,4 +1,10 @@
 import { execSync } from 'child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+
+import { getAllPackageInfo } from '@fluentui/scripts-monorepo';
+import * as semver from 'semver';
 
 import headlessConfig from './release-headless.config';
 import toolsConfig from './release-tools.config';
@@ -20,6 +26,10 @@ describe(`beachball configs`, () => {
     throw new Error('Expected the shared Beachball config to define a precommit hook');
   }
 
+  beforeAll(() => {
+    jest.spyOn(console, 'log').mockImplementation();
+  });
+
   beforeEach(() => {
     execSyncMock.mockReset();
     execSyncMock.mockReturnValue(Buffer.from(''));
@@ -28,12 +38,13 @@ describe(`beachball configs`, () => {
   it(`should generate shared config`, () => {
     expect(sharedConfig).toEqual({
       access: 'public',
-      branch: 'origin/master',
+      branch: 'master',
       changehint: "Run 'yarn change' to generate a change file",
       commit: false,
       disallowedChangeTypes: ['major'],
       generateChangelog: true,
       hooks: {
+        prepublish: expect.any(Function),
         precommit: expect.any(Function),
       },
       ignorePatterns: [
@@ -61,8 +72,6 @@ describe(`beachball configs`, () => {
         '**/SPEC*.md',
         '**/tests/**',
       ],
-      registry: 'https://registry.npmjs.org',
-      tag: 'latest',
       changelog: {
         customRenderers: {
           renderEntry: expect.any(Function),
@@ -97,31 +106,47 @@ describe(`beachball configs`, () => {
   });
 
   it(`should generate v8 release config`, () => {
-    expect(v8Config.scope).toEqual(
-      expect.arrayContaining([
-        'packages/azure-themes',
-        'packages/cra-template',
-        'packages/date-time-utilities',
-        'packages/example-data',
-        'packages/fluent2-theme',
-        'packages/font-icons-mdl2',
-        'packages/foundation-legacy',
-        'packages/merge-styles',
-        'packages/react',
-        'packages/react-date-time',
-        'packages/react-docsite-components',
-        'packages/react-examples',
-        'packages/react-experiments',
-        'packages/react-file-type-icons',
-        'packages/react-focus',
-        'packages/react-hooks',
-        'packages/scheme-utilities',
-        'packages/set-version',
-        'packages/style-utilities',
-        'packages/theme-samples',
-        'packages/utilities',
-      ]),
-    );
+    expect([...v8Config.scope].sort()).toEqual([
+      'packages/api-docs',
+      'packages/azure-themes',
+      'packages/charts/chart-utilities',
+      'packages/charts/react-charting',
+      'packages/codemods',
+      'packages/common-styles',
+      'packages/cra-template',
+      'packages/date-time-utilities',
+      'packages/dom-utilities',
+      'packages/example-data',
+      'packages/fluent2-theme',
+      'packages/font-icons-mdl2',
+      'packages/foundation-legacy',
+      'packages/jest-serializer-merge-styles',
+      'packages/keyboard-key',
+      'packages/merge-styles',
+      'packages/monaco-editor',
+      'packages/public-docsite-setup',
+      'packages/react',
+      'packages/react-cards',
+      'packages/react-date-time',
+      'packages/react-docsite-components',
+      'packages/react-experiments',
+      'packages/react-file-type-icons',
+      'packages/react-focus',
+      'packages/react-hooks',
+      'packages/react-icon-provider',
+      'packages/react-icons-mdl2',
+      'packages/react-icons-mdl2-branded',
+      'packages/react-monaco-editor',
+      'packages/react-window-provider',
+      'packages/scheme-utilities',
+      'packages/set-version',
+      'packages/style-utilities',
+      'packages/test-utilities',
+      'packages/theme',
+      'packages/theme-samples',
+      'packages/utilities',
+      'packages/webpack-utilities',
+    ]);
 
     // Ensure that no vNext packages are included in the v8 release
     expect(v8Config.scope.some(scope => scope.startsWith('packages/react-components'))).toBe(false);
@@ -147,9 +172,10 @@ describe(`beachball configs`, () => {
   });
 
   it(`should generate web-components release config`, () => {
-    expect(webComponentsConfig.scope).toEqual(
-      expect.arrayContaining(['apps/vr-tests-web-components', 'packages/web-components']),
-    );
+    expect([...webComponentsConfig.scope].sort()).toEqual([
+      'packages/charts/chart-web-components',
+      'packages/web-components',
+    ]);
 
     expect(webComponentsConfig.changelog).toEqual(sharedConfig.changelog);
   });
@@ -193,5 +219,95 @@ describe(`beachball configs`, () => {
     expect(hasToolsTag).toBe(false);
 
     expect(toolsConfig.changelog).toEqual(sharedConfig.changelog);
+  });
+});
+
+describe('prerelease package tags', () => {
+  const prereleasePackages = Object.values(getAllPackageInfo()).filter(
+    ({ packageJson }) =>
+      !packageJson.private &&
+      // this means the package is about to be promoted to stable
+      !packageJson.beachball?.disallowedChangeTypes?.includes('prerelease') &&
+      semver.prerelease(packageJson.version),
+  );
+
+  // Any prerelease package must explicitly declare its prerelease tag in both `beachball.tag`
+  // (for beachball) and `publishConfig.tag` (for ESRP publishing). The duplication is unfortunate,
+  // but it's trivially validated here and is the easiest way to ensure the same tag is used
+  // in both contexts. (shared.config.ts also removes the )
+  it.each(prereleasePackages)(
+    '$packageJson.name configures the prerelease tag for Beachball and ESRP',
+    ({ packageJson }) => {
+      const tag = packageJson.beachball?.tag;
+      expect(tag).toEqual(expect.any(String));
+      expect(packageJson.publishConfig).toEqual(expect.objectContaining({ tag }));
+    },
+  );
+
+  // See comment in shared.config.ts for why this is needed
+  describe('prepublish hook', () => {
+    const prepublish = sharedConfig.hooks.prepublish;
+    if (!prepublish) {
+      throw new Error('Expected the shared Beachball config to define a prepublish hook');
+    }
+
+    const packageJson = {
+      name: '@fluentui/test-release-tags',
+      version: '9.0.0-beta.1',
+      beachball: { tag: 'beta' },
+      publishConfig: { tag: 'beta', access: 'public' },
+    };
+    let packageRoot: string;
+    let packageJsonPath: string;
+
+    beforeEach(() => {
+      jest.replaceProperty(process, 'env', { ...process.env, RELEASE_TYPE: 'nightly' });
+      packageRoot = mkdtempSync(join(tmpdir(), 'fluentui-release-tags-'));
+      packageJsonPath = join(packageRoot, 'package.json');
+      writeFileSync(packageJsonPath, JSON.stringify(packageJson, null, 2));
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+      rmSync(packageRoot, { recursive: true, force: true });
+    });
+
+    it.each(['nightly', 'experimental'])('removes only publishConfig.tag for %s releases', releaseType => {
+      process.env.RELEASE_TYPE = releaseType;
+
+      prepublish(packageRoot, packageJson.name, packageJson.version, {});
+
+      expect(JSON.parse(readFileSync(packageJsonPath, 'utf8'))).toEqual({
+        ...packageJson,
+        publishConfig: { access: 'public' },
+      });
+    });
+
+    it.each(['official', undefined])('leaves package tags unchanged for RELEASE_TYPE=%s', releaseType => {
+      if (releaseType === undefined) {
+        delete process.env.RELEASE_TYPE;
+      } else {
+        process.env.RELEASE_TYPE = releaseType;
+      }
+
+      prepublish(packageRoot, packageJson.name, packageJson.version, {});
+
+      expect(JSON.parse(readFileSync(packageJsonPath, 'utf8'))).toEqual(packageJson);
+    });
+
+    it.each([undefined, { access: 'public' }])(
+      'leaves a package without a publishConfig.tag unchanged (%j)',
+      publishConfig => {
+        const untaggedPackage = { ...packageJson, publishConfig };
+        if (publishConfig === undefined) {
+          delete untaggedPackage.publishConfig;
+        }
+        writeFileSync(packageJsonPath, JSON.stringify(untaggedPackage, null, 2));
+
+        prepublish(packageRoot, packageJson.name, packageJson.version, {});
+
+        expect(JSON.parse(readFileSync(packageJsonPath, 'utf8'))).toEqual(untaggedPackage);
+      },
+    );
   });
 });
