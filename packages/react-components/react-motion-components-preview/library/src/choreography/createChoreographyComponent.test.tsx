@@ -8,6 +8,7 @@ import { hold, layer, sequence, stagger } from './choreography';
 import { createChoreographyComponent, createChoreographyPresenceComponent } from './createChoreographyComponent';
 import { createSequenceComponent } from './createSequenceComponent';
 import { createStaggerComponent, createStaggerPresenceComponent } from './createStaggerComponent';
+import type { CreateChoreographyPresenceOptions } from './types';
 
 type MockAnimation = {
   persist: jest.Mock;
@@ -678,6 +679,107 @@ describe('choreography and stagger component factories', () => {
         </InferredSequence>,
       ];
       expect(inferenceChecks).toHaveLength(6);
+
+      // Flat callback annotations (including element/index/count without intersection) work cleanly
+      const FlatStagger = createStaggerComponent(
+        ({ element, index, count, distance }: { element: Element; index: number; count: number; distance: number }) =>
+          slideIn({ from: { y: `${(index + count) * distance + element.tagName.length}px` }, duration: 150 }),
+      );
+      const FlatSequence = createSequenceComponent(
+        ({ element, stepDuration }: { element: HTMLElement; stepDuration?: number }) => [
+          fadeIn({ duration: stepDuration ?? element.tagName.length * 50 }),
+        ],
+      );
+      const flatElements = [
+        <FlatStagger key="flat-stagger" distance={4}>
+          <div />
+        </FlatStagger>,
+        <FlatSequence key="flat-seq">
+          <div />
+        </FlatSequence>,
+        <FlatSequence key="flat-seq-opt" stepDuration={120}>
+          <div />
+        </FlatSequence>,
+      ];
+      expect(flatElements).toHaveLength(3);
+
+      // Reserved factory keys are rejected on callbacks (inferred required/optional and explicit type args)
+      const reservedKeyChecks = [
+        () =>
+          createSequenceComponent(
+            // @ts-expect-error -- `gap` is consumed by createSequenceComponent and stripped from callback params
+            ({ gap }: { gap: number }) => [fadeIn({ duration: gap })],
+          ),
+        () =>
+          createSequenceComponent(
+            // @ts-expect-error -- optional `gap` is also rejected on sequence callbacks
+            ({ gap = 10 }: { gap?: number }) => [fadeIn({ duration: gap })],
+          ),
+        () =>
+          createSequenceComponent<{ duration?: number; gap?: string }>(
+            // @ts-expect-error -- explicit type arg declaring reserved `gap` is rejected
+            ({ duration = 100 }) => [fadeIn({ duration })],
+          ),
+        () =>
+          createStaggerComponent(
+            // @ts-expect-error -- `startInterval` is consumed by createStaggerComponent and stripped from callback params
+            ({ startInterval }: { startInterval: number }) => fadeIn({ duration: startInterval }),
+          ),
+        () =>
+          createStaggerComponent<{ duration?: number; startInterval?: string }>(
+            // @ts-expect-error -- explicit type arg declaring reserved `startInterval` is rejected
+            ({ duration = 100 }) => fadeIn({ duration }),
+          ),
+        () =>
+          createStaggerPresenceComponent(
+            // @ts-expect-error -- `exitOrder` is consumed by createStaggerPresenceComponent and stripped from callback params
+            ({ exitOrder }: { exitOrder: 'forward' | 'reverse' }) => ({
+              enter: fadeIn({ duration: exitOrder === 'reverse' ? 100 : 200 }),
+              exit: fadeOut({ duration: 100 }),
+            }),
+          ),
+      ];
+      expect(reservedKeyChecks).toHaveLength(6);
+    });
+
+    it('preserves directional types when createChoreographyPresenceComponent receives a typed options variable', () => {
+      type FullParams = { enterDuration?: number; exitDuration?: number };
+      type InParams = { duration?: number };
+      type OutParams = { duration?: number };
+
+      const savedOptions: CreateChoreographyPresenceOptions<FullParams, InParams, OutParams> = {
+        mapInParams: ({ duration }: InParams): FullParams => ({ enterDuration: duration }),
+        mapOutParams: ({ duration }: OutParams): FullParams => ({ exitDuration: duration }),
+      };
+
+      const SavedPresence = createChoreographyPresenceComponent(
+        ({ enterDuration = 150, exitDuration = 200 }: { element: HTMLElement } & FullParams) => ({
+          enter: fadeIn({ duration: enterDuration }),
+          exit: fadeOut({ duration: exitDuration }),
+        }),
+        savedOptions,
+      );
+
+      mockAnimate.animateSpy.mockClear();
+      render(
+        <SavedPresence.Out duration={95}>
+          <div />
+        </SavedPresence.Out>,
+      );
+      expect(mockAnimate.animateSpy).toHaveBeenCalledTimes(1);
+      expect(mockAnimate.animateSpy.mock.calls[0][1].duration).toBe(95);
+
+      const savedTypeChecks = [
+        // @ts-expect-error -- SavedPresence.In accepts InParams (`duration`), not FullParams (`exitDuration`)
+        <SavedPresence.In key="saved-in-bad" exitDuration={100}>
+          <div />
+        </SavedPresence.In>,
+        // @ts-expect-error -- SavedPresence.Out accepts OutParams (`duration`), not FullParams (`enterDuration`)
+        <SavedPresence.Out key="saved-out-bad" enterDuration={100}>
+          <div />
+        </SavedPresence.Out>,
+      ];
+      expect(savedTypeChecks).toHaveLength(2);
     });
   });
 
@@ -760,9 +862,9 @@ describe('choreography and stagger component factories', () => {
       ]);
     });
 
-    it('passes matched Element (including SVGElement) to stagger item callbacks and omits reserved factory keys from custom params', () => {
+    it('passes matched Element (including SVGElement) to stagger item callbacks and preserves numeric factory params', () => {
       const seenTags: string[] = [];
-      const SvgStagger = createStaggerComponent<{ duration?: number; startInterval?: string }>(
+      const SvgStagger = createStaggerComponent<{ duration?: number }>(
         ({ element, index, count, duration = 120 }) => {
           // Verify element is typed as Element (accepts SVGElement without HTMLElement cast)
           const el: Element = element;
@@ -789,8 +891,7 @@ describe('choreography and stagger component factories', () => {
         [40, 150],
       ]);
 
-      // Verify createSequenceComponent omits reserved `gap` key from custom MotionParams so numeric SequenceParams.gap wins
-      const CustomSeq = createSequenceComponent<{ duration?: number; gap?: string }>(({ duration = 100 }) => [
+      const CustomSeq = createSequenceComponent<{ duration?: number }>(({ duration = 100 }) => [
         fadeIn({ duration }),
         fadeOut({ duration }),
       ]);

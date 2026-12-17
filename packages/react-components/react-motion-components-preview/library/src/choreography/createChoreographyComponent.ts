@@ -72,18 +72,6 @@ export function createChoreographyComponent<MotionParams extends Record<string, 
 }
 
 /**
- * Creates a bidirectional presence motion component (with `.In` and `.Out` directional variants) from a
- * `PresenceChoreographyMotion` POJO (`{ enter, exit }`) or a dynamic function returning one.
- *
- * Each edge can mix root-element atoms, targeted `MotionLayer`s, and `StaggerMotion` groups in a single definition.
- * Both `enter` and `exit` edges must resolve to finite active durations so initial-mount `.finish()`,
- * `MotionBehaviourProvider value="skip"`, and `unmountOnExit` behave deterministically.
- */
-export function createChoreographyPresenceComponent<MotionParams extends Record<string, MotionParam> = {}>(
-  value: PresenceChoreographyMotion | PresenceChoreographyMotionFn<MotionParams>,
-  options?: CreateChoreographyOptions,
-): PresenceComponent<MotionParams>;
-/**
  * Creates a bidirectional presence choreography component with directional parameter adapters for `.In` and `.Out`.
  */
 export function createChoreographyPresenceComponent<
@@ -94,6 +82,18 @@ export function createChoreographyPresenceComponent<
   value: PresenceChoreographyMotionFn<MotionParams>,
   options: CreateChoreographyPresenceOptions<MotionParams, InParams, OutParams>,
 ): PresenceComponent<MotionParams, InParams, OutParams>;
+/**
+ * Creates a bidirectional presence motion component (with `.In` and `.Out` directional variants) from a
+ * `PresenceChoreographyMotion` POJO (`{ enter, exit }`) or a dynamic function returning one.
+ *
+ * Each edge can mix root-element atoms, targeted `MotionLayer`s, and `StaggerMotion` groups in a single definition.
+ * Both `enter` and `exit` edges must resolve to finite active durations so initial-mount `.finish()`,
+ * `MotionBehaviourProvider value="skip"`, and `unmountOnExit` behave deterministically.
+ */
+export function createChoreographyPresenceComponent<MotionParams extends Record<string, MotionParam> = {}>(
+  value: PresenceChoreographyMotion | PresenceChoreographyMotionFn<MotionParams>,
+  options?: CreateChoreographyOptions & { readonly mapInParams?: never; readonly mapOutParams?: never },
+): PresenceComponent<MotionParams>;
 export function createChoreographyPresenceComponent<
   MotionParams extends Record<string, MotionParam> = {},
   InParams extends Record<string, MotionParam> = MotionParams,

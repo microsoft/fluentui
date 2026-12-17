@@ -310,10 +310,12 @@ function projectKeyframes(keyframes: readonly Keyframe[], allowedProps: Readonly
     }
     const frame = keyframes[i];
     const nextFrame: Keyframe = {};
-    if (frame.offset !== undefined) {
+    if (frame.offset !== undefined && frame.offset !== null) {
       nextFrame.offset = frame.offset;
     } else if (computedOffsets !== undefined) {
       nextFrame.offset = computedOffsets[i];
+    } else if (frame.offset === null) {
+      nextFrame.offset = null;
     }
     if (frame.easing !== undefined) {
       nextFrame.easing = frame.easing;
@@ -745,11 +747,56 @@ function normalizeNormalFills(orderedEntries: readonly LoweredEntry[]): LoweredE
 }
 
 function buildEffectiveReducedOptions(atom: AtomMotion): NonNullable<AtomMotion['reducedMotion']> {
-  const { keyframes: _k, reducedMotion, target: _t, ...normalOptions } = atom;
+  const { keyframes, reducedMotion, target: _t, ...normalOptions } = atom;
   return {
     ...normalOptions,
+    keyframes,
     ...(reducedMotion ?? { duration: DEFAULT_REDUCED_MOTION_DURATION }),
   };
+}
+
+function createNoopReducedMotion(atom: AtomMotion): NonNullable<AtomMotion['reducedMotion']> {
+  return {
+    keyframes: [],
+    duration: 0,
+    delay: 0,
+    ...(atom.endDelay !== undefined ? { endDelay: 0 } : {}),
+    iterations: 1,
+    fill: 'none',
+  };
+}
+
+function createReducedOnlyCompanion(
+  target: AtomMotion['target'],
+  reducedMotion: NonNullable<AtomMotion['reducedMotion']>,
+): AtomMotion {
+  return {
+    ...(target !== undefined ? { target } : {}),
+    keyframes: [],
+    duration: 0,
+    delay: 0,
+    iterations: 1,
+    fill: 'none',
+    reducedMotion,
+  };
+}
+
+function getInvertedPropertySet(
+  invertedByTarget: Map<TargetKey, Map<string, Set<string>>>,
+  canonicalElement: TargetKey,
+  pseudoElement: string,
+): Set<string> {
+  let byPseudo = invertedByTarget.get(canonicalElement);
+  if (byPseudo === undefined) {
+    byPseudo = new Map<string, Set<string>>();
+    invertedByTarget.set(canonicalElement, byPseudo);
+  }
+  let props = byPseudo.get(pseudoElement);
+  if (props === undefined) {
+    props = new Set<string>();
+    byPseudo.set(pseudoElement, props);
+  }
+  return props;
 }
 
 function normalizeReducedMotionFills(entries: readonly LoweredEntry[]): AtomMotion[] {
@@ -759,6 +806,7 @@ function normalizeReducedMotionFills(entries: readonly LoweredEntry[]): AtomMoti
 
   const seenReduced = new Map<TargetKey, Map<string, Map<string, number>>>();
   const companions = new Map<number, AtomMotion>();
+  const reducedPropsByIdx = new Map<number, readonly string[]>();
   const updatedAtoms = entries.map(entry => entry.atom);
 
   for (const { entry, idx } of indexed) {
@@ -768,6 +816,7 @@ function normalizeReducedMotionFills(entries: readonly LoweredEntry[]): AtomMoti
     if (props.length === 0) {
       continue;
     }
+    reducedPropsByIdx.set(idx, props);
 
     const seenProps = getSeenPropertyMap(seenReduced, entry.canonicalElement, entry.reducedPseudoElement);
     const repeated = new Set<string>();
@@ -829,28 +878,89 @@ function normalizeReducedMotionFills(entries: readonly LoweredEntry[]): AtomMoti
         fill: strippedReducedFill,
       },
     };
-    companions.set(idx, {
-      ...(atom.target !== undefined ? { target: atom.target } : {}),
-      keyframes: [],
-      duration: 0,
-      delay: 0,
-      iterations: 1,
-      reducedMotion: {
+    companions.set(
+      idx,
+      createReducedOnlyCompanion(atom.target, {
         ...effectiveReduced,
         keyframes: projectKeyframes(reducedKeyframes, fresh),
         fill: baseReducedFill,
-      },
-    });
+      }),
+    );
+  }
+
+  // Detect any (canonicalElement, reducedPseudoElement, prop) whose reduced-motion chronological order
+  // inverts normal atom order. In WAAPI, later-created animations win composite priority when both fill
+  // forwards, so inverted entries emit reduced-only companions in chronological reducedStartTime order.
+  const maxNormalIdxSeen = new Map<TargetKey, Map<string, Map<string, number>>>();
+  const invertedByTarget = new Map<TargetKey, Map<string, Set<string>>>();
+  let hasReducedOrderInversion = false;
+
+  for (const { entry, idx } of indexed) {
+    const props = reducedPropsByIdx.get(idx);
+    if (props === undefined) {
+      continue;
+    }
+    const maxIdxMap = getSeenPropertyMap(maxNormalIdxSeen, entry.canonicalElement, entry.reducedPseudoElement);
+    for (const prop of props) {
+      const prevMax = maxIdxMap.get(prop);
+      if (prevMax !== undefined && idx < prevMax) {
+        getInvertedPropertySet(invertedByTarget, entry.canonicalElement, entry.reducedPseudoElement).add(prop);
+        hasReducedOrderInversion = true;
+      }
+      if (prevMax === undefined || idx > prevMax) {
+        maxIdxMap.set(prop, idx);
+      }
+    }
+  }
+
+  if (!hasReducedOrderInversion) {
+    const atoms: AtomMotion[] = [];
+    for (let i = 0; i < updatedAtoms.length; i += 1) {
+      atoms.push(updatedAtoms[i]);
+      const companion = companions.get(i);
+      if (companion !== undefined) {
+        atoms.push(companion);
+      }
+    }
+    return atoms;
+  }
+
+  const reorderedIndices = new Set<number>();
+  for (const { entry, idx } of indexed) {
+    const props = reducedPropsByIdx.get(idx);
+    const invertedProps = invertedByTarget.get(entry.canonicalElement)?.get(entry.reducedPseudoElement);
+    if (props !== undefined && invertedProps !== undefined && props.some(prop => invertedProps.has(prop))) {
+      reorderedIndices.add(idx);
+    }
   }
 
   const atoms: AtomMotion[] = [];
   for (let i = 0; i < updatedAtoms.length; i += 1) {
-    atoms.push(updatedAtoms[i]);
-    const companion = companions.get(i);
+    if (reorderedIndices.has(i)) {
+      atoms.push({
+        ...updatedAtoms[i],
+        reducedMotion: createNoopReducedMotion(updatedAtoms[i]),
+      });
+    } else {
+      atoms.push(updatedAtoms[i]);
+      const companion = companions.get(i);
+      if (companion !== undefined) {
+        atoms.push(companion);
+      }
+    }
+  }
+
+  for (const { idx } of indexed) {
+    if (!reorderedIndices.has(idx)) {
+      continue;
+    }
+    atoms.push(createReducedOnlyCompanion(updatedAtoms[idx].target, buildEffectiveReducedOptions(updatedAtoms[idx])));
+    const companion = companions.get(idx);
     if (companion !== undefined) {
       atoms.push(companion);
     }
   }
+
   return atoms;
 }
 

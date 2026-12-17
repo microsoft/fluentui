@@ -12,8 +12,6 @@ import type {
   CreateStaggerOptions,
   CreateStaggerPresenceOptions,
   MotionLayer,
-  StaggerItemMotionFn,
-  StaggerItemPresenceMotionFn,
   StaggerParams,
   StaggerPresenceParams,
 } from './types';
@@ -27,15 +25,36 @@ const DEFAULT_STAGGER_TARGET = ':scope > *';
  *
  * Accepts either a static `AtomMotion | AtomMotion[]` or a per-item function receiving `{ element, index, count, ...params }`.
  */
-export function createStaggerComponent<Extra extends Record<string, MotionParam> = {}>(
-  itemMotion: AtomMotion | readonly AtomMotion[] | StaggerItemMotionFn<Extra>,
+export function createStaggerComponent<
+  Params extends {
+    [K in keyof Params]: K extends 'element' ? Element : K extends 'index' | 'count' ? number : MotionParam;
+  } = {},
+>(
+  itemMotion: (
+    | AtomMotion
+    | readonly AtomMotion[]
+    | ((params: { element: Element; index: number; count: number } & Params) => AtomMotion | readonly AtomMotion[])
+  ) &
+    (keyof Params & keyof StaggerParams extends never ? unknown : never),
   options?: CreateStaggerOptions,
-): MotionComponent<StaggerParams & Omit<Extra, keyof StaggerParams | 'index' | 'count' | 'element'>> {
+): MotionComponent<
+  StaggerParams & {
+    [K in keyof Params as Exclude<K, keyof StaggerParams | 'index' | 'count' | 'element'>]: Extract<
+      Params[K],
+      MotionParam
+    >;
+  }
+> {
   const defaultStartInterval = options?.defaultStartInterval ?? DEFAULT_STAGGER_INTERVAL;
   const defaultOrder = options?.defaultOrder ?? 'forward';
   const defaultTarget = options?.defaultTarget ?? DEFAULT_STAGGER_TARGET;
 
-  type ComponentParams = StaggerParams & Omit<Extra, keyof StaggerParams | 'index' | 'count' | 'element'>;
+  type ComponentParams = StaggerParams & {
+    [K in keyof Params as Exclude<K, keyof StaggerParams | 'index' | 'count' | 'element'>]: Extract<
+      Params[K],
+      MotionParam
+    >;
+  };
 
   return createChoreographyComponent<ComponentParams>(
     ({ element, startInterval = defaultStartInterval, order = defaultOrder, target = defaultTarget, ...rest }) => {
@@ -44,7 +63,7 @@ export function createStaggerComponent<Extra extends Record<string, MotionParam>
           rootElement: element,
           resolveTarget: options?.resolveTarget,
         });
-        const itemParams = rest as unknown as Extra;
+        const itemParams = rest as unknown as Params;
         const members = targets.map((targetElement, index) =>
           layer(
             targetElement,
@@ -75,19 +94,47 @@ export function createStaggerComponent<Extra extends Record<string, MotionParam>
  *
  * Accepts either a static `PresenceMotion` or a per-item function receiving `{ element, index, count, ...params }`.
  */
-export function createStaggerPresenceComponent<Extra extends Record<string, MotionParam> = {}>(
-  itemMotion: PresenceMotion | StaggerItemPresenceMotionFn<Extra>,
+export function createStaggerPresenceComponent<
+  Params extends {
+    [K in keyof Params]: K extends 'element' ? Element : K extends 'index' | 'count' ? number : MotionParam;
+  } = {},
+>(
+  itemMotion: (
+    | PresenceMotion
+    | ((params: { element: Element; index: number; count: number } & Params) => PresenceMotion)
+  ) &
+    (keyof Params & keyof StaggerPresenceParams extends never ? unknown : never),
   options?: CreateStaggerPresenceOptions,
 ): PresenceComponent<
-  StaggerPresenceParams & Omit<Extra, keyof StaggerPresenceParams | 'index' | 'count' | 'element'>,
-  StaggerParams & Omit<Extra, keyof StaggerPresenceParams | 'index' | 'count' | 'element'>,
-  StaggerParams & Omit<Extra, keyof StaggerPresenceParams | 'index' | 'count' | 'element'>
+  StaggerPresenceParams & {
+    [K in keyof Params as Exclude<K, keyof StaggerPresenceParams | 'index' | 'count' | 'element'>]: Extract<
+      Params[K],
+      MotionParam
+    >;
+  },
+  StaggerParams & {
+    [K in keyof Params as Exclude<K, keyof StaggerPresenceParams | 'index' | 'count' | 'element'>]: Extract<
+      Params[K],
+      MotionParam
+    >;
+  },
+  StaggerParams & {
+    [K in keyof Params as Exclude<K, keyof StaggerPresenceParams | 'index' | 'count' | 'element'>]: Extract<
+      Params[K],
+      MotionParam
+    >;
+  }
 > {
   const defaultStartInterval = options?.defaultStartInterval ?? DEFAULT_STAGGER_INTERVAL;
   const defaultOrder = options?.defaultOrder ?? 'forward';
   const defaultTarget = options?.defaultTarget ?? DEFAULT_STAGGER_TARGET;
 
-  type CustomExtra = Omit<Extra, keyof StaggerPresenceParams | 'index' | 'count' | 'element'>;
+  type CustomExtra = {
+    [K in keyof Params as Exclude<K, keyof StaggerPresenceParams | 'index' | 'count' | 'element'>]: Extract<
+      Params[K],
+      MotionParam
+    >;
+  };
   type FullParams = StaggerPresenceParams & CustomExtra;
   type DirectionalParams = StaggerParams & CustomExtra;
 
@@ -105,7 +152,7 @@ export function createStaggerPresenceComponent<Extra extends Record<string, Moti
           rootElement: element,
           resolveTarget: options?.resolveTarget,
         });
-        const itemParams = rest as unknown as Extra;
+        const itemParams = rest as unknown as Params;
         const enterMembers: MotionLayer[] = [];
         const exitMembers: MotionLayer[] = [];
 

@@ -605,5 +605,90 @@ describe('choreography POJO builders and lowering', () => {
       expect(atoms3[2].reducedMotion?.delay).toBe(50);
       expect(atoms3[2].reducedMotion?.keyframes).toEqual([{ transform: 'scale(1)' }, { transform: 'scale(0.9)' }]);
     });
+
+    it('materializes computed WAAPI offsets when splitting mixed keyframes with explicit offset: null', () => {
+      const mixedNullOffset: AtomMotion = {
+        keyframes: [
+          { opacity: 1, offset: null },
+          { transform: 'translateY(12px)', offset: null },
+          { opacity: 0, transform: 'translateY(24px)', offset: null },
+        ],
+        duration: 300,
+      };
+      const atoms = resolveChoreography(sequence([entrance, mixedNullOffset]));
+      // Step 2 splits into repeated `opacity` (drops middle frame -> must materialize offset 0, 1)
+      // and fresh `transform` (drops first frame -> must materialize offset 0.5, 1).
+      expect(atoms).toHaveLength(3);
+      expect(atoms[1].keyframes).toEqual([
+        { opacity: 1, offset: 0 },
+        { opacity: 0, offset: 1 },
+      ]);
+      expect(atoms[2].keyframes).toEqual([
+        { transform: 'translateY(12px)', offset: 0.5 },
+        { transform: 'translateY(24px)', offset: 1 },
+      ]);
+    });
+
+    it('preserves chronological WAAPI composite order when reducedMotion delays invert normal step order', () => {
+      const stepA: AtomMotion = {
+        keyframes: [{ opacity: 0 }, { opacity: 1 }],
+        duration: 100,
+        endDelay: 25,
+        reducedMotion: {
+          keyframes: [{ opacity: 0.2 }, { opacity: 0.9 }],
+          duration: 10,
+          delay: 50,
+        },
+      };
+      const stepB: AtomMotion = {
+        keyframes: [{ opacity: 1 }, { opacity: 0.3 }],
+        duration: 100,
+        reducedMotion: {
+          keyframes: [{ opacity: 1 }, { opacity: 0.4 }],
+          duration: 10,
+          delay: 10,
+        },
+      };
+
+      const atoms = resolveChoreography(sequence([stepA, stepB]));
+      // Normal playback stays in normal order (stepA at 0ms -> stepB at 125ms) with no-op reducedMotion.
+      expect(atoms).toHaveLength(4);
+      expect(atoms[0].delay).toBe(0);
+      expect(atoms[0].keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+      expect(atoms[0].reducedMotion).toEqual({
+        keyframes: [],
+        duration: 0,
+        delay: 0,
+        endDelay: 0,
+        iterations: 1,
+        fill: 'none',
+      });
+      expect(atoms[1].delay).toBe(125);
+      expect(atoms[1].keyframes).toEqual([{ opacity: 1 }, { opacity: 0.3 }]);
+      expect(atoms[1].reducedMotion).toEqual({
+        keyframes: [],
+        duration: 0,
+        delay: 0,
+        iterations: 1,
+        fill: 'none',
+      });
+
+      // Reduced-only companions are emitted in chronological reducedStartTime order (stepB@10ms before stepA@50ms)
+      // so stepB retains fill: 'both' for [0, 10) and stepA (the later reduced-motion step) drops backwards fill
+      // and wins final WAAPI composite priority.
+      expect(atoms[2].keyframes).toEqual([]);
+      expect(atoms[2].duration).toBe(0);
+      expect(atoms[2].fill).toBe('none');
+      expect(atoms[2].reducedMotion?.delay).toBe(10);
+      expect(atoms[2].reducedMotion?.fill).toBe('both');
+      expect(atoms[2].reducedMotion?.keyframes).toEqual([{ opacity: 1 }, { opacity: 0.4 }]);
+
+      expect(atoms[3].keyframes).toEqual([]);
+      expect(atoms[3].duration).toBe(0);
+      expect(atoms[3].fill).toBe('none');
+      expect(atoms[3].reducedMotion?.delay).toBe(50);
+      expect(atoms[3].reducedMotion?.fill).toBe('forwards');
+      expect(atoms[3].reducedMotion?.keyframes).toEqual([{ opacity: 0.2 }, { opacity: 0.9 }]);
+    });
   });
 });
