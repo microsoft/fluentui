@@ -443,6 +443,11 @@ export class BaseAnchor extends FASTElement {
     this.$fastController.subscribe(this);
   }
 
+  public disconnectedCallback(): void {
+    this.updateFocusVisibleState(false);
+    super.disconnectedCallback();
+  }
+
   /**
    * Sets the `focus-visible` state on the host element based on the internal anchor's `:focus-visible` state when
    * the internal anchor receives focus or loses it.
