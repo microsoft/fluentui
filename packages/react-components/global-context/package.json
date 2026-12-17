@@ -26,11 +26,15 @@
     }
   },
   "beachball": {
+    "tag": "beta",
     "disallowedChangeTypes": [
       "major",
       "minor",
       "patch"
     ]
+  },
+  "publishConfig": {
+    "tag": "beta"
   },
   "exports": {
     ".": {

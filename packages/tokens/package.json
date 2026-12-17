@@ -15,11 +15,15 @@
     "@swc/helpers": "^0.5.23"
   },
   "beachball": {
+    "tag": "alpha",
     "disallowedChangeTypes": [
       "major",
       "minor",
       "patch"
     ]
+  },
+  "publishConfig": {
+    "tag": "alpha"
   },
   "exports": {
     ".": {

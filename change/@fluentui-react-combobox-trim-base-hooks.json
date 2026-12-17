@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "perf: trim Combobox, Dropdown and Listbox base hooks",
+  "packageName": "@fluentui/react-combobox",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}
