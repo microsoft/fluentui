@@ -55,6 +55,20 @@ describe('MenuItem', () => {
     expect(document.activeElement).toBe(menuitem);
   });
 
+  it('should not scroll the item into view when it focuses the item on mousemove', () => {
+    // Arrange
+    const { getByRole } = render(<MenuItem>Item</MenuItem>);
+    const menuitem = getByRole('menuitem');
+    const focus = jest.spyOn(menuitem, 'focus');
+
+    // Act
+    fireEvent.mouseMove(menuitem);
+
+    // Assert
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
   it('should render submenu indicator icon if wrapped by menu trigger context', () => {
     // Arrange
     const slot = 'submenu';

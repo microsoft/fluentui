@@ -27,6 +27,32 @@ describe('MenuList', () => {
     });
   });
 
+  it('should not scroll the list when the hovered item is cut off by it', () => {
+    mount(
+      <div id="scroller" style={{ width: 'max-content', height: 90, overflowY: 'auto', border: '1px solid black' }}>
+        <MenuList>
+          {['Cut', 'Paste', 'Edit', 'Share', 'Delete'].map(item => (
+            <MenuItem key={item}>{item}</MenuItem>
+          ))}
+        </MenuList>
+      </div>,
+    );
+    cy.get('#scroller').then(([scroller]) => {
+      const scrollerBottom = scroller.getBoundingClientRect().bottom;
+      cy.get(menuItemSelector)
+        .eq(2)
+        .should(([item]) => {
+          // The scroller cuts the third item off at its bottom edge
+          const { top, bottom } = item.getBoundingClientRect();
+          expect(top).to.be.lessThan(scrollerBottom);
+          expect(bottom).to.be.greaterThan(scrollerBottom);
+        })
+        .trigger('mousemove', { scrollBehavior: false })
+        .should('be.focused');
+    });
+    cy.get('#scroller').should('have.prop', 'scrollTop', 0);
+  });
+
   describe('With nested submenus', () => {
     const Example = () => {
       return (

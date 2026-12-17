@@ -73,7 +73,9 @@ export const useMenuItemBase_unstable = (
         }),
         onMouseMove: useEventCallback(event => {
           if (event.currentTarget.ownerDocument.activeElement !== event.currentTarget) {
-            innerRef.current?.focus();
+            // The item is already under the pointer, so it needs no scrolling into view. Scrolling would move the list
+            // under the pointer, and in WebKit it can end a wheel scroll that has just started.
+            innerRef.current?.focus({ preventScroll: true });
           }
 
           props.onMouseMove?.(event);
