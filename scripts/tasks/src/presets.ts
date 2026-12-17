@@ -88,7 +88,7 @@ export function preset() {
 
     return parallel(
       condition('ts:commonjs', () => moduleFlag.cjs),
-      condition('ts:esm', () => moduleFlag.esm),
+      condition('ts:esm', () => moduleFlag.esm || moduleFlag.amd),
     );
   });
 

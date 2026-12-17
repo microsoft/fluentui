@@ -194,6 +194,25 @@ describe(`preset`, () => {
     });
   });
 
+  it.each([
+    { esm: false, cjs: false, amd: true },
+    { esm: false, cjs: true, amd: true },
+    { esm: false, cjs: true, amd: false },
+    { esm: true, cjs: false, amd: false },
+  ])(`should compile the required inputs for --module %j`, module => {
+    setup({ module });
+
+    expect(resolveTask('ts:compile')).toEqual({
+      parallel: [
+        `ts:commonjs (${module.cjs ? 'enabled' : 'disabled'})`,
+        `ts:esm (${module.esm || module.amd ? 'enabled' : 'disabled'})`,
+      ],
+    });
+    expect(resolveTask('ts:transpile')).toEqual({
+      series: ['ts:downlevel (enabled)', `ts:amd (${module.amd ? 'enabled' : 'disabled'})`],
+    });
+  });
+
   it(`should postprocess amd output`, () => {
     setup({ production: true });
 
