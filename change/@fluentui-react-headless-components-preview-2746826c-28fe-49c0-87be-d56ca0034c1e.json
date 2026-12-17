@@ -1,0 +1,6 @@
+{
+  "type": "none",
+  "comment": "Use workspace: versions for in-repo references (will be replaced during publish)",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "elcraig@microsoft.com"
+}

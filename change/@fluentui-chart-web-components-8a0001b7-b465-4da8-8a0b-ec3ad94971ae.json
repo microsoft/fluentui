@@ -1,0 +1,6 @@
+{
+  "type": "none",
+  "comment": "Use workspace: versions for in-repo references (will be replaced during publish)",
+  "packageName": "@fluentui/chart-web-components",
+  "email": "elcraig@microsoft.com"
+}
