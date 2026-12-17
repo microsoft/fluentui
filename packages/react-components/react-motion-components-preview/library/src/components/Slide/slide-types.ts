@@ -8,10 +8,10 @@ export type SlideParams = BasePresenceParams &
     /** Y translate before entering, or the starting Y translate on `.In`. Defaults to `'0px'`. */
     fromY?: string;
 
-    /** X translate while present. Defaults to `'0px'`. Only used by the root presence component. */
+    /** X translate while present. Defaults to `'0px'`. Only configurable directly on the root presence component; directional variants inherit their configured present pose. */
     inX?: string;
 
-    /** Y translate while present. Defaults to `'0px'`. Only used by the root presence component. */
+    /** Y translate while present. Defaults to `'0px'`. Only configurable directly on the root presence component; directional variants inherit their configured present pose. */
     inY?: string;
 
     /**

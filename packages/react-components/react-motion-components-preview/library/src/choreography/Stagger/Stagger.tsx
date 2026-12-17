@@ -7,6 +7,7 @@ import {
   DEFAULT_ITEM_DELAY,
   acceptsVisibleProp,
   acceptsDelayProps,
+  isMotionComponent,
   getStaggerChildMapping,
 } from './utils';
 import type { StaggerOneWayProps, StaggerProps } from './stagger-types';
@@ -68,8 +69,9 @@ const StaggerOneWay: React.FC<StaggerOneWayProps> = ({
           const staggerIndex = reversed ? Object.keys(childMapping).length - 1 - index : index;
           const delay = staggerIndex * itemDelay;
 
-          // Clone element with delay prop (for enter direction) or exitDelay prop (for exit direction)
-          const delayProp = direction === 'enter' ? { delay } : { exitDelay: delay };
+          // One-way motion components (e.g. .In/.Out and createMotionComponent) use `delay` for either direction;
+          // presence components use `delay` for enter and `exitDelay` for exit.
+          const delayProp = direction === 'enter' || isMotionComponent(element) ? { delay } : { exitDelay: delay };
 
           // Only set visible prop if the component supports it
           // Set visible based on direction: true for enter, false for exit

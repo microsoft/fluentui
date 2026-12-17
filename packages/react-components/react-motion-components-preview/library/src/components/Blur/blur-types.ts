@@ -6,7 +6,7 @@ export type BlurParams = BasePresenceParams &
     /** Blur before entering, or the starting blur on `.In`. Defaults to `'10px'`. */
     fromRadius?: BlurPose;
 
-    /** Blur while present. Defaults to `'0px'`. Only used by the root presence component. */
+    /** Blur while present. Defaults to `'0px'`. Only configurable directly on the root presence component; directional variants inherit their configured present pose. */
     inRadius?: BlurPose;
 
     /** Blur after exiting, or the ending blur on `.Out`. Defaults to `fromRadius` on the root, or `'10px'` on `.Out`. */

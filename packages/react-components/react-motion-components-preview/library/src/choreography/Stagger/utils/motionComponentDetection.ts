@@ -60,21 +60,21 @@ export function isPresenceComponent(element: React.ReactElement): boolean {
 }
 
 /**
- * Checks if a React element accepts both `delay` and `exitDelay` props.
- * This uses a best-effort heuristic to detect components that support both delay props.
+ * Detects components that are candidates for native delay staggering (`delayMode="delayProp"`).
  *
  * - Exported for testing purposes
  *
  * @param element - React element to inspect
- * @returns true when the element likely supports both delay and exitDelay props
+ * @returns true when the element is a presence component or motion component
  *
  * **Auto-detection includes:**
- * - Presence components (Fade, Scale, etc.) - guaranteed to support both delay and exitDelay
- * - Motion components (.In/.Out variants, custom motion components) - may support both delay props
- * - Elements with explicit delay and exitDelay props already set
+ * - Presence components (`Fade`, `Scale`, etc.) - receive `delay` on enter and `exitDelay` on exit
+ * - One-way motion components (`.In`/`.Out` variants and `createMotionComponent` outputs) - receive `delay` for either direction
  *
- * **When to override:** If auto-detection is incorrect, use explicit `delayMode` prop on Stagger.
- * For example, custom motion components that don't support both props should use `delayMode="timing"`.
+ * Detection is heuristic for custom motion definitions, which must consume the appropriate parameter.
+ *
+ * **When to override:** If auto-detection is incorrect, pass an explicit `delayMode` prop on `Stagger`.
+ * For example, custom motion components that do not accept `delay` should use `delayMode="timing"`.
  *
  * @internal
  */
@@ -83,20 +83,15 @@ export function acceptsDelayProps(element: React.ReactElement): boolean {
 }
 
 /**
- * Checks if a React element accepts a `visible` prop.
- * This uses a best-effort heuristic to detect components that support visible props.
+ * Checks if a React element accepts a `visible` prop based on its presence component marker.
  *
  * - Exported for testing purposes
  *
  * @param element - React element to inspect
- * @returns true when the element likely supports a `visible` prop
+ * @returns true when the element is a presence component created by `createPresenceComponent`
  *
- * **Auto-detection includes:**
- * - Presence components (Fade, Scale, etc.) - guaranteed to support visible
- * - Elements with explicit visible props already set
- *
- * **When to override:** If auto-detection is incorrect, use explicit `hideMode` prop on Stagger.
- * For example, custom components that don't support visible should use `hideMode="visibilityStyle"` or `hideMode="unmount"`.
+ * **When to override:** If auto-detection is incorrect, pass an explicit `hideMode` prop on `Stagger`.
+ * For example, custom components that do not support `visible` should use `hideMode="visibilityStyle"` or `hideMode="unmount"`.
  *
  * @internal
  */

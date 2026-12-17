@@ -12,7 +12,7 @@ export type RotateParams = BasePresenceParams &
     /** Rotation before entering, or the starting rotation on `.In`, in degrees. Defaults to `-90`. */
     fromAngle?: RotatePose;
 
-    /** Rotation while present, in degrees. Defaults to `0`. Only used by the root presence component. */
+    /** Rotation while present, in degrees. Defaults to `0`. Only configurable directly on the root presence component; directional variants inherit their configured present pose. */
     inAngle?: RotatePose;
 
     /** Rotation after exiting, or the ending rotation on `.Out`, in degrees. Defaults to `fromAngle` on the root, or `-90` on `.Out`. */

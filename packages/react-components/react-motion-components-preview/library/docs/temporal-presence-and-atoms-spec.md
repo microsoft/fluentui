@@ -25,9 +25,9 @@ The five general helpers are `fade`, `scale`, `slide`, `rotate`, and `blur`. Eac
 Common rules:
 
 - `duration: number` is required on every atom helper.
-- `easing` defaults to `'linear'` and `delay` defaults to `0`.
+- `easing` defaults to `motionTokens.curveLinear` (linear interpolation) and `delay` defaults to `0`.
 - `SlidePose` requires at least one axis (`{ x: string; y?: string } | { x?: string; y: string }`). An omitted axis inside an authored `SlidePose` defaults to `'0px'`.
-- `fade` sets `fill: 'both'` so delayed fade-ins remain hidden during the delay phase. `scale`, `slide`, `rotate`, and `blur` do not add opacity or `fill`.
+- `fade` sets `fill: 'both'` so the authored starting opacity holds during any delay (keeping default fade-ins hidden). `scale`, `slide`, `rotate`, and `blur` do not add opacity or `fill`.
 
 ### Directional Helpers (`*In` and `*Out`)
 
