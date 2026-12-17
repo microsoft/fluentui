@@ -4,9 +4,14 @@
 
 ```ts
 
-import type { AtomMotion } from '@fluentui/react-motion';
+import { AtomMotion } from '@fluentui/react-motion';
+import { MotionComponent } from '@fluentui/react-motion';
+import { MotionParam } from '@fluentui/react-motion';
 import { PresenceComponent } from '@fluentui/react-motion';
+import type { PresenceComponentOptions } from '@fluentui/react-motion';
 import type { PresenceComponentProps } from '@fluentui/react-motion';
+import type { PresenceDirection } from '@fluentui/react-motion';
+import { PresenceMotion } from '@fluentui/react-motion';
 import * as React_2 from 'react';
 
 // @public
@@ -50,6 +55,20 @@ export type BlurParams = BasePresenceParams & AnimateOpacity & {
 export type BlurPose = string;
 
 // @public
+export type ChoreographyItem = AtomMotion | HoldMotion | MotionLayer | SequenceMotion | StaggerMotion;
+
+// @public
+export type ChoreographyMotion = ChoreographyItem | readonly ChoreographyMotion[];
+
+// @public
+export type ChoreographyMotionFn<MotionParams extends Record<string, MotionParam> = {}> = (params: {
+    element: HTMLElement;
+} & MotionParams) => ChoreographyMotion;
+
+// @public
+export function cloneMotionToTargets(targets: readonly MotionTarget[], motion: ChoreographyMotion, options?: MotionLayerOptions): MotionLayer[];
+
+// @public
 export const Collapse: PresenceComponent<CollapseParams, CollapseParams, CollapseParams>;
 
 // @public
@@ -76,6 +95,54 @@ export const CollapseRelaxed: PresenceComponent<CollapseParams, CollapseParams, 
 
 // @public (undocumented)
 export const CollapseSnappy: PresenceComponent<CollapseParams, CollapseParams, CollapseParams>;
+
+// @public
+export function createChoreographyComponent<MotionParams extends Record<string, MotionParam> = {}>(value: ChoreographyMotion | ChoreographyMotionFn<MotionParams>, options?: CreateChoreographyOptions): MotionComponent<MotionParams>;
+
+// @public
+export type CreateChoreographyOptions = {
+    readonly resolveTarget?: TargetResolver;
+};
+
+// @public
+export function createChoreographyPresenceComponent<MotionParams extends Record<string, MotionParam> = {}>(value: PresenceChoreographyMotion | PresenceChoreographyMotionFn<MotionParams>, options?: CreateChoreographyOptions): PresenceComponent<MotionParams>;
+
+// @public
+export function createChoreographyPresenceComponent<MotionParams extends Record<string, MotionParam> = {}, InParams extends Record<string, MotionParam> = MotionParams, OutParams extends Record<string, MotionParam> = MotionParams>(value: PresenceChoreographyMotionFn<MotionParams>, options: CreateChoreographyPresenceOptions<MotionParams, InParams, OutParams>): PresenceComponent<MotionParams, InParams, OutParams>;
+
+// @public
+export type CreateChoreographyPresenceOptions<MotionParams extends Record<string, MotionParam> = {}, InParams extends Record<string, MotionParam> = MotionParams, OutParams extends Record<string, MotionParam> = MotionParams> = PresenceComponentOptions<NoInfer<MotionParams>, InParams, OutParams> & {
+    readonly resolveTarget?: TargetResolver;
+};
+
+// @public
+export function createSequenceComponent<Extra extends Record<string, MotionParam> = {}>(steps: readonly ChoreographyMotion[] | SequenceMotionFn<Extra>, options?: CreateSequenceOptions): MotionComponent<SequenceParams & Omit<Extra, keyof SequenceParams | 'element'>>;
+
+// @public
+export type CreateSequenceOptions = {
+    readonly defaultGap?: number;
+    readonly resolveTarget?: TargetResolver;
+};
+
+// @public
+export function createStaggerComponent<Extra extends Record<string, MotionParam> = {}>(itemMotion: AtomMotion | readonly AtomMotion[] | StaggerItemMotionFn<Extra>, options?: CreateStaggerOptions): MotionComponent<StaggerParams & Omit<Extra, keyof StaggerParams | 'index' | 'count' | 'element'>>;
+
+// @public
+export type CreateStaggerOptions = {
+    readonly defaultStartInterval?: number;
+    readonly defaultOrder?: StaggerOrder;
+    readonly defaultTarget?: string;
+    readonly resolveTarget?: TargetResolver;
+};
+
+// @public
+export function createStaggerPresenceComponent<Extra extends Record<string, MotionParam> = {}>(itemMotion: PresenceMotion | StaggerItemPresenceMotionFn<Extra>, options?: CreateStaggerPresenceOptions): PresenceComponent<StaggerPresenceParams & Omit<Extra, keyof StaggerPresenceParams | 'index' | 'count' | 'element'>, StaggerParams & Omit<Extra, keyof StaggerPresenceParams | 'index' | 'count' | 'element'>, StaggerParams & Omit<Extra, keyof StaggerPresenceParams | 'index' | 'count' | 'element'>>;
+
+// @public
+export type CreateStaggerPresenceOptions = CreateStaggerOptions & {
+    readonly defaultExitStartInterval?: number;
+    readonly defaultExitOrder?: StaggerOrder;
+};
 
 // @public
 export const Fade: PresenceComponent<FadeParams, FadeParams, FadeParams>;
@@ -123,10 +190,55 @@ export const FadeRelaxed: PresenceComponent<FadeParams, FadeParams, FadeParams>;
 export const FadeSnappy: PresenceComponent<FadeParams, FadeParams, FadeParams>;
 
 // @public
+export function hold(duration: number): HoldMotion;
+
+// @public
+export type HoldMotion = {
+    readonly kind: 'hold';
+    readonly duration: number;
+};
+
+// @public
+export function layer(target: MotionTarget, motion: ChoreographyMotion, options?: MotionLayerOptions): MotionLayer;
+
+// @public
+export type MotionLayer = {
+    readonly kind: 'layer';
+    readonly target: MotionTarget;
+    readonly motion: ChoreographyMotion;
+    readonly delay?: number;
+};
+
+// @public
+export type MotionLayerOptions = {
+    readonly delay?: number;
+};
+
+// @public
+export type MotionTarget = Element | string;
+
+// @public
 export type MotionTiming = {
     duration: number;
     easing?: EffectTiming['easing'];
     delay?: EffectTiming['delay'];
+};
+
+// @public
+export type PresenceChoreographyMotion = Record<PresenceDirection, ChoreographyMotion>;
+
+// @public
+export type PresenceChoreographyMotionFn<MotionParams extends Record<string, MotionParam> = {}> = (params: {
+    element: HTMLElement;
+} & MotionParams) => PresenceChoreographyMotion;
+
+// @public
+export function resolveChoreography(motion: ChoreographyMotion, rootOrOptions?: Element | ResolveChoreographyOptions): AtomMotion[];
+
+// @public
+export type ResolveChoreographyOptions = {
+    readonly rootElement?: Element;
+    readonly resolveTarget?: TargetResolver;
 };
 
 // @public (undocumented)
@@ -221,6 +333,31 @@ export const ScaleRelaxed: PresenceComponent<ScaleParams, ScaleParams, ScalePara
 export const ScaleSnappy: PresenceComponent<ScaleParams, ScaleParams, ScaleParams>;
 
 // @public
+export function sequence(children: readonly ChoreographyMotion[], options?: SequenceOptions): SequenceMotion;
+
+// @public
+export type SequenceMotion = {
+    readonly kind: 'sequence';
+    readonly children: readonly ChoreographyMotion[];
+    readonly gap?: number;
+};
+
+// @public
+export type SequenceMotionFn<MotionParams extends Record<string, MotionParam> = {}> = (params: {
+    element: HTMLElement;
+} & MotionParams) => readonly ChoreographyMotion[];
+
+// @public
+export type SequenceOptions = {
+    readonly gap?: number;
+};
+
+// @public
+export type SequenceParams = {
+    gap?: number;
+};
+
+// @public
 export const Slide: PresenceComponent<SlideParams, SlideParams, SlideParams>;
 
 // @public
@@ -273,13 +410,60 @@ export const SlideRelaxed: PresenceComponent<SlideParams, SlideParams, SlidePara
 // @public (undocumented)
 export const SlideSnappy: PresenceComponent<SlideParams, SlideParams, SlideParams>;
 
-// @public
+// @public @deprecated
 export const Stagger: React_2.FC<StaggerProps> & {
     In: React_2.FC<Omit<StaggerProps, "visible">>;
     Out: React_2.FC<Omit<StaggerProps, "visible">>;
 };
 
 // @public
+export function stagger(members: readonly MotionLayer[], options: StaggerOptions): StaggerMotion;
+
+// @public
+export type StaggerItemMotionFn<MotionParams extends Record<string, MotionParam> = {}> = (params: {
+    element: Element;
+    index: number;
+    count: number;
+} & MotionParams) => AtomMotion | readonly AtomMotion[];
+
+// @public
+export type StaggerItemPresenceMotionFn<MotionParams extends Record<string, MotionParam> = {}> = (params: {
+    element: Element;
+    index: number;
+    count: number;
+} & MotionParams) => PresenceMotion;
+
+// @public
+export type StaggerMotion = {
+    readonly kind: 'stagger';
+    readonly startInterval: number;
+    readonly order?: StaggerOrder;
+    readonly members: readonly MotionLayer[];
+};
+
+// @public
+export type StaggerOptions = {
+    readonly startInterval: number;
+    readonly order?: StaggerOrder;
+};
+
+// @public
+export type StaggerOrder = 'forward' | 'reverse';
+
+// @public
+export type StaggerParams = {
+    startInterval?: number;
+    order?: StaggerOrder;
+    target?: string;
+};
+
+// @public
+export type StaggerPresenceParams = StaggerParams & {
+    exitStartInterval?: number;
+    exitOrder?: StaggerOrder;
+};
+
+// @public @deprecated
 export interface StaggerProps {
     children: React_2.ReactNode;
     delayMode?: StaggerDelayMode;
@@ -290,6 +474,9 @@ export interface StaggerProps {
     reversed?: boolean;
     visible?: PresenceComponentProps['visible'];
 }
+
+// @public
+export type TargetResolver = (target: string, rootElement?: Element) => Element | Iterable<Element> | null | undefined;
 
 // (No @packageDocumentation comment for this package)
 
