@@ -12,14 +12,17 @@ import type { ChoreographyMotion, CreateSequenceOptions, SequenceParams } from '
  */
 export function createSequenceComponent<
   Params extends {
-    [K in keyof Params]: K extends 'element' ? Element : MotionParam;
+    [K in keyof Params]: K extends 'element' ? unknown : MotionParam;
   } = {},
 >(
   steps: (
     | readonly ChoreographyMotion[]
     | ((params: { element: HTMLElement } & Params) => readonly ChoreographyMotion[])
   ) &
-    (keyof Params & keyof SequenceParams extends never ? unknown : never),
+    ((Params extends unknown ? keyof Params : never) & keyof SequenceParams extends never ? unknown : never) &
+    ([Params extends { element?: infer E } ? (HTMLElement extends E ? true : false) : true] extends [true]
+      ? unknown
+      : never),
   options?: CreateSequenceOptions,
 ): MotionComponent<
   SequenceParams & {

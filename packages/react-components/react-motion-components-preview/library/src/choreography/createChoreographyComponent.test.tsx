@@ -738,8 +738,45 @@ describe('choreography and stagger component factories', () => {
               exit: fadeOut({ duration: 100 }),
             }),
           ),
+        () =>
+          createSequenceComponent(
+            // @ts-expect-error -- discriminated union branch declaring reserved `gap` is rejected
+            (params: { kind: 'a'; gap: number } | { kind: 'b'; duration: number }) => [
+              fadeIn({ duration: params.kind === 'a' ? params.gap : params.duration }),
+            ],
+          ),
+        () =>
+          createStaggerComponent(
+            // @ts-expect-error -- discriminated union branch declaring reserved `startInterval` is rejected
+            (params: { kind: 'a'; startInterval: number } | { kind: 'b'; duration: number }) =>
+              fadeIn({ duration: params.kind === 'a' ? params.startInterval : params.duration }),
+          ),
+        () =>
+          createStaggerPresenceComponent(
+            // @ts-expect-error -- discriminated union branch declaring reserved `exitOrder` is rejected
+            (params: { kind: 'a'; exitOrder: 'forward' } | { kind: 'b'; duration: number }) => ({
+              enter: fadeIn({ duration: params.kind === 'a' ? 100 : params.duration }),
+              exit: fadeOut({ duration: 100 }),
+            }),
+          ),
+        () =>
+          createStaggerComponent(
+            // @ts-expect-error -- narrower element subtype HTMLInputElement is unsafe when stagger matches arbitrary Elements
+            ({ element }: { element: HTMLInputElement }) => {
+              element.select();
+              return fadeIn({ duration: 100 });
+            },
+          ),
+        () =>
+          createSequenceComponent(
+            // @ts-expect-error -- narrower element subtype HTMLInputElement is unsafe when sequence passes HTMLElement
+            ({ element }: { element: HTMLInputElement }) => {
+              element.select();
+              return [fadeIn({ duration: 100 })];
+            },
+          ),
       ];
-      expect(reservedKeyChecks).toHaveLength(6);
+      expect(reservedKeyChecks).toHaveLength(11);
     });
 
     it('preserves directional types when createChoreographyPresenceComponent receives a typed options variable', () => {

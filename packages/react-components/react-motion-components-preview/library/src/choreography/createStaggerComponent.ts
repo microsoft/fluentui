@@ -27,7 +27,7 @@ const DEFAULT_STAGGER_TARGET = ':scope > *';
  */
 export function createStaggerComponent<
   Params extends {
-    [K in keyof Params]: K extends 'element' ? Element : K extends 'index' | 'count' ? number : MotionParam;
+    [K in keyof Params]: K extends 'element' | 'index' | 'count' ? unknown : MotionParam;
   } = {},
 >(
   itemMotion: (
@@ -35,7 +35,12 @@ export function createStaggerComponent<
     | readonly AtomMotion[]
     | ((params: { element: Element; index: number; count: number } & Params) => AtomMotion | readonly AtomMotion[])
   ) &
-    (keyof Params & keyof StaggerParams extends never ? unknown : never),
+    ((Params extends unknown ? keyof Params : never) & keyof StaggerParams extends never ? unknown : never) &
+    ([Params extends { element?: infer E } ? (Element extends E ? true : false) : true] extends [true]
+      ? unknown
+      : never) &
+    ([Params extends { index?: infer I } ? (number extends I ? true : false) : true] extends [true] ? unknown : never) &
+    ([Params extends { count?: infer C } ? (number extends C ? true : false) : true] extends [true] ? unknown : never),
   options?: CreateStaggerOptions,
 ): MotionComponent<
   StaggerParams & {
@@ -96,14 +101,19 @@ export function createStaggerComponent<
  */
 export function createStaggerPresenceComponent<
   Params extends {
-    [K in keyof Params]: K extends 'element' ? Element : K extends 'index' | 'count' ? number : MotionParam;
+    [K in keyof Params]: K extends 'element' | 'index' | 'count' ? unknown : MotionParam;
   } = {},
 >(
   itemMotion: (
     | PresenceMotion
     | ((params: { element: Element; index: number; count: number } & Params) => PresenceMotion)
   ) &
-    (keyof Params & keyof StaggerPresenceParams extends never ? unknown : never),
+    ((Params extends unknown ? keyof Params : never) & keyof StaggerPresenceParams extends never ? unknown : never) &
+    ([Params extends { element?: infer E } ? (Element extends E ? true : false) : true] extends [true]
+      ? unknown
+      : never) &
+    ([Params extends { index?: infer I } ? (number extends I ? true : false) : true] extends [true] ? unknown : never) &
+    ([Params extends { count?: infer C } ? (number extends C ? true : false) : true] extends [true] ? unknown : never),
   options?: CreateStaggerPresenceOptions,
 ): PresenceComponent<
   StaggerPresenceParams & {

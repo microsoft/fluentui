@@ -690,5 +690,80 @@ describe('choreography POJO builders and lowering', () => {
       expect(atoms[3].reducedMotion?.fill).toBe('forwards');
       expect(atoms[3].reducedMotion?.keyframes).toEqual([{ opacity: 0.2 }, { opacity: 0.9 }]);
     });
+
+    it('keeps multi-property atoms and default forwards fill intact when reducedMotion delays invert', () => {
+      // 1. Mixed-property inversion: A (opacity + transform @ 50ms), B (opacity @ 10ms), C (transform @ 90ms).
+      // All three reduced companions must emit in chronological order B@10 -> A@50 -> C@90 so C still wins transform.
+      const stepA: AtomMotion = {
+        keyframes: [
+          { opacity: 0, transform: 'translateY(0px)' },
+          { opacity: 1, transform: 'translateY(10px)' },
+        ],
+        duration: 100,
+        reducedMotion: {
+          keyframes: [
+            { opacity: 0.1, transform: 'translateY(0px)' },
+            { opacity: 0.9, transform: 'translateY(10px)' },
+          ],
+          duration: 10,
+          delay: 50,
+        },
+      };
+      const stepB: AtomMotion = {
+        keyframes: [{ opacity: 1 }, { opacity: 0.3 }],
+        duration: 100,
+        reducedMotion: {
+          keyframes: [{ opacity: 1 }, { opacity: 0.4 }],
+          duration: 10,
+          delay: 10,
+        },
+      };
+      const stepC: AtomMotion = {
+        keyframes: [{ transform: 'translateY(10px)' }, { transform: 'translateY(24px)' }],
+        duration: 100,
+        reducedMotion: {
+          keyframes: [{ transform: 'translateY(10px)' }, { transform: 'translateY(24px)' }],
+          duration: 10,
+          delay: 90,
+        },
+      };
+
+      const mixedAtoms = resolveChoreography(sequence([stepA, stepB, stepC]));
+      // Normal order: [A, B, C] (each with no-op reducedMotion); reduced companions in reducedStartTime order:
+      // B@10, A@50 (split: opacity repeated -> forwards, transform fresh -> both), C@90 (transform repeated -> forwards).
+      const reducedCompanions = mixedAtoms.slice(3);
+      expect(reducedCompanions.map(a => a.reducedMotion?.delay)).toEqual([10, 50, 50, 90]);
+      // Final transform companion is C@90 (translateY(24px)), NOT A@50 (translateY(10px)).
+      const transformCompanions = reducedCompanions.filter(a =>
+        a.reducedMotion?.keyframes?.some(frame => frame.transform !== undefined),
+      );
+      expect(transformCompanions.map(a => a.reducedMotion?.delay)).toEqual([50, 90]);
+      expect(transformCompanions[transformCompanions.length - 1].reducedMotion?.keyframes).toEqual([
+        { transform: 'translateY(10px)' },
+        { transform: 'translateY(24px)' },
+      ]);
+
+      // 2. Parallel atoms without explicit fill whose reduced delays invert must preserve React Motion's
+      // default fill: 'forwards' on reduced-only companions (not inherit companion's outer fill: 'none').
+      const parallelFirst: AtomMotion = {
+        keyframes: [{ opacity: 0 }, { opacity: 1 }],
+        duration: 100,
+        delay: 0,
+        reducedMotion: { duration: 10, delay: 50 },
+      };
+      const parallelSecond: AtomMotion = {
+        keyframes: [{ opacity: 1 }, { opacity: 0.2 }],
+        duration: 100,
+        delay: 100,
+        reducedMotion: { duration: 10, delay: 10 },
+      };
+      const parallelAtoms = resolveChoreography([parallelFirst, parallelSecond]);
+      expect(parallelAtoms).toHaveLength(4);
+      // Reduced companions emit parallelSecond@10 then parallelFirst@50; parallelFirst@50 has no explicit fill,
+      // so reducedMotion.fill must materialize 'forwards' rather than inheriting outer fill: 'none'.
+      expect(parallelAtoms[2].reducedMotion?.delay).toBe(10);
+      expect(parallelAtoms[3].reducedMotion?.delay).toBe(50);
+      expect(parallelAtoms[3].reducedMotion?.fill).toBe('forwards');
+    });
   });
 });

@@ -120,10 +120,12 @@ export type CreateChoreographyPresenceOptions<MotionParams extends Record<string
 
 // @public
 export function createSequenceComponent<Params extends {
-    [K in keyof Params]: K extends 'element' ? Element : MotionParam;
+    [K in keyof Params]: K extends 'element' ? unknown : MotionParam;
 } = {}>(steps: (readonly ChoreographyMotion[] | ((params: {
     element: HTMLElement;
-} & Params) => readonly ChoreographyMotion[])) & (keyof Params & keyof SequenceParams extends never ? unknown : never), options?: CreateSequenceOptions): MotionComponent<SequenceParams & {
+} & Params) => readonly ChoreographyMotion[])) & ((Params extends unknown ? keyof Params : never) & keyof SequenceParams extends never ? unknown : never) & ([Params extends {
+    element?: infer E;
+} ? (HTMLElement extends E ? true : false) : true] extends [true] ? unknown : never), options?: CreateSequenceOptions): MotionComponent<SequenceParams & {
     [K in keyof Params as Exclude<K, keyof SequenceParams | 'element'>]: Extract<Params[K], MotionParam>;
 }>;
 
@@ -135,12 +137,18 @@ export type CreateSequenceOptions = {
 
 // @public
 export function createStaggerComponent<Params extends {
-    [K in keyof Params]: K extends 'element' ? Element : K extends 'index' | 'count' ? number : MotionParam;
+    [K in keyof Params]: K extends 'element' | 'index' | 'count' ? unknown : MotionParam;
 } = {}>(itemMotion: (AtomMotion | readonly AtomMotion[] | ((params: {
     element: Element;
     index: number;
     count: number;
-} & Params) => AtomMotion | readonly AtomMotion[])) & (keyof Params & keyof StaggerParams extends never ? unknown : never), options?: CreateStaggerOptions): MotionComponent<StaggerParams & {
+} & Params) => AtomMotion | readonly AtomMotion[])) & ((Params extends unknown ? keyof Params : never) & keyof StaggerParams extends never ? unknown : never) & ([Params extends {
+    element?: infer E;
+} ? (Element extends E ? true : false) : true] extends [true] ? unknown : never) & ([Params extends {
+    index?: infer I;
+} ? (number extends I ? true : false) : true] extends [true] ? unknown : never) & ([Params extends {
+    count?: infer C;
+} ? (number extends C ? true : false) : true] extends [true] ? unknown : never), options?: CreateStaggerOptions): MotionComponent<StaggerParams & {
     [K in keyof Params as Exclude<K, keyof StaggerParams | 'index' | 'count' | 'element'>]: Extract<Params[K], MotionParam>;
 }>;
 
@@ -154,12 +162,18 @@ export type CreateStaggerOptions = {
 
 // @public
 export function createStaggerPresenceComponent<Params extends {
-    [K in keyof Params]: K extends 'element' ? Element : K extends 'index' | 'count' ? number : MotionParam;
+    [K in keyof Params]: K extends 'element' | 'index' | 'count' ? unknown : MotionParam;
 } = {}>(itemMotion: (PresenceMotion | ((params: {
     element: Element;
     index: number;
     count: number;
-} & Params) => PresenceMotion)) & (keyof Params & keyof StaggerPresenceParams extends never ? unknown : never), options?: CreateStaggerPresenceOptions): PresenceComponent<StaggerPresenceParams & {
+} & Params) => PresenceMotion)) & ((Params extends unknown ? keyof Params : never) & keyof StaggerPresenceParams extends never ? unknown : never) & ([Params extends {
+    element?: infer E;
+} ? (Element extends E ? true : false) : true] extends [true] ? unknown : never) & ([Params extends {
+    index?: infer I;
+} ? (number extends I ? true : false) : true] extends [true] ? unknown : never) & ([Params extends {
+    count?: infer C;
+} ? (number extends C ? true : false) : true] extends [true] ? unknown : never), options?: CreateStaggerPresenceOptions): PresenceComponent<StaggerPresenceParams & {
     [K in keyof Params as Exclude<K, keyof StaggerPresenceParams | 'index' | 'count' | 'element'>]: Extract<Params[K], MotionParam>;
 }, StaggerParams & {
     [K in keyof Params as Exclude<K, keyof StaggerPresenceParams | 'index' | 'count' | 'element'>]: Extract<Params[K], MotionParam>;

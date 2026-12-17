@@ -777,26 +777,21 @@ function createReducedOnlyCompanion(
     delay: 0,
     iterations: 1,
     fill: 'none',
-    reducedMotion,
+    reducedMotion: reducedMotion.fill === undefined ? { ...reducedMotion, fill: 'forwards' } : reducedMotion,
   };
 }
 
-function getInvertedPropertySet(
-  invertedByTarget: Map<TargetKey, Map<string, Set<string>>>,
+function markInvertedTargetPseudo(
+  invertedTargets: Map<TargetKey, Set<string>>,
   canonicalElement: TargetKey,
   pseudoElement: string,
-): Set<string> {
-  let byPseudo = invertedByTarget.get(canonicalElement);
-  if (byPseudo === undefined) {
-    byPseudo = new Map<string, Set<string>>();
-    invertedByTarget.set(canonicalElement, byPseudo);
+): void {
+  let pseudos = invertedTargets.get(canonicalElement);
+  if (pseudos === undefined) {
+    pseudos = new Set<string>();
+    invertedTargets.set(canonicalElement, pseudos);
   }
-  let props = byPseudo.get(pseudoElement);
-  if (props === undefined) {
-    props = new Set<string>();
-    byPseudo.set(pseudoElement, props);
-  }
-  return props;
+  pseudos.add(pseudoElement);
 }
 
 function normalizeReducedMotionFills(entries: readonly LoweredEntry[]): AtomMotion[] {
@@ -890,9 +885,11 @@ function normalizeReducedMotionFills(entries: readonly LoweredEntry[]): AtomMoti
 
   // Detect any (canonicalElement, reducedPseudoElement, prop) whose reduced-motion chronological order
   // inverts normal atom order. In WAAPI, later-created animations win composite priority when both fill
-  // forwards, so inverted entries emit reduced-only companions in chronological reducedStartTime order.
+  // forwards, so when a (canonicalElement, reducedPseudoElement) group has any inversion, emit all
+  // reduced-motion entries for that group as reduced-only companions in chronological reducedStartTime order
+  // so multi-property atoms never invert other properties on the same target.
   const maxNormalIdxSeen = new Map<TargetKey, Map<string, Map<string, number>>>();
-  const invertedByTarget = new Map<TargetKey, Map<string, Set<string>>>();
+  const invertedTargets = new Map<TargetKey, Set<string>>();
   let hasReducedOrderInversion = false;
 
   for (const { entry, idx } of indexed) {
@@ -904,7 +901,7 @@ function normalizeReducedMotionFills(entries: readonly LoweredEntry[]): AtomMoti
     for (const prop of props) {
       const prevMax = maxIdxMap.get(prop);
       if (prevMax !== undefined && idx < prevMax) {
-        getInvertedPropertySet(invertedByTarget, entry.canonicalElement, entry.reducedPseudoElement).add(prop);
+        markInvertedTargetPseudo(invertedTargets, entry.canonicalElement, entry.reducedPseudoElement);
         hasReducedOrderInversion = true;
       }
       if (prevMax === undefined || idx > prevMax) {
@@ -927,9 +924,10 @@ function normalizeReducedMotionFills(entries: readonly LoweredEntry[]): AtomMoti
 
   const reorderedIndices = new Set<number>();
   for (const { entry, idx } of indexed) {
-    const props = reducedPropsByIdx.get(idx);
-    const invertedProps = invertedByTarget.get(entry.canonicalElement)?.get(entry.reducedPseudoElement);
-    if (props !== undefined && invertedProps !== undefined && props.some(prop => invertedProps.has(prop))) {
+    if (
+      reducedPropsByIdx.has(idx) &&
+      invertedTargets.get(entry.canonicalElement)?.has(entry.reducedPseudoElement) === true
+    ) {
       reorderedIndices.add(idx);
     }
   }
