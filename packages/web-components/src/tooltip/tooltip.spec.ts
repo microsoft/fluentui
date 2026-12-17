@@ -1,4 +1,5 @@
 import { expect, test } from '../../test/playwright/index.js';
+import { tagName as AnchorButtonTagName } from '../anchor-button/anchor-button.options.js';
 import type { Tooltip } from './tooltip.js';
 import { tagName } from './tooltip.options.js';
 
@@ -285,5 +286,44 @@ test.describe('Tooltip', () => {
     const elementLeft = await element.evaluate((node: HTMLElement) => node.getBoundingClientRect().left);
 
     expect(buttonRight).toBeLessThan(elementLeft);
+  });
+
+  test.describe('AnchorButton interoperability', () => {
+    test.use({ waitFor: [AnchorButtonTagName] });
+
+    test('should set `aria-describedby` on the shadow anchor when anchored to an anchor-button', async ({
+      fastPage,
+      page,
+      tagName,
+    }) => {
+      const { element } = fastPage;
+      const control = page.getByRole('link').first();
+
+      await fastPage.setTemplate(/* html */ `
+        <div style="position: absolute; inset: 200px">
+          <${AnchorButtonTagName} id="target" href="#">Target</${AnchorButtonTagName}>
+          <${tagName} anchor="target" id="tooltip">This is a tooltip</${tagName}>
+        </div>
+      `);
+
+      await control.focus();
+
+      await expect(element).toBeVisible();
+
+      expect(
+        await control.evaluate(
+          (
+            node: HTMLAnchorElement &
+              Omit<{ ariaDescribedByElements?: readonly Element[] | null }, keyof HTMLAnchorElement>,
+          ) => node.ariaDescribedByElements?.[0]?.id,
+        ),
+      ).toBe('tooltip');
+
+      await expect(element).toHaveJSProperty('anchorElement.id', 'target');
+
+      await control.blur();
+
+      await expect(element).toBeHidden();
+    });
   });
 });
