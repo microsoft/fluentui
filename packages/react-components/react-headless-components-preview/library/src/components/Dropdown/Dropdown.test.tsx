@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { fireEvent, render } from '@testing-library/react';
+import { Field } from '@fluentui/react-field';
 import { isConformant } from '../../testing/isConformant';
 import { Dropdown } from './Dropdown';
 import { Option } from './Option';
@@ -110,6 +111,80 @@ describe('Dropdown', () => {
     expect(options[0]).not.toHaveAttribute('data-disabled');
     expect(options[1]).toHaveAttribute('data-disabled');
     expect(options[2]).not.toHaveAttribute('data-disabled');
+  });
+
+  it('selects the active option on Tab in single-select mode', () => {
+    const onOptionSelect = jest.fn();
+    const { getByRole } = render(
+      <Dropdown defaultOpen onOptionSelect={onOptionSelect}>
+        <Option>Cat</Option>
+        <Option>Dog</Option>
+      </Dropdown>,
+    );
+
+    fireEvent.keyDown(getByRole('combobox'), { key: 'Tab' });
+
+    expect(onOptionSelect).toHaveBeenCalledTimes(1);
+    expect(onOptionSelect.mock.calls[0][1]).toMatchObject({ optionValue: 'Cat', selectedOptions: ['Cat'] });
+  });
+
+  describe('inside Field', () => {
+    it('labels the listbox with the field label', () => {
+      const { getByRole, getByText } = render(
+        <Field label="Animal">
+          <Dropdown open>
+            <Option>Cat</Option>
+          </Dropdown>
+        </Field>,
+      );
+
+      const labelId = getByText('Animal').id;
+      expect(labelId).toBeTruthy();
+      expect(getByRole('listbox')).toHaveAttribute('aria-labelledby', labelId);
+    });
+
+    it('does not override an explicit listbox label', () => {
+      const { getByRole } = render(
+        <Field label="Animal">
+          <Dropdown open listbox={{ 'aria-label': 'Animals' }}>
+            <Option>Cat</Option>
+          </Dropdown>
+        </Field>,
+      );
+
+      expect(getByRole('listbox')).not.toHaveAttribute('aria-labelledby');
+    });
+
+    it('labels a listbox with a custom id when the field label targets another element', () => {
+      const { getByRole, getByText } = render(
+        <Field label="Animal">
+          <Dropdown open listbox={{ id: 'animal-listbox' }}>
+            <Option>Cat</Option>
+          </Dropdown>
+        </Field>,
+      );
+
+      const label = getByText('Animal');
+      expect(label.getAttribute('for')).toBeTruthy();
+      expect(label.getAttribute('for')).not.toBe('animal-listbox');
+      expect(getByRole('listbox')).toHaveAttribute('id', 'animal-listbox');
+      expect(getByRole('listbox')).toHaveAttribute('aria-labelledby', label.id);
+    });
+
+    it('labels the listbox with aria-labelledby even when the field label targets the listbox', () => {
+      const { getByRole, getByText } = render(
+        <Field label={{ children: 'Animal', htmlFor: 'animal-listbox' }}>
+          <Dropdown open listbox={{ id: 'animal-listbox' }}>
+            <Option>Cat</Option>
+          </Dropdown>
+        </Field>,
+      );
+
+      const label = getByText('Animal');
+      expect(label).toHaveAttribute('for', 'animal-listbox');
+      expect(getByRole('listbox')).toHaveAttribute('aria-labelledby', label.id);
+      expect(getByRole('listbox', { name: 'Animal' })).toHaveAttribute('id', 'animal-listbox');
+    });
   });
 });
 
