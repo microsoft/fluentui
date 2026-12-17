@@ -37,12 +37,17 @@ const isModalSurface = (node: Node): boolean => !!(node as Element).matches?.('[
  * surface (`aria-modal="true"`, such as a modal Dialog) that does not hold the tooltip. The Escape then belongs to
  * that surface, for example while the tooltip waits out its hide delay after a modal Dialog opened over its trigger.
  * The nearest surface is found with `getParent` and checked with `elementContains`, which both follow a portal back
- * to where it was rendered, so portaled content counts as inside the surface it was rendered in.
+ * to where it was rendered, so portaled content counts as inside the surface it was rendered in. As in
+ * `elementContains`, a node reached a second time is left through its DOM parent, so a virtual parent that leads back
+ * into its own subtree cannot keep the walk going.
  */
 const isEscapeForTooltip = (ev: KeyboardEvent, tooltipElement: HTMLElement | null): boolean => {
+  const visited = new WeakSet<Node>();
   let modalSurface = (ev.composedPath()[0] as Node | undefined) ?? null;
   while (modalSurface && !isModalSurface(modalSurface)) {
-    modalSurface = getParent(modalSurface);
+    const parent: Node | null = getParent(modalSurface, { skipVirtual: visited.has(modalSurface) });
+    visited.add(modalSurface);
+    modalSurface = parent;
   }
   return !modalSurface || elementContains(modalSurface, tooltipElement);
 };
