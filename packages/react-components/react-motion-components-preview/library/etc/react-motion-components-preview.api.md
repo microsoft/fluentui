@@ -10,7 +10,7 @@ import type { PresenceComponentProps } from '@fluentui/react-motion';
 import * as React_2 from 'react';
 
 // @public
-export const Blur: PresenceComponent<BlurParams, BlurParams, BlurParams>;
+export const Blur: PresenceComponent<BlurParams, BlurInParams, BlurOutParams>;
 
 // @public
 const blur_2: ({ from, to, duration, easing, delay, }: BlurOptions) => AtomMotion;
@@ -24,6 +24,9 @@ export type BlurInOptions = MotionTiming & {
     from: BlurPose;
     to?: never;
 };
+
+// @public
+export type BlurInParams = PresenceDirectionalTiming & Pick<BlurParams, 'fromRadius' | 'animateOpacity'>;
 
 // @public
 export type BlurOptions = MotionTiming & {
@@ -40,20 +43,24 @@ export type BlurOutOptions = MotionTiming & {
     to: BlurPose;
 };
 
+// @public
+export type BlurOutParams = PresenceDirectionalTiming & Pick<BlurParams, 'toRadius' | 'animateOpacity'>;
+
 // @public (undocumented)
 export type BlurParams = BasePresenceParams & AnimateOpacity & {
-    outRadius?: string;
-    inRadius?: string;
+    fromRadius?: BlurPose;
+    inRadius?: BlurPose;
+    toRadius?: BlurPose;
 };
 
 // @public
 export type BlurPose = string;
 
 // @public
-export const Collapse: PresenceComponent<CollapseParams, CollapseParams, CollapseParams>;
+export const Collapse: PresenceComponent<CollapseParams, CollapseInParams, CollapseOutParams>;
 
 // @public
-export const CollapseDelayed: PresenceComponent<CollapseParams, CollapseParams, CollapseParams>;
+export const CollapseDelayed: PresenceComponent<CollapseParams, CollapseInParams, CollapseOutParams>;
 
 // @public
 export type CollapseDurations = {
@@ -63,22 +70,32 @@ export type CollapseDurations = {
     exitOpacityDuration?: number;
 };
 
+// @public
+export type CollapseInParams = PresenceDirectionalTiming & Pick<CollapseParams, 'animateOpacity' | 'orientation' | 'fromSize' | 'sizeDuration' | 'opacityDuration' | 'staggerDelay'>;
+
+// @public (undocumented)
+export type CollapseOrientation = 'horizontal' | 'vertical';
+
+// @public
+export type CollapseOutParams = PresenceDirectionalTiming & Pick<CollapseParams, 'animateOpacity' | 'orientation' | 'toSize' | 'sizeDuration' | 'opacityDuration' | 'staggerDelay'>;
+
 // @public (undocumented)
 export type CollapseParams = BasePresenceParams & AnimateOpacity & CollapseDurations & {
     orientation?: CollapseOrientation;
-    outSize?: string;
+    fromSize?: string;
+    toSize?: string;
     staggerDelay?: number;
     exitStaggerDelay?: number;
 };
 
 // @public (undocumented)
-export const CollapseRelaxed: PresenceComponent<CollapseParams, CollapseParams, CollapseParams>;
+export const CollapseRelaxed: PresenceComponent<CollapseParams, CollapseInParams, CollapseOutParams>;
 
 // @public (undocumented)
-export const CollapseSnappy: PresenceComponent<CollapseParams, CollapseParams, CollapseParams>;
+export const CollapseSnappy: PresenceComponent<CollapseParams, CollapseInParams, CollapseOutParams>;
 
 // @public
-export const Fade: PresenceComponent<FadeParams, FadeParams, FadeParams>;
+export const Fade: PresenceComponent<FadeParams, FadeInParams, FadeOutParams>;
 
 // @public
 export const fade: ({ from, to, duration, easing, delay, }: FadeOptions) => AtomMotion;
@@ -91,6 +108,9 @@ export type FadeInOptions = MotionTiming & {
     from?: FadePose;
     to?: never;
 };
+
+// @public
+export type FadeInParams = PresenceDirectionalTiming & Pick<FadeParams, 'fromOpacity'>;
 
 // @public
 export type FadeOptions = MotionTiming & {
@@ -107,20 +127,24 @@ export type FadeOutOptions = MotionTiming & {
     to?: FadePose;
 };
 
+// @public
+export type FadeOutParams = PresenceDirectionalTiming & Pick<FadeParams, 'toOpacity'>;
+
 // @public (undocumented)
 export type FadeParams = BasePresenceParams & {
-    outOpacity?: number;
-    inOpacity?: number;
+    fromOpacity?: FadePose;
+    inOpacity?: FadePose;
+    toOpacity?: FadePose;
 };
 
 // @public
 export type FadePose = number;
 
-// @public (undocumented)
-export const FadeRelaxed: PresenceComponent<FadeParams, FadeParams, FadeParams>;
+// @public
+export const FadeRelaxed: PresenceComponent<FadeParams, FadeInParams, FadeOutParams>;
 
-// @public (undocumented)
-export const FadeSnappy: PresenceComponent<FadeParams, FadeParams, FadeParams>;
+// @public
+export const FadeSnappy: PresenceComponent<FadeParams, FadeInParams, FadeOutParams>;
 
 // @public
 export type MotionTiming = {
@@ -129,8 +153,11 @@ export type MotionTiming = {
     delay?: EffectTiming['delay'];
 };
 
-// @public (undocumented)
-export const Rotate: PresenceComponent<RotateParams, RotateParams, RotateParams>;
+// @public
+export type PresenceDirectionalTiming = Pick<BasePresenceParams, 'duration' | 'easing' | 'delay'>;
+
+// @public
+export const Rotate: PresenceComponent<RotateParams, RotateInParams, RotateOutParams>;
 
 // @public
 export const rotate: ({ from, to, axis, duration, easing, delay, }: RotateOptions) => AtomMotion;
@@ -149,6 +176,9 @@ export type RotateInOptions = MotionTiming & {
 };
 
 // @public
+export type RotateInParams = PresenceDirectionalTiming & Pick<RotateParams, 'axis' | 'fromAngle' | 'animateOpacity'>;
+
+// @public
 export type RotateOptions = MotionTiming & {
     axis?: RotateAxis;
     from: RotatePose;
@@ -165,18 +195,22 @@ export type RotateOutOptions = MotionTiming & {
     to: RotatePose;
 };
 
+// @public
+export type RotateOutParams = PresenceDirectionalTiming & Pick<RotateParams, 'axis' | 'toAngle' | 'animateOpacity'>;
+
 // @public (undocumented)
 export type RotateParams = BasePresenceParams & AnimateOpacity & {
-    axis?: Axis3D;
-    outAngle?: number;
-    inAngle?: number;
+    axis?: RotateAxis;
+    fromAngle?: RotatePose;
+    inAngle?: RotatePose;
+    toAngle?: RotatePose;
 };
 
 // @public
 export type RotatePose = number;
 
 // @public
-export const Scale: PresenceComponent<ScaleParams, ScaleParams, ScaleParams>;
+export const Scale: PresenceComponent<ScaleParams, ScaleInParams, ScaleOutParams>;
 
 // @public
 export const scale: ({ from, to, duration, easing, delay, }: ScaleOptions) => AtomMotion;
@@ -189,6 +223,9 @@ export type ScaleInOptions = MotionTiming & {
     from?: ScalePose;
     to?: never;
 };
+
+// @public
+export type ScaleInParams = PresenceDirectionalTiming & Pick<ScaleParams, 'fromScale' | 'animateOpacity'>;
 
 // @public
 export type ScaleOptions = MotionTiming & {
@@ -205,23 +242,27 @@ export type ScaleOutOptions = MotionTiming & {
     to?: ScalePose;
 };
 
+// @public
+export type ScaleOutParams = PresenceDirectionalTiming & Pick<ScaleParams, 'toScale' | 'animateOpacity'>;
+
 // @public (undocumented)
 export type ScaleParams = BasePresenceParams & AnimateOpacity & {
-    outScale?: number;
-    inScale?: number;
+    fromScale?: ScalePose;
+    inScale?: ScalePose;
+    toScale?: ScalePose;
 };
 
 // @public
 export type ScalePose = number;
 
-// @public (undocumented)
-export const ScaleRelaxed: PresenceComponent<ScaleParams, ScaleParams, ScaleParams>;
-
-// @public (undocumented)
-export const ScaleSnappy: PresenceComponent<ScaleParams, ScaleParams, ScaleParams>;
+// @public
+export const ScaleRelaxed: PresenceComponent<ScaleParams, ScaleInParams, ScaleOutParams>;
 
 // @public
-export const Slide: PresenceComponent<SlideParams, SlideParams, SlideParams>;
+export const ScaleSnappy: PresenceComponent<ScaleParams, ScaleInParams, ScaleOutParams>;
+
+// @public
+export const Slide: PresenceComponent<SlideParams, SlideInParams, SlideOutParams>;
 
 // @public
 export const slide: ({ from, to, duration, easing, delay, }: SlideOptions) => AtomMotion;
@@ -234,6 +275,9 @@ export type SlideInOptions = MotionTiming & {
     from: SlidePose;
     to?: never;
 };
+
+// @public
+export type SlideInParams = PresenceDirectionalTiming & Pick<SlideParams, 'fromX' | 'fromY' | 'animateOpacity'>;
 
 // @public
 export type SlideOptions = MotionTiming & {
@@ -250,12 +294,17 @@ export type SlideOutOptions = MotionTiming & {
     to: SlidePose;
 };
 
+// @public
+export type SlideOutParams = PresenceDirectionalTiming & Pick<SlideParams, 'toX' | 'toY' | 'animateOpacity'>;
+
 // @public (undocumented)
 export type SlideParams = BasePresenceParams & AnimateOpacity & {
-    outX?: string;
-    outY?: string;
+    fromX?: string;
+    fromY?: string;
     inX?: string;
     inY?: string;
+    toX?: string;
+    toY?: string;
 };
 
 // @public
@@ -267,11 +316,11 @@ export type SlidePose = {
     y: string;
 };
 
-// @public (undocumented)
-export const SlideRelaxed: PresenceComponent<SlideParams, SlideParams, SlideParams>;
+// @public
+export const SlideRelaxed: PresenceComponent<SlideParams, SlideInParams, SlideOutParams>;
 
-// @public (undocumented)
-export const SlideSnappy: PresenceComponent<SlideParams, SlideParams, SlideParams>;
+// @public
+export const SlideSnappy: PresenceComponent<SlideParams, SlideInParams, SlideOutParams>;
 
 // @public
 export const Stagger: React_2.FC<StaggerProps> & {

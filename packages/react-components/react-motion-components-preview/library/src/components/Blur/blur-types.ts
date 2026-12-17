@@ -1,10 +1,20 @@
-import type { BasePresenceParams, AnimateOpacity } from '../../types';
+import type { AnimateOpacity, BasePresenceParams, PresenceDirectionalTiming } from '../../types';
+import type { BlurPose } from '../../atoms/blur-atom';
 
 export type BlurParams = BasePresenceParams &
   AnimateOpacity & {
-    /** Blur radius for the out state (exited). Defaults to '10px'. */
-    outRadius?: string;
+    /** Blur before entering, or the starting blur on `.In`. Defaults to `'10px'`. */
+    fromRadius?: BlurPose;
 
-    /** Blur radius for the in state (entered). Defaults to '0px'. */
-    inRadius?: string;
+    /** Blur while present. Defaults to `'0px'`. Only used by the root presence component. */
+    inRadius?: BlurPose;
+
+    /** Blur after exiting, or the ending blur on `.Out`. Defaults to `fromRadius` on the root, or `'10px'` on `.Out`. */
+    toRadius?: BlurPose;
   };
+
+/** Directional parameters accepted by `Blur.In` (and its variants). */
+export type BlurInParams = PresenceDirectionalTiming & Pick<BlurParams, 'fromRadius' | 'animateOpacity'>;
+
+/** Directional parameters accepted by `Blur.Out` (and its variants). */
+export type BlurOutParams = PresenceDirectionalTiming & Pick<BlurParams, 'toRadius' | 'animateOpacity'>;

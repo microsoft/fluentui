@@ -2,10 +2,11 @@ import type { PresenceMotionFn } from '@fluentui/react-motion';
 import { motionTokens, createPresenceComponent } from '@fluentui/react-motion';
 import { fadeIn, fadeOut } from '../../atoms/fade-atom';
 import { blur } from '../../atoms/blur-atom';
-import type { BlurParams } from './blur-types';
+import { mapDirectionalTimingIn, mapDirectionalTimingOut } from '../mapDirectionalTiming';
+import type { BlurInParams, BlurOutParams, BlurParams } from './blur-types';
 
 /**
- * Define a presence motion for blur in/out
+ * Defines enter blur from `fromRadius` to `inRadius` and exit blur from `inRadius` to `toRadius`.
  *
  * @param duration - Time (ms) for the enter transition (blur-in). Defaults to the `durationSlow` value (300 ms).
  * @param easing - Easing curve for the enter transition (blur-in). Defaults to the `curveDecelerateMin` value.
@@ -13,9 +14,10 @@ import type { BlurParams } from './blur-types';
  * @param exitDuration - Time (ms) for the exit transition (blur-out). Defaults to the `duration` param for symmetry.
  * @param exitEasing - Easing curve for the exit transition (blur-out). Defaults to the `curveAccelerateMin` value.
  * @param exitDelay - Time (ms) to delay the exit transition. Defaults to the `delay` param for symmetry.
- * @param outRadius - Blur radius for the out state (exited). Defaults to `'10px'`.
- * @param inRadius - Blur radius for the in state (entered). Defaults to `'0px'`.
- * @param animateOpacity - Whether to animate the opacity. Defaults to `true`.
+ * @param fromRadius - Blur before entering. Defaults to `'10px'`.
+ * @param inRadius - Blur while present. Defaults to `'0px'`.
+ * @param toRadius - Blur after exiting. Defaults to `fromRadius`.
+ * @param animateOpacity - Adds opacity from 0 to 1 on enter and 1 to 0 on exit. Defaults to `true`.
  */
 const blurPresenceFn: PresenceMotionFn<BlurParams> = ({
   duration = motionTokens.durationSlow,
@@ -24,18 +26,19 @@ const blurPresenceFn: PresenceMotionFn<BlurParams> = ({
   exitDuration = duration,
   exitEasing = motionTokens.curveAccelerateMin,
   exitDelay = delay,
-  outRadius = '10px',
+  fromRadius = '10px',
   inRadius = '0px',
+  toRadius = fromRadius,
   animateOpacity = true,
 }) => {
-  const enterAtoms = [blur({ duration, easing, delay, from: outRadius, to: inRadius })];
+  const enterAtoms = [blur({ duration, easing, delay, from: fromRadius, to: inRadius })];
   const exitAtoms = [
     blur({
       duration: exitDuration,
       easing: exitEasing,
       delay: exitDelay,
       from: inRadius,
-      to: outRadius,
+      to: toRadius,
     }),
   ];
 
@@ -51,5 +54,36 @@ const blurPresenceFn: PresenceMotionFn<BlurParams> = ({
   };
 };
 
-/** A React component that applies blur in/out transitions to its children. */
-export const Blur = createPresenceComponent(blurPresenceFn);
+const mapBlurInParams = (params: BlurInParams): BlurParams => {
+  const mapped: BlurParams = mapDirectionalTimingIn(params);
+  if (params.fromRadius !== undefined) {
+    mapped.fromRadius = params.fromRadius;
+  }
+  if (params.animateOpacity !== undefined) {
+    mapped.animateOpacity = params.animateOpacity;
+  }
+  return mapped;
+};
+
+const mapBlurOutParams = (params: BlurOutParams): BlurParams => {
+  const mapped: BlurParams = mapDirectionalTimingOut(params);
+  if (params.toRadius !== undefined) {
+    mapped.toRadius = params.toRadius;
+  }
+  if (params.animateOpacity !== undefined) {
+    mapped.animateOpacity = params.animateOpacity;
+  }
+  return mapped;
+};
+
+/**
+ * Animates presence from `fromRadius` to `inRadius` on enter and from `inRadius` to `toRadius` on exit.
+ * The default exit returns to `fromRadius`. Radii are CSS lengths.
+ * Opacity also animates from 0 to 1 on enter and 1 to 0 on exit unless `animateOpacity` is false.
+ * `Blur.In` plays once on mount from `fromRadius` to the present blur (`'0px'`, or a variant's `inRadius`);
+ * `Blur.Out` plays once from the present blur to `toRadius`. `inRadius` is root-only.
+ */
+export const Blur = createPresenceComponent(blurPresenceFn, {
+  mapInParams: mapBlurInParams,
+  mapOutParams: mapBlurOutParams,
+});

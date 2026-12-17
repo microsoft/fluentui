@@ -55,16 +55,21 @@ export type PresenceEasing = {
  */
 export type PresenceDelay = {
   /** Time (ms) to delay the enter transition. */
-  delay?: EffectTiming['delay'];
+  delay?: number;
 
   /** Time (ms) to delay the exit transition. Defaults to the `delay` param for symmetry. */
-  exitDelay?: EffectTiming['delay'];
+  exitDelay?: number;
 };
 
 /**
  * Base presence parameters combining duration, easing, and delay for motion components.
  */
 export type BasePresenceParams = PresenceDuration & PresenceEasing & PresenceDelay;
+
+/**
+ * Directional timing parameters shared by single-direction `.In` and `.Out` presence components.
+ */
+export type PresenceDirectionalTiming = Pick<BasePresenceParams, 'duration' | 'easing' | 'delay'>;
 
 /**
  * Common opacity animation parameter for motion components.

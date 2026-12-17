@@ -1,4 +1,4 @@
-import type { BasePresenceParams, AnimateOpacity } from '../../types';
+import type { AnimateOpacity, BasePresenceParams, PresenceDirectionalTiming } from '../../types';
 
 export type CollapseOrientation = 'horizontal' | 'vertical';
 
@@ -25,8 +25,11 @@ export type CollapseParams = BasePresenceParams &
     /** The orientation of the size animation. Defaults to `'vertical'` to expand/collapse the height. */
     orientation?: CollapseOrientation;
 
-    /** Size for the out state (collapsed). Defaults to `'0px'`. */
-    outSize?: string;
+    /** Size before entering (collapsed), or the starting size on `.In`. Defaults to `'0px'`. */
+    fromSize?: string;
+
+    /** Size after exiting (collapsed), or the ending size on `.Out`. Defaults to `fromSize` on the root, or `'0px'` on `.Out`. */
+    toSize?: string;
 
     /**
      * Time (ms) to delay the inner stagger between size and opacity animations.
@@ -40,3 +43,17 @@ export type CollapseParams = BasePresenceParams &
      */
     exitStaggerDelay?: number;
   };
+
+/** Directional parameters accepted by `Collapse.In` (and its variants). */
+export type CollapseInParams = PresenceDirectionalTiming &
+  Pick<
+    CollapseParams,
+    'animateOpacity' | 'orientation' | 'fromSize' | 'sizeDuration' | 'opacityDuration' | 'staggerDelay'
+  >;
+
+/** Directional parameters accepted by `Collapse.Out` (and its variants). */
+export type CollapseOutParams = PresenceDirectionalTiming &
+  Pick<
+    CollapseParams,
+    'animateOpacity' | 'orientation' | 'toSize' | 'sizeDuration' | 'opacityDuration' | 'staggerDelay'
+  >;
