@@ -68,7 +68,7 @@ parameters:
 # when actually the issue is that a template can have `extends` or `variables` but not both.)
 
 extends:
-  template: v1/Office.Official.PipelineTemplate.yml@OfficePipelineTemplates
+  template: v1/M365.Official.PipelineTemplate.yml@M365GPT
   parameters:
     pool:
       name: Azure-Pipelines-1ESPT-ExDShared
