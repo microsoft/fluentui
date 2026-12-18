@@ -32,6 +32,7 @@
     }
   },
   "beachball": {
+    "tag": "beta",
     "disallowedChangeTypes": [
       "major",
       "minor",
@@ -40,6 +41,9 @@
       "preminor",
       "prepatch"
     ]
+  },
+  "publishConfig": {
+    "tag": "beta"
   },
   "exports": {
     ".": {
