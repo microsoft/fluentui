@@ -25,10 +25,10 @@ export const styles = css`
     border-radius: ${borderRadiusSmall};
   }
 
+  ${badgeFilledStyles}
   ${badgeTintStyles}
   ${badgeOutlineStyles}
   ${badgeGhostStyles}
-  ${badgeFilledStyles}
   ${badgeSizeStyles}
   ${badgeBaseStyles}
 
