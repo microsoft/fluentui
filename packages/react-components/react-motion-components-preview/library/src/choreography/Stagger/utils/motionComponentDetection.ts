@@ -69,7 +69,7 @@ export function isPresenceComponent(element: React.ReactElement): boolean {
  *
  * **Auto-detection includes:**
  * - Presence components (`Fade`, `Scale`, etc.) - receive `delay` on enter and `exitDelay` on exit
- * - One-way motion components (`.In`/`.Out` variants and `createMotionComponent` outputs) - receive `delay` for either direction
+ * - One-way motion components (`.In`/`.Out` variants and `createMotionComponent` outputs) - receive `delay` on enter, and both `delay` and `exitDelay` on exit so both adapted `.Out` components and legacy non-adapted `.Out` components receive the staggered delay
  *
  * Detection is heuristic for custom motion definitions, which must consume the appropriate parameter.
  *

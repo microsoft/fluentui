@@ -69,9 +69,17 @@ const StaggerOneWay: React.FC<StaggerOneWayProps> = ({
           const staggerIndex = reversed ? Object.keys(childMapping).length - 1 - index : index;
           const delay = staggerIndex * itemDelay;
 
-          // One-way motion components (e.g. .In/.Out and createMotionComponent) use `delay` for either direction;
-          // presence components use `delay` for enter and `exitDelay` for exit.
-          const delayProp = direction === 'enter' || isMotionComponent(element) ? { delay } : { exitDelay: delay };
+          // On exit, one-way motion components receive both `delay` and `exitDelay`:
+          // - adapted `.Out` components (and custom `createMotionComponent` definitions) consume `delay`
+          //   (directional adapters project `delay` to `exitDelay` and discard the extra `exitDelay` prop)
+          // - legacy `.Out` components created without directional adapters consume `exitDelay` directly
+          // Presence components receive `delay` on enter and `exitDelay` on exit.
+          const delayProp =
+            direction === 'enter'
+              ? { delay }
+              : isMotionComponent(element)
+              ? { delay, exitDelay: delay }
+              : { exitDelay: delay };
 
           // Only set visible prop if the component supports it
           // Set visible based on direction: true for enter, false for exit

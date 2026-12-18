@@ -9,7 +9,7 @@ jest.mock('./useStaggerItemsVisibility', () => ({
 }));
 
 // Import after mocking
-import { createMotionComponent } from '@fluentui/react-motion';
+import { createMotionComponent, createPresenceComponent, createPresenceComponentVariant } from '@fluentui/react-motion';
 import { Stagger } from './Stagger';
 import { Collapse } from '../../components/Collapse';
 import { Fade } from '../../components/Fade';
@@ -470,6 +470,47 @@ describe('Stagger', () => {
           <CustomOut>
             <div>Second</div>
           </CustomOut>
+        </Stagger.Out>,
+      );
+
+      expect(delays()).toEqual([0, 80]);
+    });
+
+    it('passes exitDelay to non-adapted legacy .Out children in Stagger.Out', () => {
+      const LegacyPresence = createPresenceComponent<{ exitDelay?: number }>(({ exitDelay = 0 }) => ({
+        enter: { keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 200 },
+        exit: { keyframes: [{ opacity: 1 }, { opacity: 0 }], duration: 200, delay: exitDelay },
+      }));
+
+      render(
+        <Stagger.Out itemDelay={80}>
+          <LegacyPresence.Out>
+            <div>First</div>
+          </LegacyPresence.Out>
+          <LegacyPresence.Out>
+            <div>Second</div>
+          </LegacyPresence.Out>
+        </Stagger.Out>,
+      );
+
+      expect(delays()).toEqual([0, 80]);
+    });
+
+    it('overrides default exitDelay on non-adapted legacy .Out variants in Stagger.Out', () => {
+      const LegacyPresence = createPresenceComponent<{ exitDelay?: number }>(({ exitDelay = 0 }) => ({
+        enter: { keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 200 },
+        exit: { keyframes: [{ opacity: 1 }, { opacity: 0 }], duration: 200, delay: exitDelay },
+      }));
+      const DelayedVariant = createPresenceComponentVariant(LegacyPresence, { exitDelay: 555 });
+
+      render(
+        <Stagger.Out itemDelay={80}>
+          <DelayedVariant.Out>
+            <div>First</div>
+          </DelayedVariant.Out>
+          <DelayedVariant.Out>
+            <div>Second</div>
+          </DelayedVariant.Out>
         </Stagger.Out>,
       );
 
