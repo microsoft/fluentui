@@ -778,6 +778,49 @@ describe('choreography POJO builders and lowering', () => {
       expect(shorthandToLonghand[0].fill).toBe('both');
       expect(shorthandToLonghand[1].fill).toBe('forwards');
 
+      // Grid shorthand -> longhand: gridTemplate / grid cover gridTemplateColumns and gridTemplateRows.
+      const gridChain = resolveChoreography(
+        sequence([
+          {
+            keyframes: [{ gridTemplate: '1fr / 1fr 1fr' }, { gridTemplate: '1fr / 2fr 1fr' }],
+            duration: 100,
+          },
+          {
+            keyframes: [{ gridTemplateColumns: '2fr 1fr' }, { gridTemplateColumns: '1fr 2fr' }],
+            duration: 100,
+          },
+        ]),
+      );
+      expect(gridChain.map(a => a.fill)).toEqual(['both', 'forwards']);
+
+      // Grid shorthand in reducedMotion normalization is also recognized.
+      const gridReduced = resolveChoreography(
+        sequence([
+          {
+            keyframes: [{ opacity: 0 }, { opacity: 1 }],
+            duration: 100,
+            reducedMotion: {
+              keyframes: [{ grid: '1fr / 1fr 1fr' }, { grid: '1fr / 2fr 1fr' }],
+              duration: 10,
+              delay: 0,
+              fill: 'both',
+            },
+          },
+          {
+            keyframes: [{ transform: 'translateY(8px)' }, { transform: 'translateY(0px)' }],
+            duration: 100,
+            reducedMotion: {
+              keyframes: [{ gridTemplateColumns: '2fr 1fr' }, { gridTemplateColumns: '1fr 2fr' }],
+              duration: 10,
+              delay: 50,
+              fill: 'both',
+            },
+          },
+        ]),
+      );
+      expect(gridReduced[1].fill).toBe('both');
+      expect(gridReduced[1].reducedMotion?.fill).toBe('forwards');
+
       // Compound shorthand -> nested shorthand and leaf longhand: border covers borderLeft and borderLeftColor.
       const borderChain = resolveChoreography(
         sequence([
@@ -978,6 +1021,76 @@ describe('choreography POJO builders and lowering', () => {
       expect(() =>
         resolveChoreography(sequence([{ keyframes: [{ all: 'initial' }, { all: 'unset' }], duration: 100 }])),
       ).toThrow(/does not support the "all" shorthand/);
+    });
+
+    it('treats explicit reducedMotion.pseudoElement: null as targeting the element itself', () => {
+      // Step 1 animates the element directly; Step 2 animates ::before normally,
+      // but explicitly overrides reducedMotion.pseudoElement to null (targeting the element itself).
+      // Under reduced motion, both steps target the element's opacity, so step 2 must strip backwards fill.
+      const resolved = resolveChoreography(
+        sequence([
+          {
+            keyframes: [{ opacity: 0 }, { opacity: 1 }],
+            duration: 100,
+            reducedMotion: { duration: 10, delay: 0, fill: 'both' },
+          },
+          {
+            keyframes: [{ opacity: 1 }, { opacity: 0.4 }],
+            duration: 100,
+            pseudoElement: '::before',
+            reducedMotion: { duration: 10, delay: 50, pseudoElement: null, fill: 'both' },
+          },
+        ]),
+      );
+      expect(resolved).toHaveLength(2);
+      // Normal mode: element vs ::before are distinct targets -> both keep 'both'.
+      expect(resolved[0].fill).toBe('both');
+      expect(resolved[1].fill).toBe('both');
+      // Reduced motion: explicit pseudoElement: null targets the element -> repeated opacity strips backwards fill.
+      expect(resolved[1].reducedMotion?.pseudoElement).toBeNull();
+      expect(resolved[1].reducedMotion?.fill).toBe('forwards');
+
+      // Explicit reducedMotion.pseudoElement: null also participates in reduced-motion order inversion detection
+      // against normal element animations.
+      const inverted = resolveChoreography(
+        sequence([
+          {
+            keyframes: [{ opacity: 0 }, { opacity: 1 }],
+            duration: 100,
+            reducedMotion: { duration: 10, delay: 100, fill: 'both' },
+          },
+          {
+            keyframes: [{ opacity: 1 }, { opacity: 0.2 }],
+            duration: 100,
+            pseudoElement: '::before',
+            reducedMotion: { duration: 10, delay: 0, pseudoElement: null, fill: 'both' },
+          },
+        ]),
+      );
+      expect(inverted).toHaveLength(4);
+      // Reduced companions emit step 2 (delay 0, pseudoElement: null) before step 1 (delay 100).
+      expect(inverted[2].reducedMotion?.delay).toBe(0);
+      expect(inverted[2].reducedMotion?.pseudoElement).toBeNull();
+      expect(inverted[3].reducedMotion?.delay).toBe(100);
+      expect(inverted[3].reducedMotion?.fill).toBe('forwards');
+
+      // Explicit own `pseudoElement: undefined` on reducedMotion also clears normal `pseudoElement` under spread.
+      const clearedByUndefined = resolveChoreography(
+        sequence([
+          {
+            keyframes: [{ opacity: 0 }, { opacity: 1 }],
+            duration: 100,
+            reducedMotion: { duration: 10, delay: 0, fill: 'both' },
+          },
+          {
+            keyframes: [{ opacity: 1 }, { opacity: 0.5 }],
+            duration: 100,
+            pseudoElement: '::before',
+            reducedMotion: { duration: 10, delay: 50, pseudoElement: undefined, fill: 'both' },
+          },
+        ]),
+      );
+      expect(clearedByUndefined[1].reducedMotion?.fill).toBe('forwards');
     });
   });
 });

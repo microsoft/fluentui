@@ -373,6 +373,16 @@ const BORDER_INLINE_START_LONGHANDS = [
 ] as const;
 const BORDER_INLINE_END_LONGHANDS = ['borderInlineEndWidth', 'borderInlineEndStyle', 'borderInlineEndColor'] as const;
 
+const GRID_TEMPLATE_LONGHANDS = ['gridTemplateRows', 'gridTemplateColumns', 'gridTemplateAreas'] as const;
+const FONT_VARIANT_LONGHANDS = [
+  'fontVariantLigatures',
+  'fontVariantCaps',
+  'fontVariantAlternates',
+  'fontVariantNumeric',
+  'fontVariantEastAsian',
+  'fontVariantPosition',
+] as const;
+
 /**
  * Standard WAAPI camelCase CSS shorthand-to-longhand expansions for fill normalization and composite-order tracking.
  * Aliases such as `float` -> `cssFloat` are normalized here as well.
@@ -380,6 +390,12 @@ const BORDER_INLINE_END_LONGHANDS = ['borderInlineEndWidth', 'borderInlineEndSty
 const CSS_SHORTHAND_LONGHANDS: Readonly<Record<string, readonly string[]>> = {
   // Aliases
   float: ['cssFloat'],
+  wordWrap: ['overflowWrap'],
+  pageBreakBefore: ['breakBefore'],
+  pageBreakAfter: ['breakAfter'],
+  pageBreakInside: ['breakInside'],
+  gridRowGap: ['rowGap'],
+  gridColumnGap: ['columnGap'],
 
   // Box model — physical
   margin: ['marginTop', 'marginRight', 'marginBottom', 'marginLeft'],
@@ -426,6 +442,17 @@ const CSS_SHORTHAND_LONGHANDS: Readonly<Record<string, readonly string[]>> = {
   borderInlineEnd: BORDER_INLINE_END_LONGHANDS,
   borderInline: [...BORDER_INLINE_START_LONGHANDS, ...BORDER_INLINE_END_LONGHANDS],
 
+  // Grid & Flex
+  gridTemplate: GRID_TEMPLATE_LONGHANDS,
+  grid: [...GRID_TEMPLATE_LONGHANDS, 'gridAutoRows', 'gridAutoColumns', 'gridAutoFlow'],
+  gridRow: ['gridRowStart', 'gridRowEnd'],
+  gridColumn: ['gridColumnStart', 'gridColumnEnd'],
+  gridArea: ['gridRowStart', 'gridColumnStart', 'gridRowEnd', 'gridColumnEnd'],
+  gap: ['rowGap', 'columnGap'],
+  gridGap: ['rowGap', 'columnGap'],
+  flex: ['flexGrow', 'flexShrink', 'flexBasis'],
+  flexFlow: ['flexDirection', 'flexWrap'],
+
   // Other animatable CSS shorthands
   outline: ['outlineWidth', 'outlineStyle', 'outlineColor'],
   background: [
@@ -440,10 +467,6 @@ const CSS_SHORTHAND_LONGHANDS: Readonly<Record<string, readonly string[]>> = {
     'backgroundColor',
   ],
   backgroundPosition: ['backgroundPositionX', 'backgroundPositionY'],
-  gap: ['rowGap', 'columnGap'],
-  gridGap: ['rowGap', 'columnGap'],
-  flex: ['flexGrow', 'flexShrink', 'flexBasis'],
-  flexFlow: ['flexDirection', 'flexWrap'],
   columns: ['columnWidth', 'columnCount'],
   columnRule: ['columnRuleWidth', 'columnRuleStyle', 'columnRuleColor'],
   overflow: ['overflowX', 'overflowY'],
@@ -451,12 +474,25 @@ const CSS_SHORTHAND_LONGHANDS: Readonly<Record<string, readonly string[]>> = {
   placeContent: ['alignContent', 'justifyContent'],
   placeItems: ['alignItems', 'justifyItems'],
   placeSelf: ['alignSelf', 'justifySelf'],
-  font: ['fontStyle', 'fontVariantCaps', 'fontWeight', 'fontStretch', 'fontSize', 'lineHeight', 'fontFamily'],
+  fontVariant: FONT_VARIANT_LONGHANDS,
+  font: ['fontStyle', ...FONT_VARIANT_LONGHANDS, 'fontWeight', 'fontStretch', 'fontSize', 'lineHeight', 'fontFamily'],
   textDecoration: ['textDecorationLine', 'textDecorationStyle', 'textDecorationColor', 'textDecorationThickness'],
   textEmphasis: ['textEmphasisStyle', 'textEmphasisColor'],
+  textWrap: ['textWrapMode', 'textWrapStyle'],
+  whiteSpace: ['whiteSpaceCollapse', 'textWrapMode'],
   mask: ['maskImage', 'maskMode', 'maskRepeat', 'maskPosition', 'maskClip', 'maskOrigin', 'maskSize', 'maskComposite'],
+  maskBorder: [
+    'maskBorderSource',
+    'maskBorderSlice',
+    'maskBorderWidth',
+    'maskBorderOutset',
+    'maskBorderRepeat',
+    'maskBorderMode',
+  ],
   cssOffset: ['offsetPosition', 'offsetPath', 'offsetDistance', 'offsetRotate', 'offsetAnchor'],
   listStyle: ['listStylePosition', 'listStyleImage', 'listStyleType'],
+  marker: ['markerStart', 'markerMid', 'markerEnd'],
+  container: ['containerName', 'containerType'],
   containIntrinsicSize: ['containIntrinsicWidth', 'containIntrinsicHeight'],
 };
 
@@ -727,11 +763,18 @@ function applyAtomTiming(
     ...(reducedMotion !== undefined ? { reducedMotion } : {}),
   };
 
+  // Match useAnimateAtoms object-spread override semantics: an explicit `reducedMotion.pseudoElement`
+  // (including `null` or own `undefined`) overrides `atom.pseudoElement` back to the element itself.
+  const reducedPseudoElement =
+    atom.reducedMotion !== undefined && Object.prototype.hasOwnProperty.call(atom.reducedMotion, 'pseudoElement')
+      ? atom.reducedMotion.pseudoElement ?? ''
+      : atom.pseudoElement ?? '';
+
   return {
     atom: nextAtom,
     canonicalElement,
     pseudoElement: atom.pseudoElement ?? '',
-    reducedPseudoElement: atom.reducedMotion?.pseudoElement ?? atom.pseudoElement ?? '',
+    reducedPseudoElement,
     startTime: totalDelay,
     reducedStartTime,
     rawEnd,
