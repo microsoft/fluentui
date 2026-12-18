@@ -28,6 +28,7 @@ const ADDITIONAL_EXPORTS: Record<string, string[]> = {
   'avatar-group': ['partitionAvatarGroupItems'],
   calendar: ['calendarFormatters', 'createCalendarDateTimeFormatter'],
   combobox: ['useComboboxFilter'],
+  'data-grid': ['createTableColumn'],
   'date-picker': ['defaultFormatDate', 'defaultParseDate'],
   field: ['useFieldControlProps'],
   link: ['linkContextDefaultValue'],
@@ -43,6 +44,7 @@ const ADDITIONAL_EXPORTS: Record<string, string[]> = {
     'DATA_OVERFLOW_DIVIDER',
   ],
   positioning: ['usePositioning', 'POSITIONS', 'ALIGNMENTS', 'getPlacementString', 'resolvePositioningShorthand'],
+  table: ['createTableColumn', 'useTableFeatures', 'useTableSelection', 'useTableSort'],
   'tag-picker': ['useTagPickerFilter'],
   'time-picker': [
     'createTimeFormat',
