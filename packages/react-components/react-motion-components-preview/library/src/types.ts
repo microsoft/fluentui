@@ -35,7 +35,7 @@ export type PresenceDuration = {
   /** Time (ms) for the enter transition. */
   duration?: number;
 
-  /** Time (ms) for the exit transition. Defaults to the `duration` param for symmetry. */
+  /** Time (ms) for the exit transition. Defaults depend on the component and variant. */
   exitDuration?: number;
 };
 
@@ -46,7 +46,7 @@ export type PresenceEasing = {
   /** Easing curve for the enter transition. */
   easing?: string;
 
-  /** Easing curve for the exit transition. Defaults to the `easing` param for symmetry. */
+  /** Easing curve for the exit transition. Defaults depend on the component and variant. */
   exitEasing?: string;
 };
 
@@ -65,6 +65,11 @@ export type PresenceDelay = {
  * Base presence parameters combining duration, easing, and delay for motion components.
  */
 export type BasePresenceParams = PresenceDuration & PresenceEasing & PresenceDelay;
+
+/**
+ * Directional timing parameters shared by single-direction `.In` and `.Out` presence components.
+ */
+export type PresenceDirectionalTiming = Pick<BasePresenceParams, 'duration' | 'easing' | 'delay'>;
 
 /**
  * Common opacity animation parameter for motion components.

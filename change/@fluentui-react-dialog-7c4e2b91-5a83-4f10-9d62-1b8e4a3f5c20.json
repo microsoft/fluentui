@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat(react-dialog): adapt surfaceMotion and backdropMotion slots to temporal presence params while preserving deprecated outScale/outOpacity compatibility",
+  "packageName": "@fluentui/react-dialog",
+  "email": "robert@robertpenner.com",
+  "dependentChangeType": "patch"
+}

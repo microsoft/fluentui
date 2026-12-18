@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat(react-tree): adapt collapseMotion slot to temporal CollapseParams while preserving deprecated outSize compatibility",
+  "packageName": "@fluentui/react-tree",
+  "email": "robert@robertpenner.com",
+  "dependentChangeType": "patch"
+}

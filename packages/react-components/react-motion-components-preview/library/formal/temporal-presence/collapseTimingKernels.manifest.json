@@ -1,0 +1,114 @@
+{
+  "root": ".",
+  "source": "collapseTimingKernels.ts",
+  "regenScript": "cd packages/react-components/react-motion-components-preview/library/formal/temporal-presence && lsc regen --backend=dafny --time-limit=15 --extra-flags=--cores=2 collapseTimingKernels.ts",
+  "domain": "structural",
+  "verifiedCount": 12,
+  "functions": {
+    "absentReal": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    },
+    "pickReal": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    },
+    "mergeReal": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    },
+    "resolveCollapseTimingKernel": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    },
+    "mergeCollapseTimingKernel": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    },
+    "mapCollapseInTimingKernel": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    },
+    "mapCollapseOutTimingKernel": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    },
+    "collapseDelayedDefaultsKernel": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    },
+    "evalCollapseInKernel": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    },
+    "evalCollapseOutKernel": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    }
+  },
+  "generatedHelpers": [],
+  "specFunctions": ["EmptyCollapseTimingParams", "AllNonNegativeIfPresent"],
+  "proofLemmas": [],
+  "laws": [
+    "BaseCollapseSymmetry",
+    "BaseCollapseExitSizeInheritsExitDuration",
+    "ZeroOverridesNotSwallowed",
+    "CollapseDelayedGranularDefaultsSurviveBroadDuration",
+    "CollapseDelayedDirectionalGranularOverride",
+    "DirectionalInIsolatesExitSlots",
+    "DirectionalOutMapsGranularToExitOnly",
+    "EnterExitStaggerOrdering",
+    "NonNegativeDurationsAndDelaysPreserved"
+  ],
+  "witnesses": {
+    "BaseCollapseExitSizeInheritsExitDuration": "WitnessBaseCollapseExitSizeInheritsExitDuration",
+    "EnterExitStaggerOrdering": "WitnessEnterExitStaggerOrdering",
+    "NonNegativeDurationsAndDelaysPreserved": "WitnessNonNegativeDurationsAndDelaysPreserved"
+  },
+  "defects": [
+    {
+      "name": "exitSizeDuration defaulting to enter sizeDuration instead of exitDuration breaks exit inheritance",
+      "before": "  const exitSizeDuration = pickReal(params.exitSizeDuration, exitDuration);",
+      "after": "  const exitSizeDuration = pickReal(params.exitSizeDuration, sizeDuration);",
+      "expectFailing": ["BaseCollapseExitSizeInheritsExitDuration"]
+    },
+    {
+      "name": "treating zero as falsy swallows explicit 0 overrides",
+      "before": "  return opt.present ? opt.value : fallback;",
+      "after": "  return opt.present && opt.value !== 0.0 ? opt.value : fallback;",
+      "expectFailing": ["ZeroOverridesNotSwallowed"]
+    },
+    {
+      "name": "forwarding caller exitSizeDuration on Collapse.In leaks exit timing",
+      "before": "    opacityDuration: caller.opacityDuration,\n    exitSizeDuration: absent,",
+      "after": "    opacityDuration: caller.opacityDuration,\n    exitSizeDuration: caller.exitSizeDuration,",
+      "expectFailing": ["DirectionalInIsolatesExitSlots"]
+    },
+    {
+      "name": "mapping Collapse.Out sizeDuration onto enter sizeDuration instead of exitSizeDuration breaks exit override",
+      "before": "    sizeDuration: absent,\n    opacityDuration: absent,\n    exitSizeDuration: caller.sizeDuration,",
+      "after": "    sizeDuration: caller.sizeDuration,\n    opacityDuration: absent,\n    exitSizeDuration: absent,",
+      "expectFailing": ["CollapseDelayedDirectionalGranularOverride", "DirectionalOutMapsGranularToExitOnly"]
+    },
+    {
+      "name": "swapping exit stagger order delays opacity instead of size",
+      "before": "    exitOpacityDelay: exitDelay,\n    exitSizeDelay: exitDelay + exitStaggerDelay,",
+      "after": "    exitOpacityDelay: exitDelay + exitStaggerDelay,\n    exitSizeDelay: exitDelay,",
+      "expectFailing": ["EnterExitStaggerOrdering"]
+    }
+  ],
+  "refactor": {
+    "before": "  const exitSizeDuration = pickReal(params.exitSizeDuration, exitDuration);\n  const exitOpacityDuration = pickReal(params.exitOpacityDuration, exitSizeDuration);",
+    "after": "  const resolvedExitSize = pickReal(params.exitSizeDuration, exitDuration);\n  const exitSizeDuration = resolvedExitSize;\n  const exitOpacityDuration = pickReal(params.exitOpacityDuration, exitSizeDuration);"
+  }
+}

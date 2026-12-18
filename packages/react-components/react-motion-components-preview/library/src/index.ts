@@ -4,13 +4,37 @@ export {
   CollapseRelaxed,
   CollapseDelayed,
   type CollapseParams,
+  type CollapseInParams,
+  type CollapseOutParams,
   type CollapseDurations,
+  type CollapseOrientation,
 } from './components/Collapse';
-export { Fade, FadeSnappy, FadeRelaxed, type FadeParams } from './components/Fade';
-export { Scale, ScaleSnappy, ScaleRelaxed, type ScaleParams } from './components/Scale';
-export { Slide, SlideSnappy, SlideRelaxed, type SlideParams } from './components/Slide';
-export { Blur, type BlurParams } from './components/Blur';
-export { Rotate, type RotateParams } from './components/Rotate';
+export {
+  Fade,
+  FadeSnappy,
+  FadeRelaxed,
+  type FadeParams,
+  type FadeInParams,
+  type FadeOutParams,
+} from './components/Fade';
+export {
+  Scale,
+  ScaleSnappy,
+  ScaleRelaxed,
+  type ScaleParams,
+  type ScaleInParams,
+  type ScaleOutParams,
+} from './components/Scale';
+export {
+  Slide,
+  SlideSnappy,
+  SlideRelaxed,
+  type SlideParams,
+  type SlideInParams,
+  type SlideOutParams,
+} from './components/Slide';
+export { Blur, type BlurParams, type BlurInParams, type BlurOutParams } from './components/Blur';
+export { Rotate, type RotateParams, type RotateInParams, type RotateOutParams } from './components/Rotate';
 export { Stagger, type StaggerProps } from './choreography/Stagger';
 
 // Motion Atoms
@@ -60,5 +84,5 @@ export {
   type SlideInOptions,
   type SlideOutOptions,
 } from './atoms/slide-atom';
-export type { MotionTiming } from './types';
+export type { MotionTiming, PresenceDirectionalTiming } from './types';
 // TODO: consider whether to export some or all collapse atoms

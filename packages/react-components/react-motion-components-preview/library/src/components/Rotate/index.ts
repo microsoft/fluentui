@@ -1,2 +1,2 @@
 export { Rotate } from './Rotate';
-export type { RotateParams } from './rotate-types';
+export type { RotateInParams, RotateOutParams, RotateParams } from './rotate-types';

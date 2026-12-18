@@ -12,6 +12,7 @@ export type {
   TreeSlots,
   TreeProps,
   TreeState,
+  TreeCollapseMotionParams,
   TreeBaseSlots,
   TreeBaseProps,
   TreeBaseState,

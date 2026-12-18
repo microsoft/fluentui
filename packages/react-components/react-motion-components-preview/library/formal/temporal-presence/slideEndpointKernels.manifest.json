@@ -1,0 +1,112 @@
+{
+  "root": ".",
+  "source": "slideEndpointKernels.ts",
+  "regenScript": "cd packages/react-components/react-motion-components-preview/library/formal/temporal-presence && lsc regen --backend=dafny --time-limit=15 --extra-flags=--cores=2 slideEndpointKernels.ts",
+  "domain": "structural",
+  "verifiedCount": 15,
+  "functions": {
+    "absentVal": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    },
+    "pickVal": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    },
+    "mergeVal": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    },
+    "resolveSlideEndpointsKernel": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    },
+    "mergeSlideParamsKernel": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    },
+    "mapSlideInParamsKernel": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    },
+    "mapSlideOutParamsKernel": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    },
+    "evalSlideInKernel": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    },
+    "evalSlideOutKernel": {
+      "parameters": [],
+      "requires": [],
+      "ensures": []
+    }
+  },
+  "generatedHelpers": [],
+  "specFunctions": ["EmptySlideParams", "CanonicalOptVal", "CanonicalSlideParams"],
+  "proofLemmas": [],
+  "laws": [
+    "SymmetricExitWhenNeitherToAuthored",
+    "NoCrossAxisFromLeakWhenToXAuthored",
+    "NoCrossAxisFromLeakWhenToYAuthored",
+    "ExplicitZeroToCountsAsAuthored",
+    "BothToAuthoredExact",
+    "DirectionalInPreservesVariantInPoseAndIsolatesTo",
+    "DirectionalOutPreservesVariantInPoseAndMapsSingleAxis",
+    "MergeSlideParamsAssociative",
+    "MergeSlideParamsIdentity"
+  ],
+  "witnesses": {
+    "SymmetricExitWhenNeitherToAuthored": "WitnessSymmetricExitWhenNeitherToAuthored",
+    "NoCrossAxisFromLeakWhenToXAuthored": "WitnessNoCrossAxisFromLeakWhenToXAuthored",
+    "NoCrossAxisFromLeakWhenToYAuthored": "WitnessNoCrossAxisFromLeakWhenToYAuthored",
+    "ExplicitZeroToCountsAsAuthored": "WitnessExplicitZeroToCountsAsAuthored",
+    "BothToAuthoredExact": "WitnessBothToAuthoredExact",
+    "MergeSlideParamsIdentity": "WitnessMergeSlideParamsIdentity"
+  },
+  "defects": [
+    {
+      "name": "independent axis fallback leaks fromY when only toX is authored",
+      "before": "  const toX = hasExplicitTo ? pickVal(params.toX, 0) : fromX;\n  const toY = hasExplicitTo ? pickVal(params.toY, 0) : fromY;",
+      "after": "  const toX = pickVal(params.toX, fromX);\n  const toY = pickVal(params.toY, fromY);",
+      "expectFailing": ["NoCrossAxisFromLeakWhenToXAuthored", "NoCrossAxisFromLeakWhenToYAuthored"]
+    },
+    {
+      "name": "using && instead of || for hasExplicitTo breaks partial destination authoring",
+      "before": "  const hasExplicitTo = params.toX.present || params.toY.present;",
+      "after": "  const hasExplicitTo = params.toX.present && params.toY.present;",
+      "expectFailing": ["NoCrossAxisFromLeakWhenToXAuthored", "NoCrossAxisFromLeakWhenToYAuthored"]
+    },
+    {
+      "name": "treating explicit zero toX as unauthored leaks fromY",
+      "before": "  const hasExplicitTo = params.toX.present || params.toY.present;",
+      "after": "  const hasExplicitTo = (params.toX.present && params.toX.value !== 0) || (params.toY.present && params.toY.value !== 0);",
+      "expectFailing": ["ExplicitZeroToCountsAsAuthored"]
+    },
+    {
+      "name": "forwarding caller inX in Slide.In clobbers variant in pose",
+      "before": "    fromX: caller.fromX,\n    fromY: caller.fromY,\n    inX: absent,",
+      "after": "    fromX: caller.fromX,\n    fromY: caller.fromY,\n    inX: caller.inX,",
+      "expectFailing": ["DirectionalInPreservesVariantInPoseAndIsolatesTo"]
+    },
+    {
+      "name": "forwarding caller exitDuration in Slide.Out violates single-axis timing",
+      "before": "    duration: absent,\n    exitDuration: caller.duration,",
+      "after": "    duration: absent,\n    exitDuration: caller.exitDuration,",
+      "expectFailing": ["DirectionalOutPreservesVariantInPoseAndMapsSingleAxis"]
+    }
+  ],
+  "refactor": {
+    "before": "  const hasExplicitTo = params.toX.present || params.toY.present;",
+    "after": "  const hasExplicitTo = params.toY.present || params.toX.present;"
+  }
+}

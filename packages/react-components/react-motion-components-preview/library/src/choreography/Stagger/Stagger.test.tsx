@@ -9,10 +9,13 @@ jest.mock('./useStaggerItemsVisibility', () => ({
 }));
 
 // Import after mocking
+import { createMotionComponent, createPresenceComponent, createPresenceComponentVariant } from '@fluentui/react-motion';
 import { Stagger } from './Stagger';
+import { Collapse } from '../../components/Collapse';
 import { Fade } from '../../components/Fade';
 import { Scale } from '../../components/Scale';
 import { Slide } from '../../components/Slide';
+import { mockAnimation } from '../../testing/testUtils';
 import { useStaggerItemsVisibility } from './useStaggerItemsVisibility';
 
 // Get the mocked function
@@ -352,6 +355,182 @@ describe('Stagger', () => {
       items.forEach(item => {
         expect(item.style.visibility).toBe('visible');
       });
+    });
+  });
+
+  describe('native stagger delays', () => {
+    let originalAnimate: typeof HTMLElement.prototype.animate;
+    let animateSpy: jest.Spied<typeof HTMLElement.prototype.animate>;
+
+    beforeAll(() => {
+      originalAnimate = HTMLElement.prototype.animate;
+      HTMLElement.prototype.animate = () => mockAnimation();
+    });
+
+    beforeEach(() => {
+      animateSpy = jest.spyOn(HTMLElement.prototype, 'animate');
+    });
+
+    afterEach(() => {
+      animateSpy.mockRestore();
+    });
+
+    afterAll(() => {
+      HTMLElement.prototype.animate = originalAnimate;
+    });
+
+    const delays = () => animateSpy.mock.calls.map(([, options]) => (options as KeyframeAnimationOptions).delay);
+
+    it('staggers directional Collapse.Out animations in reverse order', () => {
+      render(
+        <Stagger.Out itemDelay={80} reversed>
+          <Collapse.Out>
+            <div>First</div>
+          </Collapse.Out>
+          <Collapse.Out>
+            <div>Second</div>
+          </Collapse.Out>
+        </Stagger.Out>,
+      );
+
+      expect(delays()).toEqual([80, 80, 80, 0, 0, 0]);
+    });
+
+    it('replaces directional exit delays, including zero', () => {
+      render(
+        <Stagger.Out itemDelay={80}>
+          <Fade.Out delay={999}>
+            <div>First</div>
+          </Fade.Out>
+          <Fade.Out delay={999}>
+            <div>Second</div>
+          </Fade.Out>
+        </Stagger.Out>,
+      );
+
+      expect(delays()).toEqual([0, 80]);
+    });
+
+    it('uses exitDelay for root presence children in Stagger.Out', () => {
+      render(
+        <Stagger.Out itemDelay={80}>
+          <Fade appear exitDelay={999}>
+            <div>First</div>
+          </Fade>
+          <Fade appear exitDelay={999}>
+            <div>Second</div>
+          </Fade>
+        </Stagger.Out>,
+      );
+
+      expect(delays()).toEqual([0, 80]);
+    });
+
+    it('preserves independent root enter and exit staggering', () => {
+      const children = [
+        <Fade key="a" delay={999} exitDelay={777}>
+          <div>First</div>
+        </Fade>,
+        <Fade key="b" delay={999} exitDelay={777}>
+          <div>Second</div>
+        </Fade>,
+      ];
+
+      const { rerender } = render(
+        <Stagger visible itemDelay={80}>
+          {children}
+        </Stagger>,
+      );
+
+      expect(delays()).toEqual([0, 80]);
+
+      animateSpy.mockClear();
+
+      rerender(
+        <Stagger visible={false} itemDelay={80} reversed>
+          {children}
+        </Stagger>,
+      );
+
+      expect(delays()).toEqual([80, 0]);
+    });
+
+    it('passes delay to custom createMotionComponent children in Stagger.Out', () => {
+      const CustomOut = createMotionComponent<{ delay?: number }>(({ delay = 0 }) => ({
+        keyframes: [{ opacity: 1 }, { opacity: 0 }],
+        duration: 200,
+        delay,
+      }));
+
+      render(
+        <Stagger.Out itemDelay={80}>
+          <CustomOut>
+            <div>First</div>
+          </CustomOut>
+          <CustomOut>
+            <div>Second</div>
+          </CustomOut>
+        </Stagger.Out>,
+      );
+
+      expect(delays()).toEqual([0, 80]);
+    });
+
+    it('passes exitDelay to non-adapted legacy .Out children in Stagger.Out', () => {
+      const LegacyPresence = createPresenceComponent<{ exitDelay?: number }>(({ exitDelay = 0 }) => ({
+        enter: { keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 200 },
+        exit: { keyframes: [{ opacity: 1 }, { opacity: 0 }], duration: 200, delay: exitDelay },
+      }));
+
+      render(
+        <Stagger.Out itemDelay={80}>
+          <LegacyPresence.Out>
+            <div>First</div>
+          </LegacyPresence.Out>
+          <LegacyPresence.Out>
+            <div>Second</div>
+          </LegacyPresence.Out>
+        </Stagger.Out>,
+      );
+
+      expect(delays()).toEqual([0, 80]);
+    });
+
+    it('overrides default exitDelay on non-adapted legacy .Out variants in Stagger.Out', () => {
+      const LegacyPresence = createPresenceComponent<{ exitDelay?: number }>(({ exitDelay = 0 }) => ({
+        enter: { keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 200 },
+        exit: { keyframes: [{ opacity: 1 }, { opacity: 0 }], duration: 200, delay: exitDelay },
+      }));
+      const DelayedVariant = createPresenceComponentVariant(LegacyPresence, { exitDelay: 555 });
+
+      render(
+        <Stagger.Out itemDelay={80}>
+          <DelayedVariant.Out>
+            <div>First</div>
+          </DelayedVariant.Out>
+          <DelayedVariant.Out>
+            <div>Second</div>
+          </DelayedVariant.Out>
+        </Stagger.Out>,
+      );
+
+      expect(delays()).toEqual([0, 80]);
+    });
+
+    it('preserves exitDelay for unmarked children in explicit delayProp mode', () => {
+      const Wrapper = ({ delay, exitDelay }: { delay?: number; exitDelay?: number }) => (
+        <div data-delay={delay} data-exit-delay={exitDelay} />
+      );
+
+      const { container } = render(
+        <Stagger.Out delayMode="delayProp" itemDelay={80}>
+          <Wrapper />
+          <Wrapper />
+        </Stagger.Out>,
+      );
+
+      expect(container.children[1].getAttribute('data-exit-delay')).toBe('80');
+      expect(container.children[1].hasAttribute('data-delay')).toBe(false);
     });
   });
 });

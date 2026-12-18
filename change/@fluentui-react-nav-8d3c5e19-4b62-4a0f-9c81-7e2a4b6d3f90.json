@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix(react-nav): update Rotate chevron motion from outAngle to fromAngle",
+  "packageName": "@fluentui/react-nav",
+  "email": "robert@robertpenner.com",
+  "dependentChangeType": "patch"
+}
