@@ -381,6 +381,7 @@
     "just-scripts-utils/tar": "^7.5.8",
     "micromatch": "4.0.8",
     "micromatch/braces": "^3.0.3",
+    "nx/brace-expansion": "5.0.12",
     "playwright": "1.65.0",
     "prettier": "2.8.8",
     "prismjs": "1.30.0",
