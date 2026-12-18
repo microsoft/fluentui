@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: respect Toggle data-is-focusable overrides in FocusZone navigation",
+  "packageName": "@fluentui/react",
+  "email": "paulmardling@microsoft.com"
+}

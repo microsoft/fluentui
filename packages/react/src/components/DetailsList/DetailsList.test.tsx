@@ -8,6 +8,7 @@ import { DetailsHeader } from './DetailsHeader';
 import { DetailsList } from './DetailsList';
 import { DetailsListBase } from './DetailsList.base';
 import { CheckboxVisibility, DetailsListLayoutMode } from './DetailsList.types';
+import { Toggle } from '../Toggle/Toggle';
 import type { IDragDropEvents } from '../../DragDrop';
 import type { IGroup } from '../../GroupedList';
 import type { IRenderFunction } from '../../Utilities';
@@ -95,6 +96,51 @@ describe('DetailsList', () => {
       />,
     );
     expect(container.firstChild).toMatchSnapshot();
+  });
+
+  describe.each([false, true])('Toggle arrow navigation with another button: %s', hasNextButton => {
+    it.each([undefined, false, 'false'])('respects data-is-focusable=%s when entering a row', isFocusable => {
+      jest.useFakeTimers();
+
+      const { container, getByRole } = render(
+        <DetailsList
+          items={[{ key: 'item' }]}
+          columns={[{ key: 'toggle', name: 'Toggle', minWidth: 100 }]}
+          selectionMode={SelectionMode.none}
+          skipViewportMeasures
+          onShouldVirtualize={() => false}
+          onRenderItemColumn={() => (
+            <>
+              <Toggle label="Row toggle" data-is-focusable={isFocusable} />
+              {hasNextButton && <button>Next action</button>}
+            </>
+          )}
+        />,
+      );
+
+      // JSDOM has no layout; make candidates visible to FocusZone's traversal.
+      container.querySelectorAll<HTMLElement>('*').forEach(element => element.setAttribute('data-is-visible', 'true'));
+      const row = container.querySelector<HTMLElement>('.ms-DetailsRow')!;
+      const toggle = getByRole('switch');
+
+      expect(row.tabIndex).toBe(0);
+      act(() => {
+        row.focus();
+      });
+      expect(row).toHaveFocus();
+
+      act(() => {
+        fireEvent.keyDown(row, { which: KeyCodes.right, keyCode: KeyCodes.right });
+        jest.runAllTimers();
+      });
+
+      if (isFocusable === undefined) {
+        expect(toggle).toHaveFocus();
+      } else {
+        expect(hasNextButton ? getByRole('button', { name: 'Next action' }) : row).toHaveFocus();
+        expect(toggle.tabIndex).toBe(-1);
+      }
+    });
   });
 
   it('renders List correctly with onRenderDivider props', () => {

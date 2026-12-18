@@ -87,6 +87,31 @@ describe('Toggle', () => {
     expect(screen.queryByText('label')).toBeNull();
   });
 
+  it.each([
+    [undefined, 'true'],
+    [null, 'true'],
+    [true, 'true'],
+    ['true', 'true'],
+    [false, 'false'],
+    ['false', 'false'],
+  ])('renders data-is-focusable=%s as %s', (isFocusable, expected) => {
+    render(<Toggle label="Label" data-is-focusable={isFocusable} />);
+
+    expect(screen.getByRole('switch')).toHaveAttribute('data-is-focusable', expected);
+  });
+
+  it('preserves native focus and activation outside a FocusZone when data-is-focusable is false', () => {
+    const onChange = jest.fn();
+    render(<Toggle label="Label" data-is-focusable={false} onChange={onChange} />);
+    const button = screen.getByRole('switch');
+
+    expect(button.tabIndex).toBe(0);
+    button.focus();
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    expect(onChange).toHaveBeenCalledWith(expect.anything(), true);
+  });
+
   it(`doesn't trigger onSubmit when placed inside a form`, () => {
     const onSubmit = jest.fn();
 
