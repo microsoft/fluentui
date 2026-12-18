@@ -71,12 +71,20 @@ export type TimePickerOnChangeData = {
 } & (EventData<'click', React_2.MouseEvent<HTMLElement>> | EventData<'keydown', React_2.KeyboardEvent<HTMLElement>> | EventData<'blur', React_2.FocusEvent<HTMLElement>>);
 
 // @public
+export type TimePickerOption = {
+    date: Date;
+    key: string;
+    text: string;
+};
+
+// @public
 export type TimePickerProps = Omit<ComponentProps<Partial<TimePickerSlots>, 'input'>, 'children' | 'size' | 'value' | 'defaultValue' | 'onChange'> & Pick<ComboboxProps, 'clearable' | 'defaultOpen' | 'onOpenChange' | 'open' | 'placeholder' | 'positioning'> & TimePickerTimeProps;
 
 export { TimePickerSlots }
 
 // @public
 export type TimePickerState = ComboboxState & TimePickerTimeState & {
+    timeOptions: TimePickerOption[];
     root: {
         'data-freeform'?: string;
     };
