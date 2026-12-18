@@ -14,6 +14,10 @@ export type TreeSelectionValue = MultiSelectValue | SingleSelectValue;
 
 export type TreeSlots = {
   root: Slot<'div'>;
+  /**
+   * Collapse motion slot.
+   * @type Slot
+   */
   collapseMotion?: Slot<PresenceMotionSlotProps<CollapseParams>>;
 };
 

@@ -4,6 +4,10 @@ import type { ComponentProps, ComponentState, EventData, EventHandler, Slot } fr
 
 export type ListItemSlots = {
   root: NonNullable<Slot<'li', 'div'>>;
+  /**
+   * Selection indicator.
+   * @type Slot
+   */
   checkmark?: Slot<typeof Checkbox>;
 };
 

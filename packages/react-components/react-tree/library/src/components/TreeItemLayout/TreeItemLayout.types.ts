@@ -61,6 +61,10 @@ export type TreeItemLayoutSlots = {
    * `actions` slot supports a `visible` prop to force visibility of the actions.
    */
   actions?: Slot<TreeItemLayoutActionSlotProps>;
+  /**
+   * Checkbox or radio selection indicator.
+   * @type Slot
+   */
   selector?: Slot<typeof Checkbox> | Slot<typeof Radio>;
 };
 

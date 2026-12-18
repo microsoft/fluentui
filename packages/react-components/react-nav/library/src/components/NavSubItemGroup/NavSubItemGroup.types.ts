@@ -25,6 +25,7 @@ export type NavSubItemGroupSlots = {
 
   /**
    * Collapse motion slot
+   * @type Slot
    */
   collapseMotion?: Slot<PresenceMotionSlotProps<NavSubItemGroupCollapseMotionParams>>;
 };
