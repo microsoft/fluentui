@@ -1,4 +1,5 @@
 import { createCarouselStore } from './createCarouselStore';
+import type { CarouselStore } from './Carousel.types';
 
 describe('createCarouselStore', () => {
   describe('addValue', () => {
@@ -45,6 +46,42 @@ describe('createCarouselStore', () => {
 
       expect(store.getSnapshot()).toEqual([]);
     });
+
+    it('does not notify when already empty', () => {
+      const store = createCarouselStore();
+      const listener = jest.fn();
+
+      store.subscribe(listener);
+      store.clear();
+
+      expect(listener).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('setValues', () => {
+    it('replaces all values with a single notification', () => {
+      const store = createCarouselStore();
+      const snapshots: string[][] = [];
+
+      store.addValue('foo');
+      store.subscribe(() => snapshots.push(store.getSnapshot()));
+      store.setValues(['bar', 'baz']);
+
+      expect(snapshots).toEqual([['bar', 'baz']]);
+    });
+
+    it('keeps the snapshot and does not notify when values are unchanged', () => {
+      const store = createCarouselStore();
+      const listener = jest.fn();
+
+      store.setValues(['foo', 'bar']);
+      const snapshot = store.getSnapshot();
+      store.subscribe(listener);
+      store.setValues(['foo', 'bar']);
+
+      expect(store.getSnapshot()).toBe(snapshot);
+      expect(listener).not.toHaveBeenCalled();
+    });
   });
 
   describe('subscribe', () => {
@@ -68,5 +105,23 @@ describe('createCarouselStore', () => {
 
       expect(listener).not.toHaveBeenCalled();
     });
+  });
+
+  it('keeps the public CarouselStore type satisfied by an object with only its original methods', () => {
+    // Type-checked: adding a required member to the public type would break this existing implementation shape.
+    const store: CarouselStore = {
+      clear: () => undefined,
+      addValue: () => undefined,
+      insertValue: () => undefined,
+      removeValue: () => undefined,
+      subscribe: () => () => undefined,
+      getSnapshot: () => [],
+    };
+    const publicStore: CarouselStore = createCarouselStore();
+
+    expect(Object.keys(store).sort()).toEqual(
+      ['addValue', 'clear', 'getSnapshot', 'insertValue', 'removeValue', 'subscribe'].sort(),
+    );
+    expect(typeof publicStore.getSnapshot).toBe('function');
   });
 });
