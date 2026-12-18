@@ -249,4 +249,48 @@ describe('choreographyFillKernels formal correspondence', () => {
     expect(resolved[1].reducedMotion?.fill).toBe('forwards');
     expect(PROP_NAME[PROP_OPACITY]).toBe('opacity');
   });
+
+  it('matches normalizeTimelineFillKernel when CSS shorthands expand to canonical longhand IDs', () => {
+    const PROP_MARGIN_TOP = 10;
+    const PROP_MARGIN_RIGHT = 11;
+    const PROP_MARGIN_BOTTOM = 12;
+    const PROP_MARGIN_LEFT = 13;
+
+    const prodAtoms = resolveChoreography(
+      sequence([
+        { keyframes: [{ margin: '0px' }, { margin: '20px' }], duration: 100 },
+        {
+          keyframes: [
+            { marginLeft: '20px', opacity: 0 },
+            { marginLeft: '0px', opacity: 1 },
+          ],
+          duration: 100,
+        },
+      ]),
+    );
+
+    const kernelInput: FillRow[] = [
+      {
+        ordinal: 0,
+        effectTargetId: 1,
+        signedStart: 0,
+        fill: effectiveFillKernel('', true, 0),
+        properties: [PROP_MARGIN_TOP, PROP_MARGIN_RIGHT, PROP_MARGIN_BOTTOM, PROP_MARGIN_LEFT],
+      },
+      {
+        ordinal: 1,
+        effectTargetId: 1,
+        signedStart: 100,
+        fill: effectiveFillKernel('', true, 100),
+        properties: [PROP_MARGIN_LEFT, PROP_OPACITY],
+      },
+    ];
+    const kernelOutput = normalizeTimelineFillKernel(kernelInput);
+
+    expect(prodAtoms).toHaveLength(kernelOutput.length);
+    expect(prodAtoms.map(a => a.delay ?? 0)).toEqual(kernelOutput.map(r => r.signedStart));
+    expect(prodAtoms.map(a => a.fill ?? '')).toEqual(kernelOutput.map(r => r.fill));
+    expect(prodAtoms[1].keyframes).toEqual([{ marginLeft: '20px' }, { marginLeft: '0px' }]);
+    expect(prodAtoms[2].keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+  });
 });

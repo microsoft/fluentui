@@ -344,22 +344,310 @@ function withoutBackwardFill(fill: FillMode | undefined): FillMode | undefined {
   return fill;
 }
 
-function getSeenPropertyMap(
-  table: Map<TargetKey, Map<string, Map<string, number>>>,
+type PropertyAxis = 'physical' | 'logical';
+
+interface BoxFamilyAxis {
+  readonly family: string;
+  readonly axis: PropertyAxis;
+}
+
+interface SeenTargetState {
+  readonly longhands: Map<string, number>;
+  readonly familyAxes: Map<string, { physical?: number; logical?: number }>;
+}
+
+const BORDER_TOP_LONGHANDS = ['borderTopWidth', 'borderTopStyle', 'borderTopColor'] as const;
+const BORDER_RIGHT_LONGHANDS = ['borderRightWidth', 'borderRightStyle', 'borderRightColor'] as const;
+const BORDER_BOTTOM_LONGHANDS = ['borderBottomWidth', 'borderBottomStyle', 'borderBottomColor'] as const;
+const BORDER_LEFT_LONGHANDS = ['borderLeftWidth', 'borderLeftStyle', 'borderLeftColor'] as const;
+const BORDER_BLOCK_START_LONGHANDS = [
+  'borderBlockStartWidth',
+  'borderBlockStartStyle',
+  'borderBlockStartColor',
+] as const;
+const BORDER_BLOCK_END_LONGHANDS = ['borderBlockEndWidth', 'borderBlockEndStyle', 'borderBlockEndColor'] as const;
+const BORDER_INLINE_START_LONGHANDS = [
+  'borderInlineStartWidth',
+  'borderInlineStartStyle',
+  'borderInlineStartColor',
+] as const;
+const BORDER_INLINE_END_LONGHANDS = ['borderInlineEndWidth', 'borderInlineEndStyle', 'borderInlineEndColor'] as const;
+
+/**
+ * Standard WAAPI camelCase CSS shorthand-to-longhand expansions for fill normalization and composite-order tracking.
+ * Aliases such as `float` -> `cssFloat` are normalized here as well.
+ */
+const CSS_SHORTHAND_LONGHANDS: Readonly<Record<string, readonly string[]>> = {
+  // Aliases
+  float: ['cssFloat'],
+
+  // Box model — physical
+  margin: ['marginTop', 'marginRight', 'marginBottom', 'marginLeft'],
+  padding: ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'],
+  inset: ['top', 'right', 'bottom', 'left'],
+  scrollMargin: ['scrollMarginTop', 'scrollMarginRight', 'scrollMarginBottom', 'scrollMarginLeft'],
+  scrollPadding: ['scrollPaddingTop', 'scrollPaddingRight', 'scrollPaddingBottom', 'scrollPaddingLeft'],
+
+  // Box model — logical
+  marginBlock: ['marginBlockStart', 'marginBlockEnd'],
+  marginInline: ['marginInlineStart', 'marginInlineEnd'],
+  paddingBlock: ['paddingBlockStart', 'paddingBlockEnd'],
+  paddingInline: ['paddingInlineStart', 'paddingInlineEnd'],
+  insetBlock: ['insetBlockStart', 'insetBlockEnd'],
+  insetInline: ['insetInlineStart', 'insetInlineEnd'],
+  scrollMarginBlock: ['scrollMarginBlockStart', 'scrollMarginBlockEnd'],
+  scrollMarginInline: ['scrollMarginInlineStart', 'scrollMarginInlineEnd'],
+  scrollPaddingBlock: ['scrollPaddingBlockStart', 'scrollPaddingBlockEnd'],
+  scrollPaddingInline: ['scrollPaddingInlineStart', 'scrollPaddingInlineEnd'],
+
+  // Borders — physical
+  borderWidth: ['borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth'],
+  borderStyle: ['borderTopStyle', 'borderRightStyle', 'borderBottomStyle', 'borderLeftStyle'],
+  borderColor: ['borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor'],
+  borderTop: BORDER_TOP_LONGHANDS,
+  borderRight: BORDER_RIGHT_LONGHANDS,
+  borderBottom: BORDER_BOTTOM_LONGHANDS,
+  borderLeft: BORDER_LEFT_LONGHANDS,
+  border: [...BORDER_TOP_LONGHANDS, ...BORDER_RIGHT_LONGHANDS, ...BORDER_BOTTOM_LONGHANDS, ...BORDER_LEFT_LONGHANDS],
+  borderRadius: ['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius'],
+  borderImage: ['borderImageSource', 'borderImageSlice', 'borderImageWidth', 'borderImageOutset', 'borderImageRepeat'],
+
+  // Borders — logical
+  borderBlockWidth: ['borderBlockStartWidth', 'borderBlockEndWidth'],
+  borderBlockStyle: ['borderBlockStartStyle', 'borderBlockEndStyle'],
+  borderBlockColor: ['borderBlockStartColor', 'borderBlockEndColor'],
+  borderBlockStart: BORDER_BLOCK_START_LONGHANDS,
+  borderBlockEnd: BORDER_BLOCK_END_LONGHANDS,
+  borderBlock: [...BORDER_BLOCK_START_LONGHANDS, ...BORDER_BLOCK_END_LONGHANDS],
+  borderInlineWidth: ['borderInlineStartWidth', 'borderInlineEndWidth'],
+  borderInlineStyle: ['borderInlineStartStyle', 'borderInlineEndStyle'],
+  borderInlineColor: ['borderInlineStartColor', 'borderInlineEndColor'],
+  borderInlineStart: BORDER_INLINE_START_LONGHANDS,
+  borderInlineEnd: BORDER_INLINE_END_LONGHANDS,
+  borderInline: [...BORDER_INLINE_START_LONGHANDS, ...BORDER_INLINE_END_LONGHANDS],
+
+  // Other animatable CSS shorthands
+  outline: ['outlineWidth', 'outlineStyle', 'outlineColor'],
+  background: [
+    'backgroundImage',
+    'backgroundPositionX',
+    'backgroundPositionY',
+    'backgroundSize',
+    'backgroundRepeat',
+    'backgroundOrigin',
+    'backgroundClip',
+    'backgroundAttachment',
+    'backgroundColor',
+  ],
+  backgroundPosition: ['backgroundPositionX', 'backgroundPositionY'],
+  gap: ['rowGap', 'columnGap'],
+  gridGap: ['rowGap', 'columnGap'],
+  flex: ['flexGrow', 'flexShrink', 'flexBasis'],
+  flexFlow: ['flexDirection', 'flexWrap'],
+  columns: ['columnWidth', 'columnCount'],
+  columnRule: ['columnRuleWidth', 'columnRuleStyle', 'columnRuleColor'],
+  overflow: ['overflowX', 'overflowY'],
+  overscrollBehavior: ['overscrollBehaviorX', 'overscrollBehaviorY'],
+  placeContent: ['alignContent', 'justifyContent'],
+  placeItems: ['alignItems', 'justifyItems'],
+  placeSelf: ['alignSelf', 'justifySelf'],
+  font: ['fontStyle', 'fontVariantCaps', 'fontWeight', 'fontStretch', 'fontSize', 'lineHeight', 'fontFamily'],
+  textDecoration: ['textDecorationLine', 'textDecorationStyle', 'textDecorationColor', 'textDecorationThickness'],
+  textEmphasis: ['textEmphasisStyle', 'textEmphasisColor'],
+  mask: ['maskImage', 'maskMode', 'maskRepeat', 'maskPosition', 'maskClip', 'maskOrigin', 'maskSize', 'maskComposite'],
+  cssOffset: ['offsetPosition', 'offsetPath', 'offsetDistance', 'offsetRotate', 'offsetAnchor'],
+  listStyle: ['listStylePosition', 'listStyleImage', 'listStyleType'],
+  containIntrinsicSize: ['containIntrinsicWidth', 'containIntrinsicHeight'],
+};
+
+function buildBoxFamilyMap(): ReadonlyMap<string, BoxFamilyAxis> {
+  const families: ReadonlyArray<readonly [string, readonly string[], readonly string[]]> = [
+    [
+      'margin',
+      ['marginTop', 'marginRight', 'marginBottom', 'marginLeft'],
+      ['marginBlockStart', 'marginBlockEnd', 'marginInlineStart', 'marginInlineEnd'],
+    ],
+    [
+      'padding',
+      ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'],
+      ['paddingBlockStart', 'paddingBlockEnd', 'paddingInlineStart', 'paddingInlineEnd'],
+    ],
+    [
+      'inset',
+      ['top', 'right', 'bottom', 'left'],
+      ['insetBlockStart', 'insetBlockEnd', 'insetInlineStart', 'insetInlineEnd'],
+    ],
+    [
+      'scrollMargin',
+      ['scrollMarginTop', 'scrollMarginRight', 'scrollMarginBottom', 'scrollMarginLeft'],
+      ['scrollMarginBlockStart', 'scrollMarginBlockEnd', 'scrollMarginInlineStart', 'scrollMarginInlineEnd'],
+    ],
+    [
+      'scrollPadding',
+      ['scrollPaddingTop', 'scrollPaddingRight', 'scrollPaddingBottom', 'scrollPaddingLeft'],
+      ['scrollPaddingBlockStart', 'scrollPaddingBlockEnd', 'scrollPaddingInlineStart', 'scrollPaddingInlineEnd'],
+    ],
+    [
+      'borderWidth',
+      ['borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth'],
+      ['borderBlockStartWidth', 'borderBlockEndWidth', 'borderInlineStartWidth', 'borderInlineEndWidth'],
+    ],
+    [
+      'borderStyle',
+      ['borderTopStyle', 'borderRightStyle', 'borderBottomStyle', 'borderLeftStyle'],
+      ['borderBlockStartStyle', 'borderBlockEndStyle', 'borderInlineStartStyle', 'borderInlineEndStyle'],
+    ],
+    [
+      'borderColor',
+      ['borderTopColor', 'borderRightColor', 'borderBottomColor', 'borderLeftColor'],
+      ['borderBlockStartColor', 'borderBlockEndColor', 'borderInlineStartColor', 'borderInlineEndColor'],
+    ],
+    [
+      'borderRadius',
+      ['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius'],
+      ['borderStartStartRadius', 'borderStartEndRadius', 'borderEndStartRadius', 'borderEndEndRadius'],
+    ],
+    ['size', ['width', 'height'], ['inlineSize', 'blockSize']],
+    ['minSize', ['minWidth', 'minHeight'], ['minInlineSize', 'minBlockSize']],
+    ['maxSize', ['maxWidth', 'maxHeight'], ['maxInlineSize', 'maxBlockSize']],
+    ['overflow', ['overflowX', 'overflowY'], ['overflowInline', 'overflowBlock']],
+    [
+      'overscrollBehavior',
+      ['overscrollBehaviorX', 'overscrollBehaviorY'],
+      ['overscrollBehaviorInline', 'overscrollBehaviorBlock'],
+    ],
+    [
+      'containIntrinsicSize',
+      ['containIntrinsicWidth', 'containIntrinsicHeight'],
+      ['containIntrinsicInlineSize', 'containIntrinsicBlockSize'],
+    ],
+  ];
+
+  const map = new Map<string, BoxFamilyAxis>();
+  for (const [family, physical, logical] of families) {
+    for (const prop of physical) {
+      map.set(prop, { family, axis: 'physical' });
+    }
+    for (const prop of logical) {
+      map.set(prop, { family, axis: 'logical' });
+    }
+  }
+  return map;
+}
+
+const LONGHAND_BOX_FAMILY = buildBoxFamilyMap();
+
+function expandAnimatedProperty(prop: string): readonly string[] {
+  if (prop === 'all') {
+    throw new TypeError(
+      'Choreography does not support the "all" shorthand in keyframes because its expanded properties cannot be normalized deterministically.',
+    );
+  }
+  return CSS_SHORTHAND_LONGHANDS[prop] ?? [prop];
+}
+
+function getSeenTargetState(
+  table: Map<TargetKey, Map<string, SeenTargetState>>,
   targetKey: TargetKey,
   pseudoElement: string,
-): Map<string, number> {
+): SeenTargetState {
   let byPseudo = table.get(targetKey);
-  if (!byPseudo) {
-    byPseudo = new Map<string, Map<string, number>>();
+  if (byPseudo === undefined) {
+    byPseudo = new Map<string, SeenTargetState>();
     table.set(targetKey, byPseudo);
   }
-  let byProp = byPseudo.get(pseudoElement);
-  if (!byProp) {
-    byProp = new Map<string, number>();
-    byPseudo.set(pseudoElement, byProp);
+  let state = byPseudo.get(pseudoElement);
+  if (state === undefined) {
+    state = {
+      longhands: new Map<string, number>(),
+      familyAxes: new Map<string, { physical?: number; logical?: number }>(),
+    };
+    byPseudo.set(pseudoElement, state);
   }
-  return byProp;
+  return state;
+}
+
+function classifyAndRecordAnimatedProperties(
+  seenState: SeenTargetState,
+  authoredProps: readonly string[],
+  startTime: number,
+  needsBackwardNormalization: boolean,
+): {
+  repeated: Set<string>;
+  fresh: Set<string>;
+  canonicalLonghands: string[];
+} {
+  const repeated = new Set<string>();
+  const fresh = new Set<string>();
+  const canonicalLonghandsSet = new Set<string>();
+  const expandedByProp: Array<{ prop: string; longhands: readonly string[] }> = [];
+
+  for (const prop of authoredProps) {
+    const longhands = expandAnimatedProperty(prop);
+    expandedByProp.push({ prop, longhands });
+    let repeatedCount = 0;
+    let conflictingFamily: string | undefined;
+
+    for (const lh of longhands) {
+      canonicalLonghandsSet.add(lh);
+      const earliest = seenState.longhands.get(lh);
+      if (earliest !== undefined && earliest < startTime) {
+        repeatedCount += 1;
+      }
+      const boxAxis = LONGHAND_BOX_FAMILY.get(lh);
+      if (boxAxis !== undefined && conflictingFamily === undefined) {
+        const axisTimes = seenState.familyAxes.get(boxAxis.family);
+        const oppositeEarliest = boxAxis.axis === 'physical' ? axisTimes?.logical : axisTimes?.physical;
+        if (oppositeEarliest !== undefined && oppositeEarliest < startTime) {
+          conflictingFamily = boxAxis.family;
+        }
+      }
+    }
+
+    if (needsBackwardNormalization) {
+      if (conflictingFamily !== undefined) {
+        throw new TypeError(
+          `Choreography cannot normalize backwards fill for "${prop}" after an earlier opposite physical/logical property in the "${conflictingFamily}" family because their overlap depends on computed writing mode and direction. Use consistently physical or consistently logical properties, or set an explicit non-backwards fill (such as 'forwards').`,
+        );
+      }
+      if (repeatedCount > 0 && repeatedCount < longhands.length) {
+        throw new TypeError(
+          `Choreography cannot split backwards fill for shorthand "${prop}" because only some of its longhands were animated earlier. Animate explicit longhands instead, or set an explicit non-backwards fill (such as 'forwards').`,
+        );
+      }
+    }
+
+    if (repeatedCount === longhands.length) {
+      repeated.add(prop);
+    } else {
+      fresh.add(prop);
+    }
+  }
+
+  // Record all expanded longhands and box-family axes after evaluating this step so same-step properties
+  // never mark each other as repeated.
+  for (const { longhands } of expandedByProp) {
+    for (const lh of longhands) {
+      const earliest = seenState.longhands.get(lh);
+      if (earliest === undefined || startTime < earliest) {
+        seenState.longhands.set(lh, startTime);
+      }
+      const boxAxis = LONGHAND_BOX_FAMILY.get(lh);
+      if (boxAxis !== undefined) {
+        let axisTimes = seenState.familyAxes.get(boxAxis.family);
+        if (axisTimes === undefined) {
+          axisTimes = {};
+          seenState.familyAxes.set(boxAxis.family, axisTimes);
+        }
+        const prev = axisTimes[boxAxis.axis];
+        if (prev === undefined || startTime < prev) {
+          axisTimes[boxAxis.axis] = startTime;
+        }
+      }
+    }
+  }
+
+  return { repeated, fresh, canonicalLonghands: Array.from(canonicalLonghandsSet) };
 }
 
 function applyAtomTiming(
@@ -672,7 +960,7 @@ export function stagger(members: readonly MotionLayer[], options: StaggerOptions
 }
 
 function normalizeNormalFills(orderedEntries: readonly LoweredEntry[]): LoweredEntry[] {
-  const seenNormal = new Map<TargetKey, Map<string, Map<string, number>>>();
+  const seenNormal = new Map<TargetKey, Map<string, SeenTargetState>>();
   const normalized: LoweredEntry[] = [];
 
   for (const entry of orderedEntries) {
@@ -682,29 +970,17 @@ function normalizeNormalFills(orderedEntries: readonly LoweredEntry[]): LoweredE
       continue;
     }
 
-    const seenProps = getSeenPropertyMap(seenNormal, entry.canonicalElement, entry.pseudoElement);
-    const repeated = new Set<string>();
-    const fresh = new Set<string>();
-
-    for (const prop of props) {
-      const earliest = seenProps.get(prop);
-      if (earliest !== undefined && earliest < entry.startTime) {
-        repeated.add(prop);
-      } else {
-        fresh.add(prop);
-      }
-      if (earliest === undefined || entry.startTime < earliest) {
-        seenProps.set(prop, entry.startTime);
-      }
-    }
-
-    if (entry.startTime <= 0 || repeated.size === 0) {
-      normalized.push(entry);
-      continue;
-    }
-
     const strippedFill = withoutBackwardFill(entry.atom.fill);
-    if (strippedFill === entry.atom.fill) {
+    const needsBackwardNormalization = entry.startTime > 0 && strippedFill !== entry.atom.fill;
+    const seenState = getSeenTargetState(seenNormal, entry.canonicalElement, entry.pseudoElement);
+    const { repeated, fresh } = classifyAndRecordAnimatedProperties(
+      seenState,
+      props,
+      entry.startTime,
+      needsBackwardNormalization,
+    );
+
+    if (!needsBackwardNormalization || repeated.size === 0) {
       normalized.push(entry);
       continue;
     }
@@ -799,9 +1075,9 @@ function normalizeReducedMotionFills(entries: readonly LoweredEntry[]): AtomMoti
     .map((entry, idx) => ({ entry, idx }))
     .sort((a, b) => a.entry.reducedStartTime - b.entry.reducedStartTime || a.idx - b.idx);
 
-  const seenReduced = new Map<TargetKey, Map<string, Map<string, number>>>();
+  const seenReduced = new Map<TargetKey, Map<string, SeenTargetState>>();
   const companions = new Map<number, AtomMotion>();
-  const reducedPropsByIdx = new Map<number, readonly string[]>();
+  const reducedLonghandsByIdx = new Map<number, readonly string[]>();
   const updatedAtoms = entries.map(entry => entry.atom);
 
   for (const { entry, idx } of indexed) {
@@ -811,30 +1087,23 @@ function normalizeReducedMotionFills(entries: readonly LoweredEntry[]): AtomMoti
     if (props.length === 0) {
       continue;
     }
-    reducedPropsByIdx.set(idx, props);
 
-    const seenProps = getSeenPropertyMap(seenReduced, entry.canonicalElement, entry.reducedPseudoElement);
-    const repeated = new Set<string>();
-    const fresh = new Set<string>();
-
-    for (const prop of props) {
-      const earliest = seenProps.get(prop);
-      if (earliest !== undefined && earliest < entry.reducedStartTime) {
-        repeated.add(prop);
-      } else {
-        fresh.add(prop);
-      }
-      if (earliest === undefined || entry.reducedStartTime < earliest) {
-        seenProps.set(prop, entry.reducedStartTime);
-      }
-    }
+    const baseReducedFill = entry.baseReducedFill;
+    const strippedReducedFill = withoutBackwardFill(baseReducedFill);
+    const needsBackwardNormalization = entry.reducedStartTime > 0 && strippedReducedFill !== baseReducedFill;
+    const seenState = getSeenTargetState(seenReduced, entry.canonicalElement, entry.reducedPseudoElement);
+    const { repeated, fresh, canonicalLonghands } = classifyAndRecordAnimatedProperties(
+      seenState,
+      props,
+      entry.reducedStartTime,
+      needsBackwardNormalization,
+    );
+    reducedLonghandsByIdx.set(idx, canonicalLonghands);
 
     if (entry.reducedStartTime <= 0) {
       continue;
     }
 
-    const baseReducedFill = entry.baseReducedFill;
-    const strippedReducedFill = withoutBackwardFill(baseReducedFill);
     const currentInheritedReducedFill = atom.reducedMotion?.fill ?? atom.fill;
 
     if (repeated.size === 0 || strippedReducedFill === baseReducedFill) {
@@ -883,29 +1152,53 @@ function normalizeReducedMotionFills(entries: readonly LoweredEntry[]): AtomMoti
     );
   }
 
-  // Detect any (canonicalElement, reducedPseudoElement, prop) whose reduced-motion chronological order
+  // Detect any (canonicalElement, reducedPseudoElement, longhand) whose reduced-motion chronological order
   // inverts normal atom order. In WAAPI, later-created animations win composite priority when both fill
   // forwards, so when a (canonicalElement, reducedPseudoElement) group has any inversion, emit all
   // reduced-motion entries for that group as reduced-only companions in chronological reducedStartTime order
   // so multi-property atoms never invert other properties on the same target.
-  const maxNormalIdxSeen = new Map<TargetKey, Map<string, Map<string, number>>>();
+  const maxNormalIdxSeen = new Map<TargetKey, Map<string, SeenTargetState>>();
   const invertedTargets = new Map<TargetKey, Set<string>>();
   let hasReducedOrderInversion = false;
 
   for (const { entry, idx } of indexed) {
-    const props = reducedPropsByIdx.get(idx);
-    if (props === undefined) {
+    const longhands = reducedLonghandsByIdx.get(idx);
+    if (longhands === undefined) {
       continue;
     }
-    const maxIdxMap = getSeenPropertyMap(maxNormalIdxSeen, entry.canonicalElement, entry.reducedPseudoElement);
-    for (const prop of props) {
-      const prevMax = maxIdxMap.get(prop);
+    const maxState = getSeenTargetState(maxNormalIdxSeen, entry.canonicalElement, entry.reducedPseudoElement);
+    for (const lh of longhands) {
+      const prevMax = maxState.longhands.get(lh);
       if (prevMax !== undefined && idx < prevMax) {
         markInvertedTargetPseudo(invertedTargets, entry.canonicalElement, entry.reducedPseudoElement);
         hasReducedOrderInversion = true;
       }
+      const boxAxis = LONGHAND_BOX_FAMILY.get(lh);
+      if (boxAxis !== undefined) {
+        const axisMax = maxState.familyAxes.get(boxAxis.family);
+        const oppositePrevMax = boxAxis.axis === 'physical' ? axisMax?.logical : axisMax?.physical;
+        if (oppositePrevMax !== undefined && idx < oppositePrevMax) {
+          markInvertedTargetPseudo(invertedTargets, entry.canonicalElement, entry.reducedPseudoElement);
+          hasReducedOrderInversion = true;
+        }
+      }
+    }
+    for (const lh of longhands) {
+      const prevMax = maxState.longhands.get(lh);
       if (prevMax === undefined || idx > prevMax) {
-        maxIdxMap.set(prop, idx);
+        maxState.longhands.set(lh, idx);
+      }
+      const boxAxis = LONGHAND_BOX_FAMILY.get(lh);
+      if (boxAxis !== undefined) {
+        let axisMax = maxState.familyAxes.get(boxAxis.family);
+        if (axisMax === undefined) {
+          axisMax = {};
+          maxState.familyAxes.set(boxAxis.family, axisMax);
+        }
+        const prevAxis = axisMax[boxAxis.axis];
+        if (prevAxis === undefined || idx > prevAxis) {
+          axisMax[boxAxis.axis] = idx;
+        }
       }
     }
   }
@@ -925,7 +1218,7 @@ function normalizeReducedMotionFills(entries: readonly LoweredEntry[]): AtomMoti
   const reorderedIndices = new Set<number>();
   for (const { entry, idx } of indexed) {
     if (
-      reducedPropsByIdx.has(idx) &&
+      reducedLonghandsByIdx.has(idx) &&
       invertedTargets.get(entry.canonicalElement)?.has(entry.reducedPseudoElement) === true
     ) {
       reorderedIndices.add(idx);
@@ -972,8 +1265,11 @@ function normalizeReducedMotionFills(entries: readonly LoweredEntry[]): AtomMoti
  * - Defaults `fill` to `'both'` on first choreographed/delayed occurrences while preserving explicit fill modes
  *   (including `'auto'`).
  * - Strips backwards fill (`'both' -> 'forwards'`, `'backwards' -> 'none'`) on strictly later steps targeting the
- *   same `(canonicalTarget, pseudoElement, property)` at positive start times, splitting mixed atoms so fresh
- *   properties retain their authored fill.
+ *   same `(canonicalTarget, pseudoElement, canonicalLonghand)` at positive start times, expanding standard CSS
+ *   shorthands (e.g. `margin` -> `marginTop`/`marginRight`/`marginBottom`/`marginLeft`) and splitting mixed atoms
+ *   so fresh properties retain their authored fill. Rejects unsupported `all` keyframes, partial shorthand overlaps
+ *   that require splitting backwards fill (e.g. `marginLeft` followed by `margin` with backwards fill), and mixed
+ *   physical/logical box-family steps whose overlap depends on computed writing mode.
  * - Normalizes `reducedMotion` fill independently, zeros choreography delays under `prefers-reduced-motion` unless
  *   explicitly overridden, and defaults infinite iterations to `1` under reduced motion unless overridden.
  * - Emits a zero-property timing spacer if an authored event extends beyond the last animated end time.
