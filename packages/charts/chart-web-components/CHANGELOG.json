@@ -2,6 +2,28 @@
   "name": "@fluentui/chart-web-components",
   "entries": [
     {
+      "date": "Fri, 18 Dec 2026 04:35:26 GMT",
+      "version": "0.0.106",
+      "tag": "@fluentui/chart-web-components_v0.0.106",
+      "comments": {
+        "none": [
+          {
+            "author": "elcraig@microsoft.com",
+            "package": "@fluentui/chart-web-components",
+            "commit": "61586e49e60119a80ab34ea3613997683fbe1384",
+            "comment": "Update how npm tag is specified for ESRP"
+          }
+        ],
+        "patch": [
+          {
+            "author": "beachball",
+            "package": "@fluentui/chart-web-components",
+            "comment": "Bump @fluentui/web-components to v3.2.8"
+          }
+        ]
+      }
+    },
+    {
       "date": "Tue, 15 Dec 2026 04:09:22 GMT",
       "version": "0.0.105",
       "tag": "@fluentui/chart-web-components_v0.0.105",
