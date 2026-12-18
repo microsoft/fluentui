@@ -17,6 +17,10 @@ test-ssr "./stories/**/*.stories.tsx" --exclude "**/react-portal/**" "**/react-p
 - `stories` (required): A glob pattern that contains story files to test
 - `--exclude`: Glob patterns to exclude from testing. Can be specified multiple times or as an array. Stories matching these patterns will be skipped during SSR testing.
 
+On Windows, story patterns accept either slash style as a path separator. On POSIX,
+backslashes escape glob characters, for example `'**/Button\[Primary\].stories.tsx'`
+matches a filename containing literal brackets. Quote patterns so the shell does not expand them.
+
 The utility produces assets for testing, this includes:
 
 - CommonJS output user for server rendering

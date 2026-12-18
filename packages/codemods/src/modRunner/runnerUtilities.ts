@@ -1,5 +1,5 @@
 import { CodeMod, CodeModResult, ModResult, ModError } from '../codeMods/types';
-import { Glob } from 'glob';
+import { globSync } from 'glob';
 import { Maybe, Nothing, Something } from '../helpers/maybe';
 import { Err, Result, Ok, partitionResults } from '../helpers/result';
 import { Logger } from './logger';
@@ -53,7 +53,7 @@ function runMod<T>(
   }
 
   if (loggingCallback) {
-    loggingCallback({ mod: codeMod, file: file, result: result });
+    loggingCallback({ mod: codeMod, file, result });
   }
   return result;
 }
@@ -74,26 +74,22 @@ export function getModsPattern(includeTs: boolean = false) {
 }
 
 export function getModsPaths(root: string = getModsRootPath(), modsPath: string = getModsPattern()) {
-  const glob = new Glob(modsPath, {
-    absolute: false,
-    root: root,
-    sync: true,
-  });
-  return glob.found;
+  return globSync(modsPath, {
+    absolute: true,
+    root,
+    windowsPathsNoEscape: true,
+  }).sort((a, b) => a.localeCompare(b, 'en'));
 }
 
 // Note, this root will be wherever the npx command is run from.
 // For now it will need to be run at the root of the project/monorepo
 
 export function getTsConfigs(root: string = process.cwd()) {
-  const glob = new Glob('/**/tsconfig.json', {
-    absolute: false,
+  return globSync('**/tsconfig.json', {
+    absolute: true,
+    cwd: root,
     ignore: ['**/node_modules/**'],
-    root: root,
-    sync: true,
-  });
-
-  return glob.found;
+  }).sort((a, b) => a.localeCompare(b, 'en'));
 }
 
 export function loadMod(path: string, errorCallback: (e: Error) => void): Maybe<CodeMod> {

@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { isConvergedPackage, workspaceRoot } from '@fluentui/scripts-monorepo';
-import * as glob from 'glob';
+import { globSync } from 'glob';
 
 export function getRawMetadata(projectRoot: string) {
   const root = path.resolve(workspaceRoot, projectRoot);
@@ -52,7 +52,7 @@ export function getRawMetadata(projectRoot: string) {
     return fs.existsSync(path.join(projectRoot, 'webpack.config.js'));
   }
   function hasSass() {
-    return glob.sync(path.join(projectRoot, 'src/**/*.scss')).length > 0;
+    return globSync('src/**/*.scss', { cwd: projectRoot }).length > 0;
   }
 
   return { ...metadata, isConverged, shipsAMD, hasJest, hasBabel, hasSass, hasWebpack };

@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "Preserve component discovery and explicit build types after upgrading Glob.",
+  "packageName": "@fluentui/react",
+  "email": "223556219+Copilot@users.noreply.github.com"
+}

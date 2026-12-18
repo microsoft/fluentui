@@ -4,7 +4,7 @@ import * as path from 'path';
 import { findGitRoot } from '@fluentui/scripts-monorepo';
 import { stripIndents } from '@nx/devkit';
 import * as fs from 'fs-extra';
-import * as glob from 'glob';
+import { globSync } from 'glob';
 
 const isExecutedFromCli = require.main === module;
 
@@ -87,7 +87,7 @@ export function generateVersionFiles(options: {
 
   // 2. gather version info
   const updatedVersionContents: Record<string, string> = {};
-  const packageJsons = glob.sync('+(packages|apps)/*/package.json', { cwd: gitRoot });
+  const packageJsons = globSync('+(packages|apps)/*/package.json', { cwd: gitRoot });
   packageJsons.forEach(packageJsonPath => {
     const versionFile = path.join(gitRoot, path.dirname(packageJsonPath), 'src/version.ts');
     const packageJson = fs.readJSONSync(path.join(gitRoot, packageJsonPath));

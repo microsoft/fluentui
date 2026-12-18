@@ -1,6 +1,9 @@
 // @ts-check
 const path = require('node:path');
 const { ESLint } = require('eslint');
+
+jest.mock('@nx/eslint-plugin', () => ({}));
+
 const { __internal } = require('./internal');
 
 describe('internal component style-hook configuration', () => {

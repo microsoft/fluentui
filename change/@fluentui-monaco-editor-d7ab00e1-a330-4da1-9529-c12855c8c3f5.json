@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "Update CSS build task for the maintained glob API.",
+  "packageName": "@fluentui/monaco-editor",
+  "email": "223556219+Copilot@users.noreply.github.com"
+}

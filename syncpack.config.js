@@ -2,7 +2,6 @@
 
 /** @type {import("syncpack").RcFile} */
 const config = {
-  dependencyTypes: ['prod', 'dev'],
   source: [
     'package.json',
     'packages/*/package.json',
@@ -18,6 +17,10 @@ const config = {
     },
   ],
   versionGroups: [
+    {
+      dependencyTypes: ['!prod', '!dev'],
+      isIgnored: true,
+    },
     // completely ignore all devDeps that specify inner workspace deps - as we enforce usage of `*` or `>9.0.0-alpha`
     {
       dependencyTypes: ['dev'],
