@@ -162,6 +162,7 @@ export const usePopover_unstable = (props: PopoverProps): PopoverState => {
     }
 
     // A child can focus itself during mount, before this listener observes focusin.
+    // An already-focused trigger may have had focus before the popover opened.
     focusWasInsideRef.current = elementContains(
       positioningRefs.contentRef.current,
       targetDocument?.activeElement ?? null,

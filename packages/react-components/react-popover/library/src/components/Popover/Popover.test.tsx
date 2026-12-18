@@ -106,6 +106,33 @@ describe('Popover', () => {
       expect(outside.ownerDocument.activeElement).toBe(outside);
     });
 
+    it('should stay open when focus leaves a trigger that was focused before opening', () => {
+      const { getByRole } = render(
+        <>
+          <button>Outside</button>
+          <Popover trapFocus unstable_disableAutoFocus>
+            <PopoverTrigger disableButtonEnhancement>
+              <button>Open</button>
+            </PopoverTrigger>
+            <PopoverSurface>Content</PopoverSurface>
+          </Popover>
+        </>,
+      );
+
+      const trigger = getByRole('button', { name: 'Open' });
+      const outside = getByRole('button', { name: 'Outside' });
+      act(() => {
+        trigger.focus();
+        trigger.click();
+      });
+      expect(trigger.ownerDocument.activeElement).toBe(trigger);
+
+      act(() => outside.focus());
+
+      expect(outside.ownerDocument.activeElement).toBe(outside);
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    });
+
     it('should not close when focus moves outside but was never inside the popover', () => {
       // Focus stays on an external element the whole time and is programmatically re-focused.
       // Since focus never entered the popover, this outside -> outside change must not dismiss it.
