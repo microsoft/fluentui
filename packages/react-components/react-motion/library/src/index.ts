@@ -9,6 +9,7 @@ export { createMotionComponentVariant } from './factories/createMotionComponentV
 export {
   createPresenceComponent,
   type PresenceComponentProps,
+  type PresenceComponentOptions,
   type PresenceComponent,
 } from './factories/createPresenceComponent';
 export { createPresenceComponentVariant } from './factories/createPresenceComponentVariant';
