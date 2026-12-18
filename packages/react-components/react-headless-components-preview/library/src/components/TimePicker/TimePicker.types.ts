@@ -1,7 +1,12 @@
 import type * as React from 'react';
 import type { ComponentProps, EventData, EventHandler } from '@fluentui/react-utilities';
 import type { ComboboxProps, ComboboxSlots as TimePickerSlots, ComboboxState } from '../Combobox/Combobox.types';
-import type { TimeFormatOptions, TimePickerErrorType, TimeStringValidationResult } from './utils/types';
+import type {
+  TimeFormatOptions,
+  TimePickerErrorType,
+  TimePickerOption,
+  TimeStringValidationResult,
+} from './utils/types';
 
 export type {
   ComboboxContextValues as TimePickerContextValues,
@@ -141,6 +146,12 @@ export type TimePickerTimeState = Required<Pick<TimePickerProps, 'freeform' | 'p
  */
 export type TimePickerState = ComboboxState &
   TimePickerTimeState & {
+    /**
+     * Generated options after filtering by the typed text. Use these to compose custom listbox children.
+     * Pass each option's `key` as the Option `value` and its `text` as the Option text to preserve selection behavior.
+     */
+    timeOptions: TimePickerOption[];
+
     root: {
       /**
        * Whether the TimePicker accepts freeform input.

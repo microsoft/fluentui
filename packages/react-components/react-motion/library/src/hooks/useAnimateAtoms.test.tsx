@@ -1,7 +1,7 @@
-import { renderHook } from '@testing-library/react-hooks';
+import { act, renderHook } from '@testing-library/react-hooks';
 
 import type { AtomMotion } from '../types';
-import { DEFAULT_ANIMATION_OPTIONS, useAnimateAtoms } from './useAnimateAtoms';
+import { DEFAULT_ANIMATION_OPTIONS, shouldPersistEndKeyframe, useAnimateAtoms } from './useAnimateAtoms';
 
 function createElementMock() {
   const animate = jest.fn().mockReturnValue({
@@ -29,9 +29,19 @@ const DEFAULT_KEYFRAMES = [{ transform: 'rotate(0)' }, { transform: 'rotate(180d
 const REDUCED_MOTION_KEYFRAMES = [{ opacity: 0 }, { opacity: 1 }];
 
 describe('useAnimateAtoms', () => {
+  const originalNodeEnv = process.env.NODE_ENV;
+
   beforeEach(() => {
     // We set production environment to avoid testing the mock implementation
     process.env.NODE_ENV = 'production';
+  });
+
+  afterEach(() => {
+    if (originalNodeEnv === undefined) {
+      delete process.env.NODE_ENV;
+    } else {
+      process.env.NODE_ENV = originalNodeEnv;
+    }
   });
 
   it('should return a function', () => {
@@ -132,6 +142,458 @@ describe('useAnimateAtoms', () => {
       expect(animateMock).toHaveBeenCalledTimes(1);
       expect(animateMock).toThrow();
       expect(handle).toBeDefined();
+    });
+  });
+
+  describe('no-persist end-keyframe fallback', () => {
+    it('applies inline end styles for untargeted atoms only when effective fill is "forwards" or "both"', () => {
+      expect(shouldPersistEndKeyframe('forwards')).toBe(true);
+      expect(shouldPersistEndKeyframe('both')).toBe(true);
+      expect(shouldPersistEndKeyframe('backwards')).toBe(false);
+      expect(shouldPersistEndKeyframe('none')).toBe(false);
+      expect(shouldPersistEndKeyframe('auto')).toBe(false);
+      expect(shouldPersistEndKeyframe(undefined)).toBe(false);
+
+      const originalAnimation = window.Animation;
+      try {
+        (window as unknown as { Animation?: unknown }).Animation = undefined;
+
+        const { result } = renderHook(() => useAnimateAtoms());
+
+        const nonPersistingFills: FillMode[] = ['none', 'backwards', 'auto'];
+        for (const fill of nonPersistingFills) {
+          const rootStyle: Record<string, string> = {};
+          const rootElement = {
+            animate: jest.fn().mockReturnValue({ cancel: jest.fn() }),
+            style: rootStyle,
+          } as unknown as HTMLElement;
+          result.current(rootElement, { keyframes: DEFAULT_KEYFRAMES, fill }, { isReducedMotion: false });
+          expect(rootStyle).toEqual({});
+        }
+
+        const persistingFills: FillMode[] = ['forwards', 'both'];
+        for (const fill of persistingFills) {
+          const rootStyle: Record<string, string> = {};
+          const rootElement = {
+            animate: jest.fn().mockReturnValue({ cancel: jest.fn() }),
+            style: rootStyle,
+          } as unknown as HTMLElement;
+          result.current(rootElement, { keyframes: DEFAULT_KEYFRAMES, fill }, { isReducedMotion: false });
+          expect(rootStyle).toEqual({ transform: 'rotate(180deg)' });
+        }
+
+        // Omitted fill inherits DEFAULT_ANIMATION_OPTIONS.fill ('forwards') and persists.
+        const omittedFillStyle: Record<string, string> = {};
+        const omittedFillRoot = {
+          animate: jest.fn().mockReturnValue({ cancel: jest.fn() }),
+          style: omittedFillStyle,
+        } as unknown as HTMLElement;
+        result.current(omittedFillRoot, { keyframes: DEFAULT_KEYFRAMES }, { isReducedMotion: false });
+        expect(omittedFillStyle).toEqual({ transform: 'rotate(180deg)' });
+
+        // reducedMotion.fill overrides the effective fill mode.
+        const reducedNoneStyle: Record<string, string> = {};
+        const reducedNoneRoot = {
+          animate: jest.fn().mockReturnValue({ cancel: jest.fn() }),
+          style: reducedNoneStyle,
+        } as unknown as HTMLElement;
+        result.current(
+          reducedNoneRoot,
+          { keyframes: DEFAULT_KEYFRAMES, fill: 'both', reducedMotion: { fill: 'none', duration: 1 } },
+          { isReducedMotion: true },
+        );
+        expect(reducedNoneStyle).toEqual({});
+      } finally {
+        (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
+      }
+    });
+  });
+
+  describe('target', () => {
+    it('animates motion.target instead of the root element and omits target from WAAPI options', () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const [rootElement, rootAnimateMock] = createElementMock();
+      const [targetElement, targetAnimateMock] = createElementMock();
+      const motion: AtomMotion = {
+        target: targetElement,
+        keyframes: DEFAULT_KEYFRAMES,
+        duration: 200,
+        delay: 50,
+      };
+
+      result.current(rootElement, motion, { isReducedMotion: false });
+
+      expect(rootAnimateMock).not.toHaveBeenCalled();
+      expect(targetAnimateMock).toHaveBeenCalledTimes(1);
+      expect(targetAnimateMock).toHaveBeenCalledWith(DEFAULT_KEYFRAMES, {
+        ...DEFAULT_ANIMATION_OPTIONS,
+        duration: 200,
+        delay: 50,
+      });
+    });
+
+    it('animates an SVG Element target and applies reducedMotion overrides on that target', () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const [rootElement, rootAnimateMock] = createElementMock();
+      const svgTarget = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      const svgAnimateMock = jest.fn().mockReturnValue({ persist: jest.fn() });
+      (svgTarget as unknown as { animate: jest.Mock }).animate = svgAnimateMock;
+
+      const motion: AtomMotion = {
+        target: svgTarget,
+        keyframes: DEFAULT_KEYFRAMES,
+        duration: 250,
+        reducedMotion: { keyframes: REDUCED_MOTION_KEYFRAMES, duration: 5 },
+      };
+
+      result.current(rootElement, motion, { isReducedMotion: true });
+
+      expect(rootAnimateMock).not.toHaveBeenCalled();
+      expect(svgAnimateMock).toHaveBeenCalledTimes(1);
+      expect(svgAnimateMock).toHaveBeenCalledWith(REDUCED_MOTION_KEYFRAMES, {
+        ...DEFAULT_ANIMATION_OPTIONS,
+        duration: 5,
+      });
+    });
+
+    it('controls mixed root and targeted atoms through one AnimationHandle', async () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const createRichAnimation = () => ({
+        persist: jest.fn(),
+        cancel: jest.fn(),
+        finish: jest.fn(),
+        pause: jest.fn(),
+        play: jest.fn(),
+        reverse: jest.fn(),
+        playbackRate: 1,
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      });
+
+      const rootAnimation = createRichAnimation();
+      const targetAnimation = createRichAnimation();
+      const rootElement = { animate: jest.fn().mockReturnValue(rootAnimation) } as unknown as HTMLElement;
+      const targetElement = { animate: jest.fn().mockReturnValue(targetAnimation) } as unknown as HTMLElement;
+
+      const handle = result.current(
+        rootElement,
+        [
+          { keyframes: DEFAULT_KEYFRAMES, duration: 200 },
+          { target: targetElement, keyframes: REDUCED_MOTION_KEYFRAMES, duration: 150, delay: 60 },
+        ],
+        { isReducedMotion: false },
+      );
+
+      handle.playbackRate = 2;
+      expect(rootAnimation.playbackRate).toBe(2);
+      expect(targetAnimation.playbackRate).toBe(2);
+
+      handle.pause();
+      handle.play();
+      handle.reverse();
+      handle.finish();
+      expect(rootAnimation.pause).toHaveBeenCalledTimes(1);
+      expect(targetAnimation.pause).toHaveBeenCalledTimes(1);
+      expect(rootAnimation.play).toHaveBeenCalledTimes(1);
+      expect(targetAnimation.play).toHaveBeenCalledTimes(1);
+      expect(rootAnimation.reverse).toHaveBeenCalledTimes(1);
+      expect(targetAnimation.reverse).toHaveBeenCalledTimes(1);
+      expect(rootAnimation.finish).toHaveBeenCalledTimes(1);
+      expect(targetAnimation.finish).toHaveBeenCalledTimes(1);
+
+      const onFinish = jest.fn();
+      const onCancel = jest.fn();
+      handle.setMotionEndCallbacks(onFinish, onCancel);
+
+      rootAnimation.onfinish?.();
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 0);
+      });
+      expect(onFinish).not.toHaveBeenCalled();
+
+      targetAnimation.onfinish?.();
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 0);
+      });
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onCancel).not.toHaveBeenCalled();
+
+      const onFinish2 = jest.fn();
+      const onCancel2 = jest.fn();
+      handle.setMotionEndCallbacks(onFinish2, onCancel2);
+      targetAnimation.oncancel?.();
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 0);
+      });
+      expect(onFinish2).not.toHaveBeenCalled();
+      expect(onCancel2).toHaveBeenCalledTimes(1);
+
+      handle.cancel();
+      expect(rootAnimation.cancel).toHaveBeenCalledTimes(1);
+      expect(targetAnimation.cancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('isolates a throwing or null-returning target.animate() without falling back to root', async () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const rootAnimation = {
+        persist: jest.fn(),
+        cancel: jest.fn(),
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      };
+      const rootAnimateMock = jest.fn().mockReturnValue(rootAnimation);
+      const rootElement = { animate: rootAnimateMock } as unknown as HTMLElement;
+      const [throwingTarget, throwingAnimate] = createErrorElementMock();
+      const [nullTarget, nullAnimate] = createNullElementMock();
+
+      const handle = result.current(
+        rootElement,
+        [
+          { keyframes: DEFAULT_KEYFRAMES, duration: 200 },
+          { target: throwingTarget, keyframes: REDUCED_MOTION_KEYFRAMES, duration: 100 },
+          { target: nullTarget, keyframes: REDUCED_MOTION_KEYFRAMES, duration: 100 },
+        ],
+        { isReducedMotion: false },
+      );
+
+      expect(rootAnimateMock).toHaveBeenCalledTimes(1);
+      expect(throwingAnimate).toHaveBeenCalledTimes(1);
+      expect(nullAnimate).toHaveBeenCalledTimes(1);
+
+      const onFinish = jest.fn();
+      const onCancel = jest.fn();
+      handle.setMotionEndCallbacks(onFinish, onCancel);
+
+      rootAnimation.onfinish?.();
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 0);
+      });
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+
+    it('keeps a shimmed target animation handle when window.Animation.prototype.persist exists but animation.persist does not', () => {
+      const originalAnimation = window.Animation;
+      try {
+        (window as unknown as { Animation?: unknown }).Animation = {
+          prototype: { persist: jest.fn() },
+        };
+
+        const { result } = renderHook(() => useAnimateAtoms());
+        const rootElement = { animate: jest.fn() } as unknown as HTMLElement;
+        const shimmedAnimation = { cancel: jest.fn() };
+        const targetElement = {
+          animate: jest.fn().mockReturnValue(shimmedAnimation),
+        } as unknown as HTMLElement;
+
+        const handle = result.current(
+          rootElement,
+          { target: targetElement, keyframes: DEFAULT_KEYFRAMES, duration: 200 },
+          { isReducedMotion: false },
+        );
+
+        handle.cancel();
+        expect(shimmedAnimation.cancel).toHaveBeenCalledTimes(1);
+      } finally {
+        (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
+      }
+    });
+
+    it('writes no-persist inline styles to targetElement only when fill persists, and skips targets without style', () => {
+      const originalAnimation = window.Animation;
+      try {
+        (window as unknown as { Animation?: unknown }).Animation = undefined;
+
+        const { result } = renderHook(() => useAnimateAtoms());
+        const rootStyle: Record<string, string> = {};
+        const rootElement = { animate: jest.fn(), style: rootStyle } as unknown as HTMLElement;
+
+        const nonPersistingFills: FillMode[] = ['none', 'backwards', 'auto'];
+        for (const fill of nonPersistingFills) {
+          const targetStyle: Record<string, string> = {};
+          const target = {
+            animate: jest.fn().mockReturnValue({ cancel: jest.fn() }),
+            style: targetStyle,
+          } as unknown as HTMLElement;
+          result.current(rootElement, { target, keyframes: DEFAULT_KEYFRAMES, fill }, { isReducedMotion: false });
+          expect(targetStyle).toEqual({});
+          expect(rootStyle).toEqual({});
+        }
+
+        const persistingFills: FillMode[] = ['forwards', 'both'];
+        for (const fill of persistingFills) {
+          const targetStyle: Record<string, string> = {};
+          const target = {
+            animate: jest.fn().mockReturnValue({ cancel: jest.fn() }),
+            style: targetStyle,
+          } as unknown as HTMLElement;
+          result.current(rootElement, { target, keyframes: DEFAULT_KEYFRAMES, fill }, { isReducedMotion: false });
+          expect(targetStyle).toEqual({ transform: 'rotate(180deg)' });
+          expect(rootStyle).toEqual({});
+        }
+
+        // Omitted fill inherits DEFAULT_ANIMATION_OPTIONS.fill ('forwards') and persists on target.
+        const omittedFillStyle: Record<string, string> = {};
+        const omittedFillTarget = {
+          animate: jest.fn().mockReturnValue({ cancel: jest.fn() }),
+          style: omittedFillStyle,
+        } as unknown as HTMLElement;
+        result.current(
+          rootElement,
+          { target: omittedFillTarget, keyframes: DEFAULT_KEYFRAMES },
+          { isReducedMotion: false },
+        );
+        expect(omittedFillStyle).toEqual({ transform: 'rotate(180deg)' });
+        expect(rootStyle).toEqual({});
+
+        // Explicit own fill: undefined overrides DEFAULT_ANIMATION_OPTIONS.fill and maps to WAAPI 'auto' (does not persist).
+        const explicitUndefinedFillStyle: Record<string, string> = {};
+        const explicitUndefinedFillTarget = {
+          animate: jest.fn().mockReturnValue({ cancel: jest.fn() }),
+          style: explicitUndefinedFillStyle,
+        } as unknown as HTMLElement;
+        const motionWithOwnUndefinedFill = {
+          target: explicitUndefinedFillTarget,
+          keyframes: DEFAULT_KEYFRAMES,
+          fill: undefined,
+        } as unknown as AtomMotion;
+        result.current(rootElement, motionWithOwnUndefinedFill, { isReducedMotion: false });
+        expect(explicitUndefinedFillStyle).toEqual({});
+
+        // Non-CSS Element without a `style` property does not throw in the no-persist fallback path.
+        const nonStyleTarget = {
+          animate: jest.fn().mockReturnValue({ cancel: jest.fn() }),
+        } as unknown as Element;
+        expect(() =>
+          result.current(
+            rootElement,
+            { target: nonStyleTarget, keyframes: DEFAULT_KEYFRAMES, fill: 'forwards' },
+            { isReducedMotion: false },
+          ),
+        ).not.toThrow();
+        expect(rootStyle).toEqual({});
+      } finally {
+        (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
+      }
+    });
+  });
+
+  describe('test environment', () => {
+    beforeEach(() => {
+      process.env.NODE_ENV = 'test';
+    });
+
+    it('animates atom.target when root element lacks animate()', () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const rootElement = {} as unknown as HTMLElement;
+      const targetAnimation = {
+        persist: jest.fn(),
+        cancel: jest.fn(),
+      };
+      const targetAnimateMock = jest.fn().mockReturnValue(targetAnimation);
+      const targetElement = { animate: targetAnimateMock } as unknown as HTMLElement;
+
+      const handle = result.current(
+        rootElement,
+        { target: targetElement, keyframes: DEFAULT_KEYFRAMES, duration: 200 },
+        { isReducedMotion: false },
+      );
+
+      expect(targetAnimateMock).toHaveBeenCalledTimes(1);
+      expect(targetAnimateMock).toHaveBeenCalledWith(DEFAULT_KEYFRAMES, {
+        ...DEFAULT_ANIMATION_OPTIONS,
+        duration: 200,
+      });
+
+      handle.cancel();
+      expect(targetAnimation.cancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('animates targeted atoms in a mixed array when root element lacks animate()', () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const rootElement = {} as unknown as HTMLElement;
+      const targetAnimation = {
+        persist: jest.fn(),
+        cancel: jest.fn(),
+      };
+      const targetAnimateMock = jest.fn().mockReturnValue(targetAnimation);
+      const targetElement = { animate: targetAnimateMock } as unknown as HTMLElement;
+
+      const handle = result.current(
+        rootElement,
+        [
+          { keyframes: DEFAULT_KEYFRAMES, duration: 100 },
+          { target: targetElement, keyframes: REDUCED_MOTION_KEYFRAMES, duration: 150 },
+        ],
+        { isReducedMotion: false },
+      );
+
+      expect(targetAnimateMock).toHaveBeenCalledTimes(1);
+      expect(targetAnimateMock).toHaveBeenCalledWith(REDUCED_MOTION_KEYFRAMES, {
+        ...DEFAULT_ANIMATION_OPTIONS,
+        duration: 150,
+      });
+
+      handle.cancel();
+      expect(targetAnimation.cancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls back to deferred-effect handle when neither root nor target supports animate()', () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const rootElement = {} as unknown as HTMLElement;
+      const targetElement = {} as unknown as HTMLElement;
+
+      const handle = result.current(
+        rootElement,
+        { target: targetElement, keyframes: DEFAULT_KEYFRAMES },
+        { isReducedMotion: false },
+      );
+
+      expect(handle.isRunning()).toBe(false);
+
+      const onFinish = jest.fn();
+      const onCancel = jest.fn();
+      act(() => {
+        handle.setMotionEndCallbacks(onFinish, onCancel);
+        expect(onFinish).not.toHaveBeenCalled();
+      });
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+
+    it('does not fall back to root.animate() when an explicit atom.target lacks animate()', async () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const rootAnimateMock = jest.fn();
+      const rootElement = { animate: rootAnimateMock } as unknown as HTMLElement;
+      const unsupportedTarget = {} as unknown as HTMLElement;
+
+      const handle = result.current(
+        rootElement,
+        { target: unsupportedTarget, keyframes: DEFAULT_KEYFRAMES, duration: 200 },
+        { isReducedMotion: false },
+      );
+
+      expect(rootAnimateMock).not.toHaveBeenCalled();
+      expect(handle.isRunning()).toBe(false);
+
+      const onFinish = jest.fn();
+      const onCancel = jest.fn();
+      handle.setMotionEndCallbacks(onFinish, onCancel);
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 0);
+      });
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onCancel).not.toHaveBeenCalled();
+
+      expect(() => handle.cancel()).not.toThrow();
     });
   });
 });
