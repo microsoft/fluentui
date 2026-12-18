@@ -34,6 +34,7 @@ export const useTimePicker = (props: TimePickerProps, ref: React.Ref<HTMLInputEl
 
   return {
     ...state,
+    timeOptions: selection.options,
     root: {
       ...state.root,
       'data-freeform': toDataAttributeValue(state.freeform),
