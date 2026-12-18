@@ -2,7 +2,6 @@ import * as React from 'react';
 import type { PresenceBadgeStatus, JSXElement } from '@fluentui/react-components';
 import { Avatar, Button, Card, CardHeader, Text, makeStyles, motionTokens, tokens } from '@fluentui/react-components';
 import { createStaggerComponent, fadeOut } from '@fluentui/react-motion-components-preview';
-import { MoreHorizontal20Regular } from '@fluentui/react-icons';
 import StaggerStaggerOutDescription from './StaggerStaggerOut.stories.md';
 
 const useClasses = makeStyles({
@@ -135,14 +134,6 @@ export const StaggerOut = (): JSXElement => {
                       {user.time}
                     </Text>
                   </div>
-                }
-                action={
-                  <Button
-                    appearance="subtle"
-                    aria-label={`More actions for ${user.name}`}
-                    icon={<MoreHorizontal20Regular />}
-                    size="small"
-                  />
                 }
               />
 

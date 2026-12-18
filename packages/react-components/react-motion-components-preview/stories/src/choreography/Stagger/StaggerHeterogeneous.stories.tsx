@@ -118,7 +118,7 @@ export const Heterogeneous = (): JSXElement => {
         </Button>
       </div>
 
-      <CardChoreography visible={visible}>
+      <CardChoreography visible={visible} unmountOnExit>
         <Card className={classes.card}>
           <div className={classes.media} data-part="media">
             Media Preview
