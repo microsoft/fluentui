@@ -31,8 +31,8 @@ export const useToolbar_unstable = (props: ToolbarProps, ref: React.Ref<HTMLElem
     size,
     ...state,
     root: {
-      ...state.root,
       ...arrowNavigationProps,
+      ...state.root,
     },
   };
 };

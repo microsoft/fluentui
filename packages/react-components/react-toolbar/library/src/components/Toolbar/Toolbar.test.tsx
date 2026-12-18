@@ -38,6 +38,20 @@ describe('Toolbar DOM attributes', () => {
       'role',
     ]);
   });
+
+  it('applies its arrow navigation attribute when no data-tabster prop is given', () => {
+    const { container } = render(<Toolbar />);
+    const attribute = (container.firstElementChild as HTMLElement).getAttribute('data-tabster') ?? '';
+
+    expect(JSON.parse(attribute)).toHaveProperty('mover');
+  });
+
+  it('applies a data-tabster prop instead of its own arrow navigation attribute', () => {
+    const dataTabster = JSON.stringify({ focusable: { ignoreKeydown: { Tab: true } } });
+    const { container } = render(<Toolbar data-tabster={dataTabster} />);
+
+    expect((container.firstElementChild as HTMLElement).getAttribute('data-tabster')).toBe(dataTabster);
+  });
 });
 
 describe('useToolbarBase_unstable base hook', () => {
