@@ -13,7 +13,12 @@ import type { GeometryChartSpec } from '../GeometryChart';
  * {@docCategory VerticalBarChart}
  */
 export interface VerticalBarChartProps extends CartesianChartProps {
-  /** Native ranged bar, rect or tick geometry. Takes precedence over legacy data when provided. */
+  /**
+   * Native ranged bar/rect/tick geometry for `VerticalBarChart` consumers.
+   * Use this to preserve the VerticalBarChart API while opting into geometry semantics;
+   * use `GeometryChart` directly for a generic geometry-first entry point.
+   * Takes precedence over legacy data when provided.
+   */
   geometry?: GeometryChartSpec;
   /** Data to render in the chart. */
   data?: VerticalBarChartDataPoint[];

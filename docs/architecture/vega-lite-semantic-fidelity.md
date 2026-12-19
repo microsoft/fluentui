@@ -19,6 +19,14 @@ These are required outcomes for the Vega work, not merely recommendations. The c
 
 **Current gap:** The native implementation is now physically owned by Fluent charts. The isolated unchanged-HEAD bundle comparison is recorded below; screen-reader review remains a release gate. The historical route/TSX inventory below describes the pre-migration filenames; old Vega paths are compatibility re-exports, not native rendering owners. Do not add new Vega-owned rendering surfaces.
 
+### Geometry API choice and ownership clarity
+
+- `GeometryChart` is the generic native geometry surface for callers that already own a geometry spec and need a single entry point for ranged and centered semantics.
+- `AreaChart.geometry`, `VerticalBarChart.geometry`, and `HorizontalBarChartWithAxis.geometry` are family-owned opt-ins for consumers that should remain on those existing chart APIs while adopting native geometry semantics.
+- Common functionality is intentionally shared, not reimplemented per family: geometry shell/presentation, interaction and keyboard model, legend/callout ownership, field projection and accessibility labels all live in shared GeometryChart modules and are reused by both direct and family routes.
+- Consumer-facing controls (`hideLegend`, `hideTooltip`) are now enforced in geometry mode as well, so opting into native geometry does not drop expected chart-family behavior.
+- Verification evidence for parity and accessibility behavior is tracked in the companion [native verification guide](vega-lite-native-verification.md), including direct-versus-family geometry assertions and focused keyboard/callout checks.
+
 ## 1. Public boundary and strict versus legacy
 
 Use imports from `@fluentui/react-charts`. The [package index](../../packages/charts/react-charts/library/src/index.ts) reaches the [Vega export surface](../../packages/charts/react-charts/library/src/components/VegaDeclarativeChart/index.ts). The [generated API report](../../packages/charts/react-charts/library/etc/react-charts.api.md) includes both named public resource-option types. API generation and compatibility auditing passed in the dated architecture-review gates below; the report is not still awaiting the original refactor's generation. Fresh final validation of the section 10 changes is separate and remains pending there.

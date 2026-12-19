@@ -117,6 +117,8 @@ export type GeometryChartProps = Omit<React.ComponentPropsWithoutRef<'div'>, 'ch
   width?: number;
   height?: number;
   hideTitle?: boolean;
+  hideLegend?: boolean;
+  hideTooltip?: boolean;
   selectedLegends?: string[];
   // eslint-disable-next-line @nx/workspace-consistent-callback-type -- Native legend selection passes keys, not a DOM event.
   onLegendChange?: (keys: string[]) => void;

@@ -23,7 +23,12 @@ export type { ChildProps, RefArrayData, Basestate, LineChartDataPoint, LineChart
  * {@docCategory AreaChart}
  */
 export interface AreaChartProps extends CartesianChartProps {
-  /** Native centered area geometry. Takes precedence over legacy data when provided. */
+  /**
+   * Native centered-area geometry for `AreaChart` consumers.
+   * Use this to keep AreaChart as the public surface while opting into geometry semantics;
+   * use `GeometryChart` directly when a generic geometry entry point is preferred.
+   * Takes precedence over legacy data when provided.
+   */
   geometry?: GeometryChartSpec;
   /** Data to render in the chart; optional when native geometry is supplied. */
   data?: ChartProps;

@@ -26,6 +26,22 @@ const range: GeometryChartSpec = {
     y: { field: 'category', type: 'nominal' },
   },
 };
+const rangedWithLegend: GeometryChartSpec = {
+  title: 'Native ranges with legend',
+  mark: { type: 'bar', cornerRadiusEnd: 4 },
+  data: {
+    values: [
+      { category: 'A', low: 2, high: 8, team: 'North' },
+      { category: 'B', low: 4, high: 10, team: 'South' },
+    ],
+  },
+  encoding: {
+    x: { field: 'low', type: 'quantitative' },
+    x2: { field: 'high' },
+    y: { field: 'category', type: 'nominal' },
+    color: { field: 'team', type: 'nominal' },
+  },
+};
 const area: GeometryChartSpec = {
   title: 'Native centered area',
   mark: 'area',
@@ -35,6 +51,23 @@ const area: GeometryChartSpec = {
       { x: 1, amount: 3, series: 'A' },
       { x: 0, amount: 1, series: 'B' },
       { x: 1, amount: 4, series: 'B' },
+    ],
+  },
+  encoding: {
+    x: { field: 'x', type: 'quantitative' },
+    y: { field: 'amount', type: 'quantitative', stack: 'center' },
+    color: { field: 'series', type: 'nominal' },
+  },
+};
+const areaWithLegend: GeometryChartSpec = {
+  title: 'Native centered area with legend',
+  mark: 'area',
+  data: {
+    values: [
+      { x: 0, amount: 2, series: 'North' },
+      { x: 1, amount: 3, series: 'North' },
+      { x: 0, amount: 1, series: 'South' },
+      { x: 1, amount: 4, series: 'South' },
     ],
   },
   encoding: {
@@ -93,6 +126,39 @@ it('renders centered native area geometry and matches the Vega declarative path'
   expect(Array.from(vega.container.querySelectorAll('[data-centered-series]'), item => item.getAttribute('d'))).toEqual(
     paths,
   );
+});
+
+it('honors hideLegend and hideTooltip for geometry-ranged families', () => {
+  for (const Component of [VerticalBarChart, HorizontalBarChartWithAxis]) {
+    const visible = render(<Component geometry={rangedWithLegend} width={320} height={200} />);
+    expect(screen.getByText('North')).toBeTruthy();
+    fireEvent.focus(visible.container.querySelector('[data-ranged-mark]')!);
+    expect(screen.getByRole('tooltip')).toBeTruthy();
+    visible.unmount();
+
+    const hidden = render(
+      <Component geometry={rangedWithLegend} width={320} height={200} hideLegend={true} hideTooltip={true} />,
+    );
+    expect(screen.queryByText('North')).toBeNull();
+    fireEvent.focus(hidden.container.querySelector('[data-ranged-mark]')!);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    hidden.unmount();
+  }
+});
+
+it('honors hideLegend and hideTooltip for area geometry mode', () => {
+  const visible = render(<AreaChart geometry={areaWithLegend} width={320} height={200} />);
+  expect(screen.getByText('North')).toBeTruthy();
+  fireEvent.focus(visible.container.querySelector('[data-centered-point]')!);
+  expect(screen.getByRole('tooltip')).toBeTruthy();
+  visible.unmount();
+
+  const hidden = render(
+    <AreaChart geometry={areaWithLegend} width={320} height={200} hideLegend={true} hideTooltip={true} />,
+  );
+  expect(screen.queryByText('North')).toBeNull();
+  fireEvent.focus(hidden.container.querySelector('[data-centered-point]')!);
+  expect(screen.queryByRole('tooltip')).toBeNull();
 });
 
 it('renders with RTL direction and preserves text readability', () => {

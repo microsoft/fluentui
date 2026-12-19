@@ -46,16 +46,22 @@ import { getClosestPairDiffAndRange } from '../../utilities/vbc-utils';
 import { useImageExport } from '../../utilities/hooks';
 import { VegaLiteRangedChart } from '../GeometryChart/RangedChart';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
+import { withGeometryVisibility } from '../GeometryChart/geometryVisibility';
 type ColorScale = (_p?: number) => string;
 
 export const HorizontalBarChartWithAxis: ForwardRefComponent<HorizontalBarChartWithAxisProps> = React.forwardRef(
   (props, ref) => {
     if (props.geometry) {
+      const geometry = withGeometryVisibility(props.geometry, {
+        hideLegend: props.hideLegend,
+        hideTooltip: props.hideTooltip,
+      });
       return (
         <VegaLiteRangedChart
-          spec={props.geometry}
+          spec={geometry}
           width={props.width}
           height={props.height}
+          selectedLegends={props.legendProps?.selectedLegends}
           className={props.className}
           ref={ref}
         />

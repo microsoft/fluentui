@@ -45,6 +45,7 @@ import { formatDateToLocaleString } from '@fluentui/chart-utilities';
 import { useImageExport } from '../../utilities/hooks';
 import { VegaLiteCenteredArea } from '../GeometryChart/CenteredAreaChart';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
+import { withGeometryVisibility } from '../GeometryChart/geometryVisibility';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const bisect = bisector((d: any) => d.x).left;
@@ -86,11 +87,16 @@ interface LineChartPointsWithLegend extends ILineChartPointsWithoutData {
 
 export const AreaChart: ForwardRefComponent<AreaChartProps> = React.forwardRef((props, ref) => {
   if (props.geometry) {
+    const geometry = withGeometryVisibility(props.geometry, {
+      hideLegend: props.hideLegend,
+      hideTooltip: props.hideTooltip,
+    });
     return (
       <VegaLiteCenteredArea
-        spec={props.geometry}
+        spec={geometry}
         width={props.width}
         height={props.height}
+        selectedLegends={props.legendProps?.selectedLegends}
         className={props.className}
         ref={ref}
       />
