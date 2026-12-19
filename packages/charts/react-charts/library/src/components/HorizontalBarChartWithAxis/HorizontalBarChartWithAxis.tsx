@@ -6,6 +6,7 @@ import type { ScaleLinear as D3ScaleLinear } from 'd3-scale';
 import { scaleLinear as d3ScaleLinear, scaleBand as d3ScaleBand } from 'd3-scale';
 import type { Legend } from '../../components/Legends/Legends.types';
 import { Legends } from '../../components/Legends/Legends';
+import { useArrowNavigationGroup } from '@fluentui/react-tabster';
 import { useId } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
 import type {
@@ -77,6 +78,9 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
   let _yAxisPadding: number = props.yAxisPadding ?? 0.5;
   const { cartesianChartRef, legendsRef: _legendsRef } = useImageExport(props.componentRef, props.hideLegend);
   const styles = useHorizontalBarChartWithAxisStyles(props);
+  // The bars are one below the other, so Up and Down move between them. The mover follows the document order,
+  // and _getGraphData puts the bar groups into the document in their order on the screen.
+  const _arrowNavigationAttributes = useArrowNavigationGroup({ axis: 'vertical', circular: true });
   const X_ORIGIN: number = 0;
 
   const [color, setColor] = React.useState<string>('');
@@ -184,7 +188,11 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
     let allBars: JSXElement[] = [];
     // when the chart mounts, the xRange[1] is sometimes seen to be < 0 (like -40) while xRange[0] > 0.
     if (xRange[0] < xRange[1]) {
-      allBars = stackedChartData.map((singleBarData, groupIndex) => {
+      // From the top bar group to the bottom one, whatever the category order or the y values.
+      const groupsTopToBottom = [...stackedChartData].sort(
+        (groupA, groupB) => yBarScale(groupA[0].y) - yBarScale(groupB[0].y),
+      );
+      allBars = groupsTopToBottom.map((singleBarData, groupIndex) => {
         const groupBars =
           _yAxisType === YAxisType.NumericAxis
             ? _createNumericBars(
@@ -206,9 +214,11 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
                 yBarScale,
               );
 
+        // Keyed by the y value of the row: when other rows are added or removed, the bars of this row keep
+        // their elements, and a focused bar keeps the focus.
         return (
           <g
-            key={`bar-group-${groupIndex}`}
+            key={`bar-group-${singleBarData[0].y}`}
             role="listbox"
             aria-label={_getBarGroupAriaLabel(singleBarData, groupIndex)}
           >
@@ -932,7 +942,7 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
         children={(props: ChildProps) => {
           return (
             <>
-              <g>{_bars}</g>
+              <g {..._arrowNavigationAttributes}>{_bars}</g>
             </>
           );
         }}
