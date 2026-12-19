@@ -42,6 +42,67 @@ const mount = (element: JSXElement) => {
   mountBase(<FluentProvider theme={teamsLightTheme}>{element}</FluentProvider>);
 };
 
+describe('Menu with smooth scrolling', () => {
+  it('scrolls to the element in a closed shadow root when the menu and its container scroll smoothly', () => {
+    // A scroll from script cannot reach the button in the closed shadow root, so the browser's own focus scroll has to
+    // show it, while the container keeps its scroll position.
+    let delegatedButton: HTMLButtonElement | undefined;
+    const attachClosedDelegatingShadowRoot = (host: HTMLDivElement | null) => {
+      if (!host || delegatedButton) {
+        return;
+      }
+      const doc = host.ownerDocument;
+      const spacer = doc.createElement('div');
+      spacer.style.height = '200px';
+      delegatedButton = doc.createElement('button');
+      delegatedButton.textContent = 'Menu button';
+      host.attachShadow({ mode: 'closed', delegatesFocus: true }).append(spacer, delegatedButton);
+    };
+
+    mount(
+      <div id="scrolled-container" style={{ height: '200px', overflowY: 'auto', scale: '1', scrollBehavior: 'smooth' }}>
+        <div style={{ height: '600px' }} />
+        <Menu inline>
+          <MenuTrigger disableButtonEnhancement>
+            <button id="scrolled-trigger">Open menu</button>
+          </MenuTrigger>
+          <MenuPopover
+            id="scrolled-popover"
+            style={{ maxHeight: '100px', overflowY: 'auto', scrollBehavior: 'smooth' }}
+          >
+            <div style={{ height: '300px' }}>Details</div>
+            <div id="scrolled-host" tabIndex={0} ref={attachClosedDelegatingShadowRoot} />
+            <MenuList>
+              <MenuItem>Action 1</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+      </div>,
+    );
+    cy.get('#scrolled-container').then($container => {
+      $container[0].scrollTo({ top: $container[0].scrollHeight, behavior: 'instant' });
+    });
+    cy.get('#scrolled-trigger').focus();
+    cy.get('#scrolled-container')
+      .invoke('scrollTop')
+      .then(scrollTop => {
+        expect(scrollTop).to.be.greaterThan(0);
+        cy.get('#scrolled-trigger').realPress('Enter');
+        cy.get('#scrolled-host').should('be.focused');
+        // The focus call scrolls the menu at once, also with smooth scrolling, so the button is in view as soon as it
+        // has the focus.
+        cy.get('#scrolled-popover').then($popover => {
+          const popoverRect = $popover[0].getBoundingClientRect();
+          const buttonRect = (delegatedButton as HTMLButtonElement).getBoundingClientRect();
+          expect(delegatedButton?.matches(':focus')).to.equal(true);
+          expect(buttonRect.top).to.be.at.least(popoverRect.top);
+          expect(buttonRect.bottom).to.be.at.most(popoverRect.bottom);
+        });
+        cy.get('#scrolled-container').invoke('scrollTop').should('equal', scrollTop);
+      });
+  });
+});
+
 describe('MenuTrigger', () => {
   it('should open menu and focus first item when clicked', () => {
     mount(
@@ -1433,6 +1494,342 @@ describe('safeZone', () => {
 
       cy.get('#secondary-item-2a').should('not.exist');
       cy.get('#secondary-item-3a').should('be.visible');
+    });
+  });
+});
+
+describe('Menu in a scrolled container', () => {
+  // A computed `scale` makes the container the containing block of fixed-position descendants, as the open motion
+  // of a DialogSurface does. Until it is positioned, a menu or popover mounted in the container starts at the top
+  // of the scrolled content.
+  const containerStyle: React.CSSProperties = { height: '200px', overflowY: 'auto', scale: '1' };
+
+  const InlineMenu = () => (
+    <div id="scrolled-container" style={containerStyle}>
+      <div style={{ height: '600px' }} />
+      <Menu inline>
+        <MenuTrigger disableButtonEnhancement>
+          <button id="scrolled-trigger">Open menu</button>
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            <MenuItem id="scrolled-item-0">Action 1</MenuItem>
+            <MenuItem>Action 2</MenuItem>
+          </MenuList>
+        </MenuPopover>
+      </Menu>
+    </div>
+  );
+
+  const SubmenuMountedInContainer = () => {
+    const [mountNode, setMountNode] = React.useState<HTMLDivElement | null>(null);
+
+    return (
+      <div id="scrolled-container" style={containerStyle}>
+        <div style={{ height: '600px' }} />
+        <Menu>
+          <MenuTrigger disableButtonEnhancement>
+            <button id="scrolled-trigger">Open menu</button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <Menu mountNode={mountNode}>
+                <MenuTrigger disableButtonEnhancement>
+                  <MenuItem id="scrolled-submenu-trigger">More actions</MenuItem>
+                </MenuTrigger>
+                <MenuPopover>
+                  <MenuList>
+                    <MenuItem id="scrolled-subitem-0">Sub action 1</MenuItem>
+                  </MenuList>
+                </MenuPopover>
+              </Menu>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+        <div ref={setMountNode} />
+      </div>
+    );
+  };
+
+  const scrollContainerToBottom = () => {
+    cy.get('#scrolled-container').then($container => {
+      $container[0].scrollTop = $container[0].scrollHeight;
+    });
+  };
+
+  for (const key of ['ArrowDown', 'Enter'] as const) {
+    it(`keeps the scroll position of the container when ${key} opens an inline menu`, () => {
+      mount(<InlineMenu />);
+      scrollContainerToBottom();
+      cy.get('#scrolled-trigger').focus();
+      cy.get('#scrolled-container')
+        .invoke('scrollTop')
+        .then(scrollTop => {
+          expect(scrollTop).to.be.greaterThan(0);
+          cy.get('#scrolled-trigger').realPress(key);
+          cy.get('#scrolled-item-0').should('be.focused');
+          // A scroll caused by the focus happens at once. The wait also catches a later one.
+          cy.wait(200);
+          cy.get('#scrolled-container').invoke('scrollTop').should('equal', scrollTop);
+        });
+    });
+  }
+
+  it('keeps the scroll position of the container when ArrowRight opens a submenu mounted in it', () => {
+    mount(<SubmenuMountedInContainer />);
+    scrollContainerToBottom();
+    cy.get('#scrolled-trigger').focus().realPress('Enter');
+    cy.get('#scrolled-submenu-trigger').should('be.focused');
+    cy.get('#scrolled-container')
+      .invoke('scrollTop')
+      .then(scrollTop => {
+        expect(scrollTop).to.be.greaterThan(0);
+        cy.realPress('ArrowRight');
+        cy.get('#scrolled-subitem-0').should('be.focused');
+        cy.wait(200);
+        cy.get('#scrolled-container').invoke('scrollTop').should('equal', scrollTop);
+      });
+  });
+
+  for (const { name, inline, scale } of [
+    { name: 'an inline menu', inline: true, scale: '1' },
+    { name: 'an inline menu in a scaled container', inline: true, scale: '0.5' },
+    { name: 'a menu in the default portal', inline: false, scale: '1' },
+  ]) {
+    it(`scrolls ${name} with its own scroll to its first item, and nothing outside the menu`, () => {
+      mount(
+        <div id="scrolled-container" style={{ ...containerStyle, scale }}>
+          <div style={{ height: '600px' }} />
+          <Menu inline={inline}>
+            <MenuTrigger disableButtonEnhancement>
+              <button id="scrolled-trigger">Open menu</button>
+            </MenuTrigger>
+            <MenuPopover id="scrolled-popover" style={{ maxHeight: '100px', overflowY: 'auto' }}>
+              <div style={{ height: '300px' }}>Details</div>
+              <MenuList>
+                <MenuItem id="scrolled-item-0">Action 1</MenuItem>
+              </MenuList>
+            </MenuPopover>
+          </Menu>
+        </div>,
+      );
+      scrollContainerToBottom();
+      cy.get('#scrolled-trigger').focus();
+      cy.get('#scrolled-container')
+        .invoke('scrollTop')
+        .then(scrollTop => {
+          expect(scrollTop).to.be.greaterThan(0);
+          cy.get('#scrolled-trigger').realPress('Enter');
+          cy.get('#scrolled-item-0').should('be.focused');
+          cy.wait(200);
+          cy.get('#scrolled-container').invoke('scrollTop').should('equal', scrollTop);
+          cy.get('#scrolled-popover').then($popover => {
+            const popoverRect = $popover[0].getBoundingClientRect();
+            const itemRect = $popover.find('#scrolled-item-0')[0].getBoundingClientRect();
+            expect($popover[0].scrollTop).to.be.greaterThan(0);
+            expect(itemRect.top).to.be.at.least(popoverRect.top);
+            expect(itemRect.bottom).to.be.at.most(popoverRect.bottom);
+          });
+        });
+    });
+  }
+
+  it('keeps the scroll padding of the menu and the scroll margin of its first item', () => {
+    mount(
+      <Menu>
+        <MenuTrigger disableButtonEnhancement>
+          <button id="padding-trigger">Open menu</button>
+        </MenuTrigger>
+        <MenuPopover
+          id="padding-popover"
+          style={{ maxHeight: '100px', overflowY: 'auto', padding: 0, scrollPaddingBottom: '40px' }}
+        >
+          <div style={{ height: '300px' }}>Details</div>
+          <MenuList>
+            <MenuItem id="padding-item-0" style={{ scrollMarginBottom: '10px' }}>
+              Action 1
+            </MenuItem>
+          </MenuList>
+          <div style={{ height: '100px' }} />
+          <div id="padding-footer" style={{ position: 'sticky', bottom: 0, height: '40px', background: 'white' }}>
+            Footer
+          </div>
+        </MenuPopover>
+      </Menu>,
+    );
+    cy.get('#padding-trigger').focus().realPress('Enter');
+    cy.get('#padding-item-0').should('be.focused');
+    cy.get('#padding-popover').then($popover => {
+      const itemRect = $popover.find('#padding-item-0')[0].getBoundingClientRect();
+      const footerRect = $popover.find('#padding-footer')[0].getBoundingClientRect();
+      expect($popover[0].scrollTop).to.be.greaterThan(0);
+      expect(itemRect.top).to.be.at.least($popover[0].getBoundingClientRect().top);
+      // The 40px of scroll padding keep the item clear of the sticky footer, with its 10px of scroll margin.
+      expect(itemRect.bottom).to.be.at.most(footerRect.top - 10 + 1);
+    });
+  });
+
+  it('scrolls to the element in a shadow root that a host with delegatesFocus gives the focus to', () => {
+    // Tabster does not look into the shadow root here, so the host is the first focusable element of the menu. Focusing
+    // it moves the focus to the button at the end of its shadow root, which is taller than the menu.
+    const attachDelegatingShadowRoot = (host: HTMLDivElement | null) => {
+      if (!host || host.shadowRoot) {
+        return;
+      }
+      const doc = host.ownerDocument;
+      const spacer = doc.createElement('div');
+      spacer.style.height = '200px';
+      const button = doc.createElement('button');
+      button.id = 'delegating-button';
+      button.textContent = 'Menu button';
+      host.attachShadow({ mode: 'open', delegatesFocus: true }).append(spacer, button);
+    };
+
+    mount(
+      <Menu>
+        <MenuTrigger disableButtonEnhancement>
+          <button id="delegating-trigger">Open menu</button>
+        </MenuTrigger>
+        <MenuPopover id="delegating-popover" style={{ maxHeight: '100px', overflowY: 'auto' }}>
+          <div style={{ height: '300px' }}>Details</div>
+          <div id="delegating-host" tabIndex={0} ref={attachDelegatingShadowRoot} />
+          <MenuList>
+            <MenuItem>Action 1</MenuItem>
+          </MenuList>
+        </MenuPopover>
+      </Menu>,
+    );
+    cy.get('#delegating-trigger').focus().realPress('Enter');
+    cy.get('#delegating-host').should($host => {
+      expect($host[0].shadowRoot?.activeElement?.id).to.equal('delegating-button');
+    });
+    cy.get('#delegating-popover').then($popover => {
+      cy.get('#delegating-host')
+        .shadow()
+        .find('#delegating-button')
+        .then($button => {
+          const popoverRect = $popover[0].getBoundingClientRect();
+          const buttonRect = $button[0].getBoundingClientRect();
+          expect($popover[0].scrollTop).to.be.greaterThan(0);
+          expect(buttonRect.top).to.be.at.least(popoverRect.top);
+          expect(buttonRect.bottom).to.be.at.most(popoverRect.bottom);
+        });
+    });
+  });
+
+  it('keeps the scroll position of a container with smooth scrolling when Enter opens an inline menu', () => {
+    mount(
+      <div id="scrolled-container" style={{ ...containerStyle, scrollBehavior: 'smooth' }}>
+        <div style={{ height: '600px' }} />
+        <Menu inline>
+          <MenuTrigger disableButtonEnhancement>
+            <button id="scrolled-trigger">Open menu</button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem id="scrolled-item-0">Action 1</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+      </div>,
+    );
+    cy.get('#scrolled-container').then($container => {
+      $container[0].scrollTo({ top: $container[0].scrollHeight, behavior: 'instant' });
+    });
+    cy.get('#scrolled-trigger').focus();
+    cy.get('#scrolled-container')
+      .invoke('scrollTop')
+      .then(scrollTop => {
+        expect(scrollTop).to.be.greaterThan(0);
+        cy.get('#scrolled-trigger').realPress('Enter');
+        cy.get('#scrolled-item-0').should('be.focused');
+        // A smooth scroll takes several frames. The wait catches one that is under way.
+        cy.wait(200);
+        cy.get('#scrolled-container').invoke('scrollTop').should('equal', scrollTop);
+        // Smooth scrolling is only turned off for the focus call, and the inline style is back as it was.
+        cy.get('#scrolled-container').should($container => {
+          expect($container[0].style.getPropertyValue('scroll-behavior')).to.equal('smooth');
+          expect($container[0].style.getPropertyPriority('scroll-behavior')).to.equal('');
+        });
+      });
+  });
+
+  it('scrolls to the element in a closed shadow root that a host with delegatesFocus gives the focus to', () => {
+    // A closed shadow root does not show which of its elements has the focus, so only the browser's own focus scroll
+    // can show the button at the end of this one, which is taller than the menu.
+    let delegatedButton: HTMLButtonElement | undefined;
+    const attachClosedDelegatingShadowRoot = (host: HTMLDivElement | null) => {
+      if (!host || delegatedButton) {
+        return;
+      }
+      const doc = host.ownerDocument;
+      const spacer = doc.createElement('div');
+      spacer.style.height = '200px';
+      delegatedButton = doc.createElement('button');
+      delegatedButton.textContent = 'Menu button';
+      host.attachShadow({ mode: 'closed', delegatesFocus: true }).append(spacer, delegatedButton);
+    };
+
+    mount(
+      <Menu>
+        <MenuTrigger disableButtonEnhancement>
+          <button id="closed-delegating-trigger">Open menu</button>
+        </MenuTrigger>
+        <MenuPopover id="closed-delegating-popover" style={{ maxHeight: '100px', overflowY: 'auto' }}>
+          <div style={{ height: '300px' }}>Details</div>
+          <div id="closed-delegating-host" tabIndex={0} ref={attachClosedDelegatingShadowRoot} />
+          <MenuList>
+            <MenuItem>Action 1</MenuItem>
+          </MenuList>
+        </MenuPopover>
+      </Menu>,
+    );
+    cy.get('#closed-delegating-trigger').focus().realPress('Enter');
+    cy.get('#closed-delegating-host').should('be.focused');
+    cy.get('#closed-delegating-popover').should($popover => {
+      const popoverRect = $popover[0].getBoundingClientRect();
+      const buttonRect = (delegatedButton as HTMLButtonElement).getBoundingClientRect();
+      expect(delegatedButton?.matches(':focus')).to.equal(true);
+      expect($popover[0].scrollTop).to.be.greaterThan(0);
+      expect(buttonRect.top).to.be.at.least(popoverRect.top);
+      expect(buttonRect.bottom).to.be.at.most(popoverRect.bottom);
+    });
+  });
+
+  it('scrolls to the item that a focus handler of its first item moves the focus to', () => {
+    const ForwardingMenu = () => {
+      const selectedRef = React.useRef<HTMLDivElement>(null);
+
+      return (
+        <Menu>
+          <MenuTrigger disableButtonEnhancement>
+            <button id="forwarding-trigger">Open menu</button>
+          </MenuTrigger>
+          <MenuPopover id="forwarding-popover" style={{ maxHeight: '100px', overflowY: 'auto' }}>
+            <MenuList>
+              <MenuItem id="forwarding-first" onFocus={() => selectedRef.current?.focus()}>
+                Action 1
+              </MenuItem>
+              <MenuItem id="forwarding-selected" ref={selectedRef} style={{ marginTop: '300px' }}>
+                Action 2
+              </MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+      );
+    };
+
+    mount(<ForwardingMenu />);
+    cy.get('#forwarding-trigger').focus().realPress('Enter');
+    cy.get('#forwarding-selected').should('be.focused');
+    // A scroll back to the first item happens at once. The wait also catches a later one.
+    cy.wait(200);
+    cy.get('#forwarding-popover').then($popover => {
+      const popoverRect = $popover[0].getBoundingClientRect();
+      const itemRect = $popover.find('#forwarding-selected')[0].getBoundingClientRect();
+      expect($popover[0].scrollTop).to.be.greaterThan(0);
+      expect(itemRect.top).to.be.at.least(popoverRect.top);
+      expect(itemRect.bottom).to.be.at.most(popoverRect.bottom);
     });
   });
 });

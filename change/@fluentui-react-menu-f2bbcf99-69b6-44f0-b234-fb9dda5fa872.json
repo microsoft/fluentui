@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: opening a Menu focuses its first item without scrolling a container the menu is mounted in",
+  "packageName": "@fluentui/react-menu",
+  "email": "171317405+jakesalvesen@users.noreply.github.com",
+  "dependentChangeType": "patch"
+}
