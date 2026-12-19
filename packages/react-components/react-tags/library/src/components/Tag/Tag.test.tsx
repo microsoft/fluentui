@@ -103,6 +103,12 @@ describe('Tag DOM attributes', () => {
         <Tag dismissible dismissIcon={{ 'data-testid': 'plain' } as TagProps['dismissIcon']}>
           Plain
         </Tag>
+        <Tag
+          dismissible
+          dismissIcon={{ 'aria-label': undefined, 'data-testid': 'undefined-label' } as TagProps['dismissIcon']}
+        >
+          UndefinedLabel
+        </Tag>
         <Tag dismissible dismissIcon={{ 'aria-label': 'Remove', 'data-testid': 'labeled' } as TagProps['dismissIcon']}>
           Labeled
         </Tag>
@@ -124,6 +130,7 @@ describe('Tag DOM attributes', () => {
     );
 
     expect(getByTestId('plain').getAttribute('role')).toBeNull();
+    expect(getByTestId('undefined-label').getAttribute('role')).toBeNull();
     expect(getByTestId('labeled').getAttribute('role')).toBe('img');
     expect(getByTestId('labelledby').getAttribute('role')).toBe('img');
     expect(getByTestId('custom-role').getAttribute('role')).toBe('presentation');

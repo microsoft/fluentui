@@ -119,7 +119,7 @@ export const useTagBase_unstable = (
         dismissIcon &&
         typeof dismissIcon === 'object' &&
         !React.isValidElement(dismissIcon) &&
-        ('aria-label' in dismissIcon || 'aria-labelledby' in dismissIcon)
+        Boolean(dismissIcon['aria-label'] || dismissIcon['aria-labelledby'])
           ? { role: 'img' }
           : undefined,
       elementType: 'span',
