@@ -22,11 +22,35 @@ import {
   slot,
   getReactElementRef,
   isHTMLElement,
+  elementContains,
+  getParent,
 } from '@fluentui/react-utilities';
 import type { TooltipBaseProps, TooltipBaseState, TooltipChildProps, OnVisibleChangeData } from './Tooltip.types';
 import { arrowHeight, tooltipBorderRadius } from './private/constants';
 import { useTooltipTimeout } from './private/useTooltipTimeout';
 import { Escape } from '@fluentui/keyboard-keys';
+
+const isModalSurface = (node: Node): boolean => !!(node as Element).matches?.('[aria-modal="true"]');
+
+/**
+ * Whether an Escape is for the tooltip whose content is `tooltipElement`: not when it comes from inside a modal
+ * surface (`aria-modal="true"`, such as a modal Dialog) that does not hold the tooltip. The Escape then belongs to
+ * that surface, for example while the tooltip waits out its hide delay after a modal Dialog opened over its trigger.
+ * The nearest surface is found with `getParent` and checked with `elementContains`, which both follow a portal back
+ * to where it was rendered, so portaled content counts as inside the surface it was rendered in. As in
+ * `elementContains`, a node reached a second time is left through its DOM parent, so a virtual parent that leads back
+ * into its own subtree cannot keep the walk going.
+ */
+const isEscapeForTooltip = (ev: KeyboardEvent, tooltipElement: HTMLElement | null): boolean => {
+  const visited = new WeakSet<Node>();
+  let modalSurface = (ev.composedPath()[0] as Node | undefined) ?? null;
+  while (modalSurface && !isModalSurface(modalSurface)) {
+    const parent: Node | null = getParent(modalSurface, { skipVirtual: visited.has(modalSurface) });
+    visited.add(modalSurface);
+    modalSurface = parent;
+  }
+  return !modalSurface || elementContains(modalSurface, tooltipElement);
+};
 
 type OnPositioningEndEvent = Parameters<Exclude<PositioningProps['onPositioningEnd'], undefined>>[0];
 
@@ -132,6 +156,8 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
   state.content.ref = useMergedRefs(state.content.ref, containerRef);
   state.arrowRef = arrowRef;
 
+  const isEscapeForThisTooltip = useEventCallback((ev: KeyboardEvent) => isEscapeForTooltip(ev, containerRef.current));
+
   // When this tooltip is visible, hide any other tooltips, and register it
   // as the visibleTooltip with the TooltipContext.
   // Also add a listener on document to hide the tooltip if Escape is pressed
@@ -146,7 +172,7 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
       context.visibleTooltip = thisTooltip;
 
       const onDocumentKeyDown = (ev: KeyboardEvent) => {
-        if (ev.key === Escape && !ev.defaultPrevented) {
+        if (ev.key === Escape && !ev.defaultPrevented && isEscapeForThisTooltip(ev)) {
           thisTooltip.hide(ev);
           // stop propagation to avoid conflicting with other elements that listen for `Escape`
           // e,g: Dialog, Popover, Menu and Tooltip
@@ -180,7 +206,7 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
         targetDocument?.removeEventListener('visibilitychange', onDocumentVisibilityChange);
       };
     }
-  }, [context, targetDocument, visible, setVisible]);
+  }, [context, targetDocument, visible, setVisible, isEscapeForThisTooltip]);
 
   // Used to skip showing the tooltip  in certain situations when the trigger is focused.
   // See comments where this is set for more info.
