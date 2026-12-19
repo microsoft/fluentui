@@ -121,7 +121,7 @@ The component has the following interactive states:
 
 Keyboard, cursor, touch, and screen reader interaction will be handled automatically by the internal `<input>`.
 
-The dismiss button will appear when the component is in focus. When pressed, it will clear the value in the input. Note that this button is not in the tab order.
+The dismiss button will appear when the component is in focus and the search box is not empty. When pressed, it will clear the value in the input. Note that this button is not in the tab order.
 
 We don't implement enter to search, this would come from the consuming team.
 
