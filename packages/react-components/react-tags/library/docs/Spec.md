@@ -132,4 +132,4 @@ Dismissible Tag should have `role='img'` on its dismissIcon slot. `aria-label` i
 
 Dismissible InteractionTag are composed of two buttons. Therefore it should have two focus stop. `aria-label` is required to provide information to screen readers about the dismiss action. By default InteractionTag has `aria-labelledby` attribute combining the id values from both the InteractionTagPrimary and InteractionTagSecondary components, allowing the accessible name to be computed from both.
 
-By default TagGroup has `role='listbox'` and `role='option'` for its children. But when using `TagGroup` with non-actionable `Tag` (i.e. `Tag` without dismiss icon), `TagGroup` should be set to `list` role, and each `Tag` should have the `listitem` role.
+By default TagGroup has `role='toolbar'`. A `Tag` defaults to `role='option'` when its `TagGroup` has `role='listbox'`, as in `TagPicker`. When using `TagGroup` with only non-actionable `Tag`s, which cannot be dismissed, selected or activated (e.g. plain `Tag`s used as static labels), `TagGroup` should be set to `list` role, and each `Tag` should have the `listitem` role.
