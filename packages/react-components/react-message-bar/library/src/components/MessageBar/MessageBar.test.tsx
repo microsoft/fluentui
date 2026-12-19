@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { render, act } from '@testing-library/react';
+import { render, act, fireEvent } from '@testing-library/react';
 import { isConformant } from '../../testing/isConformant';
 import { MessageBar } from './MessageBar';
 import { AnnounceProvider } from '@fluentui/react-shared-contexts';
@@ -34,6 +34,10 @@ describe('MessageBar', () => {
     Component: MessageBar,
     displayName: 'MessageBar',
     testOptions: {
+      'make-styles-overrides-win': {
+        // Without a MessageBarTitle, MessageBar renders a second time on mount to remove aria-labelledby
+        callCount: 2,
+      },
       'has-static-classnames': [
         {
           props: {
@@ -42,7 +46,9 @@ describe('MessageBar', () => {
           },
         },
       ],
-    },
+      // TODO: https://github.com/microsoft/fluentui/issues/19618
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any,
   });
 
   it('renders a default state', () => {
@@ -354,6 +360,59 @@ describe('MessageBar', () => {
       expect(isReflowing(container)).toBe(false);
     });
   });
+
+  describe('aria-labelledby', () => {
+    const getGroup = (container: HTMLElement) => container.querySelector('[role="group"]') as HTMLElement;
+
+    it('should point at its MessageBarTitle', () => {
+      const { container, getByText } = render(
+        <MessageBar>
+          <MessageBarBody>
+            <MessageBarTitle>Title</MessageBarTitle>Body
+          </MessageBarBody>
+        </MessageBar>,
+      );
+
+      expect(getGroup(container).getAttribute('aria-labelledby')).toBe(getByText('Title').id);
+    });
+
+    it('should not be set without a MessageBarTitle', () => {
+      const { container } = render(
+        <MessageBar>
+          <MessageBarBody>Body</MessageBarBody>
+        </MessageBar>,
+      );
+
+      expect(getGroup(container).hasAttribute('aria-labelledby')).toBe(false);
+    });
+
+    it('should follow a MessageBarTitle that is rendered later or removed', () => {
+      const Body = () => {
+        const [showTitle, setShowTitle] = React.useState(false);
+
+        return (
+          <MessageBarBody>
+            {showTitle && <MessageBarTitle>Title</MessageBarTitle>}Body
+            <button onClick={() => setShowTitle(show => !show)}>Toggle title</button>
+          </MessageBarBody>
+        );
+      };
+      const { container, getByRole, getByText } = render(
+        <MessageBar>
+          <Body />
+        </MessageBar>,
+      );
+      const group = getGroup(container);
+
+      expect(group.hasAttribute('aria-labelledby')).toBe(false);
+
+      fireEvent.click(getByRole('button'));
+      expect(group.getAttribute('aria-labelledby')).toBe(getByText('Title').id);
+
+      fireEvent.click(getByRole('button'));
+      expect(group.hasAttribute('aria-labelledby')).toBe(false);
+    });
+  });
 });
 
 describe('MessageBar DOM attributes', () => {
@@ -367,10 +426,6 @@ describe('MessageBar DOM attributes', () => {
 
     expect(consoleError).not.toHaveBeenCalled();
     consoleError.mockRestore();
-    expect((container.firstElementChild as HTMLElement).getAttributeNames().sort()).toEqual([
-      'aria-labelledby',
-      'class',
-      'role',
-    ]);
+    expect((container.firstElementChild as HTMLElement).getAttributeNames().sort()).toEqual(['class', 'role']);
   });
 });
