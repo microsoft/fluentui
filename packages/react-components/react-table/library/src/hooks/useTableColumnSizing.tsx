@@ -1,6 +1,7 @@
 'use client';
 
 import { TableResizeHandle } from '../TableResizeHandle';
+import { useTableResizeHandleLastColumnClassName } from '../components/TableResizeHandle/useTableResizeHandleStyles.styles';
 import type { TableColumnSizingState, TableFeaturesState, UseTableColumnSizingParams } from './types';
 
 import { useKeyboardResizing } from './useKeyboardResizing';
@@ -32,5 +33,14 @@ function useTableColumnSizingState<TItem>(
   // Creates the keyboard handler for resizing columns
   const keyboardResizing = useKeyboardResizing(columnResize.columnResizeState);
 
-  return useColumnSizingFeature(tableState, params, columnResize, keyboardResizing, TableResizeHandle);
+  const lastColumnResizeHandleClassName = useTableResizeHandleLastColumnClassName();
+
+  return useColumnSizingFeature(
+    tableState,
+    params,
+    columnResize,
+    keyboardResizing,
+    TableResizeHandle,
+    lastColumnResizeHandleClassName,
+  );
 }
