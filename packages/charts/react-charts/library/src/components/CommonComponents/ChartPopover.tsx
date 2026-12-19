@@ -38,6 +38,7 @@ export const ChartPopover: React.FunctionComponent<ChartPopoverProps> = React.fo
         ? props.positioning.target
         : virtualElement
       : virtualElement;
+  const outerDisableAutoFocus = props.disableAutoFocus;
   props = { ...props, ...props.customCallout?.customCalloutProps };
   const classes = usePopoverStyles_unstable(props);
   const legend = props.xCalloutValue ? props.xCalloutValue : props.legend;
@@ -48,6 +49,7 @@ export const ChartPopover: React.FunctionComponent<ChartPopoverProps> = React.fo
         positioning={{ target, autoSize: 'always', offset: 20, coverTarget: false }}
         open={props.isPopoverOpen}
         inline
+        unstable_disableAutoFocus={outerDisableAutoFocus || props.disableAutoFocus}
       >
         <PopoverSurface>
           {/** Given custom callout, then it will render */}

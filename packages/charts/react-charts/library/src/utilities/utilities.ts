@@ -54,7 +54,12 @@ import {
 } from 'd3-time';
 import type { CurveFactory } from 'd3-shape';
 import {
+  curveBasis as d3CurveBasis,
+  curveBumpX as d3CurveBumpX,
+  curveCardinal as d3CurveCardinal,
+  curveCatmullRom as d3CurveCatmullRom,
   curveLinear as d3CurveLinear,
+  curveMonotoneX as d3CurveMonotoneX,
   curveNatural as d3CurveNatural,
   curveStep as d3CurveStep,
   curveStepAfter as d3CurveStepAfter,
@@ -2035,6 +2040,16 @@ export function getCurveFactory(
       return d3CurveStepAfter;
     case 'stepBefore':
       return d3CurveStepBefore;
+    case 'monotoneX':
+      return d3CurveMonotoneX;
+    case 'catmullRom':
+      return d3CurveCatmullRom;
+    case 'cardinal':
+      return d3CurveCardinal;
+    case 'bumpX':
+      return d3CurveBumpX;
+    case 'basis':
+      return d3CurveBasis;
     default:
       return defaultFactory;
   }
