@@ -173,6 +173,95 @@ describe('Tooltip', () => {
     visibilityStateSpy.mockRestore();
   });
 
+  describe('hide on blur', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const renderShownTooltip = () => {
+      const onVisibleChange = jest.fn();
+      const result = render(
+        <Tooltip content="Tooltip content" relationship="label" onVisibleChange={onVisibleChange}>
+          <button />
+        </Tooltip>,
+      );
+      const trigger = result.getByRole('button');
+
+      fireEvent.pointerEnter(trigger);
+      act(() => {
+        jest.advanceTimersByTime(250);
+      });
+      expect(queryByRoleTooltip(result)).not.toBeNull();
+
+      return { onVisibleChange, result, trigger };
+    };
+
+    it('hides at once when the pointer leaves right after the blur', () => {
+      const { onVisibleChange, result, trigger } = renderShownTooltip();
+
+      // As when a click opens a modal dialog: focus moves into the dialog, then its backdrop covers the trigger
+      fireEvent.blur(trigger);
+      fireEvent.pointerLeave(trigger);
+      act(() => {
+        jest.advanceTimersByTime(0);
+      });
+
+      expect(queryByRoleTooltip(result)).toBeNull();
+      expect(onVisibleChange).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'blur' }), { visible: false });
+    });
+
+    it('waits for the hide delay when the pointer comes back and leaves again before the blur hide runs', () => {
+      const { result, trigger } = renderShownTooltip();
+
+      fireEvent.blur(trigger);
+      fireEvent.pointerEnter(trigger);
+      fireEvent.pointerLeave(trigger);
+      act(() => {
+        jest.advanceTimersByTime(249);
+      });
+      expect(queryByRoleTooltip(result)).not.toBeNull();
+
+      act(() => {
+        jest.advanceTimersByTime(1);
+      });
+      expect(queryByRoleTooltip(result)).toBeNull();
+    });
+
+    it('waits for the hide delay when the pointer leaves after the blur hide has run', () => {
+      const onVisibleChange = jest.fn();
+      const result = render(
+        <Tooltip content="Tooltip content" relationship="label" visible onVisibleChange={onVisibleChange}>
+          <button />
+        </Tooltip>,
+      );
+      const trigger = result.getByRole('button');
+
+      fireEvent.blur(trigger);
+      act(() => {
+        jest.advanceTimersByTime(0);
+      });
+      expect(onVisibleChange).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'blur' }), { visible: false });
+
+      // The tooltip is controlled and stays visible, so the pointer leave asks to hide it again after the hide delay
+      fireEvent.pointerLeave(trigger);
+      act(() => {
+        jest.advanceTimersByTime(249);
+      });
+      expect(onVisibleChange).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'blur' }), { visible: false });
+
+      act(() => {
+        jest.advanceTimersByTime(1);
+      });
+      expect(onVisibleChange).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'pointerleave' }), {
+        visible: false,
+      });
+    });
+  });
+
   it('remains visible when positioning geometry is unavailable', async () => {
     const onPositioningEnd = jest.fn();
     const result = render(
