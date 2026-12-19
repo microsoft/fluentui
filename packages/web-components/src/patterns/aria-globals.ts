@@ -1,6 +1,5 @@
-//Copied from @microsoft/fast-foundation
-
 import { attr } from '@microsoft/fast-element';
+import { getElementByIdFromRoot } from '../utils/root-active-element.js';
 
 /**
  * Some states and properties are applicable to all host language elements regardless of whether a role is applied.
@@ -227,4 +226,21 @@ export class ARIAGlobalStatesAndProperties {
    */
   @attr({ attribute: 'aria-roledescription' })
   public ariaRoledescription!: string | null;
+}
+
+/**
+ * Converts a string of space-separated IDs into an array of Elements within the given root.
+ *
+ * @param node The node whose root will be used to search for elements by ID.
+ * @param newValue A string of space-separated IDs to look up within the root.
+ * @returns An array of Elements corresponding to the IDs, or null if none are found.
+ */
+export function getElementsByIdRefs(node: Node, newValue?: string | null): Element[] | null {
+  return (
+    newValue
+      ?.trim()
+      .split(/\s+/)
+      .map(id => getElementByIdFromRoot(node, id))
+      .filter(element => element !== null) ?? null
+  );
 }
