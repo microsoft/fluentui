@@ -96,4 +96,43 @@ describe('Tag DOM attributes', () => {
     expect(getByTestId('tag').hasAttribute('disabled')).toBe(false);
     expect(getByTestId('tag').hasAttribute('type')).toBe(false);
   });
+
+  it('defaults dismissIcon role to img only when aria-label or aria-labelledby is provided', () => {
+    const { getByTestId } = render(
+      <>
+        <Tag dismissible dismissIcon={{ 'data-testid': 'plain' } as TagProps['dismissIcon']}>
+          Plain
+        </Tag>
+        <Tag
+          dismissible
+          dismissIcon={{ 'aria-label': undefined, 'data-testid': 'undefined-label' } as TagProps['dismissIcon']}
+        >
+          UndefinedLabel
+        </Tag>
+        <Tag dismissible dismissIcon={{ 'aria-label': 'Remove', 'data-testid': 'labeled' } as TagProps['dismissIcon']}>
+          Labeled
+        </Tag>
+        <Tag
+          dismissible
+          dismissIcon={{ 'aria-labelledby': 'remove-id', 'data-testid': 'labelledby' } as TagProps['dismissIcon']}
+        >
+          LabelledBy
+        </Tag>
+        <Tag
+          dismissible
+          dismissIcon={
+            { 'aria-label': 'Remove', role: 'presentation', 'data-testid': 'custom-role' } as TagProps['dismissIcon']
+          }
+        >
+          CustomRole
+        </Tag>
+      </>,
+    );
+
+    expect(getByTestId('plain').getAttribute('role')).toBeNull();
+    expect(getByTestId('undefined-label').getAttribute('role')).toBeNull();
+    expect(getByTestId('labeled').getAttribute('role')).toBe('img');
+    expect(getByTestId('labelledby').getAttribute('role')).toBe('img');
+    expect(getByTestId('custom-role').getAttribute('role')).toBe('presentation');
+  });
 });

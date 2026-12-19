@@ -115,6 +115,13 @@ export const useTagBase_unstable = (
     secondaryText: slot.optional(secondaryText, { elementType: 'span' }),
     dismissIcon: slot.optional(dismissIcon, {
       renderByDefault: dismissible,
+      defaultProps:
+        dismissIcon &&
+        typeof dismissIcon === 'object' &&
+        !React.isValidElement(dismissIcon) &&
+        Boolean(dismissIcon['aria-label'] || dismissIcon['aria-labelledby'])
+          ? { role: 'img' }
+          : undefined,
       elementType: 'span',
     }),
   };
