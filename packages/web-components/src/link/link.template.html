@@ -1,6 +1,28 @@
-<f-template name="fluent-link" shadowrootmode="open">
-  <template @click="{clickHandler($e)}" @keydown="{keydownHandler($e)}">
-    {{styles}}
-    <slot></slot>
-  </template>
+<f-template name="fluent-link" shadowrootmode="open" shadowrootdelegatesfocus>
+  <template @focusin="{focusHandler($e)}" @focusout="{focusHandler($e)}" @pointerdown="{focusHandler($e)}"
+    >{{styles}}<a
+      part="control"
+      tabindex="0"
+      aria-atomic="{{controlAriaAtomic}}"
+      aria-braillelabel="{{controlAriaBraillelabel}}"
+      aria-brailleroledescription="{{controlAriaBrailleroledescription}}"
+      aria-busy="{{controlAriaBusy}}"
+      aria-current="{{controlAriaCurrent}}"
+      aria-description="{{controlAriaDescription}}"
+      aria-keyshortcuts="{{controlAriaKeyshortcuts}}"
+      aria-label="{{controlAriaLabel}}"
+      aria-live="{{controlAriaLive}}"
+      aria-relevant="{{controlAriaRelevant}}"
+      aria-roledescription="{{controlAriaRoledescription}}"
+      download="{{download}}"
+      href="{{href}}"
+      hreflang="{{hreflang}}"
+      ping="{{ping}}"
+      referrerpolicy="{{referrerpolicy}}"
+      rel="{{rel}}"
+      target="{{target}}"
+      type="{{type}}"
+      f-ref="{control}"
+      ><slot></slot></a
+  ></template>
 </f-template>
