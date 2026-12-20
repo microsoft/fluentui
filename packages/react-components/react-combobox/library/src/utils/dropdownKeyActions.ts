@@ -95,7 +95,7 @@ export function getDropdownActionFromKey(
   return 'None';
 }
 
-function isComposing(e: KeyboardEvent | React.KeyboardEvent): boolean {
+export function isComposing(e: KeyboardEvent | React.KeyboardEvent): boolean {
   const nativeEvent = 'nativeEvent' in e ? e.nativeEvent : e;
   // keyCode 229 covers Safari, which fires the keydown that ends a composition after compositionend
   // eslint-disable-next-line @typescript-eslint/no-deprecated

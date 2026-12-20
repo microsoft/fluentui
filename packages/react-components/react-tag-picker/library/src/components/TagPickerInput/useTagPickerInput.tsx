@@ -75,6 +75,8 @@ export const useTagPickerInputBase_unstable = (
         // keyCode 229 covers Safari, which fires the keydown that ends a composition after compositionend
         // eslint-disable-next-line @typescript-eslint/no-deprecated
         if (event.nativeEvent?.isComposing || event.keyCode === 229) {
+          // composing text is typing, so the next Space inserts a space instead of closing the popover
+          isTypingRef.current = true;
           return;
         }
         const activeOptionId = activeDescendantController.active();

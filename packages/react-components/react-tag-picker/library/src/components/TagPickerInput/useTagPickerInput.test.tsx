@@ -226,6 +226,27 @@ describe('useTagPickerInput_unstable', () => {
     expect(setOpen).toHaveBeenCalledWith(event, false);
   });
 
+  it('keeps the popover open on the Space typed after an IME composition', () => {
+    const setOpen = jest.fn();
+    const ref = React.createRef<HTMLInputElement>();
+    const { result } = renderHook(() => useTagPickerInput_unstable({}, ref), {
+      wrapper: wrap({ open: true, setOpen }),
+    });
+
+    const keydown = (init: object) =>
+      ({
+        currentTarget: { selectionStart: 2, selectionEnd: 2 },
+        preventDefault: jest.fn(),
+        ...init,
+      } as unknown as React.KeyboardEvent<HTMLInputElement>);
+    act(() => {
+      result.current.root.onKeyDown?.(keydown({ key: 'Process', code: 'KeyA', keyCode: 229 }));
+      result.current.root.onKeyDown?.(keydown({ key: Space, code: Space }));
+    });
+
+    expect(setOpen).not.toHaveBeenCalled();
+  });
+
   it('opens the popover when Enter is pressed while closed', () => {
     const setOpen = jest.fn();
     const ref = React.createRef<HTMLInputElement>();

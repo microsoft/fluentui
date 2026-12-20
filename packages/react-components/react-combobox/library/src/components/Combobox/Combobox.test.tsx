@@ -562,6 +562,25 @@ describe('Combobox', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it('does not select with the space typed after an IME composition', () => {
+    const onOptionSelect = jest.fn();
+
+    const { getByRole } = render(
+      <Combobox open onOptionSelect={onOptionSelect}>
+        <Option>Red</Option>
+        <Option>Green</Option>
+        <Option>Blue</Option>
+      </Combobox>,
+    );
+
+    const combobox = getByRole('combobox');
+    fireEvent.keyDown(combobox, { key: 'ArrowDown' });
+    fireEvent.keyDown(combobox, { key: 'Process', isComposing: true, keyCode: 229 });
+    fireEvent.keyDown(combobox, { key: ' ', code: 'Space' });
+
+    expect(onOptionSelect).not.toHaveBeenCalled();
+  });
+
   it('does not select a disabled option with the keyboard', () => {
     const { getByTestId, getByRole } = render(
       <Combobox open data-testid="combobox">
