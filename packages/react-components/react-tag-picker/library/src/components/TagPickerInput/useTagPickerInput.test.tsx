@@ -247,6 +247,36 @@ describe('useTagPickerInput_unstable', () => {
   });
 
   it.each([
+    ['isComposing', { nativeEvent: { isComposing: true } }],
+    ['keyCode 229', { keyCode: 229 }],
+  ])('ignores Enter that commits IME composition (%s)', (_label, composition) => {
+    const setOpen = jest.fn();
+    const setValue = jest.fn();
+    const ref = React.createRef<HTMLInputElement>();
+    const opened = renderHook(() => useTagPickerInput_unstable({}, ref), {
+      wrapper: wrap({ open: true, setOpen, setValue }),
+    });
+    const closed = renderHook(() => useTagPickerInput_unstable({}, ref), {
+      wrapper: wrap({ open: false, setOpen, setValue }),
+    });
+
+    const event = {
+      key: Enter,
+      code: Enter,
+      currentTarget: { selectionStart: 2, selectionEnd: 2 },
+      preventDefault: jest.fn(),
+      ...composition,
+    } as unknown as React.KeyboardEvent<HTMLInputElement>;
+    act(() => {
+      opened.result.current.root.onKeyDown?.(event);
+      closed.result.current.root.onKeyDown?.(event);
+    });
+
+    expect(setValue).not.toHaveBeenCalled();
+    expect(setOpen).not.toHaveBeenCalled();
+  });
+
+  it.each([
     ['ArrowLeft', ArrowLeft],
     ['Backspace', Backspace],
   ])('looks for the last focusable inside the group when %s is pressed at the start of the input', (_label, key) => {

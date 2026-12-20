@@ -71,6 +71,12 @@ export const useTagPickerInputBase_unstable = (
       ...fieldProps,
       onKeyDown: useEventCallback((event: React.KeyboardEvent<HTMLInputElement>) => {
         fieldProps.onKeyDown?.(event);
+        // Enter that commits IME composition (e.g. Korean, Japanese, Chinese input) must not clear the typed text
+        // keyCode 229 covers Safari, which fires the keydown that ends a composition after compositionend
+        // eslint-disable-next-line @typescript-eslint/no-deprecated
+        if (event.nativeEvent?.isComposing || event.keyCode === 229) {
+          return;
+        }
         const activeOptionId = activeDescendantController.active();
         const activeOption = activeOptionId ? getOptionById(activeOptionId) : undefined;
         // The shared trigger already closes single selection unless the active option is disabled.

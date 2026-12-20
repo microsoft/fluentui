@@ -36,6 +36,12 @@ export function getDropdownActionFromKey(
   const code = e.key;
   const { altKey, ctrlKey, key, metaKey } = e;
 
+  // while an IME (e.g. Korean, Japanese, Chinese input) is composing, Enter commits the text,
+  // Escape cancels it and arrow keys move through candidates, so the dropdown must not act on them
+  if (isComposing(e)) {
+    return 'None';
+  }
+
   // typing action occurs whether open or closed
   if (key.length === 1 && code !== keys.Space && !altKey && !ctrlKey && !metaKey) {
     return 'Type';
@@ -87,4 +93,11 @@ export function getDropdownActionFromKey(
 
   // if nothing matched, return none
   return 'None';
+}
+
+function isComposing(e: KeyboardEvent | React.KeyboardEvent): boolean {
+  const nativeEvent = 'nativeEvent' in e ? e.nativeEvent : e;
+  // keyCode 229 covers Safari, which fires the keydown that ends a composition after compositionend
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  return nativeEvent.isComposing || nativeEvent.keyCode === 229;
 }

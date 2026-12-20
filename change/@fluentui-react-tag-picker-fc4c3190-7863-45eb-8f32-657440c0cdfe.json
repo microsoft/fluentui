@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix(react-tag-picker): do not clear the input on the Enter that commits IME composition",
+  "packageName": "@fluentui/react-tag-picker",
+  "email": "venuscwj@naver.com",
+  "dependentChangeType": "patch"
+}
