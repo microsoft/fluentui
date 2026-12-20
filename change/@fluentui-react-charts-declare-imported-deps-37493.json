@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: declare @fluentui/react-menu as a dependency and import Theme and webLightTheme from @fluentui/react-theme, so strict installs resolve every import",
+  "packageName": "@fluentui/react-charts",
+  "email": "84575505+aditya22314@users.noreply.github.com",
+  "dependentChangeType": "patch"
+}
