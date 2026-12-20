@@ -35,7 +35,7 @@ const MarkdownCodeBase: React.FunctionComponent<React.PropsWithChildren<IMarkdow
   const { className, styles, ...rest } = props;
   const classNames = getClassNames(styles);
 
-  const language = (className || '').replace('lang-', '');
+  const language = /(?:^|\s)(?:language|lang)-(\S+)/.exec(className || '')?.[1] || '';
   if (language || (typeof props.children === 'string' && props.children.indexOf('\n') !== -1)) {
     return <CodeSnippet {...rest} language={language} className={className} />;
   }

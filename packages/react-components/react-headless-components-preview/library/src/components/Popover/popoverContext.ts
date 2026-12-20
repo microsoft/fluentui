@@ -20,8 +20,8 @@ const popoverContextDefaultValue: PopoverContextValue = {
   withArrow: false,
   inertTrapFocus: false,
   positioning: {
-    targetRef: () => undefined,
-    containerRef: () => undefined,
+    targetRef: { current: null },
+    containerRef: { current: null },
   },
   surfaceId: '',
 };

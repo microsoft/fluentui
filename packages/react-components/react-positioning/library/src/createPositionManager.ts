@@ -1,13 +1,27 @@
-import { computePosition } from '@floating-ui/dom';
-import type { Middleware, Placement, Strategy } from '@floating-ui/dom';
 import { isHTMLElement } from '@fluentui/react-utilities';
-import type { OnPositioningEndEventDetail, PositionManager, PositioningPlacement, TargetElement } from './types';
-import { debounce, writeArrowUpdates, writeContainerUpdates } from './utils';
-import { listScrollParents } from './utils/listScrollParents';
-import { POSITIONING_END_EVENT } from './constants';
+import type {
+  OnPositioningEndEventDetail,
+  PositionManager,
+  PositioningOptions,
+  PositioningPlacement,
+  Strategy,
+  TargetElement,
+} from './types';
+import { computePosition } from './utils/computePosition';
+import type { ComputePositionResult } from './utils/computePosition';
+import { getPhysicalParent, getWindow, px, setInlineStyle } from './utils/domGeometry';
+import { debounce } from './utils';
+import {
+  DATA_POSITIONING_ESCAPED,
+  DATA_POSITIONING_HIDDEN,
+  DATA_POSITIONING_INTERSECTING,
+  DATA_POSITIONING_PLACEMENT,
+  POSITIONING_END_EVENT,
+} from './constants';
 import { createResizeObserver } from './utils/createResizeObserver';
 
-interface PositionManagerOptions {
+/** @internal */
+export interface PositionManagerOptions {
   /**
    * The positioned element
    */
@@ -25,76 +39,146 @@ interface PositionManagerOptions {
    * @default absolute
    */
   strategy: Strategy;
-  /**
-   * [Floating UI middleware](https://floating-ui.com/docs/middleware)
-   */
-  middleware: Middleware[];
+  /** Positioning options resolved by the configuration context */
+  options?: PositioningOptions;
+  isRtl?: boolean;
   /**
    * [Floating UI placement](https://floating-ui.com/docs/computePosition#placement)
    */
-  placement?: Placement;
+  placement?: PositioningPlacement;
+  /** Measures a container that is positioned otherwise (e.g. by CSS) instead of positioning it, `null` skips the update */
+  measure?: () => ComputePositionResult | null;
   /**
-   * Modifies whether popover is positioned using transform.
-   * @default true
+   * Writes an inline style of the container (also the styles that it starts with, e.g. the `margin` shorthand) or the
+   * arrow (e.g. to record what it writes)
    */
-  useTransform?: boolean;
-  /**
-   * Disables the resize observer that updates position on target or dimension change
-   */
-  disableUpdateOnResize?: boolean;
-}
-
-function isLayoutViewportUnavailable(container: HTMLElement): boolean {
-  const { clientWidth, clientHeight } = container.ownerDocument.documentElement;
-
-  return clientWidth === 0 && clientHeight === 0;
+  setStyle?: (element: HTMLElement, property: string, value: string) => void;
 }
 
 /**
  * @internal
  * @returns manager that handles positioning out of the react lifecycle
  */
-export function createPositionManager(options: PositionManagerOptions): PositionManager {
+export function createPositionManager(managerOptions: PositionManagerOptions): PositionManager {
   let isDestroyed = false;
-  const {
-    container,
-    target,
-    arrow,
-    strategy,
-    middleware,
-    placement,
-    useTransform = true,
-    disableUpdateOnResize = false,
-  } = options;
-  const targetWindow = container.ownerDocument.defaultView;
-  if (!target || !container || !targetWindow) {
-    return {
-      updatePosition: () => undefined,
-      dispose: () => undefined,
-    };
+  const { container, target, arrow, strategy, options = {}, measure, setStyle = setInlineStyle } = managerOptions;
+  // Modifies whether the container is positioned using transform
+  const { useTransform = true, disableUpdateOnResize } = options;
+  const targetWindow = getWindow(container) as (Window & typeof globalThis) | null;
+  // Containers of documents without a window (e.g. `DOMParser`) can't be positioned
+  if (!targetWindow) {
+    const noop = () => undefined;
+    return { updatePosition: noop, dispose: noop };
   }
 
-  // When the dimensions of the target or the container change - trigger a position update
+  let observed = !measure;
+  // An update that a resize notification starts can resize the container, and a size that changes while the
+  // notifications are delivered raises a "ResizeObserver loop completed with undelivered notifications" error. So the
+  // container is not observed during that update, and is observed again in the next frame. Observing it again
+  // reports its size, which needs no update when it is the size that was reported before. An update doesn't write
+  // the styles of a measured container, so it stays observed.
+  let reobserveFrame = 0;
+  let reobserved = false;
+  let containerSize = '';
+  // When the dimensions of the target or the container change - trigger a position update,
+  // unless disabled by the `disableUpdateOnResize` option
   const resizeObserver = disableUpdateOnResize
     ? null
     : createResizeObserver(targetWindow, entries => {
+        const containerEntry = entries.find(entry => entry.target === container);
+        const size = containerEntry && `${containerEntry.contentRect.width}x${containerEntry.contentRect.height}`;
+        const unchanged = reobserved && entries.length === 1 && size === containerSize;
+        reobserved = false;
+        containerSize = size ?? containerSize;
         // If content rect dimensions to go 0 -> very likely that `display: none` is being used to hide the element
         // In this case don't update and let users update imperatively
-        const shouldUpdateOnResize = entries.every(entry => {
-          return entry.contentRect.width > 0 && entry.contentRect.height > 0;
-        });
-
-        if (shouldUpdateOnResize) {
+        // A measured container is measured before the first notification, and measures hidden elements too
+        if (
+          !unchanged &&
+          observed &&
+          (measure || entries.every(entry => entry.contentRect.width > 0 && entry.contentRect.height > 0))
+        ) {
+          if (!measure && !reobserveFrame) {
+            resizeObserver?.unobserve(container);
+            reobserveFrame = targetWindow.requestAnimationFrame(() => {
+              reobserveFrame = 0;
+              reobserved = true;
+              resizeObserver?.observe(container);
+            });
+          }
           updatePosition();
         }
+        observed = true;
       });
 
   let isFirstUpdate = true;
-  const scrollParents: Set<HTMLElement> = new Set<HTMLElement>();
+  const scrollRoots = new Set<Document | ShadowRoot>();
+  const elements = isHTMLElement(target) ? [container, target] : [container];
+  const getScrollElements = () =>
+    isHTMLElement(target) || !target.contextElement ? elements : [...elements, target.contextElement];
+  const onScroll = (event: Event) => {
+    // Non-composed scroll events stay inside shadow roots; use the original target when an event is retargeted.
+    const scrollTarget = event.composedPath()[0] ?? event.target;
+    const isVirtualContextScroll = !isHTMLElement(target) && scrollTarget === target.contextElement;
+    const affectsPosition = getScrollElements().some(element => {
+      if (scrollTarget === element.ownerDocument) {
+        return true;
+      }
+      for (let parent = getPhysicalParent(element); parent; parent = getPhysicalParent(parent)) {
+        if (parent === scrollTarget) {
+          return true;
+        }
+      }
+      return false;
+    });
+    if (isVirtualContextScroll || affectsPosition) {
+      updatePosition();
+    }
+  };
+  const updateScrollRoots = () => {
+    const nextRoots = new Set<Document | ShadowRoot>();
+    const addShadowRoot = (root: Node | null) => {
+      if (root?.nodeType === 11 && 'host' in root) {
+        nextRoots.add(root as ShadowRoot);
+      }
+    };
+    getScrollElements().forEach(element => {
+      nextRoots.add(element.ownerDocument);
+      addShadowRoot(element.getRootNode());
+      for (let node: Element | null = element; node; ) {
+        const parent = getPhysicalParent(node);
+        addShadowRoot(node.parentNode);
+        if (!parent) {
+          // A top-layer ancestor can stop the physical walk before its shadow boundary.
+          addShadowRoot(node.getRootNode());
+        }
+        node = parent;
+      }
+    });
+    scrollRoots.forEach(root => {
+      if (!nextRoots.has(root)) {
+        root.removeEventListener('scroll', onScroll, true);
+        scrollRoots.delete(root);
+      }
+    });
+    nextRoots.forEach(root => {
+      if (!scrollRoots.has(root)) {
+        root.addEventListener('scroll', onScroll, { capture: true, passive: true });
+        scrollRoots.add(root);
+      }
+    });
+  };
+  // Identifies the latest position computation that started. A computation that started earlier can resolve later,
+  // so only the latest one may write the position.
+  let latestComputation = 0;
 
+  // Writes the styles in their order, a measured container isn't written
+  const setStyles = (element: HTMLElement, styles: Record<string, string>) =>
+    (element === container && measure) ||
+    Object.entries(styles).forEach(([property, value]) => setStyle(element, property, value));
   // When the container is first resolved, set position `fixed` to avoid scroll jumps.
   // Without this scroll jumps can occur when the element is rendered initially and receives focus
-  Object.assign(container.style, { position: 'fixed', left: 0, top: 0, margin: 0 });
+  setStyles(container, { position: 'fixed', left: '0', top: '0', margin: '0' });
 
   const forceUpdate = () => {
     // debounced update can still occur afterwards
@@ -104,59 +188,68 @@ export function createPositionManager(options: PositionManagerOptions): Position
     }
 
     if (isFirstUpdate) {
-      listScrollParents(container).forEach(scrollParent => scrollParents.add(scrollParent));
-      if (isHTMLElement(target)) {
-        listScrollParents(target).forEach(scrollParent => scrollParents.add(scrollParent));
-      }
-
-      scrollParents.forEach(scrollParent => {
-        scrollParent.addEventListener('scroll', updatePosition, { passive: true });
+      elements.forEach(element => {
+        resizeObserver && resizeObserver.observe(element, measure ? { box: 'border-box' } : undefined);
       });
-
-      resizeObserver?.observe(container);
-      if (isHTMLElement(target)) {
-        resizeObserver?.observe(target);
-      }
 
       isFirstUpdate = false;
     }
 
-    Object.assign(container.style, { position: strategy });
-    computePosition(target, container, { placement, middleware, strategy })
-      .then(({ x, y, middlewareData, placement: computedPlacement }) => {
-        // Promise can still resolve after destruction
-        // early return to avoid applying outdated position
-        if (isDestroyed) {
+    setStyles(container, { position: strategy });
+    latestComputation += 1;
+    const computation = latestComputation;
+    (measure
+      ? Promise.resolve(measure())
+      : computePosition(target, container, {
+          ...managerOptions,
+          setStyle,
+          stopped: () => isDestroyed || computation !== latestComputation,
+        })
+    )
+      .then(result => {
+        // Promise can still resolve after destruction or after a newer computation started.
+        if (isDestroyed || computation !== latestComputation) {
           return;
         }
+        if (!result) {
+          // A container that isn't measured yet (e.g. hidden) is updated by the first notification
+          observed = true;
+          return;
+        }
+        const { x, y, placement, arrow: arrowCoordinates, intersecting, escaped, referenceHidden } = result;
 
-        const positioningMiddlewareData = isLayoutViewportUnavailable(container)
-          ? {
-              ...middlewareData,
-              hide: { ...middlewareData.hide, escaped: false, referenceHidden: false },
-            }
-          : middlewareData;
+        if (arrow && arrowCoordinates) {
+          setStyles(arrow, { left: px(arrowCoordinates.x), top: px(arrowCoordinates.y) });
+        }
+        container.setAttribute(DATA_POSITIONING_PLACEMENT, placement);
+        container.toggleAttribute(DATA_POSITIONING_INTERSECTING, intersecting);
+        container.toggleAttribute(DATA_POSITIONING_ESCAPED, escaped);
+        container.toggleAttribute(DATA_POSITIONING_HIDDEN, referenceHidden);
 
-        writeArrowUpdates({ arrow, middlewareData: positioningMiddlewareData });
-        writeContainerUpdates({
+        // Round so that the coordinates land on device pixels.
+        // This prevents blurriness in cases where the browser doesn't apply pixel snapping, such as when other
+        // effects like `backdrop-filter: blur()` are applied to the container, and the browser is zoomed in.
+        // See https://github.com/microsoft/fluentui/issues/26764 for more info.
+        const devicePixelRatio = targetWindow.devicePixelRatio || 1;
+        const left = px(Math.round(x * devicePixelRatio) / devicePixelRatio);
+        const top = px(Math.round(y * devicePixelRatio) / devicePixelRatio);
+        setStyles(
           container,
-          middlewareData: positioningMiddlewareData,
-          placement: computedPlacement,
-          coordinates: { x, y },
-          lowPPI: (targetWindow?.devicePixelRatio || 1) <= 1,
-          strategy,
-          useTransform,
-        });
+          useTransform
+            ? {
+                // Layer acceleration can disable subpixel rendering which causes slightly
+                // blurry text on low PPI displays, so we want to use 2D transforms instead
+                transform: devicePixelRatio <= 1 ? `translate(${left}, ${top})` : `translate3d(${left}, ${top}, 0)`,
+              }
+            : { left, top },
+        );
 
         container.dispatchEvent(
           new CustomEvent<OnPositioningEndEventDetail>(POSITIONING_END_EVENT, {
             detail: {
-              // Cast from Floating UI's Placement to the Fluent-owned PositioningPlacement.
-              // These are equivalent string unions; the cast avoids leaking @floating-ui/dom
-              // types into the public API surface.
-              placement: computedPlacement satisfies PositioningPlacement,
-              escaped: positioningMiddlewareData.hide?.escaped ?? false,
-              referenceHidden: positioningMiddlewareData.hide?.referenceHidden ?? false,
+              placement,
+              escaped,
+              referenceHidden,
             },
           }),
         );
@@ -176,28 +269,33 @@ export function createPositionManager(options: PositionManagerOptions): Position
       });
   };
 
-  const updatePosition = debounce(() => forceUpdate());
+  const scheduleUpdate = debounce(forceUpdate);
+  const updatePosition = () => {
+    if (!isDestroyed) {
+      // A render can move the same element into another shadow root without changing its ref.
+      updateScrollRoots();
+      scheduleUpdate();
+    }
+  };
 
   const dispose = () => {
     isDestroyed = true;
 
-    if (targetWindow) {
-      targetWindow.removeEventListener('scroll', updatePosition);
-      targetWindow.removeEventListener('resize', updatePosition);
-    }
-
-    scrollParents.forEach(scrollParent => {
-      scrollParent.removeEventListener('scroll', updatePosition);
+    targetWindow.removeEventListener('resize', updatePosition);
+    targetWindow.removeEventListener('scroll', updatePosition);
+    scrollRoots.forEach(root => {
+      root.removeEventListener('scroll', onScroll, true);
     });
-    scrollParents.clear();
+    scrollRoots.clear();
 
-    resizeObserver?.disconnect();
+    resizeObserver && resizeObserver.disconnect();
+    if (reobserveFrame) {
+      targetWindow.cancelAnimationFrame(reobserveFrame);
+    }
   };
 
-  if (targetWindow) {
-    targetWindow.addEventListener('scroll', updatePosition, { passive: true });
-    targetWindow.addEventListener('resize', updatePosition);
-  }
+  targetWindow.addEventListener('scroll', updatePosition, { passive: true });
+  targetWindow.addEventListener('resize', updatePosition);
 
   // Update the position on initialization
   updatePosition();

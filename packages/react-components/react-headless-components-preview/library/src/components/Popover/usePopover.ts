@@ -1,17 +1,13 @@
 'use client';
 
 import * as React from 'react';
-import {
-  useControllableState,
-  useEventCallback,
-  useId,
-  useIsomorphicLayoutEffect,
-  useTimeout,
-} from '@fluentui/react-utilities';
+import { useControllableState, useEventCallback, useId, useTimeout } from '@fluentui/react-utilities';
 import { usePositioning, resolvePositioningShorthand } from '../../hooks';
-import { useDialogLayerOpenState } from '../../hooks/top-layer';
-import { isDialogElement, isInTopLayer, isModal } from '../../hooks/top-layer/utils';
+import { useDialogLayerOpenState, useLayerPresence } from '../../hooks/top-layer';
 import type { PopoverProps, PopoverState, PopoverContextValues, OpenPopoverEvents } from './Popover.types';
+
+// Browser closes pass their native event.
+type OpenChangeEvent = OpenPopoverEvents | Event | React.SyntheticEvent;
 
 /**
  * Returns the state for a Popover component.
@@ -33,14 +29,19 @@ export const usePopover = (props: PopoverProps): PopoverState => {
 
   const [contextTarget, setContextTarget] = React.useState<{ x: number; y: number } | undefined>(undefined);
 
-  const onOpenChange = useEventCallback((e: OpenPopoverEvents, shouldOpen: boolean) => {
+  const onOpenChange = useEventCallback((e: OpenChangeEvent, shouldOpen: boolean) => {
     props.onOpenChange?.(e, { event: e, type: e.type, open: shouldOpen });
   });
 
   const [setOpenTimeout, clearOpenTimeout] = useTimeout();
 
-  const setOpen = useEventCallback((e: OpenPopoverEvents, shouldOpen: boolean) => {
+  const setOpen = useEventCallback((e: OpenChangeEvent, shouldOpen: boolean) => {
     clearOpenTimeout();
+
+    if (!(e instanceof Event) && 'persist' in e && typeof e.persist === 'function') {
+      // < React 17 still uses pooled synthetic events
+      e.persist();
+    }
 
     if (shouldOpen && e.type === 'contextmenu') {
       const mouseEvent = e as React.MouseEvent<HTMLElement>;
@@ -74,21 +75,8 @@ export const usePopover = (props: PopoverProps): PopoverState => {
   const arrowRef = React.useRef<HTMLDivElement>(null);
 
   const generatedSurfaceId = useId('fui-popover-surface-');
-  const surfaceId = props.id ?? generatedSurfaceId;
 
   const positioning = usePositioning(resolvePositioningShorthand(props.positioning));
-
-  // The native event that ends the current opening, until it fires: `close()` and `hidePopover()` queue it.
-  const pendingCloseEvent = React.useRef<{ element: HTMLElement; type: 'close' | 'toggle' } | null>(null);
-
-  const onNativeOpenChange = useEventCallback((event: Event | React.SyntheticEvent, shouldOpen: boolean) => {
-    if (!shouldOpen) {
-      // The browser closed it, so its close event has already fired.
-      pendingCloseEvent.current = null;
-    }
-    setOpenState(shouldOpen);
-    props.onOpenChange?.(event, { event, type: event.type, open: shouldOpen });
-  });
 
   // Turning `inertTrapFocus` off while open applies on the next open, so the surface keeps its modal semantics until then.
   const [modalWhileOpen, setModalWhileOpen] = React.useState(open && inertTrapFocus);
@@ -99,59 +87,14 @@ export const usePopover = (props: PopoverProps): PopoverState => {
   }
   const modal = inertTrapFocus || modalWhileOpen;
 
+  const { shouldRender: shouldRenderSurface } = useLayerPresence(contentRef, { open });
+
   useDialogLayerOpenState(contentRef, {
     open,
     mode: modal ? 'modal' : 'auto',
-    onOpenChange: (nextOpen, { event }) => onNativeOpenChange(event, nextOpen),
+    onOpenChange: (nextOpen, { event }) => setOpen(event, nextOpen),
     // Back to the trigger when focus was inside as the surface started closing.
     returnFocus: { target: triggerRef },
-  });
-
-  // The surface stays mounted until it has left the top layer.
-  const [surfaceShown, setSurfaceShown] = React.useState(open);
-  if (open && !surfaceShown) {
-    setSurfaceShown(true);
-  }
-  const shouldRenderSurface = open || surfaceShown;
-  const openRef = React.useRef(open);
-
-  useIsomorphicLayoutEffect(() => {
-    openRef.current = open;
-    const surface = contentRef.current;
-    if (!surface) {
-      return;
-    }
-    if (open) {
-      pendingCloseEvent.current = isInTopLayer(surface)
-        ? { element: surface, type: isDialogElement(surface) && surface.open && isModal(surface) ? 'close' : 'toggle' }
-        : null;
-      return;
-    }
-    if (!surfaceShown || isInTopLayer(surface)) {
-      return;
-    }
-
-    const unmount = () => {
-      if (!openRef.current) {
-        setSurfaceShown(false);
-      }
-    };
-    const type = pendingCloseEvent.current?.element === surface ? pendingCloseEvent.current.type : null;
-    // Never shown, replaced, or the browser closed it: nothing left to wait for.
-    if (!type) {
-      queueMicrotask(unmount);
-      return;
-    }
-    // Stay mounted for the queued event, so the surface's own `onClose` / `onToggle` still run.
-    const onClose = (event: Event) => {
-      // A queued `toggle` from the opening can still arrive after the close.
-      if (event.target === surface && (event as Event & { newState?: string }).newState !== 'open') {
-        pendingCloseEvent.current = null;
-        unmount();
-      }
-    };
-    surface.addEventListener(type, onClose);
-    return () => surface.removeEventListener(type, onClose);
   });
 
   const children = React.Children.toArray(props.children) as React.ReactElement[];
@@ -177,6 +120,9 @@ export const usePopover = (props: PopoverProps): PopoverState => {
   } else if (children.length === 1) {
     popoverSurface = children[0];
   }
+
+  // Keep the trigger's references in sync with a consumer-provided surface id.
+  const surfaceId = (popoverSurface?.props as { id?: string } | undefined)?.id ?? props.id ?? generatedSurfaceId;
 
   return {
     open,
@@ -217,6 +163,12 @@ export const usePopoverContextValues = (state: PopoverState): PopoverContextValu
     surfaceId,
   } = state;
 
+  // Stable, so the trigger and surface selecting `context.positioning` don't re-render on every Popover render.
+  const positioningContext = React.useMemo(
+    () => ({ targetRef: positioning.targetRef, containerRef: positioning.containerRef }),
+    [positioning.targetRef, positioning.containerRef],
+  );
+
   return {
     popover: {
       open,
@@ -229,10 +181,7 @@ export const usePopoverContextValues = (state: PopoverState): PopoverContextValu
       openOnContext,
       withArrow,
       inertTrapFocus,
-      positioning: {
-        targetRef: positioning.targetRef,
-        containerRef: positioning.containerRef,
-      },
+      positioning: positioningContext,
       surfaceId,
     },
   };

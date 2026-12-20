@@ -5,6 +5,7 @@ import { slot } from '@fluentui/react-utilities';
 import { Checkmark16Filled } from '@fluentui/react-icons';
 import { useMenuListContext_unstable } from '../../contexts/menuListContext';
 import { useMenuItemBase_unstable } from '../MenuItem/useMenuItemBase';
+import { useMenuItemStyledBehaviors } from '../MenuItem/useMenuItemStyledBehaviors';
 import type {
   MenuItemRadioBaseProps,
   MenuItemRadioBaseState,
@@ -21,6 +22,7 @@ export const useMenuItemRadio_unstable = (
   ref: React.Ref<ARIAButtonElement<'div'>>,
 ): MenuItemRadioState => {
   const state = useMenuItemRadioBase_unstable(props, ref);
+  useMenuItemStyledBehaviors(props, state);
 
   // Set default checkmark icon
   if (state.checkmark) {
@@ -38,7 +40,9 @@ export const useMenuItemRadioBase_unstable = (
   props: MenuItemRadioBaseProps,
   ref: React.Ref<ARIAButtonElement<'div'>>,
 ): MenuItemRadioBaseState => {
-  const { name, value } = props;
+  // `value` is component state, not a DOM attribute of the item's root
+  const { value, ...rest } = props;
+  const { name } = rest;
 
   const checked = useMenuListContext_unstable(context => {
     const checkedItems = context.checkedValues?.[name] || [];
@@ -50,7 +54,7 @@ export const useMenuItemRadioBase_unstable = (
   return {
     ...useMenuItemBase_unstable(
       {
-        ...props,
+        ...rest,
         role: 'menuitemradio',
         'aria-checked': checked,
         checkmark: slot.optional(props.checkmark, {

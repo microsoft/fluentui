@@ -19,6 +19,7 @@ export const useCombobox = (props: ComboboxProps, ref: React.Ref<HTMLInputElemen
     triggerNativeProps,
     internalState,
     listbox,
+    shouldRenderListbox,
     rootSlot,
   } = useListboxPopupState<ComboboxProps, HTMLInputElement>(props, {
     primarySlotTagName: 'input',
@@ -60,7 +61,8 @@ export const useCombobox = (props: ComboboxProps, ref: React.Ref<HTMLInputElemen
       'data-clearable': toDataAttributeValue(showClearIcon),
     },
     input: triggerSlot,
-    listbox: open || hasFocus ? listbox : undefined,
+    listbox: hasFocus || shouldRenderListbox ? listbox : undefined,
+    shouldRenderListbox,
     clearIcon: slot.optional(mergedProps.clearIcon, {
       defaultProps: { 'aria-hidden': 'true' },
       elementType: 'span',
@@ -150,6 +152,9 @@ export const useCombobox = (props: ComboboxProps, ref: React.Ref<HTMLInputElemen
   const onClearIconClick = useEventCallback(
     // eslint-disable-next-line react-hooks/refs
     mergeCallbacks(state.clearIcon?.onClick, (ev: React.MouseEvent<HTMLSpanElement>) => {
+      if (!showClearIcon) {
+        return;
+      }
       clearSelection(ev);
       triggerRef.current?.focus();
     }),
@@ -158,6 +163,9 @@ export const useCombobox = (props: ComboboxProps, ref: React.Ref<HTMLInputElemen
   if (state.clearIcon) {
     state.clearIcon.onMouseDown = onClearIconMouseDown;
     state.clearIcon.onClick = onClearIconClick;
+    // The icon stays mounted so TimePicker and consumers can toggle it; it's aria-hidden and not focusable.
+    // A consumer-supplied `hidden` still wins when the icon would otherwise show.
+    state.clearIcon.hidden = !showClearIcon || state.clearIcon.hidden;
   }
 
   // Heads up! We don't support "clearable" in multiselect mode, so we should never display a slot

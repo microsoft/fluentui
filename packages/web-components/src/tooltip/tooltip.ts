@@ -1,6 +1,7 @@
 import { attr, FASTElement, nullableNumberConverter, Updates } from '@microsoft/fast-element';
-import { uniqueId } from '../utils/unique-id.js';
+import { getElementByIdFromRoot } from '../utils/root-active-element.js';
 import { AnchorPositioningCSSSupported, AnchorPositioningHTMLSupported } from '../utils/support.js';
+import { uniqueId } from '../utils/unique-id.js';
 import type { TooltipPositioningOption } from './tooltip.options.js';
 
 /**
@@ -67,8 +68,22 @@ export class Tooltip extends FASTElement {
    * @internal
    */
   private get anchorElement(): HTMLElement | null {
-    const rootNode = this.getRootNode();
-    return (rootNode instanceof ShadowRoot ? rootNode : document).getElementById(this.anchor ?? '');
+    return getElementByIdFromRoot(this, this.anchor);
+  }
+
+  /**
+   * Reference to the anchor element's interactive control.
+   * @internal
+   */
+  private get controlElement(): HTMLElement | null {
+    const anchor = this.anchorElement;
+    const elementIdentity = (anchor?.constructor as { elementIdentity?: string } | undefined)?.elementIdentity;
+
+    if (elementIdentity === 'link') {
+      return (anchor as HTMLElement & { control?: HTMLAnchorElement }).control ?? anchor;
+    }
+
+    return anchor;
   }
 
   /**
@@ -86,27 +101,32 @@ export class Tooltip extends FASTElement {
     super.connectedCallback();
 
     this.popover ??= 'auto';
+    this.ariaHidden ??= 'true';
+
+    const anchorElement = this.anchorElement;
+    const controlElement = this.controlElement;
 
     // If the anchor element is not found, tooltip will not be shown
-    if (!this.anchorElement) {
+    if (!anchorElement || !controlElement) {
       return;
     }
 
     // @ts-expect-error - Baseline 2024
-    const anchorName = this.anchorElement.style.anchorName || `--${this.anchor}`;
+    const anchorName = anchorElement.style.anchorName || `--${this.anchor}`;
 
-    const describedBy = this.anchorElement.getAttribute('aria-describedby');
-    this.anchorElement.setAttribute('aria-describedby', describedBy ? `${describedBy} ${this.id}` : this.id);
+    const control = controlElement as HTMLElement & { ariaDescribedByElements?: Element[] | null };
+    const describedBy = control.ariaDescribedByElements ?? [];
+    control.ariaDescribedByElements = describedBy.includes(this) ? describedBy : [...describedBy, this];
 
-    this.anchorElement.addEventListener('focus', this.focusAnchorHandler);
-    this.anchorElement.addEventListener('blur', this.blurAnchorHandler);
-    this.anchorElement.addEventListener('mouseenter', this.mouseenterAnchorHandler);
-    this.anchorElement.addEventListener('mouseleave', this.mouseleaveAnchorHandler);
+    controlElement.addEventListener('focus', this.focusAnchorHandler);
+    controlElement.addEventListener('blur', this.blurAnchorHandler);
+    controlElement.addEventListener('mouseenter', this.mouseenterAnchorHandler);
+    controlElement.addEventListener('mouseleave', this.mouseleaveAnchorHandler);
 
     if (AnchorPositioningCSSSupported) {
       if (!AnchorPositioningHTMLSupported) {
         // @ts-expect-error - Baseline 2024
-        this.anchorElement.style.anchorName = anchorName;
+        anchorElement.style.anchorName = anchorName;
         // @ts-expect-error - Baseline 2024
         this.style.positionAnchor = anchorName;
       }
@@ -117,22 +137,16 @@ export class Tooltip extends FASTElement {
   }
 
   public disconnectedCallback(): void {
-    this.anchorElement?.removeEventListener('focus', this.focusAnchorHandler);
-    this.anchorElement?.removeEventListener('blur', this.blurAnchorHandler);
-    this.anchorElement?.removeEventListener('mouseenter', this.mouseenterAnchorHandler);
-    this.anchorElement?.removeEventListener('mouseleave', this.mouseleaveAnchorHandler);
+    const controlElement = this.controlElement;
 
-    if (this.anchorElement) {
-      const describedBy = this.anchorElement.getAttribute('aria-describedby') ?? '';
-      const ids = describedBy
-        .trim()
-        .split(/\s+/)
-        .filter(id => id !== this.id);
-      if (ids.length) {
-        this.anchorElement.setAttribute('aria-describedby', ids.join(' '));
-      } else {
-        this.anchorElement.removeAttribute('aria-describedby');
-      }
+    if (controlElement) {
+      controlElement?.removeEventListener('focus', this.focusAnchorHandler);
+      controlElement?.removeEventListener('blur', this.blurAnchorHandler);
+      controlElement?.removeEventListener('mouseenter', this.mouseenterAnchorHandler);
+      controlElement?.removeEventListener('mouseleave', this.mouseleaveAnchorHandler);
+
+      const control = controlElement as HTMLElement & { ariaDescribedByElements?: Element[] | null };
+      control.ariaDescribedByElements = (control.ariaDescribedByElements ?? []).filter(el => el !== this);
     }
 
     super.disconnectedCallback();
@@ -152,7 +166,7 @@ export class Tooltip extends FASTElement {
     }
 
     setTimeout(() => {
-      this.setAttribute('aria-hidden', 'false');
+      this.ariaHidden = 'false';
       this.showPopover();
     }, delay);
   }
@@ -165,12 +179,12 @@ export class Tooltip extends FASTElement {
   public hideTooltip(delay: number = this.defaultDelay): void {
     setTimeout(() => {
       // Detect if the tooltip or anchor element is still hovered and enqueue another hide
-      if (this.matches(':hover') || this.anchorElement?.matches(':hover')) {
+      if (this.matches(':hover') || this.anchorElement?.matches(':hover') || this.controlElement?.matches(':hover')) {
         this.hideTooltip(delay);
         return;
       }
 
-      this.setAttribute('aria-hidden', 'true');
+      this.ariaHidden = 'true';
       this.hidePopover();
     }, delay);
   }

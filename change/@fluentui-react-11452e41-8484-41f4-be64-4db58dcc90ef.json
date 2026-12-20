@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "CalendarDayGrid: calculate week numbers from each visible week in collapsed and partial-month views, and hide transition week headers from assistive technology.",
+  "packageName": "@fluentui/react",
+  "email": "paulmardling@microsoft.com"
+}

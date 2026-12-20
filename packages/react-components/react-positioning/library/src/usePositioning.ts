@@ -1,6 +1,6 @@
 'use client';
 
-import { canUseDOM, useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
+import { useCallbackRef, useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import * as React from 'react';
 
 import { POSITIONING_END_EVENT } from './constants';
@@ -14,76 +14,104 @@ import type {
   UsePositioningReturn,
 } from './types';
 import { usePositioningOptions } from './usePositioningOptions';
-import { useCallbackRef, hasAutofocusFilter } from './utils';
+import { hasAutofocusFilter, mergeArrowOffset } from './utils';
 
 /**
+ * @param arrowHeight - Adds the arrow offset and preserves per-render positioning when provided.
  * @internal
  */
-export function usePositioning(options: PositioningProps & PositioningOptions): UsePositioningReturn {
+export function usePositioning(
+  options: PositioningProps & PositioningOptions,
+  arrowHeight?: number,
+): UsePositioningReturn {
   const managerRef = React.useRef<PositionManager | null>(null);
-  const targetRef = React.useRef<TargetElement | null>(null);
-  const overrideTargetRef = React.useRef<TargetElement | null>(null);
-  const containerRef = React.useRef<HTMLElement | null>(null);
-  const arrowRef = React.useRef<HTMLElement | null>(null);
+  // The latest elements, an imperatively set target overrides the target ref
+  const elementsRef = React.useRef<
+    Partial<Record<'target' | 'override', TargetElement | null>> & {
+      container?: HTMLElement | null;
+      arrow?: HTMLElement | null;
+    }
+  >({});
 
   const { enabled = true } = options;
-  const resolvePositioningOptions = usePositioningOptions(options);
+  const { offset } = options;
+  // Match other positioning options: inline offset objects/functions intentionally invalidate the manager.
+  const arrowOffset = React.useMemo(
+    () => (arrowHeight === undefined ? undefined : mergeArrowOffset(offset, arrowHeight)),
+    [offset, arrowHeight],
+  );
+  const resolvePositioningOptions = usePositioningOptions(
+    arrowHeight === undefined ? options : { ...options, offset: arrowOffset },
+  );
   const updatePositionManager = React.useCallback(() => {
     if (managerRef.current) {
       managerRef.current.dispose();
     }
     managerRef.current = null;
 
-    const target = overrideTargetRef.current ?? targetRef.current;
+    const { override, target, container, arrow = null } = elementsRef.current;
+    const positioningTarget = override || target;
 
-    if (enabled && canUseDOM() && target && containerRef.current) {
+    // Elements only exist in the DOM, so this also guards server rendering
+    if (enabled && positioningTarget && container) {
       managerRef.current = createPositionManager({
-        container: containerRef.current,
-        target,
-        arrow: arrowRef.current,
-        ...resolvePositioningOptions(containerRef.current, arrowRef.current),
+        container,
+        target: positioningTarget,
+        arrow,
+        ...resolvePositioningOptions(container, arrow),
       });
     }
   }, [enabled, resolvePositioningOptions]);
 
   const setOverrideTarget = useEventCallback((target: TargetElement | null) => {
-    overrideTargetRef.current = target;
+    elementsRef.current.override = target;
     updatePositionManager();
   });
 
-  React.useImperativeHandle(
-    options.positioningRef,
-    () => ({
-      updatePosition: () => managerRef.current?.updatePosition(),
-      setTarget: (target: TargetElement | null) => {
-        if (options.target && process.env.NODE_ENV !== 'production') {
-          const err = new Error();
-          // eslint-disable-next-line no-console
-          console.warn('Imperative setTarget should not be used at the same time as target option');
-          // eslint-disable-next-line no-console
-          console.warn(err.stack);
-        }
-
-        setOverrideTarget(target);
-      },
-    }),
-    [options.target, setOverrideTarget],
-  );
-
   useIsomorphicLayoutEffect(() => {
-    setOverrideTarget(options.target ?? null);
+    setOverrideTarget(options.target || null);
   }, [options.target, setOverrideTarget]);
 
   useIsomorphicLayoutEffect(() => {
     updatePositionManager();
   }, [updatePositionManager]);
 
+  // Attach after manager setup so synchronous callback-ref calls aren't overwritten by the setup effects.
+  React.useImperativeHandle(
+    options.positioningRef,
+    () => ({
+      updatePosition: () => managerRef.current && managerRef.current.updatePosition(),
+      setTarget:
+        process.env.NODE_ENV === 'production'
+          ? setOverrideTarget
+          : (target: TargetElement | null) => {
+              if (options.target) {
+                const err = new Error();
+                // eslint-disable-next-line no-console
+                console.warn('Imperative setTarget should not be used at the same time as target option');
+                // eslint-disable-next-line no-console
+                console.warn(err.stack);
+              }
+
+              setOverrideTarget(target);
+            },
+    }),
+    [options.target, setOverrideTarget],
+  );
+
+  // Preserve arrow surfaces' render-time target following without recreating their managers.
+  useIsomorphicLayoutEffect(() => {
+    if (arrowHeight !== undefined) {
+      managerRef.current?.updatePosition();
+    }
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     // This checked should run only in development mode
     // eslint-disable-next-line react-hooks/rules-of-hooks
     React.useEffect(() => {
-      if (containerRef.current) {
-        const contentNode = containerRef.current;
+      if (elementsRef.current.container) {
+        const contentNode = elementsRef.current.container;
         const treeWalker = contentNode.ownerDocument?.createTreeWalker(contentNode, NodeFilter.SHOW_ELEMENT, {
           acceptNode: hasAutofocusFilter,
         });
@@ -119,31 +147,32 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
     }, []);
   }
 
-  const setTarget = useCallbackRef<TargetElement>(null, target => {
-    if (targetRef.current !== target) {
-      targetRef.current = target;
-      updatePositionManager();
-    }
+  // Callback refs only fire when their value changes
+  const targetRef = useCallbackRef<TargetElement>(null, target => {
+    elementsRef.current.target = target;
+    updatePositionManager();
   });
 
-  const onPositioningEnd = useEventCallback((e: OnPositioningEndEvent) => options.onPositioningEnd?.(e));
-  const setContainer = useCallbackRef<HTMLElement | null>(null, container => {
-    if (containerRef.current !== container) {
-      // Cast because CustomEvent<OnPositioningEndEventDetail> is not assignable to EventListener
-      containerRef.current?.removeEventListener(POSITIONING_END_EVENT, onPositioningEnd as EventListener);
-      container?.addEventListener(POSITIONING_END_EVENT, onPositioningEnd as EventListener);
-      containerRef.current = container;
-      updatePositionManager();
+  const onPositioningEnd = useEventCallback(
+    (e: OnPositioningEndEvent) => options.onPositioningEnd && options.onPositioningEnd(e),
+  );
+  const containerRef = useCallbackRef<HTMLElement>(null, (container, previousContainer) => {
+    // Cast because CustomEvent<OnPositioningEndEventDetail> is not assignable to EventListener
+    if (previousContainer) {
+      previousContainer.removeEventListener(POSITIONING_END_EVENT, onPositioningEnd as EventListener);
     }
+    if (container) {
+      container.addEventListener(POSITIONING_END_EVENT, onPositioningEnd as EventListener);
+    }
+    elementsRef.current.container = container;
+    updatePositionManager();
   });
 
-  const setArrow = useCallbackRef<HTMLElement | null>(null, arrow => {
-    if (arrowRef.current !== arrow) {
-      arrowRef.current = arrow;
-      updatePositionManager();
-    }
+  const arrowRef = useCallbackRef<HTMLElement>(null, arrow => {
+    elementsRef.current.arrow = arrow;
+    updatePositionManager();
   });
 
   // Let users use callback refs so they feel like 'normal' DOM refs
-  return { targetRef: setTarget, containerRef: setContainer, arrowRef: setArrow };
+  return { targetRef, containerRef, arrowRef };
 }

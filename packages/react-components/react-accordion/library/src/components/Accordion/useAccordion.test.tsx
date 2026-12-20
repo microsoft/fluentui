@@ -95,6 +95,20 @@ describe('useAccordion_unstable', () => {
 });
 
 describe('useAccordionBase', () => {
+  describe.each([false, true])('falsy defaultOpenItems with multiple=%s', multiple => {
+    it.each([0, false, ''])('initializes and collapses the item with value %p', defaultOpenItems => {
+      const { result } = renderHook(() =>
+        useAccordionBase_unstable({ defaultOpenItems, multiple, collapsible: true }, React.createRef()),
+      );
+
+      expect(result.current.openItems).toEqual([defaultOpenItems]);
+
+      act(() => result.current.requestToggle({ value: defaultOpenItems, event: undefined! }));
+
+      expect(result.current.openItems).toEqual([]);
+    });
+  });
+
   type CustomAccordionAppearance = 'filled' | 'outline';
 
   type CustomAccordionContextValue = {

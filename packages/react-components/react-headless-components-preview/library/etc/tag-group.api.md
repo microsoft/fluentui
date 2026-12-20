@@ -12,6 +12,7 @@ import { TagGroupContextValue } from '@fluentui/react-tags';
 import { TagGroupContextValues } from '@fluentui/react-tags';
 import { TagGroupBaseProps as TagGroupProps } from '@fluentui/react-tags';
 import { TagGroupSlots } from '@fluentui/react-tags';
+import { TagValue } from '@fluentui/react-tags';
 import { useTagGroupContext_unstable as useTagGroupContext } from '@fluentui/react-tags';
 
 export { renderTagGroup }
@@ -34,6 +35,8 @@ export type TagGroupState = TagGroupBaseState & {
         'data-dismissible'?: string;
     };
 };
+
+export { TagValue }
 
 // @public
 export const useTagGroup: (props: TagGroupProps, ref: React_2.Ref<HTMLDivElement>) => TagGroupState;

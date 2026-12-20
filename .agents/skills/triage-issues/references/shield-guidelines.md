@@ -22,6 +22,13 @@ issue labeled "Needs: Triage :mag:"
 │   └── yes → add "Area: Accessibility", assign smhigley (in addition to owner), add to v-a11y board
 ├── Does it have a reliable repro?
 │   └── no → add "Needs: Repro" + "Needs: Author Feedback", comment asking for repro
+├── Can headless Chrome check the bug using an allowlisted repro or hosted Storybook?
+│   ├── yes → validate every candidate in unattended runs, even with a proposed fix
+│   │   ├── repros → comment with environment, public URL, steps and observed failure
+│   │   ├── does_not_repro → comment neutrally and ask for detail; unattended runs retain triage
+│   │   │                    and do not add "Needs: Author Feedback" (the bot removes triage)
+│   │   └── cannot_determine → retain triage; tool limits go in the summary, not a public comment
+│   └── no → record the headless limitation as the skip reason
 ├── What version?
 │   ├── v9 (N) → always resolve; highest priority among open bugs
 │   ├── v8 (N-1) → resolve normally
@@ -36,7 +43,12 @@ issue labeled "Needs: Triage :mag:"
 │   └── yes → add "Help Wanted"
 ├── Can a newcomer tackle it?
 │   └── yes → add "Good First Issue"
-└── Otherwise → assign area owner, remove "Needs: Triage :mag:"
+└── Route to the area/package owner
+    ├── individual owner → assign the verified individual
+    ├── team-only CODEOWNERS → record owner_team and route via a verified component/product label
+    └── remove "Needs: Triage :mag:" only when routing is complete and no other follow-up remains
+        Team routing needs a verified label already present or successfully applied in this run.
+        Otherwise retain triage and explain the missing label or remaining follow-up.
 ```
 
 ## Area routing (fixed assignments per the guidelines)
@@ -48,7 +60,7 @@ issue labeled "Needs: Triage :mag:"
 | Date/Time pickers           | `ermercer`            |
 | Accessibility (any product) | `smhigley`            |
 
-For v8 and v9 React components, use `.github/CODEOWNERS` to find the package owner. CODEOWNERS often lists a team (`@microsoft/cxe-prg`); teams can't be assigned to issues, so leave the assignee blank and surface the team for the user to route.
+For v8 and v9 React components, use `.github/CODEOWNERS` to find the package owner. When it names only teams (`@microsoft/cxe-prg`), leave `assignees` empty and record the team as `owner_team`, not `needs_human_followup`. A verified component or product label is enough routing; report "routed to @microsoft/cxe-prg via `Component: X`" with the actual label. Remove triage only when that label is already present or successfully applied and no other follow-up remains. Missing/unknown labels, failed writes, P1 Teams notices, partner checks, uncertain classification, Discussion conversion, `cannot_determine`, unattended `does_not_repro` and human-review holds still retain triage. Never assign a team as a user.
 
 ## Version-support matrix
 
