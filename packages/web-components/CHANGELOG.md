@@ -1,8 +1,17 @@
 # Change Log - @fluentui/web-components
 
-<!-- This log was last generated on Fri, 18 Dec 2026 04:35:26 GMT and should not be manually modified. -->
+<!-- This log was last generated on Mon, 21 Dec 2026 04:58:45 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## [3.3.0](https://github.com/microsoft/fluentui/tree/@fluentui/web-components_v3.3.0)
+
+Mon, 21 Dec 2026 04:58:45 GMT 
+[Compare changes](https://github.com/microsoft/fluentui/compare/@fluentui/web-components_v3.2.8..@fluentui/web-components_v3.3.0)
+
+### Minor changes
+
+- fix(web-components): preserve native navigation, focus, and ARIA attributes for anchor buttons and links ([PR #37171](https://github.com/microsoft/fluentui/pull/37171) by 863023+radium-v@users.noreply.github.com)
 
 ## [3.2.8](https://github.com/microsoft/fluentui/tree/@fluentui/web-components_v3.2.8)
 
