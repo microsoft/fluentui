@@ -443,6 +443,52 @@ describe('Tooltip', () => {
       expect(notPrevented).toBe(true);
       expect(onVisibleChange).not.toHaveBeenCalled();
     });
+
+    // Puts a modal surface with a slot in a shadow root of the host, so the host's children are slotted into the surface
+    const attachModalSurface = (host: HTMLElement) => {
+      const surface = document.createElement('div');
+      surface.setAttribute('role', 'dialog');
+      surface.setAttribute('aria-modal', 'true');
+      surface.append(document.createElement('slot'));
+      host.attachShadow({ mode: 'open' }).append(surface);
+    };
+
+    it('leaves an Escape from content slotted into a modal surface that does not hold the tooltip to that surface', () => {
+      const onVisibleChange = jest.fn();
+      const result = render(
+        <>
+          <Tooltip content="Tooltip content" relationship="label" visible onVisibleChange={onVisibleChange}>
+            <button>Trigger</button>
+          </Tooltip>
+          <div data-testid="host">
+            <button>In the dialog</button>
+          </div>
+        </>,
+      );
+      attachModalSurface(result.getByTestId('host'));
+
+      const notPrevented = fireEvent.keyDown(result.getByText('In the dialog'), { key: 'Escape' });
+
+      expect(notPrevented).toBe(true);
+      expect(onVisibleChange).not.toHaveBeenCalled();
+    });
+
+    it('hides on an Escape from content slotted into a modal surface that holds the tooltip and prevents it', () => {
+      const onVisibleChange = jest.fn();
+      const result = render(
+        <div data-testid="host">
+          <Tooltip content="Tooltip content" relationship="label" visible onVisibleChange={onVisibleChange}>
+            <button>Trigger</button>
+          </Tooltip>
+        </div>,
+      );
+      attachModalSurface(result.getByTestId('host'));
+
+      const notPrevented = fireEvent.keyDown(result.getByText('Trigger'), { key: 'Escape' });
+
+      expect(notPrevented).toBe(false);
+      expect(onVisibleChange).toHaveBeenCalledWith(undefined, hiddenByEscape);
+    });
   });
 
   describe('arrow offset', () => {

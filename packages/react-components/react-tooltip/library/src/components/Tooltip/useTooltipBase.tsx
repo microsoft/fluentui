@@ -22,7 +22,6 @@ import {
   slot,
   getReactElementRef,
   isHTMLElement,
-  elementContains,
   getParent,
 } from '@fluentui/react-utilities';
 import type { TooltipBaseProps, TooltipBaseState, TooltipChildProps, OnVisibleChangeData } from './Tooltip.types';
@@ -33,23 +32,34 @@ import { Escape } from '@fluentui/keyboard-keys';
 const isModalSurface = (node: Node): boolean => !!(node as Element).matches?.('[aria-modal="true"]');
 
 /**
+ * Finds the nearest node that matches, from `start` up. Goes up as `elementContains` does: from a portal to where it
+ * was rendered, from a shadow root to its host, and from a node reached a second time to its DOM parent, so a virtual
+ * parent that leads back into its own subtree cannot keep the walk going. `getParent` takes a slotted element straight
+ * to the shadow host. This goes to its slot first, because the element looked for can be in the shadow root.
+ */
+const findAncestorOrSelf = (start: Node | null, isMatch: (node: Node) => boolean): Node | null => {
+  const visited = new WeakSet<Node>();
+  let node = start;
+  while (node && !isMatch(node)) {
+    const domParent: Node | null = getParent(node, { skipVirtual: true });
+    const parent: Node | null = visited.has(node) ? domParent : getParent(node);
+    visited.add(node);
+    // A virtual parent comes before the slot
+    node = parent === domParent ? (node as Element).assignedSlot ?? domParent : parent;
+  }
+  return node;
+};
+
+/**
  * Whether an Escape is for the tooltip whose content is `tooltipElement`: not when it comes from inside a modal
  * surface (`aria-modal="true"`, such as a modal Dialog) that does not hold the tooltip. The Escape then belongs to
  * that surface, for example while the tooltip waits out its hide delay after a modal Dialog opened over its trigger.
- * The nearest surface is found with `getParent` and checked with `elementContains`, which both follow a portal back
- * to where it was rendered, so portaled content counts as inside the surface it was rendered in. As in
- * `elementContains`, a node reached a second time is left through its DOM parent, so a virtual parent that leads back
- * into its own subtree cannot keep the walk going.
+ * Content that is portaled out of a surface or slotted into it counts as inside it, on both sides.
  */
 const isEscapeForTooltip = (ev: KeyboardEvent, tooltipElement: HTMLElement | null): boolean => {
-  const visited = new WeakSet<Node>();
-  let modalSurface = (ev.composedPath()[0] as Node | undefined) ?? null;
-  while (modalSurface && !isModalSurface(modalSurface)) {
-    const parent: Node | null = getParent(modalSurface, { skipVirtual: visited.has(modalSurface) });
-    visited.add(modalSurface);
-    modalSurface = parent;
-  }
-  return !modalSurface || elementContains(modalSurface, tooltipElement);
+  const target = (ev.composedPath()[0] as Node | undefined) ?? null;
+  const modalSurface = findAncestorOrSelf(target, isModalSurface);
+  return !modalSurface || !!findAncestorOrSelf(tooltipElement, node => node === modalSurface);
 };
 
 type OnPositioningEndEvent = Parameters<Exclude<PositioningProps['onPositioningEnd'], undefined>>[0];
