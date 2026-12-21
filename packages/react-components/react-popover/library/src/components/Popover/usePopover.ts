@@ -161,12 +161,14 @@ export const usePopover_unstable = (props: PopoverProps): PopoverState => {
       return;
     }
 
-    // A child can focus itself during mount, before this listener observes focusin.
+    // Recover focus set during mount, even when the document only sees a shadow host.
+    let activeElement = targetDocument?.activeElement ?? null;
+    while (activeElement?.shadowRoot?.activeElement) {
+      activeElement = activeElement.shadowRoot.activeElement;
+    }
+
     // An already-focused trigger may have had focus before the popover opened.
-    focusWasInsideRef.current = elementContains(
-      positioningRefs.contentRef.current,
-      targetDocument?.activeElement ?? null,
-    );
+    focusWasInsideRef.current = elementContains(positioningRefs.contentRef.current, activeElement);
     targetDocument?.addEventListener('focusin', closeOnFocusOutCallback, true);
     return () => {
       targetDocument?.removeEventListener('focusin', closeOnFocusOutCallback, true);

@@ -106,6 +106,34 @@ describe('Popover', () => {
       expect(outside.ownerDocument.activeElement).toBe(outside);
     });
 
+    it('should dismiss when focus leaves an input focused during mount inside a shadow root', () => {
+      const { getByRole, getByTestId } = render(
+        <>
+          <button>Outside</button>
+          <div data-testid="host" />
+        </>,
+      );
+      const host = getByTestId('host');
+      const shadow = host.attachShadow({ mode: 'open' });
+      const container = shadow.appendChild(host.ownerDocument.createElement('div'));
+      const popover = render(
+        <Popover inline defaultOpen trapFocus unstable_disableAutoFocus>
+          <PopoverSurface>
+            <input aria-label="Search" autoFocus />
+          </PopoverSurface>
+        </Popover>,
+        { container },
+      );
+
+      expect(shadow.activeElement).toBe(popover.getByRole('textbox'));
+      expect(host.ownerDocument.activeElement).toBe(host);
+      const outside = getByRole('button');
+      act(() => outside.focus());
+
+      expect(popover.queryByRole('textbox')).toBeNull();
+      expect(host.ownerDocument.activeElement).toBe(outside);
+    });
+
     it('should stay open when focus leaves a trigger that was focused before opening', () => {
       const { getByRole } = render(
         <>
