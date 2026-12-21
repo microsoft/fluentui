@@ -4,6 +4,24 @@ import type { ValuesOf } from '../utils/typings.js';
 import type { AnchorOptions } from './anchor-button.js';
 
 /**
+ * Mappings between control ARIA properties and their corresponding element attributes. The key is the
+ * control ARIA property and the value is an array containing the control property and the
+ * corresponding element attribute array.
+ * @internal
+ */
+export const AnchorARIAElementMappings = new Map(
+  Object.entries({
+    controlAriaControls: ['controlAriaControls', 'ariaControlsElements'],
+    controlAriaDescribedby: ['controlAriaDescribedby', 'ariaDescribedByElements'],
+    controlAriaDetails: ['controlAriaDetails', 'ariaDetailsElements'],
+    controlAriaFlowto: ['controlAriaFlowto', 'ariaFlowToElements'],
+    controlAriaLabel: ['controlAriaLabelledby', 'ariaLabelledByElements'],
+    controlAriaLabelledby: ['controlAriaLabelledby', 'ariaLabelledByElements'],
+    controlAriaOwns: ['controlAriaOwns', 'ariaOwnsElements'],
+  } as const),
+);
+
+/**
  * Anchor Button Appearance constants
  * @public
  */
