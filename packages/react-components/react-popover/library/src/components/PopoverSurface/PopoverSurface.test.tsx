@@ -116,7 +116,7 @@ describe('PopoverSurface', () => {
     const surfaceMotionRef = React.createRef<HTMLDivElement>();
     let childForwardedRef: React.Ref<HTMLElement> | undefined;
 
-    const NestedChild: React.FC = () => {
+    const NestedChild = () => {
       childForwardedRef = useMotionForwardedRef();
       return <div data-testid="nested-child" ref={childForwardedRef as React.Ref<HTMLDivElement>} />;
     };
