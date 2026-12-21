@@ -69,6 +69,14 @@ export const useTagBase_unstable = (
   const selectedProp = tagGroupRole === 'listbox' ? 'aria-selected' : 'aria-pressed';
   const selectable = typeof selected === 'boolean' || tagGroupRole === 'listbox';
 
+  const dismissIconSlot = slot.optional(dismissIcon, {
+    renderByDefault: dismissible,
+    elementType: 'span',
+  });
+  if (dismissIconSlot && (dismissIconSlot['aria-label'] || dismissIconSlot['aria-labelledby'])) {
+    dismissIconSlot.role ??= 'img';
+  }
+
   return {
     disabled: contextDisabled ? true : disabled,
     dismissible,
@@ -113,17 +121,7 @@ export const useTagBase_unstable = (
       elementType: 'span',
     }),
     secondaryText: slot.optional(secondaryText, { elementType: 'span' }),
-    dismissIcon: slot.optional(dismissIcon, {
-      renderByDefault: dismissible,
-      defaultProps:
-        dismissIcon &&
-        typeof dismissIcon === 'object' &&
-        !React.isValidElement(dismissIcon) &&
-        Boolean(dismissIcon['aria-label'] || dismissIcon['aria-labelledby'])
-          ? { role: 'img' }
-          : undefined,
-      elementType: 'span',
-    }),
+    dismissIcon: dismissIconSlot,
   };
 };
 
