@@ -63,7 +63,7 @@ export function focusWithoutScrollingOutside(element: HTMLElement, container: HT
 
 /**
  * Sets `scroll-behavior: auto` on `element` as an inline style. Returns a function that puts the inline style back as
- * it was.
+ * it was, unless something else has changed its `scroll-behavior` since.
  */
 function disableSmoothScroll(element: HTMLElement): () => void {
   const hadStyleAttribute = element.hasAttribute('style');
@@ -72,9 +72,13 @@ function disableSmoothScroll(element: HTMLElement): () => void {
   element.style.setProperty('scroll-behavior', 'auto', 'important');
 
   return () => {
-    if (value) {
+    // A focus handler can change `scroll-behavior` during the focus call, and that change stays.
+    const isUnchanged =
+      element.style.getPropertyValue('scroll-behavior') === 'auto' &&
+      element.style.getPropertyPriority('scroll-behavior') === 'important';
+    if (isUnchanged && value) {
       element.style.setProperty('scroll-behavior', value, priority);
-    } else {
+    } else if (isUnchanged) {
       element.style.removeProperty('scroll-behavior');
     }
     // The attribute stays if something else wrote an inline style during the focus call. In Chromium and WebKit,

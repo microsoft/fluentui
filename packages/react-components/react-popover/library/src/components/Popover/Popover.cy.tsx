@@ -383,6 +383,41 @@ describe('Popover', () => {
         });
     });
 
+    it('keeps the scroll behavior that a focus handler sets while the popover gives its first focus', () => {
+      const HandlerPopover = () => {
+        const surfaceRef = React.useRef<HTMLDivElement>(null);
+
+        return (
+          <Popover inline trapFocus>
+            <PopoverTrigger disableButtonEnhancement>
+              <button id="handler-trigger">Open popover</button>
+            </PopoverTrigger>
+            <PopoverSurface
+              id="handler-surface"
+              aria-label="Details"
+              ref={surfaceRef}
+              style={{ maxHeight: '100px', overflowY: 'auto', scrollBehavior: 'smooth' }}
+            >
+              <button
+                id="handler-button"
+                onFocus={() => surfaceRef.current?.style.setProperty('scroll-behavior', 'auto')}
+              >
+                Popover button
+              </button>
+            </PopoverSurface>
+          </Popover>
+        );
+      };
+
+      mount(<HandlerPopover />);
+      cy.get('#handler-trigger').focus().realPress('Enter');
+      cy.get('#handler-button').should('be.focused');
+      cy.get('#handler-surface').then($surface => {
+        expect($surface[0].style.getPropertyValue('scroll-behavior')).to.equal('auto');
+        expect($surface[0].style.getPropertyPriority('scroll-behavior')).to.equal('');
+      });
+    });
+
     for (const { name, inline, scale } of [
       { name: 'an inline popover', inline: true, scale: '1' },
       { name: 'an inline popover in a scaled container', inline: true, scale: '0.5' },

@@ -1754,6 +1754,42 @@ describe('Menu in a scrolled container', () => {
       });
   });
 
+  it('keeps the scroll behavior that a focus handler sets while the menu gives its first focus', () => {
+    const HandlerMenu = () => {
+      const popoverRef = React.useRef<HTMLDivElement>(null);
+
+      return (
+        <Menu>
+          <MenuTrigger disableButtonEnhancement>
+            <button id="handler-trigger">Open menu</button>
+          </MenuTrigger>
+          <MenuPopover
+            id="handler-popover"
+            ref={popoverRef}
+            style={{ maxHeight: '100px', overflowY: 'auto', scrollBehavior: 'smooth' }}
+          >
+            <MenuList>
+              <MenuItem
+                id="handler-item"
+                onFocus={() => popoverRef.current?.style.setProperty('scroll-behavior', 'auto')}
+              >
+                Action 1
+              </MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+      );
+    };
+
+    mount(<HandlerMenu />);
+    cy.get('#handler-trigger').focus().realPress('Enter');
+    cy.get('#handler-item').should('be.focused');
+    cy.get('#handler-popover').then($popover => {
+      expect($popover[0].style.getPropertyValue('scroll-behavior')).to.equal('auto');
+      expect($popover[0].style.getPropertyPriority('scroll-behavior')).to.equal('');
+    });
+  });
+
   it('scrolls to the element in a closed shadow root that a host with delegatesFocus gives the focus to', () => {
     // A closed shadow root does not show which of its elements has the focus, so only the browser's own focus scroll
     // can show the button at the end of this one, which is taller than the menu.
