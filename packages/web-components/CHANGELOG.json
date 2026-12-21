@@ -2,6 +2,21 @@
   "name": "@fluentui/web-components",
   "entries": [
     {
+      "date": "Mon, 21 Dec 2026 04:58:45 GMT",
+      "version": "3.3.0",
+      "tag": "@fluentui/web-components_v3.3.0",
+      "comments": {
+        "minor": [
+          {
+            "author": "863023+radium-v@users.noreply.github.com",
+            "package": "@fluentui/web-components",
+            "commit": "9744cd31c3f34ad3698670d4505984ca5d0bb1f4",
+            "comment": "fix(web-components): preserve native navigation, focus, and ARIA attributes for anchor buttons and links"
+          }
+        ]
+      }
+    },
+    {
       "date": "Fri, 18 Dec 2026 04:35:26 GMT",
       "version": "3.2.8",
       "tag": "@fluentui/web-components_v3.2.8",
