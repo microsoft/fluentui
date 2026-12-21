@@ -5,7 +5,8 @@ import { useSetKeyboardNavigation } from '@fluentui/react-tabster';
 import type { ActiveDescendantImperativeRef } from '@fluentui/react-aria';
 import { mergeCallbacks, slot, useEventCallback, useMergedRefs } from '@fluentui/react-utilities';
 import type { ExtractSlotProps, Slot, SlotComponentType } from '@fluentui/react-utilities';
-import { getDropdownActionFromKey } from '../utils/dropdownKeyActions';
+import { Escape } from '@fluentui/keyboard-keys';
+import { getDropdownActionFromKey, isComposing } from '../utils/dropdownKeyActions';
 import type { ComboboxBaseState } from './ComboboxBase.types';
 import { isTabKeyEventHandled, markTabKeyEventHandled } from './handledTabKeyEvents';
 import { useSelectOptionOnMoveFocus } from '../hooks/useSelectOptionOnMoveFocus';
@@ -122,6 +123,11 @@ function useTriggerKeydown(
 
     if (action !== 'None' && action !== 'Type' && action !== 'Tab') {
       e.preventDefault();
+    }
+
+    // Escape only cancels the IME composition, so it must not dismiss any parent popups either
+    if (e.key === Escape && isComposing(e)) {
+      e.stopPropagation();
     }
 
     setKeyboardNavigation(true);

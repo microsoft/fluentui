@@ -36,15 +36,15 @@ export function getDropdownActionFromKey(
   const code = e.key;
   const { altKey, ctrlKey, key, metaKey } = e;
 
+  // typing action occurs whether open or closed
+  if (key.length === 1 && code !== keys.Space && !altKey && !ctrlKey && !metaKey) {
+    return 'Type';
+  }
+
   // while an IME (e.g. Korean, Japanese, Chinese input) is composing, Enter commits the text,
   // Escape cancels it and arrow keys move through candidates, so the dropdown must not act on them
   if (isComposing(e)) {
     return 'None';
-  }
-
-  // typing action occurs whether open or closed
-  if (key.length === 1 && code !== keys.Space && !altKey && !ctrlKey && !metaKey) {
-    return 'Type';
   }
 
   // handle opening the dropdown if closed

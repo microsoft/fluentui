@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix(react-tag-picker): do not clear the input on the Enter that commits IME composition",
+  "comment": "fix(react-tag-picker): ignore Enter, ArrowLeft and Backspace while an IME is composing",
   "packageName": "@fluentui/react-tag-picker",
   "email": "venuscwj@naver.com",
   "dependentChangeType": "patch"

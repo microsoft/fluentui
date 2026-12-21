@@ -25,6 +25,11 @@ describe('getDropdownActionFromKey', () => {
     expect(getDropdownActionFromKey(keydown('Enter', { keyCode: 229 }))).toBe('None');
   });
 
+  it('returns Type for a character that starts or continues a composition', () => {
+    expect(getDropdownActionFromKey(keydown('ㅎ', { keyCode: 229 }), { open: false })).toBe('Type');
+    expect(getDropdownActionFromKey(keydown('ㅏ', { isComposing: true, keyCode: 229 }))).toBe('Type');
+  });
+
   it('reads isComposing from nativeEvent for React keyboard events', () => {
     const nativeEvent = keydown('Enter', { isComposing: true });
     const event = {

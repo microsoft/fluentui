@@ -581,6 +581,37 @@ describe('Combobox', () => {
     expect(onOptionSelect).not.toHaveBeenCalled();
   });
 
+  it('opens on the first character typed through an IME', () => {
+    const { getByRole } = render(
+      <Combobox>
+        <Option>Red</Option>
+      </Combobox>,
+    );
+
+    const combobox = getByRole('combobox');
+    fireEvent.keyDown(combobox, { key: 'ㅎ', keyCode: 229 });
+
+    expect(combobox.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it.each([true, false])('does not propagate the Escape that cancels an IME composition (open: %s)', open => {
+    const onParentKeyDown = jest.fn();
+    const onOpenChange = jest.fn();
+
+    const { getByRole } = render(
+      <div onKeyDown={onParentKeyDown}>
+        <Combobox open={open} onOpenChange={onOpenChange}>
+          <Option>Red</Option>
+        </Combobox>
+      </div>,
+    );
+
+    fireEvent.keyDown(getByRole('combobox'), { key: 'Escape', isComposing: true, keyCode: 229 });
+
+    expect(onParentKeyDown).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
   it('does not select a disabled option with the keyboard', () => {
     const { getByTestId, getByRole } = render(
       <Combobox open data-testid="combobox">

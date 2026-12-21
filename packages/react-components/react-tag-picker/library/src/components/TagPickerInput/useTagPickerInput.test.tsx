@@ -321,6 +321,30 @@ describe('useTagPickerInput_unstable', () => {
     expect(findLastFocusable).toHaveBeenCalledWith(group);
   });
 
+  it.each([
+    ['ArrowLeft', ArrowLeft],
+    ['Backspace', Backspace],
+  ])('keeps focus in the input when %s is pressed at the start of it while an IME is composing', (_label, key) => {
+    findLastFocusable.mockReset();
+    const ref = React.createRef<HTMLInputElement>();
+    const { result } = renderHook(() => useTagPickerInput_unstable({}, ref), {
+      wrapper: wrap({ tagPickerGroupRef: { current: document.createElement('div') } }),
+    });
+
+    const event = {
+      key,
+      code: key,
+      nativeEvent: { isComposing: true },
+      currentTarget: { selectionStart: 0, selectionEnd: 0 },
+      preventDefault: jest.fn(),
+    } as unknown as React.KeyboardEvent<HTMLInputElement>;
+    act(() => {
+      result.current.root.onKeyDown?.(event);
+    });
+
+    expect(findLastFocusable).not.toHaveBeenCalled();
+  });
+
   it('forwards keydown events to the user-supplied onKeyDown', () => {
     const userKeyDown = jest.fn();
     const ref = React.createRef<HTMLInputElement>();
