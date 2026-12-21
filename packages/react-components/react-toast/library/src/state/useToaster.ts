@@ -109,8 +109,11 @@ export function useToaster<TElement extends HTMLElement = HTMLDivElement>(
           return;
         }
 
-        callback(e as CustomEvent<ShowToastEventDetail>);
-        forceUpdate();
+        try {
+          callback(e as CustomEvent<ShowToastEventDetail>);
+        } finally {
+          forceUpdate();
+        }
       };
 
       targetDocument.addEventListener(eventType, listener as () => void);

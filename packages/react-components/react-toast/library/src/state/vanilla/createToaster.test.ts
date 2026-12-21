@@ -220,6 +220,36 @@ describe('createToaster', () => {
     expect(onStatusChange).toHaveBeenLastCalledWith(null, expect.objectContaining({ status: 'queued' }));
   });
 
+  it('notifies remaining visible and queued toasts before rethrowing the first dismissal error', () => {
+    const toaster = createToaster({ limit: 2 });
+    const dismissed: string[] = [];
+    const error = new Error('First dismissal failed');
+    for (const toastId of ['first', 'second', 'queued']) {
+      toaster.buildToast(
+        {
+          toastId,
+          onStatusChange: (_, { status }) => {
+            if (status === 'dismissed') {
+              dismissed.push(toastId);
+              if (toastId === 'first') {
+                throw error;
+              }
+              if (toastId === 'second') {
+                throw new Error('Second dismissal failed');
+              }
+            }
+          },
+        },
+        () => null,
+      );
+    }
+
+    expect(() => toaster.dismissAllToasts()).toThrow(error);
+    expect(dismissed).toEqual(['first', 'second', 'queued']);
+    expect(toaster.visibleToasts.size).toBe(0);
+    expect(toaster.toasts.has('queued')).toBe(false);
+  });
+
   it('clears all queued entries even if a dismissed handler throws', () => {
     const toaster = createToaster({ limit: 1 });
     const error = new Error('Dismissed handler failed');
