@@ -67,6 +67,11 @@ export type PresenceDelay = {
 export type BasePresenceParams = PresenceDuration & PresenceEasing & PresenceDelay;
 
 /**
+ * Directional timing parameters shared by single-direction `.In` and `.Out` presence components.
+ */
+export type PresenceDirectionalTiming = Pick<BasePresenceParams, 'duration' | 'easing' | 'delay'>;
+
+/**
  * Common opacity animation parameter for motion components.
  */
 export type AnimateOpacity = {

@@ -1,2 +1,2 @@
 export { Fade, FadeRelaxed, FadeSnappy } from './Fade';
-export type { FadeParams } from './fade-types';
+export type { FadeInParams, FadeOutParams, FadeParams } from './fade-types';

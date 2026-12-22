@@ -1,2 +1,2 @@
 export { Scale, ScaleRelaxed, ScaleSnappy } from './Scale';
-export type { ScaleParams } from './scale-types';
+export type { ScaleInParams, ScaleOutParams, ScaleParams } from './scale-types';

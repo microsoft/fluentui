@@ -1,11 +1,12 @@
 import type { PresenceMotionFn, AtomMotion } from '@fluentui/react-motion';
 import { motionTokens, createPresenceComponent, createPresenceComponentVariant } from '@fluentui/react-motion';
-import type { CollapseParams } from './collapse-types';
+import type { CollapseInParams, CollapseOutParams, CollapseParams } from './collapse-types';
 import { sizeEnterAtom, sizeExitAtom, whitespaceAtom } from './collapse-atoms';
 import { fadeIn, fadeOut } from '../../atoms/fade-atom';
+import { mapDirectionalTimingIn, mapDirectionalTimingOut } from '../mapDirectionalTiming';
 
 /**
- * Defines enter collapse from `fromSize` to measured size and exit collapse from measured size to `toSize`.
+ * Define a presence motion for collapse/expand
  *
  * @param element - The element to apply the collapse motion to
  * @param duration - Time (ms) for the enter transition (expand). Defaults to the `durationNormal` value (200 ms)
@@ -22,9 +23,8 @@ import { fadeIn, fadeOut } from '../../atoms/fade-atom';
  * @param exitOpacityDuration - Time (ms) for the opacity animation during exit. Defaults to `exitSizeDuration` for synchronized timing
  * @param animateOpacity - Whether to animate the opacity. Defaults to `true`
  * @param orientation - The orientation of the size animation. Defaults to `'vertical'` to expand/collapse the height
- * @param fromSize - Size before entering. Defaults to `'0px'`
- * @param toSize - Size after exiting. Defaults to `fromSize`
- * @param outSize - Legacy alias for both endpoints. Prefer `fromSize` (and optionally `toSize`)
+ * @param fromSize - Size before entering (collapsed). Defaults to `'0px'`
+ * @param toSize - Size after exiting (collapsed). Defaults to `fromSize`
  */
 const collapsePresenceFn: PresenceMotionFn<CollapseParams> = ({
   element,
@@ -49,27 +49,17 @@ const collapsePresenceFn: PresenceMotionFn<CollapseParams> = ({
   // Animation controls
   animateOpacity = true,
   orientation = 'vertical',
-  fromSize,
-  toSize,
-  outSize,
+  fromSize = '0px',
+  toSize = fromSize,
 }) => {
-  const resolvedFrom = fromSize ?? outSize ?? '0px';
-  const resolvedTo = toSize ?? outSize ?? resolvedFrom;
-  const measuredSize = orientation === 'horizontal' ? `${element.scrollWidth}px` : `${element.scrollHeight}px`;
+  const inSize = `${orientation === 'horizontal' ? element.scrollWidth : element.scrollHeight}px`;
 
   // ----- ENTER -----
   // The enter transition is an array of up to 3 motion atoms: size, whitespace and opacity.
   // For enter: size expands first, then opacity fades in after staggerDelay
   const enterAtoms: AtomMotion[] = [
     // Apply global delay to size atom - size expansion starts first
-    sizeEnterAtom({
-      orientation,
-      duration: sizeDuration,
-      easing,
-      from: resolvedFrom,
-      to: measuredSize,
-      delay,
-    }),
+    sizeEnterAtom({ orientation, from: fromSize, to: inSize, duration: sizeDuration, easing, delay }),
     whitespaceAtom({ direction: 'enter', orientation, duration: sizeDuration, easing, delay }),
   ];
   // Fade in only if animateOpacity is true. Otherwise, leave opacity unaffected.
@@ -91,8 +81,8 @@ const collapsePresenceFn: PresenceMotionFn<CollapseParams> = ({
       orientation,
       duration: exitSizeDuration,
       easing: exitEasing,
-      from: measuredSize,
-      to: resolvedTo,
+      from: inSize,
+      to: toSize,
       delay: exitDelay + exitStaggerDelay,
     }),
     whitespaceAtom({
@@ -110,8 +100,61 @@ const collapsePresenceFn: PresenceMotionFn<CollapseParams> = ({
   };
 };
 
-/** A React component that applies collapse/expand transitions to its children. */
-export const Collapse = createPresenceComponent(collapsePresenceFn);
+const mapCollapseInParams = (params: CollapseInParams): CollapseParams => {
+  const mapped: CollapseParams = mapDirectionalTimingIn(params);
+  if (params.animateOpacity !== undefined) {
+    mapped.animateOpacity = params.animateOpacity;
+  }
+  if (params.orientation !== undefined) {
+    mapped.orientation = params.orientation;
+  }
+  if (params.fromSize !== undefined) {
+    mapped.fromSize = params.fromSize;
+  }
+  if (params.sizeDuration !== undefined) {
+    mapped.sizeDuration = params.sizeDuration;
+  }
+  if (params.opacityDuration !== undefined) {
+    mapped.opacityDuration = params.opacityDuration;
+  }
+  if (params.staggerDelay !== undefined) {
+    mapped.staggerDelay = params.staggerDelay;
+  }
+  return mapped;
+};
+
+const mapCollapseOutParams = (params: CollapseOutParams): CollapseParams => {
+  const mapped: CollapseParams = mapDirectionalTimingOut(params);
+  if (params.animateOpacity !== undefined) {
+    mapped.animateOpacity = params.animateOpacity;
+  }
+  if (params.orientation !== undefined) {
+    mapped.orientation = params.orientation;
+  }
+  if (params.toSize !== undefined) {
+    mapped.toSize = params.toSize;
+  }
+  if (params.sizeDuration !== undefined) {
+    mapped.exitSizeDuration = params.sizeDuration;
+  }
+  if (params.opacityDuration !== undefined) {
+    mapped.exitOpacityDuration = params.opacityDuration;
+  }
+  if (params.staggerDelay !== undefined) {
+    mapped.exitStaggerDelay = params.staggerDelay;
+  }
+  return mapped;
+};
+
+/**
+ * A React component that applies collapse/expand transitions to its children.
+ * `Collapse.In` expands once on mount from `fromSize` to the element's measured size;
+ * `Collapse.Out` collapses once from the element's measured size to `toSize`.
+ */
+export const Collapse = createPresenceComponent(collapsePresenceFn, {
+  mapInParams: mapCollapseInParams,
+  mapOutParams: mapCollapseOutParams,
+});
 
 export const CollapseSnappy = createPresenceComponentVariant(Collapse, {
   duration: motionTokens.durationFast,
