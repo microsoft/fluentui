@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "chore(react-calendar-compat): migrate Slide motion params from out* to from*",
+  "packageName": "@fluentui/react-calendar-compat",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "patch"
+}

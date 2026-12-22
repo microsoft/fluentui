@@ -47,24 +47,24 @@ export const DirectionalSlideIn = React.forwardRef<HTMLElement, DirectionalSlide
     children,
   } = props;
 
-  let outX = '0px';
-  let outY = '0px';
+  let fromX = '0px';
+  let fromY = '0px';
   const distance = animateBackwards ? `-${SLIDE_DISTANCE}` : SLIDE_DISTANCE;
   if (animationDirection === AnimationDirection.Horizontal) {
-    outX = distance;
+    fromX = distance;
   } else {
-    outY = distance;
+    fromY = distance;
   }
 
   // `Slide.In`'s `useChildElement` will further merge its motion ref on top.
   const childWithRef = useChildWithMergedRef(children, ref);
 
-  // `Slide.In` bakes `outY` into its atoms at mount and `replayKey` only replays them, so a
+  // `Slide.In` bakes `fromY` into its atoms at mount and `replayKey` only replays them, so a
   // direction flip needs a remount. Same-direction navigations keep the key and reuse the DOM.
   const directionKey = animateBackwards ? 'back' : 'fwd';
 
   return (
-    <Slide.In key={directionKey} duration={duration} easing={easing} outX={outX} outY={outY} replayKey={replayKey}>
+    <Slide.In key={directionKey} duration={duration} easing={easing} fromX={fromX} fromY={fromY} replayKey={replayKey}>
       {childWithRef}
     </Slide.In>
   );
