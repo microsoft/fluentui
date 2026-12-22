@@ -29,13 +29,11 @@ describe('MenuList', () => {
 
   it('should not focus the item under a resting mouse again after the keyboard moved the focus', () => {
     mount(
-      <div style={{ width: 'max-content', border: '1px solid black', paddingTop: 4, paddingBottom: 4 }}>
-        <MenuList>
-          <MenuItem>Cut</MenuItem>
-          <MenuItem>Paste</MenuItem>
-          <MenuItem>Edit</MenuItem>
-        </MenuList>
-      </div>,
+      <MenuList>
+        <MenuItem>Cut</MenuItem>
+        <MenuItem>Paste</MenuItem>
+        <MenuItem>Edit</MenuItem>
+      </MenuList>,
     );
     // The first mouse event of a page has a movement of 0, because there is no earlier position.
     cy.get('body').realMouseMove(0, 0, { position: 'topLeft' });
