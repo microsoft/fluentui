@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: MenuItem no longer takes the focus back when the list scrolls under a resting mouse in WebKit",
+  "packageName": "@fluentui/react-menu",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

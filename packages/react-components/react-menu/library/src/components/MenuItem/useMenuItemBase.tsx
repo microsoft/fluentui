@@ -72,7 +72,12 @@ export const useMenuItemBase_unstable = (
           }
         }),
         onMouseMove: useEventCallback(event => {
-          if (event.currentTarget.ownerDocument.activeElement !== event.currentTarget) {
+          // WebKit also dispatches a `mousemove`, with a movement of 0, when the list scrolls under a resting mouse, such as
+          // with the arrow keys. The focus stays where the keyboard moved it then. Events from scripts have a movement of 0
+          // too, unless they set one.
+          const { isTrusted, movementX, movementY } = event.nativeEvent;
+          const isResting = isTrusted && movementX === 0 && movementY === 0;
+          if (!isResting && event.currentTarget.ownerDocument.activeElement !== event.currentTarget) {
             innerRef.current?.focus();
           }
 
