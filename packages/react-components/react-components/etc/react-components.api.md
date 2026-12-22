@@ -33,6 +33,7 @@ import { AccordionItemState } from '@fluentui/react-accordion';
 import { AccordionItemValue } from '@fluentui/react-accordion';
 import { AccordionPanel } from '@fluentui/react-accordion';
 import { accordionPanelClassNames } from '@fluentui/react-accordion';
+import { AccordionPanelCollapseMotionParams } from '@fluentui/react-accordion';
 import { AccordionPanelProps } from '@fluentui/react-accordion';
 import { AccordionPanelSlots } from '@fluentui/react-accordion';
 import { AccordionPanelState } from '@fluentui/react-accordion';
@@ -2105,6 +2106,8 @@ export { AccordionItemValue }
 export { AccordionPanel }
 
 export { accordionPanelClassNames }
+
+export { AccordionPanelCollapseMotionParams }
 
 export { AccordionPanelProps }
 
