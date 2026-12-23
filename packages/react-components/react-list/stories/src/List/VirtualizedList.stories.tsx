@@ -1,6 +1,7 @@
 import * as React from 'react';
-import type { JSXElement } from '@fluentui/react-components';
-import { FixedSizeList } from 'react-window';
+import type { ForwardRefComponent, JSXElement } from '@fluentui/react-components';
+import { List as VirtualList } from 'react-window';
+import type { RowComponentProps } from 'react-window';
 import { List, ListItem } from '@fluentui/react-components';
 import { tokens, Text, makeResetStyles } from '@fluentui/react-components';
 
@@ -207,27 +208,30 @@ const useTextStyle = makeResetStyles({
   color: tokens.colorNeutralForeground1,
 });
 
-const CountriesList = React.forwardRef<HTMLUListElement>((props: React.ComponentProps<typeof List>, ref) => (
-  <List aria-label="Countries" tabIndex={0} {...props} ref={ref} />
+const CountriesList: ForwardRefComponent<React.ComponentPropsWithoutRef<'div'>> = React.forwardRef((props, ref) => (
+  <List aria-label="Countries" tabIndex={0} {...props} as="div" ref={ref} />
 ));
 
-export const VirtualizedList = (): JSXElement => {
+const Row = ({ index, style, ariaAttributes, countries: data }: RowComponentProps<{ countries: string[] }>) => {
   const textStyle = useTextStyle();
   return (
-    <FixedSizeList
-      height={400}
-      itemCount={countries.length}
-      itemSize={20}
-      width="100%"
-      itemData={countries}
-      outerElementType={CountriesList}
-    >
-      {({ index, style, data }) => (
-        <ListItem style={style} aria-setsize={countries.length} aria-posinset={index + 1}>
-          <Text className={textStyle}>{data[index]}</Text>
-        </ListItem>
-      )}
-    </FixedSizeList>
+    <ListItem as="div" style={style} {...ariaAttributes}>
+      <Text className={textStyle}>{data[index]}</Text>
+    </ListItem>
+  );
+};
+
+export const VirtualizedList = (): JSXElement => {
+  return (
+    <VirtualList
+      // react-window forwards DOM props and the ref, but only types intrinsic tag names.
+      tagName={CountriesList as unknown as 'div'}
+      rowComponent={Row}
+      rowCount={countries.length}
+      rowHeight={20}
+      rowProps={{ countries }}
+      style={{ height: 400, width: '100%' }}
+    />
   );
 };
 
@@ -238,11 +242,19 @@ VirtualizedList.parameters = {
         'When creating a list of large size, one way of making sure you are getting the best performance',
         'is to use virtualization. In this example we are leveraging the `react-window` package.',
         '',
+        'This example uses `react-window@^2.3.0`, which requires React 18 or 19. For older React versions,',
+        'install `react-window@1` and `@types/react-window@1` and use the',
+        '[v1 `FixedSizeList` API](https://react-window-v1.vercel.app/#/api/FixedSizeList) instead:',
+        '`height`, `itemCount`, `itemSize`, `itemData`, `outerElementType`, and a child row renderer',
+        'replace v2 container sizing, `rowCount`, `rowHeight`, `rowProps`, `tagName`, and `rowComponent`.',
+        '',
         'Please note that if the virtualized list contains non-actionable list items, scrolling should be achieved',
         'by using the `tabIndex={0}` property on the List.',
         '',
-        '> ⚠️ _It is important to manually set `aria-setsize` and `aria-posinset` attributes on the list items, since_',
-        '_the virualization will only render the visible items. Relying on the DOM state for these attributes will not work._',
+        "> ⚠️ _Forward the row renderer's `ariaAttributes` to each `ListItem`. These include `aria-setsize` and_",
+        '_`aria-posinset`, which describe the full list even though only visible items are rendered._',
+        '',
+        "Render the List and its items as `div` elements so react-window's sizing element is not placed inside a native `ul`.",
       ].join('\n'),
     },
   },
