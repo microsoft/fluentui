@@ -1,6 +1,6 @@
 import * as path from 'path';
 import { cleanTask } from 'just-scripts';
-import * as glob from 'glob';
+import { globSync } from 'glob';
 
 export const clean = cleanTask({
   paths: [
@@ -13,6 +13,6 @@ export const clean = cleanTask({
     'lib-es2015', // Keep this in clean for actually cleaning up legacy content.
     'coverage',
     'src/**/*.scss.ts',
-    ...glob.sync('*.tsbuildinfo', { dot: true }),
+    ...globSync('*.tsbuildinfo', { dot: true }),
   ].map(p => path.join(process.cwd(), p)),
 });

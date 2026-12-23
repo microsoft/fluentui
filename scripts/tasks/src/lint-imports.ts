@@ -4,7 +4,7 @@ import * as path from 'path';
 import { findGitRoot, getAllPackageInfo } from '@fluentui/scripts-monorepo';
 import { readConfig } from '@fluentui/scripts-utils';
 import chalk from 'chalk';
-import * as glob from 'glob';
+import { globSync } from 'glob';
 
 function processArgs() {
   const argv = process.argv.slice(2);
@@ -130,7 +130,7 @@ function lintImports(
   });
 
   function lintSource() {
-    const files = glob.sync(path.join(sourcePath, '**/*.{ts,tsx}'));
+    const files = globSync('**/*.{ts,tsx}', { cwd: sourcePath, absolute: true });
     const importErrors: ImportErrors = {
       pathAbsolute: { count: 0, matches: {} },
       pathNotFile: { count: 0, matches: {} },
@@ -276,7 +276,7 @@ function lintImports(
       const isScss = importPath.endsWith('.scss');
       // Shadow DOM stories are just for manual review/testing
       // and not published to the doc site.
-      const isShadowDomExample = filePath.includes('ShadowDOM/ShadowDOM.');
+      const isShadowDomExample = filePath.split(path.sep).join(path.posix.sep).includes('ShadowDOM/ShadowDOM.');
 
       const isExcluded = isScss || isShadowDomExample;
 

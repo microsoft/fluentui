@@ -1,5 +1,51 @@
 import { CommandParser, CommandParserResult, yargsParse } from '../../command';
 import { Ok } from '../../helpers/result';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { dirname, join } from 'path';
+
+describe('configuration file discovery', () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'codemods-config-'));
+    jest.spyOn(process, 'cwd').mockReturnValue(root);
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  function writeConfig(file: string) {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(
+      join(root, file),
+      JSON.stringify({ stringFilters: ['selected'], regexFilters: [], includeMods: true }),
+    );
+  }
+
+  it('loads one nested config while ignoring node_modules', () => {
+    writeConfig('nested/modConfig.json');
+    writeConfig('node_modules/dependency/modConfig.json');
+    const result = new CommandParser().parseArgs(['--config']);
+    expect(result.shouldExit).toBe(false);
+    expect(result.modsFilter({ name: 'selected', run: () => Ok({ logs: [] }) })).toBe(true);
+    expect(result.modsFilter({ name: 'other', run: () => Ok({ logs: [] }) })).toBe(false);
+  });
+
+  it.each(['missing', 'ambiguous'])('reports a %s config instead of running mods', kind => {
+    if (kind === 'ambiguous') {
+      writeConfig('modConfig.json');
+      writeConfig('nested/modConfig.json');
+    }
+    expect(new CommandParser().parseArgs(['--config']).shouldExit).toBe(true);
+    expect(console.log).toHaveBeenCalledWith({
+      error: new Error('Error, could not locate correct config file.'),
+    });
+  });
+});
 
 describe('command parser', () => {
   describe('when called with a single argument', () => {

@@ -20,11 +20,11 @@ describe(`#utils`, () => {
           root: 'proj-a',
         },
         paths: {
-          actualDir: 'proj-a/dist/vrt/actual',
-          baselineDir: 'proj-a/src/__snapshots__',
-          diffDir: 'proj-a/dist/vrt/diff',
-          outputBaselineDir: 'proj-a/dist/vrt/baseline',
-          outputPath: 'proj-a/dist/vrt',
+          actualDir: join('proj-a', 'dist/vrt/actual'),
+          baselineDir: join('proj-a', 'src/__snapshots__'),
+          diffDir: join('proj-a', 'dist/vrt/diff'),
+          outputBaselineDir: join('proj-a', 'dist/vrt/baseline'),
+          outputPath: join('proj-a', 'dist/vrt'),
         },
       };
       expect(actual).toEqual(expected);

@@ -79,6 +79,14 @@ npx <tarFileName>
 
 ## Notes
 
+File discovery searches the project root and its subdirectories, excluding
+`node_modules` and hidden directories when finding `tsconfig.json` or
+`modConfig.json`. Exactly one `modConfig.json` must match when using `-c`.
+Mod files are loaded in alphabetical order.
+
+The published CLI keeps Node 18-compatible dependencies. Glob 10 and ts-morph 25
+are retained because newer dependency chains require Node 20 or later.
+
 ts-morph:
 
 - ts-morph does most of the heavy lifting. Don't be afraid to use it directly rather than trying to abstract into a utility.

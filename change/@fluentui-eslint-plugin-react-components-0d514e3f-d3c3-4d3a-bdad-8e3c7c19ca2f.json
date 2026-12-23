@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "Update lint tools while preserving support for Node 22.0.",
+  "packageName": "@fluentui/eslint-plugin-react-components",
+  "email": "223556219+Copilot@users.noreply.github.com"
+}
