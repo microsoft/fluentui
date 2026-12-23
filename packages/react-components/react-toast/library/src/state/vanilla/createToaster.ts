@@ -109,22 +109,34 @@ export function createToaster(options: Partial<ToasterOptions>): {
       return;
     }
 
-    visibleToasts.delete(toastId);
+    toasts.get(toastId)?.close();
   };
 
   /**
    * Dismisses all toasts and clears the queue
    */
   const dismissAllToasts = () => {
+    const dismissed = Array.from(visibleToasts, id => toasts.get(id));
     visibleToasts.clear();
     // Remove all queued entries before invoking consumer callbacks, which can throw or dispatch new toasts.
-    const queued = queue.all().map(toastId => {
-      const toast = toasts.get(toastId);
+    for (const toastId of queue.all()) {
+      dismissed.push(toasts.get(toastId));
       toasts.delete(toastId);
-      return toast;
-    });
+    }
     queue.clear();
-    queued.forEach(notifyToastDismissed);
+
+    // Finish notifying the batch before propagating the first callback error.
+    let firstError: { value: unknown } | undefined;
+    for (const toast of dismissed) {
+      try {
+        notifyToastDismissed(toast);
+      } catch (error) {
+        firstError ??= { value: error };
+      }
+    }
+    if (firstError) {
+      throw firstError.value;
+    }
   };
 
   /**
@@ -161,13 +173,12 @@ export function createToaster(options: Partial<ToasterOptions>): {
     const close = () => {
       const toast = toasts.get(toastId);
       // An id can be reused once its toast is dismissed. Only act on the toast this callback was created for.
-      if (!toast || toast.order !== order) {
+      if (!toast || toast.order !== order || !visibleToasts.delete(toastId)) {
         return;
       }
 
-      visibleToasts.delete(toastId);
       onUpdate();
-      toast.onStatusChange?.(null, { status: 'dismissed', ...toast });
+      notifyToastDismissed(toast);
     };
 
     const remove = () => {
