@@ -95,6 +95,30 @@ describe('Calendar', () => {
       expect(document.activeElement).toBe(screen.getByText('Menu item'));
     });
 
+    it('leaves the focus in another modal in a shadow root that took it in the meantime', async () => {
+      const focusCalendar = renderCalendar(calendar => (
+        <>
+          <button>Field</button>
+          {calendar}
+          <div data-testid="host" />
+        </>
+      ));
+
+      const shadowRoot = screen.getByTestId('host').attachShadow({ mode: 'open' });
+      const modal = document.createElement('div');
+      modal.setAttribute('role', 'alertdialog');
+      modal.setAttribute('aria-modal', 'true');
+      const button = modal.appendChild(document.createElement('button'));
+      shadowRoot.appendChild(modal);
+
+      screen.getByText('Field').focus();
+      focusCalendar();
+      button.focus();
+
+      await nextFrame();
+      expect(shadowRoot.activeElement).toBe(button);
+    });
+
     it('moves the focus to the calendar when an element outside of a modal took it in the meantime', async () => {
       const focusCalendar = renderCalendar(calendar => (
         <>

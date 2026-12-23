@@ -2,7 +2,13 @@
 
 import * as React from 'react';
 import { Backspace, Enter, Escape, PageDown, PageUp, Space } from '@fluentui/keyboard-keys';
-import { elementContains, useControllableState, useMergedRefs } from '@fluentui/react-utilities';
+import {
+  elementContains,
+  getParent,
+  isHTMLElement,
+  useControllableState,
+  useMergedRefs,
+} from '@fluentui/react-utilities';
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import {
   addMonths,
@@ -105,14 +111,29 @@ function useVisibilityState({
 }
 
 /**
- * Gets the modals around the focused element, also when it is in a portal of the modal, such as the popover of a Menu
+ * Gets the modals around the focused element. Follows shadow roots and portals, such as the popover of a Menu.
  */
-function getFocusedModals(targetDocument: Document | undefined): Element[] {
-  const activeElement = targetDocument?.activeElement ?? null;
+function getFocusedModals(targetDocument: Document | undefined): Node[] {
+  let activeElement = targetDocument?.activeElement;
+  while (activeElement?.shadowRoot?.activeElement) {
+    activeElement = activeElement.shadowRoot.activeElement;
+  }
 
-  return Array.from(targetDocument?.querySelectorAll('[aria-modal="true"]') ?? []).filter(modal =>
-    elementContains(modal, activeElement),
-  );
+  const modals: Node[] = [];
+  const visited = new Set<Node>();
+  let node: Node | null = activeElement ?? null;
+  while (node) {
+    if (isHTMLElement(node) && node.getAttribute('aria-modal') === 'true') {
+      modals.push(node);
+    }
+
+    // As in elementContains(), a second visit skips the virtual parent, to prevent an infinite loop
+    const skipVirtual = visited.has(node);
+    visited.add(node);
+    node = getParent(node, { skipVirtual });
+  }
+
+  return modals;
 }
 
 function useFocusLogic({ componentRef }: CalendarProps, isDayPickerVisible: boolean, isMonthPickerVisible: boolean) {
