@@ -5,7 +5,7 @@ import { sizeEnterAtom, sizeExitAtom, whitespaceAtom } from './collapse-atoms';
 import { fadeIn, fadeOut } from '../../atoms/fade-atom';
 
 /**
- * Define a presence motion for collapse/expand
+ * Defines enter collapse from `fromSize` to measured size and exit collapse from measured size to `toSize`.
  *
  * @param element - The element to apply the collapse motion to
  * @param duration - Time (ms) for the enter transition (expand). Defaults to the `durationNormal` value (200 ms)
@@ -22,7 +22,9 @@ import { fadeIn, fadeOut } from '../../atoms/fade-atom';
  * @param exitOpacityDuration - Time (ms) for the opacity animation during exit. Defaults to `exitSizeDuration` for synchronized timing
  * @param animateOpacity - Whether to animate the opacity. Defaults to `true`
  * @param orientation - The orientation of the size animation. Defaults to `'vertical'` to expand/collapse the height
- * @param outSize - Size for the out state (collapsed). Defaults to `'0px'`
+ * @param fromSize - Size before entering. Defaults to `'0px'`
+ * @param toSize - Size after exiting. Defaults to `fromSize`
+ * @param outSize - Legacy alias for both endpoints. Prefer `fromSize` (and optionally `toSize`)
  */
 const collapsePresenceFn: PresenceMotionFn<CollapseParams> = ({
   element,
@@ -47,14 +49,27 @@ const collapsePresenceFn: PresenceMotionFn<CollapseParams> = ({
   // Animation controls
   animateOpacity = true,
   orientation = 'vertical',
-  outSize = '0px',
+  fromSize,
+  toSize,
+  outSize,
 }) => {
+  const resolvedFrom = fromSize ?? outSize ?? '0px';
+  const resolvedTo = toSize ?? outSize ?? resolvedFrom;
+  const measuredSize = orientation === 'horizontal' ? `${element.scrollWidth}px` : `${element.scrollHeight}px`;
+
   // ----- ENTER -----
   // The enter transition is an array of up to 3 motion atoms: size, whitespace and opacity.
   // For enter: size expands first, then opacity fades in after staggerDelay
   const enterAtoms: AtomMotion[] = [
     // Apply global delay to size atom - size expansion starts first
-    sizeEnterAtom({ orientation, duration: sizeDuration, easing, element, outSize, delay }),
+    sizeEnterAtom({
+      orientation,
+      duration: sizeDuration,
+      easing,
+      from: resolvedFrom,
+      to: measuredSize,
+      delay,
+    }),
     whitespaceAtom({ direction: 'enter', orientation, duration: sizeDuration, easing, delay }),
   ];
   // Fade in only if animateOpacity is true. Otherwise, leave opacity unaffected.
@@ -76,9 +91,9 @@ const collapsePresenceFn: PresenceMotionFn<CollapseParams> = ({
       orientation,
       duration: exitSizeDuration,
       easing: exitEasing,
-      element,
+      from: measuredSize,
+      to: resolvedTo,
       delay: exitDelay + exitStaggerDelay,
-      outSize,
     }),
     whitespaceAtom({
       direction: 'exit',
