@@ -359,7 +359,7 @@ The Field itself is not interactive. The wrapped component has the same interact
 - **Attributes**
   - The following are applied by `useFieldControlProps` or passed to the child render function:
     - `id={generatedChildID}` - if the label is present, and the child doesn't have an `id` already.
-    - `aria-labelledby={label.id}` - if the label is present. ONLY added if the child is NOT a control that supports being the target of `label.htmlFor`.
+    - `aria-labelledby={label.id}` - if the label is present, and the child doesn't have an `aria-label` already. ONLY added if the child is NOT a control that supports being the target of `label.htmlFor`.
     - `aria-describedby={validationMessage.id + ' ' + hint.id}` - if the validationMessage and/or hint are present.
     - if validationMessage is present, unless validationState set to something _other than_ `error`, sets ONE of:
       - `invalid={true}` - if the control supports the `invalid` prop

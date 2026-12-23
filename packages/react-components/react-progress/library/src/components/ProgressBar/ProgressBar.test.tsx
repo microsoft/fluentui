@@ -108,6 +108,16 @@ describe('ProgressBar', () => {
     expect(progressbar.getAttribute('aria-labelledby')).toEqual(label.id);
     expect(progressbar.getAttribute('aria-describedby')).toEqual(message.id + ' test-describedby');
   });
+
+  it('keeps its own aria-label inside a Field', () => {
+    const result = render(
+      <Field label="Test label">
+        <ProgressBar aria-label="Own label" />
+      </Field>,
+    );
+
+    expect(result.getByRole('progressbar', { name: 'Own label' }).hasAttribute('aria-labelledby')).toBe(false);
+  });
 });
 
 describe('ProgressBar DOM attributes', () => {

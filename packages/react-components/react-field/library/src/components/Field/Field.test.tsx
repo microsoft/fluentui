@@ -92,6 +92,26 @@ describe('Field', () => {
     expect(group.getAttribute('aria-labelledby')).toBe(label.id);
   });
 
+  it('keeps the name of a group that has its own aria-label', () => {
+    const result = render(
+      <Field label="Test label">
+        <TestGroup aria-label="Own label" />
+      </Field>,
+    );
+
+    expect(result.getByRole('group', { name: 'Own label' }).hasAttribute('aria-labelledby')).toBe(false);
+  });
+
+  it('keeps the name of a control that has its own aria-label and an id that does not match the label.htmlFor', () => {
+    const result = render(
+      <Field label="Test label">
+        <TestInput id="test-id" aria-label="Own label" />
+      </Field>,
+    );
+
+    expect(result.getByRole('textbox', { name: 'Own label' }).hasAttribute('aria-labelledby')).toBe(false);
+  });
+
   it('adds a required asterisk * to the label when required is set', () => {
     const result = render(
       <Field label="Test label" required>
