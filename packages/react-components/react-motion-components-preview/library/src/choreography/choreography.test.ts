@@ -1092,5 +1092,46 @@ describe('choreography POJO builders and lowering', () => {
       );
       expect(clearedByUndefined[1].reducedMotion?.fill).toBe('forwards');
     });
+
+    it('normalizes own reducedMotion.delay: undefined to 0 and preserves fallback keyframes on inverted companions', () => {
+      // Parallel atoms with normal delays [0, 100] and reduced overrides [50, undefined]:
+      // own `delay: undefined` resets playback delay to 0, inverting reduced-motion order (step 2 at 0ms before step 1 at 50ms).
+      // Own `keyframes: undefined` must fall back to the atom's normal keyframes on the emitted reduced-only companion.
+      const resolved = resolveChoreography([
+        {
+          keyframes: [{ opacity: 0 }, { opacity: 1 }],
+          duration: 100,
+          delay: 0,
+          fill: 'both',
+          reducedMotion: { duration: 10, delay: 50, fill: 'both', keyframes: undefined },
+        },
+        {
+          keyframes: [{ opacity: 1 }, { opacity: 0.25 }],
+          duration: 100,
+          delay: 100,
+          fill: 'both',
+          reducedMotion: { duration: 10, delay: undefined, fill: 'both', keyframes: undefined },
+        },
+      ]);
+
+      expect(resolved).toHaveLength(4);
+      // Normal entries keep normal order with no-op reducedMotion.
+      expect(resolved[0].delay).toBe(0);
+      expect(resolved[0].reducedMotion?.keyframes).toEqual([]);
+      expect(resolved[1].delay).toBe(100);
+      expect(resolved[1].reducedMotion?.keyframes).toEqual([]);
+
+      // Reduced-only companions emit step 2 (delay normalized to 0) before step 1 (delay 50, backwards fill stripped),
+      // with both materializing their fallback normal keyframes instead of `undefined`.
+      expect(resolved[2].keyframes).toEqual([]);
+      expect(resolved[2].reducedMotion?.delay).toBeUndefined();
+      expect(resolved[2].reducedMotion?.fill).toBe('both');
+      expect(resolved[2].reducedMotion?.keyframes).toEqual([{ opacity: 1 }, { opacity: 0.25 }]);
+
+      expect(resolved[3].keyframes).toEqual([]);
+      expect(resolved[3].reducedMotion?.delay).toBe(50);
+      expect(resolved[3].reducedMotion?.fill).toBe('forwards');
+      expect(resolved[3].reducedMotion?.keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+    });
   });
 });

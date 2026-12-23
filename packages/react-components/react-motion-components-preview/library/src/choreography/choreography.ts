@@ -728,12 +728,15 @@ function applyAtomTiming(
 
   const needsChoreographyReducedDelay = isChoreographed || origin > 0;
   const shouldClampReducedIterations = !Number.isFinite(iterations) && atom.reducedMotion?.iterations === undefined;
-  const reducedStartTime =
-    atom.reducedMotion?.delay !== undefined
-      ? numericAtomDelay(atom.reducedMotion.delay)
-      : needsChoreographyReducedDelay
-      ? 0
-      : totalDelay;
+  const hasOwnReducedDelay =
+    atom.reducedMotion !== undefined && Object.prototype.hasOwnProperty.call(atom.reducedMotion, 'delay');
+  const reducedStartTime = hasOwnReducedDelay
+    ? atom.reducedMotion!.delay !== undefined
+      ? numericAtomDelay(atom.reducedMotion!.delay)
+      : 0
+    : needsChoreographyReducedDelay
+    ? 0
+    : totalDelay;
 
   let reducedMotion: AtomMotion['reducedMotion'];
   if (needsChoreographyReducedDelay || shouldClampReducedIterations) {
@@ -1067,10 +1070,13 @@ function normalizeNormalFills(orderedEntries: readonly LoweredEntry[]): LoweredE
 
 function buildEffectiveReducedOptions(atom: AtomMotion): NonNullable<AtomMotion['reducedMotion']> {
   const { keyframes, reducedMotion, target: _t, ...normalOptions } = atom;
-  return {
+  const merged = {
     ...normalOptions,
-    keyframes,
     ...(reducedMotion ?? { duration: DEFAULT_REDUCED_MOTION_DURATION }),
+  };
+  return {
+    ...merged,
+    keyframes: merged.keyframes ?? keyframes,
   };
 }
 
@@ -1309,7 +1315,7 @@ function normalizeReducedMotionFills(entries: readonly LoweredEntry[]): AtomMoti
  *   (including `'auto'`).
  * - Strips backwards fill (`'both' -> 'forwards'`, `'backwards' -> 'none'`) on strictly later steps targeting the
  *   same `(canonicalTarget, pseudoElement, canonicalLonghand)` at positive start times, expanding standard CSS
- *   shorthands (e.g. `margin` -> `marginTop`/`marginRight`/`marginBottom`/`marginLeft`) and splitting mixed atoms
+ *   shorthands (e.g. `margin` to `marginTop`/`marginRight`/`marginBottom`/`marginLeft`) and splitting mixed atoms
  *   so fresh properties retain their authored fill. Rejects unsupported `all` keyframes, partial shorthand overlaps
  *   that require splitting backwards fill (e.g. `marginLeft` followed by `margin` with backwards fill), and mixed
  *   physical/logical box-family steps whose overlap depends on computed writing mode.
