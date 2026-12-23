@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useEventCallback, useMergedRefs } from '@fluentui/react-utilities';
 import { useFocusFinders, useFocusedElementChange } from '@fluentui/react-tabster';
 import { presenceMotionSlot } from '@fluentui/react-motion';
-import { Collapse } from '@fluentui/react-motion-components-preview';
+import { TreeCollapseMotion } from './TreeCollapseMotion';
 import type { TreeBaseProps, TreeBaseState, TreeProps, TreeState } from './Tree.types';
 import { createNextOpenItems, useControllableOpenItems } from '../../hooks/useControllableOpenItems';
 import { createNextNestedCheckedItems, useNestedCheckedItems } from './useNestedControllableCheckedItems';
@@ -36,9 +36,9 @@ export const useTree_unstable = (props: TreeProps, ref: React.Ref<HTMLElement>):
     return {
       ...state,
       // eslint-disable-next-line @typescript-eslint/no-deprecated
-      components: { ...state.components, collapseMotion: Collapse },
+      components: { ...state.components, collapseMotion: TreeCollapseMotion },
       collapseMotion: presenceMotionSlot(collapseMotion, {
-        elementType: Collapse,
+        elementType: TreeCollapseMotion,
         defaultProps: {
           visible: state.open,
           unmountOnExit: true,
@@ -52,7 +52,7 @@ export const useTree_unstable = (props: TreeProps, ref: React.Ref<HTMLElement>):
     appearance,
     size,
     // eslint-disable-next-line @typescript-eslint/no-deprecated
-    components: { ...state.components, collapseMotion: Collapse },
+    components: { ...state.components, collapseMotion: TreeCollapseMotion },
     collapseMotion: undefined,
   };
 };

@@ -12,9 +12,16 @@ type MultiSelectValue = NonNullable<CheckboxProps['checked']>;
 type SingleSelectValue = NonNullable<RadioProps['checked']>;
 export type TreeSelectionValue = MultiSelectValue | SingleSelectValue;
 
+export type TreeCollapseMotionParams = CollapseParams & {
+  /**
+   * @deprecated Use `fromSize` (and optionally `toSize` for asymmetric exit) instead.
+   */
+  outSize?: string;
+};
+
 export type TreeSlots = {
   root: Slot<'div'>;
-  collapseMotion?: Slot<PresenceMotionSlotProps<CollapseParams>>;
+  collapseMotion?: Slot<PresenceMotionSlotProps<TreeCollapseMotionParams>>;
 };
 
 /**

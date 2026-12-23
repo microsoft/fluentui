@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat(react-tree): export TreeCollapseMotionParams with temporal presence props and deprecated outSize alias",
+  "packageName": "@fluentui/react-tree",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "patch"
+}

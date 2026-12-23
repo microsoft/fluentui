@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat(react-dialog): export DialogSurfaceMotionParams and DialogBackdropMotionParams with temporal presence props and deprecated out* aliases",
+  "packageName": "@fluentui/react-dialog",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "patch"
+}

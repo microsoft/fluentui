@@ -6,16 +6,23 @@ import type { ComponentProps, ComponentState, JSXElement, Slot } from '@fluentui
 import type { DialogContextValue, DialogSurfaceContextValue } from '../../contexts';
 import type { DialogSurfaceElement } from '../DialogSurface/DialogSurface.types';
 
+export type DialogSurfaceMotionParams = ScaleParams & {
+  /**
+   * @deprecated Use `fromScale` (and optionally `toScale` for asymmetric exit) instead.
+   */
+  outScale?: number;
+};
+
 export type DialogSlots = {
   /**
    * For more information refer to the [Motion docs page](https://react.fluentui.dev/?path=/docs/motion-motion-slot--docs).
    *
    */
-  surfaceMotion: Slot<PresenceMotionSlotProps<ScaleParams>>;
+  surfaceMotion: Slot<PresenceMotionSlotProps<DialogSurfaceMotionParams>>;
 };
 
 export type InternalDialogSlots = {
-  surfaceMotion: NonNullable<Slot<PresenceMotionSlotProps<ScaleParams>>>;
+  surfaceMotion: NonNullable<DialogSlots['surfaceMotion']>;
 };
 
 export type DialogOpenChangeEvent = DialogOpenChangeData['event'];

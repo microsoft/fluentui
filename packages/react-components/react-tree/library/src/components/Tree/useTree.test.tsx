@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { renderHook } from '@testing-library/react-hooks';
-import { Collapse } from '@fluentui/react-motion-components-preview';
 import { Tree } from './Tree';
+import { TreeCollapseMotion } from './TreeCollapseMotion';
 import { useTree_unstable } from './useTree';
 import { TreeItem } from '../TreeItem/TreeItem';
 import { TreeItemLayout } from '../TreeItemLayout/TreeItemLayout';
@@ -32,7 +32,7 @@ describe('useTree_unstable', () => {
     expect(result.current.open).toBe(true);
     expect(result.current.contextType).toBe('subtree');
     // eslint-disable-next-line @typescript-eslint/no-deprecated
-    expect(result.current.components.collapseMotion).toBe(Collapse);
+    expect(result.current.components.collapseMotion).toBe(TreeCollapseMotion);
     expect(result.current.collapseMotion).toBeDefined();
   });
 });
