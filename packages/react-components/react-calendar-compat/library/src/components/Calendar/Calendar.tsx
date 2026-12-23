@@ -23,7 +23,6 @@ import type { ICalendarMonth } from '../CalendarMonth/CalendarMonth.types';
 import type { CalendarProps } from './Calendar.types';
 
 const MIN_SIZE_FORCE_OVERLAY = 440;
-const MODAL_SELECTOR = '[aria-modal="true"]';
 
 const defaultWorkWeekDays: DayOfWeek[] = [
   DayOfWeek.Monday,
@@ -105,6 +104,17 @@ function useVisibilityState({
   return [isMonthPickerVisible, isDayPickerVisible, toggleDayMonthPickerVisibility] as const;
 }
 
+/**
+ * Gets the modals around the focused element, also when it is in a portal of the modal, such as the popover of a Menu
+ */
+function getFocusedModals(targetDocument: Document | undefined): Element[] {
+  const activeElement = targetDocument?.activeElement ?? null;
+
+  return Array.from(targetDocument?.querySelectorAll('[aria-modal="true"]') ?? []).filter(modal =>
+    elementContains(modal, activeElement),
+  );
+}
+
 function useFocusLogic({ componentRef }: CalendarProps, isDayPickerVisible: boolean, isMonthPickerVisible: boolean) {
   const rootRef = React.useRef<HTMLDivElement>(null);
   const dayPicker = React.useRef<ICalendarDay>(null);
@@ -119,22 +129,20 @@ function useFocusLogic({ componentRef }: CalendarProps, isDayPickerVisible: bool
       return;
     }
 
-    const previouslyFocused = targetDocument?.activeElement ?? null;
-    const hadFocus = previouslyFocused !== targetDocument?.body;
-    // The modals around the element that has the focus now, also through a portal, such as the popover of a Menu
-    const previousModals = Array.from(targetDocument?.querySelectorAll(MODAL_SELECTOR) ?? []).filter(modal =>
-      elementContains(modal, previouslyFocused),
-    );
+    const hadFocus = targetDocument?.activeElement !== targetDocument?.body;
+    const previousModals = getFocusedModals(targetDocument);
 
     focusAsync(
       {
         focus: () => {
-          const modal = targetDocument?.activeElement?.closest(MODAL_SELECTOR);
+          const otherModal = getFocusedModals(targetDocument).find(
+            modal => !previousModals.includes(modal) && !elementContains(modal, rootRef.current),
+          );
 
           // Another modal, such as an alert Dialog, can open and take the focus before this frame. Taking the focus
           // back would hide that modal from assistive technology, so leave the focus there. If nothing had the focus at
           // the request, a closing Menu may have given it back to its trigger, so the calendar takes it.
-          if (modal && hadFocus && !previousModals.includes(modal) && !elementContains(modal, rootRef.current)) {
+          if (hadFocus && otherModal) {
             return;
           }
 

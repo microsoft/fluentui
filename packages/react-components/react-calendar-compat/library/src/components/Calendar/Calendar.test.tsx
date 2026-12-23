@@ -74,6 +74,27 @@ describe('Calendar', () => {
       expect(document.activeElement).toBe(screen.getByText('OK'));
     });
 
+    it('leaves the focus in a portal of another modal that took it in the meantime', async () => {
+      const focusCalendar = renderCalendar(calendar => (
+        <>
+          <button>Field</button>
+          {calendar}
+          <div role="alertdialog" aria-modal="true" />
+          <div role="menu">
+            <button>Menu item</button>
+          </div>
+        </>
+      ));
+
+      setVirtualParent(screen.getByRole('menu'), screen.getByRole('alertdialog'));
+      screen.getByText('Field').focus();
+      focusCalendar();
+      screen.getByText('Menu item').focus();
+
+      await nextFrame();
+      expect(document.activeElement).toBe(screen.getByText('Menu item'));
+    });
+
     it('moves the focus to the calendar when an element outside of a modal took it in the meantime', async () => {
       const focusCalendar = renderCalendar(calendar => (
         <>
