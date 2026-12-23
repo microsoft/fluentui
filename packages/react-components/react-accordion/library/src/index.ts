@@ -62,6 +62,7 @@ export {
   useAccordionPanelBase_unstable,
 } from './AccordionPanel';
 export type {
+  AccordionPanelCollapseMotionParams,
   AccordionPanelProps,
   AccordionPanelSlots,
   AccordionPanelState,

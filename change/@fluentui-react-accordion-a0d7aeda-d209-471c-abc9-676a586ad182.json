@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat(react-accordion): export AccordionPanelCollapseMotionParams with temporal presence props and deprecated outSize alias",
+  "packageName": "@fluentui/react-accordion",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "patch"
+}
