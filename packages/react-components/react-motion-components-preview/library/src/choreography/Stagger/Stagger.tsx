@@ -1,5 +1,6 @@
 'use client';
 
+/* eslint-disable @typescript-eslint/no-deprecated */
 import * as React from 'react';
 import { useStaggerItemsVisibility } from './useStaggerItemsVisibility';
 import {
@@ -228,6 +229,8 @@ const StaggerMain: React.FC<StaggerProps> = props => {
  *   <CustomComponent>Item 1</CustomComponent>
  * </Stagger>
  * ```
+ * @deprecated Prefer POJO choreography builders (`stagger`, `layer`) with `createStaggerComponent`,
+ * `createStaggerPresenceComponent`, `createChoreographyComponent`, or `createChoreographyPresenceComponent`.
  */
 export const Stagger = Object.assign(StaggerMain, {
   In: StaggerIn,

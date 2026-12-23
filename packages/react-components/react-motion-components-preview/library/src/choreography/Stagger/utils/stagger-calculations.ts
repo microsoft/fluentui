@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-deprecated */
 import type { StaggerProps } from '../stagger-types';
 import { DEFAULT_ITEM_DELAY, DEFAULT_ITEM_DURATION } from './constants';
 

@@ -1,0 +1,165 @@
+{
+  "root": ".",
+  "source": "choreographyTimingKernels.ts",
+  "regenScript": "cd packages/react-components/react-motion-components-preview/library/formal/choreography && lsc regen --backend=dafny --time-limit=15 --extra-flags=--cores=2 choreographyTimingKernels.ts",
+  "domain": "structural",
+  "verifiedCount": 47,
+  "functions": {
+    "activeSpanKernel": {
+      "parameters": [],
+      "requires": [
+        "(duration >= (0 as real))",
+        "(if count.unbounded then (count.value == (0 as real)) else (count.value >= (0 as real)))"
+      ],
+      "ensures": []
+    },
+    "observableEndKernel": {
+      "parameters": [],
+      "requires": ["(if rawEnd.unbounded then (rawEnd.value == (0 as real)) else true)"],
+      "ensures": []
+    },
+    "atomTimingKernel": {
+      "parameters": [],
+      "requires": [
+        "(duration >= (0 as real))",
+        "(if count.unbounded then (count.value == (0 as real)) else (count.value >= (0 as real)))"
+      ],
+      "ensures": []
+    },
+    "shiftSummaryKernel": {
+      "parameters": [],
+      "requires": ["(if summary.rawEnd.unbounded then (summary.rawEnd.value == (0 as real)) else true)"],
+      "ensures": []
+    },
+    "parallelMaxKernel": {
+      "parameters": [],
+      "requires": [
+        "(if a.rawEnd.unbounded then (a.rawEnd.value == (0 as real)) else true)",
+        "(if b.rawEnd.unbounded then (b.rawEnd.value == (0 as real)) else true)"
+      ],
+      "ensures": []
+    },
+    "holdSummaryKernel": {
+      "parameters": [],
+      "requires": ["(duration >= (0 as real))"],
+      "ensures": []
+    },
+    "nextSequenceStartKernel": {
+      "parameters": [],
+      "requires": [
+        "(if previousSummary.rawEnd.unbounded then (previousSummary.rawEnd.value == (0 as real)) else true)"
+      ],
+      "ensures": []
+    },
+    "foldSequenceFromKernel": {
+      "parameters": [],
+      "requires": [
+        "(0 <= idx)",
+        "(idx <= |children|)",
+        "(if lastPresent.rawEnd.unbounded then (lastPresent.rawEnd.value == (0 as real)) else true)",
+        "(if totalExtent.rawEnd.unbounded then (totalExtent.rawEnd.value == (0 as real)) else true)"
+      ],
+      "ensures": []
+    },
+    "staggerRankKernel": {
+      "parameters": [],
+      "requires": ["(0 <= i)", "(i < n)"],
+      "ensures": []
+    },
+    "memberStartKernel": {
+      "parameters": [],
+      "requires": ["(0 <= i)", "(i < n)", "(interval >= (0 as real))"],
+      "ensures": []
+    },
+    "spacerKernel": {
+      "parameters": [],
+      "requires": [
+        "(if maxPaintEnd.unbounded then (maxPaintEnd.value == (0 as real)) else (maxPaintEnd.value >= (0 as real)))",
+        "(if authoredSummary.rawEnd.unbounded then (authoredSummary.rawEnd.value == (0 as real)) else true)"
+      ],
+      "ensures": []
+    }
+  },
+  "generatedHelpers": ["MathMaxReal"],
+  "specFunctions": ["CanonicalBound", "CanonicalNonNegBound", "CanonicalSummary", "EmptySummary"],
+  "proofLemmas": ["RealMulNonNeg", "FoldSequenceSliceEquiv"],
+  "laws": [
+    "ActiveSpanExactAndNonNeg",
+    "AtomTimingExactAndEndDelay",
+    "ShiftSummaryAlgebra",
+    "ParallelMaxAlgebra",
+    "NextSequenceStartContract",
+    "NegativeDelayNoPrematureClamp",
+    "SequenceFoldShiftEquivariance",
+    "SequenceOverlapPreservesMaxExtent",
+    "SequenceEmptyChildIsTransparent",
+    "SequenceEmptyChildTransparentAnywhere",
+    "StaggerRankContract",
+    "MemberStartContract",
+    "SpacerExactContract",
+    "EmptyShiftedNeverEmitsSpacer"
+  ],
+  "witnesses": {
+    "ActiveSpanExactAndNonNeg": "WitnessActiveSpanExactAndNonNeg",
+    "AtomTimingExactAndEndDelay": "WitnessAtomTimingExactAndEndDelay",
+    "ShiftSummaryAlgebra": "WitnessShiftSummaryAlgebra",
+    "ParallelMaxAlgebra": "WitnessParallelMaxAlgebra",
+    "NextSequenceStartContract": "WitnessNextSequenceStartContract",
+    "NegativeDelayNoPrematureClamp": "WitnessNegativeDelayNoPrematureClamp",
+    "SequenceFoldShiftEquivariance": "WitnessSequenceFoldShiftEquivariance",
+    "SequenceOverlapPreservesMaxExtent": "WitnessSequenceOverlapPreservesMaxExtent",
+    "SequenceEmptyChildIsTransparent": "WitnessSequenceEmptyChildIsTransparent",
+    "SequenceEmptyChildTransparentAnywhere": "WitnessSequenceEmptyChildTransparentAnywhere",
+    "StaggerRankContract": "WitnessStaggerRankContract",
+    "MemberStartContract": "WitnessMemberStartContract",
+    "SpacerExactContract": "WitnessSpacerExactContract"
+  },
+  "defects": [
+    {
+      "name": "omitting endDelay from atom rawEnd under-reports extent",
+      "before": "    : { unbounded: false, value: start + span.value + endDelay };",
+      "after": "    : { unbounded: false, value: start + span.value };",
+      "expectFailing": ["AtomTimingExactAndEndDelay"]
+    },
+    {
+      "name": "treating 0 * Infinity as unbounded instead of finite zero",
+      "before": "  if (duration === 0.0) {\n    return { unbounded: false, value: 0.0 };\n  }\n  if (count.unbounded) {\n    return { unbounded: true, value: 0.0 };\n  }",
+      "after": "  if (count.unbounded) {\n    return { unbounded: true, value: 0.0 };\n  }\n  if (duration === 0.0) {\n    return { unbounded: false, value: 0.0 };\n  }",
+      "expectFailing": ["ActiveSpanExactAndNonNeg"]
+    },
+    {
+      "name": "clamping atom rawEnd at leaf invents time under outer layer delay",
+      "before": "  const observableEnd = observableEndKernel(rawEnd);\n  return { start, rawEnd, observableEnd };",
+      "after": "  const observableEnd = observableEndKernel(rawEnd);\n  return { start, rawEnd: observableEnd, observableEnd };",
+      "expectFailing": ["AtomTimingExactAndEndDelay", "NegativeDelayNoPrematureClamp"]
+    },
+    {
+      "name": "shifting an empty subtree as a zero-end event emits a phantom spacer",
+      "before": "  if (!summary.hasEvent) {\n    return { hasEvent: false, rawEnd: { unbounded: false, value: 0.0 } };\n  }",
+      "after": "  if (!summary.hasEvent) {\n    return { hasEvent: true, rawEnd: { unbounded: false, value: delta } };\n  }",
+      "expectFailing": ["ShiftSummaryAlgebra", "EmptyShiftedNeverEmitsSpacer"]
+    },
+    {
+      "name": "off-by-one reversed stagger rank exceeds valid range and breaks involution",
+      "before": "  return reverse ? n - 1 - i : i;",
+      "after": "  return reverse ? n - i : i;",
+      "expectFailing": ["StaggerRankContract"]
+    },
+    {
+      "name": "dropping parallelMax for sequence totalExtent loses earlier longer overlapping child",
+      "before": "  const nextTotalExtent = parallelMaxKernel(totalExtent, childSummary);",
+      "after": "  const nextTotalExtent = childSummary;",
+      "expectFailing": ["SequenceOverlapPreservesMaxExtent", "SequenceEmptyChildIsTransparent"]
+    },
+    {
+      "name": "validating nextSequenceStart before checking child.hasEvent rejects trailing empty subtrees after unbounded or negative-gap steps",
+      "before": "  const child = children[idx];\n  if (!child.hasEvent) {\n    return foldSequenceFromKernel(origin, gap, children, idx + 1, lastPresent, totalExtent);\n  }\n  const step = nextSequenceStartKernel(origin, lastPresent, gap);\n  if (step.status !== 'ok') {\n    return { status: step.status, lastPresent, totalExtent };\n  }",
+      "after": "  const step = nextSequenceStartKernel(origin, lastPresent, gap);\n  if (step.status !== 'ok') {\n    return { status: step.status, lastPresent, totalExtent };\n  }\n  const child = children[idx];\n  if (!child.hasEvent) {\n    return foldSequenceFromKernel(origin, gap, children, idx + 1, lastPresent, totalExtent);\n  }",
+      "expectFailing": ["SequenceEmptyChildTransparentAnywhere"]
+    }
+  ],
+  "refactor": {
+    "before": "  const resolvedEnd = Math.max(origin, previousSummary.rawEnd.value);\n  const proposed = resolvedEnd + gap;",
+    "after": "  const clampedPrevEnd = Math.max(origin, previousSummary.rawEnd.value);\n  const proposed = clampedPrevEnd + gap;"
+  }
+}
