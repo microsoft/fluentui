@@ -47,8 +47,10 @@ export type BlurOutOptions = MotionTiming & {
 
 // @public (undocumented)
 export type BlurParams = BasePresenceParams & AnimateOpacity & {
-    outRadius?: string;
-    inRadius?: string;
+    fromRadius?: BlurPose;
+    inRadius?: BlurPose;
+    toRadius?: BlurPose;
+    outRadius?: BlurPose;
 };
 
 // @public
@@ -85,6 +87,8 @@ export type CollapseDurations = {
 // @public (undocumented)
 export type CollapseParams = BasePresenceParams & AnimateOpacity & CollapseDurations & {
     orientation?: CollapseOrientation;
+    fromSize?: string;
+    toSize?: string;
     outSize?: string;
     staggerDelay?: number;
     exitStaggerDelay?: number;
@@ -219,8 +223,10 @@ export type FadeOutOptions = MotionTiming & {
 
 // @public (undocumented)
 export type FadeParams = BasePresenceParams & {
-    outOpacity?: number;
-    inOpacity?: number;
+    fromOpacity?: FadePose;
+    inOpacity?: FadePose;
+    toOpacity?: FadePose;
+    outOpacity?: FadePose;
 };
 
 // @public
@@ -322,9 +328,11 @@ export type RotateOutOptions = MotionTiming & {
 
 // @public (undocumented)
 export type RotateParams = BasePresenceParams & AnimateOpacity & {
-    axis?: Axis3D;
-    outAngle?: number;
-    inAngle?: number;
+    axis?: RotateAxis;
+    fromAngle?: RotatePose;
+    inAngle?: RotatePose;
+    toAngle?: RotatePose;
+    outAngle?: RotatePose;
 };
 
 // @public
@@ -362,8 +370,10 @@ export type ScaleOutOptions = MotionTiming & {
 
 // @public (undocumented)
 export type ScaleParams = BasePresenceParams & AnimateOpacity & {
-    outScale?: number;
-    inScale?: number;
+    fromScale?: ScalePose;
+    inScale?: ScalePose;
+    toScale?: ScalePose;
+    outScale?: ScalePose;
 };
 
 // @public
@@ -432,10 +442,14 @@ export type SlideOutOptions = MotionTiming & {
 
 // @public (undocumented)
 export type SlideParams = BasePresenceParams & AnimateOpacity & {
-    outX?: string;
-    outY?: string;
+    fromX?: string;
+    fromY?: string;
     inX?: string;
     inY?: string;
+    toX?: string;
+    toY?: string;
+    outX?: string;
+    outY?: string;
 };
 
 // @public

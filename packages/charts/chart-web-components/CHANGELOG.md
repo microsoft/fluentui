@@ -1,8 +1,26 @@
 # Change Log - @fluentui/chart-web-components
 
-<!-- This log was last generated on Tue, 15 Dec 2026 04:09:22 GMT and should not be manually modified. -->
+<!-- This log was last generated on Mon, 21 Dec 2026 04:58:45 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## [0.0.107](https://github.com/microsoft/fluentui/tree/@fluentui/chart-web-components_v0.0.107)
+
+Mon, 21 Dec 2026 04:58:45 GMT 
+[Compare changes](https://github.com/microsoft/fluentui/compare/@fluentui/chart-web-components_v0.0.106..@fluentui/chart-web-components_v0.0.107)
+
+### Patches
+
+- Bump @fluentui/web-components to v3.3.0 ([commit](https://github.com/microsoft/fluentui/commit/undefined) by beachball)
+
+## [0.0.106](https://github.com/microsoft/fluentui/tree/@fluentui/chart-web-components_v0.0.106)
+
+Fri, 18 Dec 2026 04:35:26 GMT 
+[Compare changes](https://github.com/microsoft/fluentui/compare/@fluentui/chart-web-components_v0.0.105..@fluentui/chart-web-components_v0.0.106)
+
+### Patches
+
+- Bump @fluentui/web-components to v3.2.8 ([commit](https://github.com/microsoft/fluentui/commit/undefined) by beachball)
 
 ## [0.0.105](https://github.com/microsoft/fluentui/tree/@fluentui/chart-web-components_v0.0.105)
 
