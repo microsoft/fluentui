@@ -60,6 +60,20 @@ describe('mouseTouchHelpers', () => {
         expect(getEventClientCoords(event)).toEqual({ clientX: 5, clientY: 10 });
       }),
     );
+    // A touch point that ends is in changedTouches and no longer in touches
+    ['touchend', 'touchcancel'].forEach(ev =>
+      it(`Touch: ${ev} with no touches left returns the coordinates of the touch that ended`, () => {
+        const event = new TouchEvent(ev, { touches: [], changedTouches: [{ clientX: 5, clientY: 10 } as any] });
+        expect(getEventClientCoords(event)).toEqual({ clientX: 5, clientY: 10 });
+      }),
+    );
+    it('Touch: touchend with a touch point still down returns the coordinates of the first touch', () => {
+      const event = new TouchEvent('touchend', {
+        touches: [{ clientX: 5, clientY: 10 } as any],
+        changedTouches: [{ clientX: 50, clientY: 100 } as any],
+      });
+      expect(getEventClientCoords(event)).toEqual({ clientX: 5, clientY: 10 });
+    });
     mouseEvents.forEach(ev =>
       it(`Mouse: ${ev} returns proper coordinates`, () => {
         const event = new MouseEvent(ev, { clientX: 5, clientY: 10 });

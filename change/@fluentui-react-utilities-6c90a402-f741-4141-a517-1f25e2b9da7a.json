@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: getEventClientCoords reads changedTouches when touches is empty instead of throwing on the last touchend or touchcancel",
+  "packageName": "@fluentui/react-utilities",
+  "email": "171317405+jakesalvesen@users.noreply.github.com",
+  "dependentChangeType": "patch"
+}
