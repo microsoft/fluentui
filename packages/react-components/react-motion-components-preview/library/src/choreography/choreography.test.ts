@@ -766,130 +766,48 @@ describe('choreography POJO builders and lowering', () => {
       expect(parallelAtoms[3].reducedMotion?.fill).toBe('forwards');
     });
 
-    it('canonicalizes CSS shorthands to longhands for normal and reduced-motion fill normalization', () => {
-      // Shorthand -> longhand: margin at t=0 followed by marginLeft at t=100 strips backwards fill on marginLeft.
-      const shorthandToLonghand = resolveChoreography(
+    it('normalizes backwards fill by exact authored property name without throwing on shorthands or logical properties', () => {
+      // Exact repeated property strips backwards fill on the later step.
+      const exactRepeated = resolveChoreography(
+        sequence([
+          { keyframes: [{ margin: '0px' }, { margin: '20px' }], duration: 100 },
+          { keyframes: [{ margin: '20px' }, { margin: '10px' }], duration: 100 },
+        ]),
+      );
+      expect(exactRepeated.map(a => a.fill)).toEqual(['both', 'forwards']);
+
+      // Distinct authored property names (including shorthand vs longhand, physical vs logical, and `all`)
+      // are tracked by exact property name and never throw.
+      const shorthandThenLonghand = resolveChoreography(
         sequence([
           { keyframes: [{ margin: '0px' }, { margin: '20px' }], duration: 100 },
           { keyframes: [{ marginLeft: '20px' }, { marginLeft: '0px' }], duration: 100 },
         ]),
       );
-      expect(shorthandToLonghand).toHaveLength(2);
-      expect(shorthandToLonghand[0].fill).toBe('both');
-      expect(shorthandToLonghand[1].fill).toBe('forwards');
+      expect(shorthandThenLonghand.map(a => a.fill)).toEqual(['both', 'both']);
 
-      // Grid shorthand -> longhand: gridTemplate / grid cover gridTemplateColumns and gridTemplateRows.
-      const gridChain = resolveChoreography(
+      const physicalThenLogical = resolveChoreography(
         sequence([
-          {
-            keyframes: [{ gridTemplate: '1fr / 1fr 1fr' }, { gridTemplate: '1fr / 2fr 1fr' }],
-            duration: 100,
-          },
-          {
-            keyframes: [{ gridTemplateColumns: '2fr 1fr' }, { gridTemplateColumns: '1fr 2fr' }],
-            duration: 100,
-          },
+          { keyframes: [{ marginInline: '0px' }, { marginInline: '20px' }], duration: 100 },
+          { keyframes: [{ marginLeft: '20px' }, { marginLeft: '0px' }], duration: 100 },
         ]),
       );
-      expect(gridChain.map(a => a.fill)).toEqual(['both', 'forwards']);
+      expect(physicalThenLogical.map(a => a.fill)).toEqual(['both', 'both']);
 
-      // Grid shorthand in reducedMotion normalization is also recognized.
-      const gridReduced = resolveChoreography(
+      const explicitForwardsShorthand = resolveChoreography(
         sequence([
-          {
-            keyframes: [{ opacity: 0 }, { opacity: 1 }],
-            duration: 100,
-            reducedMotion: {
-              keyframes: [{ grid: '1fr / 1fr 1fr' }, { grid: '1fr / 2fr 1fr' }],
-              duration: 10,
-              delay: 0,
-              fill: 'both',
-            },
-          },
-          {
-            keyframes: [{ transform: 'translateY(8px)' }, { transform: 'translateY(0px)' }],
-            duration: 100,
-            reducedMotion: {
-              keyframes: [{ gridTemplateColumns: '2fr 1fr' }, { gridTemplateColumns: '1fr 2fr' }],
-              duration: 10,
-              delay: 50,
-              fill: 'both',
-            },
-          },
+          { keyframes: [{ marginLeft: '0px' }, { marginLeft: '20px' }], duration: 100 },
+          { keyframes: [{ margin: '30px' }, { margin: '40px' }], duration: 100, fill: 'forwards' },
         ]),
       );
-      expect(gridReduced[1].fill).toBe('both');
-      expect(gridReduced[1].reducedMotion?.fill).toBe('forwards');
+      expect(explicitForwardsShorthand.map(a => a.fill)).toEqual(['both', 'forwards']);
 
-      // Compound shorthand -> nested shorthand and leaf longhand: border covers borderLeft and borderLeftColor.
-      const borderChain = resolveChoreography(
-        sequence([
-          { keyframes: [{ border: '1px solid red' }, { border: '2px solid blue' }], duration: 100 },
-          { keyframes: [{ borderLeftColor: 'blue' }, { borderLeftColor: 'green' }], duration: 100 },
-          { keyframes: [{ borderLeft: '2px solid green' }, { borderLeft: '4px solid black' }], duration: 100 },
-        ]),
+      const allProperty = resolveChoreography(
+        sequence([{ keyframes: [{ all: 'initial' }, { all: 'unset' }], duration: 100 }]),
       );
-      expect(borderChain.map(a => a.fill)).toEqual(['both', 'forwards', 'forwards']);
+      expect(allProperty.map(a => a.fill)).toEqual(['both']);
 
-      // Shorthand followed by mixed repeated longhand + fresh property splits cleanly.
-      const mixedAfterShorthand = resolveChoreography(
-        sequence([
-          { keyframes: [{ margin: '0px' }, { margin: '20px' }], duration: 100 },
-          {
-            keyframes: [
-              { marginLeft: '20px', opacity: 0 },
-              { marginLeft: '0px', opacity: 1 },
-            ],
-            duration: 100,
-          },
-        ]),
-      );
-      expect(mixedAfterShorthand).toHaveLength(3);
-      expect(mixedAfterShorthand[1].fill).toBe('forwards');
-      expect(mixedAfterShorthand[1].keyframes).toEqual([{ marginLeft: '20px' }, { marginLeft: '0px' }]);
-      expect(mixedAfterShorthand[2].fill).toBe('both');
-      expect(mixedAfterShorthand[2].keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
-
-      // All four explicit longhands followed by shorthand -> all longhands repeated -> strips backwards fill.
-      const allLonghandsToShorthand = resolveChoreography(
-        sequence([
-          {
-            keyframes: [
-              { marginTop: '0px', marginRight: '0px', marginBottom: '0px', marginLeft: '0px' },
-              { marginTop: '10px', marginRight: '10px', marginBottom: '10px', marginLeft: '10px' },
-            ],
-            duration: 100,
-          },
-          { keyframes: [{ margin: '10px' }, { margin: '20px' }], duration: 100 },
-        ]),
-      );
-      expect(allLonghandsToShorthand.map(a => a.fill)).toEqual(['both', 'forwards']);
-
-      // Logical shorthand -> matching logical longhand strips backwards fill.
-      const logicalShorthand = resolveChoreography(
-        sequence([
-          { keyframes: [{ marginInline: '0px' }, { marginInline: '16px' }], duration: 100 },
-          { keyframes: [{ marginInlineStart: '16px' }, { marginInlineStart: '4px' }], duration: 100 },
-        ]),
-      );
-      expect(logicalShorthand.map(a => a.fill)).toEqual(['both', 'forwards']);
-
-      // Same-start shorthand + longhand in the same atom stays untouched.
-      const sameStep = resolveChoreography(
-        sequence([
-          {
-            keyframes: [
-              { margin: '0px', marginLeft: '4px' },
-              { margin: '20px', marginLeft: '12px' },
-            ],
-            duration: 100,
-          },
-        ]),
-      );
-      expect(sameStep).toHaveLength(1);
-      expect(sameStep[0].fill).toBe('both');
-
-      // Independent targets and pseudo-elements remain isolated for shorthands.
+      // Independent targets and pseudo-elements remain isolated.
       const root = document.createElement('div');
       const a = document.createElement('div');
       a.className = 'a';
@@ -898,10 +816,10 @@ describe('choreography POJO builders and lowering', () => {
       root.append(a, b);
       const isolated = resolveChoreography(
         sequence([
-          layer('.a', { keyframes: [{ margin: '0px' }, { margin: '20px' }], duration: 100 }),
-          layer('.b', { keyframes: [{ marginLeft: '20px' }, { marginLeft: '0px' }], duration: 100 }),
+          layer('.a', { keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 100 }),
+          layer('.b', { keyframes: [{ opacity: 1 }, { opacity: 0 }], duration: 100 }),
           layer('.a', {
-            keyframes: [{ marginLeft: '20px' }, { marginLeft: '0px' }],
+            keyframes: [{ opacity: 1 }, { opacity: 0 }],
             duration: 100,
             pseudoElement: '::before',
           }),
@@ -909,118 +827,48 @@ describe('choreography POJO builders and lowering', () => {
         { rootElement: root },
       );
       expect(isolated.map(atom => atom.fill)).toEqual(['both', 'both', 'both']);
+    });
 
-      // Independent reducedMotion keyframes normalize shorthands separately from normal keyframes.
-      const independentReduced = resolveChoreography(
+    it('preserves own reducedMotion.fill: undefined to match useAnimateAtoms object-spread semantics', () => {
+      // Non-inverted case: own `fill: undefined` on reducedMotion overrides normal fill to WAAPI 'auto'
+      // and must not be overwritten with normal fill ('both') or 'forwards'.
+      const nonInverted = resolveChoreography(
         sequence([
           {
             keyframes: [{ opacity: 0 }, { opacity: 1 }],
             duration: 100,
-            reducedMotion: {
-              keyframes: [{ padding: '0px' }, { padding: '12px' }],
-              duration: 10,
-              delay: 0,
-              fill: 'both',
-            },
-          },
-          {
-            keyframes: [{ transform: 'translateY(8px)' }, { transform: 'translateY(0px)' }],
-            duration: 100,
-            reducedMotion: {
-              keyframes: [{ paddingTop: '12px' }, { paddingTop: '0px' }],
-              duration: 10,
-              delay: 50,
-              fill: 'both',
-            },
+            fill: 'both',
+            reducedMotion: { duration: 10, delay: 50, fill: undefined },
           },
         ]),
       );
-      expect(independentReduced[1].fill).toBe('both');
-      expect(independentReduced[1].reducedMotion?.fill).toBe('forwards');
-    });
+      expect(nonInverted).toHaveLength(1);
+      expect(Object.prototype.hasOwnProperty.call(nonInverted[0].reducedMotion, 'fill')).toBe(true);
+      expect(nonInverted[0].reducedMotion?.fill).toBeUndefined();
 
-    it('detects reduced-motion order inversion across shorthand and longhand properties', () => {
+      // Order-inverted companion case: reduced-only companion must preserve own `fill: undefined`
+      // rather than rewriting it to 'forwards'.
       const inverted = resolveChoreography(
         sequence([
           {
-            keyframes: [{ margin: '0px' }, { margin: '20px' }],
+            keyframes: [{ opacity: 0 }, { opacity: 1 }],
             duration: 100,
-            reducedMotion: { duration: 10, delay: 100, fill: 'forwards' },
+            fill: 'both',
+            reducedMotion: { duration: 10, delay: 100, fill: undefined },
           },
           {
-            keyframes: [{ marginLeft: '20px' }, { marginLeft: '0px' }],
+            keyframes: [{ opacity: 1 }, { opacity: 0 }],
             duration: 100,
+            fill: 'both',
             reducedMotion: { duration: 10, delay: 0, fill: 'both' },
           },
         ]),
       );
-      // Normal order: [margin@0, marginLeft@100] (each with no-op reducedMotion).
-      // Reduced companions emit chronologically: marginLeft@0 before margin@100.
       expect(inverted).toHaveLength(4);
-      expect(inverted[0].reducedMotion?.keyframes).toEqual([]);
-      expect(inverted[1].reducedMotion?.keyframes).toEqual([]);
-      expect(inverted[2].reducedMotion?.delay).toBe(0);
-      expect(inverted[2].reducedMotion?.keyframes).toEqual([{ marginLeft: '20px' }, { marginLeft: '0px' }]);
+      // Companion at delay 100 corresponds to step 0 with own `fill: undefined`.
       expect(inverted[3].reducedMotion?.delay).toBe(100);
-      expect(inverted[3].reducedMotion?.keyframes).toEqual([{ margin: '0px' }, { margin: '20px' }]);
-    });
-
-    it('rejects partial shorthand backwards-fill overlap, mixed physical/logical families, and the all shorthand', () => {
-      // Partial overlap: marginLeft at t=0 followed by margin at t=100 with backwards fill cannot preserve
-      // backwards fill on the 3 fresh sides while stripping marginLeft.
-      expect(() =>
-        resolveChoreography(
-          sequence([
-            { keyframes: [{ marginLeft: '0px' }, { marginLeft: '20px' }], duration: 100 },
-            { keyframes: [{ margin: '30px' }, { margin: '40px' }], duration: 100 },
-          ]),
-        ),
-      ).toThrow(/cannot split backwards fill for shorthand "margin"/);
-
-      // Explicit non-backwards fill on the later shorthand is allowed because no backwards-fill split is needed.
-      const explicitForwards = resolveChoreography(
-        sequence([
-          { keyframes: [{ marginLeft: '0px' }, { marginLeft: '20px' }], duration: 100 },
-          { keyframes: [{ margin: '30px' }, { margin: '40px' }], duration: 100, fill: 'forwards' },
-          { keyframes: [{ marginTop: '40px' }, { marginTop: '0px' }], duration: 100 },
-        ]),
-      );
-      expect(explicitForwards.map(a => a.fill)).toEqual(['both', 'forwards', 'forwards']);
-
-      // Partial overlap in reduced-motion pass is also rejected when backwards fill is active.
-      expect(() =>
-        resolveChoreography(
-          sequence([
-            {
-              keyframes: [{ marginLeft: '0px' }, { marginLeft: '20px' }],
-              duration: 100,
-              fill: 'forwards',
-              reducedMotion: { duration: 10, delay: 0, fill: 'both' },
-            },
-            {
-              keyframes: [{ margin: '30px' }, { margin: '40px' }],
-              duration: 100,
-              fill: 'forwards',
-              reducedMotion: { duration: 10, delay: 50, fill: 'both' },
-            },
-          ]),
-        ),
-      ).toThrow(/cannot split backwards fill for shorthand "margin"/);
-
-      // Mixed logical and physical properties in the same box family with backwards fill are rejected.
-      expect(() =>
-        resolveChoreography(
-          sequence([
-            { keyframes: [{ marginInline: '0px' }, { marginInline: '20px' }], duration: 100 },
-            { keyframes: [{ marginLeft: '20px' }, { marginLeft: '0px' }], duration: 100 },
-          ]),
-        ),
-      ).toThrow(/opposite physical\/logical property in the "margin" family/);
-
-      // The "all" shorthand is explicitly rejected.
-      expect(() =>
-        resolveChoreography(sequence([{ keyframes: [{ all: 'initial' }, { all: 'unset' }], duration: 100 }])),
-      ).toThrow(/does not support the "all" shorthand/);
+      expect(Object.prototype.hasOwnProperty.call(inverted[3].reducedMotion, 'fill')).toBe(true);
+      expect(inverted[3].reducedMotion?.fill).toBeUndefined();
     });
 
     it('treats explicit reducedMotion.pseudoElement: null as targeting the element itself', () => {
