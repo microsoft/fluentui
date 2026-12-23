@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Backspace, Enter, Escape, PageDown, PageUp, Space } from '@fluentui/keyboard-keys';
-import { useControllableState } from '@fluentui/react-utilities';
+import { elementContains, useControllableState, useMergedRefs } from '@fluentui/react-utilities';
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import {
   addMonths,
@@ -23,6 +23,7 @@ import type { ICalendarMonth } from '../CalendarMonth/CalendarMonth.types';
 import type { CalendarProps } from './Calendar.types';
 
 const MIN_SIZE_FORCE_OVERLAY = 440;
+const MODAL_SELECTOR = '[aria-modal="true"]';
 
 const defaultWorkWeekDays: DayOfWeek[] = [
   DayOfWeek.Monday,
@@ -105,6 +106,7 @@ function useVisibilityState({
 }
 
 function useFocusLogic({ componentRef }: CalendarProps, isDayPickerVisible: boolean, isMonthPickerVisible: boolean) {
+  const rootRef = React.useRef<HTMLDivElement>(null);
   const dayPicker = React.useRef<ICalendarDay>(null);
   const monthPicker = React.useRef<ICalendarMonth>(null);
   const focusOnUpdate = React.useRef(false);
@@ -112,12 +114,36 @@ function useFocusLogic({ componentRef }: CalendarProps, isDayPickerVisible: bool
   const win = targetDocument?.defaultView;
 
   const focus = React.useCallback(() => {
-    if (isDayPickerVisible && dayPicker.current) {
-      focusAsync(dayPicker.current, win);
-    } else if (isMonthPickerVisible && monthPicker.current) {
-      focusAsync(monthPicker.current, win);
+    const picker = (isDayPickerVisible && dayPicker.current) || (isMonthPickerVisible && monthPicker.current);
+    if (!picker) {
+      return;
     }
-  }, [isDayPickerVisible, isMonthPickerVisible, win]);
+
+    const previouslyFocused = targetDocument?.activeElement ?? null;
+    const hadFocus = previouslyFocused !== targetDocument?.body;
+    // The modals around the element that has the focus now, also through a portal, such as the popover of a Menu
+    const previousModals = Array.from(targetDocument?.querySelectorAll(MODAL_SELECTOR) ?? []).filter(modal =>
+      elementContains(modal, previouslyFocused),
+    );
+
+    focusAsync(
+      {
+        focus: () => {
+          const modal = targetDocument?.activeElement?.closest(MODAL_SELECTOR);
+
+          // Another modal, such as an alert Dialog, can open and take the focus before this frame. Taking the focus
+          // back would hide that modal from assistive technology, so leave the focus there. If nothing had the focus at
+          // the request, a closing Menu may have given it back to its trigger, so the calendar takes it.
+          if (modal && hadFocus && !previousModals.includes(modal) && !elementContains(modal, rootRef.current)) {
+            return;
+          }
+
+          picker.focus();
+        },
+      },
+      win,
+    );
+  }, [isDayPickerVisible, isMonthPickerVisible, targetDocument, win]);
 
   React.useImperativeHandle(componentRef, () => ({ focus }), [focus]);
 
@@ -132,7 +158,7 @@ function useFocusLogic({ componentRef }: CalendarProps, isDayPickerVisible: bool
     focusOnUpdate.current = true;
   };
 
-  return [dayPicker, monthPicker, focusOnNextUpdate] as const;
+  return [rootRef, dayPicker, monthPicker, focusOnNextUpdate] as const;
 }
 
 /**
@@ -185,11 +211,13 @@ export const Calendar: React.FunctionComponent<CalendarProps> = React.forwardRef
       isMonthPickerVisible: isMonthPickerVisibleProp,
       showMonthPickerAsOverlay: showMonthPickerAsOverlayProp,
     });
-    const [dayPicker, monthPicker, focusOnNextUpdate] = useFocusLogic(
+    const [rootRef, dayPicker, monthPicker, focusOnNextUpdate] = useFocusLogic(
       { componentRef },
       isDayPickerVisible,
       isMonthPickerVisible,
     );
+
+    const mergedRootRef = useMergedRefs(forwardedRef, rootRef);
 
     const renderGoToTodayButton = () => {
       let goTodayEnabled = showGoToToday;
@@ -342,7 +370,7 @@ export const Calendar: React.FunctionComponent<CalendarProps> = React.forwardRef
     const selectionAndTodayString = selectedDateString + ', ' + todayDateString;
 
     return (
-      <div id={id} ref={forwardedRef} className={classes.root} onKeyDown={onDatePickerPopupKeyDown}>
+      <div id={id} ref={mergedRootRef} className={classes.root} onKeyDown={onDatePickerPopupKeyDown}>
         <div className={classes.liveRegion} aria-live="polite" aria-atomic="true">
           <span>{selectedDateString}</span>
         </div>

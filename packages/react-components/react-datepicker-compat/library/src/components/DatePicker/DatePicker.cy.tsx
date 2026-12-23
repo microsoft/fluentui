@@ -2,6 +2,7 @@ import * as React from 'react';
 import { mount as mountBase } from '@fluentui/scripts-cypress';
 
 import { FluentProvider } from '@fluentui/react-provider';
+import { useModalAttributes } from '@fluentui/react-tabster';
 import { teamsLightTheme } from '@fluentui/react-theme';
 
 import { DatePicker } from './DatePicker';
@@ -37,5 +38,41 @@ describe('DatePicker', () => {
   it('should open on keydown', () => {
     mount(<DatePicker inlinePopup />);
     cy.get(inputSelector).focus().realPress('ArrowDown').get(popoverSelector).should('be.visible');
+  });
+
+  it('should leave the focus in a modal that opens together with the popup', () => {
+    const Alert = () => {
+      const { modalAttributes } = useModalAttributes({ trapFocus: true });
+      const buttonRef = React.useRef<HTMLButtonElement>(null);
+
+      React.useEffect(() => {
+        buttonRef.current?.focus();
+      }, []);
+
+      return (
+        <div role="alertdialog" aria-modal="true" aria-label="Alert" {...modalAttributes}>
+          <button ref={buttonRef}>OK</button>
+        </div>
+      );
+    };
+
+    const Example = () => {
+      const [isAlertOpen, setIsAlertOpen] = React.useState(false);
+
+      return (
+        <>
+          <DatePicker onOpenChange={open => open && setIsAlertOpen(true)} />
+          {isAlertOpen && <Alert />}
+        </>
+      );
+    };
+
+    mount(<Example />);
+    cy.get(inputSelector).click().get(popoverSelector).should('be.visible');
+
+    // The popup asks for the focus one frame after it opens, and the other modals are hidden a moment later.
+    cy.wait(500);
+    cy.focused().should('have.text', 'OK');
+    cy.get('[role="alertdialog"]').should('not.have.attr', 'aria-hidden');
   });
 });
