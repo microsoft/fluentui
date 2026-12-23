@@ -87,8 +87,17 @@ function useSelectedDate({ formatDate, onSelectDate, value }: DatePickerProps) {
     setFormattedDate(newDate && formatDate ? formatDate(newDate) : '');
   };
 
+  const previousRef = React.useRef({ formatDate, value });
+
   React.useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // The initial state already has the formatted date. Setting it again when this effect first runs would discard text
+    // that was entered before that.
+    const previous = previousRef.current;
+    if (previous.formatDate === formatDate && previous.value === value) {
+      return;
+    }
+
+    previousRef.current = { formatDate, value };
     setFormattedDate(value && formatDate ? formatDate(value) : '');
   }, [formatDate, value]);
 

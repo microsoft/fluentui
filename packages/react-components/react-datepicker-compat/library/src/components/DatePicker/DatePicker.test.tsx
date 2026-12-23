@@ -8,7 +8,7 @@ import { defaultDatePickerStrings } from './defaults';
 import { useDatePicker_unstable } from './useDatePicker';
 import { isConformant } from '../../testing/isConformant';
 import { datePickerClassNames } from './useDatePickerStyles.styles';
-import { resetIdsForTests } from '@fluentui/react-utilities';
+import { resetIdsForTests, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 
 // testing-library's queryByRole function doesn't look inside portals
 function queryByRoleDialog(result: RenderResult) {
@@ -264,5 +264,43 @@ describe('DatePicker DOM attributes', () => {
     expect(result.current.root).not.toHaveProperty('open');
     expect(result.current.root).not.toHaveProperty('popupSurface');
     expect(result.current.root).not.toHaveProperty('positioning');
+  });
+});
+
+describe('DatePicker text', () => {
+  it('keeps text that is entered before the effects of the DatePicker run', () => {
+    // Layout effects run before effects
+    const EnterText = () => {
+      useIsomorphicLayoutEffect(() => {
+        fireEvent.change(document.querySelector('input')!, { target: { value: 'next week' } });
+      }, []);
+      return null;
+    };
+
+    const result = render(
+      <>
+        <DatePicker allowTextInput />
+        <EnterText />
+      </>,
+    );
+
+    expect((result.getByRole('combobox') as HTMLInputElement).value).toBe('next week');
+  });
+
+  it('shows the new date when value changes', () => {
+    const formatDate = (date?: Date) => (date ? String(date.getFullYear()) : '');
+    const firstDate = new Date(2026, 0, 15);
+    const result = render(<DatePicker allowTextInput formatDate={formatDate} value={firstDate} />);
+    const input = result.getByRole('combobox') as HTMLInputElement;
+    expect(input.value).toBe('2026');
+
+    result.rerender(<DatePicker allowTextInput formatDate={formatDate} value={new Date(2027, 0, 15)} />);
+    expect(input.value).toBe('2027');
+
+    result.rerender(<DatePicker allowTextInput formatDate={formatDate} value={firstDate} />);
+    expect(input.value).toBe('2026');
+
+    result.rerender(<DatePicker allowTextInput formatDate={formatDate} value={null} />);
+    expect(input.value).toBe('');
   });
 });
