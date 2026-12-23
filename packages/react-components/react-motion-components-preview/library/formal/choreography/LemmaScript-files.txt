@@ -1,2 +1,0 @@
-choreographyTimingKernels.ts
-choreographyFillKernels.ts
