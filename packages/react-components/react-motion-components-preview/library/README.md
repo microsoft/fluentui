@@ -44,7 +44,7 @@ function Tooltip({ visible, children }) {
 // Slide from the right
 function Drawer({ open, children }) {
   return (
-    <Slide visible={open} outX="20px">
+    <Slide visible={open} fromX="20px">
       {children}
     </Slide>
   );
