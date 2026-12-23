@@ -2,7 +2,7 @@ delayMode — how Stagger schedules per-item timing. Stagger picks a reasonable 
 
 Quick summary
 
-- delayProp: Best when children are motion components that accept `delay`/`exitDelay` (native/browser timing, best performance).
+- delayProp: Best when children are presence components (`delay`/`exitDelay`) or one-way motion components (`delay`) for native/browser timing and best performance.
 - timing: JS-driven timing (setTimeout-based). Works for plain DOM or mixed content but is less performant.
 
 When to override

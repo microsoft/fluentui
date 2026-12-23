@@ -208,6 +208,7 @@ export type {
   AccordionItemSlots,
   AccordionItemState,
   AccordionItemValue,
+  AccordionPanelCollapseMotionParams,
   AccordionPanelProps,
   AccordionPanelSlots,
   AccordionPanelState,

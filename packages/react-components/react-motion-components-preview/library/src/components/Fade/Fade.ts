@@ -1,7 +1,8 @@
 import type { PresenceMotionFn } from '@fluentui/react-motion';
 import { motionTokens, createPresenceComponent, createPresenceComponentVariant } from '@fluentui/react-motion';
 import { fade } from '../../atoms/fade-atom';
-import type { FadeParams } from './fade-types';
+import { mapDirectionalTimingIn, mapDirectionalTimingOut } from '../mapDirectionalTiming';
+import type { FadeInParams, FadeOutParams, FadeParams } from './fade-types';
 
 /**
  * Defines enter opacity from `fromOpacity` to `inOpacity` and exit opacity from `inOpacity` to `toOpacity`.
@@ -15,7 +16,6 @@ import type { FadeParams } from './fade-types';
  * @param fromOpacity - Opacity before entering. Defaults to 0.
  * @param inOpacity - Opacity for the in pose. Defaults to 1.
  * @param toOpacity - Opacity after exiting. Defaults to `fromOpacity`.
- * @param outOpacity - Legacy alias for both endpoints. Prefer `fromOpacity` (and optionally `toOpacity`).
  */
 export const fadePresenceFn: PresenceMotionFn<FadeParams> = ({
   duration = motionTokens.durationNormal,
@@ -24,29 +24,51 @@ export const fadePresenceFn: PresenceMotionFn<FadeParams> = ({
   exitDuration = duration,
   exitEasing = easing,
   exitDelay = delay,
-  fromOpacity,
+  fromOpacity = 0,
   inOpacity = 1,
-  toOpacity,
-  outOpacity,
+  toOpacity = fromOpacity,
 }) => {
-  const resolvedFrom = fromOpacity ?? outOpacity ?? 0;
-  const resolvedTo = toOpacity ?? outOpacity ?? resolvedFrom;
-
   return {
-    enter: fade({ duration, easing, delay, from: resolvedFrom, to: inOpacity }),
+    enter: fade({ duration, easing, delay, from: fromOpacity, to: inOpacity }),
     exit: fade({
       duration: exitDuration,
       easing: exitEasing,
       delay: exitDelay,
       from: inOpacity,
-      to: resolvedTo,
+      to: toOpacity,
     }),
   };
 };
 
-/** A React component that applies fade in/out transitions to its children. */
-export const Fade = createPresenceComponent(fadePresenceFn);
+const mapFadeInParams = (params: FadeInParams): FadeParams => {
+  const mapped: FadeParams = mapDirectionalTimingIn(params);
+  if (params.fromOpacity !== undefined) {
+    mapped.fromOpacity = params.fromOpacity;
+  }
+  return mapped;
+};
 
+const mapFadeOutParams = (params: FadeOutParams): FadeParams => {
+  const mapped: FadeParams = mapDirectionalTimingOut(params);
+  if (params.toOpacity !== undefined) {
+    mapped.toOpacity = params.toOpacity;
+  }
+  return mapped;
+};
+
+/**
+ * Animates a child's presence from `fromOpacity` to `inOpacity` on enter and from `inOpacity` to `toOpacity` on exit.
+ * The default exit returns to `fromOpacity`.
+ * `Fade.In` plays once on mount from `fromOpacity` to the present opacity (`1`, or a variant's `inOpacity`);
+ * `Fade.Out` plays once from the present opacity to `toOpacity`. `inOpacity` is root-only.
+ */
+export const Fade = createPresenceComponent(fadePresenceFn, {
+  mapInParams: mapFadeInParams,
+  mapOutParams: mapFadeOutParams,
+});
+
+/** Fade with `durationFast` (150 ms) for both enter and exit. */
 export const FadeSnappy = createPresenceComponentVariant(Fade, { duration: motionTokens.durationFast });
 
+/** Fade with `durationGentle` (250 ms) for both enter and exit. */
 export const FadeRelaxed = createPresenceComponentVariant(Fade, { duration: motionTokens.durationGentle });

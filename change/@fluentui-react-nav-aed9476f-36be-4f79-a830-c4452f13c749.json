@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "chore(react-nav): migrate Collapse motion params from outSize to fromSize",
+  "packageName": "@fluentui/react-nav",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "patch"
+}
