@@ -3,7 +3,7 @@
 import { getModalizer, getRestorer, RestorerTypes } from 'tabster';
 import type { Types as TabsterTypes } from 'tabster';
 
-import { useId } from '@fluentui/react-utilities';
+import { elementContains, useId } from '@fluentui/react-utilities';
 import { useTabsterAttributes } from './useTabsterAttributes';
 import { useTabster } from './useTabster';
 import { DangerousNeverHiddenAttribute } from './useDangerousNeverHidden';
@@ -35,8 +35,13 @@ export interface UseModalAttributesOptions {
   id?: string;
 }
 
-const tabsterAccessibleCheck: TabsterTypes.ModalizerElementAccessibleCheck = element => {
-  return element.hasAttribute(DangerousNeverHiddenAttribute);
+const tabsterAccessibleCheck: TabsterTypes.ModalizerElementAccessibleCheck = (element, activeModalizerElements) => {
+  return (
+    element.hasAttribute(DangerousNeverHiddenAttribute) ||
+    // Tabster keeps an element outside the modal visible when its first virtual parent is inside the modal. A portal
+    // that opens from another portal, such as a submenu, is further away, so all of its virtual parents are checked.
+    !!activeModalizerElements?.some(modalizerElement => elementContains(modalizerElement, element))
+  );
 };
 
 function initTabsterModules(tabster: TabsterTypes.TabsterCore) {
