@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "refactor(headless Menu): deduplicate Menu hooks against @fluentui/react-menu and remove dead code including unused safe zone rendering in MenuPopover, defer a right-button openOnContext open until that pointer is released, and clear stale data-open on MenuTrigger",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}

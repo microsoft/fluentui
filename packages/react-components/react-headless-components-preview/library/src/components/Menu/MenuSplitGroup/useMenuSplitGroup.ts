@@ -1,7 +1,5 @@
-'use client';
-
-import * as React from 'react';
-import { slot, useMergedRefs } from '@fluentui/react-utilities';
+import type * as React from 'react';
+import { slot } from '@fluentui/react-utilities';
 import type { MenuSplitGroupProps, MenuSplitGroupState } from '@fluentui/react-menu';
 
 /**
@@ -9,8 +7,6 @@ import type { MenuSplitGroupProps, MenuSplitGroupState } from '@fluentui/react-m
  * Renders a `role="group"` div and wires the consumer ref.
  */
 export const useMenuSplitGroup = (props: MenuSplitGroupProps, ref: React.Ref<HTMLElement>): MenuSplitGroupState => {
-  const innerRef = React.useRef<HTMLDivElement>(null);
-
   return {
     components: {
       root: 'div',
@@ -20,7 +16,7 @@ export const useMenuSplitGroup = (props: MenuSplitGroupProps, ref: React.Ref<HTM
       {
         // FIXME: `ref` is wrongly typed as `Ref<HTMLElement>` instead of
         // `Ref<HTMLDivElement>` upstream; casting to keep behaviour aligned.
-        ref: useMergedRefs(ref, innerRef) as React.Ref<HTMLDivElement>,
+        ref: ref as React.Ref<HTMLDivElement>,
         role: 'group',
         ...props,
       },

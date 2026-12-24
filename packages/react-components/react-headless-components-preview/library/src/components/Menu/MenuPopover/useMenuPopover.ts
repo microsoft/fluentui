@@ -4,10 +4,8 @@ import type * as React from 'react';
 import { useMenuPopoverBase_unstable } from '@fluentui/react-menu';
 import type { MenuPopoverProps, MenuPopoverState } from '@fluentui/react-menu';
 import { useMenuContext } from '../menuContext';
+import { MENU_ITEM_SELECTOR } from '../menuItemSelector';
 import { useLayerOpenState } from '../../../hooks/top-layer';
-
-const MENU_ITEM_SELECTOR =
-  ':is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]):not([aria-disabled="true"])';
 
 export const useMenuPopover = (props: MenuPopoverProps, ref: React.Ref<HTMLElement>): MenuPopoverState => {
   const baseState = useMenuPopoverBase_unstable(props, ref);
