@@ -102,6 +102,18 @@ describe('Field', () => {
     expect(result.getByRole('group', { name: 'Own label' }).hasAttribute('aria-labelledby')).toBe(false);
   });
 
+  it('names a group by the label if its own aria-label is only whitespace', () => {
+    const result = render(
+      <Field label="Test label">
+        <TestGroup aria-label="   " />
+      </Field>,
+    );
+
+    const label = result.getByText('Test label') as HTMLLabelElement;
+
+    expect(result.getByRole('group', { name: 'Test label' }).getAttribute('aria-labelledby')).toBe(label.id);
+  });
+
   it('keeps the name of a control that has its own aria-label and an id that does not match the label.htmlFor', () => {
     const result = render(
       <Field label="Test label">

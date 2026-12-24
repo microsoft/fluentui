@@ -89,9 +89,10 @@ export function getFieldControlProps<Props extends FieldControlProps>(
   // Set aria-labelledby if the control doesn't support label.htmlFor, or if the label's htmlFor doesn't refer
   // to this control (i.e. the user set this control's id prop without also setting the Field's label.htmlFor).
   // A control that has its own aria-label keeps it, because aria-labelledby would take precedence over it.
+  // An aria-label that is empty or only whitespace gives no name, so it doesn't count.
   if (
     labelId &&
-    !(props as { 'aria-label'?: string })['aria-label'] &&
+    !(props as { 'aria-label'?: string })['aria-label']?.trim() &&
     (!options?.supportsLabelFor || labelFor !== props.id)
   ) {
     props['aria-labelledby'] ??= labelId;

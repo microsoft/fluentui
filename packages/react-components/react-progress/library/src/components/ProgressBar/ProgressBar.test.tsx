@@ -118,6 +118,18 @@ describe('ProgressBar', () => {
 
     expect(result.getByRole('progressbar', { name: 'Own label' }).hasAttribute('aria-labelledby')).toBe(false);
   });
+
+  it('is named by the Field label if its own aria-label is only whitespace', () => {
+    const result = render(
+      <Field label="Test label">
+        <ProgressBar aria-label="   " />
+      </Field>,
+    );
+
+    const label = result.getByText('Test label') as HTMLLabelElement;
+
+    expect(result.getByRole('progressbar', { name: 'Test label' }).getAttribute('aria-labelledby')).toBe(label.id);
+  });
 });
 
 describe('ProgressBar DOM attributes', () => {
