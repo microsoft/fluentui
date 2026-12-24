@@ -26,6 +26,7 @@
     "@fluentui/chart-utilities": "^1.1.41",
     "@fluentui/react-button": "^9.11.4",
     "@fluentui/react-jsx-runtime": "^9.4.8",
+    "@fluentui/react-menu": "^9.25.10",
     "@fluentui/react-overflow": "^9.9.6",
     "@fluentui/react-popover": "^9.14.11",
     "@fluentui/react-shared-contexts": "^9.26.5",
