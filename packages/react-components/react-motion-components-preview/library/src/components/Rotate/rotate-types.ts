@@ -1,6 +1,5 @@
 import type { BasePresenceParams, AnimateOpacity } from '../../types';
-
-type Axis3D = 'x' | 'y' | 'z';
+import type { RotateAxis, RotatePose } from '../../atoms/rotate-atom';
 
 export type RotateParams = BasePresenceParams &
   AnimateOpacity & {
@@ -8,17 +7,17 @@ export type RotateParams = BasePresenceParams &
      * The axis of rotation: 'x', 'y', or 'z'.
      * Defaults to 'z'.
      */
-    axis?: Axis3D;
+    axis?: RotateAxis;
 
-    /**
-     * Rotation angle for the out state (exited) in degrees.
-     * Defaults to -90.
-     */
-    outAngle?: number;
+    /** Rotation angle before entering, in degrees. Defaults to `-90`. */
+    fromAngle?: RotatePose;
 
-    /**
-     * Rotation angle for the in state (entered) in degrees.
-     * Defaults to 0.
-     */
-    inAngle?: number;
+    /** Rotation angle while present, in degrees. Defaults to `0`. */
+    inAngle?: RotatePose;
+
+    /** Rotation angle after exiting, in degrees. Defaults to `fromAngle`. */
+    toAngle?: RotatePose;
+
+    /** Legacy alias for both endpoints, in degrees. Prefer `fromAngle` (and optionally `toAngle`). */
+    outAngle?: RotatePose;
   };
