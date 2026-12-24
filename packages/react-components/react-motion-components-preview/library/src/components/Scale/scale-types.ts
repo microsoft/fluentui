@@ -1,10 +1,17 @@
 import type { BasePresenceParams, AnimateOpacity } from '../../types';
+import type { ScalePose } from '../../atoms/scale-atom';
 
 export type ScaleParams = BasePresenceParams &
   AnimateOpacity & {
-    /** Scale for the out state (exited). Defaults to `0.9`. */
-    outScale?: number;
+    /** Scale before entering. Defaults to `0.9`. */
+    fromScale?: ScalePose;
 
-    /** Scale for the in state (entered). Defaults to `1`. */
-    inScale?: number;
+    /** Scale while present. Defaults to `1`. */
+    inScale?: ScalePose;
+
+    /** Scale after exiting. Defaults to `fromScale`. */
+    toScale?: ScalePose;
+
+    /** Legacy alias for both endpoints. Prefer `fromScale` (and optionally `toScale`). */
+    outScale?: ScalePose;
   };
