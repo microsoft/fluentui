@@ -5,7 +5,7 @@ import { scale } from '../../atoms/scale-atom';
 import type { ScaleParams } from './scale-types';
 
 /**
- * Define a presence motion for scale in/out
+ * Defines enter scale from `fromScale` to `inScale` and exit scale from `inScale` to `toScale`.
  *
  * @param duration - Time (ms) for the enter transition (scale-in). Defaults to the `durationGentle` value (250 ms).
  * @param easing - Easing curve for the enter transition (scale-in). Defaults to the `curveDecelerateMax` value.
@@ -13,9 +13,11 @@ import type { ScaleParams } from './scale-types';
  * @param exitDuration - Time (ms) for the exit transition (scale-out). Defaults to the `durationNormal` value (200 ms).
  * @param exitEasing - Easing curve for the exit transition (scale-out). Defaults to the `curveAccelerateMax` value.
  * @param exitDelay - Time (ms) to delay the exit transition. Defaults to the `delay` param for symmetry.
- * @param outScale - Scale for the out state (exited). Defaults to `0.9`.
- * @param inScale - Scale for the in state (entered). Defaults to `1`.
- * @param animateOpacity - Whether to animate the opacity. Defaults to `true`.
+ * @param fromScale - Scale before entering. Defaults to `0.9`.
+ * @param inScale - Scale for the in pose. Defaults to `1`.
+ * @param toScale - Scale after exiting. Defaults to `fromScale`.
+ * @param outScale - Legacy alias for both endpoints. Prefer `fromScale` (and optionally `toScale`).
+ * @param animateOpacity - Adds opacity from 0 to 1 on enter and 1 to 0 on exit. Defaults to `true`.
  */
 const scalePresenceFn: PresenceMotionFn<ScaleParams> = ({
   duration = motionTokens.durationGentle,
@@ -24,18 +26,23 @@ const scalePresenceFn: PresenceMotionFn<ScaleParams> = ({
   exitDuration = motionTokens.durationNormal,
   exitEasing = motionTokens.curveAccelerateMax,
   exitDelay = delay,
-  outScale = 0.9,
+  fromScale,
   inScale = 1,
+  toScale,
+  outScale,
   animateOpacity = true,
 }) => {
-  const enterAtoms = [scale({ duration, easing, delay, from: outScale, to: inScale })];
+  const resolvedFrom = fromScale ?? outScale ?? 0.9;
+  const resolvedTo = toScale ?? outScale ?? resolvedFrom;
+
+  const enterAtoms = [scale({ duration, easing, delay, from: resolvedFrom, to: inScale })];
   const exitAtoms = [
     scale({
       duration: exitDuration,
       easing: exitEasing,
       delay: exitDelay,
       from: inScale,
-      to: outScale,
+      to: resolvedTo,
     }),
   ];
 
