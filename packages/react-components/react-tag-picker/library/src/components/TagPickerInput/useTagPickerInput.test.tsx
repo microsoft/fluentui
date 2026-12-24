@@ -226,6 +226,27 @@ describe('useTagPickerInput_unstable', () => {
     expect(setOpen).toHaveBeenCalledWith(event, false);
   });
 
+  it('keeps the popover open on the Space typed after an IME composition', () => {
+    const setOpen = jest.fn();
+    const ref = React.createRef<HTMLInputElement>();
+    const { result } = renderHook(() => useTagPickerInput_unstable({}, ref), {
+      wrapper: wrap({ open: true, setOpen }),
+    });
+
+    const keydown = (init: object) =>
+      ({
+        currentTarget: { selectionStart: 2, selectionEnd: 2 },
+        preventDefault: jest.fn(),
+        ...init,
+      } as unknown as React.KeyboardEvent<HTMLInputElement>);
+    act(() => {
+      result.current.root.onKeyDown?.(keydown({ key: 'Process', code: 'KeyA', keyCode: 229 }));
+      result.current.root.onKeyDown?.(keydown({ key: Space, code: Space }));
+    });
+
+    expect(setOpen).not.toHaveBeenCalled();
+  });
+
   it('opens the popover when Enter is pressed while closed', () => {
     const setOpen = jest.fn();
     const ref = React.createRef<HTMLInputElement>();
@@ -244,6 +265,36 @@ describe('useTagPickerInput_unstable', () => {
     });
 
     expect(setOpen).toHaveBeenCalledWith(event, true);
+  });
+
+  it.each([
+    ['isComposing', { nativeEvent: { isComposing: true } }],
+    ['keyCode 229', { keyCode: 229 }],
+  ])('ignores Enter that commits IME composition (%s)', (_label, composition) => {
+    const setOpen = jest.fn();
+    const setValue = jest.fn();
+    const ref = React.createRef<HTMLInputElement>();
+    const opened = renderHook(() => useTagPickerInput_unstable({}, ref), {
+      wrapper: wrap({ open: true, setOpen, setValue }),
+    });
+    const closed = renderHook(() => useTagPickerInput_unstable({}, ref), {
+      wrapper: wrap({ open: false, setOpen, setValue }),
+    });
+
+    const event = {
+      key: Enter,
+      code: Enter,
+      currentTarget: { selectionStart: 2, selectionEnd: 2 },
+      preventDefault: jest.fn(),
+      ...composition,
+    } as unknown as React.KeyboardEvent<HTMLInputElement>;
+    act(() => {
+      opened.result.current.root.onKeyDown?.(event);
+      closed.result.current.root.onKeyDown?.(event);
+    });
+
+    expect(setValue).not.toHaveBeenCalled();
+    expect(setOpen).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -268,6 +319,30 @@ describe('useTagPickerInput_unstable', () => {
     });
 
     expect(findLastFocusable).toHaveBeenCalledWith(group);
+  });
+
+  it.each([
+    ['ArrowLeft', ArrowLeft],
+    ['Backspace', Backspace],
+  ])('keeps focus in the input when %s is pressed at the start of it while an IME is composing', (_label, key) => {
+    findLastFocusable.mockReset();
+    const ref = React.createRef<HTMLInputElement>();
+    const { result } = renderHook(() => useTagPickerInput_unstable({}, ref), {
+      wrapper: wrap({ tagPickerGroupRef: { current: document.createElement('div') } }),
+    });
+
+    const event = {
+      key,
+      code: key,
+      nativeEvent: { isComposing: true },
+      currentTarget: { selectionStart: 0, selectionEnd: 0 },
+      preventDefault: jest.fn(),
+    } as unknown as React.KeyboardEvent<HTMLInputElement>;
+    act(() => {
+      result.current.root.onKeyDown?.(event);
+    });
+
+    expect(findLastFocusable).not.toHaveBeenCalled();
   });
 
   it('forwards keydown events to the user-supplied onKeyDown', () => {

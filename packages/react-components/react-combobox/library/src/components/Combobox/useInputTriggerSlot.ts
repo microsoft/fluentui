@@ -10,7 +10,7 @@ import type { UseTriggerSlotOptions, UseTriggerSlotState } from '../../utils/use
 import { useTriggerSlot } from '../../utils/useTriggerSlot';
 import type { ComboboxBaseState } from '../../utils/ComboboxBase.types';
 import type { OptionValue } from '../../utils/OptionCollection.types';
-import { getDropdownActionFromKey } from '../../utils/dropdownKeyActions';
+import { getDropdownActionFromKey, isComposing } from '../../utils/dropdownKeyActions';
 
 type UsedComboboxState = UseTriggerSlotState &
   Pick<ComboboxBaseState, 'value' | 'setValue' | 'selectedOptions' | 'clearSelection' | 'getOptionById'>;
@@ -142,8 +142,8 @@ export function useInputTriggerSlot(
       setHideActiveDescendant(false);
     }
 
-    // update typing state to true if the user is typing
-    if (action === 'Type') {
+    // update typing state to true if the user is typing, including through an IME
+    if (action === 'Type' || isComposing(event)) {
       isTyping.current = true;
     }
     // otherwise, update the typing state to false if opening or navigating dropdown options

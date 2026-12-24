@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix(react-combobox): ignore Enter, Escape and arrow keys while an IME is composing",
+  "packageName": "@fluentui/react-combobox",
+  "email": "venuscwj@naver.com",
+  "dependentChangeType": "patch"
+}
