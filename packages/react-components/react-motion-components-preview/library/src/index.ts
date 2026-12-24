@@ -14,10 +14,6 @@ export { Rotate, type RotateParams } from './components/Rotate';
 
 // Choreography, Sequence & Stagger
 export {
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
-  Stagger,
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
-  type StaggerProps,
   hold,
   sequence,
   layer,

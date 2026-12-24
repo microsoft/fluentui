@@ -144,7 +144,7 @@ React motion components:
 - `resolveChoreography(motion, rootOrOptions?)` lowers choreography POJOs into target-bound `AtomMotion[]` for WAAPI playback.
 - `createChoreographyComponent` / `createChoreographyPresenceComponent` turn choreography POJOs into motion or presence components controlled by one `AnimationHandle`.
 - `createSequenceComponent` creates a persistent-target sequenced motion component from ordered steps with an optional `gap` prop.
-- `createStaggerComponent` / `createStaggerPresenceComponent` create homogeneous staggered components over matched targets (default `':scope > *'`). The older `Stagger` wrapper component remains exported as deprecated for migration compatibility.
+- `createStaggerComponent` / `createStaggerPresenceComponent` create homogeneous staggered components over matched targets (default `':scope > *'`).
 
 ```tsx
 import { motionTokens } from '@fluentui/react-motion';

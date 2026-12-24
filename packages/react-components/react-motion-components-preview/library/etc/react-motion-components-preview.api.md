@@ -9,10 +9,8 @@ import { MotionComponent } from '@fluentui/react-motion';
 import { MotionParam } from '@fluentui/react-motion';
 import { PresenceComponent } from '@fluentui/react-motion';
 import type { PresenceComponentOptions } from '@fluentui/react-motion';
-import type { PresenceComponentProps } from '@fluentui/react-motion';
 import type { PresenceDirection } from '@fluentui/react-motion';
 import { PresenceMotion } from '@fluentui/react-motion';
-import * as React_2 from 'react';
 
 // @public
 export const Blur: PresenceComponent<BlurParams, BlurParams, BlurParams>;
@@ -467,12 +465,6 @@ export const SlideRelaxed: PresenceComponent<SlideParams, SlideParams, SlidePara
 // @public (undocumented)
 export const SlideSnappy: PresenceComponent<SlideParams, SlideParams, SlideParams>;
 
-// @public @deprecated
-export const Stagger: React_2.FC<StaggerProps> & {
-    In: React_2.FC<Omit<StaggerProps, "visible">>;
-    Out: React_2.FC<Omit<StaggerProps, "visible">>;
-};
-
 // @public
 export function stagger(members: readonly MotionLayer[], options: StaggerOptions): StaggerMotion;
 
@@ -519,18 +511,6 @@ export type StaggerPresenceParams = StaggerParams & {
     exitStartInterval?: number;
     exitOrder?: StaggerOrder;
 };
-
-// @public @deprecated
-export interface StaggerProps {
-    children: React_2.ReactNode;
-    delayMode?: StaggerDelayMode;
-    hideMode?: StaggerHideMode;
-    itemDelay?: number;
-    itemDuration?: number;
-    onMotionFinish?: () => void;
-    reversed?: boolean;
-    visible?: PresenceComponentProps['visible'];
-}
 
 // @public
 export type TargetResolver = (target: string, rootElement?: Element) => Element | Iterable<Element> | null | undefined;
