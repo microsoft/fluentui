@@ -1,13 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import {
-  getIntrinsicElementProps,
-  mergeCallbacks,
-  useEventCallback,
-  slot,
-  useMergedRefs,
-} from '@fluentui/react-utilities';
+import { mergeCallbacks, useEventCallback, slot, useMergedRefs } from '@fluentui/react-utilities';
 import { useHasParentContext } from '@fluentui/react-context-selector';
 import type { ActiveDescendantChangeEvent } from '@fluentui/react-aria';
 import {
@@ -40,7 +34,14 @@ const UNSAFE_noLongerUsed = {
  * @param ref - reference to root HTMLElement of Listbox
  */
 export const useListbox_unstable = (props: ListboxProps, ref: React.Ref<HTMLElement>): ListboxState => {
-  const { multiselect, disableAutoFocus = false } = props;
+  const {
+    multiselect,
+    disableAutoFocus = false,
+    defaultSelectedOptions: _defaultSelectedOptions,
+    onOptionSelect: _onOptionSelect,
+    selectedOptions: _selectedOptions,
+    ...rest
+  } = props;
   const optionCollection = useOptionCollection();
 
   const {
@@ -98,20 +99,8 @@ export const useListbox_unstable = (props: ListboxProps, ref: React.Ref<HTMLElem
     const activeOption = activeOptionId ? getOptionById(activeOptionId) : null;
 
     switch (action) {
-      case 'First':
-      case 'Last':
       case 'Next':
-      case 'Previous':
-      case 'PageDown':
-      case 'PageUp':
-      case 'CloseSelect':
-      case 'Select':
         event.preventDefault();
-        break;
-    }
-
-    switch (action) {
-      case 'Next':
         if (activeOption) {
           activeDescendantController.next();
         } else {
@@ -119,6 +108,7 @@ export const useListbox_unstable = (props: ListboxProps, ref: React.Ref<HTMLElem
         }
         break;
       case 'Previous':
+        event.preventDefault();
         if (activeOption) {
           activeDescendantController.prev();
         } else {
@@ -127,14 +117,17 @@ export const useListbox_unstable = (props: ListboxProps, ref: React.Ref<HTMLElem
         break;
       case 'PageUp':
       case 'First':
+        event.preventDefault();
         activeDescendantController.first();
         break;
       case 'PageDown':
       case 'Last':
+        event.preventDefault();
         activeDescendantController.last();
         break;
       case 'Select':
       case 'CloseSelect':
+        event.preventDefault();
         activeOption && selectOption(event, activeOption);
         break;
     }
@@ -145,17 +138,11 @@ export const useListbox_unstable = (props: ListboxProps, ref: React.Ref<HTMLElem
   const contextSelectOption = useListboxContext_unstable(ctx => ctx.selectOption);
 
   // without a parent combobox context, provide values directly from Listbox
-  const optionContextValues = hasListboxContext
-    ? {
-        selectedOptions: contextSelectedOptions,
-        selectOption: contextSelectOption,
-        ...UNSAFE_noLongerUsed,
-      }
-    : {
-        selectedOptions,
-        selectOption,
-        ...UNSAFE_noLongerUsed,
-      };
+  const optionContextValues = {
+    selectedOptions: hasListboxContext ? contextSelectedOptions : selectedOptions,
+    selectOption: hasListboxContext ? contextSelectOption : selectOption,
+    ...UNSAFE_noLongerUsed,
+  };
 
   React.useEffect(() => {
     // if the listbox has a parent context, that parent context should handle the activedescendant
@@ -215,15 +202,15 @@ export const useListbox_unstable = (props: ListboxProps, ref: React.Ref<HTMLElem
       root: 'div',
     },
     root: slot.always(
-      getIntrinsicElementProps('div', {
+      {
         // FIXME:
         // `ref` is wrongly assigned to be `HTMLElement` instead of `HTMLDivElement`
         // but since it would be a breaking change to fix it, we are casting ref to it's proper type
         ref: useMergedRefs(ref as React.Ref<HTMLDivElement>, activeParentRef, activeDescendantListboxRef, listenerRef),
         role: multiselect ? 'menu' : 'listbox',
         tabIndex: 0,
-        ...props,
-      }),
+        ...rest,
+      },
       { elementType: 'div' },
     ),
     standalone: !hasListboxContext,

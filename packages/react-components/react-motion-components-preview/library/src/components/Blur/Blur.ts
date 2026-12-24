@@ -1,11 +1,11 @@
 import type { PresenceMotionFn } from '@fluentui/react-motion';
 import { motionTokens, createPresenceComponent } from '@fluentui/react-motion';
-import { fadeAtom } from '../../atoms/fade-atom';
-import { blurAtom } from '../../atoms/blur-atom';
+import { fadeIn, fadeOut } from '../../atoms/fade-atom';
+import { blur } from '../../atoms/blur-atom';
 import type { BlurParams } from './blur-types';
 
 /**
- * Define a presence motion for blur in/out
+ * Defines enter blur from `fromRadius` to `inRadius` and exit blur from `inRadius` to `toRadius`.
  *
  * @param duration - Time (ms) for the enter transition (blur-in). Defaults to the `durationSlow` value (300 ms).
  * @param easing - Easing curve for the enter transition (blur-in). Defaults to the `curveDecelerateMin` value.
@@ -13,9 +13,11 @@ import type { BlurParams } from './blur-types';
  * @param exitDuration - Time (ms) for the exit transition (blur-out). Defaults to the `duration` param for symmetry.
  * @param exitEasing - Easing curve for the exit transition (blur-out). Defaults to the `curveAccelerateMin` value.
  * @param exitDelay - Time (ms) to delay the exit transition. Defaults to the `delay` param for symmetry.
- * @param outRadius - Blur radius for the out state (exited). Defaults to `'10px'`.
- * @param inRadius - Blur radius for the in state (entered). Defaults to `'0px'`.
- * @param animateOpacity - Whether to animate the opacity. Defaults to `true`.
+ * @param fromRadius - Blur before entering. Defaults to `'10px'`.
+ * @param inRadius - Blur while present. Defaults to `'0px'`.
+ * @param toRadius - Blur after exiting. Defaults to `fromRadius`.
+ * @param outRadius - Legacy alias for both endpoints. Prefer `fromRadius` (and optionally `toRadius`).
+ * @param animateOpacity - Adds opacity from 0 to 1 on enter and 1 to 0 on exit. Defaults to `true`.
  */
 const blurPresenceFn: PresenceMotionFn<BlurParams> = ({
   duration = motionTokens.durationSlow,
@@ -24,26 +26,30 @@ const blurPresenceFn: PresenceMotionFn<BlurParams> = ({
   exitDuration = duration,
   exitEasing = motionTokens.curveAccelerateMin,
   exitDelay = delay,
-  outRadius = '10px',
+  fromRadius,
   inRadius = '0px',
+  toRadius,
+  outRadius,
   animateOpacity = true,
 }) => {
-  const enterAtoms = [blurAtom({ direction: 'enter', duration, easing, delay, outRadius, inRadius })];
+  const resolvedFrom = fromRadius ?? outRadius ?? '10px';
+  const resolvedTo = toRadius ?? outRadius ?? resolvedFrom;
+
+  const enterAtoms = [blur({ duration, easing, delay, from: resolvedFrom, to: inRadius })];
   const exitAtoms = [
-    blurAtom({
-      direction: 'exit',
+    blur({
       duration: exitDuration,
       easing: exitEasing,
       delay: exitDelay,
-      outRadius,
-      inRadius,
+      from: inRadius,
+      to: resolvedTo,
     }),
   ];
 
   // Only add fade atoms if animateOpacity is true.
   if (animateOpacity) {
-    enterAtoms.push(fadeAtom({ direction: 'enter', duration, easing, delay }));
-    exitAtoms.push(fadeAtom({ direction: 'exit', duration: exitDuration, easing: exitEasing, delay: exitDelay }));
+    enterAtoms.push(fadeIn({ duration, easing, delay }));
+    exitAtoms.push(fadeOut({ duration: exitDuration, easing: exitEasing, delay: exitDelay }));
   }
 
   return {

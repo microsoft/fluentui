@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { getIntrinsicElementProps, getRTLSafeKey, useMergedRefs, slot } from '@fluentui/react-utilities';
+import { getRTLSafeKey, useMergedRefs, slot } from '@fluentui/react-utilities';
 import { useFocusFinders } from '@fluentui/react-tabster';
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import type { MenuSplitGroupProps, MenuSplitGroupState } from './MenuSplitGroup.types';
@@ -61,7 +61,7 @@ export const useMenuSplitGroup_unstable = (
     setMultiline,
     root: slot.always(
       // eslint-disable-next-line react-hooks/refs
-      getIntrinsicElementProps('div', {
+      {
         role: 'group',
         // FIXME:
         // `ref` is wrongly assigned to be `HTMLElement` instead of `HTMLDivElement`
@@ -69,7 +69,7 @@ export const useMenuSplitGroup_unstable = (
         ref: useMergedRefs(ref, innerRef, multilineRef) as React.Ref<HTMLDivElement>,
         onKeyDown,
         ...props,
-      }),
+      },
       { elementType: 'div' },
     ),
   };

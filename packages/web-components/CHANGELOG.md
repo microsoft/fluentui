@@ -1,8 +1,82 @@
 # Change Log - @fluentui/web-components
 
-<!-- This log was last generated on Tue, 10 Nov 2026 04:11:16 GMT and should not be manually modified. -->
+<!-- This log was last generated on Mon, 21 Dec 2026 04:58:45 GMT and should not be manually modified. -->
 
 <!-- Start content -->
+
+## [3.3.0](https://github.com/microsoft/fluentui/tree/@fluentui/web-components_v3.3.0)
+
+Mon, 21 Dec 2026 04:58:45 GMT 
+[Compare changes](https://github.com/microsoft/fluentui/compare/@fluentui/web-components_v3.2.8..@fluentui/web-components_v3.3.0)
+
+### Minor changes
+
+- fix(web-components): preserve native navigation, focus, and ARIA attributes for anchor buttons and links ([PR #37171](https://github.com/microsoft/fluentui/pull/37171) by 863023+radium-v@users.noreply.github.com)
+
+## [3.2.8](https://github.com/microsoft/fluentui/tree/@fluentui/web-components_v3.2.8)
+
+Fri, 18 Dec 2026 04:35:26 GMT 
+[Compare changes](https://github.com/microsoft/fluentui/compare/@fluentui/web-components_v3.2.7..@fluentui/web-components_v3.2.8)
+
+### Patches
+
+- Fix RadioGroup changing selection before pointer activation completes. ([PR #37472](https://github.com/microsoft/fluentui/pull/37472) by 13071055+chrisdholt@users.noreply.github.com)
+
+## [3.2.7](https://github.com/microsoft/fluentui/tree/@fluentui/web-components_v3.2.7)
+
+Tue, 15 Dec 2026 04:09:22 GMT 
+[Compare changes](https://github.com/microsoft/fluentui/compare/@fluentui/web-components_v3.2.6..@fluentui/web-components_v3.2.7)
+
+### Patches
+
+- Preserve RadioGroup selection on Tab entry and form reset without redundant change events, keep Tab exit working after focused value assignments, and keep visible radios tabbable when a hidden radio is selected. ([PR #37448](https://github.com/microsoft/fluentui/pull/37448) by 13071055+chrisdholt@users.noreply.github.com)
+
+## [3.2.6](https://github.com/microsoft/fluentui/tree/@fluentui/web-components_v3.2.6)
+
+Wed, 09 Dec 2026 04:08:13 GMT 
+[Compare changes](https://github.com/microsoft/fluentui/compare/@fluentui/web-components_v3.2.5..@fluentui/web-components_v3.2.6)
+
+### Patches
+
+- fix: set aria-expanded="false" on the combobox control before the dropdown is first opened ([PR #37340](https://github.com/microsoft/fluentui/pull/37340) by 46439089+harshrajput018@users.noreply.github.com)
+
+## [3.2.5](https://github.com/microsoft/fluentui/tree/@fluentui/web-components_v3.2.5)
+
+Thu, 26 Nov 2026 04:08:33 GMT 
+[Compare changes](https://github.com/microsoft/fluentui/compare/@fluentui/web-components_v3.2.4..@fluentui/web-components_v3.2.5)
+
+### Patches
+
+- fix: restore menu list keyboard navigation after reconnect ([PR #36871](https://github.com/microsoft/fluentui/pull/36871) by aseebshibin4@gmail.com)
+- fix: stop setTheme from retaining every theme object and element-scoped style sheet ([PR #37151](https://github.com/microsoft/fluentui/pull/37151) by eruvalca@outlook.com)
+- Fix `spellcheck` conversion and propagation for TextInput and TextArea. ([PR #36500](https://github.com/microsoft/fluentui/pull/36500) by 863023+radium-v@users.noreply.github.com)
+
+## [3.2.4](https://github.com/microsoft/fluentui/tree/@fluentui/web-components_v3.2.4)
+
+Wed, 25 Nov 2026 04:08:53 GMT 
+[Compare changes](https://github.com/microsoft/fluentui/compare/@fluentui/web-components_v3.2.3..@fluentui/web-components_v3.2.4)
+
+### Patches
+
+- fix: remove disabled tabs from native focusgroup navigation when deselected ([PR #37169](https://github.com/microsoft/fluentui/pull/37169) by paulmardling@microsoft.com)
+
+## [3.2.3](https://github.com/microsoft/fluentui/tree/@fluentui/web-components_v3.2.3)
+
+Tue, 24 Nov 2026 04:08:16 GMT 
+[Compare changes](https://github.com/microsoft/fluentui/compare/@fluentui/web-components_v3.2.2..@fluentui/web-components_v3.2.3)
+
+### Patches
+
+- Recognize radio subclasses by element identity regardless of tag name and deprecate the tag-name-based isRadio helper. ([PR #37208](https://github.com/microsoft/fluentui/pull/37208) by 13071055+chrisdholt@users.noreply.github.com)
+
+## [3.2.2](https://github.com/microsoft/fluentui/tree/@fluentui/web-components_v3.2.2)
+
+Mon, 23 Nov 2026 04:10:36 GMT 
+[Compare changes](https://github.com/microsoft/fluentui/compare/@fluentui/web-components_v3.2.1..@fluentui/web-components_v3.2.2)
+
+### Patches
+
+- refactor: move default attributes from template into connectedCallback while preserving consumer overrides ([PR #37181](https://github.com/microsoft/fluentui/pull/37181) by machi@microsoft.com)
 
 ## [3.2.1](https://github.com/microsoft/fluentui/tree/@fluentui/web-components_v3.2.1)
 

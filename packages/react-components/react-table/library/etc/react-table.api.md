@@ -90,7 +90,7 @@ export const dataGridBodyClassNames: SlotClassNames<DataGridBodySlots>;
 
 // @public
 export type DataGridBodyProps<TItem = unknown> = Omit<TableBodyProps, 'children'> & {
-    children: RowRenderFunction<TItem>;
+    children: (row: TableRowData<TItem>, index: number) => React_2.ReactNode;
 };
 
 // @public (undocumented)

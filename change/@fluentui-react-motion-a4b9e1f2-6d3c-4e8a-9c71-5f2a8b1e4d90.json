@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat(react-motion): add optional directional parameter adapters (mapInParams, mapOutParams) to createPresenceComponent",
+  "packageName": "@fluentui/react-motion",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "patch"
+}

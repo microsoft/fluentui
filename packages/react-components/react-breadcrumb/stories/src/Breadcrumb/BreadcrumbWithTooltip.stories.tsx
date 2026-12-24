@@ -143,29 +143,32 @@ const MenuWithTooltip = (props: PartitionBreadcrumbItems<Item>) => {
         };
 
   return (
-    <Menu hasIcons>
-      <MenuTrigger disableButtonEnhancement>
-        <Tooltip withArrow content={tooltipContent} relationship="label">
-          <Button
-            id="menu"
-            appearance="subtle"
-            ref={ref}
-            icon={<MoreHorizontal />}
-            aria-label={`${overflowItemsCount} more items`}
-            role="button"
-          />
-        </Tooltip>
-      </MenuTrigger>
-      <MenuPopover>
-        <MenuList>
-          {isOverflowing && startDisplayedItems.map((item: Item) => <BreadcrumbMenuItem item={item} key={item.key} />)}
-          {overflowItems && overflowItems.map((item: Item) => <BreadcrumbMenuItem item={item} key={item.key} />)}
-          {isOverflowing &&
-            endDisplayedItems &&
-            endDisplayedItems.map((item: Item) => <BreadcrumbMenuItem item={item} key={item.key} />)}
-        </MenuList>
-      </MenuPopover>
-    </Menu>
+    <BreadcrumbItem>
+      <Menu hasIcons>
+        <MenuTrigger disableButtonEnhancement>
+          <Tooltip withArrow content={tooltipContent} relationship="label">
+            <Button
+              id="menu"
+              appearance="subtle"
+              ref={ref}
+              icon={<MoreHorizontal />}
+              aria-label={`${overflowItemsCount} more items`}
+              role="button"
+            />
+          </Tooltip>
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            {isOverflowing &&
+              startDisplayedItems.map((item: Item) => <BreadcrumbMenuItem item={item} key={item.key} />)}
+            {overflowItems && overflowItems.map((item: Item) => <BreadcrumbMenuItem item={item} key={item.key} />)}
+            {isOverflowing &&
+              endDisplayedItems &&
+              endDisplayedItems.map((item: Item) => <BreadcrumbMenuItem item={item} key={item.key} />)}
+          </MenuList>
+        </MenuPopover>
+      </Menu>
+    </BreadcrumbItem>
   );
 };
 

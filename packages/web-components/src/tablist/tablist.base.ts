@@ -1,9 +1,10 @@
 import { attr, FASTElement, observable } from '@microsoft/fast-element';
-import { uniqueId } from '../utils/unique-id.js';
 import type { Tab } from '../tab/tab.js';
 import { isTab } from '../tab/tab.options.js';
 import { swapStates, toggleState } from '../utils/element-internals.js';
 import { waitForConnectedDescendants } from '../utils/request-idle-callback.js';
+import { getElementByIdFromRoot } from '../utils/root-active-element.js';
+import { uniqueId } from '../utils/unique-id.js';
 import { TablistOrientation } from './tablist.options.js';
 
 /**
@@ -109,7 +110,6 @@ export class BaseTablist extends FASTElement {
       return;
     }
 
-    const rootNode = this.getRootNode() as Document | ShadowRoot;
     let firstEnabledTabId = '';
 
     for (const tab of this.tabs) {
@@ -134,7 +134,7 @@ export class BaseTablist extends FASTElement {
 
       if (connectToPanel) {
         const ariaControls = tab.getAttribute('aria-controls') ?? '';
-        const panel = rootNode.getElementById(ariaControls);
+        const panel = getElementByIdFromRoot(this, ariaControls);
         if (ariaControls && panel) {
           panel.role ??= 'tabpanel';
           panel.hidden = this.activeid !== tab.id;
@@ -181,9 +181,8 @@ export class BaseTablist extends FASTElement {
   }
 
   private changeTab(oldId: undefined | string, newId: string) {
-    const rootNode = this.getRootNode() as Document | ShadowRoot;
-    const prevTab = oldId ? rootNode.getElementById(oldId) : null;
-    const nextTab = rootNode.getElementById(newId);
+    const prevTab = oldId ? getElementByIdFromRoot(this, oldId) : null;
+    const nextTab = getElementByIdFromRoot(this, newId);
 
     if (!isTab(nextTab) || nextTab.disabled || !this.contains(nextTab)) {
       return;
@@ -191,6 +190,9 @@ export class BaseTablist extends FASTElement {
 
     if (prevTab) {
       prevTab.setAttribute('aria-selected', 'false');
+      if (isTab(prevTab) && prevTab.disabled) {
+        prevTab.tabIndex = -1;
+      }
       const prevPanel = this.tabPanelMap.get(prevTab);
       if (prevPanel) {
         prevPanel.hidden = true;
@@ -220,6 +222,11 @@ export class BaseTablist extends FASTElement {
    */
   public connectedCallback(): void {
     super.connectedCallback();
+
+    this.role ??= 'tablist';
+    if (!this.hasAttribute('focusgroup')) {
+      this.setAttribute('focusgroup', 'tablist inline block');
+    }
 
     waitForConnectedDescendants(
       this,

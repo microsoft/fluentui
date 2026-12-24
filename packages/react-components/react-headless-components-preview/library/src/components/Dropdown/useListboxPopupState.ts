@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { getPartitionedNativeProps, slot, useMergedRefs } from '@fluentui/react-utilities';
+import { slot, useMergedRefs } from '@fluentui/react-utilities';
 import type { ExtractSlotProps, Slot, SlotComponentType } from '@fluentui/react-utilities';
 import { type FieldControlPropsOptions, useFieldControlProps_unstable } from '@fluentui/react-field';
 import { useActiveDescendant, type ActiveDescendantImperativeRef } from '@fluentui/react-aria';
@@ -46,7 +46,7 @@ type ComboboxBaseStateExtras = Partial<ComboboxBaseProps> & {
 };
 
 export type UseListboxPopupStateOptions<TProps extends ListboxPopupBaseProps> = {
-  /** Tag name of the primary slot — used by `getPartitionedNativeProps` to split native attributes. */
+  /** Tag name of the primary slot: only an `input` trigger takes the `placeholder` attribute. */
   primarySlotTagName: 'button' | 'input';
   /** Options forwarded to `useFieldControlProps_unstable`. */
   fieldControlOptions: FieldControlPropsOptions;
@@ -111,13 +111,7 @@ export function useListboxPopupState<TProps extends ListboxPopupBaseProps, TTrig
   });
   const { clearable, multiselect, open } = internalState;
 
-  const { primary: triggerNativeProps, root: rootNativeProps } = getPartitionedNativeProps({
-    props,
-    primarySlotTagName,
-    // The cast is needed because `excludedPropNames` is constrained to `Extract<keyof TProps, string>[]`,
-    // and TypeScript can't prove `'children'` is a key of the generic `TProps` despite the bound.
-    excludedPropNames: ['children'] as Extract<keyof TProps, string>[],
-  });
+  const { primary: triggerNativeProps, root: rootNativeProps } = partitionTriggerProps(props, primarySlotTagName);
 
   const triggerRef = React.useRef<TTrigger>(null);
 
@@ -163,12 +157,60 @@ export function useListboxPopupState<TProps extends ListboxPopupBaseProps, TTrig
     triggerRef,
     activeParentRef,
     activeDescendantController,
-    // `getPartitionedNativeProps` returns `Omit<Props, ExcludedPropKeys>` where the excluded keys
-    // are inferred from a generic constraint. TS can't prove that simplifies to `Omit<TProps, 'children'>`.
-    triggerNativeProps: triggerNativeProps as unknown as Omit<TProps, 'children'>,
+    triggerNativeProps: triggerNativeProps as Omit<TProps, 'children'>,
     internalState,
     listbox,
     shouldRenderListbox,
     rootSlot,
   };
+}
+
+/**
+ * Splits the props between the root (`style` and `className`) and the trigger (every other attribute).
+ * The component props and slots below are not attributes of either element, so neither receives them.
+ */
+function partitionTriggerProps(
+  props: ListboxPopupBaseProps & Record<string, unknown>,
+  primarySlotTagName: 'button' | 'input',
+): { root: Pick<ListboxPopupBaseProps, 'style' | 'className'>; primary: Record<string, unknown> } {
+  const {
+    style,
+    className,
+    children: _children,
+    placeholder,
+    // slots
+    root: _root,
+    button: _button,
+    input: _input,
+    listbox: _listbox,
+    expandIcon: _expandIcon,
+    clearButton: _clearButton,
+    clearIcon: _clearIcon,
+    // component props
+    appearance: _appearance,
+    clearable: _clearable,
+    defaultOpen: _defaultOpen,
+    defaultSelectedOptions: _defaultSelectedOptions,
+    defaultValue: _defaultValue,
+    disableAutoFocus: _disableAutoFocus,
+    freeform: _freeform,
+    inlinePopup: _inlinePopup,
+    mountNode: _mountNode,
+    multiselect: _multiselect,
+    onActiveOptionChange: _onActiveOptionChange,
+    onOpenChange: _onOpenChange,
+    onOptionSelect: _onOptionSelect,
+    open: _open,
+    positioning: _positioning,
+    selectedOptions: _selectedOptions,
+    size: _size,
+    ...primary
+  } = props;
+
+  // A Dropdown shows its placeholder as the button's content; a Combobox input takes it as an attribute.
+  if (primarySlotTagName === 'input' && placeholder !== undefined) {
+    primary.placeholder = placeholder;
+  }
+
+  return { root: { style, className }, primary };
 }

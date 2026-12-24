@@ -1,0 +1,49 @@
+# This template is no longer used in the v8 release pipeline, since v8 website updates are unlikely to be needed.
+# If it's re-enabled, the Azure service connection will need to be re-created.
+# See notes in azure-pipelines.release.yml for how the template would be used.
+
+steps:
+  - task: AzureCLI@2
+    displayName: 'Copy website drop to Azure'
+    inputs:
+      azureSubscription: 'Azure - fabricweb storage - NEW'
+      scriptType: 'bash'
+      scriptLocation: inlineScript
+      inlineScript: |
+        az storage blob upload-batch \
+        --destination 'fabric-website' \
+        --source $(Agent.BuildDirectory)/fabric-website \
+        --account-name fabricweb \
+        --destination-path v8/$(Build.BuildNumber)/ \
+        --auth-mode login \
+        --overwrite
+
+  - task: AzureCLI@2
+    displayName: 'Update dogfood manifest in Azure blob'
+    inputs:
+      azureSubscription: 'Azure - fabricweb storage - NEW'
+      scriptType: 'bash'
+      scriptLocation: inlineScript
+      inlineScript: |
+        az storage blob upload \
+        --account-name fabricweb \
+        --container-name fabric-website \
+        --name manifests/v8-df.js \
+        --file $(Agent.BuildDirectory)/site-manifests/v8-df.js \
+        --auth-mode login \
+        --overwrite
+
+  - task: AzureCLI@2
+    displayName: 'Update prod manifest in Azure blob'
+    inputs:
+      azureSubscription: 'Azure - fabricweb storage - NEW'
+      scriptType: 'bash'
+      scriptLocation: inlineScript
+      inlineScript: |
+        az storage blob upload \
+        --account-name fabricweb \
+        --container-name fabric-website \
+        --name manifests/v8-prod.js \
+        --file $(Agent.BuildDirectory)/site-manifests/v8-prod.js \
+        --auth-mode login \
+        --overwrite

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { render, waitFor } from '@testing-library/react';
+import { fireEvent, render, waitFor } from '@testing-library/react';
 import { createPortal } from 'react-dom';
 import userEvent from '@testing-library/user-event';
 import { Menu } from './Menu';
@@ -641,6 +641,141 @@ describe('Menu', () => {
       expect(getByTestId('outside-item').querySelectorAll('span')).toHaveLength(3);
       // Inside the split group the trigger half suppresses the icon gutter: indicator + content.
       expect(getByTestId('split-trigger').querySelectorAll('span')).toHaveLength(2);
+    });
+  });
+
+  describe('closeOnScroll', () => {
+    const renderMenu = (props: Partial<React.ComponentProps<typeof Menu>>) =>
+      render(
+        <Menu defaultOpen {...props}>
+          <MenuTrigger>
+            <button>Trigger</button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem>Item 1</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>,
+      );
+
+    it('closes on wheel outside the menu', () => {
+      const onOpenChange = jest.fn();
+      renderMenu({ closeOnScroll: true, onOpenChange });
+
+      fireEvent.wheel(document.body);
+
+      expect(onOpenChange).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ open: false, type: 'scrollOutside' }),
+      );
+    });
+
+    it('does not close on wheel without closeOnScroll', () => {
+      const onOpenChange = jest.fn();
+      renderMenu({ onOpenChange });
+
+      fireEvent.wheel(document.body);
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+
+    it('does not close on wheel inside the popover', () => {
+      const onOpenChange = jest.fn();
+      const { getByText } = renderMenu({ closeOnScroll: true, onOpenChange });
+
+      fireEvent.wheel(getByText('Item 1'));
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+
+    it('does not close on wheel inside a popover that replaced the original', () => {
+      const onOpenChange = jest.fn();
+      const renderWithKey = (popoverKey: string) => (
+        <Menu defaultOpen closeOnScroll onOpenChange={onOpenChange}>
+          <MenuTrigger>
+            <button>Trigger</button>
+          </MenuTrigger>
+          <MenuPopover key={popoverKey}>
+            <MenuList>
+              <MenuItem>Item {popoverKey}</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+      );
+      const { getByText, rerender } = render(renderWithKey('a'));
+
+      rerender(renderWithKey('b'));
+      fireEvent.wheel(getByText('Item b'));
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+
+    describe('in a closed shadow root', () => {
+      let host: HTMLElement;
+      let sibling: HTMLElement;
+      let container: HTMLElement;
+
+      beforeEach(() => {
+        host = document.createElement('div');
+        document.body.appendChild(host);
+        const shadowRoot = host.attachShadow({ mode: 'closed' });
+        sibling = document.createElement('div');
+        container = document.createElement('div');
+        shadowRoot.append(sibling, container);
+      });
+
+      afterEach(() => {
+        host.remove();
+      });
+
+      const renderShadowMenu = (onOpenChange: jest.Mock) =>
+        render(
+          <Menu defaultOpen closeOnScroll onOpenChange={onOpenChange}>
+            <MenuTrigger>
+              <button>Trigger</button>
+            </MenuTrigger>
+            <MenuPopover>
+              <MenuList>
+                <MenuItem>Item 1</MenuItem>
+              </MenuList>
+            </MenuPopover>
+          </Menu>,
+          { container },
+        );
+
+      it('does not close on wheel inside the popover', () => {
+        const onOpenChange = jest.fn();
+        const { getByText } = renderShadowMenu(onOpenChange);
+
+        fireEvent.wheel(getByText('Item 1'));
+
+        expect(onOpenChange).not.toHaveBeenCalled();
+      });
+
+      it('closes on wheel elsewhere in the same shadow root', () => {
+        const onOpenChange = jest.fn();
+        renderShadowMenu(onOpenChange);
+
+        fireEvent.wheel(sibling);
+
+        expect(onOpenChange).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ open: false, type: 'scrollOutside' }),
+        );
+      });
+
+      it('closes on wheel outside the shadow root', () => {
+        const onOpenChange = jest.fn();
+        renderShadowMenu(onOpenChange);
+
+        fireEvent.wheel(document.body);
+
+        expect(onOpenChange).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ open: false, type: 'scrollOutside' }),
+        );
+      });
     });
   });
 });

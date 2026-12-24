@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react-hooks';
 import * as React from 'react';
-import { useToastBody_unstable } from './useToastBody';
+import { useToastBodyBase_unstable, useToastBody_unstable } from './useToastBody';
 import { ToastContainerContextProvider } from '../../contexts/toastContainerContext';
 import { BackgroundAppearanceProvider } from '@fluentui/react-shared-contexts';
 import type { ToastContainerContextValue } from '../../contexts/toastContainerContext';
@@ -101,5 +101,16 @@ describe('useToastBody_unstable', () => {
     });
     expect(result.current.root.className).toBe('body-class');
     expect(result.current.root['aria-label']).toBe('body');
+  });
+});
+
+describe('useToastBodyBase_unstable root props', () => {
+  it('does not forward component props to the root slot', () => {
+    const ref = React.createRef<HTMLElement>();
+    const { result } = renderHook(() => useToastBodyBase_unstable({ subtitle: 'Subtitle' }, ref), {
+      wrapper: makeWrapper(),
+    });
+
+    expect(Object.keys(result.current.root).sort()).toEqual(['id', 'ref']);
   });
 });

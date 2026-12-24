@@ -3,12 +3,20 @@
 import {
   ALIGNMENTS,
   POSITIONS,
+  PositioningConfigurationProvider,
   getPlacementString,
   resolvePositioningShorthand,
   usePositioning,
 } from '@fluentui/react-headless-components-preview/positioning';
 
-console.log(ALIGNMENTS, POSITIONS, getPlacementString, resolvePositioningShorthand, usePositioning);
+console.log(
+  ALIGNMENTS,
+  POSITIONS,
+  PositioningConfigurationProvider,
+  getPlacementString,
+  resolvePositioningShorthand,
+  usePositioning,
+);
 
 export default {
   name: '@fluentui/react-headless-components-preview/positioning',

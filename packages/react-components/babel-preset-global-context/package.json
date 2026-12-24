@@ -20,14 +20,18 @@
     "find-up": "^5.0.0"
   },
   "peerDependencies": {
-    "@fluentui/global-context": "9.0.0-beta.105"
+    "@fluentui/global-context": "9.0.0-beta.106"
   },
   "beachball": {
+    "tag": "beta",
     "disallowedChangeTypes": [
       "major",
       "minor",
       "patch"
     ]
+  },
+  "publishConfig": {
+    "tag": "beta"
   },
   "exports": {
     ".": {

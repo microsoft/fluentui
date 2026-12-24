@@ -1,10 +1,10 @@
 import type { PresenceMotionFn } from '@fluentui/react-motion';
 import { motionTokens, createPresenceComponent, createPresenceComponentVariant } from '@fluentui/react-motion';
-import { fadeAtom } from '../../atoms/fade-atom';
+import { fade } from '../../atoms/fade-atom';
 import type { FadeParams } from './fade-types';
 
 /**
- * Define a presence motion for fade in/out
+ * Defines enter opacity from `fromOpacity` to `inOpacity` and exit opacity from `inOpacity` to `toOpacity`.
  *
  * @param duration - Time (ms) for the enter transition (fade-in). Defaults to the `durationNormal` value (200 ms).
  * @param easing - Easing curve for the enter transition (fade-in). Defaults to the `curveEasyEase` value.
@@ -12,8 +12,10 @@ import type { FadeParams } from './fade-types';
  * @param exitDuration - Time (ms) for the exit transition (fade-out). Defaults to the `duration` param for symmetry.
  * @param exitEasing - Easing curve for the exit transition (fade-out). Defaults to the `easing` param for symmetry.
  * @param exitDelay - Time (ms) to delay the exit transition. Defaults to the `delay` param for symmetry.
- * @param outOpacity - Opacity for the out state (exited). Defaults to 0.
- * @param inOpacity - Opacity for the in state (entered). Defaults to 1.
+ * @param fromOpacity - Opacity before entering. Defaults to 0.
+ * @param inOpacity - Opacity for the in pose. Defaults to 1.
+ * @param toOpacity - Opacity after exiting. Defaults to `fromOpacity`.
+ * @param outOpacity - Legacy alias for both endpoints. Prefer `fromOpacity` (and optionally `toOpacity`).
  */
 export const fadePresenceFn: PresenceMotionFn<FadeParams> = ({
   duration = motionTokens.durationNormal,
@@ -22,18 +24,22 @@ export const fadePresenceFn: PresenceMotionFn<FadeParams> = ({
   exitDuration = duration,
   exitEasing = easing,
   exitDelay = delay,
-  outOpacity = 0,
+  fromOpacity,
   inOpacity = 1,
+  toOpacity,
+  outOpacity,
 }) => {
+  const resolvedFrom = fromOpacity ?? outOpacity ?? 0;
+  const resolvedTo = toOpacity ?? outOpacity ?? resolvedFrom;
+
   return {
-    enter: fadeAtom({ direction: 'enter', duration, easing, delay, outOpacity, inOpacity }),
-    exit: fadeAtom({
-      direction: 'exit',
+    enter: fade({ duration, easing, delay, from: resolvedFrom, to: inOpacity }),
+    exit: fade({
       duration: exitDuration,
       easing: exitEasing,
       delay: exitDelay,
-      outOpacity,
-      inOpacity,
+      from: inOpacity,
+      to: resolvedTo,
     }),
   };
 };

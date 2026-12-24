@@ -2,6 +2,126 @@
   "name": "@fluentui/chart-web-components",
   "entries": [
     {
+      "date": "Mon, 21 Dec 2026 04:58:45 GMT",
+      "version": "0.0.107",
+      "tag": "@fluentui/chart-web-components_v0.0.107",
+      "comments": {
+        "patch": [
+          {
+            "author": "beachball",
+            "package": "@fluentui/chart-web-components",
+            "comment": "Bump @fluentui/web-components to v3.3.0"
+          }
+        ]
+      }
+    },
+    {
+      "date": "Fri, 18 Dec 2026 04:35:26 GMT",
+      "version": "0.0.106",
+      "tag": "@fluentui/chart-web-components_v0.0.106",
+      "comments": {
+        "none": [
+          {
+            "author": "elcraig@microsoft.com",
+            "package": "@fluentui/chart-web-components",
+            "commit": "61586e49e60119a80ab34ea3613997683fbe1384",
+            "comment": "Update how npm tag is specified for ESRP"
+          }
+        ],
+        "patch": [
+          {
+            "author": "beachball",
+            "package": "@fluentui/chart-web-components",
+            "comment": "Bump @fluentui/web-components to v3.2.8"
+          }
+        ]
+      }
+    },
+    {
+      "date": "Tue, 15 Dec 2026 04:09:22 GMT",
+      "version": "0.0.105",
+      "tag": "@fluentui/chart-web-components_v0.0.105",
+      "comments": {
+        "patch": [
+          {
+            "author": "beachball",
+            "package": "@fluentui/chart-web-components",
+            "comment": "Bump @fluentui/web-components to v3.2.7"
+          }
+        ]
+      }
+    },
+    {
+      "date": "Wed, 09 Dec 2026 04:08:13 GMT",
+      "version": "0.0.104",
+      "tag": "@fluentui/chart-web-components_v0.0.104",
+      "comments": {
+        "patch": [
+          {
+            "author": "beachball",
+            "package": "@fluentui/chart-web-components",
+            "comment": "Bump @fluentui/web-components to v3.2.6"
+          }
+        ]
+      }
+    },
+    {
+      "date": "Thu, 26 Nov 2026 04:08:33 GMT",
+      "version": "0.0.103",
+      "tag": "@fluentui/chart-web-components_v0.0.103",
+      "comments": {
+        "patch": [
+          {
+            "author": "beachball",
+            "package": "@fluentui/chart-web-components",
+            "comment": "Bump @fluentui/web-components to v3.2.5"
+          }
+        ]
+      }
+    },
+    {
+      "date": "Wed, 25 Nov 2026 04:08:53 GMT",
+      "version": "0.0.102",
+      "tag": "@fluentui/chart-web-components_v0.0.102",
+      "comments": {
+        "patch": [
+          {
+            "author": "beachball",
+            "package": "@fluentui/chart-web-components",
+            "comment": "Bump @fluentui/web-components to v3.2.4"
+          }
+        ]
+      }
+    },
+    {
+      "date": "Tue, 24 Nov 2026 04:08:16 GMT",
+      "version": "0.0.101",
+      "tag": "@fluentui/chart-web-components_v0.0.101",
+      "comments": {
+        "patch": [
+          {
+            "author": "beachball",
+            "package": "@fluentui/chart-web-components",
+            "comment": "Bump @fluentui/web-components to v3.2.3"
+          }
+        ]
+      }
+    },
+    {
+      "date": "Mon, 23 Nov 2026 04:10:36 GMT",
+      "version": "0.0.100",
+      "tag": "@fluentui/chart-web-components_v0.0.100",
+      "comments": {
+        "patch": [
+          {
+            "author": "beachball",
+            "package": "@fluentui/chart-web-components",
+            "comment": "Bump @fluentui/web-components to v3.2.2"
+          }
+        ]
+      }
+    },
+    {
       "date": "Tue, 10 Nov 2026 04:11:16 GMT",
       "version": "0.0.99",
       "tag": "@fluentui/chart-web-components_v0.0.99",

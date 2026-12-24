@@ -1,4 +1,5 @@
 import { expect, test } from '../../test/playwright/index.js';
+import { tagName as AnchorButtonTagName } from '../anchor-button/anchor-button.options.js';
 import type { Tooltip } from './tooltip.js';
 import { tagName } from './tooltip.options.js';
 
@@ -6,6 +7,20 @@ test.describe('Tooltip', () => {
   test.use({
     tagName,
     innerHTML: 'This is a tooltip',
+  });
+
+  test('should set default host attributes when connected', async ({ fastPage }) => {
+    await fastPage.setTemplate();
+
+    await expect(fastPage.element).toHaveAttribute('popover', 'auto');
+    await expect(fastPage.element).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  test('should preserve authored host attributes when connected', async ({ fastPage }) => {
+    await fastPage.setTemplate({ attributes: { popover: 'manual', 'aria-hidden': 'false' } });
+
+    await expect(fastPage.element).toHaveAttribute('popover', 'manual');
+    await expect(fastPage.element).toHaveAttribute('aria-hidden', 'false');
   });
 
   test('should create with document.createElement()', async ({ page, fastPage }) => {
@@ -52,7 +67,7 @@ test.describe('Tooltip', () => {
     await expect(element).toHaveJSProperty('elementInternals.role', 'tooltip');
   });
 
-  test('should have the `aria-describedby` attribute set to the tooltip id', async ({ fastPage, page }) => {
+  test('should include the tooltip in the anchor `ariaDescribedByElements`', async ({ fastPage, page }) => {
     const { element } = fastPage;
     const button = page.locator('button');
 
@@ -66,13 +81,14 @@ test.describe('Tooltip', () => {
     await expect(element).toHaveAttribute('id');
 
     const id = await element.evaluate((node: Tooltip) => node.id);
+    const describedByIds = await button.evaluate((node: HTMLElement & { ariaDescribedByElements?: Element[] | null }) =>
+      (node.ariaDescribedByElements ?? []).map(el => el.id),
+    );
 
-    await expect(button).toHaveAttribute('aria-describedby', id);
+    expect(describedByIds).toEqual([id]);
   });
 
-  test('should remove the tooltip id from `aria-describedby` attribute when tooltip is removed', async ({
-    fastPage,
-  }) => {
+  test('should remove the tooltip from the anchor `ariaDescribedByElements` when removed', async ({ fastPage }) => {
     const { element, page } = fastPage;
     const button = page.locator('button');
 
@@ -86,14 +102,18 @@ test.describe('Tooltip', () => {
 
     const id1 = await element.nth(0).evaluate((node: Tooltip) => node.id);
     const id2 = await element.nth(1).evaluate((node: Tooltip) => node.id);
+    const getDescribedByIds = () =>
+      button.evaluate((node: HTMLElement & { ariaDescribedByElements?: Element[] | null }) =>
+        (node.ariaDescribedByElements ?? []).map(el => el.id),
+      );
 
-    await expect(button).toHaveAttribute('aria-describedby', [id1, id2].join(' '));
+    expect(await getDescribedByIds()).toEqual([id1, id2]);
 
     await element.nth(0).evaluate(node => {
       node.remove();
     });
 
-    await expect(button).toHaveAttribute('aria-describedby', id2);
+    expect(await getDescribedByIds()).toEqual([id2]);
 
     await button.evaluate(
       (node, [tagName, id]) => {
@@ -106,7 +126,7 @@ test.describe('Tooltip', () => {
       [tagName, id1],
     );
 
-    await expect(button).toHaveAttribute('aria-describedby', [id2, id1].join(' '));
+    expect(await getDescribedByIds()).toEqual([id2, id1]);
   });
 
   test('should not be visible by default', async ({ fastPage }) => {
@@ -266,5 +286,44 @@ test.describe('Tooltip', () => {
     const elementLeft = await element.evaluate((node: HTMLElement) => node.getBoundingClientRect().left);
 
     expect(buttonRight).toBeLessThan(elementLeft);
+  });
+
+  test.describe('AnchorButton interoperability', () => {
+    test.use({ waitFor: [AnchorButtonTagName] });
+
+    test('should set `aria-describedby` on the shadow anchor when anchored to an anchor-button', async ({
+      fastPage,
+      page,
+      tagName,
+    }) => {
+      const { element } = fastPage;
+      const control = page.getByRole('link').first();
+
+      await fastPage.setTemplate(/* html */ `
+        <div style="position: absolute; inset: 200px">
+          <${AnchorButtonTagName} id="target" href="#">Target</${AnchorButtonTagName}>
+          <${tagName} anchor="target" id="tooltip">This is a tooltip</${tagName}>
+        </div>
+      `);
+
+      await control.focus();
+
+      await expect(element).toBeVisible();
+
+      expect(
+        await control.evaluate(
+          (
+            node: HTMLAnchorElement &
+              Omit<{ ariaDescribedByElements?: readonly Element[] | null }, keyof HTMLAnchorElement>,
+          ) => node.ariaDescribedByElements?.[0]?.id,
+        ),
+      ).toBe('tooltip');
+
+      await expect(element).toHaveJSProperty('anchorElement.id', 'target');
+
+      await control.blur();
+
+      await expect(element).toBeHidden();
+    });
   });
 });

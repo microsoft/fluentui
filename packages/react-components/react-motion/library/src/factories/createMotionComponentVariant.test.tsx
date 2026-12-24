@@ -62,4 +62,38 @@ describe('createMotionComponentVariant', () => {
       easing,
     });
   });
+
+  it('preserves variant defaults when undefined runtime or nested variant params are forwarded', () => {
+    const MotionVariant = createMotionComponentVariant(MOTION_COMPONENT, {
+      opacity: 0.3,
+      duration: 500,
+      easing: 'ease-in-out',
+    });
+    const overrideFn = (createMotionComponent as jest.Mock).mock.calls[
+      (createMotionComponent as jest.Mock).mock.calls.length - 1
+    ][0];
+
+    // Forwarding explicit undefined preserves configured variant defaults, while falsy 0 still overrides.
+    expect(overrideFn({ ...MOTION_PARAMS, duration: undefined, easing: undefined, opacity: 0 })).toEqual({
+      keyframes: [{ opacity: 0 }, { opacity: 1 }],
+      duration: 500,
+      easing: 'ease-in-out',
+    });
+
+    // Nested variant with undefined param preserves the inner variant's default.
+    const NestedVariant = createMotionComponentVariant(MotionVariant, {
+      duration: undefined,
+      easing: 'ease-out',
+    });
+    const nestedFn = (createMotionComponent as jest.Mock).mock.calls[
+      (createMotionComponent as jest.Mock).mock.calls.length - 1
+    ][0];
+
+    expect(NestedVariant).not.toBe(MotionVariant);
+    expect(nestedFn({ ...MOTION_PARAMS, duration: undefined })).toEqual({
+      keyframes: [{ opacity: 0.3 }, { opacity: 1 }],
+      duration: 500,
+      easing: 'ease-out',
+    });
+  });
 });

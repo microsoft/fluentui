@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "refactor: move MenuSplitGroup multiline notification and dev-only MenuGrid nesting validation out of the MenuItem and MenuList base hooks. Note for base hook consumers: items built from useMenuItemBase_unstable, useMenuItemCheckboxBase_unstable, useMenuItemRadioBase_unstable or useMenuItemSwitchBase_unstable no longer notify a styled MenuSplitGroup, so the group does not get its multiline layout when the item has subText, and those four hooks no longer run the development-only MenuGrid nesting validation; useMenuListBase_unstable also no longer runs the development-only MenuGrid nesting validation. The styled MenuItem, MenuItemCheckbox, MenuItemRadio and MenuItemSwitch components keep both the MenuSplitGroup multiline notification and the nesting validation, and the styled MenuList keeps the nesting validation.",
+  "packageName": "@fluentui/react-menu",
+  "email": "dmytrokirpa@microsoft.com"
+}

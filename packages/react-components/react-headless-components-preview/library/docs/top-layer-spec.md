@@ -153,6 +153,8 @@ Browsers without `popover="hint"` (Safari ≤ 26.5) treat it as `manual`, so a h
 
 - **React owns `open`.** The hooks report what the browser does and never what `open` does.
 - **Browser closes are final.** The browser can't cancel a close, so the element stays hidden even if `open` stays true; showing it again would flicker, leave focus outside it and fight other open `auto` popovers. In development, the hook warns when `open` stays true after it reported a browser close. To keep a popover open, use `manual`.
+
+- **Pointer triggers outside an `auto` popover open on `click`, not `mousedown`.** Otherwise the same gesture's pointer light dismiss can immediately hide the newly opened surface. TagPickerControl uses the shared base hook's `toggleOn: 'click'` option, retaining the open/close intent from mousedown so a closing gesture cannot reopen after native dismissal. Each mousedown clears stale intent in capture before invoking the consumer capture handler, even if it stops propagation. Disabled click-mode controls neither focus the trigger nor toggle the list. Consumer `preventDefault()` cancels the React toggle, but cannot undo a native close that already happened.
 - **Browser opens.** Reported as `native-open`, including `showModal()` or `commandfor` on a closed `modal` dialog in browsers that fire `toggle` on dialogs (Chromium 132+). When `open` stays false, the element is hidden again; without `onOpenChange`, the hook warns once in development.
 - **Close reason.** The browser doesn't say why a popover closed, so every popover close is `light-dismiss`. A modal close is `escape` if a `cancel` that wasn't prevented came first, otherwise `native-close`.
 - **Stale `toggle`.** `toggle` is async. An event whose `newState` no longer matches the element is ignored.
@@ -198,16 +200,19 @@ const { onKeyDown } = useLayerEscape(elementRef, {
   onEscape: event => setOpen(false),
   when: 'manual' | 'always',
   listen: 'layer' | 'document',
+  scope: event => applicationOwnsEvent(event),
 });
 ```
 
-| Option   | Type                    | Default    | Description                                                                                                                                                      |
-| -------- | ----------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `when`   | `'manual' \| 'always'`  | `'manual'` | `manual`: only where the browser leaves Escape to the page: `popover="manual"` and `hint` where unsupported (it reads back as `manual`). `always`: every Escape. |
-| `listen` | `'layer' \| 'document'` | `'layer'`  | `layer`: merge the returned `onKeyDown` into the element. `document`: a capture listener on the document while open, for layers that never hold focus.           |
+| Option   | Type                                | Default    | Description                                                                                                                                                          |
+| -------- | ----------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `when`   | `'manual' \| 'always'`              | `'manual'` | `manual`: only where the browser leaves Escape to the page: `popover="manual"` and `hint` where unsupported (it reads back as `manual`). `always`: every Escape.     |
+| `listen` | `'layer' \| 'document'`             | `'layer'`  | `layer`: merge the returned `onKeyDown` into the element. `document`: a capture listener on the document while open, for layers that never hold focus.               |
+| `scope`  | `(event: KeyboardEvent) => boolean` | —          | Optional ownership predicate for `document` listeners. Only shown layers accepting the event participate in newest-layer selection. Omit for document-wide handling. |
 
 - With `listen: 'layer'`, Escape from a popover or dialog nested inside the element is left to that layer (`isEscapeForLayer`, which reads the event's composed path, so a layer inside a shadow root counts). Because it is a React handler, Escape from content portaled out of the element still counts, also into a layer that encloses it.
 - With `listen: 'document'`, the listener runs before any other handler, so the layer closes first, as Escape closes the topmost layer. With several such layers open in a document, only that document's newest one still in the top layer handles it, so one the browser closed while `open` stays true doesn't hold on to Escape. The listener doesn't need the element, so one that mounts after `open` turned true is covered.
+- Tooltip exposes `scope` as `escapeScope`. The application supplies ownership, including its portal regions and excluding foreign roots or portal regions mounted inside its DOM. React ownership cannot be inferred from DOM ancestry alone. The predicate must be pure and may run more than once per Escape. Filtering happens before newest-layer selection, so an unrelated newer tooltip does not block an eligible older one. Updating the predicate does not change layer order. Unscoped tooltips retain document-wide handling. Native browser light dismissal is unchanged.
 - Escape already prevented is ignored. A handled Escape is reported first, so `onEscape` can check `isDefaultPrevented()` for a veto, then prevented: outer layers' handlers and the browser leave it alone. With `listen: 'layer'` it is also stopped. The document listener only prevents it, as v9 Tooltip does: stopping it there would hide every Escape from the page, consumer handlers included, while the layer stays shown.
 
 ## Not covered yet

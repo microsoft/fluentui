@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import {
+  elementContains,
   useControllableState,
   useEventCallback,
   useFirstMount,
@@ -21,6 +22,7 @@ import { useMenuContext } from './menuContext';
 import { useHasParentMenuList } from './menuListPresenceContext';
 import { usePositioning, resolvePositioningShorthand } from '../../positioning';
 import { getActiveElement } from '../../hooks/top-layer/utils';
+import { useLayerPresence } from '../../hooks/top-layer';
 import type { MenuOpenChangeData, MenuOpenEvent, MenuProps, MenuState } from './Menu.types';
 
 export const useMenu = (props: MenuProps): MenuState => {
@@ -77,7 +79,14 @@ export const useMenu = (props: MenuProps): MenuState => {
     open: props.open,
     defaultOpen: props.defaultOpen,
     onOpenChange: props.onOpenChange,
+    closeOnScroll,
+    openOnContext,
   });
+
+  // Like Popover: the popover (list + items) renders only while open or animating out, so a closed Menu costs only
+  // its trigger. This Menu's checked values live here, so they survive the unmount. A nested Menu inside the popover
+  // unmounts with it and loses uncontrolled state (as in v9); use controlled `checkedValues` to keep it.
+  const { shouldRender: shouldRenderPopover } = useLayerPresence(menuPopoverRef, { open });
 
   const [checkedValues, onCheckedValueChange] = useMenuSelectableState({
     checkedValues: props.checkedValues,
@@ -114,7 +123,7 @@ export const useMenu = (props: MenuProps): MenuState => {
     hasIcons,
     closeOnScroll,
     menuTrigger,
-    menuPopover,
+    menuPopover: shouldRenderPopover ? menuPopover : undefined,
     mountNode,
     triggerRef: mergedTriggerRef,
     menuPopoverRef: mergedMenuPopoverRef,
@@ -205,7 +214,7 @@ const useMenuOpenState = (
     triggerRef: React.MutableRefObject<HTMLElement | null>;
     // eslint-disable-next-line @typescript-eslint/no-deprecated
     menuPopoverRef: React.MutableRefObject<HTMLElement | null>;
-  } & Pick<MenuProps, 'open' | 'defaultOpen' | 'onOpenChange'>,
+  } & Pick<MenuProps, 'open' | 'defaultOpen' | 'onOpenChange' | 'closeOnScroll' | 'openOnContext'>,
 ) => {
   const { targetDocument } = useFluent();
   const parentSetOpen = useMenuContext(ctx => ctx.setOpen);
@@ -261,6 +270,55 @@ const useMenuOpenState = (
     }
   });
 
+  const closeOnScroll = open && !!state.closeOnScroll;
+
+  // Read the refs on every event: the popover (or trigger) element can be replaced while the menu stays open.
+  const getInsideElements = useEventCallback(() => [
+    state.menuPopoverRef.current,
+    state.openOnContext ? null : state.triggerRef.current,
+  ]);
+
+  const onScroll = useEventCallback((event: Event) => {
+    const target = event.composedPath()[0] as Node | undefined;
+    if (!getInsideElements().some(element => element && elementContains(element, target ?? null))) {
+      setOpen(event as MenuOpenEvent, { open: false, type: 'scrollOutside', event: event as WheelEvent | TouchEvent });
+    }
+  });
+
+  const scrollSubscription = React.useRef<{ roots: (Document | ShadowRoot)[]; unsubscribe: () => void } | null>(null);
+
+  // A document listener sees only the host of a closed shadow root in `composedPath()`. Each shadow root that holds
+  // the menu therefore listens too: it runs first and checks the real target, and the document skips that event.
+  // Runs after every render so the shadow roots follow replaced elements; it re-subscribes only when they change.
+  React.useEffect(() => {
+    const roots: (Document | ShadowRoot)[] = [];
+    if (closeOnScroll && targetDocument) {
+      roots.push(targetDocument);
+      for (const element of getInsideElements()) {
+        const root = element?.getRootNode();
+        if (root && 'host' in root && !roots.includes(root as ShadowRoot)) {
+          roots.push(root as ShadowRoot);
+        }
+      }
+    }
+
+    const current = scrollSubscription.current;
+    if (current && current.roots.length === roots.length && current.roots.every(root => roots.includes(root))) {
+      return;
+    }
+
+    current?.unsubscribe();
+    scrollSubscription.current = roots.length > 0 ? { roots, unsubscribe: subscribeToScroll(roots, onScroll) } : null;
+  });
+
+  React.useEffect(
+    () => () => {
+      scrollSubscription.current?.unsubscribe();
+      scrollSubscription.current = null;
+    },
+    [],
+  );
+
   const firstMount = useFirstMount();
 
   React.useEffect(() => {
@@ -278,4 +336,29 @@ const useMenuOpenState = (
   }, [open, targetDocument, state.menuPopoverRef, state.triggerRef]);
 
   return [open, setOpen] as const;
+};
+
+/**
+ * Listens for wheel and touchmove on each root, handling every event once (the innermost root sees it first).
+ */
+const subscribeToScroll = (roots: (Document | ShadowRoot)[], onScroll: (event: Event) => void): (() => void) => {
+  const handled = new WeakSet<Event>();
+  const listener = (event: Event) => {
+    if (!handled.has(event)) {
+      handled.add(event);
+      onScroll(event);
+    }
+  };
+
+  for (const root of roots) {
+    root.addEventListener('wheel', listener, { passive: true });
+    root.addEventListener('touchmove', listener, { passive: true });
+  }
+
+  return () => {
+    for (const root of roots) {
+      root.removeEventListener('wheel', listener);
+      root.removeEventListener('touchmove', listener);
+    }
+  };
 };

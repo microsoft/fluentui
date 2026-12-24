@@ -78,6 +78,30 @@ describe('Toaster', () => {
     expect(queryByText('second toast')).toBeNull();
   });
 
+  it('does not forward toaster options to toast container elements', () => {
+    let dispatchToast: ReturnType<typeof useToastController>['dispatchToast'];
+    const toasterId = 'options-toaster';
+    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const Test = () => {
+        dispatchToast = useToastController(toasterId).dispatchToast;
+        return <Toaster toasterId={toasterId} limit={1} shortcuts={{ focus: () => false }} />;
+      };
+      const { getByRole } = render(<Test />);
+
+      act(() => {
+        dispatchToast('toast', { toastId: 'options-toast', timeout: -1 });
+      });
+
+      const toast = getByRole('listitem');
+      expect(toast).not.toHaveAttribute('limit');
+      expect(toast).not.toHaveAttribute('shortcuts');
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   it('forwards default toast options to toast state', () => {
     let dispatchToast: ReturnType<typeof useToastController>['dispatchToast'];
     const onStatusChange = jest.fn();
@@ -113,5 +137,30 @@ describe('Toaster', () => {
       }),
     );
     expect(onStatusChange.mock.calls[0][1]).not.toHaveProperty('offset');
+  });
+
+  it('gives a toast that reuses the id of a dismissed toast its own lifecycle', () => {
+    let controller: ReturnType<typeof useToastController>;
+    const toasterId = 'reuse-toaster';
+    const onFirstStatusChange = jest.fn();
+    const onSecondStatusChange = jest.fn();
+    const Test = () => {
+      controller = useToastController(toasterId);
+      return <Toaster toasterId={toasterId} />;
+    };
+    const { queryByText } = render(<Test />);
+
+    act(() => {
+      controller.dispatchToast('first toast', { toastId: 'foo', timeout: -1, onStatusChange: onFirstStatusChange });
+    });
+    act(() => {
+      controller.dismissToast('foo');
+      controller.dispatchToast('second toast', { toastId: 'foo', timeout: -1, onStatusChange: onSecondStatusChange });
+    });
+
+    expect(queryByText('first toast')).toBeNull();
+    expect(queryByText('second toast')).not.toBeNull();
+    expect(onFirstStatusChange).toHaveBeenCalledWith(null, expect.objectContaining({ status: 'unmounted' }));
+    expect(onSecondStatusChange).toHaveBeenCalledWith(null, expect.objectContaining({ status: 'visible' }));
   });
 });

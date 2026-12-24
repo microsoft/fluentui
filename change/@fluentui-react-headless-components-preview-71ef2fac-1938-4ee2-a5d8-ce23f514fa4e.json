@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: closed AccordionPanel is inert on every supported React version",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "vgenaev@gmail.com"
+}

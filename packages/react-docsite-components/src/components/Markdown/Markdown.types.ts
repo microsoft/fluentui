@@ -5,6 +5,11 @@ import type { IMarkdownCodeStyleProps } from './MarkdownCode';
 import type { IMarkdownTableStyleProps } from '../MarkdownTable/index';
 import type { MarkdownToJSX } from 'markdown-to-jsx';
 
+/**
+ * Props for rendering developer-authored documentation Markdown bundled at build time.
+ * This component is not an HTML sanitizer. Untrusted or user-supplied Markdown must be
+ * sanitized with a dedicated HTML sanitizer before rendering, regardless of these options.
+ */
 export interface IMarkdownProps {
   /** CSS class to apply to the component root */
   className?: string;
@@ -20,8 +25,8 @@ export interface IMarkdownProps {
    * Only enable this for markdown that is fully authored and reviewed by the application's own
    * developers, such as documentation files bundled at build time. **Never** enable it for markdown
    * that any user, tenant, contributor or remote service can influence, and never for markdown
-   * loaded at runtime. If you need to render untrusted markdown, leave this off (the default) or
-   * sanitize the HTML yourself before it reaches this component.
+   * loaded at runtime. Leaving this off (the default) does not make untrusted markdown safe:
+   * sanitize untrusted content with a dedicated HTML sanitizer before it reaches this component.
    */
   enableRenderHtmlBlock?: boolean;
 
