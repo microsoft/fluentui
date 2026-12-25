@@ -14,6 +14,38 @@ import { useEventCallback } from '@fluentui/react-utilities';
 import { useButton_unstable } from '@fluentui/react-button';
 import { useCarouselValues_unstable } from '../TeachingPopoverCarousel/Carousel/useCarouselValues';
 
+// `0` and elements render, while `null`, `undefined`, booleans, empty strings, and arrays, iterables or fragments of
+// only those render nothing. An element whose component renders nothing is detected from the DOM on click.
+const hasRenderableContent = (node: React.ReactNode): boolean => {
+  if (node === null || node === undefined || typeof node === 'boolean') {
+    return false;
+  }
+
+  if (typeof node === 'string') {
+    return node.length > 0;
+  }
+
+  if (typeof node === 'number') {
+    return true;
+  }
+
+  if (Array.isArray(node)) {
+    return node.some(hasRenderableContent);
+  }
+
+  if (React.isValidElement(node)) {
+    return node.type === React.Fragment
+      ? hasRenderableContent((node.props as { children?: React.ReactNode }).children)
+      : true;
+  }
+
+  if (typeof node === 'object' && Symbol.iterator in node) {
+    return Array.from(node as Iterable<React.ReactNode>).some(hasRenderableContent);
+  }
+
+  return true;
+};
+
 /**
  * Base hook that builds TeachingPopoverCarouselFooterButton state for behavior and structure only.
  * Does not read `appearance` from the popover context, does not derive the button's
@@ -46,16 +78,6 @@ export const useTeachingPopoverCarouselFooterButtonBase_unstable = (
   const values = useCarouselValues_unstable(snapshot => snapshot);
   const activeValue = useCarouselContext_unstable(c => c.value);
 
-  const handleClick = (event: React.MouseEvent<HTMLButtonElement & HTMLAnchorElement>) => {
-    if (event.isDefaultPrevented()) {
-      return;
-    }
-
-    selectPageByDirection(event, navType);
-  };
-
-  const handleButtonClick = useEventCallback(mergeCallbacks(handleClick, onClick));
-
   const isTrailing = React.useMemo(() => {
     if (!activeValue) {
       return false;
@@ -68,10 +90,52 @@ export const useTeachingPopoverCarouselFooterButtonBase_unstable = (
     return values.indexOf(activeValue) === values.length - 1;
   }, [navType, activeValue, values]);
 
+  const handleClick = (event: React.MouseEvent<HTMLButtonElement & HTMLAnchorElement>) => {
+    if (event.isDefaultPrevented()) {
+      return;
+    }
+
+    // A trailing "prev" button without altText renders empty and must not finish the carousel.
+    if (isTrailing && navType === 'prev') {
+      if (!hasRenderableContent(altText)) {
+        return;
+      }
+
+      // altText can be an element whose component renders nothing.
+      const el = event.currentTarget;
+      if (el && typeof el.children?.length === 'number' && el.children.length === 0 && !el.textContent) {
+        return;
+      }
+    }
+
+    selectPageByDirection(event, navType);
+  };
+
+  // Consumer handler runs first so it can call `preventDefault()` to cancel navigation.
+  const handleButtonClick = useEventCallback(mergeCallbacks(onClick, handleClick));
+
   /* Handle altText on trailing step */
   let buttonChild = children;
   if (isTrailing) {
     buttonChild = altText;
+  }
+
+  // A native button defaults to `type="submit"`, an anchor has no button type.
+  const isNativeButton = rest.as === undefined || rest.as === 'button';
+  const root: TeachingPopoverCarouselFooterButtonBaseState['root'] = slot.always(
+    {
+      ref: ref as React.Ref<HTMLButtonElement & HTMLAnchorElement>,
+      type: isNativeButton ? 'button' : undefined,
+      ...rest,
+      onClick: handleButtonClick,
+      children: buttonChild,
+    },
+    { elementType: 'button' },
+  );
+
+  // An explicit `type={undefined}` overrides the default above.
+  if (isNativeButton && root.type === undefined) {
+    root.type = 'button';
   }
 
   return {
@@ -80,15 +144,7 @@ export const useTeachingPopoverCarouselFooterButtonBase_unstable = (
     components: {
       root: 'button',
     },
-    root: slot.always(
-      {
-        ref: ref as React.Ref<HTMLButtonElement & HTMLAnchorElement>,
-        ...rest,
-        onClick: handleButtonClick,
-        children: buttonChild,
-      },
-      { elementType: 'button' },
-    ),
+    root,
   };
 };
 

@@ -198,5 +198,71 @@ describe('useTeachingPopoverCarouselFooterButton_unstable', () => {
     result.current.root.onClick?.(ev);
     expect(userOnClick).toHaveBeenCalledWith(ev);
     expect(selectPageByDirection).toHaveBeenCalledWith(ev, 'next');
+    expect(userOnClick.mock.invocationCallOrder[0]).toBeLessThan(selectPageByDirection.mock.invocationCallOrder[0]);
+  });
+
+  it('lets a user onClick block navigation with preventDefault()', () => {
+    const ref = React.createRef<HTMLButtonElement | HTMLAnchorElement>();
+    const selectPageByDirection = jest.fn();
+    let prevented = false;
+    const ev = {
+      preventDefault: () => {
+        prevented = true;
+      },
+      isDefaultPrevented: () => prevented,
+    } as unknown as React.MouseEvent<HTMLButtonElement & HTMLAnchorElement>;
+    const { result } = renderHook(
+      () =>
+        useTeachingPopoverCarouselFooterButton_unstable(
+          { navType: 'next', altText: 'Done', onClick: e => e.preventDefault() },
+          ref,
+        ),
+      { wrapper: makeWrapper({ carousel: { selectPageByDirection } }) },
+    );
+    result.current.root.onClick?.(ev);
+    expect(selectPageByDirection).not.toHaveBeenCalled();
+  });
+
+  it.each<{ label: string; altText: React.ReactNode; finishes: boolean }>([
+    { label: 'an empty array', altText: [], finishes: false },
+    { label: 'an empty fragment', altText: <>{null}</>, finishes: false },
+    { label: 'an array of empty nodes', altText: [null, false, ''], finishes: false },
+    { label: 'an empty Set', altText: new Set<React.ReactNode>(), finishes: false },
+    { label: 'a Set of empty nodes', altText: new Set<React.ReactNode>([null, '']), finishes: false },
+    { label: '0', altText: 0, finishes: true },
+    { label: 'an element', altText: <span>Done</span>, finishes: true },
+  ])(
+    'a trailing prev button with altText of $label finishes the carousel: $finishes',
+    ({ altText, finishes }) => {
+      const ref = React.createRef<HTMLButtonElement | HTMLAnchorElement>();
+      const selectPageByDirection = jest.fn();
+      const { result } = renderHook(
+        () => useTeachingPopoverCarouselFooterButton_unstable({ navType: 'prev', altText, children: 'Previous' }, ref),
+        {
+          wrapper: makeWrapper({
+            storeValues: ['page-1', 'page-2'],
+            carousel: { value: 'page-1', selectPageByDirection },
+          }),
+        },
+      );
+      const ev = makeMouseEvent();
+      result.current.root.onClick?.(ev);
+      expect(selectPageByDirection).toHaveBeenCalledTimes(finishes ? 1 : 0);
+    },
+  );
+
+  it('defaults root type to "button" and honors a user-provided type', () => {
+    const ref = React.createRef<HTMLButtonElement | HTMLAnchorElement>();
+    const { result: defaultResult } = renderHook(
+      () => useTeachingPopoverCarouselFooterButton_unstable({ navType: 'next', altText: 'Done' }, ref),
+      { wrapper: makeWrapper() },
+    );
+    expect(defaultResult.current.root.type).toBe('button');
+
+    const { result: customResult } = renderHook(
+      () => useTeachingPopoverCarouselFooterButton_unstable({ navType: 'next', altText: 'Done', type: 'submit' }, ref),
+      { wrapper: makeWrapper() },
+    );
+    expect(customResult.current.root.type).toBe('submit');
   });
 });
