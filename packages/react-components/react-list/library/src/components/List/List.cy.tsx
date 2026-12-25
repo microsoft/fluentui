@@ -327,6 +327,30 @@ describe('List', () => {
         cy.focused().should('have.attr', 'data-test', 'list-item-1');
       });
 
+      it('Up and down arrow keys stay in an element inside of editable content', () => {
+        mount(
+          <List navigationMode="composite">
+            <ListItem data-test="list-item-1">
+              <div data-test="editor" contentEditable suppressContentEditableWarning>
+                one{' '}
+                <span data-test="part" tabIndex={0}>
+                  two
+                </span>
+              </div>
+            </ListItem>
+            <ListItem data-test="list-item-2">three</ListItem>
+          </List>,
+        );
+
+        (['ArrowDown', 'ArrowUp'] as const).forEach(key => {
+          cy.get('[data-test=editor]').focus().realPress('Tab');
+          cy.focused().should('have.attr', 'data-test', 'part').realPress(key);
+          cy.focused().closest('[data-test=editor]').should('exist');
+        });
+        cy.focused().realPress('Escape');
+        cy.focused().should('have.attr', 'data-test', 'list-item-1');
+      });
+
       it('Keys like Enter and Space are ignored', () => {
         mountListWithSecondaryActions();
         testSequence(['RightArrow', 'focused:list-item-1-button-1', 'Enter', ' ', 'focused:list-item-1-button-1']);

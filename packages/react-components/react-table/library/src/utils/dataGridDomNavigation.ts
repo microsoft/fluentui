@@ -19,10 +19,16 @@ const ROW_SELECTOR = '[role="row"]';
 
 const CELL_SELECTOR = '[role="gridcell"], [role="columnheader"], [role="rowheader"], [role="cell"]';
 
-/** Text fields and other elements that need the arrow keys. Radio buttons are not in the list. */
-export const TEXT_ENTRY_SELECTOR =
+const TEXT_ENTRY_SELECTOR =
   'input:not([type="checkbox" i]):not([type="radio" i]):not([type="button" i]):not([type="submit" i]):not([type="reset" i]):not([type="image" i]), ' +
   'textarea, select, [contenteditable=""], [contenteditable="true" i], [contenteditable="plaintext-only" i]';
+
+/**
+ * Whether the element is a text field or something else that needs the arrow keys. Radio buttons are not.
+ * An element inside of one with `contenteditable` is editable too, without an attribute of its own.
+ */
+export const needsArrowKeys = (element: HTMLElement): boolean =>
+  element.isContentEditable || element.matches(TEXT_ENTRY_SELECTOR);
 
 /**
  * An element is rendered: neither it nor one of its ancestors has `display: none`, and it is not `visibility: hidden`.
@@ -195,7 +201,7 @@ export const handleDataGridKeyDown = (
   }
 
   const target = event.target;
-  if (!isHTMLElement(target) || target.matches(TEXT_ENTRY_SELECTOR) || target.closest(GRID_SELECTOR) !== grid) {
+  if (!isHTMLElement(target) || needsArrowKeys(target) || target.closest(GRID_SELECTOR) !== grid) {
     return false;
   }
 

@@ -88,7 +88,8 @@ export const useListItem_unstable = (
         return;
       }
 
-      if (isHTMLElement(e.target) && e.target.matches(EDITABLE_TARGET_SELECTOR)) {
+      // An element inside of one with contenteditable is editable too, without an attribute of its own
+      if (isHTMLElement(e.target) && (e.target.isContentEditable || e.target.matches(EDITABLE_TARGET_SELECTOR))) {
         return;
       }
 
