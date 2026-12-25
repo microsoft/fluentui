@@ -144,7 +144,7 @@ This normalization applies only to the import specifier, not other generated fil
 
 | Runner     | Default command (simplified)                     | Default config file written into scaffold |
 | ---------- | ------------------------------------------------ | ----------------------------------------- |
-| test       | `jest --runInBand`                               | `jest.config.js`                          |
+| test       | `jest --runInBand`                               | `jest.config.cjs` (falls back to `.js`)   |
 | type-check | `tsc -p tsconfig.lib.json --pretty`              | `tsconfig.lib.json`                       |
 | e2e        | `cypress run` (exact args may vary per template) | `cypress.config.ts` (falls back to `.js`) |
 
@@ -153,7 +153,7 @@ This normalization applies only to the import specifier, not other generated fil
 When deciding whether to expose a script in the prepared project, RIT checks for the existence of the associated config file in the origin project:
 
 1. If your override provides `configPath`, that exact file must exist (otherwise the script is skipped).
-2. If no override is provided for `e2e` or `test`, RIT first looks for the TypeScript form (`cypress.config.ts`, `jest.config.ts`) only where applicable; for Jest we default to `jest.config.js`. For Cypress we attempt `cypress.config.ts` and, if missing, fall back to `cypress.config.js` automatically.
+2. If no override is provided for `e2e` or `test`, RIT looks for the default config file. For Jest that is `jest.config.cjs`, which `type: module` packages have, and then `jest.config.js`. For Cypress we attempt `cypress.config.ts` and, if missing, fall back to `cypress.config.js` automatically.
 3. For TypeScript (`type-check`), the presence of the referenced tsconfig (default `tsconfig.lib.json` unless you override) controls whether the `type-check` script is added.
 
 This means you can run in projects that still use `.js` Cypress config files without adding an override.

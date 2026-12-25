@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { getPlacementSlideDirections, usePositioningSlideDirection } from './usePositioningSlideDirection';
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act } from '@testing-library/react-hooks';
 import type { OnPositioningEndEvent } from './types';
 
 const createMockDocument = (registerProperty = jest.fn()) =>
@@ -182,9 +182,10 @@ describe('usePositioningSlideDirection', () => {
         }, []);
         return usePositioningSlideDirection({ targetDocument });
       },
-      { reactStrictMode: true },
+      { wrapper: React.StrictMode },
     );
-    expect(effectRuns).toBe(2);
+    // React 17 doesn't replay effects in StrictMode
+    expect(effectRuns).toBe(parseInt(React.version, 10) >= 18 ? 2 : 1);
     expect(registerProperty).toHaveBeenCalledTimes(2);
   });
 

@@ -214,6 +214,43 @@ describe('setup()', () => {
     );
   });
 
+  test.each([
+    { files: ['jest.config.js'], expected: 'jest.config.js' },
+    { files: ['jest.config.cjs'], expected: 'jest.config.cjs' },
+    { files: ['jest.config.js', 'jest.config.cjs'], expected: 'jest.config.cjs' },
+  ])('uses $expected of an origin project with $files', async ({ files, expected }) => {
+    fs = new TempFs('rit-setup-jest-config');
+    writeFileSync(join(fs.tempDir, 'package.json'), JSON.stringify({ name: '@scope/origin-proj' }));
+    writeFileSync(join(fs.tempDir, 'tsconfig.lib.json'), JSON.stringify({ include: ['src/index.ts'] }));
+    files.forEach(file => writeFileSync(join(fs.tempDir, file), 'module.exports = {};'));
+    mockGitRoot(fs.tempDir);
+    mkdirSync(join(fs.tempDir, 'tmp/rit/react-18/node_modules'), { recursive: true });
+    writeFileSync(join(fs.tempDir, 'tmp/rit/react-18/package.json'), JSON.stringify({}));
+
+    const { setup } = await loadModule();
+
+    const project = await setup(
+      {
+        react: 18,
+        configPath: '',
+        run: [],
+        verbose: false,
+        cleanup: true,
+        cwd: fs.tempDir,
+        prepareOnly: true,
+        noInstall: true,
+        installDeps: false,
+        projectId: 'abc123',
+        force: false,
+      },
+      logger,
+    );
+
+    expect(project.commands).toHaveProperty('test');
+    const jestConfig = readFileSync(join(project.projectPath, 'jest.config.js'), 'utf-8');
+    expect(jestConfig).toMatch(new RegExp(`const baseConfig = require\\(".*/${expected.replace(/\./g, '\\.')}"\\)`));
+  });
+
   test('prepare-only installs when not using --no-install', async () => {
     fs = new TempFs('rit-setup-prepare-only-install');
     writeFileSync(join(fs.tempDir, 'package.json'), JSON.stringify({ name: '@scope/origin-proj' }));
