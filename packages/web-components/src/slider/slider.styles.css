@@ -2,192 +2,210 @@
   display: none;
 }
 :host {
-  display: inline-grid;
+  display: inline-block;
 }
 
 :host {
-  --thumb-size: 20px;
-  --track-margin-inline: calc(var(--thumb-size) / 2);
-  --track-size: 4px;
-  --track-overhang: calc(var(--track-size) / -2);
-  --rail-color: var(--colorCompoundBrandBackground);
-  --track-color: var(--colorNeutralStrokeAccessible);
-  --slider-direction: 90deg;
-  --border-radius: var(--borderRadiusMedium);
-  --step-marker-inset: var(--track-overhang) -1px;
+  --_thumb-size: 20px;
+  --_track-size: 4px;
+  --_rail-color: var(--colorCompoundBrandBackground);
+  --_track-color: var(--colorNeutralStrokeAccessible);
+  --_slider-direction: 90deg;
+  --_border-radius: var(--borderRadiusMedium);
+  --_slider-min: 0;
 
   position: relative;
-  align-items: center;
-  justify-content: center;
   box-sizing: border-box;
   outline: none;
   user-select: none;
-  touch-action: none;
-  min-width: 120px;
-  min-height: 32px;
-  grid-template-rows: 1fr var(--thumb-size) 1fr;
-  grid-template-columns: var(--track-margin-inline) 1fr var(--track-margin-inline);
+  inline-size: 120px;
+  min-inline-size: 120px;
+  block-size: 32px;
+  min-block-size: 32px;
+  padding-inline: calc(var(--_thumb-size) / 2);
 }
 
 :host(:hover) {
-  --rail-color: var(--colorCompoundBrandBackgroundHover);
+  --_rail-color: var(--colorCompoundBrandBackgroundHover);
 }
 
 :host(:active) {
-  --rail-color: var(--colorCompoundBrandBackgroundPressed);
+  --_rail-color: var(--colorCompoundBrandBackgroundPressed);
 }
 
 :host(:is([disabled], :disabled)) {
-  --rail-color: var(--colorNeutralForegroundDisabled);
-  --track-color: var(--colorNeutralBackgroundDisabled);
-}
-
-:host(:not(:is([disabled], :disabled))) {
-  cursor: pointer;
+  --_rail-color: var(--colorNeutralForegroundDisabled);
+  --_track-color: var(--colorNeutralBackgroundDisabled);
 }
 
 :host(:dir(rtl)) {
-  --slider-direction: -90deg;
+  --_slider-direction: -90deg;
 }
 
 :host([size='small']) {
-  --thumb-size: 16px;
-  --track-overhang: -1px;
-  --track-size: 2px;
-  --border-radius: var(--borderRadiusSmall);
+  --_thumb-size: 16px;
+  --_track-size: 2px;
+  --_border-radius: var(--borderRadiusSmall);
 }
 
 :host([orientation='vertical']) {
-  --slider-direction: 0deg;
-  --step-marker-inset: -1px var(--track-overhang);
-  min-height: 120px;
-  grid-template-rows: var(--track-margin-inline) 1fr var(--track-margin-inline);
-  grid-template-columns: 1fr var(--thumb-size) 1fr;
-  width: unset;
-  min-width: 32px;
-  justify-items: center;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  --_slider-direction: 0deg;
 }
 
-:host(:not([slot='input']):focus-visible) {
+:host(:not([slot='input'])) .control:focus-visible {
   box-shadow: 0 0 0 2pt var(--colorStrokeFocus2);
   outline: 1px solid var(--colorStrokeFocus1);
 }
 
-:host:after,
+.control {
+  display: block;
+  appearance: none;
+  inline-size: calc(100% + var(--_thumb-size));
+  block-size: 100%;
+  margin: 0;
+  margin-inline: calc(var(--_thumb-size) / -2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+  writing-mode: inherit;
+  direction: inherit;
+  touch-action: none;
+}
+
+.control:disabled {
+  cursor: default;
+}
+
+.control::-webkit-slider-thumb {
+  appearance: none;
+  inline-size: var(--_thumb-size);
+  block-size: var(--_thumb-size);
+  opacity: 0;
+}
+
+.control::-moz-range-thumb {
+  inline-size: var(--_thumb-size);
+  block-size: var(--_thumb-size);
+  border: 0;
+  opacity: 0;
+}
+
+.control::-webkit-slider-runnable-track {
+  background: transparent;
+}
+
+.control::-moz-range-track {
+  background: transparent;
+}
+
 .track {
-  height: var(--track-size);
-  width: 100%;
-}
-
-:host:after {
-  background-image: linear-gradient(
-    var(--slider-direction),
-    var(--rail-color) 0%,
-    var(--rail-color) 50%,
-    var(--track-color) 50.1%,
-    var(--track-color) 100%
-  );
-  border-radius: var(--border-radius);
-  content: '';
-  grid-row: 1 / -1;
-  grid-column: 1 / -1;
-}
-
-.track {
-  position: relative;
-  background-color: var(--track-color);
-  grid-row: 2 / 2;
-  grid-column: 2 / 2;
-  forced-color-adjust: none;
-  overflow: hidden;
-}
-
-:host([orientation='vertical'])::after,
-:host([orientation='vertical']) .track {
-  height: 100%;
-  width: var(--track-size);
-}
-
-.track::before {
-  content: '';
+  --_slider-value: var(--_slider-min);
+  --_slider-max: 100;
+  --_slider-step: 1;
+  /* Only the minimum is reachable when the range is shorter than a step. */
+  --_slider-range: max(var(--_slider-step), calc(var(--_slider-max) - var(--_slider-min)));
+  --_slider-progress: calc((var(--_slider-value) - var(--_slider-min)) / var(--_slider-range) * 100%);
+  --_step-rate: calc(var(--_slider-step) / var(--_slider-range) * 100%);
+  container-type: inline-size;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   position: absolute;
-  height: 100%;
-  border-radius: inherit;
-  inset-inline-start: 0;
-  width: var(--slider-progress);
+  inset-inline: 0;
+  inset-block-start: 50%;
+  block-size: var(--_track-size);
+  translate: 0 -50%;
+  border-radius: var(--_border-radius);
+  pointer-events: none;
+  forced-color-adjust: none;
+  background: linear-gradient(
+    var(--_slider-direction),
+    var(--_rail-color) var(--_slider-progress),
+    var(--_track-color) var(--_slider-progress)
+  );
 }
 
-:host(:dir(rtl)) .track::before {
-  width: calc(100% - var(--slider-progress));
+@supports (--foo: attr(data-value type(<number>), 0)) {
+  :host {
+    --_slider-min: attr(min type(<number>), 0);
+  }
+
+  .track {
+    --_slider-value: attr(data-value type(<number>), var(--_slider-min));
+    --_slider-max: attr(data-max type(<number>), 100);
+    --_slider-step: attr(data-step type(<number>), 1);
+  }
 }
 
-:host([orientation='vertical']) .track::before {
-  width: 100%;
-  bottom: 0;
-  height: var(--slider-progress);
+:host([orientation='vertical']) .track {
+  translate: -50% 0;
 }
 
 :host([step]) .track::after {
   content: '';
   position: absolute;
+  inset: 0;
+  inset-inline: calc(var(--_thumb-size) / 2);
   border-radius: inherit;
-  inset: var(--step-marker-inset);
-  background-image: repeating-linear-gradient(
-    var(--slider-direction),
-    #0000 0%,
-    #0000 calc(var(--step-rate) - 1px),
-    var(--colorNeutralBackground1) calc(var(--step-rate) - 1px),
-    var(--colorNeutralBackground1) var(--step-rate)
+  clip-path: inset(0 1px);
+  background: repeating-linear-gradient(
+    var(--_slider-direction),
+    transparent 0%,
+    transparent calc(var(--_step-rate) - 1px),
+    var(--colorNeutralBackground1) calc(var(--_step-rate) - 1px),
+    var(--colorNeutralBackground1) var(--_step-rate)
   );
 }
 
+:host([orientation='vertical']) .track::after {
+  clip-path: inset(1px 0);
+}
+
 .thumb-container {
-  position: absolute;
-  grid-row: 2 / 2;
-  grid-column: 2 / 2;
-  transform: translateX(-50%);
-  left: var(--slider-thumb);
+  --_thumb-offset: calc((100cqi - 100%) * (var(--_slider-value) - var(--_slider-min)) / var(--_slider-range));
+  grid-area: 1 / 1;
+  justify-self: start;
+  align-self: center;
+  translate: var(--_thumb-offset) 0;
+  z-index: 1;
+}
+
+:host(:dir(rtl)) .thumb-container {
+  translate: calc(-1 * var(--_thumb-offset)) 0;
 }
 
 :host([orientation='vertical']) .thumb-container {
-  transform: translateY(50%);
-  left: unset;
-  bottom: var(--slider-thumb);
-}
-
-:host(:not(:active)) :is(.thumb-container, .track::before) {
-  transition: all 0.2s ease;
+  translate: 0 calc(-1 * var(--_thumb-offset));
 }
 
 .thumb {
-  width: var(--thumb-size);
-  height: var(--thumb-size);
+  inline-size: var(--_thumb-size);
+  block-size: var(--_thumb-size);
   border-radius: var(--borderRadiusCircular);
-  box-shadow: 0 0 0 calc(var(--thumb-size) * 0.2) var(--colorNeutralBackground1) inset;
-  border: calc(var(--thumb-size) * 0.05) solid var(--colorNeutralStroke1);
+  box-shadow: 0 0 0 calc(var(--_thumb-size) * 0.2) var(--colorNeutralBackground1) inset;
+  border: calc(var(--_thumb-size) * 0.05) solid var(--colorNeutralStroke1);
   box-sizing: border-box;
-}
-
-.thumb,
-.track::before {
-  background-color: var(--rail-color);
+  background: var(--_rail-color);
+  forced-color-adjust: none;
 }
 
 @media (forced-colors: active) {
-  .track:hover,
-  .track:active,
-  .track {
-    background: WindowText;
-  }
-  .thumb:hover,
-  .thumb:active,
-  .thumb {
-    background: ButtonText;
+  :host,
+  :host(:hover),
+  :host(:active) {
+    --_rail-color: Highlight;
+    --_track-color: WindowText;
   }
 
-  :host(:hover) .track::before,
-  :host(:active) .track::before,
-  .track::before {
-    background: Highlight;
+  :host(:is([disabled], :disabled)) {
+    --_rail-color: GrayText;
+    --_track-color: GrayText;
+  }
+
+  .thumb {
+    background: ButtonText;
   }
 }

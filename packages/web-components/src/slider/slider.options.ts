@@ -1,8 +1,7 @@
-import type { Direction } from '../utils/direction.js';
+import { FluentDesignSystem } from '../fluent-design-system.js';
 import { Orientation } from '../utils/orientation.js';
 import type { StaticallyComposableHTML } from '../utils/template-helpers.js';
 import type { ValuesOf } from '../utils/typings.js';
-import { FluentDesignSystem } from '../fluent-design-system.js';
 import type { Slider } from './slider.js';
 
 /**
@@ -51,7 +50,6 @@ export interface SliderConfiguration {
   max?: string;
   min?: string;
   orientation?: SliderOrientation;
-  direction?: Direction;
   disabled?: boolean;
 }
 
