@@ -23,6 +23,13 @@ describe('isTextField', () => {
   );
 });
 
+it('knows an element that is editable because of its parent', () => {
+  // jsdom does not have isContentEditable
+  const element = Object.assign(create('<span tabindex="0"></span>'), { isContentEditable: true });
+  expect(isTextField(element)).toBe(true);
+  expect(usesArrowKey(element, ArrowDown)).toBe(true);
+});
+
 describe('usesArrowKey', () => {
   it.each([
     ['ArrowUp at the start', ArrowUp, 0, 0, false],
@@ -41,12 +48,16 @@ describe('usesArrowKey', () => {
     '<select></select>',
     '<input type="range" />',
     '<input type="number" value="1" />',
+    '<input type="email" value="a@b" />',
+    '<input role="spinbutton" />',
+    '<input role="combobox" />',
+    '<button role="combobox"></button>',
     '<div contenteditable="true"></div>',
   ])('is true for %s', html => {
     expect(usesArrowKey(create(html), ArrowDown)).toBe(true);
   });
 
-  it.each(['<button></button>', '<input type="email" value="a@b" />'])('is false for %s', html => {
-    expect(usesArrowKey(create(html), ArrowDown)).toBe(false);
+  it('is false for a button', () => {
+    expect(usesArrowKey(create('<button></button>'), ArrowDown)).toBe(false);
   });
 });

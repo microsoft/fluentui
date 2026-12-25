@@ -711,6 +711,44 @@ describe('Toast', () => {
     cy.focused().should('have.class', toastContainerClassNames.root);
   });
 
+  it('should leave Delete and the arrow keys to an element inside of editable content', () => {
+    const Example = () => {
+      const { dispatchToast } = useToastController();
+      const makeToast = () => {
+        dispatchToast(
+          <Toast>
+            <ToastTitle>
+              <div id="editor" contentEditable suppressContentEditableWarning>
+                one{' '}
+                <span id="part" tabIndex={0}>
+                  two
+                </span>
+              </div>
+            </ToastTitle>
+          </Toast>,
+          { timeout: -1 },
+        );
+      };
+
+      return (
+        <>
+          <button id="make" onClick={makeToast}>
+            Make toast
+          </button>
+          <Toaster />
+        </>
+      );
+    };
+
+    mount(<Example />);
+    cy.get('#make').click();
+    (['ArrowDown', 'ArrowUp', 'Delete'] as const).forEach(key => {
+      cy.get('#editor').focus().realPress('Tab');
+      cy.focused().should('have.id', 'part').realPress(key);
+      cy.focused().closest('#editor').should('exist');
+    });
+  });
+
   it('should trap focus in toast after tab', () => {
     const Example = () => {
       let counter = 0;

@@ -8,9 +8,10 @@ const TEXT_FIELD_SELECTOR =
 
 /**
  * Whether the user can enter text in the element, so that a key such as Delete belongs to it.
+ * An element inside of one with `contenteditable` is editable too, without an attribute of its own.
  */
 export const isTextField = (element: unknown): boolean =>
-  isHTMLElement(element) && element.matches(TEXT_FIELD_SELECTOR);
+  isHTMLElement(element) && (element.isContentEditable || element.matches(TEXT_FIELD_SELECTOR));
 
 /**
  * Whether ArrowUp or ArrowDown belongs to the element, because it moves the caret or changes the value.
@@ -21,7 +22,8 @@ export const usesArrowKey = (element: unknown, key: string): boolean => {
     return false;
   }
 
-  if (element.matches('select, input[type="range" i]')) {
+  // SpinButton, Combobox and Dropdown use the keys wherever the caret is
+  if (element.matches('select, input[type="range" i], [role="spinbutton" i], [role="combobox" i]')) {
     return true;
   }
 
@@ -30,10 +32,10 @@ export const usesArrowKey = (element: unknown, key: string): boolean => {
     (isHTMLElement(element, { constructorName: 'HTMLInputElement' }) ||
       isHTMLElement(element, { constructorName: 'HTMLTextAreaElement' }))
   ) {
-    const { selectionStart, selectionEnd, type, value } = element;
+    const { selectionStart, selectionEnd, value } = element;
     if (selectionStart === null) {
-      // The type has no caret position. ArrowUp and ArrowDown change the value then, for example of "number", but not of "email".
-      return type !== 'email';
+      // The type does not tell where the caret is, for example "number" or "email"
+      return true;
     }
     const isAtEdge = key === ArrowUp ? selectionEnd === 0 : selectionStart === value.length;
     return !isAtEdge;
