@@ -144,7 +144,7 @@ This normalization applies only to the import specifier, not other generated fil
 
 | Runner     | Default command (simplified)                     | Default config file written into scaffold |
 | ---------- | ------------------------------------------------ | ----------------------------------------- |
-| test       | `jest --runInBand`                               | `jest.config.cjs` (falls back to `.js`)   |
+| test       | `jest --runInBand`                               | `jest.config.js`                          |
 | type-check | `tsc -p tsconfig.lib.json --pretty`              | `tsconfig.lib.json`                       |
 | e2e        | `cypress run` (exact args may vary per template) | `cypress.config.ts` (falls back to `.js`) |
 
