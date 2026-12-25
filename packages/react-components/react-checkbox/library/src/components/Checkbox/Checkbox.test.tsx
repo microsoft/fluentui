@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { flushSync } from 'react-dom';
 import { render, fireEvent } from '@testing-library/react';
 import { renderHook } from '@testing-library/react-hooks';
 import { Field } from '@fluentui/react-field';
@@ -180,6 +181,56 @@ describe('Checkbox', () => {
     fireEvent.change(input);
 
     expect(input.indeterminate).toEqual(true);
+  });
+
+  it('stays indeterminate after a click when checked stays "mixed"', () => {
+    const onChange = jest.fn();
+    const renderedComponent = render(<Checkbox checked="mixed" onChange={onChange} />);
+    const input = renderedComponent.getByRole('checkbox') as HTMLInputElement;
+
+    fireEvent.click(input);
+
+    expect(onChange).toHaveBeenCalledWith(expect.anything(), { checked: true });
+    expect(input.checked).toBe(false);
+    expect(input.indeterminate).toBe(true);
+  });
+
+  it.each([true, false])('is not indeterminate after a click that changes checked from "mixed" to %s', checked => {
+    const Controlled = () => {
+      const [value, setValue] = React.useState<boolean | 'mixed'>('mixed');
+      return <Checkbox checked={value} onChange={() => setValue(checked)} />;
+    };
+    const renderedComponent = render(<Controlled />);
+    const input = renderedComponent.getByRole('checkbox') as HTMLInputElement;
+
+    fireEvent.click(input);
+
+    expect(input.checked).toBe(checked);
+    expect(input.indeterminate).toBe(false);
+  });
+
+  it('is not indeterminate after a click when onChange renders synchronously', () => {
+    const Controlled = () => {
+      const [value, setValue] = React.useState<boolean | 'mixed'>('mixed');
+      return <Checkbox checked={value} onChange={() => flushSync(() => setValue(true))} />;
+    };
+    const renderedComponent = render(<Controlled />);
+    const input = renderedComponent.getByRole('checkbox') as HTMLInputElement;
+
+    fireEvent.click(input);
+
+    expect(input.checked).toBe(true);
+    expect(input.indeterminate).toBe(false);
+  });
+
+  it.each(['mixed', false] as const)('is not indeterminate after a click when defaultChecked is %s', defaultChecked => {
+    const renderedComponent = render(<Checkbox defaultChecked={defaultChecked} />);
+    const input = renderedComponent.getByRole('checkbox') as HTMLInputElement;
+
+    fireEvent.click(input);
+
+    expect(input.checked).toBe(true);
+    expect(input.indeterminate).toBe(false);
   });
 
   it('gets props from a surrounding Field', () => {
