@@ -1,6 +1,7 @@
 const path = require('path');
 const CircularDependencyPlugin = require('circular-dependency-plugin');
 const { TsconfigPathsPlugin } = require('tsconfig-paths-webpack-plugin');
+const { getPreviewChannelGuardHead } = require('@fluentui/scripts-storybook');
 
 const tsBin = require.resolve('typescript');
 const tsConfigPath = path.resolve(__dirname, '../../../tsconfig.base.wc.json');
@@ -75,4 +76,5 @@ module.exports = /** @type {import('@storybook/react-webpack5').StorybookConfig}
 
     return config;
   },
+  previewHead: head => getPreviewChannelGuardHead() + head,
 });

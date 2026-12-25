@@ -10,6 +10,7 @@ const {
   rules,
   processBabelLoaderOptions,
   getImportMappingsForExportToSandboxAddon,
+  getPreviewChannelGuardHead,
 } = require('@fluentui/scripts-storybook');
 
 const tsConfigPath = path.resolve(__dirname, '../tsconfig.base.json');
@@ -73,10 +74,11 @@ module.exports = /** @type {import('./types').StorybookConfig} */ ({
     },
   },
   /**
-   * Programmatically enhance previewHead as inheriting just static file `preview-head.html` doesn't work in monorepo
+   * Programmatically enhance previewHead as inheriting just static file `preview-head.html` doesn't work in monorepo.
+   * The preview channel guard must come first so it runs before Storybook registers its channel listener.
    * @see https://storybook.js.org/docs/addons/writing-presets#ui-configuration
    */
-  previewHead: head => head + previewHeadTemplate,
+  previewHead: head => getPreviewChannelGuardHead() + head + previewHeadTemplate,
 
   typescript: {
     reactDocgen: 'react-docgen-typescript',
