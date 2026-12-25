@@ -97,9 +97,16 @@ function useSelectedDate({ formatDate, onSelectDate, value }: DatePickerProps) {
       return;
     }
 
+    const valueChanged = previous.value !== value;
     previousRef.current = { formatDate, value };
-    setFormattedDate(value && formatDate ? formatDate(value) : '');
-  }, [formatDate, value]);
+    if (valueChanged) {
+      setSelectedDateState(value);
+    }
+
+    // Without a value prop, selectedDate is the date that was picked or typed
+    const date = valueChanged ? value : selectedDate;
+    setFormattedDate(date && formatDate ? formatDate(date) : '');
+  }, [formatDate, selectedDate, setSelectedDateState, value]);
 
   return [selectedDate, formattedDate, setSelectedDate, setFormattedDate] as const;
 }
@@ -206,7 +213,7 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
             error = 'required-input';
           }
 
-          onUserSelectDate?.(date);
+          setSelectedDate(null);
         }
       } else if (required && !formattedDate) {
         error = 'required-input';
@@ -220,7 +227,6 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
       formattedDate,
       maxDate,
       minDate,
-      onUserSelectDate,
       onValidationResult,
       parseDateFromString,
       required,

@@ -287,6 +287,65 @@ describe('DatePicker text', () => {
     expect((result.getByRole('combobox') as HTMLInputElement).value).toBe('next week');
   });
 
+  it('keeps the date without a value prop when formatDate changes, until it is cleared', () => {
+    // A new function on every render, as an inline formatDate is
+    const getDatePicker = () => (
+      <DatePicker allowTextInput formatDate={date => (date ? String(date.getFullYear()) : '')} />
+    );
+    const result = render(getDatePicker());
+    const input = result.getByRole('combobox') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: 'Jan 15 2026' } });
+    fireEvent.blur(input);
+    result.rerender(getDatePicker());
+    expect(input.value).toBe('2026');
+
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    result.rerender(getDatePicker());
+    expect(input.value).toBe('');
+  });
+
+  it('follows a value prop that is undefined at first or later', () => {
+    const result = render(<DatePicker allowTextInput />);
+    const input = result.getByRole('combobox') as HTMLInputElement;
+    const value = new Date(2026, 0, 15);
+
+    result.rerender(<DatePicker allowTextInput value={value} />);
+    expect(input.value).toBe(value.toDateString());
+
+    // An inline formatDate, so the text is written again
+    result.rerender(<DatePicker allowTextInput value={value} formatDate={date => String(date?.getFullYear())} />);
+    expect(input.value).toBe('2026');
+
+    result.rerender(<DatePicker allowTextInput value={undefined} />);
+    expect(input.value).toBe('');
+  });
+
+  it('selects a date again that was cleared', () => {
+    const onSelectDate = jest.fn();
+    const onValidationResult = jest.fn();
+    const result = render(
+      <DatePicker allowTextInput required onSelectDate={onSelectDate} onValidationResult={onValidationResult} />,
+    );
+    const input = result.getByRole('combobox');
+    const enter = (value: string) => {
+      fireEvent.change(input, { target: { value } });
+      fireEvent.blur(input);
+    };
+
+    const text = new Date(2026, 0, 15).toDateString();
+    enter(text);
+    enter('');
+    expect(onSelectDate).toHaveBeenLastCalledWith(null);
+    expect(onValidationResult).toHaveBeenLastCalledWith({ error: 'required-input' });
+
+    enter(text);
+    expect(onSelectDate).toHaveBeenCalledTimes(3);
+    expect(onSelectDate).toHaveBeenLastCalledWith(new Date(2026, 0, 15));
+    expect(onValidationResult).toHaveBeenLastCalledWith({ error: undefined });
+  });
+
   it('shows the new date when value changes', () => {
     const formatDate = (date?: Date) => (date ? String(date.getFullYear()) : '');
     const firstDate = new Date(2026, 0, 15);
