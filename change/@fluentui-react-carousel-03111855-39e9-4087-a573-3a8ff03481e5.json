@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: give the number of slides to CarouselNav and CarouselButton that mount after the Carousel",
+  "packageName": "@fluentui/react-carousel",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
