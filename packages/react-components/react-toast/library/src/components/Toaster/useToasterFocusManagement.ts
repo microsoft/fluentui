@@ -5,6 +5,7 @@ import * as React from 'react';
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import { ArrowDown, ArrowUp } from '@fluentui/keyboard-keys';
 import { toastContainerClassNames } from '../ToastContainer';
+import { usesArrowKey } from '../../utils/textFieldKeys';
 
 const noop = () => undefined;
 
@@ -44,7 +45,7 @@ export function useToasterFocusManagement_unstable(
        */
       const keydownListener = (e: KeyboardEvent) => {
         const { target, key } = e;
-        if (!isHTMLElement(target)) {
+        if (!isHTMLElement(target) || usesArrowKey(target, key)) {
           return;
         }
 

@@ -674,6 +674,43 @@ describe('Toast', () => {
     cy.get(`#toast-0`).should('be.focused');
   });
 
+  it('should leave the arrow keys to a text field until the caret is at the end of the text', () => {
+    const Example = () => {
+      const { dispatchToast } = useToastController();
+      const makeToast = () => {
+        dispatchToast(
+          <Toast>
+            <ToastTitle>
+              <textarea id="text" defaultValue={'one\ntwo\nthree'} />
+            </ToastTitle>
+          </Toast>,
+          { timeout: -1 },
+        );
+      };
+
+      return (
+        <>
+          <button id="make" onClick={makeToast}>
+            Make toast
+          </button>
+          <Toaster />
+        </>
+      );
+    };
+
+    mount(<Example />);
+    cy.get('#make').click();
+    cy.get('#text').focus();
+    cy.get<HTMLTextAreaElement>('#text').then($text => $text[0].setSelectionRange(0, 0));
+    cy.get('#text').realPress('ArrowDown');
+    cy.focused().should('have.id', 'text').should('have.prop', 'selectionStart', 4).realPress('ArrowUp');
+    cy.focused().should('have.id', 'text').should('have.prop', 'selectionStart', 0);
+
+    cy.get<HTMLTextAreaElement>('#text').then($text => $text[0].setSelectionRange(13, 13));
+    cy.get('#text').realPress('ArrowDown');
+    cy.focused().should('have.class', toastContainerClassNames.root);
+  });
+
   it('should trap focus in toast after tab', () => {
     const Example = () => {
       let counter = 0;
