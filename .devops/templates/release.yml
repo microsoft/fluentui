@@ -237,6 +237,7 @@ extends:
                 parameters:
                   releaseType: ${{ parameters.releaseType }}
                   installNodeOnly: true
+                  authenticateNpm: false
 
               - script: |
                   ls -R "$PACKAGES_ARTIFACT_PATH"

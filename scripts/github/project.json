@@ -9,7 +9,7 @@
         "default",
         "^production",
         "{workspaceRoot}/jest.preset.js",
-        "{workspaceRoot}/.github/workflows/create-experimental-branch.yml"
+        "{workspaceRoot}/azure-pipelines.create-experimental-branch.yml"
       ]
     }
   },
