@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: select an InteractionTag that has an onClick on its primary button",
+  "packageName": "@fluentui/react-tags",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
