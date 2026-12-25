@@ -2,6 +2,7 @@ import * as React from 'react';
 import '@testing-library/jest-dom';
 
 import { fireEvent, render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { isConformant } from '../../testing/isConformant';
 import { InfoLabel } from './InfoLabel';
 
@@ -89,6 +90,56 @@ describe('InfoLabel', () => {
     fireEvent.click(container.getElementsByTagName('button')[0]);
 
     expect(container.getElementsByClassName('info-label-wrapper')[0].getAttribute('aria-owns')).toBe('test-id');
+  });
+
+  it('calls onOpenChange and removes aria-owns when the focus moves out and the info closes', () => {
+    const onOpenChange = jest.fn();
+    const { container, getByText } = render(
+      <>
+        <InfoLabel className="info-label-wrapper" info={{ id: 'test-id' }} infoButton={{ popover: { onOpenChange } }} />
+        <button>Next</button>
+      </>,
+    );
+    const infoButton = container.getElementsByTagName('button')[0];
+    const next = getByText('Next');
+
+    userEvent.tab();
+    expect(infoButton).toHaveFocus();
+    userEvent.tab();
+    expect(next).toHaveFocus();
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    userEvent.click(infoButton);
+    expect(onOpenChange).toHaveBeenLastCalledWith(expect.anything(), { open: true });
+
+    userEvent.tab();
+    expect(next).toHaveFocus();
+    expect(onOpenChange).toHaveBeenCalledTimes(2);
+    expect(onOpenChange).toHaveBeenLastCalledWith(expect.anything(), { open: false });
+    expect(infoButton.getAttribute('aria-expanded')).toBe('false');
+    expect(container.getElementsByClassName('info-label-wrapper')[0].getAttribute('aria-owns')).toBeNull();
+  });
+
+  it('closes a controlled info when the focus moves out', () => {
+    const Controlled = () => {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <InfoLabel info="Test" infoButton={{ popover: { open, onOpenChange: (_, data) => setOpen(data.open) } }} />
+      );
+    };
+    const { getByRole, getByText } = render(
+      <>
+        <Controlled />
+        <button>Next</button>
+      </>,
+    );
+    const infoButton = getByRole('button', { name: 'information' });
+
+    userEvent.click(infoButton);
+    expect(infoButton.getAttribute('aria-expanded')).toBe('true');
+    userEvent.tab();
+    expect(getByText('Next')).toHaveFocus();
+    expect(infoButton.getAttribute('aria-expanded')).toBe('false');
   });
 
   it("applies InfoButton's correct id to aria-owns on the InfoLabel's wrapper when id is provided to the infoButton slot", () => {
