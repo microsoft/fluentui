@@ -92,6 +92,11 @@ export const useAccordionHeaderBase_unstable = (
     }
   });
 
+  const ariaButtonProps = useARIAButtonProps(buttonSlot.as, buttonSlot);
+  // If the only open item can't be closed, the header disables its button itself. The onClick of the AccordionHeader is on a
+  // parent of the button, so the click has to go on to it.
+  const passesClickOn = disabledFocusable && (buttonSlot.as ?? 'button') === 'button';
+
   return {
     disabled,
     open,
@@ -117,6 +122,6 @@ export const useAccordionHeaderBase_unstable = (
       },
       elementType: 'span',
     }),
-    button: useARIAButtonProps(buttonSlot.as, buttonSlot),
+    button: passesClickOn ? { ...ariaButtonProps, onClick: undefined } : ariaButtonProps,
   };
 };

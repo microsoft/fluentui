@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: keep calling the onClick of an AccordionHeader whose item is open and cannot be closed",
+  "packageName": "@fluentui/react-accordion",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
