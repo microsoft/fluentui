@@ -92,11 +92,16 @@ export const useInfoButton_unstable = (props: InfoButtonProps, ref: React.Ref<HT
   state.info.ref = infoRef;
 
   // Hide the popover when focus moves out of the button and popover
-  const onBlurButtonOrInfo = (e: React.FocusEvent) => {
+  const onBlurButtonOrInfo = (e: React.FocusEvent<HTMLElement>) => {
     const nextFocused = e.relatedTarget;
 
-    if (nextFocused && rootRef.current !== nextFocused && !elementContains(infoRef.current, nextFocused)) {
-      setPopoverOpen(false);
+    if (
+      popoverOpen &&
+      nextFocused &&
+      rootRef.current !== nextFocused &&
+      !elementContains(infoRef.current, nextFocused)
+    ) {
+      state.popover.onOpenChange?.(e, { open: false });
     }
   };
 

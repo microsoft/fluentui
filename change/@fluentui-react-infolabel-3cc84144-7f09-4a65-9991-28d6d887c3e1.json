@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: call onOpenChange when the info of an InfoLabel closes because the focus moves out of it",
+  "packageName": "@fluentui/react-infolabel",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
