@@ -88,6 +88,8 @@ const isPrevented = (event: React.SyntheticEvent): boolean => event.isDefaultPre
 const eventType = (event: React.SyntheticEvent | Event): 'click' | 'keydown' =>
   event.type === 'keydown' ? 'keydown' : 'click';
 
+const isValidDate = (date: Date | null | undefined): date is Date => !!date && Number.isFinite(date.getTime());
+
 /**
  * Creates Calendar state. Calendar owns the selected and displayed dates, the view, and the roving focus of every
  * grid, and renders one panel per visible grid with a shared header.
@@ -121,7 +123,7 @@ export const useCalendar = (props: CalendarProps, ref: React.Ref<HTMLDivElement>
     restrictedDates,
     showWeekNumbers = false,
     today: todayProp,
-    value,
+    value: valueProp,
     view: viewProp,
     weeksToShow,
     workWeekDays = DEFAULT_WORK_WEEK_DAYS,
@@ -152,6 +154,8 @@ export const useCalendar = (props: CalendarProps, ref: React.Ref<HTMLDivElement>
   const today = React.useMemo(() => todayProp ?? new Date(), [todayProp]);
   const bounds: RestrictedDatesOptions = { minDate, maxDate, restrictedDates };
   const isUnavailable = (date: Date) => isRestrictedDate(date, bounds);
+  const hasAvailableDay = (date: Date) =>
+    getDateRange(date, 'month', firstDayOfWeek).some(rangeDate => !isUnavailable(rangeDate));
   const clamp = (date: Date): Date =>
     minDate && compareDatePart(date, minDate) < 0
       ? minDate
@@ -161,9 +165,11 @@ export const useCalendar = (props: CalendarProps, ref: React.Ref<HTMLDivElement>
 
   // Selected and displayed dates
 
+  // An invalid date, such as `new Date(NaN)`, is rendered as an empty selection.
+  const value = valueProp && !isValidDate(valueProp) ? null : valueProp;
   const [valueState, setValue] = useControllableState({
     state: value,
-    defaultState: defaultValue && clamp(defaultValue),
+    defaultState: isValidDate(defaultValue) ? clamp(defaultValue) : undefined,
     initialState: null,
   });
   const selectedDate = valueState && compareDatePart(valueState, clamp(valueState)) ? null : valueState;
@@ -266,7 +272,10 @@ export const useCalendar = (props: CalendarProps, ref: React.Ref<HTMLDivElement>
     const active = (root.getRootNode() as Document | ShadowRoot).activeElement;
     const isInside = !!active && root.contains(active);
     // Focus moves only when it is in the calendar, was in it, or was lost with a removed element.
-    if (request && (!active || active === targetDocument?.body || focusWithin.current || isInside)) {
+    if (
+      request &&
+      (!active || active === (root.ownerDocument ?? targetDocument)?.body || focusWithin.current || isInside)
+    ) {
       const panels = root.querySelectorAll('[data-view]');
       if (request === 'dayHeading' || request === 'monthHeading') {
         const panel = request === 'dayHeading' ? panels[0] : panels[panels.length - 1];
@@ -294,6 +303,8 @@ export const useCalendar = (props: CalendarProps, ref: React.Ref<HTMLDivElement>
   const [activeCells, setActiveCells] = React.useState<Partial<Record<CalendarView, string>>>({});
   const setActiveCell = (gridView: CalendarView, resetKey: string, key: string) =>
     setActiveCells(cells => ({ ...cells, [gridView]: `${resetKey}|${key}` }));
+  // Re-runs the tab-stop check below once focus leaves a cell that became unavailable while focused.
+  const [, recheckTabStops] = React.useReducer((count: number) => count + 1, 0);
   const getActiveKey = (gridView: CalendarView, resetKey: string) => {
     const active = activeCells[gridView];
     return active?.startsWith(`${resetKey}|`) ? active.slice(resetKey.length + 1) : undefined;
@@ -445,7 +456,7 @@ export const useCalendar = (props: CalendarProps, ref: React.Ref<HTMLDivElement>
       isInBounds:
         (!minDate || compareDatePart(minDate, getMonthEnd(date)) < 1) &&
         (!maxDate || compareDatePart(getMonthStart(date), maxDate) < 1) &&
-        (!isMonthOnly || getDateRange(date, 'month', firstDayOfWeek).some(rangeDate => !isUnavailable(rangeDate))),
+        (!isMonthOnly || hasAvailableDay(date)),
     };
   });
   const navigatedMonth =
@@ -652,12 +663,12 @@ export const useCalendar = (props: CalendarProps, ref: React.Ref<HTMLDivElement>
       : activeKey ?? (isFocusable(navigatedCell) ? navigatedCell!.key : undefined);
     grids.push({ view: panelView, resetKey, cells, isFocusable });
 
-    const getCell = (event: CalendarEvent): [HTMLElement, CalendarCellData] | undefined => {
-      const element = getEventCell(event);
+    const toCell = (element: HTMLElement | undefined): [HTMLElement, CalendarCellData] | undefined => {
       const key = element?.getAttribute(CELL_KEY);
       const cell = cells.find(candidate => candidate.key === key);
       return element && cell && (cell.type !== 'day' || cell.originalDate) ? [element, cell] : undefined;
     };
+    const getCell = (event: CalendarEvent) => toCell(getEventCell(event));
 
     const periodStart = isDay ? getMonthStart(navigatedDate) : createDate(isYear ? fromYear : pickerYear, 0, 1);
     const periodEnd = isDay ? getMonthEnd(navigatedDate) : createDate((isYear ? toYear : pickerYear) + 1, 0, 0);
@@ -799,7 +810,9 @@ export const useCalendar = (props: CalendarProps, ref: React.Ref<HTMLDivElement>
           // An unavailable target leaves the tab stop to the new grid's navigated or nearest available cell.
           if (
             allFocusable ||
-            ((!minDate || compareDatePart(minDate, end) < 1) && (!maxDate || compareDatePart(start, maxDate) < 1))
+            ((!minDate || compareDatePart(minDate, end) < 1) &&
+              (!maxDate || compareDatePart(start, maxDate) < 1) &&
+              (cell.type !== 'month' || !isMonthOnly || hasAvailableDay(start)))
           ) {
             setActiveCell(
               panelView,
@@ -854,6 +867,17 @@ export const useCalendar = (props: CalendarProps, ref: React.Ref<HTMLDivElement>
       const found = getCell(event);
       if (found && event.target === found[0] && isFocusable(found[1])) {
         setActiveCell(panelView, resetKey, found[1].key);
+      }
+    });
+    gridSlot.onBlur = mergeCallbacks(gridSlot.onBlur, (event: React.FocusEvent<HTMLElement>) => {
+      // Focus may leave from a renderer's content inside the cell, including editable content that other events
+      // ignore, so resolve the owning cell by containment and check that focus left the cell's subtree.
+      const target = event.target as Node;
+      const found = toCell(
+        [...getCellElements(event.currentTarget).values()].find(element => element.contains(target)),
+      );
+      if (found && !found[0].contains(event.relatedTarget as Node | null) && !isFocusable(found[1])) {
+        recheckTabStops();
       }
     });
     if (isDay) {
@@ -992,13 +1016,19 @@ export const useCalendar = (props: CalendarProps, ref: React.Ref<HTMLDivElement>
     panels.push(createPanel(monthPanelView, monthPickerSlot, !panels.length));
   }
 
-  // A renderer may omit the tab-stop cell, or its whole row. Move the tab stop to the nearest rendered, focusable cell,
-  // before paint and before focus requests run, so Tab and programmatic focus still reach the grid.
+  // A renderer may omit the tab-stop cell, or its whole row, and a tab-stop cell may become unavailable. Move the tab
+  // stop to the nearest rendered, focusable cell, before paint and before focus requests run, so Tab and programmatic
+  // focus still reach the grid. A focused cell that becomes unavailable keeps the tab stop, so focus is not lost, until
+  // focus leaves it.
   useIsomorphicLayoutEffect(() => {
+    const root = rootRef.current;
+    const active = root && (root.getRootNode() as Document | ShadowRoot).activeElement;
     for (const { view: gridView, resetKey, cells, isFocusable } of grids) {
-      const gridElement = rootRef.current?.querySelector(`[data-view="${gridView}"] [data-fui-calendar-grid]`);
+      const gridElement = root?.querySelector(`[data-view="${gridView}"] [data-fui-calendar-grid]`);
       const elements = gridElement ? getCellElements(gridElement) : new Map<string | null, HTMLElement>();
-      if ([...elements.values()].some(element => element.getAttribute('tabindex') === '0')) {
+      const tabStopElement = [...elements.values()].find(element => element.getAttribute('tabindex') === '0');
+      const tabStopCell = tabStopElement && cells.find(cell => cell.key === tabStopElement.getAttribute(CELL_KEY));
+      if (tabStopElement && (!tabStopCell || isFocusable(tabStopCell) || tabStopElement.contains(active ?? null))) {
         continue;
       }
       const from = cells.findIndex(cell => cell.key === tabStops[gridView]);
@@ -1012,6 +1042,9 @@ export const useCalendar = (props: CalendarProps, ref: React.Ref<HTMLDivElement>
           fallback = cell;
         }
       });
+      if (tabStopElement) {
+        tabStopElement.tabIndex = -1;
+      }
       if (fallback) {
         elements.get(fallback.key)!.tabIndex = 0;
         if (activeCells[gridView] !== `${resetKey}|${fallback.key}`) {

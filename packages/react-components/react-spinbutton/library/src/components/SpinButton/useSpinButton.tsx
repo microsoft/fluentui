@@ -2,7 +2,14 @@
 
 import * as React from 'react';
 import { useFieldControlProps_unstable } from '@fluentui/react-field';
-import { mergeCallbacks, useControllableState, useTimeout, slot, useMergedRefs } from '@fluentui/react-utilities';
+import {
+  mergeCallbacks,
+  useControllableState,
+  useEventCallback,
+  useTimeout,
+  slot,
+  useMergedRefs,
+} from '@fluentui/react-utilities';
 import { ArrowUp, ArrowDown, End, Enter, Escape, Home, PageDown, PageUp } from '@fluentui/keyboard-keys';
 import type {
   SpinButtonBaseProps,
@@ -15,7 +22,10 @@ import type {
 } from './SpinButton.types';
 import { calculatePrecision, precisionRound, getBound, clamp } from '../../utils/index';
 import { ChevronUp16Regular, ChevronDown16Regular } from '@fluentui/react-icons';
-import { useOverrides_unstable as useOverrides } from '@fluentui/react-shared-contexts';
+import {
+  useFluent_unstable as useFluent,
+  useOverrides_unstable as useOverrides,
+} from '@fluentui/react-shared-contexts';
 
 type InternalState = {
   value: number | null;
@@ -36,7 +46,71 @@ const MAX_SPIN_TIME_MS = 1000;
 // This is here to give an ease for the mouse held down case.
 // Exact easing it to be defined. Once it is we'll likely
 // pull this out into a util function in the SpinButton package.
-const lerp = (start: number, end: number, percent: number): number => start + (end - start) * percent;
+// `percent` is clamped to [0, 1] so the delay never goes past `end` (and never turns negative).
+const lerp = (start: number, end: number, percent: number): number =>
+  start + (end - start) * Math.min(1, Math.max(0, percent));
+
+/**
+ * Rounds a value to `precision` without crossing a bound: with `max={1.5}` and precision 0, 1.5 becomes 1 rather
+ * than 2. A value within the bounds that has no rounded counterpart there is returned unrounded.
+ */
+const roundWithinBounds = (value: number, precision: number, min?: number, max?: number): number => {
+  const rounded = precisionRound(value, precision);
+  if (min !== undefined && max !== undefined && min > max) {
+    return rounded;
+  }
+  const unit = 10 ** -precision;
+  let next = rounded;
+  if (max !== undefined && next > max) {
+    next = precisionRound(rounded - unit, precision);
+  } else if (min !== undefined && next < min) {
+    next = precisionRound(rounded + unit, precision);
+  }
+  const isWithinBounds = (candidate: number) =>
+    (min === undefined || candidate >= min) && (max === undefined || candidate <= max);
+  if (isWithinBounds(next)) {
+    return next;
+  }
+  return isWithinBounds(value) ? value : rounded;
+};
+
+/**
+ * Rounds the current value for display and stepping. A value within the bounds stays within them even when no value
+ * of the given precision fits them, as with `min={0.2}`, `max={0.4}` and precision 0.
+ */
+const roundValue = (value: number, precision: number, min?: number, max?: number): number =>
+  (min === undefined || value >= min) && (max === undefined || value <= max)
+    ? roundWithinBounds(value, precision, min, max)
+    : precisionRound(value, precision);
+
+/**
+ * Like `getBound`, but a value is also at a bound when rounding keeps it from stepping any closer to that bound, as
+ * with `max={1.5}`, `step={1}` and precision 0 for the value 1.
+ */
+const getRoundedBound = (
+  value: number,
+  step: number,
+  precision: number,
+  min?: number,
+  max?: number,
+): SpinButtonBounds => {
+  const bound = getBound(value, min, max);
+  if (min !== undefined && max !== undefined && min > max) {
+    return bound;
+  }
+  const staysAt = (next: number) =>
+    !Number.isNaN(next) && roundWithinBounds(clamp(next, min, max), precision, min, max) === value;
+  // Each direction is checked on its own, as a value at one bound may also be unable to step toward the other.
+  const atMin = bound === 'min' || bound === 'both' || (min !== undefined && value > min && staysAt(value - step));
+  const atMax = bound === 'max' || bound === 'both' || (max !== undefined && value < max && staysAt(value + step));
+  if (atMin && atMax) {
+    return 'both';
+  }
+  if (atMin) {
+    return 'min';
+  }
+  return atMax ? 'max' : 'none';
+};
 
 /**
  * Create the base state required to render SpinButton without design-specific props.
@@ -94,10 +168,90 @@ export const useSpinButtonBase_unstable = (
     spinState: 'rest',
     spinTime: 0,
     spinDelay: DEFAULT_SPIN_DELAY_MS,
-    atBound: currentValue !== null ? getBound(precisionRound(currentValue, precision), min, max) : 'none',
+    atBound:
+      currentValue !== null
+        ? getRoundedBound(roundValue(currentValue, precision, min, max), step, precision, min, max)
+        : 'none',
   });
 
   const [setStepTimeout, clearStepTimeout] = useTimeout();
+  const { targetDocument } = useFluent();
+
+  // Whether the increment and decrement buttons were disabled in the last committed render.
+  const spinButtonsDisabledRef = React.useRef({ up: false, down: false });
+
+  // Detaches the document listeners of the mouse spin in progress, if any.
+  const removeSpinListenersRef = React.useRef<(() => void) | null>(null);
+
+  const stopSpin = useEventCallback(() => {
+    clearStepTimeout();
+    internalState.current.spinState = 'rest';
+    internalState.current.spinDelay = DEFAULT_SPIN_DELAY_MS;
+    internalState.current.spinTime = 0;
+    removeSpinListenersRef.current?.();
+    removeSpinListenersRef.current = null;
+  });
+
+  // Never leave document listeners or a pending spin step behind after unmount.
+  React.useEffect(() => stopSpin, [stopSpin]);
+
+  const commit = (e: SpinButtonChangeEvent, newValue?: number | null, newDisplayValue?: string) => {
+    // Re-committing the current value (as on blur, Enter or mouse down) must not round it into a different value,
+    // which would emit a spurious change and discard any typed text.
+    const nextValue =
+      newValue === undefined || newValue === null || newValue === currentValue
+        ? newValue
+        : roundWithinBounds(newValue, precision, min, max);
+    const valueChanged = nextValue !== undefined && currentValue !== nextValue;
+    const displayValueChanged =
+      newDisplayValue !== undefined &&
+      internalState.current.previousTextValue !== undefined &&
+      internalState.current.previousTextValue !== newDisplayValue;
+
+    let roundedValue;
+    if (valueChanged) {
+      roundedValue = nextValue!;
+      setCurrentValue(roundedValue);
+      // A controlled value only changes once the parent accepts it, so the next step starts from the `value` prop.
+      if (!isControlled) {
+        internalState.current.value = roundedValue;
+      }
+    } else if (displayValueChanged && !isControlled) {
+      const parsedValue = parseFloat(newDisplayValue as string);
+      if (!isNaN(parsedValue)) {
+        // Rounding must not move a typed value within the bounds outside of them.
+        const nextTypedValue = roundValue(parsedValue, precision, min, max);
+        setCurrentValue(nextTypedValue);
+        internalState.current.value = nextTypedValue;
+      }
+    }
+
+    if (valueChanged || displayValueChanged) {
+      onChange?.(e, { value: roundedValue, displayValue: newDisplayValue });
+    }
+
+    setTextValue(undefined);
+  };
+
+  const isCommittedValueWithinBounds = () =>
+    currentValue !== null && (min === undefined || currentValue >= min) && (max === undefined || currentValue <= max);
+
+  // Without a pending edit, Home and End must not move a committed value within the bounds away from the bound they
+  // target, as when rounding keeps the bound itself out of reach.
+  const jumpsAway = (target: number, direction: 'up' | 'down') => {
+    if (textValue !== undefined || currentValue === null || !isCommittedValueWithinBounds()) {
+      return false;
+    }
+    const roundedTarget = target === currentValue ? target : roundWithinBounds(target, precision, min, max);
+    return direction === 'up' ? roundedTarget <= currentValue : roundedTarget >= currentValue;
+  };
+
+  const getSteppedValue = (from: number, direction: 'up' | 'down' | 'upPage' | 'downPage') => {
+    const dir = direction === 'up' || direction === 'upPage' ? 1 : -1;
+    const stepSize = direction === 'upPage' || direction === 'downPage' ? stepPage : step;
+    const next = from + stepSize * dir;
+    return Number.isNaN(next) ? next : roundWithinBounds(clamp(next, min, max), precision, min, max);
+  };
 
   const stepValue = (
     e: SpinButtonChangeEvent,
@@ -122,26 +276,50 @@ export const useSpinButtonBase_unstable = (
       return;
     }
 
-    let newValue = val + stepSize * dir;
-    if (!Number.isNaN(newValue)) {
-      newValue = clamp(newValue, min, max);
+    const next = getSteppedValue(val, direction);
+    // Without a pending edit, a step from a committed value within the bounds that cannot move it in its direction,
+    // as when rounding keeps it at a bound, must not commit (and so emit) a value on the other side. A committed value
+    // outside of the bounds is still corrected, even when it displays as within them.
+    if (startFrom === undefined && isCommittedValueWithinBounds() && (dir > 0 ? next <= val : next >= val)) {
+      return;
     }
 
-    commit(e, newValue);
-
-    if (internalState.current.spinState !== 'rest') {
-      setStepTimeout(() => {
-        // Ease the step speed a bit
-        internalState.current.spinTime += internalState.current.spinDelay;
-        internalState.current.spinDelay = lerp(
-          DEFAULT_SPIN_DELAY_MS,
-          MIN_SPIN_DELAY_MS,
-          internalState.current.spinTime / MAX_SPIN_TIME_MS,
-        );
-        stepValue(e, direction);
-      }, internalState.current.spinDelay);
-    }
+    commit(e, next);
   };
+
+  // Each step of a mouse spin runs with the props of the latest render, so a bound, step, onChange or disabled state
+  // that changes while the button is held (including one a parent applies from `onChange`) applies to the next step
+  // instead of the props from when the spin started.
+  const spinStep = useEventCallback((e: SpinButtonChangeEvent, direction: 'up' | 'down', next: () => void) => {
+    if (internalState.current.spinState !== direction) {
+      return;
+    }
+    // A disabled button won't receive the mouseup/mouseleave that would otherwise end the spin, so stop it here once
+    // its button is disabled or no further step in its direction can change the value.
+    const fromValue = internalState.current.value;
+    if (
+      inputProps.disabled ||
+      inputProps.readOnly ||
+      spinButtonsDisabledRef.current[direction] ||
+      (fromValue !== null && getSteppedValue(fromValue, direction) === fromValue)
+    ) {
+      stopSpin();
+      return;
+    }
+
+    stepValue(e, direction);
+
+    setStepTimeout(() => {
+      // Ease the step speed a bit
+      internalState.current.spinTime += internalState.current.spinDelay;
+      internalState.current.spinDelay = lerp(
+        DEFAULT_SPIN_DELAY_MS,
+        MIN_SPIN_DELAY_MS,
+        internalState.current.spinTime / MAX_SPIN_TIME_MS,
+      );
+      next();
+    }, internalState.current.spinDelay);
+  });
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!internalState.current.previousTextValue) {
@@ -156,23 +334,49 @@ export const useSpinButtonBase_unstable = (
     }
   };
 
-  const handleIncrementMouseDown = (e: React.MouseEvent<HTMLButtonElement>) => {
+  const startSpin = (e: React.MouseEvent<HTMLButtonElement>, direction: 'up' | 'down') => {
+    // Only the primary (left) mouse button spins the value.
+    if (e.button !== 0) {
+      return;
+    }
+
+    // A previous spin may still be active if its end event never arrived.
+    stopSpin();
     commit(e, currentValue, textValue);
-    internalState.current.spinState = 'up';
-    stepValue(e, 'up');
+    internalState.current.spinState = direction;
+
+    // The mouse can be released outside of the button (or over a button that became disabled, which
+    // receives no mouse events), so listen on the window, which also receives the events that bubble through
+    // the document, to reliably end the spin.
+    const doc = e.currentTarget.ownerDocument ?? targetDocument;
+    const target: Document | Window | undefined | null = doc?.defaultView ?? doc;
+    if (target) {
+      target.addEventListener('mouseup', stopSpin);
+      target.addEventListener('pointerup', stopSpin);
+      target.addEventListener('pointercancel', stopSpin);
+      removeSpinListenersRef.current = () => {
+        target.removeEventListener('mouseup', stopSpin);
+        target.removeEventListener('pointerup', stopSpin);
+        target.removeEventListener('pointercancel', stopSpin);
+      };
+    }
+
+    function spin() {
+      spinStep(e, direction, spin);
+    }
+    spin();
+  };
+
+  const handleIncrementMouseDown = (e: React.MouseEvent<HTMLButtonElement>) => {
+    startSpin(e, 'up');
   };
 
   const handleDecrementMouseDown = (e: React.MouseEvent<HTMLButtonElement>) => {
-    commit(e, currentValue, textValue);
-    internalState.current.spinState = 'down';
-    stepValue(e, 'down');
+    startSpin(e, 'down');
   };
 
   const handleStepMouseUpOrLeave = (e: React.MouseEvent<HTMLButtonElement>) => {
-    clearStepTimeout();
-    internalState.current.spinState = 'rest';
-    internalState.current.spinDelay = DEFAULT_SPIN_DELAY_MS;
-    internalState.current.spinTime = 0;
+    stopSpin();
   };
 
   const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
@@ -202,10 +406,14 @@ export const useSpinButtonBase_unstable = (
       stepValue(e, 'downPage', textValue);
       nextKeyboardSpinState = 'down';
     } else if (!e.shiftKey && e.key === Home && min !== undefined) {
-      commit(e, min);
+      if (!jumpsAway(min, 'down')) {
+        commit(e, min);
+      }
       nextKeyboardSpinState = 'down';
     } else if (!e.shiftKey && e.key === End && max !== undefined) {
-      commit(e, max);
+      if (!jumpsAway(max, 'up')) {
+        commit(e, max);
+      }
       nextKeyboardSpinState = 'up';
     } else if (e.key === Enter) {
       commit(e, currentValue, textValue);
@@ -229,33 +437,6 @@ export const useSpinButtonBase_unstable = (
     }
   };
 
-  const commit = (e: SpinButtonChangeEvent, newValue?: number | null, newDisplayValue?: string) => {
-    const valueChanged = newValue !== undefined && currentValue !== newValue;
-    const displayValueChanged =
-      newDisplayValue !== undefined &&
-      internalState.current.previousTextValue !== undefined &&
-      internalState.current.previousTextValue !== newDisplayValue;
-
-    let roundedValue;
-    if (valueChanged) {
-      roundedValue = precisionRound(newValue!, precision);
-      setCurrentValue(roundedValue);
-      internalState.current.value = roundedValue;
-    } else if (displayValueChanged && !isControlled) {
-      const nextValue = parseFloat(newDisplayValue as string);
-      if (!isNaN(nextValue)) {
-        setCurrentValue(precisionRound(nextValue, precision));
-        internalState.current.value = precisionRound(nextValue, precision);
-      }
-    }
-
-    if (valueChanged || displayValueChanged) {
-      onChange?.(e, { value: roundedValue, displayValue: newDisplayValue });
-    }
-
-    setTextValue(undefined);
-  };
-
   let valueToDisplay;
   if (textValue !== undefined) {
     valueToDisplay = textValue;
@@ -266,11 +447,11 @@ export const useSpinButtonBase_unstable = (
     // eslint-disable-next-line react-hooks/refs
     internalState.current.atBound = 'none';
   } else {
-    const roundedValue = precisionRound(currentValue, precision);
+    const roundedValue = roundValue(currentValue, precision, min, max);
     // eslint-disable-next-line react-hooks/refs
     internalState.current.value = roundedValue;
     // eslint-disable-next-line react-hooks/refs
-    internalState.current.atBound = getBound(roundedValue, min, max);
+    internalState.current.atBound = getRoundedBound(roundedValue, step, precision, min, max);
     if (isControlled) {
       valueToDisplay = displayValue ?? String(roundedValue);
     } else {
@@ -333,6 +514,20 @@ export const useSpinButtonBase_unstable = (
       elementType: 'button',
     }),
   };
+
+  // eslint-disable-next-line react-hooks/refs
+  const incrementDisabled = !!state.incrementButton.disabled;
+  // eslint-disable-next-line react-hooks/refs
+  const decrementDisabled = !!state.decrementButton.disabled;
+
+  // A held button that becomes disabled gets no mouseup/mouseleave, so end its spin once the render commits.
+  React.useEffect(() => {
+    spinButtonsDisabledRef.current = { up: incrementDisabled, down: decrementDisabled };
+    const { spinState } = internalState.current;
+    if ((spinState === 'up' && incrementDisabled) || (spinState === 'down' && decrementDisabled)) {
+      stopSpin();
+    }
+  }, [incrementDisabled, decrementDisabled, stopSpin]);
 
   // eslint-disable-next-line react-hooks/refs
   state.input.value = valueToDisplay;
