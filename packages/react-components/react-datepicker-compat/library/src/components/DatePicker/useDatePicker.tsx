@@ -15,6 +15,7 @@ import {
   useOnClickOutside,
   useOnScrollOutside,
   slot,
+  elementContains,
 } from '@fluentui/react-utilities';
 import { useFieldContext_unstable as useFieldContext } from '@fluentui/react-field';
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
@@ -72,6 +73,88 @@ function usePopupVisibility(props: DatePickerProps) {
   );
 
   return [open, setOpen] as const;
+}
+
+/**
+ * Runs the dismissal of the popup, but not a second one while the first one runs.
+ *
+ * The callbacks of the app are called in it. If one of them moves the focus, that must not dismiss the popup again, or validate the
+ * text from before the new date.
+ */
+function useDismissOnce() {
+  const isRunning = React.useRef(false);
+
+  const dismissOnce = React.useCallback((dismiss: () => void) => {
+    if (isRunning.current) {
+      return;
+    }
+
+    isRunning.current = true;
+    try {
+      dismiss();
+    } finally {
+      isRunning.current = false;
+    }
+  }, []);
+
+  const isDismissing = React.useCallback(() => isRunning.current, []);
+
+  return [dismissOnce, isDismissing] as const;
+}
+
+/**
+ * Whether an element has the focus that is not in one of the elements and not a parent of one, for example an iframe.
+ */
+const isFocusOutside = (refs: React.RefObject<HTMLElement | null>[]) => {
+  const root = refs[0].current?.getRootNode() as Document | ShadowRoot | undefined;
+  const focused = (root?.activeElement ?? null) as HTMLElement | null;
+  return !!focused && !refs.some(ref => elementContains(ref.current, focused) || elementContains(focused, ref.current));
+};
+
+/**
+ * Calls the callback as soon as the focus that was inside one of the elements goes to something outside of them.
+ *
+ * A click outside is too late to keep the focus there: until the mouse button goes up, the focus trap of the popup may have moved
+ * the focus back into it.
+ */
+function useOnFocusOutside(options: {
+  element: Document | undefined;
+  callback: () => void;
+  refs: React.RefObject<HTMLElement | null>[];
+  disabled: boolean;
+}) {
+  const { element, refs, disabled } = options;
+  const callback = useEventCallback(options.callback);
+  const wasInside = React.useRef(false);
+
+  const onFocusIn = useEventCallback((ev: FocusEvent) => {
+    const target = (ev.composedPath()[0] ?? ev.target) as HTMLElement | null;
+
+    if (refs.some(ref => elementContains(ref.current, target))) {
+      wasInside.current = true;
+      return;
+    }
+
+    // A click on a place that cannot have the focus gives it to a parent that can, for example to the surface of a Dialog
+    const isParent = refs.some(ref => elementContains(target, ref.current));
+
+    if (wasInside.current && !isParent) {
+      wasInside.current = false;
+      callback();
+    }
+  });
+
+  React.useEffect(() => {
+    if (disabled) {
+      return;
+    }
+
+    wasInside.current = false;
+    element?.addEventListener('focusin', onFocusIn, true);
+    return () => {
+      element?.removeEventListener('focusin', onFocusIn, true);
+    };
+  }, [disabled, element, onFocusIn]);
 }
 
 function useSelectedDate({ formatDate, onSelectDate, value }: DatePickerProps) {
@@ -221,30 +304,34 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
   );
 
   const setOpen = React.useCallback(
-    (newState: boolean) => {
+    (newState: boolean, keepFocus = false) => {
       onOpenChange?.(newState);
       setOpenState(newState);
 
-      if (!open && !props.disabled) {
+      // The calendar takes the focus from the input when it opens, and the input gets it back when it closes
+      if (!keepFocus && !props.disabled) {
         focus();
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [focus, onOpenChange, props.disabled, setOpenState],
   );
 
-  const dismissDatePickerPopup = React.useCallback(
-    (newlySelectedDate?: Date | null): void => {
-      if (open) {
-        setOpen(false);
+  const [dismissOnce, isDismissing] = useDismissOnce();
 
-        validateTextInput(newlySelectedDate);
-        if (!allowTextInput && newlySelectedDate) {
-          setSelectedDate(newlySelectedDate);
-        }
+  const dismissDatePickerPopup = React.useCallback(
+    (newlySelectedDate?: Date | null, keepFocus?: boolean): void => {
+      if (open) {
+        dismissOnce(() => {
+          setOpen(false, keepFocus);
+
+          validateTextInput(newlySelectedDate);
+          if (!allowTextInput && newlySelectedDate) {
+            setSelectedDate(newlySelectedDate);
+          }
+        });
       }
     },
-    [allowTextInput, open, setOpen, setSelectedDate, validateTextInput],
+    [allowTextInput, dismissOnce, open, setOpen, setSelectedDate, validateTextInput],
   );
 
   const showDatePickerPopup = React.useCallback((): void => {
@@ -281,8 +368,10 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
   );
 
   const onInputBlur: React.FocusEventHandler<HTMLInputElement> = React.useCallback((): void => {
-    validateTextInput();
-  }, [validateTextInput]);
+    if (!isDismissing()) {
+      validateTextInput();
+    }
+  }, [isDismissing, validateTextInput]);
 
   const onInputKeyDown = React.useCallback(
     (ev: React.KeyboardEvent<HTMLElement>): void => {
@@ -450,7 +539,13 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
   const { targetDocument } = useFluent();
   useOnClickOutside({
     element: targetDocument,
-    callback: ev => dismissDatePickerPopup(),
+    callback: ev => dismissDatePickerPopup(undefined, isFocusOutside([triggerWrapperRef, popupRef])),
+    refs: [triggerWrapperRef, popupRef],
+    disabled: !open,
+  });
+  useOnFocusOutside({
+    element: targetDocument,
+    callback: () => dismissDatePickerPopup(undefined, true),
     refs: [triggerWrapperRef, popupRef],
     disabled: !open,
   });
