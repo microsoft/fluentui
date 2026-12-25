@@ -45,6 +45,23 @@ describe('AccordionHeader', () => {
     expect(onToggle).not.toHaveBeenCalled();
   });
 
+  it('calls the onClick of its button and onToggle when the button overrides disabledFocusable', () => {
+    const onClick = jest.fn();
+    const onToggle = jest.fn();
+    render(
+      <Accordion openItems={['1']} onToggle={onToggle}>
+        <AccordionItem value="1">
+          <AccordionHeader button={{ disabledFocusable: false, onClick }}>Header</AccordionHeader>
+        </AccordionItem>
+      </Accordion>,
+    );
+
+    userEvent.click(screen.getByRole('button'));
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
   /**
    * Note: see more visual regression tests for AccordionHeader in /apps/vr-tests.
    */
