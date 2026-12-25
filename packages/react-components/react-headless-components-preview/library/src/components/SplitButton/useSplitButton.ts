@@ -6,12 +6,13 @@ import { useSplitButtonBase_unstable } from '@fluentui/react-button';
 import { Button } from '../Button/Button';
 import { MenuButton } from '../MenuButton/MenuButton';
 import type { SplitButtonProps, SplitButtonState } from './SplitButton.types';
+import { toDataAttributeValue } from '../../utils';
 
 /**
  * Returns the state for a SplitButton component, given its props and ref.
  *
- * Composes base behavior with headless Button and MenuButton slots without adding
- * SplitButton-level styling or state attributes.
+ * Composes base behavior with headless Button and MenuButton slots, and exposes the disabled state
+ * on the root with `data-*` attributes.
  */
 export const useSplitButton = (props: SplitButtonProps, ref: React.Ref<HTMLDivElement>): SplitButtonState => {
   const baseState = useSplitButtonBase_unstable(props, ref);
@@ -39,6 +40,11 @@ export const useSplitButton = (props: SplitButtonProps, ref: React.Ref<HTMLDivEl
   return {
     ...baseState,
     components: { root: 'div', menuButton: MenuButton, primaryActionButton: Button },
+    root: {
+      ...baseState.root,
+      'data-disabled': toDataAttributeValue(baseState.disabled),
+      'data-disabled-focusable': toDataAttributeValue(baseState.disabledFocusable),
+    },
     menuButton: menuButtonShorthand,
     primaryActionButton: primaryActionButtonShorthand,
   };

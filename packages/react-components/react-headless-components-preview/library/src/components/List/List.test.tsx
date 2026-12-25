@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { axe } from 'jest-axe';
 import { isConformant } from '../../testing/isConformant';
 import { List } from './List';
@@ -353,6 +353,94 @@ describe('List', () => {
     expect(querySelectorAll).not.toHaveBeenCalled();
     await waitFor(() => expect(querySelectorAll).toHaveBeenCalledTimes(1));
     querySelectorAll.mockRestore();
+  });
+
+  it('observes composite focus order mutations with the window of the document it is rendered into', () => {
+    const iframe = document.createElement('iframe');
+    document.body.appendChild(iframe);
+    const doc = iframe.contentDocument!;
+    const win = doc.defaultView! as Window & typeof globalThis;
+    const container = doc.body.appendChild(doc.createElement('div'));
+    const observed: Node[] = [];
+    const OriginalMutationObserver = win.MutationObserver;
+    win.MutationObserver = class extends OriginalMutationObserver {
+      public observe(target: Node, options?: MutationObserverInit) {
+        observed.push(target);
+        super.observe(target, options);
+      }
+    };
+
+    try {
+      const { getByRole, unmount } = render(
+        <List aria-label="Actions" navigationMode="composite">
+          <ListItem value="one">
+            <span role="gridcell">
+              <button>Edit</button>
+            </span>
+          </ListItem>
+        </List>,
+        { container },
+      );
+
+      expect(observed).toEqual([getByRole('grid')]);
+      unmount();
+    } finally {
+      win.MutationObserver = OriginalMutationObserver;
+      iframe.remove();
+    }
+  });
+
+  it('schedules composite focus order updates on the window of the document it is rendered into', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.appendChild(iframe);
+    const doc = iframe.contentDocument!;
+    const win = doc.defaultView! as Window & typeof globalThis;
+    const container = doc.body.appendChild(doc.createElement('div'));
+    const frames = new Map<number, FrameRequestCallback>();
+    const requestAnimationFrame = jest.fn((callback: FrameRequestCallback) => {
+      frames.set(frames.size + 1, callback);
+      return frames.size;
+    });
+    const cancelAnimationFrame = jest.fn((id: number) => frames.delete(id));
+    const originalRequestAnimationFrame = win.requestAnimationFrame;
+    const originalCancelAnimationFrame = win.cancelAnimationFrame;
+    win.requestAnimationFrame = requestAnimationFrame;
+    win.cancelAnimationFrame = cancelAnimationFrame;
+    const mainRequestAnimationFrame = jest.spyOn(window, 'requestAnimationFrame');
+
+    try {
+      const { getByRole, unmount } = render(
+        <List aria-label="Actions" navigationMode="composite">
+          <ListItem value="one">
+            <span role="gridcell">
+              <button>Edit</button>
+            </span>
+          </ListItem>
+        </List>,
+        { container },
+      );
+      const button = getByRole('button');
+
+      button.setAttribute('tabindex', '0');
+      await Promise.resolve();
+
+      expect(requestAnimationFrame).toHaveBeenCalledTimes(1);
+      expect(mainRequestAnimationFrame).not.toHaveBeenCalled();
+      act(() => frames.get(1)!(0));
+      expect(button).toHaveAttribute('tabindex', '-1');
+
+      button.className = 'changed';
+      await Promise.resolve();
+      expect(requestAnimationFrame).toHaveBeenCalledTimes(2);
+
+      unmount();
+      expect(cancelAnimationFrame).toHaveBeenCalledWith(2);
+    } finally {
+      mainRequestAnimationFrame.mockRestore();
+      win.requestAnimationFrame = originalRequestAnimationFrame;
+      win.cancelAnimationFrame = originalCancelAnimationFrame;
+      iframe.remove();
+    }
   });
 
   it.each([

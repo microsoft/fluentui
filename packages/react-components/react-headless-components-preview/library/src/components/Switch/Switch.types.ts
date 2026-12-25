@@ -26,5 +26,10 @@ export type SwitchState = SwitchBaseState & {
      * Data attribute reflecting the label position.
      */
     'data-label-position'?: SwitchBaseState['labelPosition'];
+
+    /**
+     * Data attribute set when the switch is invalid.
+     */
+    'data-invalid'?: string;
   };
 };

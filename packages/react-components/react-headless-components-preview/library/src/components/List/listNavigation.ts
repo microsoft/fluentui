@@ -2,12 +2,7 @@
 
 import * as React from 'react';
 import { useFluent_unstable } from '@fluentui/react-shared-contexts';
-import {
-  isHTMLElement,
-  useAnimationFrame,
-  useEventCallback,
-  useIsomorphicLayoutEffect,
-} from '@fluentui/react-utilities';
+import { isHTMLElement, useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import type { ListNavigationMode } from './List.types';
 
 const authorTabIndices = new WeakMap<HTMLElement, { attribute: string | null; tabIndex: number }>();
@@ -76,7 +71,14 @@ export const useCompositeListNavigation = (
   const managed = React.useRef(new Set<HTMLElement>());
   const observer = React.useRef<MutationObserver | undefined>(undefined);
   const pendingRecords = React.useRef<MutationRecord[]>([]);
-  const [requestFrame, cancelFrame] = useAnimationFrame();
+  // Frames are requested from the window that contains the list, which may not be the window of the Provider.
+  const frame = React.useRef<{ view: Window; id: number } | undefined>(undefined);
+  const cancelFrame = React.useCallback(() => {
+    if (frame.current) {
+      frame.current.view.cancelAnimationFrame(frame.current.id);
+      frame.current = undefined;
+    }
+  }, []);
 
   const reconcile = useEventCallback(() => {
     const root = rootRef.current;
@@ -137,11 +139,21 @@ export const useCompositeListNavigation = (
     if (navigationMode !== 'composite' || !root) {
       return;
     }
-    const MutationObserver = targetDocument?.defaultView?.MutationObserver;
-    if (MutationObserver) {
-      observer.current = new MutationObserver(records => {
+    // The window of the document that actually contains the list, e.g. when it is rendered into an iframe
+    const view = (root.ownerDocument ?? targetDocument)?.defaultView;
+    if (view?.MutationObserver) {
+      observer.current = new view.MutationObserver(records => {
         pendingRecords.current.push(...records);
-        requestFrame(() => reconcile());
+        cancelFrame();
+        if (typeof view.requestAnimationFrame !== 'function') {
+          reconcile();
+          return;
+        }
+        const id = view.requestAnimationFrame(() => {
+          frame.current = undefined;
+          reconcile();
+        });
+        frame.current = { view, id };
       });
       observer.current.observe(root, {
         childList: true,
@@ -181,7 +193,7 @@ export const useCompositeListNavigation = (
       managed.current.clear();
       current.current = null;
     };
-  }, [cancelFrame, navigationMode, reconcile, requestFrame, rootRef, targetDocument]);
+  }, [cancelFrame, navigationMode, reconcile, rootRef, targetDocument]);
 
   return useEventCallback(event => {
     const root = rootRef.current;

@@ -27,6 +27,7 @@ export type RangeSliderState = RangeSliderBaseState & {
     root: {
         'data-disabled'?: string;
         'data-orientation'?: string;
+        'data-invalid'?: string;
     };
     startThumb: RangeSliderThumbDataAttributes;
     endThumb: RangeSliderThumbDataAttributes;
