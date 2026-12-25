@@ -6,6 +6,7 @@ import { MenuItemSwitch } from './MenuItemSwitch';
 import type { MenuItemSwitchProps } from './MenuItemSwitch.types';
 import type { MenuListContextValue } from '../../contexts/menuListContext';
 import { MenuListProvider } from '../../contexts/menuListContext';
+import { MenuList } from '../MenuList/MenuList';
 import { mockUseMenuContext } from '../../testing/mockUseMenuContext';
 
 jest.mock('../../contexts/menuContext');
@@ -130,5 +131,99 @@ describe('MenuItemSwitch', () => {
 
     // Assert
     expect(setOpen).toHaveBeenCalledTimes(0);
+  });
+
+  it('should reflect controlled checked state without name or value and skip toggleCheckbox', () => {
+    const toggleCheckbox = jest.fn();
+    const onClick = jest.fn();
+    const { getByRole, rerender } = render(
+      <TestMenuListContextProvider context={{ toggleCheckbox }}>
+        <MenuItemSwitch checked={false} onClick={onClick}>
+          Captions
+        </MenuItemSwitch>
+      </TestMenuListContextProvider>,
+    );
+
+    const item = getByRole('menuitemcheckbox');
+    expect(item.getAttribute('aria-checked')).toEqual('false');
+    expect(item.hasAttribute('checked')).toBe(false);
+    expect(item.hasAttribute('name')).toBe(false);
+
+    // Simulate external state update while MenuListContext stays unchanged
+    rerender(
+      <TestMenuListContextProvider context={{ toggleCheckbox }}>
+        <MenuItemSwitch checked={true} onClick={onClick}>
+          Captions
+        </MenuItemSwitch>
+      </TestMenuListContextProvider>,
+    );
+
+    expect(item.getAttribute('aria-checked')).toEqual('true');
+
+    fireEvent.click(item);
+    expect(toggleCheckbox).not.toHaveBeenCalled();
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(item, { key: Enter });
+    fireEvent.keyUp(item, { key: Enter });
+    fireEvent.keyDown(item, { key: Space });
+    fireEvent.keyUp(item, { key: Space });
+    expect(toggleCheckbox).not.toHaveBeenCalled();
+    expect(onClick).toHaveBeenCalledTimes(3);
+  });
+
+  it('should let controlled checked override MenuListContext checkedValues and skip toggleCheckbox', () => {
+    const toggleCheckbox = jest.fn();
+    const onClick = jest.fn();
+    const { getByRole, rerender } = render(
+      <TestMenuListContextProvider context={{ checkedValues: { captions: ['on'] }, toggleCheckbox }}>
+        <MenuItemSwitch name="captions" value="on" checked={false} onClick={onClick}>
+          Captions
+        </MenuItemSwitch>
+      </TestMenuListContextProvider>,
+    );
+
+    const item = getByRole('menuitemcheckbox');
+    expect(item.getAttribute('aria-checked')).toEqual('false');
+
+    fireEvent.click(item);
+    expect(toggleCheckbox).not.toHaveBeenCalled();
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <TestMenuListContextProvider context={{ checkedValues: {}, toggleCheckbox }}>
+        <MenuItemSwitch name="captions" value="on" checked={true} onClick={onClick}>
+          Captions
+        </MenuItemSwitch>
+      </TestMenuListContextProvider>,
+    );
+
+    expect(item.getAttribute('aria-checked')).toEqual('true');
+  });
+
+  it('should sync controlled switch with external state inside MenuList without affecting checkedValues', () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const onCheckedValueChange = jest.fn();
+    const TestHarness = ({ captionsOn }: { captionsOn: boolean }) => (
+      <MenuList onCheckedValueChange={onCheckedValueChange}>
+        <MenuItemSwitch checked={captionsOn} onClick={jest.fn()}>
+          Captions
+        </MenuItemSwitch>
+      </MenuList>
+    );
+
+    const { getByRole, rerender } = render(<TestHarness captionsOn={false} />);
+    const item = getByRole('menuitemcheckbox');
+    expect(item.getAttribute('aria-checked')).toEqual('false');
+    expect(item.hasAttribute('checked')).toBe(false);
+    expect(item.hasAttribute('name')).toBe(false);
+
+    rerender(<TestHarness captionsOn={true} />);
+    expect(item.getAttribute('aria-checked')).toEqual('true');
+
+    fireEvent.click(item);
+    expect(onCheckedValueChange).not.toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });
