@@ -184,6 +184,33 @@ describe('Card DOM attributes', () => {
 });
 
 describe('useCardBase_unstable base hook', () => {
+  it('leaves the Enter key to a control that shouldRestrictTriggerAction names, but not on the checkbox', () => {
+    const onKeyDown = jest.fn();
+    const onSelectionChange = jest.fn();
+    const BaseCard = () => {
+      const { checkbox, root } = useCardBase_unstable(
+        { onKeyDown, onSelectionChange, shouldRestrictTriggerAction: () => true },
+        null,
+      );
+      return (
+        <div onKeyDown={root.onKeyDown}>
+          <input type="checkbox" ref={checkbox?.ref} />
+          <button>Share</button>
+        </div>
+      );
+    };
+    const { getByRole } = render(<BaseCard />);
+
+    // fireEvent returns false when the default action is prevented, and then the browser does not press the button.
+    expect(fireEvent.keyDown(getByRole('button'), { key: 'Enter' })).toBe(true);
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+    expect(onSelectionChange).not.toHaveBeenCalled();
+
+    expect(fireEvent.keyDown(getByRole('checkbox'), { key: 'Enter' })).toBe(false);
+    expect(onKeyDown).toHaveBeenCalledTimes(2);
+    expect(onSelectionChange).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ['controlled', { selected: true }],
     ['uncontrolled', { defaultSelected: true }],

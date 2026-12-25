@@ -71,6 +71,11 @@ export const useCard_unstable = (props: CardProps, ref: React.Ref<HTMLDivElement
       const focusableElements = findAllFocusable(focusWithinRef.current);
       const target = event.target as HTMLElement;
 
+      // React events bubble through portals: a target outside of the card's DOM is in a portal, for example in a dialog.
+      if (!focusWithinRef.current.contains(target)) {
+        return true;
+      }
+
       return focusableElements.some(element => element.contains(target));
     },
     [findAllFocusable, focusWithinRef],

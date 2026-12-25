@@ -1,4 +1,5 @@
 import * as React from 'react';
+import * as ReactDOM from 'react-dom';
 import { mount } from '@fluentui/scripts-cypress';
 import { FluentProvider } from '@fluentui/react-provider';
 import { webLightTheme } from '@fluentui/react-theme';
@@ -397,6 +398,65 @@ describe('Card', () => {
       mountFluent(<CardSample defaultSelected={false} />);
 
       cy.get(`.${cardClassNames.root} button`).first().focus().realPress('Enter');
+      cy.get(`.${cardClassNames.checkbox}`).should('not.be.checked');
+    });
+
+    it('should leave the Enter key to an action inside', () => {
+      const onClick = cy.stub().as('onClick');
+      const onSelectionChange = cy.stub().as('onSelectionChange');
+      const onSubmit = cy.stub().as('onSubmit');
+
+      mountFluent(
+        <form
+          onSubmit={ev => {
+            ev.preventDefault();
+            onSubmit();
+          }}
+        >
+          <Card onSelectionChange={onSelectionChange}>
+            <Button type="button" id="action" onClick={onClick}>
+              Share
+            </Button>
+            <input id="field" />
+            <button>Send</button>
+          </Card>
+        </form>,
+      );
+
+      cy.get('#action').focus().realPress('Enter');
+      cy.get('@onClick').should('have.been.calledOnce');
+      cy.get('#field').focus().realPress('Enter');
+      cy.get('@onSubmit').should('have.been.calledOnce');
+      cy.get('@onSelectionChange').should('not.have.been.called');
+    });
+
+    it('should leave a portal that is rendered inside alone', () => {
+      const onClick = cy.stub().as('onClick');
+      const onSelectionChange = cy.stub().as('onSelectionChange');
+
+      mountFluent(
+        <Card onSelectionChange={onSelectionChange}>
+          {ReactDOM.createPortal(
+            <div id="portal">
+              Text <button onClick={onClick}>Confirm</button>
+            </div>,
+            document.body,
+          )}
+        </Card>,
+      );
+
+      cy.get('#portal button').focus().realPress('Enter');
+      cy.get('@onClick').should('have.been.calledOnce');
+      cy.get('#portal').realClick({ position: 'left' });
+      cy.get('@onSelectionChange').should('not.have.been.called');
+    });
+
+    it('should select with the Enter key on the checkbox and on the card', () => {
+      mountFluent(<CardSample defaultSelected={false} tabIndex={0} />);
+
+      cy.get(`.${cardClassNames.checkbox}`).focus().realPress('Enter');
+      cy.get(`.${cardClassNames.checkbox}`).should('be.checked');
+      cy.get(`.${cardClassNames.root}`).focus().realPress('Enter');
       cy.get(`.${cardClassNames.checkbox}`).should('not.be.checked');
     });
 
