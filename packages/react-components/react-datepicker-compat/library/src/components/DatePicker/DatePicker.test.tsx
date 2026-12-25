@@ -75,7 +75,7 @@ describe('DatePicker', () => {
 
   it('can add an id to the container', () => {
     const result = render(<DatePicker id="test-id" />);
-    expect(result.findByTestId('test-id')).toBeTruthy();
+    expect(result.container.querySelector('#test-id')).not.toBeNull();
   });
 
   it('should not render popup when it is not open', () => {
