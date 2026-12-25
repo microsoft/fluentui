@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: support every option id in useActiveDescendant, for example one that starts with a number",
+  "packageName": "@fluentui/react-aria",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
