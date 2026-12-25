@@ -92,31 +92,44 @@ const useLegacyElementFactory: UseElementFactory = options => {
   return targetElement;
 };
 
-const initializeElementFactory = () => {
-  // When the target changes, the portal needs an element there while the old one still has its content
-  const elements = new Map<HTMLElement | ShadowRoot, HTMLDivElement>();
+const initializeElementFactory = (targetRoot: HTMLElement | ShadowRoot, elements: Set<HTMLDivElement>) => {
+  let currentElement: HTMLDivElement | undefined = undefined;
 
-  function get(targetRoot: HTMLElement | ShadowRoot, forceCreation: boolean): HTMLDivElement | undefined {
-    let element = elements.get(targetRoot);
-
-    if (!element && forceCreation) {
-      element = targetRoot.ownerDocument.createElement('div');
-      targetRoot.appendChild(element);
-      elements.set(targetRoot, element);
+  function get(forceCreation: boolean): HTMLDivElement | undefined {
+    if (!currentElement && forceCreation) {
+      currentElement = targetRoot.ownerDocument.createElement('div');
+      targetRoot.appendChild(currentElement);
+      elements.add(currentElement);
     }
 
-    return element;
+    return currentElement;
   }
 
-  function dispose(targetRoot: HTMLElement | ShadowRoot) {
-    elements.get(targetRoot)?.remove();
-    elements.delete(targetRoot);
+  function dispose() {
+    if (currentElement) {
+      currentElement.remove();
+      elements.delete(currentElement);
+      currentElement = undefined;
+    }
   }
 
   return {
     get,
     dispose,
   };
+};
+
+/**
+ * React adds its event listeners to the element of a new target while it renders, and that creates the element. If something
+ * suspends, React can give up that render and start again with another proxy and another element. No effect runs for the first one.
+ */
+const removeUnusedElements = (elements: Set<HTMLDivElement>, usedElement?: HTMLDivElement) => {
+  elements.forEach(element => {
+    if (element !== usedElement && element.childNodes.length === 0) {
+      element.remove();
+      elements.delete(element);
+    }
+  });
 };
 
 /**
@@ -131,10 +144,17 @@ const useModernElementFactory: UseElementFactory = options => {
 
   const { className, dir, targetNode, targetWindow } = options;
 
-  const [elementFactory] = React.useState(initializeElementFactory);
+  const [elements] = React.useState(() => new Set<HTMLDivElement>());
+
+  // Heads up!
+  // Each proxy needs its own element. The event listeners of React work only with the proxy that they were added to.
+  const elementFactory = React.useMemo(
+    () => (targetNode === undefined || options.disabled ? null : initializeElementFactory(targetNode, elements)),
+    [elements, targetNode, options.disabled],
+  );
 
   const elementProxy = React.useMemo(() => {
-    if (targetNode === undefined || options.disabled) {
+    if (!elementFactory) {
       return null;
     }
 
@@ -152,14 +172,14 @@ const useModernElementFactory: UseElementFactory = options => {
         // Heads up!
         // We intercept the `remove()` method to remove the mount node only when portal has been unmounted already.
         if (property === 'remove') {
-          const targetElement = elementFactory.get(targetNode, false);
+          const targetElement = elementFactory.get(false);
 
           if (targetElement) {
             // If the mountElement has children, the portal is still mounted, otherwise we can dispose of it
             const portalHasNoChildren = targetElement.childNodes.length === 0;
 
             if (portalHasNoChildren) {
-              elementFactory.dispose(targetNode);
+              elementFactory.dispose();
             }
           }
 
@@ -168,7 +188,7 @@ const useModernElementFactory: UseElementFactory = options => {
           };
         }
 
-        const targetElement = elementFactory.get(targetNode, true);
+        const targetElement = elementFactory.get(true);
         const targetProperty = targetElement ? targetElement[property] : undefined;
 
         if (typeof targetProperty === 'function') {
@@ -181,12 +201,10 @@ const useModernElementFactory: UseElementFactory = options => {
       set(_, property: keyof HTMLDivElement | '_virtual' | 'focusVisible', value) {
         const ignoredProperty = property === '_virtual' || property === 'focusVisible';
 
-        // We should use the `elementFactory.get(targetNode, !ignoredProperty)`,
+        // We should use the `elementFactory.get(!ignoredProperty)`,
         // but TypeScript requires a literal `true` or `false` for the overload signature.
         // This workaround ensures the correct overload is called and avoids TypeScript errors.
-        const targetElement = ignoredProperty
-          ? elementFactory.get(targetNode, false)
-          : elementFactory.get(targetNode, true);
+        const targetElement = ignoredProperty ? elementFactory.get(false) : elementFactory.get(true);
 
         if (ignoredProperty && !targetElement) {
           // We ignore the `_virtual` and `focusVisible` properties to avoid conflicts with the proxy
@@ -201,7 +219,7 @@ const useModernElementFactory: UseElementFactory = options => {
         return false;
       },
     });
-  }, [elementFactory, targetNode, options.disabled]);
+  }, [elementFactory]);
 
   useInsertionEffect!(() => {
     if (!elementProxy) {
@@ -227,6 +245,11 @@ const useModernElementFactory: UseElementFactory = options => {
       elementProxy?.remove();
     };
   }, [elementProxy]);
+
+  React.useEffect(() => {
+    removeUnusedElements(elements, elementFactory?.get(false));
+  });
+  React.useEffect(() => () => removeUnusedElements(elements), [elements]);
 
   return elementProxy;
 };

@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FluentProvider } from '@fluentui/react-provider';
 import { PortalMountNodeProvider } from '@fluentui/react-shared-contexts';
@@ -6,6 +6,10 @@ import { getParent } from '@fluentui/react-utilities';
 import * as React from 'react';
 
 import { Portal } from './Portal';
+
+// React 17 has no transitions
+const { startTransition } = React as { startTransition?: (callback: () => void) => void };
+const describeWithTransitions = startTransition ? describe : describe.skip;
 
 describe('Portal', () => {
   /**
@@ -78,6 +82,22 @@ describe('Portal', () => {
       expect(Array.from(document.body.children)).toEqual([host, container]);
     });
 
+    it('keeps the events and the order of a Portal inside of a Portal', () => {
+      const onClick = jest.fn();
+      const { getByText } = render(
+        <Example host={host}>
+          <span>Outer</span>
+          <Portal>
+            <button onClick={onClick}>Inner</button>
+          </Portal>
+        </Example>,
+      );
+
+      expect(Array.from(host.children)).toEqual([getByText('Outer').parentElement, getByText('Inner').parentElement]);
+      fireEvent.click(getByText('Inner'));
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
     it('marks an element that gets the focus with the keyboard', () => {
       const { getByRole } = render(
         <Example host={host}>
@@ -88,6 +108,80 @@ describe('Portal', () => {
       userEvent.tab();
       expect(document.activeElement).toBe(getByRole('button'));
       expect(getByRole('button').hasAttribute('data-fui-focus-visible')).toBe(true);
+    });
+  });
+
+  describeWithTransitions('with a mount node that changes in a transition that suspends', () => {
+    let first: HTMLElement;
+    let second: HTMLElement;
+    let resume: () => void;
+
+    beforeEach(() => {
+      first = document.body.appendChild(document.createElement('div'));
+      second = document.body.appendChild(document.createElement('div'));
+    });
+
+    afterEach(() => {
+      first.remove();
+      second.remove();
+    });
+
+    const setup = () => {
+      let isReady = false;
+      const promise = new Promise<void>(resolve => {
+        resume = () => {
+          isReady = true;
+          resolve();
+        };
+      });
+      const Suspends = () => {
+        if (!isReady) {
+          throw promise;
+        }
+        return null;
+      };
+      const onClick = jest.fn();
+      const Example = () => {
+        const [mountNode, setMountNode] = React.useState(first);
+        const [count, setCount] = React.useState(0);
+        return (
+          <React.Suspense fallback="Loading">
+            <button onClick={() => startTransition?.(() => setMountNode(second))}>Move</button>
+            <button onClick={() => setCount(count + 1)}>Render</button>
+            <PortalMountNodeProvider value={mountNode}>
+              <Portal>
+                <button onClick={onClick}>Content {count}</button>
+              </Portal>
+            </PortalMountNodeProvider>
+            {mountNode === second && <Suspends />}
+          </React.Suspense>
+        );
+      };
+
+      const result = render(<Example />);
+      fireEvent.click(result.getByText('Move'));
+      expect(result.getByText('Content 0').parentElement?.parentElement).toBe(first);
+      return { ...result, onClick };
+    };
+
+    it('leaves nothing behind when it unmounts before the content moved', () => {
+      setup().unmount();
+
+      expect(first.childNodes).toHaveLength(0);
+      expect(second.childNodes).toHaveLength(0);
+    });
+
+    it('moves the content together with its events', async () => {
+      const { getByText, onClick } = setup();
+
+      fireEvent.click(getByText('Render'));
+      await act(async () => resume());
+
+      expect(getByText('Content 1').parentElement?.parentElement).toBe(second);
+      expect(second.childNodes).toHaveLength(1);
+      expect(first.childNodes).toHaveLength(0);
+      fireEvent.click(getByText('Content 1'));
+      expect(onClick).toHaveBeenCalledTimes(1);
     });
   });
 
