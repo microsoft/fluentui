@@ -19,8 +19,10 @@ const ROW_SELECTOR = '[role="row"]';
 
 const CELL_SELECTOR = '[role="gridcell"], [role="columnheader"], [role="rowheader"], [role="cell"]';
 
-const TEXT_ENTRY_SELECTOR =
-  'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]), textarea, select, [contenteditable=""], [contenteditable="true"]';
+/** Text fields and other elements that need the arrow keys. Radio buttons are not in the list. */
+export const TEXT_ENTRY_SELECTOR =
+  'input:not([type="checkbox" i]):not([type="radio" i]):not([type="button" i]):not([type="submit" i]):not([type="reset" i]):not([type="image" i]), ' +
+  'textarea, select, [contenteditable=""], [contenteditable="true" i], [contenteditable="plaintext-only" i]';
 
 /**
  * An element is rendered: neither it nor one of its ancestors has `display: none`, and it is not `visibility: hidden`.

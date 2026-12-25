@@ -15,6 +15,7 @@ import {
   MoverKeys,
 } from '@fluentui/react-tabster';
 import { isHTMLElement } from '@fluentui/react-utilities';
+import { TEXT_ENTRY_SELECTOR } from '../utils/dataGridDomNavigation';
 
 export function useTableCompositeNavigation(): {
   onTableKeyDown: React.KeyboardEventHandler;
@@ -37,6 +38,9 @@ export function useTableCompositeNavigation(): {
 
       let activeElement = targetDocument.activeElement;
       if (!activeElement || !e.currentTarget.contains(activeElement)) {
+        return;
+      }
+      if (activeElement.matches(TEXT_ENTRY_SELECTOR)) {
         return;
       }
       const activeElementRole = activeElement.getAttribute('role');

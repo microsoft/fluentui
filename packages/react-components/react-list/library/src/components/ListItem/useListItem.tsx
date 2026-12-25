@@ -18,6 +18,7 @@ import {
   useEventCallback,
   useId,
   useMergedRefs,
+  isHTMLElement,
 } from '@fluentui/react-utilities';
 import type { ListItemBaseProps, ListItemBaseState, ListItemProps, ListItemState } from './ListItem.types';
 import { useListSynchronousContext, useListContext_unstable } from '../List/listContext';
@@ -27,6 +28,11 @@ import type { ListItemActionEvent } from '../../events/ListItemActionEvent';
 import { createListItemActionEvent, ListItemActionEventName } from '../../events/ListItemActionEvent';
 
 const DEFAULT_ROOT_EL_TYPE = 'li';
+
+/** Text fields and other elements that need the arrow keys. Radio buttons are not in the list. */
+const EDITABLE_TARGET_SELECTOR =
+  'input:not([type="checkbox" i]):not([type="radio" i]):not([type="button" i]):not([type="submit" i]):not([type="reset" i]):not([type="image" i]), ' +
+  'textarea, select, [contenteditable=""], [contenteditable="true" i], [contenteditable="plaintext-only" i]';
 
 /**
  * Create the state required to render ListItem.
@@ -79,6 +85,10 @@ export const useListItem_unstable = (
     // If the event is fired from an element inside the list item
     if (e.target !== e.currentTarget) {
       if (e.defaultPrevented || !state.navigable) {
+        return;
+      }
+
+      if (isHTMLElement(e.target) && e.target.matches(EDITABLE_TARGET_SELECTOR)) {
         return;
       }
 

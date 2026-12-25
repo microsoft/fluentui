@@ -182,6 +182,33 @@ describe('DataGrid', () => {
     cy.focused().should('have.text', 'Before');
   });
 
+  it('should leave the arrow keys to a text field in composite mode', () => {
+    const inputColumns: TableColumnDefinition<Item>[] = [
+      createTableColumn({
+        columnId: 'first',
+        renderHeaderCell: () => 'header-1',
+        renderCell: item => <input id={item.first} defaultValue="one" />,
+      }),
+    ];
+    mount(
+      <DataGrid items={testItems} focusMode="composite" columns={inputColumns}>
+        <DataGridBody<Item>>
+          {({ item }) => (
+            <DataGridRow<Item>>{({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}</DataGridRow>
+          )}
+        </DataGridBody>
+      </DataGrid>,
+    );
+
+    cy.get('[id="1-1"]').realClick();
+    cy.get('[id="1-1"]').realPress('End');
+    cy.focused().should('have.prop', 'selectionStart', 3).realPress('ArrowLeft');
+    cy.focused().should('have.id', '1-1').should('have.prop', 'selectionStart', 2).realPress('ArrowDown');
+    cy.focused().should('have.id', '1-1').realPress('ArrowUp');
+    cy.focused().should('have.id', '1-1').realPress('Escape');
+    cy.focused().should('have.attr', 'role', 'row');
+  });
+
   it("should set tabIndex -1 for cell focusMode 'none'", () => {
     const columns = [
       ...testColumns,

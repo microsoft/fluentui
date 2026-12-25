@@ -305,6 +305,28 @@ describe('List', () => {
         ]);
       });
 
+      it('Arrow keys stay in a text field, and Escape moves out of it', () => {
+        mount(
+          <List navigationMode="composite">
+            <ListItem data-test="list-item-1">
+              <input data-test="input-1" defaultValue="one" />
+            </ListItem>
+            <ListItem data-test="list-item-2">
+              <input data-test="input-2" defaultValue="two" />
+            </ListItem>
+          </List>,
+        );
+
+        cy.get('[data-test=input-1]').realClick();
+        cy.get('[data-test=input-1]').realPress('End');
+        cy.focused().should('have.prop', 'selectionStart', 3).realPress('ArrowLeft');
+        cy.focused().should('have.attr', 'data-test', 'input-1').should('have.prop', 'selectionStart', 2);
+        cy.focused().realPress('ArrowDown');
+        cy.focused().should('have.attr', 'data-test', 'input-1').realPress('ArrowUp');
+        cy.focused().should('have.attr', 'data-test', 'input-1').realPress('Escape');
+        cy.focused().should('have.attr', 'data-test', 'list-item-1');
+      });
+
       it('Keys like Enter and Space are ignored', () => {
         mountListWithSecondaryActions();
         testSequence(['RightArrow', 'focused:list-item-1-button-1', 'Enter', ' ', 'focused:list-item-1-button-1']);
