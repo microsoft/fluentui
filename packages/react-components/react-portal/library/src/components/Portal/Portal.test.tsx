@@ -1,5 +1,7 @@
 import { render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { FluentProvider } from '@fluentui/react-provider';
+import { PortalMountNodeProvider } from '@fluentui/react-shared-contexts';
 import { getParent } from '@fluentui/react-utilities';
 import * as React from 'react';
 
@@ -39,6 +41,53 @@ describe('Portal', () => {
 
     expect(element).toHaveStyle({
       zIndex: 1000000,
+    });
+  });
+
+  describe('with a mount node that arrives after the first render', () => {
+    const Example = ({ host, children }: { host: HTMLElement; children: React.ReactNode }) => {
+      const [mountNode, setMountNode] = React.useState<HTMLElement | undefined>(undefined);
+      React.useEffect(() => setMountNode(host), [host]);
+
+      return (
+        <PortalMountNodeProvider value={mountNode}>
+          <Portal>{children}</Portal>
+        </PortalMountNodeProvider>
+      );
+    };
+
+    let host: HTMLElement;
+
+    beforeEach(() => {
+      host = document.createElement('div');
+      document.body.appendChild(host);
+    });
+
+    afterEach(() => {
+      host.remove();
+    });
+
+    it('moves there and leaves nothing behind', () => {
+      const { container, getByText, unmount } = render(<Example host={host}>Test</Example>);
+
+      expect(getByText('Test').parentElement).toBe(host);
+      expect(Array.from(document.body.children)).toEqual([host, container]);
+
+      unmount();
+      expect(host.childNodes).toHaveLength(0);
+      expect(Array.from(document.body.children)).toEqual([host, container]);
+    });
+
+    it('marks an element that gets the focus with the keyboard', () => {
+      const { getByRole } = render(
+        <Example host={host}>
+          <button>Test</button>
+        </Example>,
+      );
+
+      userEvent.tab();
+      expect(document.activeElement).toBe(getByRole('button'));
+      expect(getByRole('button').hasAttribute('data-fui-focus-visible')).toBe(true);
     });
   });
 

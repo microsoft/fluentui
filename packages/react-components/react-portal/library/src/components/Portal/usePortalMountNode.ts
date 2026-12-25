@@ -7,7 +7,7 @@ import {
   usePortalMountNode as usePortalMountNodeContext,
 } from '@fluentui/react-shared-contexts';
 import { mergeClasses } from '@griffel/react';
-import { useFocusVisible } from '@fluentui/react-tabster';
+import { applyFocusVisiblePolyfill } from '@fluentui/react-tabster';
 
 import { usePortalMountNodeStylesStyles } from './usePortalMountNodeStyles.styles';
 
@@ -26,11 +26,23 @@ type UseElementFactoryOptions = {
   className: string;
   dir: string;
   disabled: boolean | undefined;
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
-  focusVisibleRef: React.MutableRefObject<HTMLElement | null>;
   targetNode: HTMLElement | ShadowRoot | undefined;
+  targetWindow: Window | null | undefined;
 };
 type UseElementFactory = (options: UseElementFactoryOptions) => HTMLDivElement | null;
+
+/**
+ * Applies the focus visible polyfill to the element of a portal.
+ *
+ * Heads up! Call it before the effect that removes the element. Its cleanup still needs the element, and would create it again.
+ */
+const usePortalFocusVisible = (element: HTMLDivElement | null, targetWindow: Window | null | undefined) => {
+  React.useEffect(() => {
+    if (element && targetWindow) {
+      return applyFocusVisiblePolyfill(element, targetWindow);
+    }
+  }, [element, targetWindow]);
+};
 
 /**
  * Legacy element factory for React 17 and below. It's not safe for concurrent rendering.
@@ -38,7 +50,7 @@ type UseElementFactory = (options: UseElementFactoryOptions) => HTMLDivElement |
  * Creates a new element on a "document.body" to mount portals.
  */
 const useLegacyElementFactory: UseElementFactory = options => {
-  const { className, dir, focusVisibleRef, targetNode } = options;
+  const { className, dir, targetNode, targetWindow } = options;
 
   const targetElement = React.useMemo(() => {
     if (targetNode === undefined || options.disabled) {
@@ -67,10 +79,9 @@ const useLegacyElementFactory: UseElementFactory = options => {
     targetElement.className = className;
     targetElement.setAttribute('dir', dir);
     targetElement.setAttribute('data-portal-node', 'true');
+  }, [className, dir, targetElement]);
 
-    // eslint-disable-next-line react-hooks/refs
-    focusVisibleRef.current = targetElement;
-  }, [className, dir, targetElement, focusVisibleRef]);
+  usePortalFocusVisible(targetElement, targetWindow);
 
   React.useEffect(() => {
     return () => {
@@ -82,26 +93,24 @@ const useLegacyElementFactory: UseElementFactory = options => {
 };
 
 const initializeElementFactory = () => {
-  let currentElement: HTMLDivElement | undefined = undefined;
+  // When the target changes, the portal needs an element there while the old one still has its content
+  const elements = new Map<HTMLElement | ShadowRoot, HTMLDivElement>();
 
   function get(targetRoot: HTMLElement | ShadowRoot, forceCreation: boolean): HTMLDivElement | undefined {
-    if (currentElement) {
-      return currentElement;
+    let element = elements.get(targetRoot);
+
+    if (!element && forceCreation) {
+      element = targetRoot.ownerDocument.createElement('div');
+      targetRoot.appendChild(element);
+      elements.set(targetRoot, element);
     }
 
-    if (forceCreation) {
-      currentElement = targetRoot.ownerDocument.createElement('div');
-      targetRoot.appendChild(currentElement);
-    }
-
-    return currentElement;
+    return element;
   }
 
-  function dispose() {
-    if (currentElement) {
-      currentElement.remove();
-      currentElement = undefined;
-    }
+  function dispose(targetRoot: HTMLElement | ShadowRoot) {
+    elements.get(targetRoot)?.remove();
+    elements.delete(targetRoot);
   }
 
   return {
@@ -120,7 +129,7 @@ const initializeElementFactory = () => {
 const useModernElementFactory: UseElementFactory = options => {
   'use no memo'; // justified: compiler would optimize dispose — manual opt-out to preserve runtime behavior
 
-  const { className, dir, focusVisibleRef, targetNode } = options;
+  const { className, dir, targetNode, targetWindow } = options;
 
   const [elementFactory] = React.useState(initializeElementFactory);
 
@@ -150,7 +159,7 @@ const useModernElementFactory: UseElementFactory = options => {
             const portalHasNoChildren = targetElement.childNodes.length === 0;
 
             if (portalHasNoChildren) {
-              elementFactory.dispose();
+              elementFactory.dispose(targetNode);
             }
           }
 
@@ -205,13 +214,13 @@ const useModernElementFactory: UseElementFactory = options => {
     elementProxy.setAttribute('dir', dir);
     elementProxy.setAttribute('data-portal-node', 'true');
 
-    focusVisibleRef.current = elementProxy;
-
     return () => {
       elementProxy.classList.remove(...classesToApply);
       elementProxy.removeAttribute('dir');
     };
-  }, [className, dir, elementProxy, focusVisibleRef]);
+  }, [className, dir, elementProxy]);
+
+  usePortalFocusVisible(elementProxy, targetWindow);
 
   React.useEffect(() => {
     return () => {
@@ -242,18 +251,16 @@ export const usePortalMountNode = (options: UsePortalMountNodeOptions): HTMLElem
   const { targetDocument, dir } = useFluent();
   const mountNode = usePortalMountNodeContext();
 
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
-  const focusVisibleRef = useFocusVisible<HTMLDivElement>() as React.MutableRefObject<HTMLElement | null>;
   const classes = usePortalMountNodeStylesStyles();
   const themeClassName = useThemeClassName();
 
   const factoryOptions: UseElementFactoryOptions = {
     dir,
     disabled: options.disabled,
-    focusVisibleRef,
 
     className: mergeClasses(themeClassName, classes.root, options.className),
     targetNode: mountNode ?? targetDocument?.body,
+    targetWindow: targetDocument?.defaultView,
   };
 
   return useElementFactory(factoryOptions);
