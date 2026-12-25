@@ -109,6 +109,29 @@ describe('useActivedescendant', () => {
     expect(button).toHaveActiveDescendant(expecetdOption);
   });
 
+  it.each(['42', '7f3a-11', 'a.b', 'user:43', 'quote"', 'backslash\\'])('should support the option id %s', id => {
+    const imperativeRef = React.createRef<ActiveDescendantImperativeRef>();
+    const { getAllByRole, getByRole } = render(<Test imperativeRef={imperativeRef} />);
+    getAllByRole('option')[1].id = id;
+
+    imperativeRef.current?.first();
+    expect(imperativeRef.current?.next()).toBe(id);
+    expect(imperativeRef.current?.active()).toBe(id);
+    expect(getByRole('button')).toHaveActiveDescendant(id);
+    expect(imperativeRef.current?.next()).toBe('option-3');
+    expect(imperativeRef.current?.prev()).toBe(id);
+
+    imperativeRef.current?.blur();
+    expect(imperativeRef.current?.active()).toBeUndefined();
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    imperativeRef.current?.focusLastActive();
+    expect(imperativeRef.current?.active()).toBe(id);
+
+    imperativeRef.current?.first();
+    imperativeRef.current?.focus(id);
+    expect(getByRole('button')).toHaveActiveDescendant(id);
+  });
+
   it('should focus next option', () => {
     const expectedOption = 'option-2';
     const imperativeRef = React.createRef<ActiveDescendantImperativeRef>();
