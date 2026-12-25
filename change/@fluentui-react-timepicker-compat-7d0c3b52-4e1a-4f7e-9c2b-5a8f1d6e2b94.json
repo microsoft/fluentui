@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: freeform TimePicker does not call onTimeChange on Enter or blur when the user did not type",
+  "packageName": "@fluentui/react-timepicker-compat",
+  "email": "contact@michalsalek.com",
+  "dependentChangeType": "patch"
+}

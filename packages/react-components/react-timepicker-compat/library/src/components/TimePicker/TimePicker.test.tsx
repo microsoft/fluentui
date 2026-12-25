@@ -122,6 +122,74 @@ describe('TimePicker', () => {
     });
 
     it.each`
+      name              | props
+      ${'uncontrolled'} | ${{ defaultSelectedTime: dateAnchor, defaultValue: '10:00' }}
+      ${'controlled'}   | ${{ selectedTime: dateAnchor, value: '10:00' }}
+    `('$name - does not trigger onTimeChange on Enter or blur when the user did not type', ({ props }) => {
+      const { getByRole } = render(
+        <TimePicker freeform hourCycle="h23" dateAnchor={dateAnchor} onTimeChange={handleTimeSelect} {...props} />,
+      );
+      const input = getByRole('combobox');
+
+      userEvent.tab();
+      userEvent.tab();
+      expect(handleTimeSelect).not.toHaveBeenCalled();
+
+      userEvent.tab();
+      fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+      expect(handleTimeSelect).not.toHaveBeenCalled();
+    });
+
+    it('compares typed text with the text shown before typing, also after it was changed by props', () => {
+      const Example = ({ initialValue }: { initialValue: string }) => {
+        const [value, setValue] = React.useState(initialValue);
+        return (
+          <>
+            <TimePicker
+              freeform
+              hourCycle="h23"
+              dateAnchor={dateAnchor}
+              onTimeChange={handleTimeSelect}
+              value={value}
+              onInput={e => setValue((e.target as HTMLInputElement).value)}
+            />
+            <button onClick={() => setValue('12:00')}>Reset</button>
+          </>
+        );
+      };
+      const { getByRole, getByText } = render(<Example initialValue="10:00" />);
+      const input = getByRole('combobox');
+      const type = (text: string) => {
+        fireEvent.input(input, { target: { value: text } });
+      };
+
+      userEvent.tab();
+      type('11:15');
+      userEvent.tab();
+      expect(handleTimeSelect).toHaveBeenCalledTimes(1);
+
+      // the same text typed again is not a change
+      userEvent.tab();
+      type('11:1');
+      type('11:15');
+      fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+      userEvent.tab();
+      expect(handleTimeSelect).toHaveBeenCalledTimes(1);
+
+      // text set by props is not submitted
+      fireEvent.click(getByText('Reset'));
+      userEvent.tab();
+      userEvent.tab();
+      expect(handleTimeSelect).toHaveBeenCalledTimes(1);
+
+      // the previously submitted text is a change again
+      userEvent.tab();
+      type('11:15');
+      userEvent.tab();
+      expect(handleTimeSelect).toHaveBeenCalledTimes(2);
+    });
+
+    it.each`
       name              | Component
       ${'uncontrolled'} | ${UnControlledFreeFormExample}
       ${'controlled'}   | ${ControlledFreeFormExample}
