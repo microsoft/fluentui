@@ -102,44 +102,65 @@ function useDismissLock() {
 }
 
 /**
- * Whether an element has the focus that is not in one of the elements and not a parent of one, for example an iframe.
+ * The shadow roots that an element is in, the closest one first, and the document.
  */
-const isFocusOutside = (refs: React.RefObject<HTMLElement | null>[]) => {
-  const element = refs[0].current;
-  const root = element?.getRootNode() as Document | ShadowRoot | undefined;
-  // A shadow root has no active element while something outside of it has the focus
-  const focused = (root?.activeElement ?? element?.ownerDocument.activeElement ?? null) as HTMLElement | null;
-  return !!focused && !refs.some(ref => elementContains(ref.current, focused) || elementContains(focused, ref.current));
+const getRoots = (element: HTMLElement | null) => {
+  const roots: (Document | ShadowRoot)[] = [];
+  let node: Node | null = element;
+  while (node) {
+    const root = node.getRootNode() as Document | ShadowRoot;
+    roots.push(root);
+    node = 'host' in root ? root.host : null;
+  }
+  return roots;
 };
 
 /**
- * Calls the callback as soon as the focus that was inside one of the elements goes to something outside of them.
+ * The element that has the focus, as seen from another element.
+ *
+ * A shadow root has no active element while something outside of it has the focus. The other way round, the outside only sees its host.
+ */
+const getFocusedElement = (element: HTMLElement | null) => {
+  let focused = getRoots(element).find(({ activeElement }) => activeElement)?.activeElement;
+  while (focused?.shadowRoot?.activeElement) {
+    focused = focused.shadowRoot.activeElement;
+  }
+  return (focused ?? null) as HTMLElement | null;
+};
+
+type PopupRefs = {
+  triggerRef: React.RefObject<HTMLElement | null>;
+  popupRef: React.RefObject<HTMLElement | null>;
+};
+
+const isFocusInside = ({ triggerRef, popupRef }: PopupRefs) =>
+  [triggerRef.current, popupRef.current].some(element => elementContains(element, getFocusedElement(element)));
+
+/**
+ * Whether an element has the focus that is not in the trigger or the popup and not a parent of one, for example an iframe.
+ */
+const isFocusOutside = ({ triggerRef, popupRef }: PopupRefs) => {
+  const focused = getFocusedElement(triggerRef.current);
+  // A click on a place that cannot have the focus gives it to a parent that can, for example to the surface of a Dialog
+  const isParent = [triggerRef.current, popupRef.current].some(element => elementContains(focused, element));
+  return !!focused && !isParent && !isFocusInside({ triggerRef, popupRef });
+};
+
+/**
+ * Calls the callback as soon as the focus that was inside the trigger or the popup goes to something outside of them.
  *
  * A click outside is too late to keep the focus there: until the mouse button goes up, the focus trap of the popup may have moved
  * the focus back into it.
  */
-function useOnFocusOutside(options: {
-  element: Document | undefined;
-  callback: () => void;
-  refs: React.RefObject<HTMLElement | null>[];
-  disabled: boolean;
-}) {
-  const { element, refs, disabled } = options;
+function useOnFocusOutside(options: PopupRefs & { callback: () => void; disabled: boolean }) {
+  const { triggerRef, popupRef, disabled } = options;
   const callback = useEventCallback(options.callback);
   const wasInside = React.useRef(false);
 
-  const onFocusIn = useEventCallback((ev: FocusEvent) => {
-    const target = (ev.composedPath()[0] ?? ev.target) as HTMLElement | null;
-
-    if (refs.some(ref => elementContains(ref.current, target))) {
+  const onFocusIn = useEventCallback(() => {
+    if (isFocusInside({ triggerRef, popupRef })) {
       wasInside.current = true;
-      return;
-    }
-
-    // A click on a place that cannot have the focus gives it to a parent that can, for example to the surface of a Dialog
-    const isParent = refs.some(ref => elementContains(target, ref.current));
-
-    if (wasInside.current && !isParent) {
+    } else if (wasInside.current && isFocusOutside({ triggerRef, popupRef })) {
       wasInside.current = false;
       callback();
     }
@@ -151,11 +172,13 @@ function useOnFocusOutside(options: {
     }
 
     wasInside.current = false;
-    element?.addEventListener('focusin', onFocusIn, true);
+    // An event for a move of the focus inside of a shadow root does not leave that root
+    const roots = new Set([...getRoots(triggerRef.current), ...getRoots(popupRef.current)]);
+    roots.forEach(root => root.addEventListener('focusin', onFocusIn, true));
     return () => {
-      element?.removeEventListener('focusin', onFocusIn, true);
+      roots.forEach(root => root.removeEventListener('focusin', onFocusIn, true));
     };
-  }, [disabled, element, onFocusIn]);
+  }, [disabled, onFocusIn, popupRef, triggerRef]);
 }
 
 function useSelectedDate({ formatDate, onSelectDate, value }: DatePickerProps) {
@@ -540,14 +563,14 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
   const { targetDocument } = useFluent();
   useOnClickOutside({
     element: targetDocument,
-    callback: ev => dismissDatePickerPopup(undefined, isFocusOutside([triggerWrapperRef, popupRef])),
+    callback: ev => dismissDatePickerPopup(undefined, isFocusOutside({ triggerRef: triggerWrapperRef, popupRef })),
     refs: [triggerWrapperRef, popupRef],
     disabled: !open,
   });
   useOnFocusOutside({
-    element: targetDocument,
     callback: () => dismissDatePickerPopup(undefined, true),
-    refs: [triggerWrapperRef, popupRef],
+    triggerRef: triggerWrapperRef,
+    popupRef,
     disabled: !open,
   });
   useOnScrollOutside({
