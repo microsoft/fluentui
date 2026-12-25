@@ -190,14 +190,14 @@ describe('SpinButton', () => {
       });
 
     it.each([
-      ['Escape discards it', '99', (input: HTMLInputElement) => fireEvent.keyDown(input, { key: Escape })],
+      ['Escape discards it', '99', (input: HTMLInputElement) => userEvent.type(input, '{esc}')],
       ['it is not a number', 'abc', (input: HTMLInputElement) => fireEvent.blur(input)],
     ])('goes back to the value when text is typed and %s', (_, text, leave) => {
       render(<SpinButton defaultValue={5} />);
       const input = getSpinButtonInput();
       connectAriaValueNow(input);
 
-      fireEvent.change(input, { target: { value: text } });
+      userEvent.type(input, `{selectall}${text}`);
       expect(input.getAttribute('aria-valuenow')).toBe(text);
 
       leave(input);
@@ -210,7 +210,7 @@ describe('SpinButton', () => {
       const input = getSpinButtonInput();
       connectAriaValueNow(input);
 
-      fireEvent.change(input, { target: { value: 'abc' } });
+      userEvent.type(input, 'abc');
       expect(input.getAttribute('aria-valuenow')).toBe('abc');
 
       fireEvent.blur(input);
