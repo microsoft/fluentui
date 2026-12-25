@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: do not select a ToolbarRadioButton with disabledFocusable",
+  "packageName": "@fluentui/react-toolbar",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

@@ -52,18 +52,21 @@ export const useNavItemBase_unstable = (
 
   const innerRef = React.useRef<HTMLElement>(null);
 
-  const onNavItemClick: ARIAButtonSlotProps<'a'>['onClick'] = useEventCallback(event => {
-    onClick?.(event);
+  const onNavItemClick = useEventCallback(
+    (event: React.MouseEvent<HTMLButtonElement> & React.MouseEvent<HTMLAnchorElement>) => {
+      onClick?.(event);
 
-    if (!event.defaultPrevented && isHTMLElement(event.target)) {
-      onSelect(event, { type: 'click', event, value });
-    }
-  });
+      if (!event.defaultPrevented && isHTMLElement(event.target)) {
+        onSelect(event, { type: 'click', event, value });
+      }
+    },
+  );
 
   const root = slot.always<ARIAButtonSlotProps<'a'>>(
     useARIAButtonProps(rootElementType, {
       'aria-current': selected ? 'page' : 'false',
       ...rest,
+      onClick: onNavItemClick,
     }),
     {
       elementType: rootElementType,
@@ -73,8 +76,6 @@ export const useNavItemBase_unstable = (
       },
     },
   );
-
-  root.onClick = onNavItemClick;
 
   React.useEffect(() => {
     onRegister({

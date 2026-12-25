@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: do not select a NavItem or NavSubItem with disabledFocusable, or with disabled and href",
+  "packageName": "@fluentui/react-nav",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
