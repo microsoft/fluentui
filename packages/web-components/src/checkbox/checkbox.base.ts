@@ -445,8 +445,11 @@ export class BaseCheckbox extends FASTElement {
    * @public
    */
   public setCustomValidity(message: string): void {
-    this.elementInternals.setValidity({ customError: true }, message);
-    this.setValidity();
+    if (!message) {
+      this.elementInternals.setValidity({});
+    }
+
+    this.setValidity({ customError: !!message }, message || this.validationMessage);
   }
 
   /**

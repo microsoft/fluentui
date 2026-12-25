@@ -15,6 +15,25 @@ test.describe('Radio', () => {
     await expect(element).toHaveJSProperty('elementInternals.role', 'radio');
   });
 
+  test('should clear custom validity', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate();
+
+    await element.evaluate((node: Radio) => {
+      node.setCustomValidity('Custom error');
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', true);
+
+    await element.evaluate((node: Radio) => {
+      node.setCustomValidity('');
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', false);
+    await expect(element).toHaveJSProperty('validity.valid', true);
+  });
+
   test('should create with document.createElement()', async ({ page, fastPage }) => {
     await fastPage.setTemplate('');
 
