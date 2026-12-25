@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import { canUseDOM } from './canUseDOM';
 
 /**
  * To support SSR, the auto incrementing id counter is stored in a context. This allows it to be reset on every request
@@ -42,41 +41,3 @@ export const SSRProvider: React.FC<{ children: React.ReactNode }> = props => {
 
   return <SSRContext.Provider value={value}>{props.children}</SSRContext.Provider>;
 };
-
-/**
- * Returns whether the component is currently being server side rendered or hydrated on the client. Can be used to delay
- * browser-specific rendering until after hydration. May cause re-renders on a client when is used within SSRProvider.
- */
-export function useIsSSR(): boolean {
-  const isInSSRContext = useSSRContext() !== defaultSSRContextValue;
-  const [isSSR, setIsSSR] = React.useState(isInSSRContext);
-
-  // If we are rendering in a non-DOM environment, and there's no SSRProvider, provide a warning to hint to the
-  // developer to add one.
-  if (process.env.NODE_ENV !== 'production') {
-    if (!isInSSRContext && !canUseDOM()) {
-      // eslint-disable-next-line no-console
-      console.error(/** #__DE-INDENT__ */ `
-        @fluentui/react-components [${useIsSSR.name}]:
-        When server rendering, you must wrap your application in an <SSRProvider> to ensure consistent ids are generated between the client and server.
-
-
-        Check documentation at https://aka.ms/fluentui-ssr.
-      `);
-    }
-  }
-
-  // If on the client, and the component was initially server rendered, then schedule a layout effect to update the
-  // component after hydration.
-  if (canUseDOM() && isInSSRContext) {
-    // This if statement technically breaks the rules of hooks, but is safe because the condition never changes after
-    // mounting.
-    // eslint-disable-next-line
-    React.useLayoutEffect(() => {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setIsSSR(false);
-    }, []);
-  }
-
-  return isSSR;
-}
