@@ -84,6 +84,83 @@ describe('Popover', () => {
       document.body.removeChild(popoverContent);
     });
 
+    it('should dismiss when focus leaves an input focused before the listener registered', () => {
+      const { getByRole, queryByRole } = render(
+        <>
+          <button>Outside</button>
+          <Popover defaultOpen trapFocus unstable_disableAutoFocus>
+            <PopoverSurface>
+              <input aria-label="Search" autoFocus />
+            </PopoverSurface>
+          </Popover>
+        </>,
+      );
+
+      const search = getByRole('textbox');
+      const outside = getByRole('button');
+      expect(search.ownerDocument.activeElement).toBe(search);
+
+      act(() => outside.focus());
+
+      expect(queryByRole('textbox')).toBeNull();
+      expect(outside.ownerDocument.activeElement).toBe(outside);
+    });
+
+    it('should dismiss when focus leaves an input focused during mount inside a shadow root', () => {
+      const { getByRole, getByTestId } = render(
+        <>
+          <button>Outside</button>
+          <div data-testid="host" />
+        </>,
+      );
+      const host = getByTestId('host');
+      const shadow = host.attachShadow({ mode: 'open' });
+      const container = shadow.appendChild(host.ownerDocument.createElement('div'));
+      const popover = render(
+        <Popover inline defaultOpen trapFocus unstable_disableAutoFocus>
+          <PopoverSurface>
+            <input aria-label="Search" autoFocus />
+          </PopoverSurface>
+        </Popover>,
+        { container },
+      );
+
+      expect(shadow.activeElement).toBe(popover.getByRole('textbox'));
+      expect(host.ownerDocument.activeElement).toBe(host);
+      const outside = getByRole('button');
+      act(() => outside.focus());
+
+      expect(popover.queryByRole('textbox')).toBeNull();
+      expect(host.ownerDocument.activeElement).toBe(outside);
+    });
+
+    it('should stay open when focus leaves a trigger that was focused before opening', () => {
+      const { getByRole } = render(
+        <>
+          <button>Outside</button>
+          <Popover trapFocus unstable_disableAutoFocus>
+            <PopoverTrigger disableButtonEnhancement>
+              <button>Open</button>
+            </PopoverTrigger>
+            <PopoverSurface>Content</PopoverSurface>
+          </Popover>
+        </>,
+      );
+
+      const trigger = getByRole('button', { name: 'Open' });
+      const outside = getByRole('button', { name: 'Outside' });
+      act(() => {
+        trigger.focus();
+        trigger.click();
+      });
+      expect(trigger.ownerDocument.activeElement).toBe(trigger);
+
+      act(() => outside.focus());
+
+      expect(outside.ownerDocument.activeElement).toBe(outside);
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    });
+
     it('should not close when focus moves outside but was never inside the popover', () => {
       // Focus stays on an external element the whole time and is programmatically re-focused.
       // Since focus never entered the popover, this outside -> outside change must not dismiss it.

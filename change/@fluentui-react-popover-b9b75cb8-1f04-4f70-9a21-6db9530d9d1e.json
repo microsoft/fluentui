@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: dismiss a focus-trapping Popover when focus leaves content that received focus during mount",
+  "packageName": "@fluentui/react-popover",
+  "email": "petrduda@microsoft.com",
+  "dependentChangeType": "patch"
+}
