@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: reset MotionRefForwarder context in renderMenuPopover to prevent nested motion components from capturing MenuPopover's motion ref",
+  "packageName": "@fluentui/react-menu",
+  "email": "jankozhang@microsoft.com",
+  "dependentChangeType": "patch"
+}
