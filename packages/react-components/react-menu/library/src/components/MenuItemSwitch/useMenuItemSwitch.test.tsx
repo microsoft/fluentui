@@ -168,6 +168,44 @@ describe('useMenuItemSwitch_unstable', () => {
 
       expect(result.current.checked).toBe(expectedChecked);
     });
+
+    it('uses controlled checked prop, defaults name/value to empty strings, and skips toggleCheckbox', () => {
+      const ref = React.createRef<HTMLDivElement>();
+      const toggleCheckbox = jest.fn();
+      const onClick = jest.fn();
+
+      const { result } = renderHook(() => useMenuItemSwitch_unstable({ checked: true, onClick }, ref), {
+        wrapper: makeWrapper({ menuList: { checkedValues: {}, toggleCheckbox } }),
+      });
+
+      expect(result.current.checked).toBe(true);
+      expect(result.current.root['aria-checked']).toBe(true);
+      expect(result.current.name).toBe('');
+      expect(result.current.value).toBe('');
+      expect('checked' in result.current.root).toBe(false);
+
+      result.current.root.onClick?.({} as React.MouseEvent<HTMLDivElement>);
+      expect(toggleCheckbox).not.toHaveBeenCalled();
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets controlled checked=false override checkedValues without calling toggleCheckbox', () => {
+      const ref = React.createRef<HTMLDivElement>();
+      const toggleCheckbox = jest.fn();
+
+      const { result } = renderHook(
+        () => useMenuItemSwitch_unstable({ name: 'foo', value: '1', checked: false }, ref),
+        {
+          wrapper: makeWrapper({ menuList: { checkedValues: { foo: ['1'] }, toggleCheckbox } }),
+        },
+      );
+
+      expect(result.current.checked).toBe(false);
+      expect(result.current.root['aria-checked']).toBe(false);
+
+      result.current.root.onClick?.({} as React.MouseEvent<HTMLDivElement>);
+      expect(toggleCheckbox).not.toHaveBeenCalled();
+    });
   });
 
   describe('switchIndicator slot — default icon injection', () => {

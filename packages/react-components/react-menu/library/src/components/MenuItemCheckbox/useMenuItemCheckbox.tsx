@@ -33,14 +33,21 @@ export const useMenuItemCheckboxBase_unstable = (
   ref: React.Ref<ARIAButtonElement<'div'>>,
 ): MenuItemCheckboxState => {
   const toggleCheckbox = useMenuListContext_unstable(context => context.toggleCheckbox);
-  // `value` is component state, not a DOM attribute of the item's root
-  const { value, ...rest } = props;
+  // `value` and `checked` are component state, not DOM attributes of the item's root
+  const { value, checked: checkedProp, ...rest } = props;
   const { name } = rest;
 
-  const checked = useMenuListContext_unstable(context => {
+  const isControlled = checkedProp !== undefined;
+
+  const contextChecked = useMenuListContext_unstable(context => {
+    if (isControlled || name === undefined || value === undefined) {
+      return false;
+    }
     const checkedItems = context.checkedValues?.[name] || [];
     return checkedItems.indexOf(value) !== -1;
   });
+
+  const checked = isControlled ? checkedProp : contextChecked;
 
   const state: MenuItemCheckboxState = {
     ...useMenuItemBase_unstable(
@@ -54,14 +61,16 @@ export const useMenuItemCheckboxBase_unstable = (
           elementType: 'span',
         }),
         onClick: (e: React.MouseEvent<ARIAButtonElementIntersection<'div'>>) => {
-          toggleCheckbox?.(e, name, value, checked);
+          if (!isControlled && name !== undefined && value !== undefined) {
+            toggleCheckbox?.(e, name, value, checked);
+          }
           props.onClick?.(e);
         },
       },
       ref,
     ),
-    name,
-    value,
+    name: name ?? '',
+    value: value ?? '',
     checked,
   };
 
