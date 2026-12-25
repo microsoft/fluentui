@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { fireEvent, render } from '@testing-library/react';
+import { render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Nav } from './Nav';
 import { NavCategory } from '../NavCategory';
 import { NavCategoryItem } from '../NavCategoryItem';
@@ -37,7 +38,7 @@ describe.each([
         {renderItem({ ...props, id: 'item', onClick } as ItemProps)}
       </Nav>,
     );
-    fireEvent.click(container.querySelector('#item')!);
+    userEvent.click(container.querySelector('#item')!);
     return { onClick, onNavItemSelect };
   };
 
