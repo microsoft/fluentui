@@ -121,6 +121,103 @@ describe('SpinButton', () => {
     jest.useRealTimers();
   });
 
+  it.each([
+    ['max', { defaultValue: 0, max: 3 }, 0, [1, 2, 3]],
+    ['min', { defaultValue: 3, min: 0 }, 1, [2, 1, 0]],
+    ['max with a decimal step', { defaultValue: 0.7, max: 0.8, step: 0.1 }, 0, [0.8]],
+  ])('stops at %s while a button is held', (_, props, buttonIndex, expected) => {
+    jest.useFakeTimers();
+    const onChange = jest.fn();
+    render(<SpinButton {...props} onChange={onChange} />);
+
+    fireEvent.mouseDown(screen.getAllByRole('button')[buttonIndex]);
+    // Small steps, so that React renders between the timers
+    for (let i = 0; i < 100; i++) {
+      act(() => {
+        jest.advanceTimersByTime(50);
+      });
+    }
+
+    // The button is disabled now, so its onMouseUp is not called
+    expect(onChange.mock.calls.map(([, data]) => data.value)).toEqual(expected);
+
+    jest.useRealTimers();
+  });
+
+  it('does not go on when a held button reached max and the value is reset', () => {
+    jest.useFakeTimers();
+    const onChange = jest.fn();
+    const { rerender } = render(<SpinButton value={2} max={3} onChange={onChange} />);
+
+    fireEvent.mouseDown(screen.getAllByRole('button')[0]);
+    rerender(<SpinButton value={3} max={3} onChange={onChange} />);
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    rerender(<SpinButton value={0} max={3} onChange={onChange} />);
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    jest.useRealTimers();
+  });
+
+  it.each(['disabled', 'readOnly'] as const)('stops when it becomes %s while a button is held', prop => {
+    jest.useFakeTimers();
+    const onChange = jest.fn();
+    const { rerender } = render(<SpinButton defaultValue={0} onChange={onChange} />);
+
+    fireEvent.mouseDown(screen.getAllByRole('button')[0]);
+    rerender(<SpinButton defaultValue={0} onChange={onChange} {...{ [prop]: true }} />);
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    jest.useRealTimers();
+  });
+
+  describe('aria-valuenow', () => {
+    // jsdom does not connect ariaValueNow with the attribute
+    const connectAriaValueNow = (input: HTMLInputElement) =>
+      Object.defineProperty(input, 'ariaValueNow', {
+        get: () => input.getAttribute('aria-valuenow'),
+        set: (value: string | null) =>
+          value === null ? input.removeAttribute('aria-valuenow') : input.setAttribute('aria-valuenow', value),
+      });
+
+    it.each([
+      ['Escape discards it', '99', (input: HTMLInputElement) => fireEvent.keyDown(input, { key: Escape })],
+      ['it is not a number', 'abc', (input: HTMLInputElement) => fireEvent.blur(input)],
+    ])('goes back to the value when text is typed and %s', (_, text, leave) => {
+      render(<SpinButton defaultValue={5} />);
+      const input = getSpinButtonInput();
+      connectAriaValueNow(input);
+
+      fireEvent.change(input, { target: { value: text } });
+      expect(input.getAttribute('aria-valuenow')).toBe(text);
+
+      leave(input);
+      expect(input.value).toBe('5');
+      expect(input.getAttribute('aria-valuenow')).toBe('5');
+    });
+
+    it('is removed again when the value is null', () => {
+      render(<SpinButton defaultValue={null} />);
+      const input = getSpinButtonInput();
+      connectAriaValueNow(input);
+
+      fireEvent.change(input, { target: { value: 'abc' } });
+      expect(input.getAttribute('aria-valuenow')).toBe('abc');
+
+      fireEvent.blur(input);
+      expect(input.hasAttribute('aria-valuenow')).toBe(false);
+    });
+  });
+
   describe('displayValue', () => {
     it('does not render `displayValue` when uncontrolled', () => {
       render(<SpinButton defaultValue={1} displayValue="$1.00" onChange={jest.fn()} />);

@@ -2,7 +2,14 @@
 
 import * as React from 'react';
 import { useFieldControlProps_unstable } from '@fluentui/react-field';
-import { mergeCallbacks, useControllableState, useTimeout, slot, useMergedRefs } from '@fluentui/react-utilities';
+import {
+  mergeCallbacks,
+  useControllableState,
+  useTimeout,
+  slot,
+  useMergedRefs,
+  useIsomorphicLayoutEffect,
+} from '@fluentui/react-utilities';
 import { ArrowUp, ArrowDown, End, Enter, Escape, Home, PageDown, PageUp } from '@fluentui/keyboard-keys';
 import type {
   SpinButtonBaseProps,
@@ -99,6 +106,13 @@ export const useSpinButtonBase_unstable = (
 
   const [setStepTimeout, clearStepTimeout] = useTimeout();
 
+  const resetSpin = React.useCallback(() => {
+    clearStepTimeout();
+    internalState.current.spinState = 'rest';
+    internalState.current.spinDelay = DEFAULT_SPIN_DELAY_MS;
+    internalState.current.spinTime = 0;
+  }, [clearStepTimeout]);
+
   const stepValue = (
     e: SpinButtonChangeEvent,
     direction: 'up' | 'down' | 'upPage' | 'downPage',
@@ -169,10 +183,7 @@ export const useSpinButtonBase_unstable = (
   };
 
   const handleStepMouseUpOrLeave = (e: React.MouseEvent<HTMLButtonElement>) => {
-    clearStepTimeout();
-    internalState.current.spinState = 'rest';
-    internalState.current.spinDelay = DEFAULT_SPIN_DELAY_MS;
-    internalState.current.spinTime = 0;
+    resetSpin();
   };
 
   const handleBlur = (e: React.FocusEvent<HTMLInputElement>) => {
@@ -333,6 +344,30 @@ export const useSpinButtonBase_unstable = (
       elementType: 'button',
     }),
   };
+
+  // eslint-disable-next-line react-hooks/refs
+  const incrementDisabled = !!state.incrementButton.disabled;
+  // eslint-disable-next-line react-hooks/refs
+  const decrementDisabled = !!state.decrementButton.disabled;
+
+  // React calls no onMouseUp on a disabled button. So a button that gets disabled while it is held, for example because the
+  // value reached `max`, has to stop here.
+  useIsomorphicLayoutEffect(() => {
+    const { spinState } = internalState.current;
+    if ((spinState === 'up' && incrementDisabled) || (spinState === 'down' && decrementDisabled)) {
+      resetSpin();
+    }
+  }, [incrementDisabled, decrementDisabled, resetSpin]);
+
+  const valueNow = value === null || currentValue === null ? null : precisionRound(currentValue, precision);
+
+  // handleInputChange writes the typed text to aria-valuenow, and React does not know about that. Put the value back when
+  // the text is gone, for example after Escape.
+  useIsomorphicLayoutEffect(() => {
+    if (textValue === undefined && inputRef.current) {
+      inputRef.current.ariaValueNow = valueNow === null ? null : String(valueNow);
+    }
+  }, [textValue, valueNow]);
 
   // eslint-disable-next-line react-hooks/refs
   state.input.value = valueToDisplay;
