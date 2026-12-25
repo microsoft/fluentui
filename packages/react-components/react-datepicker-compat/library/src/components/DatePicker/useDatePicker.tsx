@@ -76,38 +76,39 @@ function usePopupVisibility(props: DatePickerProps) {
 }
 
 /**
- * Runs the dismissal of the popup, but not a second one while the first one runs.
+ * Runs a function that calls callbacks of the app, and nothing else that dismisses the popup until it ends.
  *
- * The callbacks of the app are called in it. If one of them moves the focus, that must not dismiss the popup again, or validate the
- * text from before the new date.
+ * If one of the callbacks moves the focus, that must not dismiss the popup, or validate the text from before the new date.
  */
-function useDismissOnce() {
+function useDismissLock() {
   const isRunning = React.useRef(false);
 
-  const dismissOnce = React.useCallback((dismiss: () => void) => {
+  const runLocked = React.useCallback((callback: () => void) => {
     if (isRunning.current) {
       return;
     }
 
     isRunning.current = true;
     try {
-      dismiss();
+      callback();
     } finally {
       isRunning.current = false;
     }
   }, []);
 
-  const isDismissing = React.useCallback(() => isRunning.current, []);
+  const isLocked = React.useCallback(() => isRunning.current, []);
 
-  return [dismissOnce, isDismissing] as const;
+  return [runLocked, isLocked] as const;
 }
 
 /**
  * Whether an element has the focus that is not in one of the elements and not a parent of one, for example an iframe.
  */
 const isFocusOutside = (refs: React.RefObject<HTMLElement | null>[]) => {
-  const root = refs[0].current?.getRootNode() as Document | ShadowRoot | undefined;
-  const focused = (root?.activeElement ?? null) as HTMLElement | null;
+  const element = refs[0].current;
+  const root = element?.getRootNode() as Document | ShadowRoot | undefined;
+  // A shadow root has no active element while something outside of it has the focus
+  const focused = (root?.activeElement ?? element?.ownerDocument.activeElement ?? null) as HTMLElement | null;
   return !!focused && !refs.some(ref => elementContains(ref.current, focused) || elementContains(focused, ref.current));
 };
 
@@ -316,12 +317,12 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
     [focus, onOpenChange, props.disabled, setOpenState],
   );
 
-  const [dismissOnce, isDismissing] = useDismissOnce();
+  const [runLocked, isLocked] = useDismissLock();
 
   const dismissDatePickerPopup = React.useCallback(
     (newlySelectedDate?: Date | null, keepFocus?: boolean): void => {
       if (open) {
-        dismissOnce(() => {
+        runLocked(() => {
           setOpen(false, keepFocus);
 
           validateTextInput(newlySelectedDate);
@@ -331,7 +332,7 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
         });
       }
     },
-    [allowTextInput, dismissOnce, open, setOpen, setSelectedDate, validateTextInput],
+    [allowTextInput, runLocked, open, setOpen, setSelectedDate, validateTextInput],
   );
 
   const showDatePickerPopup = React.useCallback((): void => {
@@ -368,10 +369,10 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
   );
 
   const onInputBlur: React.FocusEventHandler<HTMLInputElement> = React.useCallback((): void => {
-    if (!isDismissing()) {
+    if (!isLocked()) {
       validateTextInput();
     }
-  }, [isDismissing, validateTextInput]);
+  }, [isLocked, validateTextInput]);
 
   const onInputKeyDown = React.useCallback(
     (ev: React.KeyboardEvent<HTMLElement>): void => {
@@ -585,8 +586,15 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
     },
     elementType: Calendar,
   });
-  calendarShorthand.onDismiss = useEventCallback(mergeCallbacks(calendarShorthand.onDismiss, calendarDismissed));
-  calendarShorthand.onSelectDate = useEventCallback(mergeCallbacks(calendarShorthand.onSelectDate, calendarDismissed));
+  const { onDismiss: onCalendarDismiss, onSelectDate: onCalendarSelectDate } = calendarShorthand;
+  calendarShorthand.onDismiss = useEventCallback(() => {
+    runLocked(() => onCalendarDismiss?.());
+    calendarDismissed();
+  });
+  calendarShorthand.onSelectDate = useEventCallback((date: Date, selectedDateRangeArray?: Date[]) => {
+    runLocked(() => onCalendarSelectDate?.(date, selectedDateRangeArray));
+    calendarDismissed(date);
+  });
   const state: DatePickerState = {
     disabled: !!props.disabled,
     inlinePopup,

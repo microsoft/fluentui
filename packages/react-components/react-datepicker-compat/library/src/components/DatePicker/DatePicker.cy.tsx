@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { mount as mountBase } from '@fluentui/scripts-cypress';
 
 import { FluentProvider } from '@fluentui/react-provider';
@@ -131,6 +132,80 @@ describe('DatePicker', () => {
     cy.get(popoverSelector).should('not.exist');
     cy.focused().should('have.id', 'next');
     cy.get('@onSelectDate').should('have.been.calledOnce').its('firstCall.args.0').should('be.an.instanceOf', Date);
+  });
+
+  [
+    {
+      name: 'a day is picked',
+      close: () => cy.get('[role="dialog"] td button').eq(10).realClick(),
+      expected: Cypress.sinon.match.date,
+    },
+    { name: 'Escape is pressed', close: () => cy.focused().realPress('Escape'), expected: null },
+  ].forEach(({ name, close, expected }) => {
+    it(`should call onSelectDate once when the app moves the focus in a callback of the calendar and ${name}`, () => {
+      const onSelectDate = cy.stub().as('onSelectDate');
+      const Example = () => {
+        const nextRef = React.useRef<HTMLInputElement>(null);
+        const focusNext = () => nextRef.current?.focus();
+        return (
+          <>
+            <DatePicker
+              allowTextInput
+              onSelectDate={onSelectDate}
+              calendar={{ onSelectDate: focusNext, onDismiss: focusNext }}
+            />
+            <input id="next" ref={nextRef} />
+          </>
+        );
+      };
+      mount(<Example />);
+      cy.get(inputSelector).focus().realPress('Enter');
+      cy.get(popoverSelector).should('be.visible');
+      cy.focused().closest(popoverSelector).should('exist');
+      cy.get<{ resetHistory: () => void }>('@onSelectDate').then(stub => stub.resetHistory());
+      close();
+
+      cy.get(popoverSelector).should('not.exist');
+      cy.get('@onSelectDate').should('have.been.calledOnce').should('have.been.calledWith', expected);
+    });
+  });
+
+  it('should close without a date when the close button of the calendar is clicked', () => {
+    const onSelectDate = cy.stub().as('onSelectDate');
+    mount(<DatePicker showCloseButton onSelectDate={onSelectDate} />);
+    cy.get(inputSelector).realClick();
+    cy.get(popoverSelector).should('be.visible').find('button[title="Close date picker"]').realClick();
+
+    cy.get(popoverSelector).should('not.exist');
+    cy.get('@onSelectDate').should('not.have.been.called');
+  });
+
+  it('should leave the focus in an iframe outside of the shadow root of the DatePicker', () => {
+    const Example = () => {
+      const [container, setContainer] = React.useState<Element | null>(null);
+      const attachRoot = React.useCallback((host: HTMLDivElement | null) => {
+        if (host) {
+          const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
+          setContainer(root.querySelector('div') ?? root.appendChild(host.ownerDocument.createElement('div')));
+        }
+      }, []);
+      return (
+        <>
+          <iframe title="frame" srcDoc="<input />" />
+          <div id="host" ref={attachRoot}>
+            {container && createPortal(<DatePicker />, container)}
+          </div>
+        </>
+      );
+    };
+    mount(<Example />);
+    cy.get('#host').shadow().find(inputSelector).realClick();
+    cy.get(popoverSelector).should('be.visible');
+    cy.focused().closest(popoverSelector).should('exist');
+
+    cy.get('iframe').realClick();
+    cy.get(popoverSelector).should('not.exist');
+    cy.focused().should('match', 'iframe');
   });
 
   it('should open on keydown', () => {
