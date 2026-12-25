@@ -2,7 +2,8 @@
 
 import * as React from 'react';
 import { ArrowLeft, ArrowRight, Enter, Escape, Shift, Space } from '@fluentui/keyboard-keys';
-import { useEventCallback } from '@fluentui/react-utilities';
+import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
+import { getRTLSafeKey, useEventCallback } from '@fluentui/react-utilities';
 import type { ColumnResizeState, EnableKeyboardModeOnChangeCallback, TableColumnId } from './types';
 
 const STEP = 20;
@@ -36,6 +37,7 @@ export function useKeyboardResizingBase(
   findPrevFocusable: (element: HTMLElement) => HTMLElement | null | undefined,
   handleProps?: object,
 ): KeyboardResizing {
+  const { dir } = useFluent();
   const [columnId, setColumnId] = React.useState<TableColumnId>();
   const onChangeRef = React.useRef<EnableKeyboardModeOnChangeCallback>(undefined);
 
@@ -52,7 +54,7 @@ export function useKeyboardResizingBase(
     }
 
     const width = columnResizeStateRef.current.getColumnWidth(columnId);
-    const precisionModifier = event.getModifierState(PRECISION_MODIFIER);
+    const step = event.getModifierState(PRECISION_MODIFIER) ? STEP * PRECISION_FACTOR : STEP;
 
     const stopEvent = () => {
       event.preventDefault();
@@ -61,18 +63,11 @@ export function useKeyboardResizingBase(
 
     switch (event.key) {
       case ArrowLeft:
-        stopEvent();
-        columnResizeStateRef.current.setColumnWidth(event.nativeEvent, {
-          columnId,
-          width: width - (precisionModifier ? STEP * PRECISION_FACTOR : STEP),
-        });
-        return;
-
       case ArrowRight:
         stopEvent();
         columnResizeStateRef.current.setColumnWidth(event.nativeEvent, {
           columnId,
-          width: width + (precisionModifier ? STEP * PRECISION_FACTOR : STEP),
+          width: event.key === getRTLSafeKey(ArrowRight, dir) ? width + step : width - step,
         });
         return;
 
