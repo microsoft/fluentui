@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: the expand icon of TagPicker drops its old aria-labelledby when its input gets an aria-label",
+  "packageName": "@fluentui/react-tag-picker",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

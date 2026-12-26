@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import { useTagPickerContext_unstable } from '../contexts/TagPickerContext';
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import type { TagPickerControlState } from '../TagPickerControl';
@@ -65,6 +66,8 @@ export function useExpandLabel(options: {
 
     if (expandAriaLabelledBy) {
       expandIconRef.current?.setAttribute('aria-labelledby', expandAriaLabelledBy);
+    } else {
+      expandIconRef.current?.removeAttribute('aria-labelledby');
     }
     if (expandAriaLabel) {
       expandIconRef.current?.setAttribute('aria-label', expandAriaLabel);
@@ -74,7 +77,7 @@ export function useExpandLabel(options: {
     }
   }, [getExpandLabel, triggerRef]);
 
-  React.useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const hasExpandLabel = expandIconAriaLabel || expandIconAriaLabelledby;
     if (!targetDocument?.defaultView || !triggerRef.current || !hasExpandIcon || hasExpandLabel) {
       return;
