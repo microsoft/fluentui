@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix: select an InteractionTag that has an onClick on its primary button",
+  "comment": "fix: a click on an InteractionTagPrimary with an onClick also selects the tag when the TagGroup has onTagSelect",
   "packageName": "@fluentui/react-tags",
   "email": "171317405+jakesalvesen@users.noreply.github.com"
 }
