@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { RenderResult } from '@testing-library/react';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { renderHook } from '@testing-library/react-hooks';
 import { DEFAULT_DATE_FORMATTING, DayOfWeek, FirstWeekOfYear } from '@fluentui/react-calendar-compat';
 import { DatePicker } from './DatePicker';
@@ -115,6 +115,40 @@ describe('DatePicker', () => {
     result.getAllByRole('gridcell')[10].click();
 
     expect(onSelectDate).toHaveBeenCalledTimes(1);
+  });
+
+  it('should validate an empty required input when the calendar closes and not when it opens', () => {
+    const onValidationResult = jest.fn();
+    const result = render(<DatePicker allowTextInput required onValidationResult={onValidationResult} />);
+    const input = result.getByRole('combobox');
+
+    act(() => input.focus());
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(queryByRoleDialog(result)!.contains(document.activeElement)).toBe(true);
+    expect(onValidationResult).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onValidationResult).toHaveBeenCalledTimes(1);
+    expect(onValidationResult).toHaveBeenCalledWith({ error: 'required-input' });
+  });
+
+  it('should select the typed date when the app closes the calendar', async () => {
+    const onSelectDate = jest.fn();
+    const getDatePicker = (open: boolean) => <DatePicker allowTextInput open={open} onSelectDate={onSelectDate} />;
+    const result = render(getDatePicker(false));
+    const input = result.getByRole('combobox');
+    // With React 17, the effects of the first render can run as late as the next one, and one of them writes the text
+    result.rerender(getDatePicker(false));
+
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: '1/2/2026' } });
+    result.rerender(getDatePicker(true));
+    expect(queryByRoleDialog(result)!.contains(document.activeElement)).toBe(true);
+    expect(onSelectDate).not.toHaveBeenCalled();
+
+    result.rerender(getDatePicker(false));
+    await waitFor(() => expect(onSelectDate).toHaveBeenCalledTimes(1));
+    expect(onSelectDate).toHaveBeenCalledWith(new Date(2026, 0, 2));
   });
 
   it('should set "Calendar" as the Callout\'s aria-label', () => {
