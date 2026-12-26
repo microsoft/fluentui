@@ -117,18 +117,15 @@ const useDismissStyles = makeStyles({
  * Apply styling to the SearchBox slots based on the state
  */
 export const useSearchBoxStyles_unstable = (state: SearchBoxState): SearchBoxState => {
-  const { disabled, focused, size } = state;
+  const { contentAfter, disabled, dismiss, focused, input, size } = state;
 
-  // The dismiss button only clears the value, so it is hidden while there is no value
-  const hasValue = !!state.input.value;
-  // contentAfter has content of its own when it has children that render (not '' or a boolean) or a render function
-  const contentAfterChildren = state.contentAfter?.children;
-  const hasContentAfterContent =
-    !!state.contentAfter &&
-    (((contentAfterChildren ?? '') !== '' && typeof contentAfterChildren !== 'boolean') ||
-      SLOT_RENDER_FUNCTION_SYMBOL in state.contentAfter);
-  // contentAfter stays collapsed at rest, and on focus unless it has a dismiss button to show or content of its own
-  const showContentAfter = focused && ((hasValue && !!state.dismiss) || hasContentAfterContent);
+  const hasValue = !!input.value;
+  // The slot keeps a render function under a symbol, not in `children`
+  const hasContent =
+    !!contentAfter &&
+    (!!contentAfter.children || contentAfter.children === 0 || SLOT_RENDER_FUNCTION_SYMBOL in contentAfter);
+  // An empty contentAfter still has padding, so it opens on focus only if it has something to show
+  const showContentAfter = focused && ((hasValue && !!dismiss) || hasContent);
 
   const rootStyles = useRootStyles();
   const inputStyles = useInputStyles();
