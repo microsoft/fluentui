@@ -232,6 +232,7 @@ export const VerticalBarChart: React.FunctionComponent<VerticalBarChartProps> = 
         const standsInForBar = _noLegendHighlighted() && !props.hideTooltip && !_isBarDrawn(item.point, yBarScale);
         const isFocusable = _legendHighlighted(lineLegendText!) || standsInForBar;
         const { radius, visibility } = _getCircleVisibilityAndRadius(item.x, lineLegendText!);
+        const onClick = item.point.lineData?.onClick;
         return (
           <circle
             key={index}
@@ -252,13 +253,19 @@ export const VerticalBarChart: React.FunctionComponent<VerticalBarChartProps> = 
             {...(standsInForBar && visibility === CircleVisbility.hide
               ? { fillOpacity: 0, strokeOpacity: 0 }
               : { visibility })}
-            onClick={item.point.lineData?.onClick}
+            onClick={onClick}
+            onKeyDown={event => {
+              if (onClick && (event.key === 'Enter' || event.key === ' ')) {
+                event.preventDefault();
+                onClick();
+              }
+            }}
             // When no legend is highlighted: Line points are automatically displayed along with the bars
             // at the same x-axis point in the stack callout. So to prevent an increase in focusable elements
             // and avoid conveying duplicate info, make these line points non-focusable.
             // The exception is a line point whose bar is not drawn.
             data-is-focusable={isFocusable}
-            {...(isFocusable && { role: 'img', 'aria-label': _getAriaLabel(item.point) })}
+            {...(isFocusable && { role: onClick ? 'button' : 'img', 'aria-label': _getAriaLabel(item.point) })}
             ref={e => {
               circleRef.refElement = e;
             }}

@@ -386,6 +386,7 @@ export class VerticalBarChartBase
           this._noLegendHighlighted() && !this.props.hideTooltip && !this._isBarDrawn(item.point, yBarScale);
         const isFocusable = this._legendHighlighted(lineLegendText!) || standsInForBar;
         const { radius, visibility } = this._getCircleVisibilityAndRadius(item.x, lineLegendText!);
+        const onClick = item.point.lineData?.onClick;
         return (
           <circle
             key={index}
@@ -406,13 +407,13 @@ export class VerticalBarChartBase
             {...(standsInForBar && visibility === CircleVisbility.hide
               ? { fillOpacity: 0, strokeOpacity: 0 }
               : { visibility })}
-            onClick={item.point.lineData?.onClick}
+            onClick={onClick}
             // When no legend is highlighted: Line points are automatically displayed along with the bars
             // at the same x-axis point in the stack callout. So to prevent an increase in focusable elements
             // and avoid conveying duplicate info, make these line points non-focusable.
             // The exception is a line point whose bar is not drawn.
             data-is-focusable={isFocusable}
-            {...(isFocusable && { role: 'img', 'aria-label': this._getAriaLabel(item.point) })}
+            {...(isFocusable && { role: onClick ? 'button' : 'img', 'aria-label': this._getAriaLabel(item.point) })}
             ref={e => {
               circleRef.refElement = e;
             }}

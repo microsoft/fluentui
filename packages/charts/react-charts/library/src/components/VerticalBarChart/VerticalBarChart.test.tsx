@@ -1170,6 +1170,20 @@ describe('Vertical bar chart - Line point of a bar that is not drawn', () => {
     expect(getById(container, /_VBC_point/i)[1].getAttribute('fill-opacity')).toBeNull();
   });
 
+  test('Should make the line point a button when it has an onClick', async () => {
+    const onClick = jest.fn();
+    const points = pointsWithEmptyBar.map(point => ({ ...point, lineData: { y: point.lineData!.y, onClick } }));
+    const { container } = render(<VerticalBarChart data={points} lineLegendText="Target" />);
+    await waitFor(() => expect(getById(container, /_VBC_point/i)).toHaveLength(3));
+    const tue = getById(container, /_VBC_point/i)[1];
+
+    expect(tue.getAttribute('role')).toBe('button');
+    fireEvent.keyDown(tue, { key: 'Enter' });
+    fireEvent.keyDown(tue, { key: ' ' });
+    fireEvent.keyDown(tue, { key: 'ArrowRight' });
+    expect(onClick).toHaveBeenCalledTimes(2);
+  });
+
   test('Should give every line point a name when the line legend is selected', async () => {
     const { container } = render(<VerticalBarChart data={pointsWithEmptyBar} lineLegendText="Target" />);
     await waitFor(() => expect(getById(container, /_VBC_point/i)).toHaveLength(3));

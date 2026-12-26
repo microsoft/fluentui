@@ -969,6 +969,20 @@ describe('Vertical bar chart - Line point of a bar that is not drawn', () => {
     expect(tue.getAttribute('visibility')).toBe('hidden');
   });
 
+  test('Should make the line point a button when it has an onClick', async () => {
+    const onClick = jest.fn();
+    const points = pointsWithEmptyBar.map(point => ({ ...point, lineData: { y: point.lineData!.y, onClick } }));
+    const { container } = render(<VerticalBarChart data={points} lineLegendText="Target" />);
+    await waitFor(() => expect(getById(container, /_VBC_point/i)).toHaveLength(3));
+    const tue = getById(container, /_VBC_point/i)[1];
+
+    expect(tue.getAttribute('role')).toBe('button');
+    // FocusZone turns Enter into a click
+    // eslint-disable-next-line @typescript-eslint/no-deprecated
+    fireEvent.keyDown(tue, { key: 'Enter', keyCode: 13, which: 13 });
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
   test('Should give every line point a name when the line legend is selected', async () => {
     const { container } = render(<VerticalBarChart data={pointsWithEmptyBar} lineLegendText="Target" />);
     await waitFor(() => expect(getById(container, /_VBC_point/i)).toHaveLength(3));
