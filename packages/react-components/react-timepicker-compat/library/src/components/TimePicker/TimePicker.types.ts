@@ -130,6 +130,8 @@ export type TimePickerProps = Omit<ComponentProps<Partial<ComboboxSlots>, 'input
 
     /**
      * The date in which all dropdown options are based off of.
+     * Defaults to the day of `selectedTime` or `defaultSelectedTime`, or to the current date. If `startHour` is after
+     * `endHour` and that time is before `endHour`, the options start on the day before.
      */
     dateAnchor?: Date;
 
