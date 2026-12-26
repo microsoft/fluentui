@@ -2,6 +2,7 @@ import { resetIdsForTests } from '@fluentui/react-utilities';
 import * as React from 'react';
 import { PopoverSurface } from './PopoverSurface';
 import { render, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { renderHook } from '@testing-library/react-hooks';
 import { isConformant } from '../../testing/isConformant';
 import { mockPopoverContext } from '../../testing/mockUsePopoverContext';
@@ -54,6 +55,24 @@ describe('PopoverSurface', () => {
 
     // Assert
     expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('should close with Escape, but not when something inside has handled it', () => {
+    const setOpen = jest.fn();
+    mockPopoverContext({ setOpen });
+    const { getByText } = render(
+      <PopoverSurface {...props}>
+        <button onKeyDown={e => e.preventDefault()}>Handles it</button>
+        <button>Does not</button>
+      </PopoverSurface>,
+    );
+
+    userEvent.type(getByText('Handles it'), '{esc}');
+    expect(setOpen).not.toHaveBeenCalled();
+
+    userEvent.type(getByText('Does not'), '{esc}');
+    expect(setOpen).toHaveBeenCalledTimes(1);
+    expect(setOpen).toHaveBeenCalledWith(expect.anything(), false);
   });
 
   it('should set aria-modal true if focus trap is active', () => {
