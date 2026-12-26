@@ -934,6 +934,41 @@ describe(`Nested Menus`, () => {
         cy.get(menuSelector).should('have.length', 1);
       });
 
+      describe('when the mouse goes from the trigger to a place outside all menus', () => {
+        beforeEach(() => {
+          mount(
+            <>
+              <Example />
+              <div id="outside" style={{ position: 'fixed', bottom: 0, left: 0 }}>
+                Outside
+              </div>
+            </>,
+          );
+          cy.get(menuTriggerSelector).click();
+          cy.get('#menu-l1-trigger').realHover();
+          cy.get(menuSelector).should('have.length', 2);
+        });
+
+        it('should stay open until the mouse enters the parent menu', () => {
+          // a slow mouse is on the padding of the parent menu first
+          cy.get(`.${menuPopoverClassNames.root}`).first().realHover({ position: 'bottom' });
+          cy.get('#outside').realHover();
+          // longer than the hover delay
+          cy.wait(1000);
+          cy.get(menuSelector).should('have.length', 2);
+
+          cy.get(menuItemSelector).first().realHover();
+          cy.get(menuSelector).should('have.length', 1);
+        });
+
+        it('should close when the mouse enters the parent menu right away', () => {
+          cy.get(`#menu-l1-trigger .${menuItemClassNames.submenuIndicator}`).realHover();
+          cy.get('#outside').realHover();
+          cy.get(menuItemSelector).first().realHover();
+          cy.get(menuSelector).should('have.length', 1);
+        });
+      });
+
       it('should focus first menuitem in an open submenu with right arrow from the trigger', () => {
         mount(<Example />);
         cy.get(menuTriggerSelector)

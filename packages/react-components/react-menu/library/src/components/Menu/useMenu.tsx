@@ -308,6 +308,7 @@ const useMenuOpenState = (
 ) => {
   const { targetDocument } = useFluent();
   const parentSetOpen = useMenuContext_unstable(context => context.setOpen);
+  const parentPopoverRef = useMenuContext_unstable(context => context.menuPopoverRef);
   const onOpenChange: MenuProps['onOpenChange'] = useEventCallback((e, data) => state.onOpenChange?.(e, data));
 
   const enteringTriggerRef = React.useRef(false);
@@ -397,6 +398,18 @@ const useMenuOpenState = (
     disabled: !open,
     refs: [state.menuPopoverRef],
   });
+
+  // Same as system menus: an open submenu stays open when the mouse leaves its parent menu.
+  // Not in a shadow root, where the menu enter event that closes the submenu later does not reach the document.
+  React.useEffect(() => {
+    const parentPopover = parentPopoverRef.current;
+    if (!open || !parentPopover || parentPopover.getRootNode() !== targetDocument) {
+      return;
+    }
+
+    parentPopover.addEventListener('mouseleave', clearOpenTimeout);
+    return () => parentPopover.removeEventListener('mouseleave', clearOpenTimeout);
+  }, [open, parentPopoverRef, clearOpenTimeout, targetDocument]);
 
   // Manage focus for open state
   const { findFirstFocusable } = useFocusFinders();

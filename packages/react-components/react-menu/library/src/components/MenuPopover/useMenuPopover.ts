@@ -62,6 +62,10 @@ export const useMenuPopoverBase_unstable = (props: MenuPopoverProps, ref: React.
             }, 250);
           }
         });
+        // A mouse that comes back always dispatches the event, even within the throttle time
+        node.addEventListener('mouseleave', () => {
+          canDispatchCustomEventRef.current = true;
+        });
       }
     },
     [popoverRef, setThrottleTimeout],

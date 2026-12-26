@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: keep a submenu open while the mouse is outside all menus",
+  "packageName": "@fluentui/react-menu",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
