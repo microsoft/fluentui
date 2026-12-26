@@ -357,6 +357,33 @@ describe('Popover', () => {
         });
     });
 
+    it('should dismiss only the inner popover with the first Escape', () => {
+      mount(
+        <Popover>
+          <PopoverTrigger disableButtonEnhancement>
+            <button>Outer trigger</button>
+          </PopoverTrigger>
+          <PopoverSurface>
+            <Popover inline>
+              <PopoverTrigger disableButtonEnhancement>
+                <button>Inner trigger</button>
+              </PopoverTrigger>
+              <PopoverSurface>
+                <button>Inner button</button>
+              </PopoverSurface>
+            </Popover>
+          </PopoverSurface>
+        </Popover>,
+      );
+
+      cy.contains('Outer trigger').focus().realPress('Enter');
+      cy.contains('Inner trigger').should('have.focus').realPress('Enter');
+      cy.contains('Inner button').should('have.focus').realPress('Escape');
+      cy.contains('Inner button').should('not.exist');
+      cy.contains('Inner trigger').should('have.focus').realPress('Escape');
+      cy.contains('Inner trigger').should('not.exist');
+    });
+
     describe('legacy focus trap behaviour', () => {
       it('Tab should not go to the window', () => {
         mount(

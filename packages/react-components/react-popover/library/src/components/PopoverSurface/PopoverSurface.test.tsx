@@ -59,8 +59,7 @@ describe('PopoverSurface', () => {
 
   it('should close with Escape, but not when something inside has handled it', () => {
     const setOpen = jest.fn();
-    const content = { contains: () => true } as unknown as HTMLElement;
-    mockPopoverContext({ setOpen, contentRef: { current: content } });
+    mockPopoverContext({ setOpen });
     const { getByText } = render(
       <PopoverSurface {...props}>
         <button onKeyDown={e => e.preventDefault()}>Handles it</button>
