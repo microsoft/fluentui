@@ -14,7 +14,7 @@ type BrowserTimerSetter =
  * @internal
  * @param triggerElementRef - Reference to the trigger element
  * @returns [setTimeout, clearTimeout, isPending], stable between renders. isPending(timerId) is true until that timer
- * runs, is cleared or is replaced by a later one.
+ * is cleared or replaced by a later one.
  */
 export function useTooltipTimeout(
   // eslint-disable-next-line @typescript-eslint/no-deprecated
@@ -34,15 +34,8 @@ export function useTooltipTimeout(
         clearTimerFn(id.current);
       }
 
-      const timerId = setTimerFn(() => {
-        // A timer that has run is no longer pending, also when its callback doesn't clear it
-        if (id.current === timerId) {
-          id.current = undefined;
-        }
-        fn();
-      }, delay ?? 0);
-      id.current = timerId;
-      return timerId;
+      id.current = setTimerFn(fn, delay ?? 0);
+      return id.current;
     },
     [clearTimerFn, setTimerFn],
   );
