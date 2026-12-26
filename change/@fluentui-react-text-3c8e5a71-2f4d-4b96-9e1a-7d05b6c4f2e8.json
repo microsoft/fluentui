@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix: type the Text presets as ForwardRefComponent so that they accept a ref",
+  "comment": "fix: the types of the Text presets accept a ref",
   "packageName": "@fluentui/react-text",
   "email": "171317405+jakesalvesen@users.noreply.github.com",
   "dependentChangeType": "patch"
