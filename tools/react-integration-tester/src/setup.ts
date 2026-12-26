@@ -409,7 +409,7 @@ export async function setup(
 
   // Merge builtin defaults with optional user config, detect origin setups and ensure react root exists
   const { projectName, projectRoot } = getProjectInfo(options.cwd);
-  const templatePrepared = getMergedTemplate(react, options.configPath);
+  const templatePrepared = getMergedTemplate(react, options.configPath, projectRoot);
 
   // install mode ( always creates package.json and installs node_modules -> this is purely for local usage, wont work on CI)
   if (!options.noInstall) {

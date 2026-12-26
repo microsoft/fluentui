@@ -654,6 +654,39 @@ describe(`workspace-plugin`, () => {
       expect(targets['react-integration-testing--18--type-check']).toBeUndefined();
     });
 
+    it('should use the default config file for an override in rit.config.cjs that has only a command', async () => {
+      await tempFs.createFiles({
+        'proj/library/project.json': serializeJson({
+          root: 'proj',
+          name: 'proj',
+          projectType: 'library',
+          tags: ['vNext'],
+        } satisfies ProjectConfiguration),
+        'proj/library/package.json': serializeJson({
+          name: '@proj/proj',
+          private: true,
+        } satisfies Partial<PackageJson>),
+        'proj/library/rit.config.cjs': `module.exports = {
+            react: {
+              17: {
+                runConfig: {
+                  test: { command: 'jest --testPathIgnorePatterns hydrate' },
+                  e2e: { command: 'cypress run' }
+                }
+              }
+            }
+        }`,
+        'proj/library/jest.config.cjs': 'module.exports = {}',
+      });
+
+      const results = await createNodesFunction(['proj/library/project.json'], options, context);
+      const targets = getTargets(results, 'proj/library')!;
+
+      expect(targets['react-integration-testing--17--test']).toBeDefined();
+      // There is no cypress.config.ts
+      expect(targets['react-integration-testing--17--e2e']).toBeUndefined();
+    });
+
     it('should create default nodes for v9 library project having stories project sibling', async () => {
       await tempFs.createFiles({
         'proj/library/project.json': serializeJson({

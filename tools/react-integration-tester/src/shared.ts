@@ -102,6 +102,11 @@ function getBuiltinTemplatePath(version: ReactVersion) {
   return join(__dirname, 'files', `react-${version}.json.template`);
 }
 
+function getDefaultJestConfig(projectRoot: string) {
+  // web packages ship as `type: module`, so their CommonJS jest config uses `.cjs`; fall back to `.js`
+  return existsSync(join(projectRoot, 'jest.config.cjs')) ? 'jest.config.cjs' : 'jest.config.js';
+}
+
 /**
  * Load rit.config.js if provided or present in CWD, merge with builtin template for the selected React version,
  * and return a concrete set of commands and dependencies used to scaffold and run.
@@ -109,6 +114,7 @@ function getBuiltinTemplatePath(version: ReactVersion) {
 export function getMergedTemplate(
   reactVersion: ReactVersion,
   configPath: string,
+  projectRoot = process.cwd(),
 ): {
   commands: Record<string, string>;
   dependencies: Record<string, string>;
@@ -123,10 +129,11 @@ export function getMergedTemplate(
       commands: Record<SupportedCommand, string>;
       dependencies: Record<string, string>;
     }>(builtinPath),
-    configs: { e2e: 'cypress.config.ts', test: 'jest.config.js', 'type-check': 'tsconfig.lib.json' } as Record<
-      SupportedCommand,
-      string
-    >,
+    configs: {
+      e2e: 'cypress.config.ts',
+      test: getDefaultJestConfig(projectRoot),
+      'type-check': 'tsconfig.lib.json',
+    } as Record<SupportedCommand, string>,
   };
 
   // Resolve config path: explicit --config wins, else default to ./rit.config.js if exists, else no overrides
