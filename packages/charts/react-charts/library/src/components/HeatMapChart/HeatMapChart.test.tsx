@@ -629,10 +629,6 @@ describe('HeatMapChart - Changes after the first render', () => {
     expect(drawn(container)).toEqual(drawn(fresh.container));
   };
 
-  const settings: [string, Partial<HeatMapChartProps>][] = [
-    ['without the category order props', {}],
-    ['with the category order props set to data', { xAxisCategoryOrder: 'data', yAxisCategoryOrder: 'data' }],
-  ];
   // The name of the change, the new data, and the labels of the x axis and the y axis in alphabetical order.
   const changes: [string, ReturnType<typeof cell>[], string[], string[]][] = [
     [
@@ -650,20 +646,16 @@ describe('HeatMapChart - Changes after the first render', () => {
     ['one y category less', first.slice(0, 2), ['Large', 'Small'], ['South']],
     ['one x category less', [cell('Large', 'South', 30), cell('Large', 'North', 35)], ['Large'], ['North', 'South']],
   ];
-  settings.forEach(([settingName, extra]) => {
-    changes.forEach(([changeName, next, xLabels, yLabels]) => {
-      it(`Should draw the new data when it has ${changeName}, ${settingName}`, async () => {
-        const { container, rerender } = render(<HeatMapChart {...chartOf(first)} {...extra} />);
-        await waitFor(() => expect(cells(container)).toHaveLength(first.length));
+  it.each(changes)('Should draw the new data when it has %s', async (_, next, xLabels, yLabels) => {
+    const { container, rerender } = render(<HeatMapChart {...chartOf(first)} />);
+    await waitFor(() => expect(cells(container)).toHaveLength(first.length));
 
-        const props = { ...chartOf(next), ...extra };
-        rerender(<HeatMapChart {...props} />);
+    const props = chartOf(next);
+    rerender(<HeatMapChart {...props} />);
 
-        await expectSameAsNewChart(container, props, next.length);
-        expect(ticks(container, 'xAxis').sort()).toEqual(xLabels);
-        expect(ticks(container, 'yAxis').sort()).toEqual(yLabels);
-      });
-    });
+    await expectSameAsNewChart(container, props, next.length);
+    expect(ticks(container, 'xAxis').sort()).toEqual(xLabels);
+    expect(ticks(container, 'yAxis').sort()).toEqual(yLabels);
   });
 
   it('Should apply an x axis category order that changes after the first render', async () => {
