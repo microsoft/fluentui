@@ -3,6 +3,7 @@ import { mount as mountBase } from '@fluentui/scripts-cypress';
 
 import { FluentProvider } from '@fluentui/react-provider';
 import { teamsLightTheme } from '@fluentui/react-theme';
+import { createPresenceComponent } from '@fluentui/react-motion';
 import { useFocusableGroup } from '@fluentui/react-tabster';
 import { Button } from '@fluentui/react-button';
 import type { ButtonProps } from '@fluentui/react-button';
@@ -22,10 +23,12 @@ const WrappedButton = React.forwardRef<HTMLButtonElement, ButtonProps & { busy?:
 );
 
 const FocusableGroupExample = ({
+  as,
   becomesDisabledFocusable = false,
   renderFunction = false,
   wrapper = false,
 }: {
+  as?: 'a';
   becomesDisabledFocusable?: boolean;
   renderFunction?: boolean;
   wrapper?: boolean;
@@ -56,6 +59,10 @@ const FocusableGroupExample = ({
             <WrappedButton id="trigger" busy={disabledFocusable}>
               Trigger
             </WrappedButton>
+          ) : as === 'a' ? (
+            <Button as="a" id="trigger" disabledFocusable={disabledFocusable}>
+              Trigger
+            </Button>
           ) : (
             <Button id="trigger" disabledFocusable={disabledFocusable}>
               Trigger
@@ -68,14 +75,40 @@ const FocusableGroupExample = ({
   );
 };
 
+const Fade = createPresenceComponent({
+  enter: { keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 10 },
+  exit: { keyframes: [{ opacity: 1 }, { opacity: 0 }], duration: 300 },
+});
+
+// While the surface fades out, its button is still in the page and has the focus when Tabster moves it
+const FadingSurfaceExample = () => {
+  const groupAttributes = useFocusableGroup({ tabBehavior: 'limited-trap-focus' });
+
+  return (
+    <div id="group" tabIndex={0} {...groupAttributes}>
+      <Popover inline surfaceMotion={{ children: (_, props) => <Fade {...props} /> }}>
+        <PopoverTrigger>
+          <Button id="trigger">Trigger</Button>
+        </PopoverTrigger>
+        <PopoverSurface>
+          <button id="inside">Inside</button>
+        </PopoverSurface>
+      </Popover>
+    </div>
+  );
+};
+
 // Tabster handles Escape in a focusable group in a timeout
 const tabsterEscapeWait = 100;
 
-const closesAndKeepsFocusThenLeavesGroup = (element: JSXElement) => {
+const closesAndKeepsFocusThenLeavesGroup = (element: JSXElement, disabled = false) => {
   mount(element);
 
   cy.get('#trigger').focus().realPress('Enter');
   cy.get(popoverContentSelector).should('exist');
+  if (disabled) {
+    cy.get('#trigger').should('have.attr', 'aria-disabled', 'true').and('have.focus');
+  }
   cy.realPress('Escape');
   cy.get(popoverContentSelector).should('not.exist');
   cy.wait(tabsterEscapeWait);
@@ -109,6 +142,20 @@ describe('PopoverTrigger', () => {
 
     it('should close on Escape and keep focus on a wrapped trigger, then leave the group', () => {
       closesAndKeepsFocusThenLeavesGroup(<FocusableGroupExample wrapper />);
+    });
+
+    it('should close on Escape and keep focus on a disabledFocusable anchor, which keeps its key handlers', () => {
+      closesAndKeepsFocusThenLeavesGroup(<FocusableGroupExample as="a" becomesDisabledFocusable />, true);
+    });
+
+    it('should give the focus back to the trigger on Escape in a surface that fades out', () => {
+      mount(<FadingSurfaceExample />);
+
+      cy.get('#trigger').focus().realPress('Enter');
+      cy.get('#inside').should('have.focus').realPress('Escape');
+      cy.get('#inside').should('not.exist');
+      cy.wait(tabsterEscapeWait);
+      cy.get('#trigger').should('have.focus');
     });
 
     it('should leave the group on Escape and stay open when the trigger becomes disabledFocusable while open', () => {

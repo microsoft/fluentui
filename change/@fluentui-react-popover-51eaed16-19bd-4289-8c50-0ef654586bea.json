@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix: Escape on the trigger of an open Popover closes it and keeps focus on the trigger inside a focusable group",
+  "comment": "fix: Escape closes a Popover inside a focusable group and keeps the focus on its trigger",
   "packageName": "@fluentui/react-popover",
   "email": "171317405+jakesalvesen@users.noreply.github.com",
   "dependentChangeType": "patch"

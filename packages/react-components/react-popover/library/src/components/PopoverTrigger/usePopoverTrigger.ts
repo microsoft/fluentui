@@ -1,6 +1,6 @@
 'use client';
 
-import * as React from 'react';
+import type * as React from 'react';
 import {
   applyTriggerPropsToChildren,
   getTriggerChild,
@@ -10,8 +10,9 @@ import {
   useEventCallback,
 } from '@fluentui/react-utilities';
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
-import { TabsterMoveFocusEventName, type TabsterMoveFocusEvent, useModalAttributes } from '@fluentui/react-tabster';
+import { useModalAttributes } from '@fluentui/react-tabster';
 import { usePopoverContext_unstable } from '../../popoverContext';
+import { cancelTabsterMoveFocus } from '../../utils/cancelTabsterMoveFocus';
 import type { PopoverTriggerProps, PopoverTriggerState } from './PopoverTrigger.types';
 import { useARIAButtonProps } from '@fluentui/react-aria';
 import { Escape } from '@fluentui/keyboard-keys';
@@ -37,30 +38,6 @@ export const usePopoverTrigger_unstable = (props: PopoverTriggerProps): PopoverT
   const { triggerAttributes } = useModalAttributes();
 
   const { targetDocument } = useFluent();
-  // The Escape keydown on which the trigger closed the popover.
-  const handledEscapeRef = React.useRef<KeyboardEvent | null>(null);
-
-  // In a focusable group, tabster moves the focus from the trigger to the group on Escape. It queues that move while
-  // the keydown is in the capture phase and dispatches `tabster:movefocus` before it moves the focus. The trigger
-  // closes the popover on Escape and keeps the focus, so the move is canceled for an Escape that the trigger handled.
-  // A trigger without an Escape handler, such as one with `openOnContext` or a `disabledFocusable` button that drops
-  // its key handlers, never handles one, so tabster moves the focus as before.
-  React.useEffect(() => {
-    if (!targetDocument) {
-      return;
-    }
-
-    const onTabsterMoveFocus = (e: TabsterMoveFocusEvent) => {
-      if (handledEscapeRef.current && e.detail.relatedEvent === handledEscapeRef.current) {
-        e.preventDefault();
-      }
-    };
-
-    targetDocument.addEventListener(TabsterMoveFocusEventName, onTabsterMoveFocus);
-    return () => {
-      targetDocument.removeEventListener(TabsterMoveFocusEventName, onTabsterMoveFocus);
-    };
-  }, [targetDocument]);
 
   const onContextMenu = (e: React.MouseEvent<HTMLElement>) => {
     if (openOnContext) {
@@ -81,7 +58,7 @@ export const usePopoverTrigger_unstable = (props: PopoverTriggerProps): PopoverT
       // stop propagation to avoid conflicting with other elements that listen for `Escape`
       // e,g: Dialog, Popover, Menu and Tooltip
       e.preventDefault();
-      handledEscapeRef.current = e.nativeEvent;
+      cancelTabsterMoveFocus(e.nativeEvent, targetDocument);
     }
   };
 
@@ -110,7 +87,6 @@ export const usePopoverTrigger_unstable = (props: PopoverTriggerProps): PopoverT
   const triggerChildProps = {
     ...contextMenuProps,
     onClick: useEventCallback(mergeCallbacks(child?.props.onClick, onClick)),
-    // eslint-disable-next-line react-hooks/refs
     onKeyDown: useEventCallback(mergeCallbacks(child?.props.onKeyDown, onKeyDown)),
   };
 
