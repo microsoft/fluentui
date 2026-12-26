@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { slot, useId, useMergedRefs } from '@fluentui/react-utilities';
+import { slot, useId, useIsomorphicLayoutEffect, useMergedRefs } from '@fluentui/react-utilities';
 import { useAnnounce } from '@fluentui/react-shared-contexts';
 import type { MessageBarBaseProps, MessageBarBaseState, MessageBarProps, MessageBarState } from './MessageBar.types';
 import { getIntentIcon } from './getIntentIcon';
@@ -9,14 +9,17 @@ import { useMessageBarReflow } from './useMessageBarReflow';
 import { useMessageBarTransitionContext } from '../../contexts/messageBarTransitionContext';
 import { useMotionForwardedRef } from '@fluentui/react-motion';
 
+// The ids are compared directly, because an id is not always valid inside a selector
+const findTitle = (body: HTMLElement | null, titleId: string): Element | undefined =>
+  Array.from(body?.querySelectorAll('[id]') ?? []).find(element => element.id === titleId);
+
 /**
  * Returns the text of the body with a space after MessageBarTitle. The styled MessageBarTitle renders that space
  * with generated content (`::after`), which `textContent` does not include.
  */
 const getBodyMessage = (body: HTMLElement | null, titleId: string): string => {
   const message = body?.textContent ?? '';
-  // The ids are compared directly, because an id is not always valid inside a selector
-  const title = Array.from(body?.querySelectorAll('[id]') ?? []).find(element => element.id === titleId);
+  const title = findTitle(body, titleId);
 
   if (!body || !title) {
     return message;
@@ -71,8 +74,28 @@ export const useMessageBarBase_unstable = (
   const { announce } = useAnnounce();
   const titleId = useId();
 
+  // MessageBarTitle registers its id here while it is rendered. The state starts as titleId, so that server HTML of a
+  // MessageBar with a title has aria-labelledby.
+  const [labelId, setLabelId] = React.useState<string | undefined>(titleId);
+  const registeredId = React.useRef<string | undefined>(undefined);
+  const registerTitle = React.useCallback((id: string) => {
+    registeredId.current = id;
+    setLabelId(id);
+
+    return () => {
+      registeredId.current = undefined;
+      setLabelId(undefined);
+    };
+  }, []);
+
+  // The layout effect of the title runs before this one. A context value without registerTitle can't register the
+  // title, so look for it in the body when the children change.
+  useIsomorphicLayoutEffect(() => {
+    setLabelId(registeredId.current ?? findTitle(bodyRef.current, titleId)?.id);
+  }, [props.children, titleId]);
+
   React.useEffect(() => {
-    const bodyMessage = getBodyMessage(bodyRef.current, titleId);
+    const bodyMessage = getBodyMessage(bodyRef.current, registeredId.current ?? titleId);
     const actionsMessage = getActionsMessage(actionsRef.current);
 
     const message = [bodyMessage, actionsMessage].filter(Boolean).join(',');
@@ -89,7 +112,7 @@ export const useMessageBarBase_unstable = (
       {
         ref: useMergedRefs(ref, reflowRef, nodeRef),
         role: 'group',
-        'aria-labelledby': titleId,
+        'aria-labelledby': labelId,
         ...rest,
       },
       { elementType: 'div' },
@@ -108,6 +131,7 @@ export const useMessageBarBase_unstable = (
     actionsRef,
     bodyRef,
     titleId,
+    registerTitle,
   };
 };
 

@@ -1,7 +1,7 @@
 'use client';
 
 import type * as React from 'react';
-import { slot } from '@fluentui/react-utilities';
+import { slot, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import type { MessageBarTitleProps, MessageBarTitleState } from './MessageBarTitle.types';
 import { useMessageBarContext } from '../../contexts/messageBarContext';
 
@@ -18,7 +18,11 @@ export const useMessageBarTitle_unstable = (
   props: MessageBarTitleProps,
   ref: React.Ref<HTMLElement>,
 ): MessageBarTitleState => {
-  const { titleId } = useMessageBarContext();
+  const { titleId, registerTitle } = useMessageBarContext();
+  const { id = titleId } = props;
+
+  // MessageBar points its aria-labelledby at this id
+  useIsomorphicLayoutEffect(() => registerTitle?.(id), [id, registerTitle]);
 
   return {
     components: {
@@ -27,8 +31,8 @@ export const useMessageBarTitle_unstable = (
     root: slot.always(
       {
         ref,
-        id: titleId,
         ...props,
+        id,
       },
       { elementType: 'span' },
     ),
