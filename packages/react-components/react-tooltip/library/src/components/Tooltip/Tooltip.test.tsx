@@ -173,6 +173,76 @@ describe('Tooltip', () => {
     visibilityStateSpy.mockRestore();
   });
 
+  it('shows a controlled tooltip again when the pointer comes back before its hide is rendered', () => {
+    jest.useFakeTimers();
+    const onVisibleChange = jest.fn();
+    const ControlledTooltip = () => {
+      const [visible, setVisible] = React.useState(true);
+      const onChange: TooltipProps['onVisibleChange'] = (_, data) => {
+        onVisibleChange(data.visible);
+        setVisible(data.visible);
+      };
+      return (
+        <Tooltip
+          content="Text"
+          relationship="label"
+          visible={visible}
+          showDelay={0}
+          hideDelay={0}
+          onVisibleChange={onChange}
+        >
+          <button />
+        </Tooltip>
+      );
+    };
+    const result = render(<ControlledTooltip />);
+    const trigger = result.getByRole('button');
+
+    fireEvent.pointerLeave(trigger);
+    // React renders when act ends, so the pointer comes back before the hide is rendered
+    act(() => {
+      jest.advanceTimersByTime(0);
+      fireEvent.pointerEnter(trigger);
+      jest.advanceTimersByTime(0);
+    });
+
+    expect(onVisibleChange.mock.calls).toEqual([[false], [true]]);
+    expect(queryByRoleTooltip(result)).not.toBeNull();
+    jest.useRealTimers();
+  });
+
+  it('does not ask to show a controlled tooltip that the app has shown again itself', () => {
+    jest.useFakeTimers();
+    const onVisibleChange = jest.fn();
+    const getTooltip = (visible: boolean) => (
+      <Tooltip
+        content="Text"
+        relationship="label"
+        visible={visible}
+        showDelay={0}
+        hideDelay={0}
+        onVisibleChange={(_, data) => onVisibleChange(data.visible)}
+      >
+        <button />
+      </Tooltip>
+    );
+    const result = render(getTooltip(true));
+
+    fireEvent.pointerLeave(result.getByRole('button'));
+    act(() => {
+      jest.advanceTimersByTime(0);
+    });
+    result.rerender(getTooltip(false));
+    result.rerender(getTooltip(true));
+    fireEvent.pointerEnter(result.getByRole('button'));
+    act(() => {
+      jest.advanceTimersByTime(0);
+    });
+
+    expect(onVisibleChange.mock.calls).toEqual([[false]]);
+    jest.useRealTimers();
+  });
+
   it('remains visible when positioning geometry is unavailable', async () => {
     const onPositioningEnd = jest.fn();
     const result = render(

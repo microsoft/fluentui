@@ -116,18 +116,19 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
 
   const [setDelayTimeout, clearDelayTimeout] = useTooltipTimeout(containerRef);
 
-  // True from when this tooltip asks to hide until that hide is rendered or the tooltip asks to show again
-  const hideRequestedRef = React.useRef(false);
+  // What this tooltip asked for last. A controlled `visible` only follows once the parent has rendered.
+  const requestedVisibleRef = React.useRef(visible);
   useIsomorphicLayoutEffect(() => {
-    hideRequestedRef.current = false;
+    requestedVisibleRef.current = visible;
   }, [visible]);
 
   const setVisible = React.useCallback(
     (ev: React.PointerEvent<HTMLElement> | React.FocusEvent<HTMLElement> | undefined, data: OnVisibleChangeData) => {
       clearDelayTimeout();
-      hideRequestedRef.current = !data.visible;
+      const requestedVisible = requestedVisibleRef.current;
+      requestedVisibleRef.current = data.visible;
       setVisibleInternal(oldVisible => {
-        if (data.visible !== oldVisible) {
+        if (data.visible !== oldVisible || data.visible !== requestedVisible) {
           onVisibleChange?.(ev, data);
         }
         return data.visible;
@@ -202,11 +203,8 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
         return;
       }
 
-      // Show immediately if another tooltip is already visible. While this tooltip has asked to hide and that hide
-      // is not rendered yet, for example right after its hide timer has fired, wait for the show delay so the hide
-      // renders first.
-      const isHideNotRendered = visible && hideRequestedRef.current;
-      const delay = context.visibleTooltip && !isHideNotRendered ? 0 : state.showDelay;
+      // Show immediately if another tooltip is already visible
+      const delay = context.visibleTooltip ? 0 : state.showDelay;
 
       setDelayTimeout(() => {
         setVisible(ev, { visible: true });
@@ -214,7 +212,7 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
 
       ev.persist(); // Persist the event since the setVisible call will happen asynchronously
     },
-    [setDelayTimeout, setVisible, state.showDelay, context, visible],
+    [setDelayTimeout, setVisible, state.showDelay, context],
   );
 
   const isNavigatingWithKeyboard = useIsNavigatingWithKeyboard();

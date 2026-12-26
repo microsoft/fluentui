@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix: a controlled Tooltip with a show delay shows again when the pointer comes back before its hide is rendered",
+  "comment": "fix: a controlled Tooltip shows again when the pointer comes back before its hide is rendered",
   "packageName": "@fluentui/react-tooltip",
   "email": "171317405+jakesalvesen@users.noreply.github.com"
 }
