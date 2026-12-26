@@ -4,6 +4,7 @@
 import { useARIAButtonProps } from './useARIAButtonProps';
 import { renderHook } from '@testing-library/react-hooks';
 import { fireEvent, render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { Slot, ComponentProps, ComponentState } from '@fluentui/react-utilities';
 import { assertSlots, slot } from '@fluentui/react-utilities';
 import type { ARIAButtonProps, ARIAButtonSlotProps } from './types';
@@ -45,7 +46,7 @@ describe('useARIAButton', () => {
         }),
       );
     });
-    it('should omit event handlers when disabledFocusable', () => {
+    it('should omit the event handlers of the user when disabledFocusable', () => {
       const handle = () => {
         /* noop */
       };
@@ -64,12 +65,34 @@ describe('useARIAButton', () => {
       expect(current).toEqual(
         expect.objectContaining<ARIAButtonProps>({
           'aria-disabled': true,
-          onClick: undefined,
+          onClick: expect.any(Function),
           onKeyDown: undefined,
           onKeyUp: undefined,
         }),
       );
+      expect(current.onClick).not.toBe(handle);
     });
+    it.each([{ disabled: true }, { disabledFocusable: true }, { 'aria-disabled': true }] as const)(
+      'should not click a parent or submit a form with %j',
+      props => {
+        const onClick = jest.fn();
+        const onParentClick = jest.fn();
+        const onSubmit = jest.fn(event => event.preventDefault());
+        const { getByRole } = render(
+          <div onClick={onParentClick}>
+            <form onSubmit={onSubmit}>
+              <TestButton type="submit" onClick={onClick} {...props} />
+            </form>
+          </div>,
+        );
+
+        userEvent.click(getByRole('button'));
+
+        expect(onClick).not.toHaveBeenCalled();
+        expect(onParentClick).not.toHaveBeenCalled();
+        expect(onSubmit).not.toHaveBeenCalled();
+      },
+    );
     it('should not be disabled if disabledFocusable', () => {
       const {
         result: { current },

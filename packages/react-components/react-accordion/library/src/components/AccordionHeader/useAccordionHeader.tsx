@@ -92,6 +92,10 @@ export const useAccordionHeaderBase_unstable = (
     }
   });
 
+  const ariaButtonProps = useARIAButtonProps(buttonSlot.as, buttonSlot);
+  // The onClick of AccordionHeader is on the parent of this button, so a click on the only open item has to reach it
+  const passesClickOn = buttonSlot.disabledFocusable && buttonSlot.as !== 'a';
+
   return {
     disabled,
     open,
@@ -117,6 +121,6 @@ export const useAccordionHeaderBase_unstable = (
       },
       elementType: 'span',
     }),
-    button: useARIAButtonProps(buttonSlot.as, buttonSlot),
+    button: passesClickOn ? { ...ariaButtonProps, onClick: undefined } : ariaButtonProps,
   };
 };
