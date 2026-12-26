@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: use xMinValue and xMaxValue at the matching ends of the x-axis in right to left, so that the points stay inside the chart",
+  "packageName": "@fluentui/react-charts",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
