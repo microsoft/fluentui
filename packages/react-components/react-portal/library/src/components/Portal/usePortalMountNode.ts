@@ -248,7 +248,7 @@ const useModernElementFactory: UseElementFactory = options => {
 
   React.useEffect(() => {
     removeUnusedElements(elements, elementFactory?.get(false));
-  });
+  }, [elements, elementFactory]);
   React.useEffect(() => () => removeUnusedElements(elements), [elements]);
 
   return elementProxy;
