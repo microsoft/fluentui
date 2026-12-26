@@ -840,24 +840,31 @@ describe('VerticalStackedBarChart - arrow keys', () => {
     jest.restoreAllMocks();
   });
 
-  it('should move the focus between the stacks with the left and right arrow keys', async () => {
-    const { container } = render(<VerticalStackedBarChart data={chartPointsVSBC} isCalloutForStack />);
+  it.each([
+    ['the stacks', true, 'g[role="listbox"][tabindex="0"]'],
+    ['the bars of a stack', false, 'rect[role="option"]'],
+  ])('should move the focus between %s with both pairs of arrow keys', async (_, isCalloutForStack, selector) => {
+    const { container } = render(
+      <VerticalStackedBarChart data={chartPointsVSBC} isCalloutForStack={isCalloutForStack} />,
+    );
     act(() => {
       jest.runOnlyPendingTimers();
     });
-    const stacks = Array.from(container.querySelectorAll<SVGGElement>('g[role="listbox"][tabindex="0"]'));
-    expect(stacks.length).toBeGreaterThan(1);
-    const press = async (key: string) => {
+    const stops = Array.from(container.querySelectorAll<SVGElement>(selector));
+    expect(stops.length).toBeGreaterThan(1);
+
+    act(() => stops[0].focus());
+    for (const [key, index] of [
+      ['ArrowRight', 1],
+      ['ArrowLeft', 0],
+      ['ArrowDown', 1],
+      ['ArrowUp', 0],
+    ] as const) {
       await act(async () => {
         fireEvent.keyDown(document.activeElement!, { key });
       });
-    };
-
-    act(() => stacks[0].focus());
-    await press('ArrowRight');
-    expect(document.activeElement).toBe(stacks[1]);
-    await press('ArrowLeft');
-    expect(document.activeElement).toBe(stacks[0]);
+      expect(document.activeElement).toBe(stops[index]);
+    }
   });
 
   it('should move the focus from the last bar to the points of a line and to an annotation', async () => {

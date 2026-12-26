@@ -75,25 +75,29 @@ describe('FunnelChart', () => {
       jest.restoreAllMocks();
     });
 
-    it('moves the focus through the stages with both pairs of arrow keys', async () => {
+    it('moves the focus through the stages with both pairs of arrow keys, around at the ends', async () => {
       render(<FunnelChart data={basicData} chartTitle="Test Funnel Chart" width={400} height={300} />);
       act(() => {
         jest.runOnlyPendingTimers();
       });
       const stages = screen.getAllByRole('option');
-      const press = async (key: string) => {
+      const last = basicData.length - 1;
+      const steps: [string, number][] = [
+        ['ArrowDown', 1],
+        ['ArrowRight', 2],
+        ['ArrowUp', 1],
+        ['ArrowLeft', 0],
+        ['ArrowUp', last],
+        ['ArrowDown', 0],
+      ];
+
+      act(() => stages[0].focus());
+      for (const [key, index] of steps) {
         await act(async () => {
           fireEvent.keyDown(document.activeElement!, { key });
         });
-      };
-
-      act(() => stages[0].focus());
-      await press('ArrowDown');
-      expect(document.activeElement).toBe(stages[1]);
-      await press('ArrowRight');
-      expect(document.activeElement).toBe(stages[2]);
-      await press('ArrowUp');
-      expect(document.activeElement).toBe(stages[1]);
+        expect(document.activeElement).toBe(stages[index]);
+      }
     });
   });
 
