@@ -184,7 +184,11 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
     let allBars: JSXElement[] = [];
     // when the chart mounts, the xRange[1] is sometimes seen to be < 0 (like -40) while xRange[0] > 0.
     if (xRange[0] < xRange[1]) {
-      allBars = stackedChartData.map((singleBarData, groupIndex) => {
+      // From the top bar group to the bottom one, whatever the category order or the y values.
+      const groupsTopToBottom = [...stackedChartData].sort(
+        (groupA, groupB) => yBarScale(groupA[0].y) - yBarScale(groupB[0].y),
+      );
+      allBars = groupsTopToBottom.map((singleBarData, groupIndex) => {
         const groupBars =
           _yAxisType === YAxisType.NumericAxis
             ? _createNumericBars(
@@ -206,9 +210,11 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
                 yBarScale,
               );
 
+        // Keyed by the y value of the row: when other rows are added or removed, the bars of this row keep
+        // their elements, and a focused bar keeps the focus.
         return (
           <g
-            key={`bar-group-${groupIndex}`}
+            key={`bar-group-${singleBarData[0].y}`}
             role="listbox"
             aria-label={_getBarGroupAriaLabel(singleBarData, groupIndex)}
           >
