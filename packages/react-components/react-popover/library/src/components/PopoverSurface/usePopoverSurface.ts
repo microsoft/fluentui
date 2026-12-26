@@ -2,8 +2,10 @@
 
 import type * as React from 'react';
 import { useMergedRefs, slot } from '@fluentui/react-utilities';
+import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import { useModalAttributes } from '@fluentui/react-tabster';
 import { usePopoverContext_unstable } from '../../popoverContext';
+import { cancelTabsterMoveFocus } from '../../utils/cancelTabsterMoveFocus';
 import type { PopoverSurfaceProps, PopoverSurfaceState } from './PopoverSurface.types';
 import { useMotionForwardedRef } from '@fluentui/react-motion';
 
@@ -22,6 +24,7 @@ export const usePopoverSurface_unstable = (
 ): PopoverSurfaceState => {
   const contentRef = usePopoverContext_unstable(context => context.contentRef);
   const openOnHover = usePopoverContext_unstable(context => context.openOnHover);
+  const open = usePopoverContext_unstable(context => context.open);
   const setOpen = usePopoverContext_unstable(context => context.setOpen);
   const mountNode = usePopoverContext_unstable(context => context.mountNode);
   const arrowRef = usePopoverContext_unstable(context => context.arrowRef);
@@ -31,6 +34,7 @@ export const usePopoverSurface_unstable = (
   const trapFocus = usePopoverContext_unstable(context => context.trapFocus);
   const inertTrapFocus = usePopoverContext_unstable(context => context.inertTrapFocus);
   const inline = usePopoverContext_unstable(context => context.inline);
+  const { targetDocument } = useFluent();
   const motionForwardedRef = useMotionForwardedRef();
   const { modalAttributes } = useModalAttributes({
     trapFocus,
@@ -90,6 +94,10 @@ export const usePopoverSurface_unstable = (
     if (e.key === 'Escape' && contentRef.current?.contains(e.target as HTMLDivElement)) {
       e.preventDefault();
       setOpen(e, false);
+      // While a closed surface fades out, the next Escape is for the group
+      if (open) {
+        cancelTabsterMoveFocus(e.nativeEvent, targetDocument);
+      }
     }
 
     onKeyDownOriginal?.(e);
