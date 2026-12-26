@@ -93,6 +93,18 @@ describe('Card', () => {
     expect(document.activeElement).toEqual(getByTestId('button'));
   });
 
+  it('keeps a tabIndex and a data-tabster prop on an interactive card', () => {
+    const dataTabster = JSON.stringify({ focusable: { ignoreKeydown: { Tab: true } } });
+    const { getByTestId } = render(
+      <Card data-testid="card" onClick={jest.fn()} tabIndex={-1} data-tabster={dataTabster}>
+        Default Card
+      </Card>,
+    );
+
+    expect(getByTestId('card').getAttribute('tabindex')).toEqual('-1');
+    expect(getByTestId('card').getAttribute('data-tabster')).toEqual(dataTabster);
+  });
+
   it('applies disabled state correctly', () => {
     const { getByTestId } = render(
       <Card data-testid="card" disabled>

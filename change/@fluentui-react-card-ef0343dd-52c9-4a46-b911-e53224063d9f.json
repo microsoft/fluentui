@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: a tabIndex or data-tabster prop on an interactive Card replaces its own again",
+  "packageName": "@fluentui/react-card",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
