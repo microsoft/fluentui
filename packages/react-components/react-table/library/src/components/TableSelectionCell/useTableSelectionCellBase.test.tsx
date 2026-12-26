@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { fireEvent, render } from '@testing-library/react';
 import { renderHook } from '@testing-library/react-hooks';
+import { flushSync } from 'react-dom';
 import { useTableSelectionCellBase_unstable } from './useTableSelectionCell';
 import { renderTableSelectionCell_unstable } from './renderTableSelectionCell';
 
@@ -44,6 +45,20 @@ describe('useTableSelectionCellBase_unstable', () => {
 
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(input.indeterminate).toBe(true);
+  });
+
+  it('is not indeterminate after a click that commits another state with flushSync', () => {
+    const Example = () => {
+      const [checked, setChecked] = React.useState<boolean | 'mixed'>('mixed');
+      return <Cell checked={checked} checkboxIndicator={{ onChange: () => flushSync(() => setChecked(true)) }} />;
+    };
+    const { container } = render(<Example />);
+    const input = container.querySelector('input') as HTMLInputElement;
+
+    fireEvent.click(input);
+
+    expect(input.checked).toBe(true);
+    expect(input.indeterminate).toBe(false);
   });
 
   it('renders a native radio with a shared name', () => {
