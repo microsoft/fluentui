@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { renderHook } from '@testing-library/react-hooks';
 import { useTableSelectionCellBase_unstable } from './useTableSelectionCell';
 import { renderTableSelectionCell_unstable } from './renderTableSelectionCell';
@@ -33,6 +33,17 @@ describe('useTableSelectionCellBase_unstable', () => {
 
     rerender(<Cell checked={false} />);
     expect(input().indeterminate).toBe(false);
+  });
+
+  it('stays indeterminate after a click when checked stays mixed', () => {
+    const onChange = jest.fn();
+    const { container } = render(<Cell checked="mixed" checkboxIndicator={{ onChange }} />);
+    const input = container.querySelector('input') as HTMLInputElement;
+
+    fireEvent.click(input);
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(input.indeterminate).toBe(true);
   });
 
   it('renders a native radio with a shared name', () => {

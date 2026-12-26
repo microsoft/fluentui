@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { useId, slot, useMergedRefs } from '@fluentui/react-utilities';
+import { useEventCallback, useId, slot, useMergedRefs } from '@fluentui/react-utilities';
 import { Checkbox } from '@fluentui/react-checkbox';
 import { Radio } from '@fluentui/react-radio';
 import type {
@@ -97,8 +97,15 @@ export const useTableSelectionCellBase_unstable = (
     elementType: 'input',
   });
   const mergedCheckboxRef = useMergedRefs(checkboxIndicator?.ref, checkboxRef);
+  const originalOnChange = checkboxIndicator?.onChange;
+  // A click on a native checkbox clears `indeterminate`, and no render restores it when `checked` stays "mixed"
+  const handleCheckboxChange = useEventCallback((event: React.ChangeEvent<HTMLInputElement>) => {
+    originalOnChange?.(event);
+    event.currentTarget.indeterminate = indeterminate;
+  });
   if (checkboxIndicator) {
     checkboxIndicator.ref = mergedCheckboxRef;
+    checkboxIndicator.onChange = handleCheckboxChange;
   }
 
   return {
