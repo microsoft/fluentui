@@ -13,8 +13,8 @@ export function focusWithoutScrollingOutside(element: HTMLElement, container: HT
   element.focus();
 
   // A focus handler can move the focus out of `container`. The browser's scroll to that element stays.
-  const root = container.getRootNode() as Document | ShadowRoot;
-  if (!container.contains(root.activeElement)) {
+  // :focus-within also matches when the focused element is in a slot of `container`.
+  if (!container.matches(':focus-within')) {
     return;
   }
 

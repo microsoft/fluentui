@@ -8,6 +8,8 @@ import { Popover, PopoverTrigger, PopoverSurface } from '@fluentui/react-popover
 import { Menu, MenuTrigger, MenuPopover, MenuList, MenuItem } from '@fluentui/react-menu';
 import type { PopoverProps } from '@fluentui/react-popover';
 import type { JSXElement } from '@fluentui/react-utilities';
+import { focusWithoutScrollingOutside } from './focusWithoutScrollingOutside';
+
 const mount = (element: JSXElement) => {
   mountBase(<FluentProvider theme={teamsLightTheme}>{element}</FluentProvider>);
 };
@@ -240,6 +242,26 @@ describe('Popover', () => {
           cy.wait(200);
           cy.get('#scrolled-container').invoke('scrollTop').should('equal', scrollTop);
         });
+    });
+
+    it('keeps the scroll position of the container when the focused element is in a slot of the surface', () => {
+      mount(
+        <div id="scrolled-container" style={{ height: '200px', overflowY: 'auto' }}>
+          <div style={{ height: '600px' }} />
+          <div id="slot-host">
+            <button id="slotted-button">Popover button</button>
+          </div>
+        </div>,
+      );
+      cy.get('#slot-host').then(([host]) => {
+        const surface = host.ownerDocument.createElement('div');
+        surface.append(host.ownerDocument.createElement('slot'));
+        host.attachShadow({ mode: 'open' }).append(surface);
+
+        focusWithoutScrollingOutside(host.querySelector('button')!, surface);
+      });
+      cy.get('#slotted-button').should('be.focused');
+      cy.get('#scrolled-container').invoke('scrollTop').should('equal', 0);
     });
 
     it('scrolls to the element in the popover that a focus handler moves the focus to, and nothing outside', () => {
