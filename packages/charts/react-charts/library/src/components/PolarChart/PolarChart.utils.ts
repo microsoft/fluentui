@@ -13,6 +13,7 @@ import {
   generateDateTicks,
   generateNumericTicks,
   getDateFormatLevel,
+  getPlaceableTicks,
   isValidDomainValue,
   precisionRound,
 } from '../../utilities/utilities';
@@ -75,7 +76,12 @@ export const createRadialScale = (
 
   const tickCount = opts.tickCount ?? 4;
   let tickFormat;
-  let customTickValues = Array.isArray(opts.tickValues) ? (opts.tickValues as (number | Date)[]) : undefined;
+  const customTicks = getPlaceableTicks(
+    Array.isArray(opts.tickValues) ? (opts.tickValues as number[]) : undefined,
+    opts.tickText,
+    scaleType as AxisScaleType,
+  );
+  let customTickValues: (number | Date)[] | undefined = customTicks.tickValues;
   if (scaleType === 'date') {
     let lowestFormatLevel = 100;
     let highestFormatLevel = -1;
@@ -110,8 +116,8 @@ export const createRadialScale = (
   } else {
     const defaultTickFormat = (scale as ScaleContinuousNumeric<number, number>).tickFormat(tickCount);
     tickFormat = (domainValue: NumberValue, index: number) => {
-      if (Array.isArray(opts.tickValues) && Array.isArray(opts.tickText) && !isInvalidValue(opts.tickText[index])) {
-        return opts.tickText[index];
+      if (customTicks.tickValues && customTicks.tickText && !isInvalidValue(customTicks.tickText[index])) {
+        return customTicks.tickText[index];
       }
       if (typeof opts.tickFormat === 'string') {
         return d3Format(opts.tickFormat)(domainValue);
