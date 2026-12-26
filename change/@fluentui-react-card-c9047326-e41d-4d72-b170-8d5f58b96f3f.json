@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: leave Enter to the controls inside a selectable Card, and ignore events from a portal inside it",
+  "packageName": "@fluentui/react-card",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
