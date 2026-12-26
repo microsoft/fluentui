@@ -753,6 +753,40 @@ describe('Several dialogs', () => {
       cy.get('html').should('not.have.css', 'overflow', 'visible clip');
     });
   });
+
+  it('should lock the page while a modal dialog is open in a non-modal one', () => {
+    const Example = () => {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <div style={{ height: 3000 }}>
+          <Dialog open modalType="non-modal">
+            <DialogSurface>
+              <button id="open" onClick={() => setOpen(true)}>
+                Open
+              </button>
+              <Dialog open={open}>
+                <DialogSurface>
+                  <button id="close" onClick={() => setOpen(false)}>
+                    Close
+                  </button>
+                </DialogSurface>
+              </Dialog>
+            </DialogSurface>
+          </Dialog>
+        </div>
+      );
+    };
+
+    mount(<Example />);
+    cy.get('#open').should('be.visible');
+    cy.get('html').should('not.have.css', 'overflow', 'visible clip');
+    cy.get('#open').realClick();
+    cy.get('#close').should('be.visible');
+    cy.get('html').should('have.css', 'overflow', 'visible clip');
+    cy.get('#close').realClick();
+    cy.get('#close').should('not.exist');
+    cy.get('html').should('not.have.css', 'overflow', 'visible clip');
+  });
 });
 
 const lorem = (

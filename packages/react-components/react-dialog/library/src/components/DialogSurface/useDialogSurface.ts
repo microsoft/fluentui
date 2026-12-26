@@ -97,14 +97,14 @@ export const useDialogSurface_unstable = (
       return;
     }
 
-    if (isNestedDialog || modalType === 'non-modal') {
+    if (modalType === 'non-modal') {
       return;
     }
 
     disableBodyScroll();
 
     return () => enableBodyScroll();
-  }, [open, modalType, isNestedDialog, disableBodyScroll, enableBodyScroll]);
+  }, [open, modalType, disableBodyScroll, enableBodyScroll]);
 
   return {
     components: {
