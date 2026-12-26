@@ -162,8 +162,13 @@ export function useEmblaCarousel(
 
   // Listeners contains callbacks for UI elements that may require state update based on embla changes
   const listeners = React.useRef(new Set<(data: CarouselUpdateData) => void>());
+  const lastUpdateData = React.useRef<CarouselUpdateData | undefined>(undefined);
   const subscribeForValues = React.useCallback((listener: (data: CarouselUpdateData) => void) => {
     listeners.current.add(listener);
+    // Navigation that mounts later has missed the last update, and there may be no other one
+    if (lastUpdateData.current) {
+      listener(lastUpdateData.current);
+    }
 
     return () => {
       listeners.current.delete(listener);
@@ -197,6 +202,7 @@ export function useEmblaCarousel(
       canLoop,
     };
 
+    lastUpdateData.current = data;
     updateIndex();
     emblaApi.current?.scrollTo(activeIndex, false);
     for (const listener of listeners.current) {
