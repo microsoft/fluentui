@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: call onDismiss without the click event when the close button is clicked",
+  "packageName": "@fluentui/react-calendar-compat",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
