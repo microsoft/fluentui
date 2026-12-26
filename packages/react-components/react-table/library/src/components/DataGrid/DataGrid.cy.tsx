@@ -9,6 +9,7 @@ import {
   DataGridCell,
   DataGridBody,
   DataGridHeaderCell,
+  tableResizeHandleClassNames,
 } from '@fluentui/react-table';
 import { mount as mountBase } from '@fluentui/scripts-cypress';
 import { FluentProvider } from '@fluentui/react-provider';
@@ -299,6 +300,79 @@ describe('DataGrid', () => {
       validateHeaderWidth('header-1', 150);
       validateHeaderWidth('header-2', 160);
       validateHeaderWidth('header-3', 526);
+    });
+  });
+
+  describe('Resize handle of the last column', () => {
+    const columnSizingOptions = {
+      first: { defaultWidth: 200, minWidth: 100 },
+      second: { defaultWidth: 200, minWidth: 100 },
+      third: { defaultWidth: 200, minWidth: 100 },
+    };
+
+    // The container is narrower than the three columns, so it scrolls horizontally
+    const ScrollingDataGrid = () => (
+      <div data-testid="container" style={{ width: 400, overflowX: 'auto' }}>
+        <DataGrid
+          items={testItems}
+          columns={testColumns}
+          resizableColumns
+          columnSizingOptions={columnSizingOptions}
+          resizableColumnsOptions={{ autoFitColumns: false }}
+        >
+          <DataGridHeader>
+            <DataGridRow<Item>>
+              {({ renderHeaderCell }) => <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>}
+            </DataGridRow>
+          </DataGridHeader>
+          <DataGridBody<Item>>
+            {({ item }) => (
+              <DataGridRow<Item>>{({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}</DataGridRow>
+            )}
+          </DataGridBody>
+        </DataGrid>
+      </div>
+    );
+
+    const handleSelector = `.${tableResizeHandleClassNames.root}`;
+
+    it('ends the scroll range of the container at the last column', () => {
+      mount(<ScrollingDataGrid />);
+
+      cy.get(handleSelector).should('have.length', 3);
+      cy.get('[data-testid="container"]').should($container => {
+        const container = $container[0];
+        const grid = $container.find('[role="grid"]')[0];
+
+        // Positive control: the grid is wider than the container, so the container scrolls
+        expect(grid.offsetWidth).to.be.greaterThan(container.clientWidth);
+        expect(container.clientWidth).to.eq(400);
+        expect(container.scrollWidth).to.be.greaterThan(container.clientWidth);
+
+        expect(container.scrollWidth).to.eq(grid.offsetWidth);
+      });
+    });
+
+    it('ends the scroll range of the container at the last column in a right-to-left layout', () => {
+      mount(
+        <FluentProvider dir="rtl">
+          <ScrollingDataGrid />
+        </FluentProvider>,
+      );
+
+      cy.get(handleSelector).should('have.length', 3);
+      cy.get('[data-testid="container"]').should($container => {
+        const container = $container[0];
+        const grid = $container.find('[role="grid"]')[0];
+        const lastCellLeft = $container.find('[role="columnheader"]')[2].getBoundingClientRect().left;
+        const lastHandleLeft = $container.find(handleSelector)[2].getBoundingClientRect().left;
+
+        // Positive control: the grid is wider than the container, so the container scrolls
+        expect(container.scrollWidth).to.be.greaterThan(container.clientWidth);
+
+        expect(container.scrollWidth).to.eq(grid.offsetWidth);
+        expect(lastHandleLeft).to.be.at.least(lastCellLeft);
+      });
     });
   });
 });
