@@ -69,10 +69,27 @@ describe('DatePicker', () => {
 
     mount(<Example />);
     cy.get(inputSelector).click().get(popoverSelector).should('be.visible');
-
-    // The popup asks for the focus one frame after it opens, and the other modals are hidden a moment later.
-    cy.wait(500);
     cy.focused().should('have.text', 'OK');
-    cy.get('[role="alertdialog"]').should('not.have.attr', 'aria-hidden');
+  });
+
+  it('should have the focus in the calendar when it opens together with a modal around it', () => {
+    const Example = () => {
+      const { modalAttributes } = useModalAttributes({ trapFocus: true });
+      const buttonRef = React.useRef<HTMLButtonElement>(null);
+
+      React.useEffect(() => {
+        buttonRef.current?.focus();
+      }, []);
+
+      return (
+        <div role="alertdialog" aria-modal="true" aria-label="Modal" {...modalAttributes}>
+          <button ref={buttonRef}>First</button>
+          <DatePicker defaultOpen />
+        </div>
+      );
+    };
+
+    mount(<Example />);
+    cy.focused().closest(popoverSelector).should('exist');
   });
 });

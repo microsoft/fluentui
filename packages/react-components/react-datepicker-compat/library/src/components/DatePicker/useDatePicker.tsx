@@ -7,7 +7,9 @@ import { CalendarMonthRegular } from '@fluentui/react-icons';
 import { defaultDatePickerStrings } from './defaults';
 import { Input } from '@fluentui/react-input';
 import {
+  elementContains,
   mergeCallbacks,
+  useAnimationFrame,
   useControllableState,
   useEventCallback,
   useId,
@@ -280,9 +282,12 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
     [allowTextInput, dismissDatePickerPopup, open, setFormattedDate],
   );
 
-  const onInputBlur: React.FocusEventHandler<HTMLInputElement> = React.useCallback((): void => {
-    validateTextInput();
-  }, [validateTextInput]);
+  const onInputBlur: React.FocusEventHandler<HTMLInputElement> = (ev): void => {
+    // The calendar that takes the focus when it opens is not a reason to validate the text. That happens when it closes.
+    if (!elementContains(popupRef.current, ev.relatedTarget)) {
+      validateTextInput();
+    }
+  };
 
   const onInputKeyDown = React.useCallback(
     (ev: React.KeyboardEvent<HTMLElement>): void => {
@@ -462,11 +467,18 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
   }); // When the popup is opened, focus should go to the calendar.
   // In v8 this was done by focusing after the callout was positioned, but in v9 this can be simulated by using a
   // useEffect hook.
+  const isOpenSinceMountRef = React.useRef(open);
+  const [requestFocusFrame] = useAnimationFrame();
   React.useEffect(() => {
-    if (open && !props.disabled && calendar.current) {
-      calendar.current.focus();
+    if (!open) {
+      isOpenSinceMountRef.current = false;
+    } else if (!props.disabled && isOpenSinceMountRef.current) {
+      // A Dialog that opens with this DatePicker in it takes the focus in its own effect, which runs after this one
+      requestFocusFrame(() => calendar.current?.focus());
+    } else if (!props.disabled) {
+      calendar.current?.focus();
     }
-  }, [disableAutoFocus, open, props.disabled]);
+  }, [disableAutoFocus, open, props.disabled, requestFocusFrame]);
   // eslint-disable-next-line react-hooks/refs
   const calendarShorthand = slot.always(props.calendar, {
     defaultProps: {
