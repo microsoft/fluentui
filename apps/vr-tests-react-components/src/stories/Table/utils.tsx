@@ -739,9 +739,10 @@ export const Truncate: React.FC<SharedVrTestArgs & { truncate?: boolean }> = ({ 
   </Table>
 );
 
-export const ResizableColumns: React.FC<SharedVrTestArgs & { scrollToEnd?: boolean }> = ({
+export const ResizableColumns: React.FC<SharedVrTestArgs & { scrollToEnd?: boolean; autoFitColumns?: boolean }> = ({
   noNativeElements,
   scrollToEnd,
+  autoFitColumns = true,
 }) => {
   const [columnSizingOptions] = React.useState({
     file: {
@@ -758,6 +759,7 @@ export const ResizableColumns: React.FC<SharedVrTestArgs & { scrollToEnd?: boole
     [
       useTableColumnSizing_unstable({
         columnSizingOptions,
+        autoFitColumns,
       }),
     ],
   );
