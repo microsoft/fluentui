@@ -32,7 +32,8 @@ export function useTableCompositeNavigation(): {
 
   const onKeyDown: React.KeyboardEventHandler = React.useCallback(
     e => {
-      if (!targetDocument) {
+      // A control in the cell has used the key already, for example a Dropdown that opens its list
+      if (!targetDocument || e.defaultPrevented) {
         return;
       }
 

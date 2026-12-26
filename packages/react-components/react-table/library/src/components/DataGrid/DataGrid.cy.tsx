@@ -209,6 +209,33 @@ describe('DataGrid', () => {
     cy.focused().should('have.attr', 'role', 'row');
   });
 
+  it('should leave an arrow key that a control in the cell has handled in composite mode', () => {
+    const controlColumns: TableColumnDefinition<Item>[] = [
+      createTableColumn({
+        columnId: 'first',
+        renderHeaderCell: () => 'header-1',
+        renderCell: item => (
+          <button id={item.first} onKeyDown={e => e.key === 'ArrowDown' && e.preventDefault()}>
+            Open
+          </button>
+        ),
+      }),
+    ];
+    mount(
+      <DataGrid items={testItems} focusMode="composite" columns={controlColumns}>
+        <DataGridBody<Item>>
+          {({ item }) => (
+            <DataGridRow<Item>>{({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}</DataGridRow>
+          )}
+        </DataGridBody>
+      </DataGrid>,
+    );
+
+    cy.get('[id="1-1"]').focus().realPress('ArrowDown');
+    cy.focused().should('have.id', '1-1').realPress('ArrowUp');
+    cy.focused().should('have.attr', 'role', 'row');
+  });
+
   it('should leave the up and down arrow keys to an element inside of editable content in composite mode', () => {
     const editableColumns: TableColumnDefinition<Item>[] = [
       createTableColumn({

@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix: leave the arrow keys to a text field inside a DataGrid with composite focus mode",
+  "comment": "fix: leave the arrow keys to a text field, and to a control that has handled them, inside a DataGrid with composite focus mode",
   "packageName": "@fluentui/react-table",
   "email": "171317405+jakesalvesen@users.noreply.github.com"
 }
