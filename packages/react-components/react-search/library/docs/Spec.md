@@ -121,7 +121,7 @@ The component has the following interactive states:
 
 Keyboard, cursor, touch, and screen reader interaction will be handled automatically by the internal `<input>`.
 
-The dismiss button will appear when the component is in focus. When pressed, it will clear the value in the input. Note that this button is not in the tab order.
+The dismiss button will appear when the component is in focus and the search box is not empty. When pressed, it will clear the value in the input. Note that this button is not in the tab order.
 
 We don't implement enter to search, this would come from the consuming team.
 
@@ -135,4 +135,4 @@ Most interaction and screen reader behavior will be handled automatically by the
 - Visual states for focus and hover will be applied to `root` rather than the `<input>` itself (which is rendered without a border and only used to show the text), because the `contentBefore`, `contentAfter`, and `dismiss` slots need to visually appear to be within the input.
 - Authors using SearchBox for a top-level site search are encouraged to wrap the component in a landmark with `role="search"`
 - Keyboard users can use keyboard shortcuts to clear the value.
-- The clear button is exposed to voice control and screen reader users.
+- While the search box is not empty, the clear button is exposed to voice control and screen reader users.
