@@ -19,6 +19,7 @@ import type { MenuTriggerBaseProps, MenuTriggerProps, MenuTriggerState } from '.
 import { useMenuContext_unstable } from '../../contexts/menuContext';
 import { useMenuListContext_unstable } from '../../contexts/menuListContext';
 import { useIsSubmenu, useOnMenuSafeZoneTimeout } from '../../utils';
+import { isRestingMouseMove } from '../../utils/isRestingMouseMove';
 
 function noop() {
   // does nothing
@@ -169,7 +170,7 @@ export const useMenuTriggerBase_unstable = (props: MenuTriggerBaseProps): MenuTr
     if (isTargetDisabled(event)) {
       return;
     }
-    if (openOnHover && !hasMouseMovedRef.current) {
+    if (openOnHover && !hasMouseMovedRef.current && !isRestingMouseMove(event)) {
       setOpen(event, { open: true, keyboard: false, type: 'menuTriggerMouseMove', event });
       hasMouseMovedRef.current = true;
     }

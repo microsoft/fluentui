@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: MenuItem takes the hover focus only from a moving mouse and without scrolling its menu",
+  "packageName": "@fluentui/react-menu",
+  "email": "171317405+jakesalvesen@users.noreply.github.com",
+  "dependentChangeType": "patch"
+}
