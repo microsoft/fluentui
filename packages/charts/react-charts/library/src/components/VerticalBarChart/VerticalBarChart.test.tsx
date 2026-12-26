@@ -1179,8 +1179,13 @@ describe('Vertical bar chart - Line point of a bar that is not drawn', () => {
 
     expect(tue.getAttribute('role')).toBe('button');
     fireEvent.keyDown(tue, { key: 'Enter' });
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    // Space repeats while it is held down
     fireEvent.keyDown(tue, { key: ' ' });
-    fireEvent.keyDown(tue, { key: 'ArrowRight' });
+    fireEvent.keyDown(tue, { key: ' ', repeat: true });
+    expect(onClick).toHaveBeenCalledTimes(1);
+    fireEvent.keyUp(tue, { key: ' ' });
     expect(onClick).toHaveBeenCalledTimes(2);
   });
 

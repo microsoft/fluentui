@@ -254,9 +254,15 @@ export const VerticalBarChart: React.FunctionComponent<VerticalBarChartProps> = 
               ? { fillOpacity: 0, strokeOpacity: 0 }
               : { visibility })}
             onClick={onClick}
+            // As a button: Enter acts when it goes down, and Space when it comes up
             onKeyDown={event => {
               if (onClick && (event.key === 'Enter' || event.key === ' ')) {
                 event.preventDefault();
+                event.key === 'Enter' && onClick();
+              }
+            }}
+            onKeyUp={event => {
+              if (onClick && event.key === ' ') {
                 onClick();
               }
             }}
