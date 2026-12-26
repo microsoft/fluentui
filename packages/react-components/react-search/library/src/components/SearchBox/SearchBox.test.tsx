@@ -177,6 +177,9 @@ describe('SearchBox', () => {
   it.each([
     ['an empty string', ''],
     ['false', false],
+    ['true', true],
+    ['an empty array', []],
+    ['an array that renders nothing', [null, false, '']],
   ])('keeps contentAfter collapsed on focus while the value is empty and its children are %s', (_, children) => {
     renderedComponent = render(<SearchBox contentAfter={{ children }} />);
     userEvent.click(getSearchBox());

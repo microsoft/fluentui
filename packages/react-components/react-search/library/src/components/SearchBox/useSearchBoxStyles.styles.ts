@@ -1,5 +1,6 @@
 'use client';
 
+import * as React from 'react';
 import { makeResetStyles, makeStyles, mergeClasses } from '@griffel/react';
 import type { SearchBoxSlots, SearchBoxState } from './SearchBox.types';
 import type { SlotClassNames } from '@fluentui/react-utilities';
@@ -123,7 +124,9 @@ export const useSearchBoxStyles_unstable = (state: SearchBoxState): SearchBoxSta
   // The slot keeps a render function under a symbol, not in `children`
   const hasContent =
     !!contentAfter &&
-    (!!contentAfter.children || contentAfter.children === 0 || SLOT_RENDER_FUNCTION_SYMBOL in contentAfter);
+    (SLOT_RENDER_FUNCTION_SYMBOL in contentAfter ||
+      // toArray leaves out null, undefined and booleans, which render nothing
+      React.Children.toArray(contentAfter.children).some(child => child !== ''));
   // An empty contentAfter still has padding, so it opens on focus only if it has something to show
   const showContentAfter = focused && ((hasValue && !!dismiss) || hasContent);
 
