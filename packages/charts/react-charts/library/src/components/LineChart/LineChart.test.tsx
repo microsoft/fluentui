@@ -1169,6 +1169,21 @@ describe('Axes of a chart without data', () => {
     expect(getYTickLabels(container, secondaryYAxis)).toEqual(['20', '30', '40', '50', '60']);
   });
 
+  it('Should end the secondary y-axis at 100 when its yMaxValue is undefined', () => {
+    const { container } = render(
+      <LineChart
+        data={emptyChartPoints}
+        xMinValue={0}
+        xMaxValue={100}
+        yMaxValue={40}
+        secondaryYScaleOptions={{ yMinValue: 20, yMaxValue: undefined }}
+      />,
+    );
+    const labels = getYTickLabels(container, secondaryYAxis);
+    expect(labels[0]).toBe('20');
+    expect(labels[labels.length - 1]).toBe('100');
+  });
+
   it('Should render a log secondary y-axis when its yMinValue is above 0', () => {
     const { container } = render(
       <LineChart

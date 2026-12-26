@@ -1922,7 +1922,10 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
       // As in CartesianChart, the secondary axis ends at 100 when it has no yMaxValue
       const secondaryYRange =
         secondaryYScaleOptions &&
-        _getYAxisRange({ yMaxValue: 100, ...secondaryYScaleOptions }, props.secondaryYScaleType);
+        _getYAxisRange(
+          { ...secondaryYScaleOptions, yMaxValue: secondaryYScaleOptions.yMaxValue ?? 100 },
+          props.secondaryYScaleType,
+        );
       return [getLine(yRange, false), ...(secondaryYRange ? [getLine(secondaryYRange, true)] : [])];
     }
 
