@@ -22,6 +22,7 @@ describe('useDisableBodyScroll', () => {
     first.disableBodyScroll();
     second.disableBodyScroll();
     expect(isScrollDisabled()).toBe(true);
+    expect(document.body.getBoundingClientRect).toHaveBeenCalledTimes(1);
 
     second.enableBodyScroll();
     second.enableBodyScroll();
