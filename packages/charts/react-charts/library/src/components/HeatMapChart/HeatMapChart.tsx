@@ -416,9 +416,12 @@ export const HeatMapChart: React.FunctionComponent<HeatMapChartProps> = React.fo
 
         return xAxisPoints;
       },
+      // _getOrderedXAxisLabels reads props.data and props.xAxisCategoryOrder.
       [
         _getFormattedLabelForXAxisDataPoint,
+        props.data,
         props.sortOrder,
+        props.xAxisCategoryOrder,
         props.xAxisDateFormatString,
         props.xAxisNumberFormatString,
       ],
@@ -446,9 +449,12 @@ export const HeatMapChart: React.FunctionComponent<HeatMapChartProps> = React.fo
 
         return yAxisPoints;
       },
+      // _getOrderedYAxisLabels reads props.data and props.yAxisCategoryOrder.
       [
         _getFormattedLabelForYAxisDataPoint,
+        props.data,
         props.sortOrder,
+        props.yAxisCategoryOrder,
         props.yAxisDateFormatString,
         props.yAxisNumberFormatString,
       ],
