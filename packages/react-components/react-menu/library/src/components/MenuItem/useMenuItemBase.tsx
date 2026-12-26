@@ -11,6 +11,7 @@ import type { ARIAButtonElement, ARIAButtonElementIntersection, ARIAButtonProps 
 import { useARIAButtonProps } from '@fluentui/react-aria';
 import { Enter, Space } from '@fluentui/keyboard-keys';
 import { useIsInMenuSplitGroup } from '../../contexts/menuSplitGroupContext';
+import { isRestingMouseMove } from '../../utils/isRestingMouseMove';
 
 /**
  * Base hook for MenuItem component, produces state required to render the component.
@@ -72,9 +73,8 @@ export const useMenuItemBase_unstable = (
           }
         }),
         onMouseMove: useEventCallback(event => {
-          if (event.currentTarget.ownerDocument.activeElement !== event.currentTarget) {
-            // The item is already under the pointer, so it needs no scrolling into view. Scrolling would move the list
-            // under the pointer, and in WebKit it can end a wheel scroll that has just started.
+          if (!isRestingMouseMove(event) && event.currentTarget.ownerDocument.activeElement !== event.currentTarget) {
+            // The item is already under the pointer. Scrolling it into view would move the list under the pointer.
             innerRef.current?.focus({ preventScroll: true });
           }
 
