@@ -45,10 +45,9 @@ export interface VerticalBarChartProps extends CartesianChartProps {
   lineLegendText?: string;
 
   /**
-   * color for the legend  of the line in the chart
-   * @default theme.yellow
+   * Color of the line, its points and its legend in the chart
+   * @default tokens.colorPaletteYellowForeground1
    */
-
   lineLegendColor?: string;
 
   /**
