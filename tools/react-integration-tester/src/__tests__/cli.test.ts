@@ -121,6 +121,41 @@ describe('cli', () => {
     expect(setupResult.cleanup).toHaveBeenCalledTimes(1);
   });
 
+  test('fails and cleans up when the prepared project has no command for a requested one', async () => {
+    const args: Required<Args> = {
+      react: 18,
+      configPath: '',
+      run: ['test', 'type-check'],
+      verbose: false,
+      cleanup: true,
+      cwd: process.cwd(),
+      prepareOnly: false,
+      projectId: '',
+      force: false,
+      noInstall: false,
+      installDeps: false,
+    };
+
+    const setupResult = {
+      projectPath: '/tmp/rit/project',
+      commands: { 'type-check': 'node tsc -p tsconfig.json' },
+      cleanup: jest.fn(),
+    };
+    const setupMock = jest.fn().mockResolvedValue(setupResult);
+    const runCmdMock = jest.fn().mockResolvedValue(undefined);
+
+    jest.doMock('../args', () => ({ parseArgs: jest.fn(() => args) }));
+    jest.doMock('../logger', () => ({ createLogger: jest.fn(() => logger) }));
+    jest.doMock('../setup', () => ({ setup: setupMock, installDepsForReactVersion: jest.fn() }));
+    jest.doMock('../shared', () => ({ runCmd: runCmdMock }));
+
+    const { cli } = await loadModule();
+
+    await expect(cli()).rejects.toThrow('The prepared project has no command for: test');
+    expect(runCmdMock).not.toHaveBeenCalled();
+    expect(setupResult.cleanup).toHaveBeenCalledTimes(1);
+  });
+
   test('--no-cleanup with projectId logs NOTE and skips cleanup', async () => {
     const args: Required<Args> = {
       react: 18,
