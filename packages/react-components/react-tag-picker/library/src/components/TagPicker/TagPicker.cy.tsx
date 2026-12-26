@@ -705,6 +705,36 @@ describe('TagPicker', () => {
         .should('have.attr', 'aria-labelledby')
         .and('contain', 'New Labelled By');
     });
+
+    it('should keep the label of its own that it gets when the label of the input changes', () => {
+      const Example = () => {
+        const [hasOwnLabel, setHasOwnLabel] = React.useState(false);
+
+        // In a timer, because React runs the passive effects of an update from a click at once
+        React.useEffect(() => {
+          const timeout = setTimeout(() => setHasOwnLabel(true), 100);
+          return () => clearTimeout(timeout);
+        }, []);
+
+        return (
+          <TagPicker>
+            <TagPickerControl
+              expandIcon={hasOwnLabel ? { 'aria-labelledby': 'own-label', children: <span /> } : undefined}
+            >
+              <TagPickerInput aria-label={hasOwnLabel ? 'Vegetables' : 'Fruit'} />
+            </TagPickerControl>
+            <TagPickerList>
+              <TagPickerOption value="apple">Apple</TagPickerOption>
+            </TagPickerList>
+          </TagPicker>
+        );
+      };
+      mount(<Example />);
+
+      cy.get(`.${tagPickerControlClassNames.expandIcon}`).should('have.attr', 'aria-label', 'Open Fruit');
+      cy.get('[role="combobox"]').should('have.attr', 'aria-label', 'Vegetables');
+      cy.get(`.${tagPickerControlClassNames.expandIcon}`).should('have.attr', 'aria-labelledby', 'own-label');
+    });
   });
 
   it('should not render popover when "noPopover"', () => {
