@@ -270,6 +270,7 @@ export class CartesianChartBase
             this.props.chartType,
             culture,
             this.props.xScaleType,
+            this._isRtl,
           ));
           break;
         case XAxisTypes.DateAxis:
@@ -299,6 +300,7 @@ export class CartesianChartBase
             this.props.chartType,
             culture,
             this.props.xScaleType,
+            this._isRtl,
           ));
       }
       this._xScale = xScale;

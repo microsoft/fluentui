@@ -275,10 +275,10 @@ export function createNumericXAxis(
   } = xAxisParams;
   const dStartValue = domainNRangeValues.dStartValue as number;
   const dEndValue = domainNRangeValues.dEndValue as number;
-  const finalXmin = xAxisParams.xMinValue !== undefined ? Math.min(dStartValue, xAxisParams.xMinValue) : dStartValue;
-  const finalXmax = xAxisParams.xMaxValue !== undefined ? Math.max(dEndValue, xAxisParams.xMaxValue) : dEndValue;
+  const finalXmin = Math.min(dStartValue, dEndValue, xAxisParams.xMinValue ?? Infinity);
+  const finalXmax = Math.max(dStartValue, dEndValue, xAxisParams.xMaxValue ?? -Infinity);
   const xAxisScale = createNumericScale(scaleType)
-    .domain([finalXmin, finalXmax])
+    .domain(_useRtl ? [finalXmax, finalXmin] : [finalXmin, finalXmax])
     .range([domainNRangeValues.rStartValue, domainNRangeValues.rEndValue]);
   showRoundOffXTickValues && xAxisScale.nice();
 
