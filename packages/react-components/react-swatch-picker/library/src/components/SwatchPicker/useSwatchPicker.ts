@@ -101,8 +101,8 @@ export const useSwatchPicker_unstable = (
   return {
     ...baseState,
     root: {
-      ...baseState.root,
       ...(focusMode === 'arrow' ? focusAttributes : {}),
+      ...baseState.root,
     },
     size,
     shape,
