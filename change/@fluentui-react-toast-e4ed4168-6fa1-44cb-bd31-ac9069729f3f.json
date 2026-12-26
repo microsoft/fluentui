@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: leave Delete and the arrow keys to a text field inside a toast",
+  "packageName": "@fluentui/react-toast",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
