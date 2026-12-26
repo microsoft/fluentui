@@ -908,9 +908,6 @@ export const SankeyChart: React.FunctionComponent<SankeyChartProps> = React.forw
   };
 
   const _onFocusLink = (focusEvent: React.FocusEvent<SVGElement>, singleLink: SLink, from: string): void => {
-    // There is a big difference in how "Tab" and the "Arrow keys" are handled in this diagram.
-    // In particular, I would expect the "Down" key to be like "Tab", but it jumps a little wildly. I'm not sure
-    // if this behavior is an accessiblity violation, but it we might want to investigate it.
     focusEvent.persist();
     _onCloseCallout();
     const boundingRect = focusEvent.currentTarget.getBoundingClientRect();
@@ -1142,11 +1139,8 @@ export const SankeyChart: React.FunctionComponent<SankeyChartProps> = React.forw
     return (
       <div className={classes.root} ref={chartContainer} onMouseLeave={_onCloseCallout}>
         {/*
-        - The nodes and links are in the document column by column: the nodes of a column from top to bottom,
-        then the links that start at that column. With axis 'both', Down and Right move the focus to the next of
-        them and Up and Left to the previous one, so either pair of arrow keys reaches every node and link.
-        - Grid navigation is not used because it goes by position and expects the elements row by row. With the
-        column by column order, the arrow keys then skip nodes and links and can leave some of them out of reach.
+        - The nodes and links are in the document column by column. Grid navigation expects rows and skips some of them,
+        so both pairs of arrow keys follow the document order.
         */}
         <div className={classes.chartWrapper} {..._arrowNavigationAttributes}>
           <svg
