@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: move the Portal when the mount node of its context changes",
+  "packageName": "@fluentui/react-portal",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

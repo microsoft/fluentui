@@ -7,7 +7,7 @@ import {
   usePortalMountNode as usePortalMountNodeContext,
 } from '@fluentui/react-shared-contexts';
 import { mergeClasses } from '@griffel/react';
-import { useFocusVisible } from '@fluentui/react-tabster';
+import { applyFocusVisiblePolyfill } from '@fluentui/react-tabster';
 
 import { usePortalMountNodeStylesStyles } from './usePortalMountNodeStyles.styles';
 
@@ -26,11 +26,23 @@ type UseElementFactoryOptions = {
   className: string;
   dir: string;
   disabled: boolean | undefined;
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
-  focusVisibleRef: React.MutableRefObject<HTMLElement | null>;
   targetNode: HTMLElement | ShadowRoot | undefined;
+  targetWindow: Window | null | undefined;
 };
 type UseElementFactory = (options: UseElementFactoryOptions) => HTMLDivElement | null;
+
+/**
+ * Applies the focus visible polyfill to the element of a portal.
+ *
+ * Heads up! Call it before the effect that removes the element. Its cleanup still needs the element, and would create it again.
+ */
+const usePortalFocusVisible = (element: HTMLDivElement | null, targetWindow: Window | null | undefined) => {
+  React.useEffect(() => {
+    if (element && targetWindow) {
+      return applyFocusVisiblePolyfill(element, targetWindow);
+    }
+  }, [element, targetWindow]);
+};
 
 /**
  * Legacy element factory for React 17 and below. It's not safe for concurrent rendering.
@@ -38,7 +50,7 @@ type UseElementFactory = (options: UseElementFactoryOptions) => HTMLDivElement |
  * Creates a new element on a "document.body" to mount portals.
  */
 const useLegacyElementFactory: UseElementFactory = options => {
-  const { className, dir, focusVisibleRef, targetNode } = options;
+  const { className, dir, targetNode, targetWindow } = options;
 
   const targetElement = React.useMemo(() => {
     if (targetNode === undefined || options.disabled) {
@@ -67,10 +79,9 @@ const useLegacyElementFactory: UseElementFactory = options => {
     targetElement.className = className;
     targetElement.setAttribute('dir', dir);
     targetElement.setAttribute('data-portal-node', 'true');
+  }, [className, dir, targetElement]);
 
-    // eslint-disable-next-line react-hooks/refs
-    focusVisibleRef.current = targetElement;
-  }, [className, dir, targetElement, focusVisibleRef]);
+  usePortalFocusVisible(targetElement, targetWindow);
 
   React.useEffect(() => {
     return () => {
@@ -81,17 +92,14 @@ const useLegacyElementFactory: UseElementFactory = options => {
   return targetElement;
 };
 
-const initializeElementFactory = () => {
+const initializeElementFactory = (targetRoot: HTMLElement | ShadowRoot, elements: Set<HTMLDivElement>) => {
   let currentElement: HTMLDivElement | undefined = undefined;
 
-  function get(targetRoot: HTMLElement | ShadowRoot, forceCreation: boolean): HTMLDivElement | undefined {
-    if (currentElement) {
-      return currentElement;
-    }
-
-    if (forceCreation) {
+  function get(forceCreation: boolean): HTMLDivElement | undefined {
+    if (!currentElement && forceCreation) {
       currentElement = targetRoot.ownerDocument.createElement('div');
       targetRoot.appendChild(currentElement);
+      elements.add(currentElement);
     }
 
     return currentElement;
@@ -100,6 +108,7 @@ const initializeElementFactory = () => {
   function dispose() {
     if (currentElement) {
       currentElement.remove();
+      elements.delete(currentElement);
       currentElement = undefined;
     }
   }
@@ -108,6 +117,19 @@ const initializeElementFactory = () => {
     get,
     dispose,
   };
+};
+
+/**
+ * React adds its event listeners to the element of a new target while it renders, and that creates the element. If something
+ * suspends, React can give up that render and start again with another proxy and another element. No effect runs for the first one.
+ */
+const removeUnusedElements = (elements: Set<HTMLDivElement>, usedElement?: HTMLDivElement) => {
+  elements.forEach(element => {
+    if (element !== usedElement && element.childNodes.length === 0) {
+      element.remove();
+      elements.delete(element);
+    }
+  });
 };
 
 /**
@@ -120,12 +142,19 @@ const initializeElementFactory = () => {
 const useModernElementFactory: UseElementFactory = options => {
   'use no memo'; // justified: compiler would optimize dispose — manual opt-out to preserve runtime behavior
 
-  const { className, dir, focusVisibleRef, targetNode } = options;
+  const { className, dir, targetNode, targetWindow } = options;
 
-  const [elementFactory] = React.useState(initializeElementFactory);
+  const [elements] = React.useState(() => new Set<HTMLDivElement>());
+
+  // Heads up!
+  // Each proxy needs its own element. The event listeners of React work only with the proxy that they were added to.
+  const elementFactory = React.useMemo(
+    () => (targetNode === undefined || options.disabled ? null : initializeElementFactory(targetNode, elements)),
+    [elements, targetNode, options.disabled],
+  );
 
   const elementProxy = React.useMemo(() => {
-    if (targetNode === undefined || options.disabled) {
+    if (!elementFactory) {
       return null;
     }
 
@@ -143,7 +172,7 @@ const useModernElementFactory: UseElementFactory = options => {
         // Heads up!
         // We intercept the `remove()` method to remove the mount node only when portal has been unmounted already.
         if (property === 'remove') {
-          const targetElement = elementFactory.get(targetNode, false);
+          const targetElement = elementFactory.get(false);
 
           if (targetElement) {
             // If the mountElement has children, the portal is still mounted, otherwise we can dispose of it
@@ -159,7 +188,7 @@ const useModernElementFactory: UseElementFactory = options => {
           };
         }
 
-        const targetElement = elementFactory.get(targetNode, true);
+        const targetElement = elementFactory.get(true);
         const targetProperty = targetElement ? targetElement[property] : undefined;
 
         if (typeof targetProperty === 'function') {
@@ -172,12 +201,10 @@ const useModernElementFactory: UseElementFactory = options => {
       set(_, property: keyof HTMLDivElement | '_virtual' | 'focusVisible', value) {
         const ignoredProperty = property === '_virtual' || property === 'focusVisible';
 
-        // We should use the `elementFactory.get(targetNode, !ignoredProperty)`,
+        // We should use the `elementFactory.get(!ignoredProperty)`,
         // but TypeScript requires a literal `true` or `false` for the overload signature.
         // This workaround ensures the correct overload is called and avoids TypeScript errors.
-        const targetElement = ignoredProperty
-          ? elementFactory.get(targetNode, false)
-          : elementFactory.get(targetNode, true);
+        const targetElement = ignoredProperty ? elementFactory.get(false) : elementFactory.get(true);
 
         if (ignoredProperty && !targetElement) {
           // We ignore the `_virtual` and `focusVisible` properties to avoid conflicts with the proxy
@@ -192,7 +219,7 @@ const useModernElementFactory: UseElementFactory = options => {
         return false;
       },
     });
-  }, [elementFactory, targetNode, options.disabled]);
+  }, [elementFactory]);
 
   useInsertionEffect!(() => {
     if (!elementProxy) {
@@ -205,19 +232,24 @@ const useModernElementFactory: UseElementFactory = options => {
     elementProxy.setAttribute('dir', dir);
     elementProxy.setAttribute('data-portal-node', 'true');
 
-    focusVisibleRef.current = elementProxy;
-
     return () => {
       elementProxy.classList.remove(...classesToApply);
       elementProxy.removeAttribute('dir');
     };
-  }, [className, dir, elementProxy, focusVisibleRef]);
+  }, [className, dir, elementProxy]);
+
+  usePortalFocusVisible(elementProxy, targetWindow);
 
   React.useEffect(() => {
     return () => {
       elementProxy?.remove();
     };
   }, [elementProxy]);
+
+  React.useEffect(() => {
+    removeUnusedElements(elements, elementFactory?.get(false));
+  }, [elements, elementFactory]);
+  React.useEffect(() => () => removeUnusedElements(elements), [elements]);
 
   return elementProxy;
 };
@@ -242,18 +274,16 @@ export const usePortalMountNode = (options: UsePortalMountNodeOptions): HTMLElem
   const { targetDocument, dir } = useFluent();
   const mountNode = usePortalMountNodeContext();
 
-  // eslint-disable-next-line @typescript-eslint/no-deprecated
-  const focusVisibleRef = useFocusVisible<HTMLDivElement>() as React.MutableRefObject<HTMLElement | null>;
   const classes = usePortalMountNodeStylesStyles();
   const themeClassName = useThemeClassName();
 
   const factoryOptions: UseElementFactoryOptions = {
     dir,
     disabled: options.disabled,
-    focusVisibleRef,
 
     className: mergeClasses(themeClassName, classes.root, options.className),
     targetNode: mountNode ?? targetDocument?.body,
+    targetWindow: targetDocument?.defaultView,
   };
 
   return useElementFactory(factoryOptions);
