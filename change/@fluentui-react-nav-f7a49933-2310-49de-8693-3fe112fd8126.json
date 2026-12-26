@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: nav items skip their selection and hover fades when the user asks for reduced motion",
+  "packageName": "@fluentui/react-nav",
+  "email": "171317405+jakesalvesen@users.noreply.github.com",
+  "dependentChangeType": "patch"
+}
