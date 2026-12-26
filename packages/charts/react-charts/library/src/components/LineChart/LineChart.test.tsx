@@ -1098,7 +1098,7 @@ describe('Axes of a chart without data', () => {
     const { container } = render(
       <LineChart data={emptyChartPoints} tickValues={[0, 25, 50, 75, 100]} yMaxValue={40} />,
     );
-    expect(container.querySelectorAll(emptyChartLabel)).toHaveLength(0);
+    expect(container.querySelectorAll(emptyChartLabel)).toHaveLength(1);
     expect(getTickLabels(container, 'x')).toEqual(['0', '25', '50', '75', '100']);
     expect(getTickLabels(container, 'y')).toEqual(['0', '10', '20', '30', '40']);
   });
@@ -1120,7 +1120,7 @@ describe('Axes of a chart without data', () => {
       new Date('2020-03-05T00:00:00.000Z'),
     ];
     const { container } = render(<LineChart data={emptyChartPoints} tickValues={tickValues} yMaxValue={40} />);
-    expect(container.querySelectorAll(emptyChartLabel)).toHaveLength(0);
+    expect(container.querySelectorAll(emptyChartLabel)).toHaveLength(1);
     expect(getTicks(container, 'x')).toHaveLength(3);
     expect(getChartLabel(container)).toContain('The X axis displays time');
   });
@@ -1129,7 +1129,7 @@ describe('Axes of a chart without data', () => {
     const { container } = render(
       <LineChart data={lineWithoutPoints} tickValues={[0, 25, 50, 75, 100]} yMaxValue={40} />,
     );
-    expect(container.querySelectorAll(emptyChartLabel)).toHaveLength(0);
+    expect(container.querySelectorAll(emptyChartLabel)).toHaveLength(1);
     expect(getTickLabels(container, 'x')).toEqual(['0', '25', '50', '75', '100']);
   });
 
@@ -1145,7 +1145,7 @@ describe('Axes of a chart without data', () => {
       />,
     );
     const yLabels = getTickLabels(container, 'y');
-    expect(container.querySelectorAll(emptyChartLabel)).toHaveLength(0);
+    expect(container.querySelectorAll(emptyChartLabel)).toHaveLength(1);
     expect(yLabels[0]).toBe('1');
     expect(yLabels[yLabels.length - 1]).toBe('1k');
   });
@@ -1185,17 +1185,23 @@ describe('Axes of a chart without data', () => {
     expect(labels[labels.length - 1]).toBe('100');
   });
 
-  it.each([
-    ['there are no lines', emptyChartPoints],
-    ['the lines have no data points', lineWithoutPoints],
-  ])('Should say in the chart label that there is no data when %s', (_name, data) => {
-    const { container } = render(<LineChart data={data} tickValues={[0, 25, 50, 75, 100]} yMaxValue={40} />);
-    expect(getChartLabel(container)).toContain('Graph has no data to display');
-  });
+  it('Should give the y-axis the same ticks as a chart with a line', () => {
+    const rangeProps = { xMinValue: 0, xMaxValue: 100, yMaxValue: 1 };
+    const line = {
+      legend: 'metaData1',
+      data: [
+        { x: 0, y: 0 },
+        { x: 100, y: 1 },
+      ],
+      color: 'red',
+    };
+    const empty = render(<LineChart data={emptyChartPoints} {...rangeProps} />).container;
+    const filled = render(
+      <LineChart data={{ chartTitle: 'LineChart', lineChartData: [line] }} {...rangeProps} />,
+    ).container;
 
-  it('Should not say in the chart label that there is no data when there is data', () => {
-    const { container } = render(<LineChart data={basicChartPoints} xMinValue={0} xMaxValue={100} yMaxValue={100} />);
-    expect(getChartLabel(container)).not.toContain('Graph has no data to display');
+    expect(getTickLabels(empty, 'y').length).toBeGreaterThan(2);
+    expect(getTickLabels(empty, 'y')).toEqual(getTickLabels(filled, 'y'));
   });
 
   it('Should render a legend list only when there is a legend to show', () => {

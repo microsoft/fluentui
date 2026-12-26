@@ -151,6 +151,7 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
     let _isXAxisDateType: boolean = false;
     let _isScatterPolar: boolean = false;
     let _points: LineChartDataWithIndex[] = _injectIndexPropertyInLineChartData(props.data.lineChartData);
+    let _axisLines: LineChartPoints[] = [];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let _xAxisScale: any = '';
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -232,23 +233,15 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
       barWidth: number,
       tickValues: Date[] | number[] | undefined,
     ) {
-      const xRange = _isChartEmpty() ? _getXAxisRangeFromProps() : undefined;
-      if (xRange) {
-        // createNumericXAxis applies xMinValue and xMaxValue without RTL handling, so a numeric range is
-        // only reversed for RTL when neither of them is set.
-        const isReversed =
-          isRTL &&
-          (xAxisType !== XAxisTypes.NumericAxis || (props.xMinValue === undefined && props.xMaxValue === undefined));
-        const [dStartValue, dEndValue] = isReversed ? [xRange[1], xRange[0]] : xRange;
-        return { dStartValue, dEndValue, rStartValue: margins.left!, rEndValue: width - margins.right! };
-      }
       let domainNRangeValue: IDomainNRange;
       if (xAxisType === XAxisTypes.NumericAxis) {
+        // createNumericXAxis applies xMinValue and xMaxValue without RTL handling
+        const hasOwnXRange = _isChartEmpty() && (props.xMinValue !== undefined || props.xMaxValue !== undefined);
         domainNRangeValue = domainRangeOfNumericForAreaLineScatterCharts(
           points,
           margins,
           width,
-          isRTL,
+          isRTL && !hasOwnXRange,
           props.xScaleType,
           _hasMarkersMode,
           props.xMinValue,
@@ -329,12 +322,6 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
       yAxisType?: YAxisType,
       useSecondaryYScale?: boolean,
     ): { startValue: number; endValue: number } {
-      // A chart without data points takes the range of each y-axis from the props.
-      const getYAxisRange = useSecondaryYScale ? _getSecondaryYAxisRangeFromProps : _getYAxisRangeFromProps;
-      const yRange = _isChartEmpty() ? getYAxisRange() : undefined;
-      if (yRange) {
-        return { startValue: yRange[0], endValue: yRange[1] };
-      }
       const { startValue, endValue } = findNumericMinMaxOfY(
         points,
         yAxisType,
@@ -1406,9 +1393,7 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
         _colorFillBars.current = props.colorFillBars!;
       }
 
-      // The bars reach up to the highest y value. Without data points, that is the top of the y range from the props.
-      const yRange = _isChartEmpty() ? _getYAxisRangeFromProps() : undefined;
-      const yMinMaxValues = yRange ? { startValue: yRange[0], endValue: yRange[1] } : findNumericMinMaxOfY(_points);
+      const yMinMaxValues = findNumericMinMaxOfY(_axisLines.length ? _axisLines : _points);
       const FILL_Y_PADDING = 3;
       for (let i = 0; i < _colorFillBars.current.length; i++) {
         const colorFillBar = _colorFillBars.current[i];
@@ -1813,7 +1798,7 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
 
       if (
         areAllColorFillBarLegendsSelected &&
-        ((props.data && props.data.lineChartData!.length === selectedLegendPoints.length) || !props.data)
+        ((props.data && (props.data.lineChartData?.length ?? 0) === selectedLegendPoints.length) || !props.data)
       ) {
         // Clear all legends if all legends, including line legends, are selected
         // Or clear all legends if all legends are selected and there is no line data
@@ -1873,12 +1858,7 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
 
     function _getChartTitle(): string {
       const { chartTitle, lineChartData } = props.data;
-      return (
-        (chartTitle ? `${chartTitle}. ` : '') +
-        `Line chart with ${lineChartData?.length || 0} lines. ` +
-        // The empty axes replace the hidden element that carries this message when nothing is drawn.
-        (_isChartEmpty() ? 'Graph has no data to display. ' : '')
-      );
+      return (chartTitle ? `${chartTitle}. ` : '') + `Line chart with ${lineChartData?.length || 0} lines. `;
     }
 
     function _isChartEmpty(): boolean {
@@ -1914,38 +1894,50 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
       return start !== undefined && end !== undefined && start < end ? [start, end] : undefined;
     }
 
-    /** The y-axis range that yMinValue and yMaxValue define on their own. Both count as 0 when they are not set. */
-    function _getYAxisRangeFromProps(): [number, number] | undefined {
-      const { yMinValue = 0, yMaxValue = 0 } = props;
-      return yMinValue < yMaxValue && isValidDomainValue(yMinValue, props.yScaleType)
-        ? [yMinValue, yMaxValue]
-        : undefined;
+    /** The range that a y-axis gets from its own options. Both ends count as 0 when they are not set. */
+    function _getYAxisRange(
+      { yMinValue = 0, yMaxValue = 0 }: { yMinValue?: number; yMaxValue?: number },
+      scaleType: LineChartProps['yScaleType'],
+    ): [number, number] | undefined {
+      return yMinValue < yMaxValue && isValidDomainValue(yMinValue, scaleType) ? [yMinValue, yMaxValue] : undefined;
     }
 
     /**
-     * The range of the secondary y-axis that secondaryYScaleOptions defines on its own. Its yMinValue counts as 0
-     * and its yMaxValue as 100 when they are not set, as in CartesianChart.
+     * Without data points, the axes are drawn around this invisible line. It goes from corner to corner of the ranges
+     * that the props give to both of them. A secondary y-axis gets a line of its own.
      */
-    function _getSecondaryYAxisRangeFromProps(): [number, number] | undefined {
-      const { yMinValue = 0, yMaxValue = 100 } = props.secondaryYScaleOptions ?? {};
-      return yMinValue < yMaxValue && isValidDomainValue(yMinValue, props.secondaryYScaleType)
-        ? [yMinValue, yMaxValue]
-        : undefined;
-    }
+    function _getAxisLines(): LineChartPoints[] {
+      const { secondaryYScaleOptions } = props;
+      const xRange = _getXAxisRangeFromProps();
+      const yRange = _getYAxisRange(props, props.yScaleType);
+      if (!xRange || !yRange) {
+        return [];
+      }
 
-    /** A chart without data points still draws its axes when the props give both of them a range. */
-    function _hasAxesWithoutData(): boolean {
-      return _isChartEmpty() && !!_getXAxisRangeFromProps() && !!_getYAxisRangeFromProps();
+      const getLine = (range: [number, number], useSecondaryYScale: boolean) => ({
+        legend: '',
+        useSecondaryYScale,
+        data: xRange.map((x, index) => ({ x, y: range[index] })),
+      });
+      // As in CartesianChart, the secondary axis ends at 100 when it has no yMaxValue
+      const secondaryYRange =
+        secondaryYScaleOptions &&
+        _getYAxisRange({ yMaxValue: 100, ...secondaryYScaleOptions }, props.secondaryYScaleType);
+      return [getLine(yRange, false), ...(secondaryYRange ? [getLine(secondaryYRange, true)] : [])];
     }
 
     const { legendProps, tickValues, tickFormat, eventAnnotationProps } = props;
     _points = _injectIndexPropertyInLineChartData(props.data.lineChartData);
 
-    _isXAxisDateType = _isChartEmpty() ? _getXAxisRangeFromProps()?.[0] instanceof Date : getXAxisType(_points);
-    let points = _points;
+    _axisLines = _isChartEmpty() ? _getAxisLines() : [];
+    _isXAxisDateType = getXAxisType(_axisLines.length ? _axisLines : _points);
+    let points: LineChartPoints[] = _points;
     if (legendProps && !!legendProps.canSelectMultipleLegends) {
-      points = selectedLegendPoints.length >= 1 && !_isChartEmpty() ? selectedLegendPoints : _points;
+      points = selectedLegendPoints.length >= 1 ? selectedLegendPoints : _points;
       calloutPointsRef.current = calloutData(points);
+    }
+    if (_axisLines.length) {
+      points = _axisLines;
     }
 
     let legendBars = null;
@@ -1991,68 +1983,78 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
       tickFormat,
     };
 
-    return !_isChartEmpty() || _hasAxesWithoutData() ? (
-      <CartesianChart
-        {...props}
-        chartTitle={_getChartTitle()}
-        points={points}
-        chartType={ChartTypes.LineChart}
-        calloutProps={calloutProps}
-        tickParams={tickParams}
-        legendBars={legendBars}
-        createYAxis={createNumericYAxis}
-        getmargins={_getMargins}
-        getMinMaxOfYAxis={_getNumericMinMaxOfY}
-        getGraphData={_initializeLineChartData}
-        xAxisType={_isXAxisDateType ? XAxisTypes.DateAxis : XAxisTypes.NumericAxis}
-        {...(_isScatterPolar ? { yMaxValue: 1, yMinValue: -1 } : {})}
-        getDomainNRangeValues={_getDomainNRangeValues}
-        createStringYAxis={createStringYAxis}
-        onChartMouseLeave={_dismissCallout}
-        onChartBlur={_dismissCallout}
-        enableFirstRenderOptimization={props.enablePerfOptimization && _firstRenderOptimization}
-        componentRef={cartesianChartRef}
-        children={(props: ChildProps) => {
-          _xAxisScale = props.xScale!;
-          _yScalePrimary = props.yScalePrimary!;
-          _yScaleSecondary = props.yScaleSecondary;
-          return (
-            <>
-              <g>
-                <line
-                  x1={0}
-                  y1={0}
-                  x2={0}
-                  y2={props.containerHeight}
-                  stroke={'#323130'}
-                  id={_verticalLine}
-                  visibility={'hidden'}
-                  strokeDasharray={'5,5'}
-                />
-                {props.optimizeLargeData ? (
-                  <rect id={_rectId} width={props.containerWidth} height={props.containerHeight} fill={'transparent'} />
-                ) : (
-                  <></>
-                )}
-                <g>
-                  {_renderedColorFillBars}
-                  {lines}
-                </g>
-                {eventAnnotationProps && (
-                  <EventsAnnotation
-                    {...eventAnnotationProps}
-                    scale={props.xScale!}
-                    chartYTop={margins.top! + eventLabelHeight}
-                    chartYBottom={props.containerHeight! - 35}
-                  />
-                )}
-              </g>
-            </>
-          );
-        }}
-      />
-    ) : (
-      <div id={_emptyChartId} role={'alert'} style={{ opacity: '0' }} aria-label={'Graph has no data to display'} />
+    return (
+      <>
+        {_isChartEmpty() && (
+          <div id={_emptyChartId} role={'alert'} style={{ opacity: '0' }} aria-label={'Graph has no data to display'} />
+        )}
+        {(!_isChartEmpty() || _axisLines.length > 0) && (
+          <CartesianChart
+            {...props}
+            chartTitle={_getChartTitle()}
+            points={points}
+            chartType={ChartTypes.LineChart}
+            calloutProps={calloutProps}
+            tickParams={tickParams}
+            legendBars={legendBars}
+            createYAxis={createNumericYAxis}
+            getmargins={_getMargins}
+            getMinMaxOfYAxis={_getNumericMinMaxOfY}
+            getGraphData={_initializeLineChartData}
+            xAxisType={_isXAxisDateType ? XAxisTypes.DateAxis : XAxisTypes.NumericAxis}
+            {...(_isScatterPolar ? { yMaxValue: 1, yMinValue: -1 } : {})}
+            getDomainNRangeValues={_getDomainNRangeValues}
+            createStringYAxis={createStringYAxis}
+            onChartMouseLeave={_dismissCallout}
+            onChartBlur={_dismissCallout}
+            enableFirstRenderOptimization={props.enablePerfOptimization && _firstRenderOptimization}
+            componentRef={cartesianChartRef}
+            children={(props: ChildProps) => {
+              _xAxisScale = props.xScale!;
+              _yScalePrimary = props.yScalePrimary!;
+              _yScaleSecondary = props.yScaleSecondary;
+              return (
+                <>
+                  <g>
+                    <line
+                      x1={0}
+                      y1={0}
+                      x2={0}
+                      y2={props.containerHeight}
+                      stroke={'#323130'}
+                      id={_verticalLine}
+                      visibility={'hidden'}
+                      strokeDasharray={'5,5'}
+                    />
+                    {props.optimizeLargeData ? (
+                      <rect
+                        id={_rectId}
+                        width={props.containerWidth}
+                        height={props.containerHeight}
+                        fill={'transparent'}
+                      />
+                    ) : (
+                      <></>
+                    )}
+                    <g>
+                      {_renderedColorFillBars}
+                      {lines}
+                    </g>
+                    {eventAnnotationProps && (
+                      <EventsAnnotation
+                        {...eventAnnotationProps}
+                        scale={props.xScale!}
+                        chartYTop={margins.top! + eventLabelHeight}
+                        chartYBottom={props.containerHeight! - 35}
+                      />
+                    )}
+                  </g>
+                </>
+              );
+            }}
+          />
+        )}
+      </>
     );
   },
 );
