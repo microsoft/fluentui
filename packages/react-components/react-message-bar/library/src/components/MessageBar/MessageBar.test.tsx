@@ -399,22 +399,27 @@ describe('MessageBar', () => {
       expect(getGroup(container).getAttribute('aria-labelledby')).toBe('own-id');
     });
 
-    it('should point at the MessageBarTitle in a custom MessageBar that does not pass registerTitle', () => {
+    it('should follow the MessageBarTitle in a custom MessageBar that does not pass registerTitle', () => {
       const CustomMessageBar = React.forwardRef<HTMLDivElement, MessageBarProps>((props, ref) => {
         const state = useMessageBar_unstable(props, ref);
         const { layout, actionsRef, bodyRef, titleId } = state;
 
         return renderMessageBar_unstable(state, { messageBar: { layout, actionsRef, bodyRef, titleId } });
       });
-      const { container, getByText } = render(
+      const getMessageBar = (title?: React.ReactNode) => (
         <CustomMessageBar>
-          <MessageBarBody>
-            <MessageBarTitle>Title</MessageBarTitle>Body
-          </MessageBarBody>
-        </CustomMessageBar>,
+          <MessageBarBody>{title}Body</MessageBarBody>
+        </CustomMessageBar>
       );
+      const { container, getByText, rerender } = render(getMessageBar(<MessageBarTitle>Title</MessageBarTitle>));
 
       expect(getByText('Title').id).not.toBe('');
+      expect(getGroup(container).getAttribute('aria-labelledby')).toBe(getByText('Title').id);
+
+      rerender(getMessageBar());
+      expect(getGroup(container).hasAttribute('aria-labelledby')).toBe(false);
+
+      rerender(getMessageBar(<MessageBarTitle>Title</MessageBarTitle>));
       expect(getGroup(container).getAttribute('aria-labelledby')).toBe(getByText('Title').id);
     });
 

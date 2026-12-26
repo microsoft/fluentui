@@ -89,10 +89,10 @@ export const useMessageBarBase_unstable = (
   }, []);
 
   // The layout effect of the title runs before this one. A context value without registerTitle can't register the
-  // title, so look for it in the body.
+  // title, so look for it in the body when the children change.
   useIsomorphicLayoutEffect(() => {
     setLabelId(registeredId.current ?? findTitle(bodyRef.current, titleId)?.id);
-  }, [titleId]);
+  }, [props.children, titleId]);
 
   React.useEffect(() => {
     const bodyMessage = getBodyMessage(bodyRef.current, registeredId.current ?? titleId);
