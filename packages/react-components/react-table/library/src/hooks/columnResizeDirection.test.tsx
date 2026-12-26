@@ -32,28 +32,33 @@ describe('column resizing', () => {
   });
 
   it.each([
-    ['ltr', 130, 120, 80],
-    ['rtl', 70, 80, 120],
-  ] as const)('follows the pointer and the arrow keys in %s', (dir, dragged, afterRight, afterLeft) => {
-    const { getByRole, getByTestId } = render(
-      <FluentProvider dir={dir}>
-        <Example />
-      </FluentProvider>,
-    );
-    const handle = getByTestId('handle');
+    ['ltr', 130, 120, 80, 105],
+    ['rtl', 70, 80, 120, 95],
+  ] as const)(
+    'follows the pointer and the arrow keys in %s',
+    (dir, dragged, afterRight, afterLeft, afterShiftRight) => {
+      const { getByRole, getByTestId } = render(
+        <FluentProvider dir={dir}>
+          <Example />
+        </FluentProvider>,
+      );
+      const handle = getByTestId('handle');
 
-    fireEvent.mouseDown(handle, { clientX: 200 });
-    fireEvent.mouseMove(document, { clientX: 230 });
-    act(() => {
-      jest.runAllTimers();
-    });
-    fireEvent.mouseUp(document);
-    expect(setColumnWidth).toHaveBeenLastCalledWith(expect.anything(), { columnId: 'name', width: dragged });
+      fireEvent.mouseDown(handle, { clientX: 200 });
+      fireEvent.mouseMove(document, { clientX: 230 });
+      act(() => {
+        jest.runAllTimers();
+      });
+      fireEvent.mouseUp(document);
+      expect(setColumnWidth).toHaveBeenLastCalledWith(expect.anything(), { columnId: 'name', width: dragged });
 
-    userEvent.click(getByRole('button'));
-    userEvent.keyboard('{arrowright}');
-    expect(setColumnWidth).toHaveBeenLastCalledWith(expect.anything(), { columnId: 'name', width: afterRight });
-    userEvent.keyboard('{arrowleft}');
-    expect(setColumnWidth).toHaveBeenLastCalledWith(expect.anything(), { columnId: 'name', width: afterLeft });
-  });
+      userEvent.click(getByRole('button'));
+      userEvent.keyboard('{arrowright}');
+      expect(setColumnWidth).toHaveBeenLastCalledWith(expect.anything(), { columnId: 'name', width: afterRight });
+      userEvent.keyboard('{arrowleft}');
+      expect(setColumnWidth).toHaveBeenLastCalledWith(expect.anything(), { columnId: 'name', width: afterLeft });
+      userEvent.keyboard('{shift}{arrowright}{/shift}');
+      expect(setColumnWidth).toHaveBeenLastCalledWith(expect.anything(), { columnId: 'name', width: afterShiftRight });
+    },
+  );
 });
