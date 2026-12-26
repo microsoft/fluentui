@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: leave the focus in another field that is clicked while the calendar is open, return it to the input after Escape, and call onSelectDate once when the app moves the focus in it",
+  "packageName": "@fluentui/react-datepicker-compat",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
