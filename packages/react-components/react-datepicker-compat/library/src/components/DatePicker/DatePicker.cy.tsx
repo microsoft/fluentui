@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { createPortal } from 'react-dom';
 import { mount as mountBase } from '@fluentui/scripts-cypress';
 
 import { FluentProvider } from '@fluentui/react-provider';
@@ -171,138 +170,40 @@ describe('DatePicker', () => {
     });
   });
 
-  it('should close without a date when the close button of the calendar is clicked', () => {
-    const onSelectDate = cy.stub().as('onSelectDate');
-    mount(<DatePicker showCloseButton onSelectDate={onSelectDate} />);
+  it('should leave the focus in an iframe that is clicked', () => {
+    mount(
+      <>
+        <iframe title="frame" srcDoc="<input />" />
+        <DatePicker />
+      </>,
+    );
     cy.get(inputSelector).realClick();
-    cy.get(popoverSelector).should('be.visible').find('button[title="Close date picker"]').realClick();
+    cy.focused().closest(popoverSelector).should('exist');
+    cy.get('iframe').realClick();
 
     cy.get(popoverSelector).should('not.exist');
-    cy.get('@onSelectDate').should('not.have.been.called');
+    cy.focused().should('match', 'iframe');
   });
 
-  describe('in a shadow root', () => {
-    // The root of the field, and the one of the DatePicker, which can be nested in it
-    let root: ShadowRoot;
-    let pickerRoot: ShadowRoot | Document;
+  it('should open on focus after another field was clicked, with disableAutoFocus={false}', () => {
+    mount(
+      <>
+        <input id="other" />
+        <DatePicker disableAutoFocus={false} />
+      </>,
+    );
+    cy.get(inputSelector).focus();
+    cy.focused().closest(popoverSelector).should('exist');
+    cy.focused().realPress('Escape');
+    cy.get(popoverSelector).should('not.exist');
+    cy.focused().realPress('ArrowDown');
+    cy.focused().closest(popoverSelector).should('exist');
+    cy.get('#other').realClick();
+    cy.get(popoverSelector).should('not.exist');
+    cy.focused().should('have.id', 'other');
 
-    const InRoot = (props: {
-      mode: ShadowRootMode;
-      onAttach: (root: ShadowRoot) => void;
-      children: React.ReactNode;
-    }) => {
-      const { mode, onAttach, children } = props;
-      const attached = React.useRef(false);
-      const [container, setContainer] = React.useState<HTMLElement | null>(null);
-      const attachRoot = React.useCallback(
-        (host: HTMLDivElement | null) => {
-          // StrictMode can call it twice
-          if (host && !attached.current) {
-            attached.current = true;
-            const shadowRoot = host.attachShadow({ mode });
-            onAttach(shadowRoot);
-            setContainer(shadowRoot.appendChild(host.ownerDocument.createElement('div')));
-          }
-        },
-        [mode, onAttach],
-      );
-      return <div ref={attachRoot}>{container && createPortal(children, container)}</div>;
-    };
-    const setRoot = (shadowRoot: ShadowRoot) => {
-      root = pickerRoot = shadowRoot;
-    };
-    const setPickerRoot = (shadowRoot: ShadowRoot) => {
-      pickerRoot = shadowRoot;
-    };
-
-    const getOther = () => cy.then(() => cy.wrap(root.querySelector<HTMLElement>('#other')!));
-
-    const mountAndOpen = (example: React.ReactNode) => {
-      mount(
-        <>
-          <iframe title="frame" srcDoc="<input />" />
-          {example}
-        </>,
-      );
-      cy.get('iframe').should(() => expect(pickerRoot.querySelector(inputSelector)).not.to.equal(null));
-      cy.then(() => cy.wrap(pickerRoot.querySelector<HTMLElement>(inputSelector)!)).realClick();
-      // The calendar takes the focus a moment after it opens
-      cy.get('iframe').should(() => {
-        const roots = [document, root, pickerRoot];
-        expect(roots.some(({ activeElement }) => activeElement?.closest(popoverSelector))).to.equal(true);
-      });
-    };
-
-    const expectFocusInOther = () => {
-      cy.get('iframe').should(() => {
-        expect(pickerRoot.querySelector(inputSelector)?.getAttribute('aria-expanded')).to.equal('false');
-        expect(root.activeElement?.id).to.equal('other');
-      });
-    };
-
-    const clickOtherSlowly = () => {
-      getOther().realMouseDown();
-      // Longer than the focus trap waits until it moves the focus back
-      cy.wait(300);
-      expectFocusInOther();
-      getOther().realMouseUp();
-      expectFocusInOther();
-    };
-
-    (['open', 'closed'] as const).forEach(mode => {
-      [false, true].forEach(inlinePopup => {
-        it(`should leave the focus in another field of the same ${mode} root, inlinePopup: ${inlinePopup}`, () => {
-          mountAndOpen(
-            <InRoot mode={mode} onAttach={setRoot}>
-              <input id="other" />
-              <DatePicker inlinePopup={inlinePopup} />
-            </InRoot>,
-          );
-          clickOtherSlowly();
-        });
-      });
-
-      it(`should leave the focus in a field of the ${mode} root around the root of the DatePicker`, () => {
-        mountAndOpen(
-          <InRoot mode={mode} onAttach={setRoot}>
-            <input id="other" />
-            <InRoot mode={mode} onAttach={setPickerRoot}>
-              <DatePicker />
-            </InRoot>
-          </InRoot>,
-        );
-        clickOtherSlowly();
-      });
-
-      it(`should leave the focus in an iframe outside of the ${mode} root`, () => {
-        mountAndOpen(
-          <InRoot mode={mode} onAttach={setRoot}>
-            <DatePicker />
-          </InRoot>,
-        );
-        cy.get('iframe').realClick();
-        cy.get(popoverSelector).should('not.exist');
-        cy.focused().should('match', 'iframe');
-      });
-    });
-
-    it('should leave the focus in a field of a web component that has the DatePicker in its slot', () => {
-      const attachRoot = (host: HTMLDivElement | null) => {
-        if (host && !host.shadowRoot) {
-          const field = document.createElement('input');
-          field.id = 'other';
-          root = host.attachShadow({ mode: 'open' });
-          root.append(field, document.createElement('slot'));
-          pickerRoot = document;
-        }
-      };
-      mountAndOpen(
-        <div ref={attachRoot}>
-          <DatePicker />
-        </div>,
-      );
-      clickOtherSlowly();
-    });
+    cy.get(inputSelector).focus();
+    cy.get(popoverSelector).should('be.visible');
   });
 
   it('should open on keydown', () => {

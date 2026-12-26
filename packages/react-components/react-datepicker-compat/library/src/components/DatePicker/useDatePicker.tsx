@@ -41,7 +41,11 @@ function useFocusLogic() {
     preventFocusOpeningPicker.current = true;
   }, []);
 
-  return [focus, inputRef, preventFocusOpeningPicker, preventNextFocusOpeningPicker] as const;
+  const allowFocusOpeningPicker = React.useCallback(() => {
+    preventFocusOpeningPicker.current = false;
+  }, []);
+
+  return [focus, inputRef, preventFocusOpeningPicker, preventNextFocusOpeningPicker, allowFocusOpeningPicker] as const;
 }
 
 function usePopupVisibility(props: DatePickerProps) {
@@ -102,83 +106,42 @@ function useDismissLock() {
 }
 
 /**
- * The shadow roots that an element is in, the closest one first, and the document.
+ * Calls the callback as soon as the focus leaves the trigger and the popup. The same rule as in Popover with trapFocus: a click
+ * outside comes too late for that, because the focus trap can move the focus back before the mouse button goes up.
  */
-const getRoots = (element: HTMLElement | null) => {
-  const roots: (Document | ShadowRoot)[] = [];
-  let node: Node | null = element;
-  while (node) {
-    const root = node.getRootNode() as Document | ShadowRoot;
-    roots.push(root);
-    node = 'host' in root ? root.host : null;
-  }
-  return roots;
-};
-
-/**
- * The element that has the focus, as seen from another element.
- *
- * A shadow root has no active element while something outside of it has the focus. The other way round, the outside only sees its host.
- */
-const getFocusedElement = (element: HTMLElement | null) => {
-  let focused = getRoots(element).find(({ activeElement }) => activeElement)?.activeElement;
-  while (focused?.shadowRoot?.activeElement) {
-    focused = focused.shadowRoot.activeElement;
-  }
-  return (focused ?? null) as HTMLElement | null;
-};
-
-type PopupRefs = {
+function useOnFocusOutside(options: {
+  callback: () => void;
   triggerRef: React.RefObject<HTMLElement | null>;
   popupRef: React.RefObject<HTMLElement | null>;
-};
-
-const isFocusInside = ({ triggerRef, popupRef }: PopupRefs) =>
-  [triggerRef.current, popupRef.current].some(element => elementContains(element, getFocusedElement(element)));
-
-/**
- * Whether an element has the focus that is not in the trigger or the popup and not a parent of one, for example an iframe.
- */
-const isFocusOutside = ({ triggerRef, popupRef }: PopupRefs) => {
-  const focused = getFocusedElement(triggerRef.current);
-  // A click on a place that cannot have the focus gives it to a parent that can, for example to the surface of a Dialog
-  const isParent = [triggerRef.current, popupRef.current].some(element => elementContains(focused, element));
-  return !!focused && !isParent && !isFocusInside({ triggerRef, popupRef });
-};
-
-/**
- * Calls the callback as soon as the focus that was inside the trigger or the popup goes to something outside of them.
- *
- * A click outside is too late to keep the focus there: until the mouse button goes up, the focus trap of the popup may have moved
- * the focus back into it.
- */
-function useOnFocusOutside(options: PopupRefs & { callback: () => void; disabled: boolean }) {
+  disabled: boolean;
+}) {
   const { triggerRef, popupRef, disabled } = options;
   const callback = useEventCallback(options.callback);
-  const wasInside = React.useRef(false);
-
-  const onFocusIn = useEventCallback(() => {
-    if (isFocusInside({ triggerRef, popupRef })) {
-      wasInside.current = true;
-    } else if (wasInside.current && isFocusOutside({ triggerRef, popupRef })) {
-      wasInside.current = false;
-      callback();
-    }
-  });
+  const { targetDocument } = useFluent();
 
   React.useEffect(() => {
     if (disabled) {
       return;
     }
 
-    wasInside.current = false;
-    // An event for a move of the focus inside of a shadow root does not leave that root
-    const roots = new Set([...getRoots(triggerRef.current), ...getRoots(popupRef.current)]);
-    roots.forEach(root => root.addEventListener('focusin', onFocusIn, true));
-    return () => {
-      roots.forEach(root => root.removeEventListener('focusin', onFocusIn, true));
+    let wasInside = false;
+    const onFocusIn = (ev: FocusEvent) => {
+      const target = (ev.composedPath()[0] ?? ev.target) as HTMLElement | null;
+
+      if (elementContains(triggerRef.current, target) || elementContains(popupRef.current, target)) {
+        wasInside = true;
+      } else if (wasInside && !elementContains(target, triggerRef.current)) {
+        // A click on a place that can't have the focus gives it to a parent that can, for example to a DialogSurface
+        wasInside = false;
+        callback();
+      }
     };
-  }, [disabled, onFocusIn, popupRef, triggerRef]);
+
+    targetDocument?.addEventListener('focusin', onFocusIn, true);
+    return () => {
+      targetDocument?.removeEventListener('focusin', onFocusIn, true);
+    };
+  }, [callback, disabled, popupRef, targetDocument, triggerRef]);
 }
 
 function useSelectedDate({ formatDate, onSelectDate, value }: DatePickerProps) {
@@ -261,7 +224,8 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
   const initialPickerDate = React.useMemo(() => initialPickerDateProp ?? new Date(), [initialPickerDateProp]);
 
   const calendar = React.useRef<ICalendar | null>(null);
-  const [focus, rootRef, preventFocusOpeningPicker, preventNextFocusOpeningPicker] = useFocusLogic();
+  const [focus, rootRef, preventFocusOpeningPicker, preventNextFocusOpeningPicker, allowFocusOpeningPicker] =
+    useFocusLogic();
   const [selectedDate, formattedDate, setSelectedDate, setFormattedDate] = useSelectedDate({
     formatDate,
     onSelectDate: onUserSelectDate,
@@ -332,12 +296,15 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
       onOpenChange?.(newState);
       setOpenState(newState);
 
-      // The calendar takes the focus from the input when it opens, and the input gets it back when it closes
-      if (!keepFocus && !props.disabled) {
+      if (keepFocus) {
+        // The input doesn't get the focus now, so the next time it does, that is not from here
+        allowFocusOpeningPicker();
+      } else if (!props.disabled) {
+        // The calendar takes the focus from the input when it opens, and the input gets it back when it closes
         focus();
       }
     },
-    [focus, onOpenChange, props.disabled, setOpenState],
+    [allowFocusOpeningPicker, focus, onOpenChange, props.disabled, setOpenState],
   );
 
   const [runLocked, isLocked] = useDismissLock();
@@ -563,7 +530,8 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
   const { targetDocument } = useFluent();
   useOnClickOutside({
     element: targetDocument,
-    callback: ev => dismissDatePickerPopup(undefined, isFocusOutside({ triggerRef: triggerWrapperRef, popupRef })),
+    // A clicked iframe keeps the focus. The document gets no `focusin` for that.
+    callback: ev => dismissDatePickerPopup(undefined, targetDocument?.activeElement?.tagName === 'IFRAME'),
     refs: [triggerWrapperRef, popupRef],
     disabled: !open,
   });
@@ -573,6 +541,7 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
     popupRef,
     disabled: !open,
   });
+
   useOnScrollOutside({
     element: targetDocument,
     callback: ev => dismissDatePickerPopup(),
