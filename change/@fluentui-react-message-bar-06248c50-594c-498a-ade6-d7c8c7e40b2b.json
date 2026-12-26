@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix: MessageBar sets aria-labelledby only while a MessageBarTitle is rendered",
+  "comment": "fix: a MessageBarTitle with its own id names its MessageBar, and a MessageBar without a title has no aria-labelledby",
   "packageName": "@fluentui/react-message-bar",
   "email": "171317405+jakesalvesen@users.noreply.github.com",
   "dependentChangeType": "patch"

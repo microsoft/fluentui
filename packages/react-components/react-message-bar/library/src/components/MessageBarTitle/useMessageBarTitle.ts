@@ -19,9 +19,10 @@ export const useMessageBarTitle_unstable = (
   ref: React.Ref<HTMLElement>,
 ): MessageBarTitleState => {
   const { titleId, registerTitle } = useMessageBarContext();
+  const { id = titleId } = props;
 
-  // Lets the MessageBar know that a title is rendered, so that its aria-labelledby points at one
-  useIsomorphicLayoutEffect(() => registerTitle?.(), [registerTitle]);
+  // MessageBar points its aria-labelledby at this id
+  useIsomorphicLayoutEffect(() => registerTitle?.(id), [id, registerTitle]);
 
   return {
     components: {
@@ -30,8 +31,8 @@ export const useMessageBarTitle_unstable = (
     root: slot.always(
       {
         ref,
-        id: titleId,
         ...props,
+        id,
       },
       { elementType: 'span' },
     ),

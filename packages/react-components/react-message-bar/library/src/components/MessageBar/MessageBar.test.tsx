@@ -2,6 +2,8 @@ import * as React from 'react';
 import { render, act, fireEvent } from '@testing-library/react';
 import { isConformant } from '../../testing/isConformant';
 import { MessageBar } from './MessageBar';
+import { renderMessageBar_unstable } from './renderMessageBar';
+import { useMessageBar_unstable } from './useMessageBar';
 import { AnnounceProvider } from '@fluentui/react-shared-contexts';
 import { MessageBarBody } from '../MessageBarBody/MessageBarBody';
 import { MessageBarTitle } from '../MessageBarTitle/MessageBarTitle';
@@ -146,6 +148,15 @@ describe('MessageBar', () => {
       () => (
         <MessageBarBody>
           <MessageBarTitle>Title</MessageBarTitle>Body
+        </MessageBarBody>
+      ),
+      'Title Body',
+    ],
+    [
+      'a title with its own id',
+      () => (
+        <MessageBarBody>
+          <MessageBarTitle id="own-id">Title</MessageBarTitle>Body
         </MessageBarBody>
       ),
       'Title Body',
@@ -373,6 +384,37 @@ describe('MessageBar', () => {
         </MessageBar>,
       );
 
+      expect(getGroup(container).getAttribute('aria-labelledby')).toBe(getByText('Title').id);
+    });
+
+    it('should point at a MessageBarTitle with its own id', () => {
+      const { container } = render(
+        <MessageBar>
+          <MessageBarBody>
+            <MessageBarTitle id="own-id">Title</MessageBarTitle>Body
+          </MessageBarBody>
+        </MessageBar>,
+      );
+
+      expect(getGroup(container).getAttribute('aria-labelledby')).toBe('own-id');
+    });
+
+    it('should point at the MessageBarTitle in a custom MessageBar that does not pass registerTitle', () => {
+      const CustomMessageBar = React.forwardRef<HTMLDivElement, MessageBarProps>((props, ref) => {
+        const state = useMessageBar_unstable(props, ref);
+        const { layout, actionsRef, bodyRef, titleId } = state;
+
+        return renderMessageBar_unstable(state, { messageBar: { layout, actionsRef, bodyRef, titleId } });
+      });
+      const { container, getByText } = render(
+        <CustomMessageBar>
+          <MessageBarBody>
+            <MessageBarTitle>Title</MessageBarTitle>Body
+          </MessageBarBody>
+        </CustomMessageBar>,
+      );
+
+      expect(getByText('Title').id).not.toBe('');
       expect(getGroup(container).getAttribute('aria-labelledby')).toBe(getByText('Title').id);
     });
 
