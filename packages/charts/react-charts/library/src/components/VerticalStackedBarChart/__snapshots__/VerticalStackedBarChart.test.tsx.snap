@@ -9,7 +9,7 @@ exports[`Vertical stacked bar chart - Screen resolution Should remain unchanged 
   >
     <div
       class="fui-cart__chartWrapper"
-      data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+      data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
     >
       <svg
         aria-label="Vertical bar chart with 3 stacked bars and 1 lines. The X axis displays categories. The Y axis displays values. "
@@ -201,9 +201,7 @@ exports[`Vertical stacked bar chart - Screen resolution Should remain unchanged 
             </text>
           </g>
         </g>
-        <g
-          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-        >
+        <g>
           <g>
             <g
               aria-label="January. Metadata1, 2. Metadata2, 0.5. Metadata3, 0. Supported Builds, 42."
@@ -573,7 +571,7 @@ exports[`Vertical stacked bar chart - Screen resolution Should remain unchanged 
   >
     <div
       class="fui-cart__chartWrapper"
-      data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+      data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
     >
       <svg
         aria-label="Vertical bar chart with 3 stacked bars and 1 lines. The X axis displays categories. The Y axis displays values. "
@@ -765,9 +763,7 @@ exports[`Vertical stacked bar chart - Screen resolution Should remain unchanged 
             </text>
           </g>
         </g>
-        <g
-          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-        >
+        <g>
           <g>
             <g
               aria-label="January. Metadata1, 2. Metadata2, 0.5. Metadata3, 0. Supported Builds, 42."
@@ -1137,7 +1133,7 @@ exports[`Vertical stacked bar chart rendering Should render the vertical stacked
   >
     <div
       class="fui-cart__chartWrapper"
-      data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+      data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
     >
       <svg
         aria-label="Vertical bar chart with 2 stacked bars. The X axis displays values. The Y axis displays values. "
@@ -1481,9 +1477,7 @@ exports[`Vertical stacked bar chart rendering Should render the vertical stacked
             </text>
           </g>
         </g>
-        <g
-          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-        >
+        <g>
           <g>
             <g
               aria-label="0. Metadata1, 40%. Metadata2, 5%."
@@ -1664,7 +1658,7 @@ exports[`VerticalStackedBarChart - mouse events Should render callout correctly 
   >
     <div
       class="fui-cart__chartWrapper"
-      data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+      data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
     >
       <svg
         aria-label="Vertical bar chart with 2 stacked bars. The X axis displays values. The Y axis displays values. "
@@ -2008,9 +2002,7 @@ exports[`VerticalStackedBarChart - mouse events Should render callout correctly 
             </text>
           </g>
         </g>
-        <g
-          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-        >
+        <g>
           <g>
             <g
               aria-label="0. Metadata1, 40%. Metadata2, 5%."
@@ -2240,7 +2232,7 @@ exports[`VerticalStackedBarChart - mouse events Should render customized callout
   >
     <div
       class="fui-cart__chartWrapper"
-      data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+      data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
     >
       <svg
         aria-label="Vertical bar chart with 2 stacked bars. The X axis displays values. The Y axis displays values. "
@@ -2584,9 +2576,7 @@ exports[`VerticalStackedBarChart - mouse events Should render customized callout
             </text>
           </g>
         </g>
-        <g
-          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-        >
+        <g>
           <g>
             <g
               aria-label="0. Metadata1, 40%. Metadata2, 5%."
@@ -2793,7 +2783,7 @@ exports[`VerticalStackedBarChart - mouse events Should render customized callout
   >
     <div
       class="fui-cart__chartWrapper"
-      data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+      data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
     >
       <svg
         aria-label="Vertical bar chart with 2 stacked bars and 1 lines. The X axis displays values. The Y axis displays values. "
@@ -3137,9 +3127,7 @@ exports[`VerticalStackedBarChart - mouse events Should render customized callout
             </text>
           </g>
         </g>
-        <g
-          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-        >
+        <g>
           <g>
             <g
               aria-label="0. Metadata1, 40%. Metadata2, 5%. Line1, 15."
@@ -3435,7 +3423,7 @@ exports[`VerticalStackedBarChart snapShot testing Should not render bar labels 1
 >
   <div
     class="fui-cart__chartWrapper"
-    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
   >
     <svg
       aria-label="Vertical bar chart with 2 stacked bars. The X axis displays values. The Y axis displays values. "
@@ -3779,9 +3767,7 @@ exports[`VerticalStackedBarChart snapShot testing Should not render bar labels 1
           </text>
         </g>
       </g>
-      <g
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-      >
+      <g>
         <g>
           <g
             aria-label="0. Metadata1, 40%. Metadata2, 5%."
@@ -3936,7 +3922,7 @@ exports[`VerticalStackedBarChart snapShot testing Should render gradients on bar
 >
   <div
     class="fui-cart__chartWrapper"
-    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
   >
     <svg
       aria-label="Vertical bar chart with 2 stacked bars. The X axis displays values. The Y axis displays values. "
@@ -4280,9 +4266,7 @@ exports[`VerticalStackedBarChart snapShot testing Should render gradients on bar
           </text>
         </g>
       </g>
-      <g
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-      >
+      <g>
         <g>
           <g
             aria-label="0. Metadata1, 40%. Metadata2, 5%."
@@ -4461,7 +4445,7 @@ exports[`VerticalStackedBarChart snapShot testing Should render rounded corners 
 >
   <div
     class="fui-cart__chartWrapper"
-    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
   >
     <svg
       aria-label="Vertical bar chart with 2 stacked bars. The X axis displays values. The Y axis displays values. "
@@ -4805,9 +4789,7 @@ exports[`VerticalStackedBarChart snapShot testing Should render rounded corners 
           </text>
         </g>
       </g>
-      <g
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-      >
+      <g>
         <g>
           <g
             aria-label="0. Metadata1, 40%. Metadata2, 5%."
@@ -4986,7 +4968,7 @@ exports[`VerticalStackedBarChart snapShot testing renders VerticalStackedBarChar
 >
   <div
     class="fui-cart__chartWrapper"
-    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
   >
     <svg
       aria-label="Vertical bar chart with 2 stacked bars. The X axis displays values. The Y axis displays values. "
@@ -5330,9 +5312,7 @@ exports[`VerticalStackedBarChart snapShot testing renders VerticalStackedBarChar
           </text>
         </g>
       </g>
-      <g
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-      >
+      <g>
         <g>
           <g
             aria-label="0. Metadata1, 40%. Metadata2, 5%."
@@ -5511,7 +5491,7 @@ exports[`VerticalStackedBarChart snapShot testing renders enabledLegendsWrapLine
 >
   <div
     class="fui-cart__chartWrapper"
-    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
   >
     <svg
       aria-label="Vertical bar chart with 2 stacked bars. The X axis displays values. The Y axis displays values. "
@@ -5855,9 +5835,7 @@ exports[`VerticalStackedBarChart snapShot testing renders enabledLegendsWrapLine
           </text>
         </g>
       </g>
-      <g
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-      >
+      <g>
         <g>
           <g
             aria-label="0. Metadata1, 40%. Metadata2, 5%."
@@ -6039,7 +6017,7 @@ exports[`VerticalStackedBarChart snapShot testing renders hideLegend correctly 1
 >
   <div
     class="fui-cart__chartWrapper"
-    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
   >
     <svg
       aria-label="Vertical bar chart with 2 stacked bars. The X axis displays values. The Y axis displays values. "
@@ -6383,9 +6361,7 @@ exports[`VerticalStackedBarChart snapShot testing renders hideLegend correctly 1
           </text>
         </g>
       </g>
-      <g
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-      >
+      <g>
         <g>
           <g
             aria-label="0. Metadata1, 40%. Metadata2, 5%."
@@ -6501,7 +6477,7 @@ exports[`VerticalStackedBarChart snapShot testing renders hideTooltip correctly 
 >
   <div
     class="fui-cart__chartWrapper"
-    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
   >
     <svg
       aria-label="Vertical bar chart with 2 stacked bars. The X axis displays values. The Y axis displays values. "
@@ -6845,9 +6821,7 @@ exports[`VerticalStackedBarChart snapShot testing renders hideTooltip correctly 
           </text>
         </g>
       </g>
-      <g
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-      >
+      <g>
         <g>
           <g
             aria-label="0. Metadata1, 40%. Metadata2, 5%."
@@ -7022,7 +6996,7 @@ exports[`VerticalStackedBarChart snapShot testing renders isCalloutForStack corr
 >
   <div
     class="fui-cart__chartWrapper"
-    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
   >
     <svg
       aria-label="Vertical bar chart with 2 stacked bars. The X axis displays values. The Y axis displays values. "
@@ -7366,9 +7340,7 @@ exports[`VerticalStackedBarChart snapShot testing renders isCalloutForStack corr
           </text>
         </g>
       </g>
-      <g
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-      >
+      <g>
         <g>
           <g
             aria-label="0. Metadata1, 40%. Metadata2, 5%."
@@ -7537,7 +7509,7 @@ exports[`VerticalStackedBarChart snapShot testing renders showXAxisLablesTooltip
 >
   <div
     class="fui-cart__chartWrapper"
-    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
   >
     <svg
       aria-label="Vertical bar chart with 2 stacked bars. The X axis displays values. The Y axis displays values. "
@@ -7958,9 +7930,7 @@ exports[`VerticalStackedBarChart snapShot testing renders showXAxisLablesTooltip
           </text>
         </g>
       </g>
-      <g
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-      >
+      <g>
         <g>
           <g
             aria-label="0. Metadata1, 40%. Metadata2, 5%."
@@ -8130,7 +8100,7 @@ exports[`VerticalStackedBarChart snapShot testing renders showXAxisLablesTooltip
   </div>
   <div
     class="fui-cart__tooltip"
-    id="tooltip__r_2o_"
+    id="tooltip__r_32_"
     style="opacity: 0;"
   />
 </div>
@@ -8144,7 +8114,7 @@ exports[`VerticalStackedBarChart snapShot testing renders wrapXAxisLables correc
 >
   <div
     class="fui-cart__chartWrapper"
-    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
   >
     <svg
       aria-label="Vertical bar chart with 2 stacked bars. The X axis displays values. The Y axis displays values. "
@@ -8565,9 +8535,7 @@ exports[`VerticalStackedBarChart snapShot testing renders wrapXAxisLables correc
           </text>
         </g>
       </g>
-      <g
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-      >
+      <g>
         <g>
           <g
             aria-label="0. Metadata1, 40%. Metadata2, 5%."
@@ -8753,7 +8721,7 @@ exports[`VerticalStackedBarChart snapShot testing renders yAxisTickFormat correc
 >
   <div
     class="fui-cart__chartWrapper"
-    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+    data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
   >
     <svg
       aria-label="Vertical bar chart with 2 stacked bars. The X axis displays values. The Y axis displays values. "
@@ -9097,9 +9065,7 @@ exports[`VerticalStackedBarChart snapShot testing renders yAxisTickFormat correc
           </text>
         </g>
       </g>
-      <g
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-      >
+      <g>
         <g>
           <g
             aria-label="0. Metadata1, 40%. Metadata2, 5%."

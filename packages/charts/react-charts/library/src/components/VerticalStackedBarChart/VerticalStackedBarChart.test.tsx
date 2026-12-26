@@ -833,6 +833,49 @@ describe.skip('Vertical Stacked Bar Chart - axe-core', () => {
   }, 10000);
 });
 
+describe('VerticalStackedBarChart - arrow keys', () => {
+  beforeEach(sharedBeforeEach);
+  afterEach(sharedAfterEach);
+
+  it('should move the focus between the stacks with the left and right arrow keys', async () => {
+    const { container } = render(<VerticalStackedBarChart data={chartPointsVSBC} isCalloutForStack />);
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    const stacks = Array.from(container.querySelectorAll<SVGGElement>('g[role="listbox"][tabindex="0"]'));
+    expect(stacks.length).toBeGreaterThan(1);
+    const press = async (key: string) => {
+      await act(async () => {
+        fireEvent.keyDown(document.activeElement!, { key });
+      });
+    };
+
+    act(() => stacks[0].focus());
+    await press('ArrowRight');
+    expect(document.activeElement).toBe(stacks[1]);
+    await press('ArrowLeft');
+    expect(document.activeElement).toBe(stacks[0]);
+  });
+
+  it('should move the focus on to the points of a line after the last bar', async () => {
+    const data = chartPointsVSBC.map((point, index) => ({
+      ...point,
+      lineData: [{ legend: 'Line', y: 10 + index, color: '#107c10' }],
+    }));
+    const { container } = render(<VerticalStackedBarChart data={data} />);
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    const bars = Array.from(container.querySelectorAll<SVGRectElement>('rect[role="option"]'));
+
+    act(() => bars[bars.length - 1].focus());
+    await act(async () => {
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+    });
+    expect(document.activeElement).toBe(container.querySelector('circle[role="option"]'));
+  });
+});
+
 describe('VerticalStackedBarChart snapShot testing', () => {
   beforeEach(sharedBeforeEach);
 

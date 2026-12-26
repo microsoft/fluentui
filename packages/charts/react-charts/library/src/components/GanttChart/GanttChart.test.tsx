@@ -275,6 +275,31 @@ describe('GanttChart interaction and accessibility tests', () => {
     expect(container).toMatchSnapshot();
   });
 
+  it('should move the focus through the bars from top to bottom with the arrow keys, around at the ends', async () => {
+    const data: GanttChartDataPoint[] = ['Plan', 'Build', 'Test'].map((y, index) => ({
+      x: { start: new Date(2026, index, 1), end: new Date(2026, index + 1, 1) },
+      y,
+      legend: y,
+    }));
+    const { container } = render(<GanttChart data={data} />);
+    const bars = Array.from(container.querySelectorAll<SVGRectElement>('rect[role="option"]'));
+    const steps: [string, number][] = [
+      ['ArrowDown', 1],
+      ['ArrowRight', 2],
+      ['ArrowDown', 0],
+      ['ArrowUp', 2],
+      ['ArrowLeft', 1],
+    ];
+
+    act(() => bars[0].focus());
+    for (const [key, index] of steps) {
+      await act(async () => {
+        fireEvent.keyDown(document.activeElement!, { key });
+      });
+      expect(document.activeElement).toBe(bars[index]);
+    }
+  });
+
   it('should pass accessibility checks with no violations', async () => {
     const { container } = render(<GanttChart data={ganttData} />);
     jest.useRealTimers();

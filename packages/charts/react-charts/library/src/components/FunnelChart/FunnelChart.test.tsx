@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { FunnelChart } from './FunnelChart';
 import { DataVizPalette, getColorFromToken } from '../../utilities/colors';
 
@@ -61,6 +61,35 @@ describe('FunnelChart', () => {
     );
 
     expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
+  });
+
+  it('moves the focus through the stages with both pairs of arrow keys', async () => {
+    // Tabster only moves in a page that has a size
+    const getBodyRect = jest
+      .spyOn(document.body, 'getBoundingClientRect')
+      .mockReturnValue({ width: 400, height: 300 } as DOMRect);
+    jest.useFakeTimers();
+    render(<FunnelChart data={basicData} chartTitle="Test Funnel Chart" width={400} height={300} />);
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    const stages = screen.getAllByRole('option');
+    const press = async (key: string) => {
+      await act(async () => {
+        fireEvent.keyDown(document.activeElement!, { key });
+      });
+    };
+
+    act(() => stages[0].focus());
+    await press('ArrowDown');
+    expect(document.activeElement).toBe(stages[1]);
+    await press('ArrowRight');
+    expect(document.activeElement).toBe(stages[2]);
+    await press('ArrowUp');
+    expect(document.activeElement).toBe(stages[1]);
+
+    jest.useRealTimers();
+    getBodyRect.mockRestore();
   });
 
   it('hides legend when hideLegend is true', () => {
