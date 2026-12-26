@@ -337,6 +337,33 @@ describe('DatePicker text', () => {
     expect(input.value).toBe('');
   });
 
+  it('clears a date without a value prop when value becomes null', () => {
+    const result = render(<DatePicker allowTextInput />);
+    const input = result.getByRole('combobox') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: 'Jan 15 2026' } });
+    fireEvent.blur(input);
+    expect(input.value).toBe(new Date(2026, 0, 15).toDateString());
+
+    result.rerender(<DatePicker allowTextInput value={null} />);
+    expect(input.value).toBe('');
+  });
+
+  it('shows the new format of an inline formatDate that reads a setting', () => {
+    const setting = { current: 'en-US' };
+    const value = new Date(2026, 0, 15);
+    const getDatePicker = () => (
+      <DatePicker value={value} formatDate={date => date?.toLocaleDateString(setting.current) ?? ''} />
+    );
+    const result = render(getDatePicker());
+    const input = result.getByRole('combobox') as HTMLInputElement;
+    expect(input.value).toBe(value.toLocaleDateString('en-US'));
+
+    setting.current = 'de-DE';
+    result.rerender(getDatePicker());
+    expect(input.value).toBe(value.toLocaleDateString('de-DE'));
+  });
+
   it('selects a date again that was cleared', () => {
     const onSelectDate = jest.fn();
     const onValidationResult = jest.fn();

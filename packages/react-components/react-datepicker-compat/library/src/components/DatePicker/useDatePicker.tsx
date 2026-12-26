@@ -81,13 +81,17 @@ function useSelectedDate({ formatDate, onSelectDate, value }: DatePickerProps) {
   });
   const [formattedDate, setFormattedDate] = React.useState(() => (value && formatDate ? formatDate(value) : ''));
 
+  // `text` is what formatDate gave last. The field can have other text, which the user is typing.
+  const previousRef = React.useRef({ formatDate, value, text: formattedDate });
+
   const setSelectedDate = (newDate: Date | null | undefined) => {
     onSelectDate?.(newDate);
     setSelectedDateState(newDate);
-    setFormattedDate(newDate && formatDate ? formatDate(newDate) : '');
-  };
 
-  const previousRef = React.useRef({ formatDate, value });
+    const text = newDate && formatDate ? formatDate(newDate) : '';
+    previousRef.current.text = text;
+    setFormattedDate(text);
+  };
 
   React.useEffect(() => {
     // The initial state already has the formatted date. Setting it again when this effect first runs would discard text
@@ -98,7 +102,6 @@ function useSelectedDate({ formatDate, onSelectDate, value }: DatePickerProps) {
     }
 
     const valueChanged = previous.value !== value;
-    previousRef.current = { formatDate, value };
     if (valueChanged) {
       setSelectedDateState(value);
     }
@@ -106,12 +109,12 @@ function useSelectedDate({ formatDate, onSelectDate, value }: DatePickerProps) {
     // Without a value prop, selectedDate is the date that was picked or typed
     const date = valueChanged ? value : selectedDate;
     const text = date && formatDate ? formatDate(date) : '';
-    const previousText = date && previous.formatDate ? previous.formatDate(date) : '';
+    previousRef.current = { formatDate, value, text };
     const isNewDate = valueChanged && value?.getTime() !== previous.value?.getTime();
 
     // An inline formatDate or value is a new one in each render. If the date and its text are the same, keep what the user
     // is typing.
-    if (isNewDate || text !== previousText) {
+    if (isNewDate || text !== previous.text) {
       setFormattedDate(text);
     }
   }, [formatDate, selectedDate, setSelectedDateState, value]);
