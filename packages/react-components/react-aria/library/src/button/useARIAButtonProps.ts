@@ -112,9 +112,8 @@ export function useARIAButtonProps<Type extends ARIAButtonType, Props extends AR
       ...rest,
       disabled: disabled && !disabledFocusable,
       'aria-disabled': disabledFocusable ? true : normalizedARIADisabled,
-      // onClick always uses the internal handler. If the button is disabled, it prevents the default behavior, for example
-      // the submission of a form, and stops the event before it gets to a parent.
-      // With disabledFocusable that is required too: the button has no disabled attribute, so the browser sends the event.
+      // Also with disabledFocusable: the button has no disabled attribute then, so the browser sends the click, and
+      // handleClick keeps it from a parent and a form
       onClick: handleClick,
       onKeyUp: disabledFocusable ? undefined : onKeyUp,
       onKeyDown: disabledFocusable ? undefined : onKeyDown,

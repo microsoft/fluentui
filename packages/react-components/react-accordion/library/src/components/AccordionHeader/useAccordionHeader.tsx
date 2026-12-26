@@ -93,9 +93,8 @@ export const useAccordionHeaderBase_unstable = (
   });
 
   const ariaButtonProps = useARIAButtonProps(buttonSlot.as, buttonSlot);
-  // If the only open item can't be closed, the button gets disabledFocusable, unless the app overrides it. The onClick of the
-  // AccordionHeader is on a parent of the button, so the click has to go on to it.
-  const passesClickOn = buttonSlot.disabledFocusable && (buttonSlot.as ?? 'button') === 'button';
+  // The onClick of AccordionHeader is on the parent of this button, so a click on the only open item has to reach it
+  const passesClickOn = buttonSlot.disabledFocusable && buttonSlot.as !== 'a';
 
   return {
     disabled,
