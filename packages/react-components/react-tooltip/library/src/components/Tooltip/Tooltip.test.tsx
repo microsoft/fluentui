@@ -354,6 +354,28 @@ describe('Tooltip', () => {
       expect(onVisibleChange).toHaveBeenCalledWith(undefined, hiddenByEscape);
     });
 
+    it('leaves an Escape from a portal of a modal surface that does not hold the tooltip to that surface', () => {
+      const onVisibleChange = jest.fn();
+      const result = render(
+        <>
+          <Tooltip content="Tooltip content" relationship="label" visible onVisibleChange={onVisibleChange}>
+            <button>Trigger</button>
+          </Tooltip>
+          <div role="dialog" aria-modal="true">
+            {/* As for a Menu that is open in a modal Dialog */}
+            <Portal>
+              <button>In the menu</button>
+            </Portal>
+          </div>
+        </>,
+      );
+
+      const notPrevented = fireEvent.keyDown(result.getByText('In the menu'), { key: 'Escape' });
+
+      expect(notPrevented).toBe(true);
+      expect(onVisibleChange).not.toHaveBeenCalled();
+    });
+
     it('leaves an Escape from a modal surface nested in one that holds the tooltip to the nested surface', () => {
       const onVisibleChange = jest.fn();
       const result = render(
@@ -401,6 +423,23 @@ describe('Tooltip', () => {
 
       expect(notPrevented).toBe(true);
       expect(onVisibleChange).not.toHaveBeenCalled();
+    });
+
+    it('hides on an Escape from content slotted into a modal surface that holds the tooltip and prevents it', () => {
+      const onVisibleChange = jest.fn();
+      const result = render(
+        <div data-testid="host">
+          <Tooltip content="Tooltip content" relationship="label" visible onVisibleChange={onVisibleChange}>
+            <button>Trigger</button>
+          </Tooltip>
+        </div>,
+      );
+      attachModalSurface(result.getByTestId('host'));
+
+      const notPrevented = fireEvent.keyDown(result.getByText('Trigger'), { key: 'Escape' });
+
+      expect(notPrevented).toBe(false);
+      expect(onVisibleChange).toHaveBeenCalledWith(undefined, hiddenByEscape);
     });
   });
 

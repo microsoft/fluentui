@@ -22,22 +22,40 @@ import {
   slot,
   getReactElementRef,
   isHTMLElement,
-  elementContains,
+  getParent,
 } from '@fluentui/react-utilities';
 import type { TooltipBaseProps, TooltipBaseState, TooltipChildProps, OnVisibleChangeData } from './Tooltip.types';
 import { arrowHeight, tooltipBorderRadius } from './private/constants';
 import { useTooltipTimeout } from './private/useTooltipTimeout';
 import { Escape } from '@fluentui/keyboard-keys';
 
-const isModalSurface = (node: EventTarget): boolean => !!(node as Element).matches?.('[aria-modal="true"]');
+const isModalSurface = (node: Node): boolean => !!(node as Element).matches?.('[aria-modal="true"]');
+
+/**
+ * The node itself or its closest parent that passes the test, also through portals, slots and shadow roots.
+ */
+const findClosest = (start: Node | null, test: (node: Node) => boolean): Node | null => {
+  // Virtual parents can form a loop, so each one is used once, as in elementContains
+  const visited = new Set<Node>();
+  let node = start;
+
+  while (node && !test(node)) {
+    const parent = getParent(node, { skipVirtual: visited.has(node) });
+    visited.add(node);
+    // A slotted node is inside the parents of its slot. A virtual parent comes first.
+    node = (parent === node.parentNode && (node as Element).assignedSlot) || parent;
+  }
+
+  return node;
+};
 
 /**
  * Whether the Escape is for the tooltip: not when it comes from inside a modal surface that doesn't hold the tooltip,
  * such as a modal Dialog that opened over its trigger. Same rule as `isEscapeForLayer` in the headless package.
  */
 const isEscapeForTooltip = (ev: KeyboardEvent, tooltipElement: HTMLElement | null): boolean => {
-  const modalSurface = ev.composedPath().find(isModalSurface) as HTMLElement | undefined;
-  return !modalSurface || elementContains(modalSurface, tooltipElement);
+  const modalSurface = findClosest(ev.composedPath()[0] as Node, isModalSurface);
+  return !modalSurface || !!findClosest(tooltipElement, node => node === modalSurface);
 };
 
 type OnPositioningEndEvent = Parameters<Exclude<PositioningProps['onPositioningEnd'], undefined>>[0];
