@@ -1,6 +1,6 @@
 'use client';
 
-import type * as React from 'react';
+import type { ForwardRefComponent } from '@fluentui/react-utilities';
 import { createPreset } from '../createPreset';
 import type { TextPresetProps } from '../../Text/Text.types';
 import { largeTitleClassNames, useLargeTitleStyles } from './useLargeTitleStyles.styles';
@@ -8,7 +8,7 @@ import { largeTitleClassNames, useLargeTitleStyles } from './useLargeTitleStyles
 /**
  * Text preset component for the Large Title typography variant
  */
-export const LargeTitle: React.FunctionComponent<TextPresetProps> = createPreset({
+export const LargeTitle: ForwardRefComponent<TextPresetProps> = createPreset({
   useStyles: useLargeTitleStyles,
   className: largeTitleClassNames.root,
   displayName: 'LargeTitle',
