@@ -105,7 +105,15 @@ function useSelectedDate({ formatDate, onSelectDate, value }: DatePickerProps) {
 
     // Without a value prop, selectedDate is the date that was picked or typed
     const date = valueChanged ? value : selectedDate;
-    setFormattedDate(date && formatDate ? formatDate(date) : '');
+    const text = date && formatDate ? formatDate(date) : '';
+    const previousText = date && previous.formatDate ? previous.formatDate(date) : '';
+    const isNewDate = valueChanged && value?.getTime() !== previous.value?.getTime();
+
+    // An inline formatDate or value is a new one in each render. If the date and its text are the same, keep what the user
+    // is typing.
+    if (isNewDate || text !== previousText) {
+      setFormattedDate(text);
+    }
   }, [formatDate, selectedDate, setSelectedDateState, value]);
 
   return [selectedDate, formattedDate, setSelectedDate, setFormattedDate] as const;

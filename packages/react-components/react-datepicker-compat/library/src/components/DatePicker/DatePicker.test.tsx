@@ -306,6 +306,21 @@ describe('DatePicker text', () => {
     expect(input.value).toBe('');
   });
 
+  it.each([
+    ['value', () => ({ value: new Date(2026, 0, 15) })],
+    ['no value', () => ({})],
+  ])('keeps text that is being typed when it renders with an inline formatDate and %s', (_, getProps) => {
+    const getDatePicker = () => (
+      <DatePicker allowTextInput formatDate={date => (date ? String(date.getFullYear()) : '')} {...getProps()} />
+    );
+    const result = render(getDatePicker());
+    const input = result.getByRole('combobox') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: 'Jan' } });
+    result.rerender(getDatePicker());
+    expect(input.value).toBe('Jan');
+  });
+
   it('follows a value prop that is undefined at first or later', () => {
     const result = render(<DatePicker allowTextInput />);
     const input = result.getByRole('combobox') as HTMLInputElement;
