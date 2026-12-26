@@ -1145,9 +1145,11 @@ describe('Vertical bar chart - Line point of a bar that is not drawn', () => {
     expect(tue.getAttribute('tabindex')).toBe('0');
     expect(tue.getAttribute('role')).toBe('img');
     expect(tue.getAttribute('aria-label')).toBe('Tue. Rooms Tue, 0. Target, 15.');
-    // An element with visibility: hidden cannot take focus.
+    // An element with visibility: hidden cannot take focus, and opacity: 0 would hide its focus outline.
     expect(tue.getAttribute('visibility')).toBeNull();
-    expect(tue.getAttribute('opacity')).toBe('0');
+    expect(tue.getAttribute('opacity')).toBeNull();
+    expect(tue.getAttribute('fill-opacity')).toBe('0');
+    expect(tue.getAttribute('stroke-opacity')).toBe('0');
 
     // The line points of the bars that are drawn stay as they are.
     [mon, wed].forEach(point => {
@@ -1165,7 +1167,19 @@ describe('Vertical bar chart - Line point of a bar that is not drawn', () => {
     await waitFor(() => expect(popoverText()).toContain('Rooms Tue'));
     expect(popoverText()).toContain('Target');
     // The line point is shown while it has focus.
-    expect(getById(container, /_VBC_point/i)[1].getAttribute('opacity')).toBe('1');
+    expect(getById(container, /_VBC_point/i)[1].getAttribute('fill-opacity')).toBeNull();
+  });
+
+  test('Should give every line point a name when the line legend is selected', async () => {
+    const { container } = render(<VerticalBarChart data={pointsWithEmptyBar} lineLegendText="Target" />);
+    await waitFor(() => expect(getById(container, /_VBC_point/i)).toHaveLength(3));
+
+    fireEvent.click(screen.getByText('Target'));
+    getById(container, /_VBC_point/i).forEach((point: Element, index: number) => {
+      expect(point.getAttribute('tabindex')).toBe('0');
+      expect(point.getAttribute('role')).toBe('img');
+      expect(point.getAttribute('aria-label')).toContain(pointsWithEmptyBar[index].legend);
+    });
   });
 
   test('Should not make the line point focusable when the tooltip is hidden', async () => {

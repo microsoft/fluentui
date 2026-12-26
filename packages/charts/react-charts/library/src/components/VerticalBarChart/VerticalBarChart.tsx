@@ -230,6 +230,7 @@ export const VerticalBarChart: React.FunctionComponent<VerticalBarChartProps> = 
         // When no legend is highlighted, the line value is shown in the callout of the bar at the same x-axis point.
         // A bar that is not drawn has no such callout, so its line point is focusable in its place.
         const standsInForBar = _noLegendHighlighted() && !props.hideTooltip && !_isBarDrawn(item.point, yBarScale);
+        const isFocusable = _legendHighlighted(lineLegendText!) || standsInForBar;
         const { radius, visibility } = _getCircleVisibilityAndRadius(item.x, lineLegendText!);
         return (
           <circle
@@ -247,17 +248,17 @@ export const VerticalBarChart: React.FunctionComponent<VerticalBarChartProps> = 
             stroke={lineLegendColor}
             fill={tokens.colorNeutralBackground1}
             strokeWidth={3}
-            // Elements with visibility: hidden cannot receive focus, so use opacity: 0 instead to hide a line point
-            // that stands in for a bar. For more information,
-            // see https://fuzzbomb.github.io/accessibility-demos/visually-hidden-focus-test.html
-            {...(standsInForBar ? { opacity: visibility === CircleVisbility.hide ? 0 : 1 } : { visibility })}
+            // An element with visibility: hidden can't have the focus, and opacity: 0 would hide its focus outline too
+            {...(standsInForBar && visibility === CircleVisbility.hide
+              ? { fillOpacity: 0, strokeOpacity: 0 }
+              : { visibility })}
             onClick={item.point.lineData?.onClick}
             // When no legend is highlighted: Line points are automatically displayed along with the bars
             // at the same x-axis point in the stack callout. So to prevent an increase in focusable elements
             // and avoid conveying duplicate info, make these line points non-focusable.
             // The exception is a line point whose bar is not drawn.
-            data-is-focusable={_legendHighlighted(lineLegendText!) || standsInForBar}
-            {...(standsInForBar && { role: 'img', 'aria-label': _getAriaLabel(item.point) })}
+            data-is-focusable={isFocusable}
+            {...(isFocusable && { role: 'img', 'aria-label': _getAriaLabel(item.point) })}
             ref={e => {
               circleRef.refElement = e;
             }}
@@ -267,7 +268,7 @@ export const VerticalBarChart: React.FunctionComponent<VerticalBarChartProps> = 
                 : _lineFocus(event, item.point, circleRef)
             }
             onBlur={_handleChartMouseLeave}
-            tabIndex={_legendHighlighted(lineLegendText!) || standsInForBar ? 0 : undefined}
+            tabIndex={isFocusable ? 0 : undefined}
           />
         );
       },
