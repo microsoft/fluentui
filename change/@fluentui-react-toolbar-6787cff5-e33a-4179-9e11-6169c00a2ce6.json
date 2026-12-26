@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix: keep a data-tabster prop passed to Toolbar",
+  "comment": "fix: a data-tabster prop on Toolbar replaces its arrow navigation attribute again",
   "packageName": "@fluentui/react-toolbar",
   "email": "171317405+jakesalvesen@users.noreply.github.com",
   "dependentChangeType": "patch"
