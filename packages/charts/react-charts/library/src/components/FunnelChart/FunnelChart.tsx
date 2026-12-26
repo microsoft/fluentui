@@ -472,7 +472,7 @@ export const FunnelChart: React.FunctionComponent<FunnelChartProps> = React.forw
   const funnelMarginTop = titleHeight;
   const funnelWidth = width * 0.8;
   const funnelOffsetX = (width - funnelWidth) / 2;
-  const arrowAttributes = useArrowNavigationGroup({ circular: true, axis: 'horizontal' });
+  const arrowAttributes = useArrowNavigationGroup({ circular: true, axis: 'both' });
   const segmentCount = isStacked
     ? props.data.reduce((count, stage) => count + (stage.subValues?.length ?? 0), 0)
     : props.data.length;
