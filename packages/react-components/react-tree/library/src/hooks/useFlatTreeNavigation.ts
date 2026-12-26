@@ -7,7 +7,7 @@ import { treeDataTypes } from '../utils/tokens';
 import { useRovingTabIndex } from './useRovingTabIndexes';
 import type { HTMLElementWalker } from '../utils/createHTMLElementWalker';
 import type { TreeItemValue } from '../TreeItem';
-import { dataTreeItemValueAttrName } from '../utils/getTreeItemValueFromElement';
+import { queryTreeItemByValue } from '../utils/getTreeItemValueFromElement';
 import * as React from 'react';
 import { useHTMLElementWalkerRef } from './useHTMLElementWalkerRef';
 import type { TreeNavigationMode } from '../components/Tree/Tree.types';
@@ -133,5 +133,5 @@ function parentElement(parentValue: TreeItemValue | undefined, treeWalker: HTMLE
   if (parentValue === undefined) {
     return null;
   }
-  return treeWalker.root.querySelector<HTMLElement>(`[${dataTreeItemValueAttrName}="${parentValue}"]`);
+  return queryTreeItemByValue(treeWalker.root, parentValue);
 }
