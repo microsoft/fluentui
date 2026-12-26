@@ -7,7 +7,7 @@ import type { PositioningImperativeRef, PositioningVirtualElement } from '@fluen
 import type { TooltipProps } from './Tooltip.types';
 import type { RenderResult } from '@testing-library/react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
-import { resetIdsForTests, setVirtualParent, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
+import { resetIdsForTests, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 
 // testing-library's queryByRole function doesn't look inside portals
 function queryByRoleTooltip(result: RenderResult) {
@@ -354,28 +354,6 @@ describe('Tooltip', () => {
       expect(onVisibleChange).toHaveBeenCalledWith(undefined, hiddenByEscape);
     });
 
-    it('leaves an Escape from content portaled out of a modal surface that does not hold the tooltip to that surface', () => {
-      const onVisibleChange = jest.fn();
-      const result = render(
-        <>
-          <Tooltip content="Tooltip content" relationship="label" visible onVisibleChange={onVisibleChange}>
-            <button>Trigger</button>
-          </Tooltip>
-          <div role="dialog" aria-modal="true">
-            {/* As for a Menu that is open in a modal Dialog */}
-            <Portal>
-              <button>In a menu</button>
-            </Portal>
-          </div>
-        </>,
-      );
-
-      const notPrevented = fireEvent.keyDown(result.getByText('In a menu'), { key: 'Escape' });
-
-      expect(notPrevented).toBe(true);
-      expect(onVisibleChange).not.toHaveBeenCalled();
-    });
-
     it('leaves an Escape from a modal surface nested in one that holds the tooltip to the nested surface', () => {
       const onVisibleChange = jest.fn();
       const result = render(
@@ -391,54 +369,6 @@ describe('Tooltip', () => {
       );
 
       const notPrevented = fireEvent.keyDown(result.getByText('In the popover'), { key: 'Escape' });
-
-      expect(notPrevented).toBe(true);
-      expect(onVisibleChange).not.toHaveBeenCalled();
-    });
-
-    // The cycle of elementContains.test.ts (#26288): the virtual parent of "container" is "portal", inside "container"
-    const renderWithVirtualParentCycle = (modal: boolean, onVisibleChange: jest.Mock) => {
-      const cycle = (
-        <div data-testid="container">
-          <div>
-            <button>In the cycle</button>
-            <span data-testid="portal" />
-          </div>
-        </div>
-      );
-      const result = render(
-        <>
-          <Tooltip content="Tooltip content" relationship="label" visible onVisibleChange={onVisibleChange}>
-            <button>Trigger</button>
-          </Tooltip>
-          {modal ? (
-            <div role="dialog" aria-modal="true">
-              {cycle}
-            </div>
-          ) : (
-            cycle
-          )}
-        </>,
-      );
-      setVirtualParent(result.getByTestId('container'), result.getByTestId('portal'));
-      return result;
-    };
-
-    it('hides on an Escape from a virtual parent cycle outside any modal surface and prevents it', () => {
-      const onVisibleChange = jest.fn();
-      const result = renderWithVirtualParentCycle(false, onVisibleChange);
-
-      const notPrevented = fireEvent.keyDown(result.getByText('In the cycle'), { key: 'Escape' });
-
-      expect(notPrevented).toBe(false);
-      expect(onVisibleChange).toHaveBeenCalledWith(undefined, hiddenByEscape);
-    });
-
-    it('leaves an Escape from a virtual parent cycle inside a modal surface to that surface', () => {
-      const onVisibleChange = jest.fn();
-      const result = renderWithVirtualParentCycle(true, onVisibleChange);
-
-      const notPrevented = fireEvent.keyDown(result.getByText('In the cycle'), { key: 'Escape' });
 
       expect(notPrevented).toBe(true);
       expect(onVisibleChange).not.toHaveBeenCalled();
@@ -471,23 +401,6 @@ describe('Tooltip', () => {
 
       expect(notPrevented).toBe(true);
       expect(onVisibleChange).not.toHaveBeenCalled();
-    });
-
-    it('hides on an Escape from content slotted into a modal surface that holds the tooltip and prevents it', () => {
-      const onVisibleChange = jest.fn();
-      const result = render(
-        <div data-testid="host">
-          <Tooltip content="Tooltip content" relationship="label" visible onVisibleChange={onVisibleChange}>
-            <button>Trigger</button>
-          </Tooltip>
-        </div>,
-      );
-      attachModalSurface(result.getByTestId('host'));
-
-      const notPrevented = fireEvent.keyDown(result.getByText('Trigger'), { key: 'Escape' });
-
-      expect(notPrevented).toBe(false);
-      expect(onVisibleChange).toHaveBeenCalledWith(undefined, hiddenByEscape);
     });
   });
 

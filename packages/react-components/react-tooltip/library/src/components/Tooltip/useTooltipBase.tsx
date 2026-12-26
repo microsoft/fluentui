@@ -22,44 +22,22 @@ import {
   slot,
   getReactElementRef,
   isHTMLElement,
-  getParent,
+  elementContains,
 } from '@fluentui/react-utilities';
 import type { TooltipBaseProps, TooltipBaseState, TooltipChildProps, OnVisibleChangeData } from './Tooltip.types';
 import { arrowHeight, tooltipBorderRadius } from './private/constants';
 import { useTooltipTimeout } from './private/useTooltipTimeout';
 import { Escape } from '@fluentui/keyboard-keys';
 
-const isModalSurface = (node: Node): boolean => !!(node as Element).matches?.('[aria-modal="true"]');
+const isModalSurface = (node: EventTarget): boolean => !!(node as Element).matches?.('[aria-modal="true"]');
 
 /**
- * Finds the nearest node that matches, from `start` up. Goes up as `elementContains` does: from a portal to where it
- * was rendered, from a shadow root to its host, and from a node reached a second time to its DOM parent, so a virtual
- * parent that leads back into its own subtree cannot keep the walk going. `getParent` takes a slotted element straight
- * to the shadow host. This goes to its slot first, because the element looked for can be in the shadow root.
- */
-const findAncestorOrSelf = (start: Node | null, isMatch: (node: Node) => boolean): Node | null => {
-  const visited = new WeakSet<Node>();
-  let node = start;
-  while (node && !isMatch(node)) {
-    const domParent: Node | null = getParent(node, { skipVirtual: true });
-    const parent: Node | null = visited.has(node) ? domParent : getParent(node);
-    visited.add(node);
-    // A virtual parent comes before the slot
-    node = parent === domParent ? (node as Element).assignedSlot ?? domParent : parent;
-  }
-  return node;
-};
-
-/**
- * Whether an Escape is for the tooltip whose content is `tooltipElement`: not when it comes from inside a modal
- * surface (`aria-modal="true"`, such as a modal Dialog) that does not hold the tooltip. The Escape then belongs to
- * that surface, for example while the tooltip waits out its hide delay after a modal Dialog opened over its trigger.
- * Content that is portaled out of a surface or slotted into it counts as inside it, on both sides.
+ * Whether the Escape is for the tooltip: not when it comes from inside a modal surface that doesn't hold the tooltip,
+ * such as a modal Dialog that opened over its trigger. Same rule as `isEscapeForLayer` in the headless package.
  */
 const isEscapeForTooltip = (ev: KeyboardEvent, tooltipElement: HTMLElement | null): boolean => {
-  const target = (ev.composedPath()[0] as Node | undefined) ?? null;
-  const modalSurface = findAncestorOrSelf(target, isModalSurface);
-  return !modalSurface || !!findAncestorOrSelf(tooltipElement, node => node === modalSurface);
+  const modalSurface = ev.composedPath().find(isModalSurface) as HTMLElement | undefined;
+  return !modalSurface || elementContains(modalSurface, tooltipElement);
 };
 
 type OnPositioningEndEvent = Parameters<Exclude<PositioningProps['onPositioningEnd'], undefined>>[0];
