@@ -98,6 +98,42 @@ describe('PopoverTrigger', () => {
     expect(getByRole('button').getAttribute('aria-expanded')).toBeNull();
   });
 
+  it('should add button props to a non-button child', () => {
+    // Arrange
+    const { getByText } = render(
+      <PopoverTrigger>
+        <span>Trigger</span>
+      </PopoverTrigger>,
+    );
+
+    // Assert
+    expect(getByText('Trigger').getAttribute('role')).toEqual('button');
+    expect(getByText('Trigger').getAttribute('tabindex')).toEqual('0');
+  });
+
+  it.each([false, true])(
+    'should not add button props to a non-button child with disableButtonEnhancement when openOnContext is %s',
+    openOnContext => {
+      // Arrange
+      const toggleOpen = jest.fn();
+      mockPopoverContext({ openOnContext, toggleOpen });
+      const { getByText } = render(
+        <PopoverTrigger disableButtonEnhancement>
+          <span>Trigger</span>
+        </PopoverTrigger>,
+      );
+      const trigger = getByText('Trigger');
+
+      // Assert
+      expect(trigger.getAttribute('role')).toBeNull();
+      expect(trigger.getAttribute('tabindex')).toBeNull();
+      fireEvent.keyDown(trigger, { key: 'Enter' });
+      expect(toggleOpen).not.toHaveBeenCalled();
+      fireEvent.click(trigger);
+      expect(toggleOpen).toHaveBeenCalledTimes(openOnContext ? 0 : 1);
+    },
+  );
+
   it('should retain original child callback ref', () => {
     // Arrange
     const ref = jest.fn();

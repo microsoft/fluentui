@@ -42,13 +42,13 @@ export const usePopoverTrigger_unstable = (props: PopoverTriggerProps): PopoverT
     }
   };
 
-  const onClick = (e: React.MouseEvent<HTMLElement>) => {
+  const onClick = (e: React.MouseEvent<HTMLButtonElement & HTMLAnchorElement & HTMLDivElement>) => {
     if (!openOnContext) {
       toggleOpen(e);
     }
   };
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+  const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement & HTMLAnchorElement & HTMLDivElement>) => {
     if (e.key === Escape && open && !e.isDefaultPrevented()) {
       setOpen(e, false);
       // stop propagation to avoid conflicting with other elements that listen for `Escape`
@@ -85,18 +85,13 @@ export const usePopoverTrigger_unstable = (props: PopoverTriggerProps): PopoverT
     onKeyDown: useEventCallback(mergeCallbacks(child?.props.onKeyDown, onKeyDown)),
   };
 
-  const ariaButtonTriggerChildProps = useARIAButtonProps(
+  const childProps = openOnContext ? contextMenuProps : triggerChildProps;
+  const ariaButtonChildProps = useARIAButtonProps(
     child?.type === 'button' || child?.type === 'a' ? child.type : 'div',
-    triggerChildProps,
+    childProps,
   );
 
   return {
-    children: applyTriggerPropsToChildren(
-      props.children,
-      useARIAButtonProps(
-        child?.type === 'button' || child?.type === 'a' ? child.type : 'div',
-        openOnContext ? contextMenuProps : disableButtonEnhancement ? triggerChildProps : ariaButtonTriggerChildProps,
-      ),
-    ),
+    children: applyTriggerPropsToChildren(props.children, disableButtonEnhancement ? childProps : ariaButtonChildProps),
   };
 };
