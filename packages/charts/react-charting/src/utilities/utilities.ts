@@ -246,7 +246,7 @@ export function defaultYAxisTickFormatter(value: number): string {
  * Returns the custom tick values that an axis of the given scale type can place, and the tick text that belongs
  * to them. A log axis has no position for a value at or below zero, so such a value is left out with its text.
  */
-function getPlaceableTicks(
+export function getPlaceableTicks(
   tickValues: number[] | undefined,
   tickText: string[] | undefined,
   scaleType?: AxisScaleType,
