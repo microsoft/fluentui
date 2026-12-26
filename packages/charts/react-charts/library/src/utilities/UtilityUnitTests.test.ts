@@ -1573,6 +1573,33 @@ describe('custom tick values on a log axis', () => {
     expect(result.tickLabels).toEqual(['one', 'ten', 'hundred', 'thousand']);
   });
 
+  it('should leave out strings that a log axis cannot place', () => {
+    const xAxisParams = createXAxisParams({ domainNRangeValues: logRange });
+    const result = utils.createNumericXAxis(
+      xAxisParams,
+      { tickValues: ['-5', '0', '1', '10'] },
+      utils.ChartTypes.LineChart,
+      undefined,
+      'log',
+    );
+    expect(result.tickValues).toEqual(['1', '10']);
+    expect(tickTransforms(xAxisParams.xAxisElement)).toHaveLength(2);
+  });
+
+  it('should keep tick text with gaps at its tick value on a log axis', () => {
+    const tickText: string[] = [];
+    tickText[3] = 'hundred';
+    const xAxisParams = createXAxisParams({ domainNRangeValues: logRange, tickText });
+    const result = utils.createNumericXAxis(
+      xAxisParams,
+      { tickValues: [0, 1, 10, 100] },
+      utils.ChartTypes.LineChart,
+      undefined,
+      'log',
+    );
+    expect(result.tickLabels).toEqual(['1', '10', 'hundred']);
+  });
+
   it('should keep every x-axis tick value on a linear axis', () => {
     const xAxisParams = createXAxisParams({ domainNRangeValues: { ...logRange, dStartValue: 0 } });
     const result = utils.createNumericXAxis(

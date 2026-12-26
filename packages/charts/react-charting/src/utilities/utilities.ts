@@ -254,10 +254,13 @@ export function getPlaceableTicks(
   if (!tickValues || scaleType !== 'log') {
     return { tickValues, tickText };
   }
-  const placeable = tickValues.map(value => isValidDomainValue(value, scaleType));
+  // The values can be strings too, and the tick text can have gaps
+  const indexes = tickValues
+    .map((_value, index) => index)
+    .filter(index => isValidDomainValue(Number(tickValues[index]), scaleType));
   return {
-    tickValues: tickValues.filter((_value, index) => placeable[index]),
-    tickText: tickText?.filter((_text, index) => placeable[index]),
+    tickValues: indexes.map(index => tickValues[index]),
+    tickText: tickText && indexes.map(index => tickText[index]),
   };
 }
 
