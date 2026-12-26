@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix: stop the spin at min and max, and restore aria-valuenow when typed text is discarded",
+  "comment": "fix: restore aria-valuenow when typed text is discarded",
   "packageName": "@fluentui/react-spinbutton",
   "email": "171317405+jakesalvesen@users.noreply.github.com"
 }
