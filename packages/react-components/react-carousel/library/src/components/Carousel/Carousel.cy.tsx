@@ -10,6 +10,7 @@ import type { CarouselProps } from './Carousel.types';
 import { CarouselNav } from '../CarouselNav/CarouselNav';
 import { CarouselNavButton, carouselNavButtonClassNames } from '../CarouselNavButton/index';
 import { CarouselNavContainer } from '../CarouselNavContainer/CarouselNavContainer';
+import { CarouselNavImageButton } from '../CarouselNavImageButton/index';
 import { CarouselSlider } from '../CarouselSlider/CarouselSlider';
 import { CarouselViewport } from '../CarouselViewport/CarouselViewport';
 import { Carousel } from './Carousel';
@@ -333,6 +334,24 @@ describe('Carousel navigation', () => {
     mount(<Example />);
     cy.get(`.${carouselNavButtonClassNames.root}`).eq(0).should('have.attr', 'aria-controls', 'card-1');
     cy.get(`.${carouselNavButtonClassNames.root}`).eq(1).should('have.attr', 'aria-controls', 'card-2');
+  });
+
+  it('Should have the ids of the cards in aria-controls of the image buttons', () => {
+    mount(
+      <Carousel style={{ width: '300px' }}>
+        <CarouselViewport>
+          <CarouselSlider>
+            <CarouselCard id="card-1">Card 1</CarouselCard>
+            <CarouselCard id="card-2">Card 2</CarouselCard>
+          </CarouselSlider>
+        </CarouselViewport>
+        <CarouselNav>
+          {index => <CarouselNavImageButton id={`image-${index}`} image={{}} aria-label={`Card ${index + 1}`} />}
+        </CarouselNav>
+      </Carousel>,
+    );
+    cy.get('#image-0').should('have.attr', 'aria-controls', 'card-1');
+    cy.get('#image-1').should('have.attr', 'aria-controls', 'card-2');
   });
 
   it('Should have a nav button for each card and disable the next button on the last card when it mounts later', () => {
