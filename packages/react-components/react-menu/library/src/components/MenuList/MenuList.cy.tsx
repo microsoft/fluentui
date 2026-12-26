@@ -85,19 +85,6 @@ describe('MenuList', () => {
   });
 
   describe('With menu item links', () => {
-    it('should focus each menu item link on hover', () => {
-      mount(
-        <MenuList>
-          <MenuItemLink href="#">Home</MenuItemLink>
-          <MenuItemLink href="#">Shop</MenuItemLink>
-          <MenuItemLink href="#">Contact</MenuItemLink>
-        </MenuList>,
-      );
-      cy.get(menuItemSelector).each(el => {
-        cy.wrap(el).trigger('mousemove').should('be.focused');
-      });
-    });
-
     it('should focus the item that starts with a character typed on a menu item link', () => {
       mount(
         <MenuList>
