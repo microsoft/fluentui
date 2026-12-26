@@ -111,18 +111,28 @@ describe('PopoverTrigger', () => {
     expect(getByText('Trigger').getAttribute('tabindex')).toEqual('0');
   });
 
-  it('should not add button props to a non-button child with disableButtonEnhancement', () => {
-    // Arrange
-    const { getByText } = render(
-      <PopoverTrigger disableButtonEnhancement>
-        <span>Trigger</span>
-      </PopoverTrigger>,
-    );
+  it.each([false, true])(
+    'should not add button props to a non-button child with disableButtonEnhancement when openOnContext is %s',
+    openOnContext => {
+      // Arrange
+      const toggleOpen = jest.fn();
+      mockPopoverContext({ openOnContext, toggleOpen });
+      const { getByText } = render(
+        <PopoverTrigger disableButtonEnhancement>
+          <span>Trigger</span>
+        </PopoverTrigger>,
+      );
+      const trigger = getByText('Trigger');
 
-    // Assert
-    expect(getByText('Trigger').getAttribute('role')).toBeNull();
-    expect(getByText('Trigger').getAttribute('tabindex')).toBeNull();
-  });
+      // Assert
+      expect(trigger.getAttribute('role')).toBeNull();
+      expect(trigger.getAttribute('tabindex')).toBeNull();
+      fireEvent.keyDown(trigger, { key: 'Enter' });
+      expect(toggleOpen).not.toHaveBeenCalled();
+      fireEvent.click(trigger);
+      expect(toggleOpen).toHaveBeenCalledTimes(openOnContext ? 0 : 1);
+    },
+  );
 
   it('should retain original child callback ref', () => {
     // Arrange

@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix: PopoverTrigger adds no button props to its child when disableButtonEnhancement is set",
+  "comment": "fix: PopoverTrigger no longer adds a role, tabindex and key handlers to its child when disableButtonEnhancement is set",
   "packageName": "@fluentui/react-popover",
   "email": "171317405+jakesalvesen@users.noreply.github.com",
   "dependentChangeType": "patch"
