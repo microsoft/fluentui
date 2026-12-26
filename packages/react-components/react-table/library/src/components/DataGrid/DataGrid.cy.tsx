@@ -182,6 +182,94 @@ describe('DataGrid', () => {
     cy.focused().should('have.text', 'Before');
   });
 
+  it('should leave the arrow keys to a text field in composite mode', () => {
+    const inputColumns: TableColumnDefinition<Item>[] = [
+      createTableColumn({
+        columnId: 'first',
+        renderHeaderCell: () => 'header-1',
+        renderCell: item => <input id={item.first} defaultValue="one" />,
+      }),
+    ];
+    mount(
+      <DataGrid items={testItems} focusMode="composite" columns={inputColumns}>
+        <DataGridBody<Item>>
+          {({ item }) => (
+            <DataGridRow<Item>>{({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}</DataGridRow>
+          )}
+        </DataGridBody>
+      </DataGrid>,
+    );
+
+    cy.get('[id="1-1"]').realClick();
+    cy.get('[id="1-1"]').realPress('End');
+    cy.focused().should('have.prop', 'selectionStart', 3).realPress('ArrowLeft');
+    cy.focused().should('have.id', '1-1').should('have.prop', 'selectionStart', 2).realPress('ArrowDown');
+    cy.focused().should('have.id', '1-1').realPress('ArrowUp');
+    cy.focused().should('have.id', '1-1').realPress('Escape');
+    cy.focused().should('have.attr', 'role', 'row');
+  });
+
+  it('should leave an arrow key that a control in the cell has handled in composite mode', () => {
+    const controlColumns: TableColumnDefinition<Item>[] = [
+      createTableColumn({
+        columnId: 'first',
+        renderHeaderCell: () => 'header-1',
+        renderCell: item => (
+          <button id={item.first} onKeyDown={e => e.key === 'ArrowDown' && e.preventDefault()}>
+            Open
+          </button>
+        ),
+      }),
+    ];
+    mount(
+      <DataGrid items={testItems} focusMode="composite" columns={controlColumns}>
+        <DataGridBody<Item>>
+          {({ item }) => (
+            <DataGridRow<Item>>{({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}</DataGridRow>
+          )}
+        </DataGridBody>
+      </DataGrid>,
+    );
+
+    cy.get('[id="1-1"]').focus().realPress('ArrowDown');
+    cy.focused().should('have.id', '1-1').realPress('ArrowUp');
+    cy.focused().should('have.attr', 'role', 'row');
+  });
+
+  it('should leave the up and down arrow keys to an element inside of editable content in composite mode', () => {
+    const editableColumns: TableColumnDefinition<Item>[] = [
+      createTableColumn({
+        columnId: 'first',
+        renderHeaderCell: () => 'header-1',
+        renderCell: item => (
+          <div contentEditable suppressContentEditableWarning>
+            one{' '}
+            <span id={item.first} tabIndex={0}>
+              two
+            </span>
+          </div>
+        ),
+      }),
+    ];
+    mount(
+      <DataGrid items={testItems} focusMode="composite" columns={editableColumns}>
+        <DataGridBody<Item>>
+          {({ item }) => (
+            <DataGridRow<Item>>{({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}</DataGridRow>
+          )}
+        </DataGridBody>
+      </DataGrid>,
+    );
+
+    (['ArrowDown', 'ArrowUp'] as const).forEach(key => {
+      cy.get('[contenteditable]').first().focus().realPress('Tab');
+      cy.focused().should('have.id', '1-1').realPress(key);
+      cy.focused().closest('[contenteditable]').should('exist');
+    });
+    cy.focused().realPress('Escape');
+    cy.focused().should('have.attr', 'role', 'row');
+  });
+
   it("should set tabIndex -1 for cell focusMode 'none'", () => {
     const columns = [
       ...testColumns,

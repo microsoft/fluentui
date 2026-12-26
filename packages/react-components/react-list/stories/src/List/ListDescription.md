@@ -72,6 +72,7 @@ In the most complex scenario, user will be navigating a **selectable** list with
 - When one of the element inside of the list item is focused:
   - `Up/Down arrows` moves focus to the previous/next list item
   - `Left/Rigth arrows` navigate among the secondary options in the list item. If the leftmost item is focused already and left arrow key is pressed, the parent list item is focused.
+  - Editable controls, for example a text field, keep their arrow keys. `Esc` focuses the parent list item from there.
   - `Esc` focuses the parent list item
 
 ## TL;DR

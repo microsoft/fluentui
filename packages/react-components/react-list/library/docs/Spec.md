@@ -124,6 +124,7 @@ By default, the list items are not focusable and keyboard navigation is disabled
 - same as `items`, plus:
 - `ArrowRight` focuses the first element inside the `ListItem` and then the next one inside
 - `ArrowLeft` focuses the previous focusable element inside the `ListItem` or the `ListItem` itself if the first element is focused
+- Editable controls, for example a text field, keep their arrow keys. `Esc` focuses the parent `ListItem` from there
 - `Esc` focuses the parent `ListElement`
 
 Used when there are other focusable elements inside of list item. Same as **items**, but adds `Arrow Left` and `Arrow Right` key navigation to enter the list item and navigate inside. `Escape` will focus the parent list item.

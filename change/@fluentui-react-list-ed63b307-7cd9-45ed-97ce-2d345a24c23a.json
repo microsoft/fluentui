@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: leave the arrow keys to a text field inside a ListItem that can have the focus",
+  "packageName": "@fluentui/react-list",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
