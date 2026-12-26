@@ -81,16 +81,43 @@ function useSelectedDate({ formatDate, onSelectDate, value }: DatePickerProps) {
   });
   const [formattedDate, setFormattedDate] = React.useState(() => (value && formatDate ? formatDate(value) : ''));
 
+  // `text` is what formatDate gave last. The field can have other text, which the user is typing.
+  const previousRef = React.useRef({ formatDate, value, text: formattedDate });
+
   const setSelectedDate = (newDate: Date | null | undefined) => {
     onSelectDate?.(newDate);
     setSelectedDateState(newDate);
-    setFormattedDate(newDate && formatDate ? formatDate(newDate) : '');
+
+    const text = newDate && formatDate ? formatDate(newDate) : '';
+    previousRef.current.text = text;
+    setFormattedDate(text);
   };
 
   React.useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setFormattedDate(value && formatDate ? formatDate(value) : '');
-  }, [formatDate, value]);
+    // The initial state already has the formatted date. Setting it again when this effect first runs would discard text
+    // that was entered before that.
+    const previous = previousRef.current;
+    if (previous.formatDate === formatDate && previous.value === value) {
+      return;
+    }
+
+    const valueChanged = previous.value !== value;
+    if (valueChanged) {
+      setSelectedDateState(value);
+    }
+
+    // Without a value prop, selectedDate is the date that was picked or typed
+    const date = valueChanged ? value : selectedDate;
+    const text = date && formatDate ? formatDate(date) : '';
+    previousRef.current = { formatDate, value, text };
+    const isNewDate = valueChanged && value?.getTime() !== previous.value?.getTime();
+
+    // An inline formatDate or value is a new one in each render. If the date and its text are the same, keep what the user
+    // is typing.
+    if (isNewDate || text !== previous.text) {
+      setFormattedDate(text);
+    }
+  }, [formatDate, selectedDate, setSelectedDateState, value]);
 
   return [selectedDate, formattedDate, setSelectedDate, setFormattedDate] as const;
 }
@@ -197,7 +224,7 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
             error = 'required-input';
           }
 
-          onUserSelectDate?.(date);
+          setSelectedDate(null);
         }
       } else if (required && !formattedDate) {
         error = 'required-input';
@@ -211,7 +238,6 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
       formattedDate,
       maxDate,
       minDate,
-      onUserSelectDate,
       onValidationResult,
       parseDateFromString,
       required,
