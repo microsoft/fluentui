@@ -46,10 +46,6 @@ const useSplitNaveItemStyles = makeStyles({
     backgroundColor: navItemTokens.backgroundColor,
     ...navItemTokens.transitionTokens,
 
-    '@media screen and (prefers-reduced-motion: reduce)': {
-      transitionDuration: '0.01ms',
-    },
-
     ':hover': {
       backgroundColor: navItemTokens.backgroundColorHover,
       ...buttonHoverStyles,
