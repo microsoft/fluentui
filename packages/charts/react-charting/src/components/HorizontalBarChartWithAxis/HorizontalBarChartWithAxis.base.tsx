@@ -465,9 +465,10 @@ export class HorizontalBarChartWithAxisBase
     color: string,
     event: React.FocusEvent<SVGRectElement>,
   ): void => {
+    // A click on the hovered bar also focuses it. The callout is at the pointer then and stays there.
     if (
       (this.state.isLegendSelected === false || this._isLegendHighlighted(point.legend)) &&
-      this._calloutAnchorPoint !== point
+      !(this.state.isCalloutVisible && this.state.dataPointCalloutProps === point)
     ) {
       const { YValueHover, hoverXValue } = this._getCalloutContentForBar(point);
       this.setState({

@@ -304,6 +304,22 @@ describe('Horizontal bar chart with axis - Keyboard focus', () => {
     }
   };
 
+  test('Should move the callout to a focused bar that the pointer was on before', async () => {
+    const data = [
+      { x: 10, y: 'Mon', legend: 'Rooms Mon' },
+      { x: 20, y: 'Tue', legend: 'Rooms Tue' },
+    ];
+    const { container } = render(<HorizontalBarChartWithAxis data={data} calloutProps={{ doNotLayer: true }} />);
+    await waitFor(() => expect(getBars(container)).toHaveLength(data.length));
+    const bars = getBars(container);
+
+    fireEvent.mouseOver(bars[1]);
+    fireEvent.focus(bars[0]);
+    await waitFor(() => expect(calloutText()).toContain('Rooms Mon'));
+    fireEvent.focus(bars[1]);
+    await waitFor(() => expect(calloutText()).toContain('Rooms Tue'));
+  });
+
   test('Should place the callout at the focused bar with a string y axis', async () => {
     await expectCalloutAtEachFocusedBar([
       { x: 10, y: 'Mon', legend: 'Rooms Mon' },
