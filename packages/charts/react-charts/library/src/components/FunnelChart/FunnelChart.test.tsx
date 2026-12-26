@@ -63,33 +63,38 @@ describe('FunnelChart', () => {
     expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
   });
 
-  it('moves the focus through the stages with both pairs of arrow keys', async () => {
-    // Tabster only moves in a page that has a size
-    const getBodyRect = jest
-      .spyOn(document.body, 'getBoundingClientRect')
-      .mockReturnValue({ width: 400, height: 300 } as DOMRect);
-    jest.useFakeTimers();
-    render(<FunnelChart data={basicData} chartTitle="Test Funnel Chart" width={400} height={300} />);
-    act(() => {
-      jest.runOnlyPendingTimers();
+  describe('arrow keys', () => {
+    beforeEach(() => {
+      // Tabster only moves in a page that has a size
+      jest.spyOn(document.body, 'getBoundingClientRect').mockReturnValue({ width: 400, height: 300 } as DOMRect);
+      jest.useFakeTimers();
     });
-    const stages = screen.getAllByRole('option');
-    const press = async (key: string) => {
-      await act(async () => {
-        fireEvent.keyDown(document.activeElement!, { key });
+
+    afterEach(() => {
+      jest.useRealTimers();
+      jest.restoreAllMocks();
+    });
+
+    it('moves the focus through the stages with both pairs of arrow keys', async () => {
+      render(<FunnelChart data={basicData} chartTitle="Test Funnel Chart" width={400} height={300} />);
+      act(() => {
+        jest.runOnlyPendingTimers();
       });
-    };
+      const stages = screen.getAllByRole('option');
+      const press = async (key: string) => {
+        await act(async () => {
+          fireEvent.keyDown(document.activeElement!, { key });
+        });
+      };
 
-    act(() => stages[0].focus());
-    await press('ArrowDown');
-    expect(document.activeElement).toBe(stages[1]);
-    await press('ArrowRight');
-    expect(document.activeElement).toBe(stages[2]);
-    await press('ArrowUp');
-    expect(document.activeElement).toBe(stages[1]);
-
-    jest.useRealTimers();
-    getBodyRect.mockRestore();
+      act(() => stages[0].focus());
+      await press('ArrowDown');
+      expect(document.activeElement).toBe(stages[1]);
+      await press('ArrowRight');
+      expect(document.activeElement).toBe(stages[2]);
+      await press('ArrowUp');
+      expect(document.activeElement).toBe(stages[1]);
+    });
   });
 
   it('hides legend when hideLegend is true', () => {

@@ -281,8 +281,11 @@ describe('GanttChart interaction and accessibility tests', () => {
       y,
       legend: y,
     }));
-    const { container } = render(<GanttChart data={data} />);
+    const { container } = render(<GanttChart data={data} hideLegend />);
     const bars = Array.from(container.querySelectorAll<SVGRectElement>('rect[role="option"]'));
+    const [first, second, third] = bars.map(bar => Number(bar.getAttribute('y')));
+    expect(first).toBeLessThan(second);
+    expect(second).toBeLessThan(third);
     const steps: [string, number][] = [
       ['ArrowDown', 1],
       ['ArrowRight', 2],

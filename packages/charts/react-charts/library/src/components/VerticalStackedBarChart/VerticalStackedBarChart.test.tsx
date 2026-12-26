@@ -835,7 +835,10 @@ describe.skip('Vertical Stacked Bar Chart - axe-core', () => {
 
 describe('VerticalStackedBarChart - arrow keys', () => {
   beforeEach(sharedBeforeEach);
-  afterEach(sharedAfterEach);
+  afterEach(() => {
+    sharedAfterEach();
+    jest.restoreAllMocks();
+  });
 
   it('should move the focus between the stacks with the left and right arrow keys', async () => {
     const { container } = render(<VerticalStackedBarChart data={chartPointsVSBC} isCalloutForStack />);
@@ -857,22 +860,39 @@ describe('VerticalStackedBarChart - arrow keys', () => {
     expect(document.activeElement).toBe(stacks[0]);
   });
 
-  it('should move the focus on to the points of a line after the last bar', async () => {
+  it('should move the focus from the last bar to the points of a line and to an annotation', async () => {
+    // jsdom has no layout, and Tabster takes an HTML element without an offsetParent for hidden
+    jest.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(document.body);
     const data = chartPointsVSBC.map((point, index) => ({
       ...point,
       lineData: [{ legend: 'Line', y: 10 + index, color: '#107c10' }],
     }));
-    const { container } = render(<VerticalStackedBarChart data={data} />);
+    const { container, getByRole } = render(
+      <VerticalStackedBarChart
+        data={data}
+        annotations={[{ id: 'note', text: 'Note', coordinates: { type: 'relative', x: 0.5, y: 0.5 } }]}
+      />,
+    );
     act(() => {
       jest.runOnlyPendingTimers();
     });
     const bars = Array.from(container.querySelectorAll<SVGRectElement>('rect[role="option"]'));
+    const points = Array.from(container.querySelectorAll<SVGCircleElement>('circle[role="option"]'));
+    const press = async (key: string) => {
+      await act(async () => {
+        fireEvent.keyDown(document.activeElement!, { key });
+      });
+    };
 
     act(() => bars[bars.length - 1].focus());
-    await act(async () => {
-      fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
-    });
-    expect(document.activeElement).toBe(container.querySelector('circle[role="option"]'));
+    await press('ArrowDown');
+    expect(document.activeElement).toBe(points[0]);
+
+    act(() => points[points.length - 1].focus());
+    await press('ArrowDown');
+    expect(document.activeElement).toBe(getByRole('note'));
+    await press('ArrowUp');
+    expect(document.activeElement).toBe(points[points.length - 1]);
   });
 });
 
