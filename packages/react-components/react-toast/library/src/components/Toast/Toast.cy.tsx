@@ -674,6 +674,34 @@ describe('Toast', () => {
     cy.get(`#toast-0`).should('be.focused');
   });
 
+  it('should announce a toast after the last one was dismissed while it had focus', () => {
+    const announce = cy.stub().as('announce');
+    const Example = () => {
+      const { dispatchToast } = useToastController();
+      const makeToast = (text: string) => dispatchToast(<Toast>{text}</Toast>, { timeout: -1 });
+
+      return (
+        <>
+          <button id="make-first" onClick={() => makeToast('first')}>
+            Make first toast
+          </button>
+          <button id="make-second" onClick={() => makeToast('second')}>
+            Make second toast
+          </button>
+          <Toaster announce={announce} />
+        </>
+      );
+    };
+
+    mount(<Example />);
+    cy.get('#make-first').click();
+    cy.get('@announce').should('have.been.calledWith', 'first');
+    cy.get(`.${toastContainerClassNames.root}`).focus().realPress('Delete');
+    cy.get(`.${toastContainerClassNames.root}`).should('not.exist');
+    cy.get('#make-second').click();
+    cy.get('@announce').should('have.been.calledWith', 'second');
+  });
+
   it('should trap focus in toast after tab', () => {
     const Example = () => {
       let counter = 0;

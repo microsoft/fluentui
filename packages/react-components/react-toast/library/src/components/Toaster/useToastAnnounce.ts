@@ -21,7 +21,10 @@ export function useToastAnnounce(announce: Announce): {
       // The toaster can be in a shadow root
       const root = element?.getRootNode() as Document | ShadowRoot | undefined;
 
-      if (!element?.contains(root?.activeElement ?? null)) {
+      // A window in the background keeps its active element
+      const hasFocus = element?.ownerDocument.hasFocus() && element.contains(root?.activeElement ?? null);
+
+      if (!hasFocus) {
         announce(message, options);
       }
     },
