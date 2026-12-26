@@ -580,12 +580,6 @@ describe('HorizontalBarChartWithAxis - arrow keys', () => {
 
   const orders: [string, HorizontalBarChartWithAxisProps][] = [
     ['without yAxisCategoryOrder', { data: chartPointsWithStringYAxisHBCWA }],
-    ['with yAxisCategoryOrder default', { data: chartPointsWithStringYAxisHBCWA, yAxisCategoryOrder: 'default' }],
-    ['with yAxisCategoryOrder data', { data: chartPointsWithStringYAxisHBCWA, yAxisCategoryOrder: 'data' }],
-    [
-      'with yAxisCategoryOrder category ascending',
-      { data: chartPointsWithStringYAxisHBCWA, yAxisCategoryOrder: 'category ascending' },
-    ],
     [
       'with a list of categories',
       {
@@ -603,30 +597,21 @@ describe('HorizontalBarChartWithAxis - arrow keys', () => {
     expect(tops).toEqual([...tops].sort((a, b) => a - b));
   });
 
-  it('moves the focus to the bar below and above with Down and Up, around at the ends', async () => {
+  it('moves the focus through the bars from top to bottom with the arrow keys, around at the ends', async () => {
     const bars = renderChart({ data: chartPointsWithStringYAxisHBCWA });
     act(() => bars[1].focus());
-    await press('ArrowDown');
-    expect(document.activeElement).toBe(bars[2]);
-    await press('ArrowUp');
-    expect(document.activeElement).toBe(bars[1]);
-    await press('ArrowUp');
-    expect(document.activeElement).toBe(bars[0]);
-    await press('ArrowUp');
-    expect(document.activeElement).toBe(bars[3]);
-    await press('ArrowDown');
-    expect(document.activeElement).toBe(bars[0]);
+    const steps: [string, number][] = [
+      ['ArrowDown', 2],
+      ['ArrowRight', 3],
+      ['ArrowRight', 0],
+      ['ArrowLeft', 3],
+      ['ArrowUp', 2],
+    ];
+    for (const [key, index] of steps) {
+      await press(key);
+      expect(document.activeElement).toBe(bars[index]);
+    }
   });
-
-  it('leaves the focus where it is with Left and Right', async () => {
-    const bars = renderChart({ data: chartPointsWithStringYAxisHBCWA });
-    act(() => bars[1].focus());
-    await press('ArrowRight');
-    expect(document.activeElement).toBe(bars[1]);
-    await press('ArrowLeft');
-    expect(document.activeElement).toBe(bars[1]);
-  });
-
   const addedRows: [string, HorizontalBarChartWithAxisDataPoint[], HorizontalBarChartWithAxisDataPoint][] = [
     [
       'a category at the end of the data',

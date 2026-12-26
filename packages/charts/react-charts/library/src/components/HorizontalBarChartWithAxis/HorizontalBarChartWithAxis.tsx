@@ -6,7 +6,6 @@ import type { ScaleLinear as D3ScaleLinear } from 'd3-scale';
 import { scaleLinear as d3ScaleLinear, scaleBand as d3ScaleBand } from 'd3-scale';
 import type { Legend } from '../../components/Legends/Legends.types';
 import { Legends } from '../../components/Legends/Legends';
-import { useArrowNavigationGroup } from '@fluentui/react-tabster';
 import { useId } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
 import type {
@@ -78,9 +77,6 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
   let _yAxisPadding: number = props.yAxisPadding ?? 0.5;
   const { cartesianChartRef, legendsRef: _legendsRef } = useImageExport(props.componentRef, props.hideLegend);
   const styles = useHorizontalBarChartWithAxisStyles(props);
-  // The bars are one below the other, so Up and Down move between them. The mover follows the document order,
-  // and _getGraphData puts the bar groups into the document in their order on the screen.
-  const _arrowNavigationAttributes = useArrowNavigationGroup({ axis: 'vertical', circular: true });
   const X_ORIGIN: number = 0;
 
   const [color, setColor] = React.useState<string>('');
@@ -942,7 +938,7 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
         children={(props: ChildProps) => {
           return (
             <>
-              <g {..._arrowNavigationAttributes}>{_bars}</g>
+              <g>{_bars}</g>
             </>
           );
         }}

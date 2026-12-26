@@ -9,7 +9,7 @@ exports[`Horizontal bar chart with axis rendering Should render the Horizontal b
   >
     <div
       class="fui-cart__chartWrapper"
-      data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+      data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
     >
       <svg
         aria-label="Horizontal bar chart with 4 bars. The X axis displays values. The Y axis displays values. "
@@ -328,9 +328,7 @@ exports[`Horizontal bar chart with axis rendering Should render the Horizontal b
             </text>
           </g>
         </g>
-        <g
-          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-        >
+        <g>
           <g
             aria-label="50000, bar group 1 of 4, with 1 bars."
             role="listbox"
@@ -572,7 +570,7 @@ exports[`Horizontal bar chart with axis rendering Should render the Horizontal b
   >
     <div
       class="fui-cart__chartWrapper"
-      data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+      data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
     >
       <svg
         aria-label="Horizontal bar chart with 4 bars. The X axis displays values. The Y axis displays categories. "
@@ -893,9 +891,7 @@ exports[`Horizontal bar chart with axis rendering Should render the Horizontal b
             </text>
           </g>
         </g>
-        <g
-          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-        >
+        <g>
           <g
             aria-label="String Four, bar group 1 of 4, with 1 bars."
             role="listbox"
@@ -1083,7 +1079,7 @@ Object {
       >
         <div
           class="fui-cart__chartWrapper"
-          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
         >
           <svg
             aria-label="Horizontal bar chart with 4 bars. The X axis displays values. The Y axis displays values. "
@@ -1402,9 +1398,7 @@ Object {
                 </text>
               </g>
             </g>
-            <g
-              data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-            >
+            <g>
               <g
                 aria-label="50000, bar group 1 of 4, with 1 bars."
                 role="listbox"
@@ -1644,7 +1638,7 @@ Object {
     >
       <div
         class="fui-cart__chartWrapper"
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
       >
         <svg
           aria-label="Horizontal bar chart with 4 bars. The X axis displays values. The Y axis displays values. "
@@ -1963,9 +1957,7 @@ Object {
               </text>
             </g>
           </g>
-          <g
-            data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-          >
+          <g>
             <g
               aria-label="50000, bar group 1 of 4, with 1 bars."
               role="listbox"
@@ -2264,7 +2256,7 @@ Object {
       >
         <div
           class="fui-cart__chartWrapper"
-          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
         >
           <svg
             aria-label="Horizontal bar chart with 4 bars. The X axis displays values. The Y axis displays values. "
@@ -2583,9 +2575,7 @@ Object {
                 </text>
               </g>
             </g>
-            <g
-              data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-            >
+            <g>
               <g
                 aria-label="50000, bar group 1 of 4, with 1 bars."
                 role="listbox"
@@ -2825,7 +2815,7 @@ Object {
     >
       <div
         class="fui-cart__chartWrapper"
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
       >
         <svg
           aria-label="Horizontal bar chart with 4 bars. The X axis displays values. The Y axis displays values. "
@@ -3144,9 +3134,7 @@ Object {
               </text>
             </g>
           </g>
-          <g
-            data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-          >
+          <g>
             <g
               aria-label="50000, bar group 1 of 4, with 1 bars."
               role="listbox"
@@ -3445,7 +3433,7 @@ Object {
       >
         <div
           class="fui-cart__chartWrapper"
-          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
         >
           <svg
             aria-label="Horizontal bar chart with 4 bars. The X axis displays values. The Y axis displays values. "
@@ -3764,9 +3752,7 @@ Object {
                 </text>
               </g>
             </g>
-            <g
-              data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-            >
+            <g>
               <g
                 aria-label="50000, bar group 1 of 4, with 1 bars."
                 role="listbox"
@@ -4006,7 +3992,7 @@ Object {
     >
       <div
         class="fui-cart__chartWrapper"
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
       >
         <svg
           aria-label="Horizontal bar chart with 4 bars. The X axis displays values. The Y axis displays values. "
@@ -4325,9 +4311,7 @@ Object {
               </text>
             </g>
           </g>
-          <g
-            data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-          >
+          <g>
             <g
               aria-label="50000, bar group 1 of 4, with 1 bars."
               role="listbox"
@@ -4626,7 +4610,7 @@ Object {
       >
         <div
           class="fui-cart__chartWrapper"
-          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
         >
           <svg
             aria-label="Horizontal bar chart with 9 bars. The X axis displays values. The Y axis displays categories. "
@@ -5005,9 +4989,7 @@ Object {
                 </text>
               </g>
             </g>
-            <g
-              data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-            >
+            <g>
               <g
                 aria-label="Q3, bar group 1 of 3, with 3 bars."
                 role="listbox"
@@ -5283,7 +5265,7 @@ Object {
     >
       <div
         class="fui-cart__chartWrapper"
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
       >
         <svg
           aria-label="Horizontal bar chart with 9 bars. The X axis displays values. The Y axis displays categories. "
@@ -5662,9 +5644,7 @@ Object {
               </text>
             </g>
           </g>
-          <g
-            data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-          >
+          <g>
             <g
               aria-label="Q3, bar group 1 of 3, with 3 bars."
               role="listbox"
@@ -5999,7 +5979,7 @@ Object {
       >
         <div
           class="fui-cart__chartWrapper"
-          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
         >
           <svg
             aria-label="Horizontal bar chart with 4 bars. The X axis displays values. The Y axis displays values. "
@@ -6318,9 +6298,7 @@ Object {
                 </text>
               </g>
             </g>
-            <g
-              data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-            >
+            <g>
               <g
                 aria-label="5000, bar group 1 of 4, with 1 bars."
                 role="listbox"
@@ -6407,7 +6385,7 @@ Object {
     >
       <div
         class="fui-cart__chartWrapper"
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
       >
         <svg
           aria-label="Horizontal bar chart with 4 bars. The X axis displays values. The Y axis displays values. "
@@ -6726,9 +6704,7 @@ Object {
               </text>
             </g>
           </g>
-          <g
-            data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-          >
+          <g>
             <g
               aria-label="5000, bar group 1 of 4, with 1 bars."
               role="listbox"
@@ -6874,7 +6850,7 @@ Object {
       >
         <div
           class="fui-cart__chartWrapper"
-          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
         >
           <svg
             aria-label="Horizontal bar chart with 4 bars. The X axis displays values. The Y axis displays categories. "
@@ -7219,9 +7195,7 @@ Object {
                 </text>
               </g>
             </g>
-            <g
-              data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-            >
+            <g>
               <g
                 aria-label="String Four, bar group 1 of 4, with 1 bars."
                 role="listbox"
@@ -7407,7 +7381,7 @@ Object {
     >
       <div
         class="fui-cart__chartWrapper"
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
       >
         <svg
           aria-label="Horizontal bar chart with 4 bars. The X axis displays values. The Y axis displays categories. "
@@ -7752,9 +7726,7 @@ Object {
               </text>
             </g>
           </g>
-          <g
-            data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-          >
+          <g>
             <g
               aria-label="String Four, bar group 1 of 4, with 1 bars."
               role="listbox"
@@ -7999,7 +7971,7 @@ Object {
       >
         <div
           class="fui-cart__chartWrapper"
-          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+          data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
         >
           <svg
             aria-label="Horizontal bar chart with 4 bars. The X axis displays values. The Y axis displays categories. "
@@ -8320,9 +8292,7 @@ Object {
                 </text>
               </g>
             </g>
-            <g
-              data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-            >
+            <g>
               <g
                 aria-label="String Four, bar group 1 of 4, with 1 bars."
                 role="listbox"
@@ -8503,7 +8473,7 @@ Object {
     >
       <div
         class="fui-cart__chartWrapper"
-        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":2,\\"memorizeCurrent\\":true}}"
+        data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"
       >
         <svg
           aria-label="Horizontal bar chart with 4 bars. The X axis displays values. The Y axis displays categories. "
@@ -8824,9 +8794,7 @@ Object {
               </text>
             </g>
           </g>
-          <g
-            data-tabster="{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":1,\\"memorizeCurrent\\":true}}"
-          >
+          <g>
             <g
               aria-label="String Four, bar group 1 of 4, with 1 bars."
               role="listbox"
