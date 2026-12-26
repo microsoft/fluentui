@@ -24,6 +24,7 @@ export const usePopoverSurface_unstable = (
 ): PopoverSurfaceState => {
   const contentRef = usePopoverContext_unstable(context => context.contentRef);
   const openOnHover = usePopoverContext_unstable(context => context.openOnHover);
+  const open = usePopoverContext_unstable(context => context.open);
   const setOpen = usePopoverContext_unstable(context => context.setOpen);
   const mountNode = usePopoverContext_unstable(context => context.mountNode);
   const arrowRef = usePopoverContext_unstable(context => context.arrowRef);
@@ -93,7 +94,10 @@ export const usePopoverSurface_unstable = (
     if (e.key === 'Escape' && contentRef.current?.contains(e.target as HTMLDivElement)) {
       e.preventDefault();
       setOpen(e, false);
-      cancelTabsterMoveFocus(e.nativeEvent, targetDocument);
+      // While a closed surface fades out, the next Escape is for the group
+      if (open) {
+        cancelTabsterMoveFocus(e.nativeEvent, targetDocument);
+      }
     }
 
     onKeyDownOriginal?.(e);

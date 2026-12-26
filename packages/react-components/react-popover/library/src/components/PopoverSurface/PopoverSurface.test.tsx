@@ -57,10 +57,13 @@ describe('PopoverSurface', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
-  it('should cancel the focus move of tabster for an Escape that closed the popover', () => {
+  it.each([
+    ['cancel the focus move of tabster for an Escape that closed the popover', true],
+    ['not cancel the focus move of tabster for an Escape while the closed surface fades out', false],
+  ])('should %s', (_, open) => {
     // Arrange
     const setOpen = jest.fn();
-    mockPopoverContext({ open: true, setOpen });
+    mockPopoverContext({ open, setOpen });
     const { getByTestId } = render(<PopoverSurface {...props}>Content</PopoverSurface>);
     const escape = createEvent.keyDown(getByTestId(testid), { key: 'Escape' }) as KeyboardEvent;
 
@@ -77,7 +80,7 @@ describe('PopoverSurface', () => {
 
     // Assert
     expect(setOpen).toHaveBeenCalledWith(expect.anything(), false);
-    expect(moveFocus.defaultPrevented).toBe(true);
+    expect(moveFocus.defaultPrevented).toBe(open);
   });
 
   it('should set aria-modal true if focus trap is active', () => {
