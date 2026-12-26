@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: keep the page scroll disabled while a modal dialog is open, also when another one opens or closes",
+  "packageName": "@fluentui/react-dialog",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
