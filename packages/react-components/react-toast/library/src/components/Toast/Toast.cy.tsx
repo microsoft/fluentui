@@ -674,7 +674,7 @@ describe('Toast', () => {
     cy.get(`#toast-0`).should('be.focused');
   });
 
-  it('should leave the arrow keys to a text field until the caret is at the end of the text', () => {
+  it('should leave the arrow keys to a text field, with Shift+Tab as the way out', () => {
     const Example = () => {
       const { dispatchToast } = useToastController();
       const makeToast = () => {
@@ -708,6 +708,7 @@ describe('Toast', () => {
 
     cy.get<HTMLTextAreaElement>('#text').then($text => $text[0].setSelectionRange(13, 13));
     cy.get('#text').realPress('ArrowDown');
+    cy.focused().should('have.id', 'text').realPress(['Shift', 'Tab']);
     cy.focused().should('have.class', toastContainerClassNames.root);
   });
 

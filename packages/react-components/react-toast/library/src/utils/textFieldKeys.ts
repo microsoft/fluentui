@@ -1,4 +1,3 @@
-import { ArrowUp } from '@fluentui/keyboard-keys';
 import { isHTMLElement } from '@fluentui/react-utilities';
 
 const TEXT_FIELD_SELECTOR =
@@ -14,32 +13,10 @@ export const isTextField = (element: unknown): boolean =>
   isHTMLElement(element) && (element.isContentEditable || element.matches(TEXT_FIELD_SELECTOR));
 
 /**
- * Whether ArrowUp or ArrowDown belongs to the element, because it moves the caret or changes the value.
- * As in the arrow navigation of Tabster, ArrowUp leaves a text field from the start of its text, and ArrowDown from the end.
+ * Whether ArrowUp and ArrowDown belong to the element, because they move the caret or change the value.
+ * The listener of the Toaster is native and runs before the handlers of React, so it can't check `defaultPrevented`.
  */
-export const usesArrowKey = (element: unknown, key: string): boolean => {
-  if (!isHTMLElement(element)) {
-    return false;
-  }
-
-  // SpinButton, Combobox and Dropdown use the keys wherever the caret is
-  if (element.matches('select, input[type="range" i], [role="spinbutton" i], [role="combobox" i]')) {
-    return true;
-  }
-
-  if (
-    isTextField(element) &&
-    (isHTMLElement(element, { constructorName: 'HTMLInputElement' }) ||
-      isHTMLElement(element, { constructorName: 'HTMLTextAreaElement' }))
-  ) {
-    const { selectionStart, selectionEnd, value } = element;
-    if (selectionStart === null) {
-      // The type does not tell where the caret is, for example "number" or "email"
-      return true;
-    }
-    const isAtEdge = key === ArrowUp ? selectionEnd === 0 : selectionStart === value.length;
-    return !isAtEdge;
-  }
-
-  return isTextField(element);
-};
+export const needsArrowKeys = (element: unknown): boolean =>
+  isTextField(element) ||
+  (isHTMLElement(element) &&
+    element.matches('select, input[type="range" i], input[type="radio" i], [role="combobox" i]'));
