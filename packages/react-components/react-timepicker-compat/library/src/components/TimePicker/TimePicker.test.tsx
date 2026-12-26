@@ -210,6 +210,66 @@ describe('TimePicker', () => {
     });
   });
 
+  describe('with a range past midnight', () => {
+    const pick = (result: ReturnType<typeof render>, text: string) => {
+      userEvent.click(result.getByRole('combobox'));
+      userEvent.click(result.getByText(text));
+    };
+
+    it('keeps a controlled time after midnight and its day', () => {
+      const onTimeChange = jest.fn();
+      const Example = () => {
+        const [selectedTime, setSelectedTime] = React.useState<Date | null>(new Date('November 25, 2021 23:00:00'));
+        return (
+          <TimePicker
+            startHour={22}
+            endHour={2}
+            selectedTime={selectedTime}
+            onTimeChange={(_, data) => {
+              onTimeChange(data.selectedTime);
+              setSelectedTime(data.selectedTime);
+            }}
+          />
+        );
+      };
+      const result = render(<Example />);
+
+      pick(result, '12:30 AM');
+      expect(onTimeChange).toHaveBeenLastCalledWith(new Date('November 26, 2021 00:30:00'));
+      expect(result.getByRole('combobox').getAttribute('value')).toBe('12:30 AM');
+
+      pick(result, '1:00 AM');
+      expect(onTimeChange).toHaveBeenLastCalledWith(new Date('November 26, 2021 01:00:00'));
+
+      pick(result, '10:30 PM');
+      expect(onTimeChange).toHaveBeenLastCalledWith(new Date('November 25, 2021 22:30:00'));
+    });
+
+    it('selects the option of a default time after midnight', () => {
+      const { getByRole } = render(
+        <TimePicker startHour={22} endHour={2} defaultSelectedTime={new Date('November 26, 2021 00:30:00')} />,
+      );
+      userEvent.click(getByRole('combobox'));
+      expect(getByRole('option', { name: '12:30 AM' }).getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('starts on the day of the dateAnchor', () => {
+      const onTimeChange = jest.fn();
+      const result = render(
+        <TimePicker
+          startHour={22}
+          endHour={2}
+          dateAnchor={dateAnchor}
+          onTimeChange={(_, data) => onTimeChange(data.selectedTime)}
+        />,
+      );
+
+      // It is 1 AM on November 25
+      pick(result, '10:00 PM');
+      expect(onTimeChange).toHaveBeenLastCalledWith(new Date('November 25, 2021 22:00:00'));
+    });
+  });
+
   it('supports clearing its value', () => {
     const { getByRole, getByText } = render(<TimePicker clearable clearIcon={{ children: 'CLEAR BUTTON' }} />);
 

@@ -51,7 +51,8 @@ export const useTimePicker_unstable = (props: TimePickerProps, ref: React.Ref<HT
   const { freeform = false } = rest;
 
   const { dateStartAnchor, dateEndAnchor } = useStableDateAnchor(
-    dateAnchorInProps ?? selectedTimeInProps ?? defaultSelectedTimeInProps,
+    dateAnchorInProps,
+    selectedTimeInProps ?? defaultSelectedTimeInProps,
     startHour,
     endHour,
   );
@@ -149,13 +150,24 @@ export const useTimePicker_unstable = (props: TimePickerProps, ref: React.Ref<HT
  * Provides stable start and end date anchors based on the provided date and time parameters.
  * The hook ensures that the memoization remains consistent even if new Date objects representing the same date are provided.
  */
-const useStableDateAnchor = (providedDate: Date | undefined, startHour: Hour, endHour: Hour) => {
+const useStableDateAnchor = (
+  dateAnchorInProps: Date | undefined,
+  selectedTime: Date | undefined,
+  startHour: Hour,
+  endHour: Hour,
+) => {
   const [fallbackDateAnchor] = React.useState(() => new Date());
 
+  const providedDate = dateAnchorInProps ?? selectedTime;
   const providedDateKey = dateToKey(providedDate ?? null);
+  // In a range past midnight, for example from 22 to 2, a time before the end hour is on the day after the range starts
+  const isOnNextDay = !dateAnchorInProps && !!selectedTime && startHour > endHour && selectedTime.getHours() < endHour;
 
   return React.useMemo(() => {
-    const dateAnchor = providedDate ?? fallbackDateAnchor;
+    const dateAnchor = new Date(providedDate ?? fallbackDateAnchor);
+    if (isOnNextDay) {
+      dateAnchor.setDate(dateAnchor.getDate() - 1);
+    }
 
     const dateStartAnchor = getDateStartAnchor(dateAnchor, startHour);
     const dateEndAnchor = getDateEndAnchor(dateAnchor, startHour, endHour);
@@ -163,7 +175,7 @@ const useStableDateAnchor = (providedDate: Date | undefined, startHour: Hour, en
     return { dateStartAnchor, dateEndAnchor };
     // `providedDate`'s stable key representation is used as dependency instead of the Date object. This ensures that the memoization remains stable when a new Date object representing the same date is passed in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [endHour, fallbackDateAnchor, providedDateKey, startHour]);
+  }, [endHour, fallbackDateAnchor, isOnNextDay, providedDateKey, startHour]);
 };
 
 /**
