@@ -117,6 +117,17 @@ describe('DatePicker', () => {
     expect(onSelectDate).toHaveBeenCalledTimes(1);
   });
 
+  it('should close without calling onSelectDate when the close button is clicked', () => {
+    const onSelectDate = jest.fn();
+    const result = render(<DatePicker showCloseButton onSelectDate={onSelectDate} />);
+    getDatepickerPopupElement(result);
+
+    fireEvent.click(result.getByTitle('Close date picker'));
+
+    expect(queryByRoleDialog(result)).toBeNull();
+    expect(onSelectDate).not.toHaveBeenCalled();
+  });
+
   it('should set "Calendar" as the Callout\'s aria-label', () => {
     const result = render(<DatePicker />);
     const input = result.getByRole('combobox');
