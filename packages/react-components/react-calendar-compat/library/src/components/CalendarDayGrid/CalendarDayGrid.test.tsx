@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { render, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { CalendarDayGrid } from './CalendarDayGrid';
 import { isConformant } from '../../testing/isConformant';
 import { DEFAULT_CALENDAR_STRINGS, DayOfWeek, DateRangeType, FirstWeekOfYear } from '../../utils';
@@ -48,6 +49,48 @@ describe('CalendarDayGrid', () => {
       // Some classnames are applied conditionally
       'component-has-static-classnames-object',
     ],
+  });
+
+  describe('selecting with the keyboard', () => {
+    it.each([
+      ['Enter', '{Enter}'],
+      ['Space', ' '],
+    ])('selects the focused day with %s', (_, keys) => {
+      const onSelectDate = jest.fn();
+      const { container } = render(<CalendarDayGrid {...defaultProps} onSelectDate={onSelectDate} />);
+      findDayCellByLabel(container, 22, 'September', 2020).focus();
+
+      userEvent.keyboard(keys);
+
+      expect(onSelectDate).toHaveBeenCalledTimes(1);
+      expect(onSelectDate.mock.calls[0][0]).toEqual(new Date(2020, 8, 22));
+    });
+
+    it.each([
+      ['Enter', '{Enter}'],
+      ['Space', ' '],
+    ])('does not select a disabled day with %s', (_, keys) => {
+      const onSelectDate = jest.fn();
+      const { container } = render(
+        <CalendarDayGrid {...defaultProps} maxDate={new Date(2020, 8, 10)} onSelectDate={onSelectDate} />,
+      );
+      findDayCellByLabel(container, 18, 'September', 2020).focus();
+
+      userEvent.keyboard(keys);
+
+      expect(onSelectDate).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a day', undefined],
+      ['a disabled day', new Date(2020, 8, 10)],
+    ])('does not scroll the page with Space on %s', (_, maxDate) => {
+      const { container } = render(<CalendarDayGrid {...defaultProps} maxDate={maxDate} />);
+
+      const notPrevented = fireEvent.keyDown(findDayCellByLabel(container, 18, 'September', 2020), { key: ' ' });
+
+      expect(notPrevented).toBe(false);
+    });
   });
 
   describe('arrow key navigation', () => {
