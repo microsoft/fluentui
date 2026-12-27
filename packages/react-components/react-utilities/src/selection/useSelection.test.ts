@@ -140,6 +140,19 @@ describe('useSelection', () => {
         expect(onSelectionChange).toHaveBeenCalledTimes(1);
         expect(onSelectionChange).toHaveBeenCalledWith(mockSyntheticEvent(), { selectedItems: new Set([0, 1, 2, 3]) });
       });
+      it('should keep the selection when there are no items', () => {
+        const onSelectionChange = jest.fn();
+        const { result } = renderHook(() =>
+          useSelection({ selectionMode: 'multiselect', defaultSelectedItems: [1, 2], onSelectionChange }),
+        );
+
+        act(() => {
+          result.current[1].toggleAllItems(mockSyntheticEvent(), []);
+        });
+
+        expect(Array.from(result.current[0])).toEqual([1, 2]);
+        expect(onSelectionChange).not.toHaveBeenCalled();
+      });
       it('should deselect all items', () => {
         const onSelectionChange = jest.fn();
         const { result } = renderHook(() => useSelection({ selectionMode: 'multiselect', onSelectionChange }));
