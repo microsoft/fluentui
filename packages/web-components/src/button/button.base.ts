@@ -230,6 +230,54 @@ export class BaseButton extends FASTElement {
   public value?: string;
 
   /**
+   * The click currently waiting for listeners before submit or reset.
+   */
+  private pendingFormClick: Event | null = null;
+
+  /**
+   * Path nodes that still need to observe {@link pendingFormClick}.
+   */
+  private readonly pendingFormClickTargets: EventTarget[] = [];
+
+  /**
+   * Moves the activation listener to the end of the host bubble phase.
+   * Capture runs before host click listeners, and a listener appended here
+   * still runs for the current click.
+   */
+  private readonly keepFormClickFinisherLast = (): void => {
+    this.removeEventListener('click', this.finishFormClick);
+    this.addEventListener('click', this.finishFormClick);
+  };
+
+  /**
+   * Runs submit or reset after this click has finished on the current node,
+   * or immediately when a listener stops propagation.
+   */
+  private readonly finishFormClick = (event: Event): void => {
+    if (event !== this.pendingFormClick) {
+      return;
+    }
+
+    const view = this.ownerDocument.defaultView;
+    const path = event.composedPath();
+    const stoppedHere = event.cancelBubble;
+    const reachedEnd =
+      event.currentTarget === path[path.length - 1] ||
+      event.currentTarget === view ||
+      (view === null && event.currentTarget === this.ownerDocument);
+
+    if (!stoppedHere && !reachedEnd) {
+      return;
+    }
+
+    this.clearPendingFormClick();
+
+    if (!event.defaultPrevented) {
+      this.press();
+    }
+  };
+
+  /**
    * Handles the button click event.
    *
    * @param e - The event object
@@ -242,28 +290,64 @@ export class BaseButton extends FASTElement {
     }
 
     // Submit and reset are default actions. This handler can run before host
-    // click listeners, and a listener added on the host during its own dispatch
-    // is not called for the current click. A window listener runs after the
-    // click finishes bubbling, still before click() returns, so preventDefault()
-    // can cancel the form action and the submitted values are the ones present
-    // when the click happened.
+    // click listeners, so activation waits until those listeners have run.
+    // The wait matches this event object, follows the click through the owning
+    // document, and still finishes when a listener stops propagation.
     if (this.defersFormActivation()) {
-      const activateAfterClickListeners = (event: Event): void => {
-        if (!event.defaultPrevented && event.composedPath().includes(this)) {
-          this.press();
-        }
-      };
-      window.addEventListener('click', activateAfterClickListeners, { once: true });
-      // If the click never reaches the window, drop the leftover listener after
-      // the current click task. `once` already removes it when the listener runs.
-      setTimeout(() => {
-        window.removeEventListener('click', activateAfterClickListeners);
-      }, 0);
+      this.deferFormActivation(e);
       return true;
     }
 
     this.press();
     return true;
+  }
+
+  /**
+   * Records the click and listens on the rest of its path.
+   *
+   * @param event - The click to activate after listeners run
+   */
+  private deferFormActivation(event: Event): void {
+    this.clearPendingFormClick();
+    this.pendingFormClick = event;
+
+    const path = event.composedPath();
+    const currentIndex = path.indexOf(event.currentTarget as EventTarget);
+    const remaining = currentIndex >= 0 ? path.slice(currentIndex + 1) : path;
+    const targets = new Set<EventTarget>(remaining);
+    const view = this.ownerDocument.defaultView;
+
+    targets.delete(this);
+    targets.add(this.ownerDocument);
+    if (view) {
+      targets.add(view);
+    }
+
+    for (const target of targets) {
+      target.addEventListener('click', this.finishFormClick);
+      this.pendingFormClickTargets.push(target);
+    }
+
+    // If the click never reaches a finisher, drop the listeners after this task.
+    // Activation itself stays inside the click dispatch.
+    view?.setTimeout(() => {
+      if (this.pendingFormClick === event) {
+        this.clearPendingFormClick();
+      }
+    }, 0);
+  }
+
+  /**
+   * Removes listeners installed for the deferred click.
+   */
+  private clearPendingFormClick(): void {
+    this.pendingFormClick = null;
+
+    for (const target of this.pendingFormClickTargets) {
+      target.removeEventListener('click', this.finishFormClick);
+    }
+
+    this.pendingFormClickTargets.length = 0;
   }
 
   /**
@@ -280,6 +364,17 @@ export class BaseButton extends FASTElement {
     this.elementInternals.ariaDisabled = `${!!this.disabledFocusable}`;
     this.setTabIndex();
     maybeSetAutoFocus(this);
+    this.removeEventListener('click', this.keepFormClickFinisherLast, true);
+    this.removeEventListener('click', this.finishFormClick);
+    this.addEventListener('click', this.keepFormClickFinisherLast, true);
+    this.addEventListener('click', this.finishFormClick);
+  }
+
+  disconnectedCallback(): void {
+    this.clearPendingFormClick();
+    this.removeEventListener('click', this.keepFormClickFinisherLast, true);
+    this.removeEventListener('click', this.finishFormClick);
+    super.disconnectedCallback();
   }
 
   constructor() {

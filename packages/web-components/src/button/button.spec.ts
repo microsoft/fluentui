@@ -312,6 +312,176 @@ test.describe('Button', () => {
     await expect(page).not.toHaveURL(/foo/);
   });
 
+  test('should submit the parent form when a click listener stops propagation', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate(/* html */ `
+      <form action="foo">
+        <${tagName} type="submit">Submit Button</${tagName}>
+      </form>
+    `);
+
+    await element.evaluate(node => {
+      node.addEventListener('click', event => {
+        event.stopPropagation();
+      });
+    });
+
+    await element.click();
+
+    await expect(page).toHaveURL(/foo/);
+  });
+
+  test('should submit the parent form when an ancestor click listener stops propagation', async ({
+    fastPage,
+    page,
+  }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate(/* html */ `
+      <form action="foo">
+        <${tagName} type="submit">Submit Button</${tagName}>
+      </form>
+    `);
+
+    await page.evaluate(() => {
+      document.querySelector('form')?.addEventListener('click', event => {
+        event.stopPropagation();
+      });
+    });
+
+    await element.click();
+
+    await expect(page).toHaveURL(/foo/);
+  });
+
+  test('should NOT submit the parent form when a click listener stops propagation and calls preventDefault', async ({
+    fastPage,
+    page,
+  }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate(/* html */ `
+      <form action="foo">
+        <${tagName} type="submit">Submit Button</${tagName}>
+      </form>
+    `);
+
+    await element.evaluate(node => {
+      node.addEventListener('click', event => {
+        event.stopPropagation();
+        event.preventDefault();
+      });
+    });
+
+    await element.click();
+
+    await expect(page).not.toHaveURL(/foo/);
+  });
+
+  test('should submit the parent form when a click listener dispatches a nested click', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate(/* html */ `
+      <form action="foo">
+        <${tagName} type="submit">Submit Button</${tagName}>
+      </form>
+    `);
+
+    await page.evaluate(() => {
+      const state = window as Window & { __formSubmitted?: boolean };
+      state.__formSubmitted = false;
+      document.querySelector('form')?.addEventListener('submit', event => {
+        state.__formSubmitted = true;
+        event.preventDefault();
+      });
+
+      const other = document.createElement('button');
+      other.id = 'other-button';
+      other.type = 'button';
+      document.body.append(other);
+    });
+
+    await element.evaluate(node => {
+      node.addEventListener('click', () => {
+        document.getElementById('other-button')?.click();
+      });
+    });
+
+    await element.click();
+
+    const submitted = await page.evaluate(() =>
+      Boolean((window as Window & { __formSubmitted?: boolean }).__formSubmitted),
+    );
+
+    expect(submitted).toBe(true);
+  });
+
+  test('should submit the parent form when the button is inside a closed shadow root', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate(/* html */ `
+      <form action="foo">
+        <${tagName} type="submit">Submit Button</${tagName}>
+      </form>
+    `);
+
+    const submitted = await element.evaluate(node => {
+      const state = window as Window & { __formSubmitted?: boolean };
+      const form = node.closest('form');
+      const wrapper = document.createElement('div');
+      const root = wrapper.attachShadow({ mode: 'closed' });
+
+      state.__formSubmitted = false;
+      form?.addEventListener('submit', event => {
+        state.__formSubmitted = true;
+        event.preventDefault();
+      });
+
+      // Keep the form inside the closed root so the button stays form-associated.
+      // A window listener cannot see this button through composedPath().
+      document.body.append(wrapper);
+      root.append(form!);
+      (node as HTMLElement).click();
+
+      return Boolean(state.__formSubmitted);
+    });
+
+    expect(submitted).toBe(true);
+  });
+
+  test('should submit the parent form after the button is adopted into an iframe', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate(/* html */ `
+      <form action="foo">
+        <${tagName} type="submit">Submit Button</${tagName}>
+      </form>
+    `);
+
+    const submitted = await element.evaluate(node => {
+      const iframe = document.createElement('iframe');
+      document.body.append(iframe);
+      const frameDocument = iframe.contentDocument;
+      const frameWindow = iframe.contentWindow as Window & { __formSubmitted?: boolean };
+
+      frameWindow.__formSubmitted = false;
+
+      const form = frameDocument!.createElement('form');
+      form.addEventListener('submit', event => {
+        frameWindow.__formSubmitted = true;
+        event.preventDefault();
+      });
+      form.append(frameDocument!.adoptNode(node));
+      frameDocument!.body.append(form);
+      (node as HTMLElement).click();
+
+      return Boolean(frameWindow.__formSubmitted);
+    });
+
+    expect(submitted).toBe(true);
+  });
+
   test('should submit the form value from before programmatic click returns', async ({ fastPage, page }) => {
     const { element } = fastPage;
 
@@ -377,6 +547,30 @@ test.describe('Button', () => {
     await input.fill('foo');
 
     await expect(input).toHaveValue('foo');
+
+    await element.click();
+
+    await expect(input).toHaveValue('');
+  });
+
+  test('should reset the parent form when a click listener stops propagation', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const input = page.locator('#text-input');
+
+    await fastPage.setTemplate(/* html */ `
+      <form>
+        <input type="text" id="text-input">
+        <${tagName} type="reset">Reset Button</${tagName}>
+      </form>
+    `);
+
+    await input.fill('foo');
+
+    await element.evaluate(node => {
+      node.addEventListener('click', event => {
+        event.stopPropagation();
+      });
+    });
 
     await element.click();
 
