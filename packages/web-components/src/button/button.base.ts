@@ -241,14 +241,38 @@ export class BaseButton extends FASTElement {
       return;
     }
 
-    // Defer activation until click listeners have run, so preventDefault()
-    // can cancel submit and reset the same way it does for a native button.
-    setTimeout(() => {
-      if (!e.defaultPrevented) {
-        this.press();
-      }
-    }, 0);
+    // Submit and reset are default actions. This handler can run before host
+    // click listeners, and a listener added on the host during its own dispatch
+    // is not called for the current click. A window listener runs after the
+    // click finishes bubbling, still before click() returns, so preventDefault()
+    // can cancel the form action and the submitted values are the ones present
+    // when the click happened.
+    if (this.defersFormActivation()) {
+      const activateAfterClickListeners = (event: Event): void => {
+        if (!event.defaultPrevented && event.composedPath().includes(this)) {
+          this.press();
+        }
+      };
+      window.addEventListener('click', activateAfterClickListeners, { once: true });
+      // If the click never reaches the window, drop the leftover listener after
+      // the current click task. `once` already removes it when the listener runs.
+      setTimeout(() => {
+        window.removeEventListener('click', activateAfterClickListeners);
+      }, 0);
+      return true;
+    }
+
+    this.press();
     return true;
+  }
+
+  /**
+   * Whether click activation should wait until host click listeners have run.
+   *
+   * @internal
+   */
+  protected defersFormActivation(): boolean {
+    return this.type === ButtonType.submit || this.type === ButtonType.reset;
   }
 
   connectedCallback(): void {

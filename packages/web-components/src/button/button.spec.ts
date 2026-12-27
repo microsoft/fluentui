@@ -304,17 +304,44 @@ test.describe('Button', () => {
 
     await element.click();
 
-    const submitted = await page.evaluate(
-      () =>
-        new Promise<boolean>(resolve => {
-          setTimeout(() => {
-            resolve(Boolean((window as Window & { __formSubmitted?: boolean }).__formSubmitted));
-          }, 0);
-        }),
+    const submitted = await page.evaluate(() =>
+      Boolean((window as Window & { __formSubmitted?: boolean }).__formSubmitted),
     );
 
     expect(submitted).toBe(false);
     await expect(page).not.toHaveURL(/foo/);
+  });
+
+  test('should submit the form value from before programmatic click returns', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate(/* html */ `
+      <form action="foo">
+        <input name="q" value="before">
+        <${tagName} type="submit">Submit Button</${tagName}>
+      </form>
+    `);
+
+    await page.evaluate(() => {
+      const state = window as Window & { __submittedValue?: string | null };
+      state.__submittedValue = null;
+      document.querySelector('form')?.addEventListener('submit', event => {
+        event.preventDefault();
+        state.__submittedValue = new FormData(event.target as HTMLFormElement).get('q') as string;
+      });
+    });
+
+    await element.evaluate(node => {
+      (node as HTMLElement).click();
+      const input = document.querySelector('input');
+      input!.value = 'after';
+    });
+
+    const submittedValue = await page.evaluate(
+      () => (window as Window & { __submittedValue?: string | null }).__submittedValue,
+    );
+
+    expect(submittedValue).toBe('before');
   });
 
   test('should submit the parent form when clicked and `type` attribute is set to "submit"', async ({ fastPage }) => {
