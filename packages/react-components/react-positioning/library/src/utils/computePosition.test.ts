@@ -1,3 +1,4 @@
+import type { PositioningOptions, PositioningPlacement, PositioningShorthandValue } from '../types';
 import { computePosition, limit } from './computePosition';
 
 describe('computePosition', () => {
@@ -114,6 +115,94 @@ describe('computePosition', () => {
     const result = await computePosition(target, container, { placement: 'bottom', strategy: 'absolute' });
 
     expect(result).toMatchObject({ escaped: hidden, referenceHidden: hidden });
+  });
+
+  const comboboxFallbacks: PositioningShorthandValue[] = ['above', 'after', 'after-top', 'before', 'before-top'];
+  // A list in a 320 by 568 viewport, by default 160 by 528 pixels below a 32 pixels high target at 8, 292
+  const placeList = async (
+    options: PositioningOptions,
+    { x = 8, y = 292, targetWidth = 243, listWidth = 160, listHeight = 528, minWidth = '160px' } = {},
+    placement: PositioningPlacement = 'bottom-start',
+  ) => {
+    const target = {
+      getBoundingClientRect: () => ({ x, y, left: x, top: y, width: targetWidth, height: 32 } as DOMRect),
+    };
+    const container = document.createElement('div');
+    container.style.minWidth = minWidth;
+    document.body.append(container);
+    jest.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(320);
+    jest.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(568);
+    jest
+      .spyOn(container, 'offsetWidth', 'get')
+      .mockImplementation(() => parseFloat(container.style.width) || listWidth);
+    jest
+      .spyOn(container, 'offsetHeight', 'get')
+      .mockImplementation(() => parseFloat(container.style.height) || listHeight);
+
+    const result = await computePosition(target, container, {
+      placement,
+      strategy: 'fixed',
+      options: { fallbackPositions: comboboxFallbacks, ...options },
+    });
+
+    return { ...result, width: container.offsetWidth, height: container.offsetHeight };
+  };
+
+  it.each([true, 'height'] as const)(
+    'keeps an auto sized list on screen when no side is wide enough (autoSize: %s)',
+    async autoSize => {
+      const { placement, x, y, height } = await placeList({ autoSize });
+
+      expect(placement).toBe('top');
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x + 160).toBeLessThanOrEqual(320);
+      expect(y).toBe(0);
+      expect(height).toBe(292);
+    },
+  );
+
+  it('places an auto sized list beside the target when the side is wide enough', async () => {
+    const result = await placeList({ autoSize: true }, { targetWidth: 80 });
+
+    expect(result).toMatchObject({ placement: 'right', x: 88, height: 528 });
+  });
+
+  it('narrows an auto sized list beside the target down to its minimum width', async () => {
+    // 172 pixels are left beside the target
+    const result = await placeList({ autoSize: true }, { targetWidth: 140, listWidth: 200 });
+
+    expect(result).toMatchObject({ placement: 'right', x: 148, width: 172, height: 528 });
+  });
+
+  it('narrows an auto sized element without a minimum width beside the target', async () => {
+    // 112 pixels are left beside the target
+    const result = await placeList({ autoSize: true }, { targetWidth: 200, listWidth: 220, minWidth: '' });
+
+    expect(result).toMatchObject({ placement: 'right', x: 208, width: 112 });
+  });
+
+  it('needs the full width beside the target when only the height is auto sized', async () => {
+    // 172 pixels are left beside the target, enough for the minimum width but not for the list
+    const result = await placeList({ autoSize: 'height' }, { targetWidth: 140, listWidth: 200 });
+
+    expect(result).toMatchObject({ placement: 'top', width: 200 });
+  });
+
+  it('takes the side with the least overflow without auto size in height', async () => {
+    const result = await placeList({ autoSize: 'width' });
+
+    expect(result.placement).toBe('right');
+  });
+
+  it('flips between the sides of an auto sized element that starts beside its target', async () => {
+    // Neither side is wide enough: 20 pixels are missing before the target and 60 after it
+    const result = await placeList(
+      { autoSize: true, fallbackPositions: ['before-top'] },
+      { x: 140, y: 100, targetWidth: 80, listHeight: 100 },
+      'right-start',
+    );
+
+    expect(result.placement).toBe('left-start');
   });
 
   it.each([

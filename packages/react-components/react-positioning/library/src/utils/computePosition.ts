@@ -295,7 +295,15 @@ export async function computePosition(
         values[(alignEnd ? startOf : endOf)(main)],
       ];
       if (overflows.some(value => value > 0)) {
-        const best = bestFit(previousBest, placement, overflows);
+        // Auto size can make a floating element above or below the target fit in height, but it can't make one beside
+        // the target narrower than its `min-width`. Don't fall back to a side with less room than that.
+        const minWidth = autoSize.includes('width') ? parseFloat(getStyle(container).minWidth) || 0 : f.width;
+        const tooWide =
+          autoSize.includes('height') &&
+          alignmentAxis(initialSide) === 'x' &&
+          main === 'y' &&
+          f.width - overflows[0] < minWidth;
+        const best = (tooWide && previousBest) || bestFit(previousBest, placement, overflows);
         const next = candidates[candidateIndex + 1];
         // Only advancing to another candidate persists this attempt across subsequent resets.
         if (next) {
