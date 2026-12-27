@@ -171,10 +171,6 @@ export const CartesianChart: React.FunctionComponent<ModifiedCartesianChartProps
     timeFormatLocale,
     customDateTimeFormatter,
   } = props;
-  if (props.parentRef) {
-    _fitParentContainer();
-  }
-
   margins = _calcMargins();
   // Callback for margins to the chart
   props.getmargins && props.getmargins(margins);
