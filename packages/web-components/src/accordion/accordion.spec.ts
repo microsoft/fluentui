@@ -336,6 +336,128 @@ test.describe('Accordion', () => {
     await expect(thirdItem).not.toHaveAttribute('expanded');
   });
 
+  test('should only toggle the clicked item of a nested accordion in multi expand mode', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const outerItem = element.locator('#outer');
+    const innerItem = element.locator('#inner');
+
+    await fastPage.setTemplate({
+      attributes: { 'expand-mode': 'multi' },
+      innerHTML: /* html */ `
+        <${AccordionItemTagName} id="outer" expanded>
+          <span slot="heading">Outer</span>
+          <${tagName}>
+            <${AccordionItemTagName} id="inner">
+              <span slot="heading">Inner</span>
+              Inner content
+            </${AccordionItemTagName}>
+          </${tagName}>
+        </${AccordionItemTagName}>
+        <${AccordionItemTagName}>
+          <span slot="heading">Second</span>
+          Second content
+        </${AccordionItemTagName}>
+      `,
+    });
+
+    await element.first().evaluate(node => {
+      let changes = 0;
+      let clicks = 0;
+      node.addEventListener('change', () => node.setAttribute('data-changes', `${++changes}`));
+      node.addEventListener('click', () => node.setAttribute('data-clicks', `${++clicks}`));
+    });
+
+    await innerItem.locator('button[part="button"]').click();
+
+    await expect(innerItem).toHaveJSProperty('expanded', true);
+    await expect(outerItem).toHaveJSProperty('expanded', true);
+    await expect(element.first()).toHaveAttribute('data-changes', '1');
+    await expect(element.first()).toHaveAttribute('data-clicks', '1');
+  });
+
+  test('should only toggle the clicked item of a nested accordion in single expand mode', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const outerItem = element.locator('#outer');
+    const innerItem = element.locator('#inner');
+
+    await fastPage.setTemplate({
+      attributes: { 'expand-mode': 'single' },
+      innerHTML: /* html */ `
+        <${AccordionItemTagName} id="outer" expanded>
+          <span slot="heading">Outer</span>
+          <${tagName}>
+            <${AccordionItemTagName} id="inner">
+              <span slot="heading">Inner</span>
+              Inner content
+            </${AccordionItemTagName}>
+          </${tagName}>
+        </${AccordionItemTagName}>
+        <${AccordionItemTagName}>
+          <span slot="heading">Second</span>
+          Second content
+        </${AccordionItemTagName}>
+      `,
+    });
+
+    await element.first().evaluate(node => {
+      let changes = 0;
+      let clicks = 0;
+      node.addEventListener('change', () => node.setAttribute('data-changes', `${++changes}`));
+      node.addEventListener('click', () => node.setAttribute('data-clicks', `${++clicks}`));
+    });
+
+    await innerItem.locator('button[part="button"]').click();
+
+    await expect(innerItem).toHaveJSProperty('expanded', true);
+    await expect(outerItem).toHaveJSProperty('expanded', true);
+    await expect(element.first()).toHaveAttribute('data-changes', '1');
+    await expect(element.first()).toHaveAttribute('data-clicks', '1');
+  });
+
+  test('should expand an item that is passed on through a slot', async ({ fastPage, page }) => {
+    const item = page.locator(AccordionItemTagName).first();
+
+    await fastPage.setTemplate(/* html */ `
+      <div id="host">
+        <${AccordionItemTagName}><span slot="heading">First</span>First content</${AccordionItemTagName}>
+      </div>
+    `);
+
+    await page.locator('#host').evaluate((node, accordion) => {
+      node.attachShadow({ mode: 'open' }).innerHTML = `<${accordion}><slot></slot></${accordion}>`;
+    }, tagName);
+
+    await item.locator('button[part="button"]').click();
+
+    await expect(item).toHaveJSProperty('expanded', true);
+  });
+
+  test('should expand an item that is wrapped in another element', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const item = element.locator(AccordionItemTagName).first();
+
+    await fastPage.setTemplate({
+      innerHTML: /* html */ `
+        <div>
+          <${AccordionItemTagName}>
+            <span slot="heading">First</span>
+            First content
+          </${AccordionItemTagName}>
+        </div>
+        <div>
+          <${AccordionItemTagName}>
+            <span slot="heading">Second</span>
+            Second content
+          </${AccordionItemTagName}>
+        </div>
+      `,
+    });
+
+    await item.locator('button[part="button"]').click();
+
+    await expect(item).toHaveJSProperty('expanded', true);
+  });
+
   test('should ignore `change` events from components other than accordion items', async ({ fastPage }) => {
     const { element } = fastPage;
 
