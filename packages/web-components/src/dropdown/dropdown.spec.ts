@@ -755,4 +755,60 @@ test.describe('Dropdown', () => {
       await expect(combobox).toHaveAttribute('aria-activedescendant', 'o2');
     });
   });
+
+  test('should show the selected option in the combobox input from the start', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const input = element.locator('input');
+    const listbox = element.locator(ListboxTagName);
+
+    await fastPage.setTemplate({
+      attributes: { type: 'combobox' },
+      innerHTML: /* html */ `
+        <${ListboxTagName}>
+          <${OptionTagName} value="apple">Apple</${OptionTagName}>
+          <${OptionTagName} value="banana" selected>Banana</${OptionTagName}>
+        </${ListboxTagName}>
+      `,
+    });
+
+    await expect(input).toHaveValue('Banana');
+
+    await fastPage.setTemplate({
+      attributes: { type: 'combobox' },
+      innerHTML: /* html */ `<${ListboxTagName}></${ListboxTagName}>`,
+    });
+
+    await expect(input).toHaveValue('');
+
+    await listbox.evaluate((node, optionTagName) => {
+      node.insertAdjacentHTML('beforeend', `<${optionTagName} value="cherry" selected>Cherry</${optionTagName}>`);
+    }, OptionTagName);
+
+    await expect(input).toHaveValue('Cherry');
+  });
+
+  test('should not style typed text in a combobox as a placeholder', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const input = element.locator('input');
+
+    await fastPage.setTemplate({ attributes: { type: 'combobox' } });
+    await input.focus();
+    await input.pressSequentially('ap');
+
+    await expect(input).toHaveValue('ap');
+    expect(await element.evaluate(node => node.matches(':state(placeholder-shown)'))).toBe(false);
+  });
+
+  test('should prefer the value attribute and keep a multiple combobox empty', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const innerHTML = `<${ListboxTagName}><${OptionTagName} value="banana" selected>Banana</${OptionTagName}></${ListboxTagName}>`;
+
+    await fastPage.setTemplate({ attributes: { type: 'combobox', value: 'Typed' }, innerHTML });
+    await expect(element.locator(OptionTagName)).toHaveJSProperty('selected', true);
+    await expect(element.locator('input')).toHaveValue('Typed');
+
+    await fastPage.setTemplate({ attributes: { type: 'combobox', multiple: true }, innerHTML });
+    await expect(element.locator(OptionTagName)).toHaveJSProperty('selected', true);
+    await expect(element.locator('input')).toHaveValue('');
+  });
 });

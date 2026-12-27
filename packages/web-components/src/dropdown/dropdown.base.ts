@@ -163,7 +163,7 @@ export class BaseDropdown extends FASTElement {
       });
 
     const displayValue = this.listFormatter.format(this.selectedOptions.map(x => x.text));
-    toggleState(this.elementInternals, 'placeholder-shown', !displayValue);
+    toggleState(this.elementInternals, 'placeholder-shown', !this.isCombobox && !displayValue);
 
     if (this.isCombobox) {
       // comboboxes use an input element for the control, which provides the placeholder behavior

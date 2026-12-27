@@ -36,7 +36,7 @@ export const dropdownInputTemplate = html<BaseDropdown>`
     placeholder="${x => x.placeholder}"
     role="combobox"
     ?disabled="${x => x.disabled}"
-    value="${x => x.initialValue}"
+    value="${x => x.initialValue ?? x.displayValue}"
     slot="control"
     ${ref('control')}
   />
