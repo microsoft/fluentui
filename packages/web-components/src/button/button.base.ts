@@ -241,7 +241,13 @@ export class BaseButton extends FASTElement {
       return;
     }
 
-    this.press();
+    // Defer activation until click listeners have run, so preventDefault()
+    // can cancel submit and reset the same way it does for a native button.
+    setTimeout(() => {
+      if (!e.defaultPrevented) {
+        this.press();
+      }
+    }, 0);
     return true;
   }
 

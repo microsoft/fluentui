@@ -278,6 +278,45 @@ test.describe('Button', () => {
     await expect(element).toBeFocused();
   });
 
+  test('should NOT submit the parent form when a click listener calls preventDefault', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate(/* html */ `
+      <form action="foo">
+        <${tagName} type="submit">Submit Button</${tagName}>
+      </form>
+    `);
+
+    await page.evaluate(() => {
+      const state = window as Window & { __formSubmitted?: boolean };
+      state.__formSubmitted = false;
+      document.querySelector('form')?.addEventListener('submit', event => {
+        state.__formSubmitted = true;
+        event.preventDefault();
+      });
+    });
+
+    await element.evaluate(node => {
+      node.addEventListener('click', event => {
+        event.preventDefault();
+      });
+    });
+
+    await element.click();
+
+    const submitted = await page.evaluate(
+      () =>
+        new Promise<boolean>(resolve => {
+          setTimeout(() => {
+            resolve(Boolean((window as Window & { __formSubmitted?: boolean }).__formSubmitted));
+          }, 0);
+        }),
+    );
+
+    expect(submitted).toBe(false);
+    await expect(page).not.toHaveURL(/foo/);
+  });
+
   test('should submit the parent form when clicked and `type` attribute is set to "submit"', async ({ fastPage }) => {
     const { element } = fastPage;
 
