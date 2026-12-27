@@ -755,4 +755,52 @@ test.describe('Dropdown', () => {
       await expect(combobox).toHaveAttribute('aria-activedescendant', 'o2');
     });
   });
+
+  test('should keep the selection when Tab leaves an open dropdown with the `multiple` attribute', async ({
+    fastPage,
+    page,
+  }) => {
+    const { element } = fastPage;
+    const control = element.locator('[slot=control]');
+    const options = element.locator(OptionTagName);
+
+    for (const type of ['dropdown', 'combobox']) {
+      await fastPage.setTemplate({ attributes: { multiple: true, type } });
+
+      await options.nth(0).evaluate(node => {
+        (node as HTMLElement & { selected: boolean }).selected = true;
+      });
+
+      await control.focus();
+      await page.keyboard.press('ArrowDown');
+      await expect(element).toHaveJSProperty('open', true);
+
+      // move to the second option, which is not selected
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Tab');
+
+      await expect(element).toHaveJSProperty('open', false);
+      await expect(options.nth(0)).toHaveJSProperty('selected', true);
+      await expect(options.nth(1)).toHaveJSProperty('selected', false);
+    }
+  });
+
+  test('should still take typed text on Tab in a combobox with the `multiple` attribute', async ({
+    fastPage,
+    page,
+  }) => {
+    const { element } = fastPage;
+    const control = element.locator('[slot=control]');
+    const banana = element.locator(OptionTagName).nth(1);
+
+    await fastPage.setTemplate({ attributes: { multiple: true, type: 'combobox' } });
+
+    await control.focus();
+    await page.keyboard.type('Ban');
+    await expect(element).toHaveJSProperty('open', true);
+    await page.keyboard.press('Tab');
+
+    await expect(element).toHaveJSProperty('open', false);
+    await expect(banana).toHaveJSProperty('selected', true);
+  });
 });

@@ -928,6 +928,12 @@ export class BaseDropdown extends FASTElement {
         }
 
         if (this.open) {
+          // In multiple mode Tab only moves the focus on, so it must not toggle the active option. Text typed into a
+          // combobox still toggles the match, as before.
+          if (this.multiple && e.key === 'Tab' && !(this.isCombobox && this.control.value)) {
+            break;
+          }
+
           this.selectOption(this.activeIndex, true);
           if (this.multiple) {
             break;
