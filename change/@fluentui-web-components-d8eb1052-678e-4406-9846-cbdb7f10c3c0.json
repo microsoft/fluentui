@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: keep the value of a textarea when it is moved in the DOM",
+  "packageName": "@fluentui/web-components",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

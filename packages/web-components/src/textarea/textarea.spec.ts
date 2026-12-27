@@ -1011,4 +1011,37 @@ test.describe('TextArea', () => {
       await expect(wasChanged).resolves.toBe(false);
     });
   });
+
+  test('should keep its value and default value when moved in the DOM', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    const control = element.locator('textarea');
+
+    for (const content of ['', 'some text']) {
+      await fastPage.setTemplate({ innerHTML: content });
+
+      await control.fill('typed by the user');
+      await element.evaluate(node => {
+        (node as HTMLElement & { defaultValue: string }).defaultValue = 'set by script';
+      });
+
+      await element.evaluate(node => {
+        document.body.append(node);
+      });
+      // let the element render again
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+
+      await expect(element).toHaveJSProperty('value', 'typed by the user');
+      await expect(element).toHaveJSProperty('defaultValue', 'set by script');
+
+      await element.evaluate(node => {
+        const parent = node.parentElement!;
+        node.remove();
+        return new Promise(resolve => setTimeout(resolve, 100)).then(() => parent.append(node));
+      });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+
+      await expect(element).toHaveJSProperty('value', 'typed by the user');
+      await expect(element).toHaveJSProperty('defaultValue', 'set by script');
+    }
+  });
 });
