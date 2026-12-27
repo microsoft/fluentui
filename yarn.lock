@@ -3113,7 +3113,7 @@ __metadata:
     typescript: "npm:5.7.3"
     typescript-eslint: "npm:8.46.2"
     vite: "npm:6.4.5"
-    web-features: "npm:3.30.0"
+    web-features: "npm:3.51.0"
     webpack: "npm:5.108.4"
     webpack-bundle-analyzer: "npm:4.10.1"
     webpack-cli: "npm:5.1.4"
@@ -32824,10 +32824,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"web-features@npm:3.30.0":
-  version: 3.30.0
-  resolution: "web-features@npm:3.30.0"
-  checksum: 10c0/fa4f193af8a55aebc5ca7192abf809994084a51cbb4c608465efb7a4a532f739e046fe6fa902e14e847aee1022462620c820abd8db14c2296e71bcde31647fcc
+"web-features@npm:3.51.0":
+  version: 3.51.0
+  resolution: "web-features@npm:3.51.0"
+  checksum: 10c0/f4564b121b1aea7b281fd8d593ca99dcc49d5e0dae70461cf1ef9b783d796d94e1e0671d68a50775363d6dccbaa5f3387aaa6a99cc67fca0448433081be4e6ac
   languageName: node
   linkType: hard
 

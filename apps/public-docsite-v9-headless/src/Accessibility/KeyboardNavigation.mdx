@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # Keyboard navigation with focusgroup
 
-Composite widgets such as menus, tab lists and toolbars take a single Tab stop, and arrow keys move between their items. Headless components implement this with the [`focusgroup`](https://open-ui.org/components/scoped-focusgroup.explainer/) HTML attribute, a proposed platform feature. The browser, or a polyfill until browsers ship it, does the focus movement. No JavaScript key handling ships in the components for it.
+Composite widgets such as menus, tab lists and toolbars take a single Tab stop, and arrow keys move between their items. Headless components implement this with the [`focusgroup`](https://open-ui.org/components/scoped-focusgroup.explainer/) HTML attribute, a proposed platform feature. The browser, or a polyfill in browsers without native support, does the focus movement. No JavaScript key handling ships in the components for it.
 
 ## How focusgroup works
 
@@ -20,7 +20,7 @@ An item with `focusgroup="none"` opts out of its parent group: arrow keys skip i
 
 ## Load the polyfill
 
-No browser ships `focusgroup` yet, and the package doesn't load the polyfill for you. Without it, arrow keys and Home/End do nothing inside these components, and they don't match their ARIA pattern.
+Chrome and Edge support `focusgroup` natively since version 150. Firefox and Safari don't support it yet, and the package doesn't load the polyfill for you. Without it, arrow keys and Home/End do nothing inside these components in those browsers, and the components don't match their ARIA pattern.
 
 ```ts
 import { polyfillBodyAndObserve } from '@microsoft/focusgroup-polyfill/shadowless';
@@ -28,7 +28,7 @@ import { polyfillBodyAndObserve } from '@microsoft/focusgroup-polyfill/shadowles
 polyfillBodyAndObserve();
 ```
 
-`polyfillBodyAndObserve` also picks up groups added to the page later, such as menus that mount when they open. The polyfill steps aside once browsers support `focusgroup` natively. See [Polyfills & fallbacks](?path=/docs/overview-polyfills-fallbacks--docs#focusgroup) for loading it conditionally.
+`polyfillBodyAndObserve` also picks up groups added to the page later, such as menus that mount when they open. The polyfill does nothing in browsers that support `focusgroup` natively. See [Polyfills & fallbacks](?path=/docs/overview-polyfills-fallbacks--docs#focusgroup) for loading it conditionally.
 
 ## Component by component
 

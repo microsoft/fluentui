@@ -20,11 +20,12 @@ at runtime rather than a browser identity list.
 ## focusgroup
 
 Roving arrow-key navigation uses the
-[`focusgroup` attribute](https://open-ui.org/components/scoped-focusgroup.explainer/), which no
-browser supports natively yet, and the published library does not apply a polyfill for you. Add the Microsoft
+[`focusgroup` attribute](https://open-ui.org/components/scoped-focusgroup.explainer/). Chrome and Edge
+support it natively since version 150; Firefox and Safari do not support it yet. The published library
+does not apply a polyfill for you. To cover browsers without native support, add the Microsoft
 [`@microsoft/focusgroup-polyfill`](https://github.com/microsoft/polyfills/tree/main/packages/focusgroup) —
-it is progressive and no-ops once browsers ship native support. Without it, arrow-key navigation does
-not work.
+it is progressive and does nothing where `focusgroup` is supported natively. Without it, arrow-key
+navigation does not work in those browsers.
 
 ## Popover API
 

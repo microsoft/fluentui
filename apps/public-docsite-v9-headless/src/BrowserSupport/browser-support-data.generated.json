@@ -1,5 +1,5 @@
 {
-  "generatedFrom": "web-features@3.30.0",
+  "generatedFrom": "web-features@3.51.0",
   "browsers": [
     "chrome",
     "edge",
@@ -49,8 +49,8 @@
       "representativeBaseline": null,
       "representativeBaselineLowDate": null,
       "support": {
-        "chrome": null,
-        "edge": null,
+        "chrome": "150",
+        "edge": "150",
         "firefox": null,
         "safari": null
       }
@@ -58,17 +58,17 @@
     "anchor-positioning": {
       "key": "anchor-positioning",
       "name": "Anchor positioning",
-      "baseline": false,
-      "baselineLowDate": null,
+      "baseline": "low",
+      "baselineLowDate": "2026-12-08",
       "baselineHighDate": null,
-      "partial": true,
-      "representativeBaseline": "low",
-      "representativeBaselineLowDate": "2026-01-13",
+      "partial": false,
+      "representativeBaseline": null,
+      "representativeBaselineLowDate": null,
       "support": {
-        "chrome": "125",
-        "edge": "125",
-        "firefox": "147",
-        "safari": "26"
+        "chrome": "157",
+        "edge": "157",
+        "firefox": "162",
+        "safari": "27"
       }
     },
     "anchor-name": {

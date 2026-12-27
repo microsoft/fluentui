@@ -39,14 +39,6 @@ export function featureLabel(key: FeatureKey): string {
 export function getBaselineStatus(key: FeatureKey): BaselineStatus {
   const feature = features[key];
 
-  if (key === 'focusgroup') {
-    return {
-      level: 'limited',
-      availabilityLabel: AVAILABILITY_LABELS.limited,
-      detailLabel: 'Polyfilled (Microsoft focusgroup polyfill)',
-    };
-  }
-
   if (feature.baseline === 'high') {
     return {
       level: 'widely',
