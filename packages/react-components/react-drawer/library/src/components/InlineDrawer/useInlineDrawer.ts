@@ -3,7 +3,7 @@
 import * as React from 'react';
 import type { PresenceDirection } from '@fluentui/react-motion';
 import { presenceMotionSlot } from '@fluentui/react-motion';
-import { slot } from '@fluentui/react-utilities';
+import { mergeCallbacks, slot } from '@fluentui/react-utilities';
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 
 import { type DrawerMotionParams, InlineDrawerMotion } from '../../shared/drawerMotions';
@@ -39,6 +39,19 @@ export const useInlineDrawer_unstable = (props: InlineDrawerProps, ref: React.Re
   const { dir } = useFluent();
   const [animationDirection, setAnimationDirection] = React.useState<PresenceDirection>(open ? 'enter' : 'exit');
 
+  // Without a motion no callback runs, so the direction has to follow `open`
+  const direction: PresenceDirection = open ? 'enter' : 'exit';
+  if (surfaceMotion === null && animationDirection !== direction) {
+    setAnimationDirection(direction);
+  }
+
+  const onMotionFinish: SurfaceMotionSlotProps['onMotionFinish'] = (_, data) => setAnimationDirection(data.direction);
+  const onMotionStart: SurfaceMotionSlotProps['onMotionStart'] = (_, data) => {
+    if (data.direction === 'enter') {
+      setAnimationDirection('enter');
+    }
+  };
+
   const baseState = useInlineDrawerBase_unstable(baseProps, ref);
 
   return {
@@ -54,23 +67,26 @@ export const useInlineDrawer_unstable = (props: InlineDrawerProps, ref: React.Re
     size,
     separator,
     animationDirection,
-    surfaceMotion: presenceMotionSlot<DrawerMotionParams>(surfaceMotion, {
-      elementType: InlineDrawerMotion,
-      defaultProps: {
-        position,
-        size,
-        dir,
-        visible: open,
-        appear: unmountOnClose,
-        unmountOnExit: unmountOnClose,
-        onMotionFinish: (_, { direction }) => setAnimationDirection(direction),
-        onMotionStart: (_, { direction }) => {
-          if (direction === 'enter') {
-            setAnimationDirection('enter');
-          }
+    surfaceMotion: presenceMotionSlot<DrawerMotionParams>(
+      surfaceMotion && {
+        ...surfaceMotion,
+        onMotionFinish: mergeCallbacks(onMotionFinish, surfaceMotion.onMotionFinish),
+        onMotionStart: mergeCallbacks(onMotionStart, surfaceMotion.onMotionStart),
+      },
+      {
+        elementType: InlineDrawerMotion,
+        defaultProps: {
+          position,
+          size,
+          dir,
+          visible: open,
+          appear: unmountOnClose,
+          unmountOnExit: unmountOnClose,
+          onMotionFinish,
+          onMotionStart,
         },
       },
-    }),
+    ),
 
     // Deprecated props
     motion: STATIC_MOTION,

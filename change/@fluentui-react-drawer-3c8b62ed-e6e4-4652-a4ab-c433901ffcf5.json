@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: InlineDrawer opens and closes when surfaceMotion is null or has its own motion callbacks",
+  "packageName": "@fluentui/react-drawer",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
