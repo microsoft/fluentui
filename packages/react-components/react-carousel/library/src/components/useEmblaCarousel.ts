@@ -150,9 +150,12 @@ export function useEmblaCarousel(
 
       if (autoplay && autoplayRef.current) {
         // Autoplay should only enable in the case where underlying state is true, temporary should not override
-        emblaApi.current?.plugins().autoplay?.play();
-        // Reset after play to ensure timing and any focus/mouse pause state is reset.
-        resetAutoplay();
+        // With fewer than two scroll positions the plugin does not set itself up, and its play() throws
+        if ((emblaApi.current?.scrollSnapList().length ?? 0) > 1) {
+          emblaApi.current?.plugins().autoplay?.play();
+          // Reset after play to ensure timing and any focus/mouse pause state is reset.
+          resetAutoplay();
+        }
       } else if (!autoplay) {
         emblaApi.current?.plugins().autoplay?.stop();
       }

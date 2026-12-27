@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: don't crash when autoplay is on and there is only one scroll position",
+  "packageName": "@fluentui/react-carousel",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
