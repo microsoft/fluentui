@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: AreaChart draws series with different dates in every locale and no longer adds points to the data of the app",
+  "packageName": "@fluentui/react-charts",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

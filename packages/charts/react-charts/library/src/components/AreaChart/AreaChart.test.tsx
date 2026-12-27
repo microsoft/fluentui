@@ -2,7 +2,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import * as React from 'react';
 import type { CustomizedCalloutData, LineChartPoints } from './index';
 import { AreaChart } from './index';
-import { getById, testWithWait, testWithoutWait } from '../../utilities/TestUtility.test';
+import { getByClass, getById, testWithWait, testWithoutWait } from '../../utilities/TestUtility.test';
 import { axe, toHaveNoViolations } from 'jest-axe';
 
 expect.extend(toHaveNoViolations);
@@ -1002,4 +1002,90 @@ describe('Area chart rendering with duplicate values', () => {
       expect(points[3].getAttribute('aria-label')).toMatchSnapshot();
     },
   );
+});
+
+describe('AreaChart - series with different x values', () => {
+  beforeEach(updateChartWidthAndHeight);
+  afterEach(sharedAfterEach);
+
+  const day = (d: number) => new Date(2026, 11, d);
+  const getData = () => ({
+    lineChartData: [
+      {
+        legend: 'first',
+        data: [
+          { x: day(20), y: 1 },
+          { x: day(24), y: 2 },
+        ],
+      },
+      {
+        legend: 'second',
+        data: [
+          { x: day(22), y: 3 },
+          { x: day(24), y: 4 },
+        ],
+      },
+    ],
+  });
+  const paths = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('path[id*="areaChart"]'), path => path.getAttribute('d'));
+  const names = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('circle[role="option"]'), circle => circle.getAttribute('aria-label'));
+
+  it('should draw the dates when the locale writes the day first', () => {
+    const toLocaleString = Date.prototype.toLocaleString;
+    const spy = jest.spyOn(Date.prototype, 'toLocaleString').mockImplementation(function (this: Date) {
+      return toLocaleString.call(this, 'en-GB');
+    });
+    const { container } = render(<AreaChart data={getData()} />);
+    spy.mockRestore();
+
+    expect(paths(container)).toHaveLength(4);
+    expect(paths(container).join()).not.toContain('NaN');
+  });
+
+  it('should not add points to the data of the app', () => {
+    const data = getData();
+    render(<AreaChart data={data} />);
+
+    expect(data.lineChartData.map(line => line.data.length)).toEqual([2, 2]);
+  });
+
+  it('should name every point and show the popover of a filled one, from the first render on', () => {
+    const { container } = render(<AreaChart data={getData()} />);
+    expect(names(container)).toHaveLength(6);
+    expect(names(container)).not.toContain(null);
+
+    // The second point of the first series is on a date that only the second series has
+    fireEvent.focus(container.querySelectorAll('circle[role="option"]')[1]);
+    const callout = getByClass(container, /calloutContentRoot/i)[0];
+    expect(callout).toHaveTextContent(day(22).toLocaleDateString('en-US'));
+  });
+
+  it('should treat dates within the same second as one x value', () => {
+    const series = (legend: string, ms: number) => ({
+      legend,
+      data: [0, 1, 2].map(minute => ({ x: new Date(2026, 11, 20, 0, minute, 0, ms), y: 1 })),
+    });
+    const { container } = render(<AreaChart data={{ lineChartData: [series('first', 120), series('second', 480)] }} />);
+
+    expect(names(container)).toHaveLength(6);
+  });
+
+  it('should render with an invalid date', () => {
+    const data = {
+      lineChartData: [{ legend: 'a', data: [day(20), new Date('bad'), day(22)].map(x => ({ x, y: 1 })) }],
+    };
+    const { container } = render(<AreaChart data={data} />);
+
+    expect(names(container)).toHaveLength(3);
+  });
+
+  it('should keep the order of dates around 1970 with enablePerfOptimization', () => {
+    const data = { lineChartData: [{ legend: 'a', data: [-2000, 2000].map(ms => ({ x: new Date(ms), y: 1 })) }] };
+    const { container } = render(<AreaChart data={data} enablePerfOptimization />);
+    const [first, second] = Array.from(container.querySelectorAll('circle[role="option"]'), c => c.getAttribute('cx'));
+
+    expect(Number(first)).toBeLessThan(Number(second));
+  });
 });
