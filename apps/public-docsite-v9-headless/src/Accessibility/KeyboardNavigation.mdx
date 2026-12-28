@@ -20,7 +20,7 @@ An item with `focusgroup="none"` opts out of its parent group: arrow keys skip i
 
 ## Load the polyfill
 
-Chrome and Edge support `focusgroup` natively since version 150. Firefox and Safari don't support it yet, and the package doesn't load the polyfill for you. Without it, arrow keys and Home/End do nothing inside these components in those browsers, and the components don't match their ARIA pattern.
+Chrome and Edge support `focusgroup` natively since version 150. Firefox, Safari, and Chrome and Edge versions below 150 don't, and the package doesn't load the polyfill for you. Without it, arrow keys and Home/End do nothing inside these components in those browsers, and the components don't match their ARIA pattern.
 
 ```ts
 import { polyfillBodyAndObserve } from '@microsoft/focusgroup-polyfill/shadowless';

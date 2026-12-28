@@ -21,7 +21,7 @@ The [Web Content Accessibility Guidelines (WCAG)](https://www.w3.org/WAI/WCAG22/
 
 Components reuse the base hooks of `@fluentui/react-components`, so the rendered roles and ARIA attributes match the styled components. Focus, keyboard navigation and overlays rely on the platform instead of JavaScript libraries:
 
-- **Keyboard navigation uses `focusgroup`.** Arrow-key navigation in Menu, TabList, Toolbar and other composite widgets comes from the `focusgroup` attribute, which needs a polyfill in browsers without native support, currently Firefox and Safari. See [Keyboard navigation](?path=/docs/overview-accessibility-keyboard-navigation--docs).
+- **Keyboard navigation uses `focusgroup`.** Arrow-key navigation in Menu, TabList, Toolbar and other composite widgets comes from the `focusgroup` attribute, which needs a polyfill in browsers without native support, including Firefox, Safari, and Chrome and Edge versions below 150. See [Keyboard navigation](?path=/docs/overview-accessibility-keyboard-navigation--docs).
 - **Overlays use `<dialog>` and the Popover API, not portals.** Overlays render in place and stack in the browser's top layer. Modal dialogs rely on native inert instead of a focus trap, and popovers use native light dismiss. See [Overlays](?path=/docs/overview-accessibility-overlays--docs).
 
 ## What you own

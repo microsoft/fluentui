@@ -40,7 +40,7 @@ spacing. Consumers do not need to pass an `inline` prop.
 ### Keyboard navigation and the focusgroup polyfill
 
 Arrow-key navigation across the tags relies on the native `focusgroup` attribute, which Chrome and
-Edge support since version 150. Firefox and Safari do not support it yet. These stories load
+Edge support since version 150. Firefox, Safari, and Chrome and Edge versions below 150 do not. These stories load
 [`@microsoft/focusgroup-polyfill`](https://www.npmjs.com/package/@microsoft/focusgroup-polyfill)
 in `.storybook/preview.js`; consumers must load an equivalent polyfill for browsers without native
 support.

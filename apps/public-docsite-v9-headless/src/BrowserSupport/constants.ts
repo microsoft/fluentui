@@ -68,7 +68,7 @@ export const FEATURE_DETAILS: Record<ConceptKey, FeatureDetail> = {
     usage:
       'Provides roving arrow-key focus navigation via the `focusgroup` attribute, replacing manual keyboard event handlers.',
     fallback:
-      'The published headless library does not apply a polyfill on your behalf. Add `@microsoft/focusgroup-polyfill` so keyboard navigation works in browsers without native support, currently Firefox and Safari.',
+      'The published headless library does not apply a polyfill on your behalf. Add `@microsoft/focusgroup-polyfill` so keyboard navigation works in browsers without native support, including Firefox, Safari, and Chrome and Edge versions below 150.',
   },
 };
 
