@@ -15,48 +15,37 @@ describe('useDisableBodyScroll', () => {
     jest.restoreAllMocks();
   });
 
-  it('keeps the scroll disabled until the last dialog enables it', () => {
-    const first = renderHook(() => useDisableBodyScroll()).result.current;
-    const second = renderHook(() => useDisableBodyScroll()).result.current;
+  it.each([
+    ['first', 0],
+    ['second', 1],
+  ])('keeps the scroll disabled until both dialogs have enabled it, the %s one first', (_, index) => {
+    const disableFirst = renderHook(() => useDisableBodyScroll()).result.current;
+    const disableSecond = renderHook(() => useDisableBodyScroll()).result.current;
 
-    first.disableBodyScroll();
-    second.disableBodyScroll();
+    const enable = [disableFirst(), disableSecond()];
     expect(isScrollDisabled()).toBe(true);
     expect(document.body.getBoundingClientRect).toHaveBeenCalledTimes(1);
 
-    second.enableBodyScroll();
-    second.enableBodyScroll();
+    enable[index]!();
     expect(isScrollDisabled()).toBe(true);
 
-    first.enableBodyScroll();
-    expect(isScrollDisabled()).toBe(false);
-  });
-
-  it('does not enable the scroll for a dialog that has not disabled it', () => {
-    const open = renderHook(() => useDisableBodyScroll()).result.current;
-    const closed = renderHook(() => useDisableBodyScroll()).result.current;
-
-    open.disableBodyScroll();
-    closed.enableBodyScroll();
-    expect(isScrollDisabled()).toBe(true);
-
-    open.enableBodyScroll();
+    enable[1 - index]!();
     expect(isScrollDisabled()).toBe(false);
   });
 
   it('keeps the scroll disabled for a dialog that opens after the content of the page has become shorter', () => {
-    const first = renderHook(() => useDisableBodyScroll()).result.current;
-    const second = renderHook(() => useDisableBodyScroll()).result.current;
+    const disableFirst = renderHook(() => useDisableBodyScroll()).result.current;
+    const disableSecond = renderHook(() => useDisableBodyScroll()).result.current;
 
-    first.disableBodyScroll();
+    const enableFirst = disableFirst();
     jest
       .spyOn(document.body, 'getBoundingClientRect')
       .mockReturnValue({ height: window.innerHeight / 2 } as ReturnType<HTMLElement['getBoundingClientRect']>);
-    second.disableBodyScroll();
-    first.enableBodyScroll();
+    const enableSecond = disableSecond();
+    enableFirst!();
     expect(isScrollDisabled()).toBe(true);
 
-    second.enableBodyScroll();
+    enableSecond!();
     expect(isScrollDisabled()).toBe(false);
   });
 
@@ -64,9 +53,9 @@ describe('useDisableBodyScroll', () => {
     jest
       .spyOn(document.body, 'getBoundingClientRect')
       .mockReturnValue({ height: window.innerHeight / 2 } as ReturnType<HTMLElement['getBoundingClientRect']>);
-    const { disableBodyScroll } = renderHook(() => useDisableBodyScroll()).result.current;
+    const disableBodyScroll = renderHook(() => useDisableBodyScroll()).result.current;
 
-    disableBodyScroll();
+    expect(disableBodyScroll()).toBeUndefined();
     expect(isScrollDisabled()).toBe(false);
   });
 });

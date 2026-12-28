@@ -89,22 +89,15 @@ export const useDialogSurface_unstable = (
     delete backdrop.appearance;
   }
 
-  const { disableBodyScroll, enableBodyScroll } = useDisableBodyScroll();
+  const disableBodyScroll = useDisableBodyScroll();
 
   useIsomorphicLayoutEffect(() => {
-    if (!open) {
-      enableBodyScroll();
+    if (!open || modalType === 'non-modal') {
       return;
     }
 
-    if (modalType === 'non-modal') {
-      return;
-    }
-
-    disableBodyScroll();
-
-    return () => enableBodyScroll();
-  }, [open, modalType, disableBodyScroll, enableBodyScroll]);
+    return disableBodyScroll();
+  }, [open, modalType, disableBodyScroll]);
 
   return {
     components: {
