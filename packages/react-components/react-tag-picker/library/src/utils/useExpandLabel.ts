@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import { useTagPickerContext_unstable } from '../contexts/TagPickerContext';
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import type { TagPickerControlState } from '../TagPickerControl';
@@ -13,6 +14,7 @@ export function useExpandLabel(options: {
   const { targetDocument } = useFluent();
   const triggerRef = useTagPickerContext_unstable(ctx => ctx.triggerRef);
   const expandIconRef = React.useRef<HTMLSpanElement | null>(null);
+  const labelledByRef = React.useRef<string | undefined>(undefined);
 
   const hasExpandIcon = !!state.expandIcon;
   const {
@@ -63,26 +65,30 @@ export function useExpandLabel(options: {
 
     const { expandAriaLabel, expandAriaLabelledBy, expandId } = getExpandLabel(inputAriaLabel, inputAriaLabelledBy);
 
+    const expandIcon = expandIconRef.current;
     if (expandAriaLabelledBy) {
-      expandIconRef.current?.setAttribute('aria-labelledby', expandAriaLabelledBy);
+      expandIcon?.setAttribute('aria-labelledby', expandAriaLabelledBy);
+    } else if (labelledByRef.current && expandIcon?.getAttribute('aria-labelledby') === labelledByRef.current) {
+      // Only a value that was set here. A render function of the slot can have its own one.
+      expandIcon.removeAttribute('aria-labelledby');
     }
+    labelledByRef.current = expandAriaLabelledBy;
     if (expandAriaLabel) {
-      expandIconRef.current?.setAttribute('aria-label', expandAriaLabel);
+      expandIcon?.setAttribute('aria-label', expandAriaLabel);
     }
     if (expandId) {
-      expandIconRef.current?.setAttribute('id', expandId);
+      expandIcon?.setAttribute('id', expandId);
     }
   }, [getExpandLabel, triggerRef]);
 
-  React.useEffect(() => {
-    const hasExpandLabel = expandIconAriaLabel || expandIconAriaLabelledby;
-    if (!targetDocument?.defaultView || !triggerRef.current || !hasExpandIcon || hasExpandLabel) {
+  useIsomorphicLayoutEffect(() => {
+    if (!targetDocument?.defaultView || !triggerRef.current || !hasExpandIcon) {
       return;
     }
 
     const win = targetDocument.defaultView;
 
-    // On first render, calculate the default aria-label and aria-labelledby for the expandIcon
+    // Set the default labels of the expandIcon, or remove an aria-labelledby that was set here before
     setExpandLabel();
 
     const observer = new win.MutationObserver(setExpandLabel);

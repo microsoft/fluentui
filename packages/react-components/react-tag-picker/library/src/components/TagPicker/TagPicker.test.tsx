@@ -37,6 +37,71 @@ describe('TagPicker', () => {
     expect((input as HTMLInputElement).value).toBe('');
   });
 
+  it('names the expand icon after the aria-label of the input when that replaces aria-labelledby', async () => {
+    const getPicker = (label: { 'aria-label'?: string; 'aria-labelledby'?: string }) => (
+      <>
+        <span id="label">Vegetables</span>
+        <TagPicker>
+          <TagPickerControl>
+            <TagPickerInput {...label} />
+          </TagPickerControl>
+          <TagPickerList>
+            <TagPickerOption value="apple">Apple</TagPickerOption>
+          </TagPickerList>
+        </TagPicker>
+      </>
+    );
+    const { getByRole, findByRole, rerender } = render(getPicker({ 'aria-labelledby': 'label' }));
+    expect(getByRole('button', { name: 'Open Vegetables' })).toBeTruthy();
+
+    rerender(getPicker({ 'aria-label': 'Fruit' }));
+    expect(await findByRole('button', { name: 'Open Fruit' })).toBeTruthy();
+  });
+
+  it('names the expand icon after its own aria-label when it gets one', () => {
+    const getPicker = (expandIcon?: React.ComponentProps<typeof TagPickerControl>['expandIcon']) => (
+      <>
+        <span id="label">Vegetables</span>
+        <TagPicker>
+          <TagPickerControl expandIcon={expandIcon}>
+            <TagPickerInput aria-labelledby="label" />
+          </TagPickerControl>
+          <TagPickerList>
+            <TagPickerOption value="apple">Apple</TagPickerOption>
+          </TagPickerList>
+        </TagPicker>
+      </>
+    );
+    const { getByRole, rerender } = render(getPicker());
+    expect(getByRole('button', { name: 'Open Vegetables' })).toBeTruthy();
+
+    rerender(getPicker({ 'aria-label': 'Show the list', children: <span /> }));
+    expect(getByRole('button', { name: 'Show the list' })).toBeTruthy();
+  });
+
+  it('keeps an aria-labelledby that a render function gives the expand icon', () => {
+    const { getByRole } = render(
+      <>
+        <span id="own-label">Show the list</span>
+        <TagPicker>
+          <TagPickerControl
+            expandIcon={{
+              children: (ExpandIcon: React.ElementType, props: React.HTMLAttributes<HTMLSpanElement>) => (
+                <ExpandIcon {...props} aria-labelledby="own-label" />
+              ),
+            }}
+          >
+            <TagPickerInput aria-label="Fruit" />
+          </TagPickerControl>
+          <TagPickerList>
+            <TagPickerOption value="apple">Apple</TagPickerOption>
+          </TagPickerList>
+        </TagPicker>
+      </>,
+    );
+    expect(getByRole('button', { name: 'Show the list' })).toBeTruthy();
+  });
+
   isConformant({
     Component: TagPicker,
     displayName: 'TagPicker',
