@@ -17,14 +17,14 @@ import { AccordionItemContextValues } from '@fluentui/react-accordion';
 import { AccordionItemProps } from '@fluentui/react-accordion';
 import { AccordionItemSlots } from '@fluentui/react-accordion';
 import type { AccordionItemState as AccordionItemState_2 } from '@fluentui/react-accordion';
+import type { AccordionPanelBaseProps } from '@fluentui/react-accordion';
 import type { AccordionPanelBaseState } from '@fluentui/react-accordion';
-import { AccordionPanelBaseProps as AccordionPanelProps } from '@fluentui/react-accordion';
 import { AccordionPanelSlots } from '@fluentui/react-accordion';
 import { AccordionBaseProps as AccordionProps } from '@fluentui/react-accordion';
 import { AccordionSlots } from '@fluentui/react-accordion';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
-import type * as React_2 from 'react';
+import * as React_2 from 'react';
 import { renderAccordion_unstable as renderAccordion } from '@fluentui/react-accordion';
 import { renderAccordionHeader_unstable as renderAccordionHeader } from '@fluentui/react-accordion';
 import { renderAccordionItem_unstable as renderAccordionItem } from '@fluentui/react-accordion';
@@ -82,12 +82,16 @@ export type AccordionItemState = AccordionItemState_2 & {
 // @public
 export const AccordionPanel: ForwardRefComponent<AccordionPanelProps>;
 
-export { AccordionPanelProps }
+// @public (undocumented)
+export type AccordionPanelProps = AccordionPanelBaseProps & {
+    unmountOnClose?: boolean;
+};
 
 export { AccordionPanelSlots }
 
 // @public (undocumented)
 export type AccordionPanelState = AccordionPanelBaseState & {
+    shouldRender: boolean;
     root: {
         'data-open'?: string;
     };
@@ -112,7 +116,7 @@ export { renderAccordionHeader }
 export { renderAccordionItem }
 
 // @public
-export const renderAccordionPanel: (state: AccordionPanelState) => JSXElement;
+export const renderAccordionPanel: (state: AccordionPanelState) => JSXElement | null;
 
 // @public
 export const useAccordion: (props: AccordionProps, ref: React_2.Ref<HTMLElement>) => AccordionState;

@@ -5,6 +5,7 @@ export {
   useTagGroupContext,
   useTagGroupContextValues,
 } from './components/TagGroup';
+export type { TagValue } from '@fluentui/react-tags';
 export type {
   TagGroupSlots,
   TagGroupProps,

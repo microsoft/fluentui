@@ -3,11 +3,14 @@ import { act, fireEvent, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Field } from '@fluentui/react-field';
 import { Combobox } from './Combobox';
+import { useCombobox_unstable } from './useCombobox';
+import { renderCombobox_unstable } from './renderCombobox';
+import { useComboboxContextValues } from '../../contexts/useComboboxContextValues';
 import { Option } from '../Option/index';
 import { isConformant } from '../../testing/isConformant';
 import { resetIdsForTests } from '@fluentui/react-utilities';
 import { comboboxClassNames } from './useComboboxStyles.styles';
-import type { ComboboxProps } from '@fluentui/react-combobox';
+import type { ComboboxProps, ComboboxState } from '@fluentui/react-combobox';
 import { getTabsterAttribute } from 'tabster';
 
 describe('Combobox', () => {
@@ -1384,4 +1387,63 @@ describe('Combobox', () => {
       expect(container.querySelector(`.${comboboxClassNames.expandIcon}`)).not.toBeInTheDocument();
     });
   });
+
+  it('assigns both ref and input.ref to the input element', () => {
+    const ref = React.createRef<HTMLInputElement>();
+    const inputRef = React.createRef<HTMLInputElement>();
+    const { getByRole } = render(
+      <Combobox ref={ref} input={{ ref: inputRef }}>
+        <Option>Red</Option>
+      </Combobox>,
+    );
+    const combobox = getByRole('combobox');
+
+    expect(ref.current).toBe(combobox);
+    expect(inputRef.current).toBe(combobox);
+  });
+
+  /* eslint-disable @typescript-eslint/no-deprecated -- verifies backwards compatibility of deprecated state */
+  describe('deprecated state fields', () => {
+    it('keeps activeOption, setActiveOption and focusVisible working', () => {
+      let state!: ComboboxState;
+      const TestCombobox = React.forwardRef<HTMLInputElement, ComboboxProps>((props, ref) => {
+        state = useCombobox_unstable(props, ref);
+        return renderCombobox_unstable(state, useComboboxContextValues(state));
+      });
+      const { getByRole, getByText } = render(
+        <TestCombobox defaultOpen>
+          <Option>Red</Option>
+          <Option>Green</Option>
+        </TestCombobox>,
+      );
+      const combobox = getByRole('combobox');
+      const green = state.getOptionsMatchingValue(value => value === 'Green')[0];
+
+      let previousOption: unknown;
+      act(() => {
+        state.setActiveOption(prev => {
+          previousOption = prev;
+          return green;
+        });
+      });
+
+      expect(previousOption).toMatchObject({ value: 'Red' });
+      expect(combobox).toHaveAttribute('aria-activedescendant', getByText('Green').id);
+
+      expect(state.focusVisible).toBe(false);
+      act(() => {
+        state.setFocusVisible(true);
+      });
+
+      expect(state.focusVisible).toBe(true);
+      expect(state.activeOption).toBe(green);
+
+      act(() => {
+        state.setActiveOption(undefined);
+      });
+
+      expect(combobox).not.toHaveAttribute('aria-activedescendant');
+    });
+  });
+  /* eslint-enable @typescript-eslint/no-deprecated */
 });

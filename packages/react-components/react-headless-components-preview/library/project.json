@@ -20,6 +20,11 @@
         "entryPoint": "./accordion",
         "name": "@fluentui/react-headless-components-preview/accordion"
       },
+      "Aria.fixture.js": {
+        "kind": "entryPoint",
+        "entryPoint": "./aria",
+        "name": "@fluentui/react-headless-components-preview/aria"
+      },
       "Avatar.fixture.js": {
         "kind": "entryPoint",
         "entryPoint": "./avatar",

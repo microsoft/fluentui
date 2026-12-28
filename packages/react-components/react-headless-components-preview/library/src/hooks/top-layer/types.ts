@@ -115,6 +115,12 @@ export type UseLayerEscapeOptions = {
    * @default 'layer'
    */
   listen?: 'layer' | 'document';
+  /**
+   * Which document Escapes belong to this layer. Evaluated before selecting the newest shown layer.
+   * Must be pure; it may be evaluated more than once per Escape.
+   * Omit for document-wide handling. Only used with `listen: 'document'`.
+   */
+  scope?: (event: KeyboardEvent) => boolean;
 };
 
 /**

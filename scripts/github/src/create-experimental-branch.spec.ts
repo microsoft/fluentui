@@ -3,17 +3,37 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const workflow = readFileSync(resolve(__dirname, '../../../.github/workflows/create-experimental-branch.yml'), 'utf8');
-const steps = workflow.split(/^ {6}- name: /m).slice(1);
+import { readYamlFile } from 'nx/src/utils/fileutils';
+
+type WorkflowStep = {
+  env: Record<string, string>;
+  run: string;
+};
+
+const workflow = readYamlFile<{ jobs: Record<string, { steps: WorkflowStep[] }> }>(
+  resolve(__dirname, '../../../.github/workflows/create-experimental-branch.yml'),
+);
+const steps = workflow.jobs['create-branch'].steps;
 const featureNameExpression = '${{ github.event.inputs.feature-name }}';
 const repository = 'example/workflow-test';
 
-function getScript(step: string) {
-  const match = step.match(/^ {8}run: \|\n((?: {10}.*(?:\n|$)|\n)+)/m);
-  if (!match) {
-    throw new Error('Expected a workflow run block');
-  }
-  return match[1].replace(/^ {10}/gm, '').replace(/\$\{\{ github\.repository \}\}/g, repository);
+/** Resolves the step's environment using the workflow dispatch inputs and secrets. */
+function getEnvironment(step: WorkflowStep, featureName: string) {
+  return Object.fromEntries(
+    Object.entries(step.env).map(([name, value]) => {
+      const resolved = value.replace(/\$\{\{\s*(.*?)\s*\}\}/g, (_, expression: string) => {
+        switch (expression) {
+          case 'github.event.inputs.feature-name':
+            return featureName;
+          case 'secrets.GITHUB_TOKEN':
+            return 'unused-test-token';
+          default:
+            throw new Error(`Unresolved workflow expression in ${name}: ${expression}`);
+        }
+      });
+      return [name, resolved];
+    }),
+  );
 }
 
 describe('create-experimental-branch workflow', () => {
@@ -56,7 +76,7 @@ esac
   });
 
   function runStep(index: number, featureName: string, branchExists = false) {
-    const script = getScript(steps[index]);
+    const script = steps[index].run;
     if (script.includes('${{')) {
       throw new Error('Workflow expressions must not be interpolated into the shell script');
     }
@@ -66,8 +86,8 @@ esac
       timeout: 5000,
       env: {
         PATH: directory,
-        FEATURE_NAME: featureName,
-        GH_TOKEN: 'unused-test-token',
+        GITHUB_REPOSITORY: repository,
+        ...getEnvironment(steps[index], featureName),
         GH_CALLS: callsPath,
         BRANCH_EXISTS: String(branchExists),
       },
@@ -85,15 +105,17 @@ esac
       .map(call => call.split('\0'));
   }
 
-  it('passes the feature name as environment data in both steps', () => {
+  it('passes the feature and branch names as environment data', () => {
     expect(steps).toHaveLength(2);
+    expect(getEnvironment(steps[0], 'foo-bar')).toEqual({ FEATURE_NAME: 'foo-bar' });
+    expect(getEnvironment(steps[1], 'foo-bar')).toEqual({
+      GH_TOKEN: 'unused-test-token',
+      BRANCH_NAME: 'experimental/foo-bar',
+    });
     for (const step of steps) {
-      expect(step).toMatch(
-        /^ {8}env:\n(?:(?: {10}.*)?\n)*? {10}FEATURE_NAME: \$\{\{ github\.event\.inputs\.feature-name \}\}/m,
-      );
-      expect(getScript(step)).not.toContain(featureNameExpression);
+      expect(step.run).not.toContain(featureNameExpression);
     }
-    expect(steps[1]).toContain('GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}');
+    expect(steps[1].env.GH_TOKEN).toBe('${{ secrets.GITHUB_TOKEN }}');
   });
 
   it.each(['a', '123', 'foo-bar', 'feature-123'])('creates the expected branch for %s', featureName => {

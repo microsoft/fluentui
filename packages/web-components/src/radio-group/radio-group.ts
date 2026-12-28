@@ -24,12 +24,26 @@ export class RadioGroup extends BaseRadioGroup {
     super.disconnectedCallback();
   }
 
+  /**
+   * Synchronizes start markers and refreshes decoration outside the group.
+   *
+   * @internal
+   */
+  protected updateFocusGroupStart(): void {
+    super.updateFocusGroupStart();
+
+    // Preserve the current tab stop until no-memory focusout handles re-entry.
+    if (!this.matches(':focus-within')) {
+      this.fg?.update();
+    }
+  }
+
   public radiosChanged(prev: Radio[] | undefined, next: Radio[] | undefined): void {
     super.radiosChanged(prev, next);
 
     this.fgItems ??= new ArrayItemCollection<Radio>(
       () => this.enabledRadios?.filter(r => !r.hidden) ?? [],
-      () => this.enabledRadios?.find(r => r.checked) ?? null,
+      () => this.enabledRadios?.find(r => r.checked && !r.hidden) ?? null,
     );
     if (!this.fg) {
       this.fg = new FocusGroup(this, this.fgItems, {
@@ -37,6 +51,7 @@ export class RadioGroup extends BaseRadioGroup {
           behavior: 'radiogroup',
           axis: undefined,
           wrap: true,
+          memory: false,
         },
       });
     } else {

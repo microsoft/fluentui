@@ -1,4 +1,5 @@
 import type { MotionParam, AtomMotionFn } from '../types';
+import { stripUndefined } from '../utils/stripUndefined';
 import type { MotionComponent } from './createMotionComponent';
 import { MOTION_DEFINITION, createMotionComponent } from './createMotionComponent';
 
@@ -6,6 +7,8 @@ import { MOTION_DEFINITION, createMotionComponent } from './createMotionComponen
  * Create a variant function that wraps a motion function to customize it.
  * The new motion function has the supplied variant params as defaults,
  * but these can still be overridden by runtime params when the new function is called.
+ * Own `undefined` properties in `variantParams` and `runtimeParams` are ignored so
+ * forwarding optional props preserves configured defaults.
  *
  * @internal
  */
@@ -13,7 +16,13 @@ export function createMotionFnVariant<MotionParams extends Record<string, Motion
   motionFn: AtomMotionFn<MotionParams>,
   variantParams: Partial<MotionParams>,
 ): typeof motionFn {
-  const variantFn: typeof motionFn = runtimeParams => motionFn({ ...variantParams, ...runtimeParams });
+  const cleanVariantParams = stripUndefined<MotionParams>(variantParams);
+  const variantFn: typeof motionFn = ({ element, ...runtimeParams }) =>
+    motionFn({
+      ...cleanVariantParams,
+      ...stripUndefined<MotionParams>(runtimeParams as unknown as Partial<MotionParams>),
+      element,
+    } as { element: HTMLElement } & MotionParams);
   return variantFn;
 }
 

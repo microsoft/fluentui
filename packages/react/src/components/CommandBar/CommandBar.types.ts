@@ -17,7 +17,9 @@ export interface ICommandBar {
   focus(): void;
 
   /**
-   * Remeasures the available space.
+   * Remeasures the available space. The cached measurements of the items are kept. To have the items measured
+   * again when something other than the items has changed their size, for example a style sheet or a font, render
+   * the bar with `cacheKey` values on the items that they have not had before.
    */
   remeasure(): void;
 }
@@ -164,8 +166,11 @@ export interface ICommandBarItemProps extends IContextualMenuItem {
   buttonStyles?: IButtonStyles;
 
   /**
-   * A custom cache key to be used for this item. If `cacheKey` is changed, the cache will invalidate.
-   * Defaults to `key` value.
+   * A custom cache key to be used for this item. Defaults to `key` value. The bar keeps the measurement of each
+   * set of cache keys and measures its items once for each set, also after `remeasure`. To have the items
+   * measured again when something other than the items has changed their size, for example a style sheet or a
+   * font, give the items `cacheKey` values that they have not had before. Do that while the bar has a size: a bar
+   * inside `display: none` measures 0 for the new values and keeps that.
    */
   cacheKey?: string;
 

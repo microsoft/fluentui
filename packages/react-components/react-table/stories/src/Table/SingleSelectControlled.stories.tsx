@@ -153,7 +153,7 @@ export const SingleSelectControlled = (): JSXElement => {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map(({ item, selected, onClick, onKeyDown, appearance }) => (
+        {rows.map(({ item, selected, onClick, onKeyDown, appearance }, index) => (
           <TableRow
             key={item.file.label}
             onClick={onClick}
@@ -161,7 +161,15 @@ export const SingleSelectControlled = (): JSXElement => {
             aria-selected={selected}
             appearance={appearance}
           >
-            <TableSelectionCell checked={selected} type="radio" radioIndicator={{ 'aria-label': 'Select row' }} />
+            <TableSelectionCell
+              checked={selected}
+              type="radio"
+              radioIndicator={{
+                'aria-label': 'Select row',
+                'aria-posinset': index + 1,
+                'aria-setsize': rows.length,
+              }}
+            />
             <TableCell>
               <TableCellLayout media={item.file.icon}>{item.file.label}</TableCellLayout>
             </TableCell>

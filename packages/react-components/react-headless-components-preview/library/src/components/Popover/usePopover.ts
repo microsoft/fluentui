@@ -75,7 +75,6 @@ export const usePopover = (props: PopoverProps): PopoverState => {
   const arrowRef = React.useRef<HTMLDivElement>(null);
 
   const generatedSurfaceId = useId('fui-popover-surface-');
-  const surfaceId = props.id ?? generatedSurfaceId;
 
   const positioning = usePositioning(resolvePositioningShorthand(props.positioning));
 
@@ -121,6 +120,9 @@ export const usePopover = (props: PopoverProps): PopoverState => {
   } else if (children.length === 1) {
     popoverSurface = children[0];
   }
+
+  // Keep the trigger's references in sync with a consumer-provided surface id.
+  const surfaceId = (popoverSurface?.props as { id?: string } | undefined)?.id ?? props.id ?? generatedSurfaceId;
 
   return {
     open,

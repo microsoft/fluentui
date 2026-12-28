@@ -89,9 +89,11 @@ function getPackagePaths() {
   const headlessPaths: string[] = [];
 
   for (const project of Object.values(allProjects)) {
-    const isPrivate = Boolean(project.packageJson.private);
+    if (project.packageJson.private) {
+      continue; // private packages are never published and never need to be in the beachball scope
+    }
     const metadata = { project: project.projectConfig, packageJson: project.packageJson };
-    if (isConvergedPackage(metadata) && !isToolsPackage(metadata) && !isHeadlessPackage(metadata) && !isPrivate) {
+    if (isConvergedPackage(metadata) && !isToolsPackage(metadata) && !isHeadlessPackage(metadata)) {
       vNextPaths.push(project.packagePath);
     }
     if (isWebComponentPackage(metadata)) {
