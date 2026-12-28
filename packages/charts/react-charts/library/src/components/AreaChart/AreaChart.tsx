@@ -63,6 +63,10 @@ export interface DPointType {
   values: { 0: number; 1: number; data: {} };
   xVal: number | Date;
 }
+// Dates are compared to the second, as text, so that an invalid date equals itself. The "s" keeps the text from
+// being an integer, which an object would put before the other keys.
+const getXKey = (x: number | Date | string) => (x instanceof Date ? `${Math.floor(x.getTime() / 1000)}s` : x);
+
 export interface MapXToDataSet {
   [key: string]: LineChartDataPoint[];
   [key: number]: LineChartDataPoint[];
@@ -112,6 +116,8 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
     let _data: any;
     let _chart: JSXElement[];
     let _margins: Margins;
+    // The series as drawn, with a point for every x value
+    let _chartPoints: LineChartPoints[] = [];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let _xAxisRectScale: any;
     // determines if the given area chart has multiple stacked bar charts
@@ -184,8 +190,7 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
 
     function _onRectMouseMove(mouseEvent: React.MouseEvent<SVGRectElement | SVGPathElement | SVGCircleElement>) {
       mouseEvent.persist();
-      const { data } = props;
-      const { lineChartData } = data;
+      const lineChartData = _chartPoints;
       _updatePosition(mouseEvent.clientX, mouseEvent.clientY);
       // This will get the value of the X when mouse is on the chart
       // eslint-disable-next-line @nx/workspace-no-restricted-globals
@@ -355,7 +360,7 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
 
         const mapOfXvalToListOfDataPoints: MapXToDataSet = Object.create(null);
         allChartPoints.forEach((dataPoint: LineChartDataPoint) => {
-          const xValue = dataPoint.x instanceof Date ? dataPoint.x.toLocaleString() : dataPoint.x;
+          const xValue = getXKey(dataPoint.x);
           // map of x value to the list of data points which share the same x value .
           if (mapOfXvalToListOfDataPoints[xValue]) {
             mapOfXvalToListOfDataPoints[xValue].push(dataPoint);
@@ -424,10 +429,9 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
         if (!_hasDuplicateXValues) {
           let tempArr = allChartPoints;
           while (tempArr.length) {
-            const valToCheck = tempArr[0].x instanceof Date ? tempArr[0].x.toLocaleString() : tempArr[0].x;
+            const valToCheck = getXKey(tempArr[0].x);
             const filteredChartPoints: LineChartDataPoint[] = tempArr.filter(
-              (point: LineChartDataPoint) =>
-                (point.x instanceof Date ? point.x.toLocaleString() : point.x) === valToCheck,
+              (point: LineChartDataPoint) => getXKey(point.x) === valToCheck,
             );
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const singleDataset: any = {};
@@ -437,10 +441,8 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
             });
             dataSet.push(singleDataset);
             // removing compared objects from array
-            const val = tempArr[0].x instanceof Date ? tempArr[0].x.toLocaleString() : tempArr[0].x;
-            tempArr = tempArr.filter(
-              (point: LineChartDataPoint) => (point.x instanceof Date ? point.x.toLocaleString() : point.x) !== val,
-            );
+            const val = getXKey(tempArr[0].x);
+            tempArr = tempArr.filter((point: LineChartDataPoint) => getXKey(point.x) !== val);
           }
 
           // get keys from dataset, used to create stacked data
@@ -472,7 +474,7 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
       // Group data points by x-axis value
       const groupedData: Record<string | number, ILineChartDataPointWithLegend[]> = Object.create(null);
       allChartPoints.forEach((dataPoint: ILineChartDataPointWithLegend) => {
-        const xValue = dataPoint.x instanceof Date ? dataPoint.x.toLocaleString() : dataPoint.x;
+        const xValue = getXKey(dataPoint.x);
         if (!groupedData[xValue]) {
           groupedData[xValue] = [];
         }
@@ -659,7 +661,7 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
       yScaleSecondary: ScaleLinear<number, number> | undefined,
       xElement: SVGElement,
     ): JSXElement[] {
-      const points = _addDefaultColors(props.data.lineChartData);
+      const points = _chartPoints;
       const { pointOptions, pointLineOptions } = props.data;
 
       const graph: JSXElement[] = [];
@@ -753,6 +755,10 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
           return;
         }
         const yScale = points[index]?.useSecondaryYScale && yScaleSecondary ? yScaleSecondary : yScalePrimary;
+        // A layer is not always in the order of its series, so a drawn point finds its data by x
+        const indexByX = _hasDuplicateXValues
+          ? undefined
+          : new Map(points[index]?.data.map((point, i) => [String(getXKey(point.x)), i]));
         if (!props.optimizeLargeData || singleStackedData.length === 1) {
           // Render circles for all data points
           graph.push(
@@ -769,6 +775,7 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
                 const xDataPoint = singlePoint.xVal instanceof Date ? singlePoint.xVal.getTime() : singlePoint.xVal;
                 lineColor = points[index]!.color!;
                 const legend = points[index]!.legend;
+                const dataIndex = indexByX?.get(String(getXKey(singlePoint.xVal))) ?? pointIndex;
                 const { opacity: circleOpacity, radius: circleRadiusValue } = _getCircleOpacityAndRadius(
                   xDataPoint,
                   circleRadius,
@@ -789,15 +796,13 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
                     opacity={circleOpacity}
                     onMouseOut={_onRectMouseOut}
                     onMouseOver={event => _onRectMouseMove(event)}
-                    {..._getOnClickHandler(points, index, pointIndex)}
-                    onFocus={event => _handleFocus(event, index, pointIndex, circleId)}
+                    {..._getOnClickHandler(points, index, dataIndex)}
+                    onFocus={event => _handleFocus(event, index, dataIndex, circleId)}
                     onBlur={_handleBlur}
                     {...getSecureProps(pointOptions)}
                     r={circleRadiusValue}
                     role="option"
-                    aria-label={
-                      (!_hasDuplicateXValues && !_hasMissingXValues && _getAriaLabel(index, pointIndex)) || undefined
-                    }
+                    aria-label={(!_hasDuplicateXValues && _getAriaLabel(index, dataIndex)) || undefined}
                   />
                 );
               })}
@@ -811,6 +816,7 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
               const circleId = `${_circleId}_${index * _data[0].length + pointIndex}`;
               lineColor = points[index]!.color!;
               const legend = points[index]!.legend;
+              const dataIndex = indexByX?.get(String(getXKey(singlePoint.xVal))) ?? pointIndex;
               graph.push(
                 <circle
                   key={circleId}
@@ -822,8 +828,8 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
                   fill={_updateCircleFillColor(xDataPoint, lineColor, circleId)}
                   onMouseOut={_onRectMouseOut}
                   onMouseOver={event => _onRectMouseMove(event)}
-                  onFocus={event => _handleFocus(event, index, pointIndex, circleId)}
-                  {..._getOnClickHandler(points, index, pointIndex)}
+                  onFocus={event => _handleFocus(event, index, dataIndex, circleId)}
+                  {..._getOnClickHandler(points, index, dataIndex)}
                   {...getSecureProps(pointOptions)}
                   r={_getCircleRadius(xDataPoint, circleRadius, circleId, legend)}
                 />,
@@ -852,7 +858,7 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
     }
 
     function _getOnClickHandler(points: LineChartPoints[], index: number, pointIndex: number) {
-      if (!_hasDuplicateXValues && !_hasMissingXValues) {
+      if (!_hasDuplicateXValues) {
         return {
           onClick: () => _onDataPointClick(points[index]!.data[pointIndex].onDataPointClick!),
         };
@@ -917,40 +923,36 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
     }
 
     function _addDefaultColors(lineChartData?: LineChartPoints[]): LineChartPoints[] {
+      let lines = lineChartData;
       if (_hasMissingXValues) {
         // get union of all x values
-        const allXValues: Set<string | number> = new Set();
+        const allXValues = new Map<number | string, LineChartDataPoint['x']>();
         lineChartData &&
           lineChartData.forEach((line: LineChartPoints) => {
             line.data.forEach((point: LineChartDataPoint) => {
-              const xValue = point.x instanceof Date ? point.x.toLocaleString() : point.x;
-              allXValues.add(xValue);
+              allXValues.set(getXKey(point.x), point.x);
             });
           });
-        lineChartData &&
-          lineChartData.forEach((line: LineChartPointsWithLegend) => {
-            allXValues.forEach((xValue: string | number) => {
-              const point = line.data.find((item: ILineChartDataPointWithLegend) => {
-                return item.x instanceof Date ? item.x.toLocaleString() === xValue : item.x === xValue;
-              });
-              if (!point) {
-                line.data.push({
-                  x: typeof xValue === 'string' ? new Date(xValue) : xValue,
-                  y: 0,
-                  legend: line.legend,
-                });
-              }
-            });
-            // sort the data points by x value
-            line.data.sort((a: LineChartDataPoint, b: LineChartDataPoint) => {
-              const xA = a.x instanceof Date ? a.x.getTime() : a.x;
-              const xB = b.x instanceof Date ? b.x.getTime() : b.x;
-              return xA < xB ? -1 : xA > xB ? 1 : 0;
-            });
+        lines = lineChartData?.map((line: LineChartPointsWithLegend) => {
+          // the arrays belong to the app
+          const data = [...line.data];
+          const ownXValues = new Set(line.data.map(point => getXKey(point.x)));
+          allXValues.forEach((x, key) => {
+            if (!ownXValues.has(key)) {
+              data.push({ x, y: 0, legend: line.legend });
+            }
           });
+          // sort the data points by x value
+          data.sort((a: LineChartDataPoint, b: LineChartDataPoint) => {
+            const xA = a.x instanceof Date ? a.x.getTime() : a.x;
+            const xB = b.x instanceof Date ? b.x.getTime() : b.x;
+            return xA < xB ? -1 : xA > xB ? 1 : 0;
+          });
+          return { ...line, data };
+        });
       }
-      return lineChartData
-        ? lineChartData.map((item, index) => {
+      return lines
+        ? lines.map((item, index) => {
             let color: string;
             // isInverted property is applicable to v8 themes only
             if (typeof item.color === 'undefined') {
@@ -978,7 +980,7 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
       cy = targetRect.top + targetRect.height / 2;
       _updatePosition(cx, cy);
 
-      const { x, y, xAxisCalloutData } = props.data.lineChartData![lineIndex].data[pointIndex];
+      const { x, y, xAxisCalloutData } = _chartPoints[lineIndex].data[pointIndex] as LineChartDataPoint;
       const formattedDate = x instanceof Date ? formatDateToLocaleString(x, props.culture, props.useUTC as boolean) : x;
       const found = findCalloutPoints(_calloutPoints, x);
       if (found) {
@@ -1012,8 +1014,8 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
     }
 
     function _getAriaLabel(lineIndex: number, pointIndex: number): string {
-      const line = props.data.lineChartData![lineIndex];
-      const point = line.data[pointIndex];
+      const line = _chartPoints[lineIndex];
+      const point = line.data[pointIndex] as LineChartDataPoint;
       const formattedDate =
         point.x instanceof Date ? formatDateToLocaleString(point.x, props.culture, props.useUTC as boolean) : point.x;
       const xValue = point.xAxisCalloutData || formattedDate;
@@ -1050,7 +1052,7 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
       for (const item of lineChartData) {
         const xValueMap: Record<string, number[]> = Object.create(null);
         for (const point of item.data) {
-          const xValue = point.x instanceof Date ? point.x.toLocaleString() : point.x;
+          const xValue = getXKey(point.x);
           if (!xValueMap[xValue]) {
             xValueMap[xValue] = [];
           }
@@ -1071,8 +1073,7 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
       const allXValues: Set<string | number> = new Set();
       lineChartData.forEach((line: LineChartPoints) => {
         line.data.forEach((point: LineChartDataPoint) => {
-          const xValue = point.x instanceof Date ? point.x.toLocaleString() : point.x;
-          allXValues.add(xValue);
+          allXValues.add(getXKey(point.x));
         });
       });
       // for all x values, check if the x value is present in all series
@@ -1080,7 +1081,7 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
       lineChartData.forEach((line: LineChartPoints) => {
         allXValues.forEach((xValue: string | number) => {
           const point = line.data.find((item: LineChartDataPoint) => {
-            return item.x instanceof Date ? item.x.toLocaleString() === xValue : item.x === xValue;
+            return getXKey(item.x) === xValue;
           });
           if (!point) {
             hasMissingValues = true;
@@ -1097,6 +1098,7 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
     if (!_isChartEmpty()) {
       const { lineChartData } = props.data;
       const points = _addDefaultColors(lineChartData);
+      _chartPoints = points;
       _containsSecondaryYAxis = !!props.secondaryYScaleOptions && points.some(point => point.useSecondaryYScale);
       _createSet = _createDataSet;
       const { colors, opacity, data, calloutPoints } = _createSet(points);
@@ -1118,7 +1120,7 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
         xAxisCalloutAccessibilityData,
         ...props.calloutProps,
         clickPosition,
-        isPopoverOpen: isPopoverOpen && !_hasDuplicateXValues && !_hasMissingXValues,
+        isPopoverOpen: isPopoverOpen && !_hasDuplicateXValues,
         isCartesian: true,
         customCallout: {
           customizedCallout: _getCustomizedCallout() !== null ? _getCustomizedCallout()! : undefined,
