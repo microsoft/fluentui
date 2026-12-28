@@ -56,11 +56,11 @@ export interface PositionManagerOptions {
 }
 
 /**
- * The content rect of an inline element (e.g. a link in a text) and of a 0px-wide or 0px-tall anchor is empty, but unlike
- * an element with `display: none` they have at least one box.
+ * The content rect of an inline element (e.g. a link in a text) and of a 0×0 anchor is 0×0, but unlike an element with
+ * `display: none` they have at least one box.
  */
 const isRendered = ({ contentRect, target }: ResizeObserverEntry): boolean =>
-  (contentRect.width > 0 && contentRect.height > 0) || target.getClientRects().length > 0;
+  contentRect.width > 0 || contentRect.height > 0 || target.getClientRects().length > 0;
 
 /**
  * @internal
