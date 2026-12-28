@@ -174,11 +174,18 @@ describe('computePosition', () => {
     expect(result).toMatchObject({ placement: 'right', x: 148, width: 172, height: 528 });
   });
 
-  it('narrows an auto sized element without a minimum width beside the target', async () => {
+  it.each(['', 'auto'])('narrows an auto sized element beside the target (min-width: "%s")', async minWidth => {
     // 112 pixels are left beside the target
-    const result = await placeList({ autoSize: true }, { targetWidth: 200, listWidth: 220, minWidth: '' });
+    const result = await placeList({ autoSize: true }, { targetWidth: 200, listWidth: 220, minWidth });
 
     expect(result).toMatchObject({ placement: 'right', x: 208, width: 112 });
+  });
+
+  it.each(['max-content', '50%'])('needs the full width beside the target (min-width: %s)', async minWidth => {
+    // 172 pixels are left beside the target
+    const result = await placeList({ autoSize: true }, { targetWidth: 140, listWidth: 200, minWidth });
+
+    expect(result).toMatchObject({ placement: 'top', width: 200 });
   });
 
   it('needs the full width beside the target when only the height is auto sized', async () => {

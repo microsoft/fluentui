@@ -296,8 +296,11 @@ export async function computePosition(
       ];
       if (overflows.some(value => value > 0)) {
         // Auto size can make a floating element above or below the target fit in height, but it can't make one beside
-        // the target narrower than its `min-width`. Don't fall back to a side with less room than that.
-        const minWidth = autoSize.includes('width') ? parseFloat(getStyle(container).minWidth) || 0 : f.width;
+        // the target narrower than its `min-width`. Don't fall back to a side with less room than that. A `min-width`
+        // that isn't in pixels (e.g. `max-content` or `50%`) can't be compared, the full width has to fit then.
+        const cssMinWidth = getStyle(container).minWidth;
+        const minWidth =
+          autoSize.includes('width') && /^(|auto|[\d.]+px)$/.test(cssMinWidth) ? parseFloat(cssMinWidth) || 0 : f.width;
         const tooWide =
           autoSize.includes('height') &&
           alignmentAxis(initialSide) === 'x' &&
