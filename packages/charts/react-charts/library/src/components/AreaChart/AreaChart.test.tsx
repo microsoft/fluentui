@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import * as React from 'react';
 import type { CustomizedCalloutData, LineChartPoints } from './index';
 import { AreaChart } from './index';
@@ -1087,5 +1088,66 @@ describe('AreaChart - series with different x values', () => {
     const [first, second] = Array.from(container.querySelectorAll('circle[role="option"]'), c => c.getAttribute('cx'));
 
     expect(Number(first)).toBeLessThan(Number(second));
+  });
+});
+
+describe('AreaChart - the data of a drawn point', () => {
+  beforeEach(updateChartWidthAndHeight);
+  afterEach(sharedAfterEach);
+
+  // Every point has a name of its own, and reports it on click
+  const series = (legend: string, xs: number[], onClick: (id: string) => void) => ({
+    legend,
+    data: xs.map((x, i) => ({
+      x,
+      y: (legend === 'a' ? 100 : 200) + i,
+      onDataPointClick: () => onClick(legend + x),
+      callOutAccessibilityData: { ariaLabel: legend + x },
+    })),
+  });
+  // The circles of one series from left to right
+  const circles = (container: HTMLElement, index: number) =>
+    Array.from(container.querySelectorAll('g[role="listbox"]')[index].querySelectorAll('circle')).sort(
+      (a, b) => Number(a.getAttribute('cx')) - Number(b.getAttribute('cx')),
+    );
+  const name = (circle: Element) => circle.getAttribute('aria-label');
+
+  it('should name, click and focus the point that is drawn with enablePerfOptimization', () => {
+    const onClick = jest.fn();
+    const data = { lineChartData: [series('a', [0.5, 2], onClick), series('b', [1, 2], onClick)] };
+    const { container } = render(<AreaChart data={data} enablePerfOptimization />);
+    const [half, one, two] = circles(container, 0);
+
+    expect([name(half), name(two)]).toEqual(['a0.5', 'a2']);
+    expect(name(one)).toContain(', 0.');
+
+    userEvent.click(half);
+    userEvent.click(two);
+    expect(onClick.mock.calls).toEqual([['a0.5'], ['a2']]);
+
+    fireEvent.blur(two);
+    fireEvent.focus(half);
+    expect(getByClass(container, /calloutContentRoot/i)[0]).toHaveTextContent('100');
+  });
+
+  it('should find the data of a series that lists the x values in another order', () => {
+    const data = { lineChartData: [series('a', [1, 2, 3], jest.fn()), series('b', [3, 1, 2], jest.fn())] };
+    const { container } = render(<AreaChart data={data} />);
+
+    expect(circles(container, 1).map(name)).toEqual(['b1', 'b2', 'b3']);
+  });
+
+  it('should find the data of the point near the pointer with optimizeLargeData', () => {
+    const onClick = jest.fn();
+    const data = { lineChartData: [series('a', [1, 2, 3], onClick), series('b', [3, 1, 2], onClick)] };
+    const { container } = render(<AreaChart data={data} optimizeLargeData />);
+
+    fireEvent.mouseMove(container.querySelector('rect[id^="rectangle"]')!, { clientX: 0, clientY: 0 });
+    const shown = container.querySelectorAll('circle[id^="circle"]');
+    expect(shown).toHaveLength(2);
+    fireEvent.click(shown[1]);
+
+    // The second series has its point for x=1 in the middle of its data
+    expect(onClick.mock.calls).toEqual([['b1']]);
   });
 });

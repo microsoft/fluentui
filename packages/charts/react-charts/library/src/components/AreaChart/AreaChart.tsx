@@ -755,6 +755,10 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
           return;
         }
         const yScale = points[index]?.useSecondaryYScale && yScaleSecondary ? yScaleSecondary : yScalePrimary;
+        // A layer is not always in the order of its series, so a drawn point finds its data by x
+        const indexByX = _hasDuplicateXValues
+          ? undefined
+          : new Map(points[index]?.data.map((point, i) => [String(getXKey(point.x)), i]));
         if (!props.optimizeLargeData || singleStackedData.length === 1) {
           // Render circles for all data points
           graph.push(
@@ -771,6 +775,7 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
                 const xDataPoint = singlePoint.xVal instanceof Date ? singlePoint.xVal.getTime() : singlePoint.xVal;
                 lineColor = points[index]!.color!;
                 const legend = points[index]!.legend;
+                const dataIndex = indexByX?.get(String(getXKey(singlePoint.xVal))) ?? pointIndex;
                 const { opacity: circleOpacity, radius: circleRadiusValue } = _getCircleOpacityAndRadius(
                   xDataPoint,
                   circleRadius,
@@ -791,13 +796,13 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
                     opacity={circleOpacity}
                     onMouseOut={_onRectMouseOut}
                     onMouseOver={event => _onRectMouseMove(event)}
-                    {..._getOnClickHandler(points, index, pointIndex)}
-                    onFocus={event => _handleFocus(event, index, pointIndex, circleId)}
+                    {..._getOnClickHandler(points, index, dataIndex)}
+                    onFocus={event => _handleFocus(event, index, dataIndex, circleId)}
                     onBlur={_handleBlur}
                     {...getSecureProps(pointOptions)}
                     r={circleRadiusValue}
                     role="option"
-                    aria-label={(!_hasDuplicateXValues && _getAriaLabel(index, pointIndex)) || undefined}
+                    aria-label={(!_hasDuplicateXValues && _getAriaLabel(index, dataIndex)) || undefined}
                   />
                 );
               })}
@@ -811,6 +816,7 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
               const circleId = `${_circleId}_${index * _data[0].length + pointIndex}`;
               lineColor = points[index]!.color!;
               const legend = points[index]!.legend;
+              const dataIndex = indexByX?.get(String(getXKey(singlePoint.xVal))) ?? pointIndex;
               graph.push(
                 <circle
                   key={circleId}
@@ -822,8 +828,8 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
                   fill={_updateCircleFillColor(xDataPoint, lineColor, circleId)}
                   onMouseOut={_onRectMouseOut}
                   onMouseOver={event => _onRectMouseMove(event)}
-                  onFocus={event => _handleFocus(event, index, pointIndex, circleId)}
-                  {..._getOnClickHandler(points, index, pointIndex)}
+                  onFocus={event => _handleFocus(event, index, dataIndex, circleId)}
+                  {..._getOnClickHandler(points, index, dataIndex)}
                   {...getSecureProps(pointOptions)}
                   r={_getCircleRadius(xDataPoint, circleRadius, circleId, legend)}
                 />,
