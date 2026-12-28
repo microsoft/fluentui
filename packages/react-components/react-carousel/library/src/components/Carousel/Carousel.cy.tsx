@@ -5,6 +5,7 @@ import { RendererProvider } from '@griffel/react';
 import { createShadowDOMRenderer } from '@griffel/shadow-dom';
 import { mount as mountBase } from '@fluentui/scripts-cypress';
 import { FluentProvider } from '@fluentui/react-provider';
+import { AnnounceProvider } from '@fluentui/react-shared-contexts';
 import { teamsLightTheme } from '@fluentui/react-theme';
 import type { CarouselProps } from './Carousel.types';
 import { CarouselNav } from '../CarouselNav/CarouselNav';
@@ -364,6 +365,36 @@ describe('Carousel navigation', () => {
       .should('have.attr', 'aria-controls', 'card-2');
     cy.get('#next').click();
     cy.get('#next').should('be.disabled');
+  });
+
+  it('Should not announce when only the text of an inline announcement changes', () => {
+    const announce = cy.stub().as('announce');
+    const AnnouncementExample = () => {
+      const [count, setCount] = React.useState(0);
+
+      return (
+        <AnnounceProvider value={{ announce }}>
+          <button id="render" onClick={() => setCount(count + 1)}>
+            Render {count}
+          </button>
+          <Carousel style={{ width: '300px' }} announcement={index => `Card ${index + 1}, render ${count}`}>
+            <CarouselViewport>
+              <CarouselSlider>
+                <CarouselCard>Card 1</CarouselCard>
+                <CarouselCard>Card 2</CarouselCard>
+              </CarouselSlider>
+            </CarouselViewport>
+            <CarouselNav>{index => <CarouselNavButton aria-label={`Carousel Nav Button ${index}`} />}</CarouselNav>
+          </Carousel>
+        </AnnounceProvider>
+      );
+    };
+    mount(<AnnouncementExample />);
+
+    cy.get(`.${carouselNavButtonClassNames.root}`).should('have.length', 2);
+    cy.get('#render').click();
+    cy.get('#render').should('have.text', 'Render 1');
+    cy.get('@announce').should('not.have.been.called');
   });
 });
 
