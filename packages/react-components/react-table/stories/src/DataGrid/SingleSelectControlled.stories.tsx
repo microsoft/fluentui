@@ -176,8 +176,17 @@ export const SingleSelectControlled = (): JSXElement => {
         </DataGridRow>
       </DataGridHeader>
       <DataGridBody<Item>>
-        {({ item, rowId }) => (
-          <DataGridRow<Item> key={rowId} selectionCell={{ radioIndicator: { 'aria-label': 'Select row' } }}>
+        {({ item, rowId }, index) => (
+          <DataGridRow<Item>
+            key={rowId}
+            selectionCell={{
+              radioIndicator: {
+                'aria-label': 'Select row',
+                'aria-posinset': index + 1,
+                'aria-setsize': items.length,
+              },
+            }}
+          >
             {({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}
           </DataGridRow>
         )}
@@ -192,6 +201,9 @@ SingleSelectControlled.parameters = {
       story: [
         'To enable selection, the `selectionMode` prop needs to be set. The API surface is directly',
         'equivalent to the usage of `useTableFeatures`.',
+        'For single selection, the `DataGridBody` render function receives the zero-based row index in the rendered',
+        '(sorted) order as its second argument. Pass `aria-posinset` and `aria-setsize` through the row',
+        "`selectionCell`'s `radioIndicator` so screen readers can announce each radio position.",
       ].join('\n'),
     },
   },

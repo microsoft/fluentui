@@ -25,7 +25,13 @@ export type CollapseParams = BasePresenceParams &
     /** The orientation of the size animation. Defaults to `'vertical'` to expand/collapse the height. */
     orientation?: CollapseOrientation;
 
-    /** Size for the out state (collapsed). Defaults to `'0px'`. */
+    /** Size before entering. Defaults to `'0px'`. */
+    fromSize?: string;
+
+    /** Size after exiting. Defaults to `fromSize`. */
+    toSize?: string;
+
+    /** Legacy alias for both endpoints. Prefer `fromSize` (and optionally `toSize`). */
     outSize?: string;
 
     /**

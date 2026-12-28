@@ -11,9 +11,10 @@ export type RowRenderFunction<TItem = unknown> = (row: TableRowData<TItem>, ...r
  */
 export type DataGridBodyProps<TItem = unknown> = Omit<TableBodyProps, 'children'> & {
   /**
-   * Render function for rows
+   * Render function for rows. Receives the row and its zero-based index in the rendered (sorted) row order,
+   * for example to set `aria-posinset={index + 1}` on a single-selection radio.
    */
-  children: RowRenderFunction<TItem>;
+  children: (row: TableRowData<TItem>, index: number) => React.ReactNode;
 };
 
 /**

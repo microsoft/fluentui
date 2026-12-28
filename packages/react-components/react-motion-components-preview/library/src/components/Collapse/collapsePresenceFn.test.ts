@@ -49,7 +49,7 @@ describe('collapsePresenceFn', () => {
       expect(motion.enter[1]).toMatchObject({ duration: 300 }); // whitespaceAtom
 
       // Opacity atom should use opacityDuration (defaults to sizeDuration)
-      expect(motion.enter[2]).toMatchObject({ duration: 300 }); // fadeAtom
+      expect(motion.enter[2]).toMatchObject({ duration: 300 }); // fadeIn
     });
 
     it('cascades granular duration defaults correctly', () => {
@@ -266,6 +266,40 @@ describe('collapsePresenceFn', () => {
       // Size atoms should use the custom outSize
       expect(motion.enter[0].keyframes[0]).toMatchObject({ maxHeight: '10px' });
       expect(motion.exit[1].keyframes[1]).toMatchObject({ maxHeight: '10px' });
+    });
+
+    it('handles temporal fromSize/toSize values and legacy outSize precedence', () => {
+      const symmetric = collapsePresenceFn({
+        element: mockElement,
+        fromSize: '12px',
+      });
+      expect(symmetric.enter[0].keyframes[0]).toMatchObject({ maxHeight: '12px' });
+      expect(symmetric.exit[1].keyframes[1]).toMatchObject({ maxHeight: '12px' });
+
+      const asymmetric = collapsePresenceFn({
+        element: mockElement,
+        fromSize: '12px',
+        toSize: '0px',
+      });
+      expect(asymmetric.enter[0].keyframes[0]).toMatchObject({ maxHeight: '12px' });
+      expect(asymmetric.exit[1].keyframes[1]).toMatchObject({ maxHeight: '0px' });
+
+      const mixedFromOut = collapsePresenceFn({
+        element: mockElement,
+        fromSize: '12px',
+        outSize: '20px',
+      });
+      expect(mixedFromOut.enter[0].keyframes[0]).toMatchObject({ maxHeight: '12px' });
+      expect(mixedFromOut.exit[1].keyframes[1]).toMatchObject({ maxHeight: '20px' });
+
+      const mixedAll = collapsePresenceFn({
+        element: mockElement,
+        fromSize: '12px',
+        outSize: '20px',
+        toSize: '4px',
+      });
+      expect(mixedAll.enter[0].keyframes[0]).toMatchObject({ maxHeight: '12px' });
+      expect(mixedAll.exit[1].keyframes[1]).toMatchObject({ maxHeight: '4px' });
     });
   });
 

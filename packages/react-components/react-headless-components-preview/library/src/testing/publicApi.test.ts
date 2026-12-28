@@ -120,14 +120,6 @@ const KNOWN_VIOLATIONS: Record<string, Partial<Record<Rule, string[]>>> = {
   menu: {
     contextHooks: ['useMenuSplitGroupContextValues().menuSplitGroup'],
   },
-  provider: {
-    contextHooks: [
-      'useProviderContextValues().customStyleHooks_unstable',
-      'useProviderContextValues().overrides_unstable',
-      'useProviderContextValues().iconDirection',
-      'useProviderContextValues().tooltip',
-    ],
-  },
   'teaching-popover': {
     contextHooks: [
       'useTeachingPopoverContextValues().basePopover',

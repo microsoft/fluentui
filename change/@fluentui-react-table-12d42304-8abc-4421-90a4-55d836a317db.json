@@ -1,0 +1,6 @@
+{
+  "type": "minor",
+  "comment": "feat(react-table): pass each row's rendered index to the DataGridBody render function so single-selection radios can set aria-posinset and aria-setsize, and document the pattern for DataGrid and Table",
+  "packageName": "@fluentui/react-table",
+  "email": "paulmardling@microsoft.com"
+}

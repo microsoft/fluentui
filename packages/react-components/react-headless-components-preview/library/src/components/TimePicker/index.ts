@@ -23,5 +23,6 @@ export type {
   TimeFormat,
   TimeFormatOptions,
   TimePickerErrorType,
+  TimePickerOption,
   TimeStringValidationResult,
 } from './utils';
