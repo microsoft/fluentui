@@ -10,7 +10,7 @@ import {
 } from '@fluentui/react-utilities';
 import * as React from 'react';
 
-import type { CarouselProps, CarouselState } from './Carousel.types';
+import type { CarouselProps, CarouselState, CarouselUpdateData } from './Carousel.types';
 import type { CarouselContextValue } from '../CarouselContext.types';
 import { useEmblaCarousel } from '../useEmblaCarousel';
 import { useAnnounce } from '@fluentui/react-shared-contexts';
@@ -100,19 +100,21 @@ export function useCarousel_unstable(props: CarouselProps, ref: React.Ref<HTMLDi
     }
   });
 
+  const handleValuesChange = useEventCallback((data: CarouselUpdateData) => {
+    if (totalNavLength.current <= 0 && data.navItemsCount > 0 && announcement) {
+      const announcementText = announcement(data.activeIndex, data.navItemsCount, data.groupIndexList);
+      // Initialize our string to prevent updateAnnouncement from reading an initial load
+      announcementTextRef.current = announcementText;
+    }
+    totalNavLength.current = data.navItemsCount;
+    navGroupRef.current = data.groupIndexList;
+    updateAnnouncement();
+  });
+
   useIsomorphicLayoutEffect(() => {
-    // Subscribe to any non-index carousel state changes
-    return subscribeForValues(data => {
-      if (totalNavLength.current <= 0 && data.navItemsCount > 0 && announcement) {
-        const announcementText = announcement(data.activeIndex, data.navItemsCount, data.groupIndexList);
-        // Initialize our string to prevent updateAnnouncement from reading an initial load
-        announcementTextRef.current = announcementText;
-      }
-      totalNavLength.current = data.navItemsCount;
-      navGroupRef.current = data.groupIndexList;
-      updateAnnouncement();
-    });
-  }, [subscribeForValues, updateAnnouncement, announcement]);
+    // Subscribe to any non-index carousel state changes, once: a new subscription gets the last values again
+    return subscribeForValues(handleValuesChange);
+  }, [subscribeForValues, handleValuesChange]);
 
   useIsomorphicLayoutEffect(() => {
     updateAnnouncement();

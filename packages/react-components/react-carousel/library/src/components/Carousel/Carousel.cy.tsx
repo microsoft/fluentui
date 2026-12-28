@@ -5,11 +5,13 @@ import { RendererProvider } from '@griffel/react';
 import { createShadowDOMRenderer } from '@griffel/shadow-dom';
 import { mount as mountBase } from '@fluentui/scripts-cypress';
 import { FluentProvider } from '@fluentui/react-provider';
+import { AnnounceProvider } from '@fluentui/react-shared-contexts';
 import { teamsLightTheme } from '@fluentui/react-theme';
 import type { CarouselProps } from './Carousel.types';
 import { CarouselNav } from '../CarouselNav/CarouselNav';
 import { CarouselNavButton, carouselNavButtonClassNames } from '../CarouselNavButton/index';
 import { CarouselNavContainer } from '../CarouselNavContainer/CarouselNavContainer';
+import { CarouselNavImageButton } from '../CarouselNavImageButton/index';
 import { CarouselSlider } from '../CarouselSlider/CarouselSlider';
 import { CarouselViewport } from '../CarouselViewport/CarouselViewport';
 import { Carousel } from './Carousel';
@@ -302,6 +304,99 @@ const CarouselAddCardsTest: React.FC<CarouselProps> = props => {
   );
 };
 CarouselAddCardsTest.displayName = 'CarouselAddCardsTest';
+
+describe('Carousel navigation', () => {
+  const Example = ({ mountsLater = false }: { mountsLater?: boolean }) => {
+    const [hasNavigation, setHasNavigation] = React.useState(!mountsLater);
+
+    return (
+      <>
+        <button id="show-navigation" onClick={() => setHasNavigation(true)}>
+          Show navigation
+        </button>
+        <Carousel style={{ width: '300px' }}>
+          <CarouselViewport>
+            <CarouselSlider>
+              <CarouselCard id="card-1">Card 1</CarouselCard>
+              <CarouselCard id="card-2">Card 2</CarouselCard>
+            </CarouselSlider>
+          </CarouselViewport>
+          {hasNavigation && (
+            <CarouselNavContainer next={{ id: 'next' }}>
+              <CarouselNav>{index => <CarouselNavButton aria-label={`Carousel Nav Button ${index}`} />}</CarouselNav>
+            </CarouselNavContainer>
+          )}
+        </Carousel>
+      </>
+    );
+  };
+
+  it('Should have the ids of the cards in aria-controls', () => {
+    mount(<Example />);
+    cy.get(`.${carouselNavButtonClassNames.root}`).eq(0).should('have.attr', 'aria-controls', 'card-1');
+    cy.get(`.${carouselNavButtonClassNames.root}`).eq(1).should('have.attr', 'aria-controls', 'card-2');
+  });
+
+  it('Should have the ids of the cards in aria-controls of the image buttons', () => {
+    mount(
+      <Carousel style={{ width: '300px' }}>
+        <CarouselViewport>
+          <CarouselSlider>
+            <CarouselCard id="card-1">Card 1</CarouselCard>
+            <CarouselCard id="card-2">Card 2</CarouselCard>
+          </CarouselSlider>
+        </CarouselViewport>
+        <CarouselNav>
+          {index => <CarouselNavImageButton id={`image-${index}`} image={{}} aria-label={`Card ${index + 1}`} />}
+        </CarouselNav>
+      </Carousel>,
+    );
+    cy.get('#image-0').should('have.attr', 'aria-controls', 'card-1');
+    cy.get('#image-1').should('have.attr', 'aria-controls', 'card-2');
+  });
+
+  it('Should have a nav button for each card and disable the next button on the last card when it mounts later', () => {
+    mount(<Example mountsLater />);
+    cy.get('#card-2').should('exist');
+    cy.get('#show-navigation').click();
+    cy.get(`.${carouselNavButtonClassNames.root}`)
+      .should('have.length', 2)
+      .eq(1)
+      .should('have.attr', 'aria-controls', 'card-2');
+    cy.get('#next').click();
+    cy.get('#next').should('be.disabled');
+  });
+
+  it('Should not announce when only the text of an inline announcement changes', () => {
+    const announce = cy.stub().as('announce');
+    const AnnouncementExample = () => {
+      const [count, setCount] = React.useState(0);
+
+      return (
+        <AnnounceProvider value={{ announce }}>
+          <button id="render" onClick={() => setCount(count + 1)}>
+            Render {count}
+          </button>
+          <Carousel style={{ width: '300px' }} announcement={index => `Card ${index + 1}, render ${count}`}>
+            <CarouselViewport>
+              <CarouselSlider>
+                <CarouselCard>Card 1</CarouselCard>
+                <CarouselCard>Card 2</CarouselCard>
+              </CarouselSlider>
+            </CarouselViewport>
+            <CarouselNav>{index => <CarouselNavButton aria-label={`Carousel Nav Button ${index}`} />}</CarouselNav>
+          </Carousel>
+        </AnnounceProvider>
+      );
+    };
+    mount(<AnnouncementExample />);
+
+    cy.get(`.${carouselNavButtonClassNames.root}`).should('have.length', 2);
+    cy.get('#render').click();
+    cy.get('#render').should('have.text', 'Render 1');
+    cy.get('@announce').should('not.have.been.called');
+  });
+});
 
 describe('CarouselAddCardsTest', () => {
   it('Should handle controlled index set to newly appended card', () => {
