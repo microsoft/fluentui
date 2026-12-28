@@ -547,6 +547,30 @@ describe('positioning engine browser regressions', () => {
     });
   });
 
+  it('keeps an auto-sized list on screen when no side of its target has room for its min-width', () => {
+    cy.viewport(320, 568);
+    cy.document().then(async doc => {
+      const target = element(
+        doc,
+        'div',
+        { position: 'absolute', left: '8px', top: '292px', width: '243px', height: '32px' },
+        root,
+      );
+      const floating = element(doc, 'div', { position: 'fixed', minWidth: '160px' }, root);
+      element(doc, 'div', { width: '100px', height: '528px' }, floating);
+
+      const actual = await computePosition(target, floating, {
+        placement: 'bottom-start',
+        strategy: 'fixed',
+        options: { autoSize: true, fallbackPositions: ['above', 'after', 'after-top', 'before', 'before-top'] },
+      });
+
+      expect(actual.placement).to.equal('top');
+      expect(actual.x, 'left edge').to.be.at.least(0);
+      expect(actual.x + floating.getBoundingClientRect().width, 'right edge').to.be.at.most(320);
+    });
+  });
+
   it('does not escape clipping through a positioned display: contents ancestor', () => {
     cy.document().then(async doc => {
       const clipper = element(doc, 'div', { width: '200px', height: '100px', overflow: 'hidden' }, root);

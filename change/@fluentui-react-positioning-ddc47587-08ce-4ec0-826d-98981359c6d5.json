@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: with autoSize, do not flip a popup from above or below to a side that is narrower than its min-width",
+  "packageName": "@fluentui/react-positioning",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

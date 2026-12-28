@@ -217,6 +217,14 @@ export async function computePosition(
     const { width, height } = getDimensions(container);
     return [getReferenceRect(target, referenceElement, container, space, strategy), rect(0, 0, width, height)];
   };
+  /**
+   * The least width that auto size can give the container. A `min-width` that isn't in pixels (e.g. `max-content` or
+   * `50%`) can't be compared, the full width has to fit then.
+   */
+  const getLeastWidth = (width: number) => {
+    const minWidth = autoSize.includes('width') ? getStyle(container).minWidth : 'none';
+    return /^(|auto|[\d.]+px)$/.test(minWidth) ? parseFloat(minWidth) || 0 : width;
+  };
   let rects = measure();
   let candidateIndex = 0;
   let previousBest: FlipAttempt | undefined;
@@ -295,7 +303,14 @@ export async function computePosition(
         values[(alignEnd ? startOf : endOf)(main)],
       ];
       if (overflows.some(value => value > 0)) {
-        const best = bestFit(previousBest, placement, overflows);
+        // Auto size can make a floating element above or below the target fit in height, but it can't make one beside
+        // the target narrower than its `min-width`. Don't fall back to a side with less room than that.
+        const tooWide =
+          main === 'y' &&
+          alignmentAxis(initialSide) === 'x' &&
+          autoSize.includes('height') &&
+          f.width - overflows[0] < getLeastWidth(f.width);
+        const best = (tooWide && previousBest) || bestFit(previousBest, placement, overflows);
         const next = candidates[candidateIndex + 1];
         // Only advancing to another candidate persists this attempt across subsequent resets.
         if (next) {
