@@ -721,7 +721,7 @@ describe('TagPicker', () => {
             <TagPickerControl
               expandIcon={hasOwnLabel ? { 'aria-labelledby': 'own-label', children: <span /> } : undefined}
             >
-              <TagPickerInput aria-label={hasOwnLabel ? 'Vegetables' : 'Fruit'} />
+              <TagPickerInput aria-labelledby={hasOwnLabel ? 'vegetables' : 'fruit'} />
             </TagPickerControl>
             <TagPickerList>
               <TagPickerOption value="apple">Apple</TagPickerOption>
@@ -731,8 +731,7 @@ describe('TagPicker', () => {
       };
       mount(<Example />);
 
-      cy.get(`.${tagPickerControlClassNames.expandIcon}`).should('have.attr', 'aria-label', 'Open Fruit');
-      cy.get('[role="combobox"]').should('have.attr', 'aria-label', 'Vegetables');
+      cy.get('[role="combobox"]').should('have.attr', 'aria-labelledby', 'vegetables');
       cy.get(`.${tagPickerControlClassNames.expandIcon}`).should('have.attr', 'aria-labelledby', 'own-label');
     });
   });

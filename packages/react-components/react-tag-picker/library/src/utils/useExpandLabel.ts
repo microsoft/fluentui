@@ -82,14 +82,13 @@ export function useExpandLabel(options: {
   }, [getExpandLabel, triggerRef]);
 
   useIsomorphicLayoutEffect(() => {
-    const hasExpandLabel = expandIconAriaLabel || expandIconAriaLabelledby;
-    if (!targetDocument?.defaultView || !triggerRef.current || !hasExpandIcon || hasExpandLabel) {
+    if (!targetDocument?.defaultView || !triggerRef.current || !hasExpandIcon) {
       return;
     }
 
     const win = targetDocument.defaultView;
 
-    // On first render, calculate the default aria-label and aria-labelledby for the expandIcon
+    // Set the default labels of the expandIcon, or remove an aria-labelledby that was set here before
     setExpandLabel();
 
     const observer = new win.MutationObserver(setExpandLabel);
