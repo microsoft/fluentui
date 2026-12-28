@@ -2234,4 +2234,106 @@ describe('VegaLiteSchemaAdapter', () => {
       }
     });
   });
+
+  describe('color validation', () => {
+    const invalid = 'not-a-color';
+    const valid = 'rgba(1, 2, 3, 0.5)';
+    const values = [
+      { x: 1, c: 'a', y: 3 },
+      { x: 2, c: 'b', y: 5 },
+    ];
+    const x = { field: 'x', type: 'quantitative' };
+    const y = { field: 'y', type: 'quantitative' };
+    const c = { field: 'c', type: 'nominal' };
+    const rule = (color: string) => ({ mark: { type: 'rule', color }, encoding: { y: { datum: 4 } } });
+    const line = { mark: 'line', encoding: { x, y } };
+    const withRange = (mark: string, encoding: object) => (color: string) => ({
+      mark,
+      encoding: { ...encoding, color: { ...c, scale: { range: [color, color] } } },
+    });
+
+    test.each([
+      ['line range', transformVegaLiteToLineChartProps, withRange('line', { x, y })],
+      ['line mark', transformVegaLiteToLineChartProps, (color: string) => ({ ...line, mark: { type: 'line', color } })],
+      ['line rule', transformVegaLiteToLineChartProps, (color: string) => ({ layer: [line, rule(color)] })],
+      [
+        'line text annotation',
+        transformVegaLiteToLineChartProps,
+        (color: string) => ({
+          layer: [
+            line,
+            { mark: { type: 'text', color }, encoding: { x: { datum: 1 }, y: { datum: 3 }, text: { value: 'note' } } },
+          ],
+        }),
+      ],
+      [
+        'line region',
+        transformVegaLiteToLineChartProps,
+        (color: string) => ({
+          layer: [line, { mark: { type: 'rect', color }, encoding: { x: { datum: 1 }, x2: { datum: 2 } } }],
+        }),
+      ],
+      ['bar range', transformVegaLiteToVerticalBarChartProps, withRange('bar', { x: c, y })],
+      [
+        'bar value',
+        transformVegaLiteToVerticalBarChartProps,
+        (value: string) => ({ mark: 'bar', encoding: { x: c, y, color: { value } } }),
+      ],
+      ['stacked bar range', transformVegaLiteToVerticalStackedBarChartProps, withRange('bar', { x: c, y })],
+      [
+        'stacked bar line and rule',
+        transformVegaLiteToVerticalStackedBarChartProps,
+        (color: string) => ({
+          layer: [
+            { mark: 'bar', encoding: { x: c, y, color: c } },
+            { mark: { type: 'line', color }, encoding: { x: c, y } },
+            rule(color),
+          ],
+        }),
+      ],
+      [
+        'grouped bar range',
+        transformVegaLiteToGroupedVerticalBarChartProps,
+        withRange('bar', { x: c, y, xOffset: { field: 'c' } }),
+      ],
+      [
+        'horizontal bar mark',
+        transformVegaLiteToHorizontalBarChartProps,
+        (color: string) => ({ mark: { type: 'bar', color }, encoding: { x: y, y: c } }),
+      ],
+      ['scatter range', transformVegaLiteToScatterChartProps, withRange('point', { x, y })],
+      ['donut range', transformVegaLiteToDonutChartProps, withRange('arc', { theta: y })],
+      ['heatmap nominal range', transformVegaLiteToHeatMapChartProps, withRange('rect', { x: c, y: c })],
+      [
+        'heatmap quantitative range',
+        transformVegaLiteToHeatMapChartProps,
+        (color: string) => ({
+          mark: 'rect',
+          encoding: { x: c, y: c, color: { ...y, scale: { range: [color, color] } } },
+        }),
+      ],
+      ['polar range', transformVegaLiteToPolarChartProps, withRange('arc', { theta: c, radius: y })],
+    ])('%s falls back for invalid colors and preserves valid colors', (_name, transform, createSpec) => {
+      const run = (color: string) =>
+        JSON.stringify(
+          transform({ data: { values }, ...createSpec(color) } as unknown as VegaLiteSpec, { current: new Map() }),
+        );
+
+      expect(run(valid)).toContain(valid);
+      expect(run(invalid)).not.toContain(invalid);
+    });
+
+    test('replaces only the invalid entries of a color range', () => {
+      const createSpec = (range?: string[]) =>
+        ({
+          data: { values },
+          mark: 'rect',
+          encoding: { x: c, y: c, color: { ...c, scale: { range } } },
+        } as unknown as VegaLiteSpec);
+      const getRange = (range?: string[]) =>
+        transformVegaLiteToHeatMapChartProps(createSpec(range), { current: new Map() }).rangeValuesForColorScale;
+
+      expect(getRange([invalid, valid])).toEqual([getRange()[0], valid]);
+    });
+  });
 });

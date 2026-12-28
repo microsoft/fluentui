@@ -1,5 +1,6 @@
 import { DataVizPalette, getColorFromToken, getNextColor } from '../../utilities/colors';
 import { areArraysEqual } from '../../utilities/utilities';
+import { getValidColor } from '../../utilities/StyleAdapter';
 
 /**
  * A ref-like object holding a mutable Map of legend-label to color.
@@ -239,8 +240,9 @@ export function getVegaColor(
   isDarkTheme: boolean = false,
 ): string {
   // Priority 1: Custom range (highest priority)
-  if (range && range.length > 0) {
-    return range[index % range.length];
+  const rangeColor = range && range.length > 0 ? getValidColor(range[index % range.length]) : undefined;
+  if (rangeColor) {
+    return rangeColor;
   }
 
   // Priority 2: Named color scheme mapped to Fluent

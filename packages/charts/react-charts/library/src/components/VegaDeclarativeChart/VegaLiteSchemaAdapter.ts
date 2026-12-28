@@ -51,7 +51,7 @@ import { bin as d3Bin, extent as d3Extent, sum as d3Sum, min as d3Min, max as d3
 import type { Bin } from 'd3-array';
 import { format as d3Format } from 'd3-format';
 import { isInvalidValue } from '@fluentui/chart-utilities';
-import { getValidFont, getValidFontWeight, getValidPadding } from '../../utilities/StyleAdapter';
+import { getValidColor, getValidFont, getValidFontWeight, getValidPadding } from '../../utilities/StyleAdapter';
 
 /**
  * Vega-Lite to Fluent Charts adapter for line/point charts.
@@ -117,11 +117,9 @@ function resolveColor(
   colorRange: string[] | undefined,
   isDarkTheme?: boolean,
 ): string {
-  if (colorValue) {
-    return colorValue;
-  }
-  if (markColor) {
-    return markColor;
+  const explicitColor = getValidColor(colorValue) ?? getValidColor(markColor);
+  if (explicitColor) {
+    return explicitColor;
   }
   // Check colorMap cache first for cross-chart consistency
   if (colorMap.current?.has(legend)) {
@@ -679,7 +677,7 @@ function getMarkProperties(mark: VegaLiteMarkDef): {
     return {};
   }
   return {
-    color: mark.color,
+    color: getValidColor(mark.color),
     interpolate: mark.interpolate,
     strokeWidth: mark.strokeWidth,
     strokeDash: mark.strokeDash,
@@ -722,7 +720,7 @@ function extractAnnotations(spec: VegaLiteSpec): ChartAnnotation[] {
             y: encoding.y.datum || yValue || 0,
           },
           style: {
-            textColor: typeof layer.mark === 'object' ? layer.mark.color : undefined,
+            textColor: typeof layer.mark === 'object' ? getValidColor(layer.mark.color) : undefined,
           },
         });
       }
@@ -730,7 +728,7 @@ function extractAnnotations(spec: VegaLiteSpec): ChartAnnotation[] {
 
     // Rule marks can become reference lines (horizontal or vertical)
     if (mark === 'rule') {
-      const markColor = typeof layer.mark === 'object' ? layer.mark.color : '#000';
+      const markColor = typeof layer.mark === 'object' ? getValidColor(layer.mark.color) : '#000';
       const markStrokeWidth = typeof layer.mark === 'object' ? layer.mark.strokeWidth || 1 : 1;
       const markStrokeDash =
         typeof layer.mark === 'object' ? (layer.mark as Record<string, unknown>).strokeDash : undefined;
@@ -820,9 +818,8 @@ function extractColorFillBars(spec: VegaLiteSpec, colorMap: ColorMapRef, isDarkT
     if (mark === 'rect' && encoding.x && encoding.x2) {
       const legend = `region-${index}`;
       const color =
-        typeof layer.mark === 'object' && layer.mark.color
-          ? layer.mark.color
-          : getVegaColorFromMap(legend, colorMap, undefined, undefined, isDarkTheme);
+        (typeof layer.mark === 'object' ? getValidColor(layer.mark.color) : undefined) ??
+        getVegaColorFromMap(legend, colorMap, undefined, undefined, isDarkTheme);
 
       // Extract start and end x values
       const rawStartX = encoding.x.datum || encoding.x.value;
@@ -3155,19 +3152,16 @@ export function transformVegaLiteToScatterChartProps(
       colorField && encoding.color?.scale?.range && Array.isArray(encoding.color.scale.range)
         ? encoding.color.scale.range[index]
         : markProps.color;
-    const color =
-      typeof colorValue === 'string'
-        ? colorValue
-        : resolveColor(
-            seriesName,
-            colorIndex.get(seriesName)!,
-            undefined,
-            undefined,
-            colorMap,
-            undefined,
-            undefined,
-            isDarkTheme,
-          );
+    const color = resolveColor(
+      seriesName,
+      colorIndex.get(seriesName)!,
+      colorValue as string | undefined,
+      undefined,
+      colorMap,
+      undefined,
+      undefined,
+      isDarkTheme,
+    );
 
     return {
       legend: seriesName,
@@ -3455,13 +3449,9 @@ export function transformVegaLiteToHeatMapChartProps(
     const numCategories = nominalColorMap.size;
     domainValues = Array.from({ length: numCategories }, (_, i) => i);
 
-    if (customRange && customRange.length >= numCategories) {
-      rangeValues = customRange.slice(0, numCategories);
-    } else {
-      // Use distinct categorical colors for each category
-      for (let i = 0; i < numCategories; i++) {
-        rangeValues.push(getVegaColor(i, colorScheme, customRange, isDarkTheme ?? false));
-      }
+    // Use distinct categorical colors for each category
+    for (let i = 0; i < numCategories; i++) {
+      rangeValues.push(getVegaColor(i, colorScheme, customRange, isDarkTheme ?? false));
     }
   } else {
     // Quantitative color scale
@@ -3471,8 +3461,10 @@ export function transformVegaLiteToHeatMapChartProps(
       domainValues.push(minValue + (maxValue - minValue) * t);
     }
 
-    if (customRange && customRange.length > 0) {
-      rangeValues = customRange.length >= steps ? customRange.slice(0, steps) : customRange;
+    if (Array.isArray(customRange) && customRange.length > 0) {
+      rangeValues = customRange
+        .slice(0, steps)
+        .map((_, i) => getVegaColor(i, colorScheme, customRange, isDarkTheme ?? false));
     } else if (colorScheme) {
       const schemeColors = getSequentialSchemeColors(colorScheme, steps);
       if (schemeColors) {

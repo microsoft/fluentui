@@ -29,6 +29,9 @@ Title `font.color`, annotation-only layout `paper_bgcolor`, `plot_bgcolor`, and 
 `bgcolor`, `bordercolor`, `font.color`, and `arrowcolor` use the same validation. Invalid colors are omitted to
 retain default styling; invalid arrow colors fall back to the validated annotation text color.
 
+Vega-Lite mark colors, `encoding.color.value`, and `encoding.color.scale.range` entries use the same validation. Invalid
+colors fall back to the next available color for the series, or are omitted when the mark has no default.
+
 ### Declarative chart styles
 
 Plotly and Vega adapters share the internal validators in [StyleAdapter](src/utilities/StyleAdapter.ts).
