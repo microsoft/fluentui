@@ -393,6 +393,8 @@ const useMenuOpenState = (
       // Explicitly check a flag to see if this situation happens
       if (!enteringTriggerRef.current) {
         setOpen(event, { open: false, type: 'menuMouseEnter', event });
+        // Leaving the entered menu again cancels the close. It can be any parent, also one several levels up.
+        (event.target as HTMLElement).addEventListener('mouseleave', clearOpenTimeout, { once: true });
       }
     },
     disabled: !open,

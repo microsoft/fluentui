@@ -1095,6 +1095,43 @@ describe(`Nested Menus`, () => {
       });
     });
   });
+
+  it('should keep all levels open when the mouse only crosses the root menu on its way out', () => {
+    const Example = ({ level = 1 }: { level?: number }) => (
+      <Menu hoverDelay={500}>
+        <MenuTrigger disableButtonEnhancement>
+          {level === 1 ? <button id="trigger-1">Menu</button> : <MenuItem id={`trigger-${level}`}>Submenu</MenuItem>}
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            <MenuItem id={`item-${level}`}>Item</MenuItem>
+            {level < 3 && <Example level={level + 1} />}
+          </MenuList>
+        </MenuPopover>
+      </Menu>
+    );
+    mount(
+      <>
+        <Example />
+        <div id="outside" style={{ position: 'fixed', bottom: 0, left: 0 }}>
+          Outside
+        </div>
+      </>,
+    );
+    cy.get('#trigger-1').click();
+    cy.get('#trigger-2').realHover();
+    cy.get('#trigger-3').realHover();
+    cy.get(menuSelector).should('have.length', 3);
+
+    cy.get('#item-1').realHover();
+    cy.get('#outside').realHover();
+    // longer than the hover delay
+    cy.wait(1000);
+    cy.get(menuSelector).should('have.length', 3);
+
+    cy.get('#item-1').realHover();
+    cy.get(menuSelector).should('have.length', 1);
+  });
 });
 
 describe('Context menu', () => {
