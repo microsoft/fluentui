@@ -661,7 +661,7 @@ export const AreaChart: React.FunctionComponent<AreaChartProps> = React.forwardR
       yScaleSecondary: ScaleLinear<number, number> | undefined,
       xElement: SVGElement,
     ): JSXElement[] {
-      const points = _addDefaultColors(props.data.lineChartData);
+      const points = _chartPoints;
       const { pointOptions, pointLineOptions } = props.data;
 
       const graph: JSXElement[] = [];
