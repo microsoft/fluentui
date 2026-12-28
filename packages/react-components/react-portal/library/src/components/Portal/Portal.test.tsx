@@ -59,4 +59,36 @@ describe('Portal', () => {
     const mountNode = container.querySelector<HTMLSpanElement>('#container');
     expect((getParent(mountNode) as HTMLElement).id).toBe('parent');
   });
+
+  it.each([
+    ['later than', false],
+    ['together with', true],
+  ])('should not make a loop of parents when a nested portal opens %s the portal in its mount node', (_, together) => {
+    // As for a submenu that is mounted in the dialog around its menu
+    const Test = () => {
+      const [el, setEl] = React.useState<HTMLDivElement | null>(null);
+      return (
+        <div ref={setEl}>
+          {(el || !together) && (
+            <Portal>
+              {el && (
+                <Portal mountNode={el}>
+                  <button>Nested</button>
+                </Portal>
+              )}
+            </Portal>
+          )}
+        </div>
+      );
+    };
+    const { getByText } = render(<Test />);
+
+    const parents = new Set<Node>();
+    let node: Node | null = getByText('Nested');
+    while (node && !parents.has(node)) {
+      parents.add(node);
+      node = getParent(node);
+    }
+    expect(node).toBeNull();
+  });
 });

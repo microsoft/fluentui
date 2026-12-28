@@ -1,6 +1,6 @@
 'use client';
 
-import { setVirtualParent } from '@fluentui/react-utilities';
+import { elementContains, setVirtualParent } from '@fluentui/react-utilities';
 import * as React from 'react';
 
 import { toMountNodeProps } from '../../utils/toMountNodeProps';
@@ -73,7 +73,12 @@ export const usePortal_unstable = (props: PortalProps): PortalState => {
     // Otherwise, there is a circular reference - both elements are parents of each other:
     //   elementsContains(mountNode, virtualParent) === true
     //   elementsContains(virtualParent, mountNode) === true
-    const isVirtualParentInsideChild = mountNode.contains(virtualParent);
+    //
+    // A custom mount node can also contain the virtual parent through another portal, for example when a submenu is mounted in the dialog around its menu.
+    // `mountNode` can be a proxy (see usePortalMountNode()), so the real element comes from the portal's content.
+    const isVirtualParentInsideChild =
+      mountNode.contains(virtualParent) ||
+      elementContains(mountNode.firstChild?.parentNode ?? mountNode, virtualParent);
 
     if (virtualParent && !isVirtualParentInsideChild) {
       setVirtualParent(mountNode, virtualParent);
