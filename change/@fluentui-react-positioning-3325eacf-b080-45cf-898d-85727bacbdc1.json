@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: update the position when the content of a surface on an inline target, such as a link in a text, grows right after opening",
+  "packageName": "@fluentui/react-positioning",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

@@ -859,6 +859,35 @@ describe('createPositionManager', () => {
     manager.dispose();
   });
 
+  it.each([
+    { empty: 'container', rendered: true, updates: 1 },
+    { empty: 'container', rendered: false, updates: 0 },
+    { empty: 'target', rendered: true, updates: 1 },
+    { empty: 'target', rendered: false, updates: 0 },
+  ] as const)(
+    'updates $updates times when the content rect of the $empty is empty (rendered: $rendered)',
+    async ({ empty, rendered, updates }) => {
+      computePositionMock.mockResolvedValue({ x: 0, y: 0, placement: 'bottom', ...mockVisibility });
+      const elements = createTestElements();
+      const listener = jest.fn();
+      elements.container.addEventListener(POSITIONING_END_EVENT, listener);
+      // An inline element has client rects, a hidden element has none
+      elements[empty].getClientRects = () => (rendered ? [{}] : []) as unknown as DOMRectList;
+
+      createPositionManager({ ...elements, arrow: null, strategy: 'fixed' });
+      await flushMicrotasks();
+      listener.mockClear();
+
+      const entries = [elements.container, elements.target].map(target => {
+        const size = target === elements[empty] ? 0 : 1;
+        return { target, contentRect: { width: size, height: size } } as unknown as ResizeObserverEntry;
+      });
+      resizeObserverCallback(entries, {} as ResizeObserver);
+      await flushMicrotasks();
+      expect(listener).toHaveBeenCalledTimes(updates);
+    },
+  );
+
   it('keeps a measured container observed', async () => {
     const measure = jest.fn(() => ({ x: 0, y: 0, placement: 'bottom' as PositioningPlacement, ...mockVisibility }));
     const { container, target } = createTestElements();

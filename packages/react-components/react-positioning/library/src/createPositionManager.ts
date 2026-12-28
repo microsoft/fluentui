@@ -56,6 +56,13 @@ export interface PositionManagerOptions {
 }
 
 /**
+ * The content rect of an inline element (e.g. a link in a text) and of a 0px-wide or 0px-tall anchor is empty, but unlike
+ * an element with `display: none` they have at least one box.
+ */
+const isRendered = ({ contentRect, target }: ResizeObserverEntry): boolean =>
+  (contentRect.width > 0 && contentRect.height > 0) || target.getClientRects().length > 0;
+
+/**
  * @internal
  * @returns manager that handles positioning out of the react lifecycle
  */
@@ -90,14 +97,9 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
         const unchanged = reobserved && entries.length === 1 && size === containerSize;
         reobserved = false;
         containerSize = size ?? containerSize;
-        // If content rect dimensions to go 0 -> very likely that `display: none` is being used to hide the element
-        // In this case don't update and let users update imperatively
+        // Don't update when `display: none` is being used to hide the element and let users update imperatively
         // A measured container is measured before the first notification, and measures hidden elements too
-        if (
-          !unchanged &&
-          observed &&
-          (measure || entries.every(entry => entry.contentRect.width > 0 && entry.contentRect.height > 0))
-        ) {
+        if (!unchanged && observed && (measure || entries.every(isRendered))) {
           if (!measure && !reobserveFrame) {
             resizeObserver?.unobserve(container);
             reobserveFrame = targetWindow.requestAnimationFrame(() => {
