@@ -17,6 +17,7 @@ export type {
   TimePickerContextValues,
   TimePickerErrorType,
   TimePickerOnChangeData,
+  TimePickerOption,
   TimePickerProps,
   TimePickerSlots,
   TimePickerState,

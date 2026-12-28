@@ -143,14 +143,33 @@ describe('Option', () => {
   it('calls console.warn if the text prop is absent and the children is not a string', () => {
     const warnFn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     render(
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore
+      // @ts-expect-error - intentionally omitting the required `text` prop for non-string children
       <Option>
         <b>Some text content</b>
       </Option>,
     );
 
     expect(warnFn).toHaveBeenCalledTimes(1);
+    warnFn.mockRestore();
+  });
+
+  it('does not call console.warn in production', () => {
+    const warnFn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const nodeEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      render(
+        // @ts-expect-error - intentionally omitting the required `text` prop for non-string children
+        <Option>
+          <b>Some text content</b>
+        </Option>,
+      );
+
+      expect(warnFn).not.toHaveBeenCalled();
+    } finally {
+      process.env.NODE_ENV = nodeEnv;
+      warnFn.mockRestore();
+    }
   });
 
   it('calls onClick', () => {

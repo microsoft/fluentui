@@ -1,1 +1,38 @@
 export { toDataAttributeValue } from './utils/toDataAttributeValue';
+
+export {
+  slot,
+  assertSlots,
+  IdPrefixProvider,
+  resetIdsForTests,
+  SSRProvider,
+  useAnimationFrame,
+  useId,
+  useIsomorphicLayoutEffect,
+  useEventCallback,
+  useCallbackRef,
+  mergeCallbacks,
+  useIsSSR,
+  useMergedRefs,
+  useTimeout,
+  isHTMLElement,
+  omit,
+  elementContains,
+  getTriggerChild,
+} from '@fluentui/react-utilities';
+export type {
+  ComponentProps,
+  ComponentState,
+  ForwardRefComponent,
+  JSXElement,
+  JSXIntrinsicElement,
+  JSXIntrinsicElementKeys,
+  Slot,
+  SlotOptions,
+  SlotComponentType,
+  SlotClassNames,
+  SlotPropsRecord,
+  SlotRenderFunction,
+  DistributiveOmit,
+  FluentTriggerComponent,
+} from '@fluentui/react-utilities';

@@ -1,11 +1,14 @@
 import { execSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
 
 import type { BeachballConfig } from 'beachball';
 
-import { renderEntry, renderHeader } from './customRenderers';
 import baseConfig from '../base.config';
 
-type SharedConfig = typeof baseConfig & Required<Pick<BeachballConfig, 'branch' | 'changelog' | 'hooks' | 'registry'>>;
+import { renderEntry, renderHeader } from './customRenderers';
+
+type SharedConfig = typeof baseConfig & Required<Pick<BeachballConfig, 'branch' | 'changelog' | 'hooks'>>;
 
 export type ScopedConfig = SharedConfig & { scope: string[] };
 
@@ -14,11 +17,6 @@ export type ScopedConfig = SharedConfig & { scope: string[] };
  */
 export const config: SharedConfig = {
   ...baseConfig,
-  // This can't be in the base config because people might use different names for remotes,
-  // but it should be safe in release pipelines.
-  branch: 'origin/master',
-  // In beachball v3 alpha, this is required if BEACHBALL_NPM_TOKEN is used.
-  registry: 'https://registry.npmjs.org',
   changelog: {
     customRenderers: {
       renderHeader,
@@ -26,6 +24,23 @@ export const config: SharedConfig = {
     },
   },
   hooks: {
+    /**
+     * Only run during the "pack" step of releases:
+     * For nightly and experimental releases, remove per-package publishConfig.tag from prerelease
+     * packages to ensure that ESRP_NPM_TAG is used as the npm dist-tag.
+     */
+    prepublish: packageRoot => {
+      if (process.env.RELEASE_TYPE !== 'nightly' && process.env.RELEASE_TYPE !== 'experimental') {
+        return;
+      }
+
+      const packageJsonPath = path.join(packageRoot, 'package.json');
+      const packageJson = require(packageJsonPath);
+      if (packageJson.publishConfig?.tag) {
+        delete packageJson.publishConfig.tag;
+        fs.writeFileSync(packageJsonPath, JSON.stringify(packageJson, null, 2));
+      }
+    },
     precommit: () => {
       try {
         const generators = [

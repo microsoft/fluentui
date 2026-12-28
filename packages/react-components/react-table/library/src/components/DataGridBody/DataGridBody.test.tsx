@@ -77,4 +77,25 @@ describe('DataGridBody', () => {
       ]
     `);
   });
+
+  it('passes each row index in the rendered row order to the render function', () => {
+    const testRows = [
+      { rowId: 'a', item: {} },
+      { rowId: 'b', item: {} },
+      { rowId: 'c', item: {} },
+    ];
+    const getRows: TableFeaturesState<unknown>['getRows'] = <TRowState extends TableRowData<unknown>>() =>
+      testRows as unknown as TRowState[];
+    const sort = <TRowState extends TableRowData<unknown>>(rows: TRowState[]) => [...rows].reverse();
+    const ctx = mockDataGridContext({ getRows }, { sort: { sort } });
+    const { getAllByRole } = render(
+      <TableContextProvider value={{ noNativeElements: true, size: 'medium', sortable: true }}>
+        <DataGridContextProvider value={ctx}>
+          <DataGridBody>{(row, index) => <span role="status">{`${row.rowId}:${index}`}</span>}</DataGridBody>
+        </DataGridContextProvider>
+      </TableContextProvider>,
+    );
+
+    expect(getAllByRole('status').map(el => el.textContent)).toEqual(['c:0', 'b:1', 'a:2']);
+  });
 });

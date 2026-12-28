@@ -4,8 +4,105 @@
 
 ```ts
 
+import { assertSlots } from '@fluentui/react-utilities';
+import { ComponentProps } from '@fluentui/react-utilities';
+import { ComponentState } from '@fluentui/react-utilities';
+import { DistributiveOmit } from '@fluentui/react-utilities';
+import { elementContains } from '@fluentui/react-utilities';
+import { FluentTriggerComponent } from '@fluentui/react-utilities';
+import { ForwardRefComponent } from '@fluentui/react-utilities';
+import { getTriggerChild } from '@fluentui/react-utilities';
+import { IdPrefixProvider } from '@fluentui/react-utilities';
+import { isHTMLElement } from '@fluentui/react-utilities';
+import { JSXElement } from '@fluentui/react-utilities';
+import { JSXIntrinsicElement } from '@fluentui/react-utilities';
+import { JSXIntrinsicElementKeys } from '@fluentui/react-utilities';
+import { mergeCallbacks } from '@fluentui/react-utilities';
+import { omit } from '@fluentui/react-utilities';
+import { resetIdsForTests } from '@fluentui/react-utilities';
+import { Slot } from '@fluentui/react-utilities';
+import { slot } from '@fluentui/react-utilities';
+import { SlotClassNames } from '@fluentui/react-utilities';
+import { SlotComponentType } from '@fluentui/react-utilities';
+import { SlotOptions } from '@fluentui/react-utilities';
+import { SlotPropsRecord } from '@fluentui/react-utilities';
+import { SlotRenderFunction } from '@fluentui/react-utilities';
+import { SSRProvider } from '@fluentui/react-utilities';
+import { useAnimationFrame } from '@fluentui/react-utilities';
+import { useCallbackRef } from '@fluentui/react-utilities';
+import { useEventCallback } from '@fluentui/react-utilities';
+import { useId } from '@fluentui/react-utilities';
+import { useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
+import { useIsSSR } from '@fluentui/react-utilities';
+import { useMergedRefs } from '@fluentui/react-utilities';
+import { useTimeout } from '@fluentui/react-utilities';
+
+export { assertSlots }
+
+export { ComponentProps }
+
+export { ComponentState }
+
+export { DistributiveOmit }
+
+export { elementContains }
+
+export { FluentTriggerComponent }
+
+export { ForwardRefComponent }
+
+export { getTriggerChild }
+
+export { IdPrefixProvider }
+
+export { isHTMLElement }
+
+export { JSXElement }
+
+export { JSXIntrinsicElement }
+
+export { JSXIntrinsicElementKeys }
+
+export { mergeCallbacks }
+
+export { omit }
+
+export { resetIdsForTests }
+
+export { Slot }
+
+export { slot }
+
+export { SlotClassNames }
+
+export { SlotComponentType }
+
+export { SlotOptions }
+
+export { SlotPropsRecord }
+
+export { SlotRenderFunction }
+
+export { SSRProvider }
+
 // @public
 export function toDataAttributeValue(value: boolean | string | number | undefined): string | undefined;
+
+export { useAnimationFrame }
+
+export { useCallbackRef }
+
+export { useEventCallback }
+
+export { useId }
+
+export { useIsomorphicLayoutEffect }
+
+export { useIsSSR }
+
+export { useMergedRefs }
+
+export { useTimeout }
 
 // (No @packageDocumentation comment for this package)
 

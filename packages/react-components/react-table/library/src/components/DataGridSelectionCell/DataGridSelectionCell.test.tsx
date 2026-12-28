@@ -7,6 +7,11 @@ import { dataGridSelectionCellClassNames } from './useDataGridSelectionCellStyle
 import { mockDataGridContext } from '../../testing/mockDataGridContext';
 import { DataGridContextProvider } from '../../contexts/dataGridContext';
 import { DataGridHeader } from '../DataGridHeader/DataGridHeader';
+import { DataGrid } from '../DataGrid/DataGrid';
+import { DataGridBody } from '../DataGridBody/DataGridBody';
+import { DataGridCell } from '../DataGridCell/DataGridCell';
+import { DataGridRow } from '../DataGridRow/DataGridRow';
+import { createTableColumn } from '../../hooks';
 
 describe('DataGridSelectionCell', () => {
   isConformant<DataGridSelectionCellProps>({
@@ -45,6 +50,49 @@ describe('DataGridSelectionCell', () => {
     );
 
     expect(queryByRole('radio')).not.toBeNull();
+  });
+
+  it('sets radio positions in sorted row order from the row index passed to the body render function', () => {
+    type Item = { name: string };
+    const items: Item[] = [{ name: 'Charlie' }, { name: 'Alpha' }, { name: 'Bravo' }];
+    const columns = [
+      createTableColumn<Item>({
+        columnId: 'name',
+        compare: (a, b) => a.name.localeCompare(b.name),
+        renderCell: item => item.name,
+      }),
+    ];
+    const { getAllByRole } = render(
+      <DataGrid
+        items={items}
+        columns={columns}
+        selectionMode="single"
+        sortable
+        sortState={{ sortColumn: 'name', sortDirection: 'ascending' }}
+      >
+        <DataGridBody<Item>>
+          {({ item, rowId }, index) => (
+            <DataGridRow<Item>
+              key={rowId}
+              selectionCell={{
+                radioIndicator: { 'aria-posinset': index + 1, 'aria-setsize': items.length },
+              }}
+            >
+              {({ renderCell }) => <DataGridCell>{renderCell(item)}</DataGridCell>}
+            </DataGridRow>
+          )}
+        </DataGridBody>
+      </DataGrid>,
+    );
+
+    expect(
+      getAllByRole('radio').map(
+        radio =>
+          `${radio.closest('[role=row]')?.textContent}:${radio.getAttribute('aria-posinset')}/${radio.getAttribute(
+            'aria-setsize',
+          )}`,
+      ),
+    ).toEqual(['Alpha:1/3', 'Bravo:2/3', 'Charlie:3/3']);
   });
 
   it('should render checkbox selection indicator if selection mode is multi select', () => {

@@ -22,6 +22,50 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Button iOS', exact: true, level: 1 })).toBeVisible();
 });
 
+for (const width of [320, 1280]) {
+  test(`search announces results without moving focus at width ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 768 });
+    const navigation =
+      width === 320 ? await openNavigation(page) : page.getByRole('navigation', { name: navigationName });
+    const search = page.getByRole('searchbox', { name: 'Search Controls pages' });
+    const status = page.getByRole('status');
+    await expect(status).toHaveText('');
+    await expect(status).toHaveAttribute('aria-live', 'polite');
+
+    await search.fill('a');
+    const matches = await navigation.getByRole('link').count();
+    expect(matches).toBeGreaterThan(1);
+    await expect(status).toHaveText(`${matches} results for "a".`);
+    await expect(search).toBeFocused();
+
+    for (const query of ['avatar', 'chip']) {
+      await search.fill(query);
+      await expect(status).toHaveText(`1 result for "${query}".`);
+      await expect(navigation.getByRole('link')).toHaveCount(1);
+      await expect(search).toBeFocused();
+    }
+
+    await search.fill('Test');
+    await expect(status).toHaveText('No results for "Test".');
+    await expect(navigation.getByRole('link')).toHaveCount(0);
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    const total = await navigation.getByRole('link').count();
+    await expect(status).toHaveText(`Search cleared. ${total} results available.`);
+    await expect(navigation).toBeVisible();
+
+    await search.fill('avatar');
+    await expect(status).toHaveText('1 result for "avatar".');
+    await page.getByRole('button', { name: 'Clear text', exact: true }).click();
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await expect(status).toHaveText(`Search cleared. ${total} results available.`);
+    await expect(navigation.getByRole('link')).toHaveCount(total);
+  });
+}
+
 for (const key of ['Enter', 'Space']) {
   test(`mobile disclosure supports ${key}, normal tabbing and Escape`, async ({ page }) => {
     const toggle = page.getByRole('button', { name: 'Section navigation', exact: true });

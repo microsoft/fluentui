@@ -143,7 +143,7 @@ export class BaseRadioGroup extends FASTElement {
     super.connectedCallback();
 
     if (!this.hasAttribute('focusgroup')) {
-      this.setAttribute('focusgroup', 'radiogroup wrap');
+      this.setAttribute('focusgroup', 'radiogroup wrap nomemory');
     }
   }
 
@@ -185,7 +185,6 @@ export class BaseRadioGroup extends FASTElement {
 
       radio.name = this.name ?? radio.name;
       radio.disabled = !!this.disabled || !!radio.disabledAttribute;
-      radio.toggleAttribute('focusgroupstart', radio.checked && !radio.disabled);
     });
 
     if (!this.dirtyState && this.initialValue) {
@@ -205,6 +204,8 @@ export class BaseRadioGroup extends FASTElement {
     if (radioIds) {
       this.setAttribute('aria-owns', radioIds);
     }
+
+    this.updateFocusGroupStart();
   }
 
   /**
@@ -386,8 +387,20 @@ export class BaseRadioGroup extends FASTElement {
     });
 
     this.checkedIndex = checkedIndex;
+    this.updateFocusGroupStart();
     this.setFormValue(this.value);
     this.setValidity();
+  }
+
+  /**
+   * Synchronizes the focus group's entry point with the checked, visible radio.
+   *
+   * @internal
+   */
+  protected updateFocusGroupStart(): void {
+    this.radios?.forEach(radio => {
+      radio.toggleAttribute('focusgroupstart', radio.checked && !radio.disabled && !radio.hidden);
+    });
   }
 
   /**
@@ -436,16 +449,21 @@ export class BaseRadioGroup extends FASTElement {
     this.checkedIndex = -1;
     this.setFormValue(this.value);
     this.setValidity();
+
+    // Child reset callbacks restore checked state after the group's callback.
+    Updates.enqueue(() => this.updateFocusGroupStart());
   }
 
   /**
-   * Enables tabbing through the radio group when the group receives focus.
+   * Selects the radio reached by keyboard navigation.
    *
    * @param e - the focus event
    * @internal
    */
   public focusinHandler(e: FocusEvent): boolean | void {
-    if (!this.disabled && (this.isNavigating || this.value)) {
+    if (!this.disabled && this.isNavigating) {
+      this.isNavigating = false;
+
       // Uncheck the checked disabled radio, if any.
       this.radios?.forEach(radio => {
         if (radio.disabled && radio.checked) {
@@ -455,10 +473,8 @@ export class BaseRadioGroup extends FASTElement {
 
       const index = this.enabledRadios.indexOf(e.target as Radio);
       if (index > -1) {
-        this.checkRadio(index, true);
+        this.checkRadio(index, !this.enabledRadios[index].checked);
       }
-
-      this.isNavigating = false;
     }
 
     return true;
@@ -478,10 +494,13 @@ export class BaseRadioGroup extends FASTElement {
       case 'ArrowRight':
       case 'Home':
       case 'End':
-        this.isNavigating = true;
-        break;
-      case ' ':
-        this.checkRadio();
+        if (!e.defaultPrevented) {
+          this.isNavigating = true;
+          // If the key does not move focus, do not select on a later focus event.
+          setTimeout(() => {
+            this.isNavigating = false;
+          });
+        }
         break;
     }
     return true;

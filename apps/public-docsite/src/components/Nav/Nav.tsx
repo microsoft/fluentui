@@ -1,6 +1,8 @@
 import * as React from 'react';
 import { CollapsibleSection } from '@fluentui/react-experiments';
 import {
+  Announced,
+  Async,
   css,
   FocusZone,
   Icon,
@@ -29,6 +31,7 @@ export interface IDocsiteNavProps extends INavProps {
 interface INavState {
   /** Search query as typed by the user. May contain special characters (don't use as a regex). */
   searchQuery: string;
+  searchAnnouncement: string;
   sortState: NavSortState;
   collapsedCategories: Map<INavPage, boolean>;
 }
@@ -54,12 +57,27 @@ const sortStateKey = 'navSortState';
 
 export class Nav extends React.Component<IDocsiteNavProps, INavState> {
   private _menuProps: IContextualMenuProps;
+  private _nav = React.createRef<HTMLElement>();
+  private _async = new Async(this);
+  private _announceSearchResults = this._async.debounce(() => {
+    const count = this._nav.current?.querySelectorAll('a[href]').length || 0;
+    const { searchQuery } = this.state;
+    const results = count === 1 ? '1 result' : `${count} results`;
+    this.setState({
+      searchAnnouncement: searchQuery
+        ? count
+          ? `${results} for "${searchQuery}".`
+          : `No results for "${searchQuery}".`
+        : `Search cleared. ${results} available.`,
+    });
+  }, 300);
 
   public constructor(props: IDocsiteNavProps) {
     super(props);
 
     this.state = {
       searchQuery: '',
+      searchAnnouncement: '',
       sortState: (getItem(sortStateKey) as NavSortState | undefined) || 'categories',
       collapsedCategories: new Map(),
     };
@@ -84,8 +102,13 @@ export class Nav extends React.Component<IDocsiteNavProps, INavState> {
 
   public componentDidUpdate(prevProps: IDocsiteNavProps) {
     if (prevProps.pages !== this.props.pages) {
-      this.setState({ searchQuery: '' });
+      this._announceSearchResults.cancel();
+      this.setState({ searchQuery: '', searchAnnouncement: '' });
     }
+  }
+
+  public componentWillUnmount() {
+    this._async.dispose();
   }
 
   public render(): React.ReactElement | null {
@@ -96,7 +119,7 @@ export class Nav extends React.Component<IDocsiteNavProps, INavState> {
     }
 
     const links = (
-      <nav className={styles.nav} aria-label={navigationLabel || searchablePageTitle || 'Pages'}>
+      <nav ref={this._nav} className={styles.nav} aria-label={navigationLabel || searchablePageTitle || 'Pages'}>
         {sortState === 'alphabetized' && searchablePageTitle
           ? this._renderSortedLinks(pages)
           : this._renderLinkList(pages, false)}
@@ -278,6 +301,7 @@ export class Nav extends React.Component<IDocsiteNavProps, INavState> {
           styles={searchBoxStyles}
           ariaLabel={`Search ${sectionTitle} pages`}
         />
+        <Announced message={this.state.searchAnnouncement} />
         <IconButton
           className={styles.filterButton}
           title="Sort list"
@@ -293,10 +317,13 @@ export class Nav extends React.Component<IDocsiteNavProps, INavState> {
   };
 
   private _onSearchQueryChanged = (ev: React.ChangeEvent<HTMLInputElement>, newValue: string) => {
-    this.setState({
-      searchQuery: newValue || '',
-      sortState: newValue ? 'alphabetized' : this.state.sortState,
-    });
+    this.setState(
+      {
+        searchQuery: newValue || '',
+        sortState: newValue ? 'alphabetized' : this.state.sortState,
+      },
+      this._announceSearchResults,
+    );
   };
 
   private _hasMatchChild = (page: INavPage): boolean => {

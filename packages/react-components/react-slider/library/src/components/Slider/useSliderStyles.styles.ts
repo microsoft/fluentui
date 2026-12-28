@@ -264,7 +264,10 @@ const useInputStyles = makeStyles({
       // The cast is needed because the Direction type has no room for the @noflip comment.
       direction: 'rtl /* @noflip */' as 'rtl',
     },
-    // Fallback for browsers that don't support `writing-mode: vertical-lr` for inputs
+    // Fallback for browsers that don't support `writing-mode: vertical-lr` for inputs.
+    // Kept for Chromium 84 to 123 and Safari 14.1 to 17.3, which the v9 support matrix still includes, although
+    // current Chromium logs a deprecation warning for it. Remove it and the `sideways-lr` check from Slider and
+    // RangeSlider together when the matrix is raised (https://github.com/microsoft/fluentui/issues/36945).
     '@supports not (writing-mode: sideways-lr)': {
       WebkitAppearance: 'slider-vertical',
     },

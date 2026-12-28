@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: gate Option missing text prop console.warn behind a development-only check",
+  "packageName": "@fluentui/react-combobox",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}

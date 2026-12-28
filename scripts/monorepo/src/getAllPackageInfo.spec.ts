@@ -28,6 +28,13 @@ describe(`#getAllPackageinfo`, () => {
     expect(path.isAbsolute(packageMetadata.packagePath)).toBe(false);
   });
 
+  it.each(Object.values(getAllPackageInfo()))(
+    `should match the Nx project name to the unscoped package name for $packageJson.name`,
+    ({ packageJson, projectConfig }) => {
+      expect(projectConfig.name).toBe(packageJson.name.replace(/^@[^/]+\//, ''));
+    },
+  );
+
   it(`should accept predicate filter function`, () => {
     const allPackages = getAllPackageInfo(metadata => {
       return metadata.packageJson.name === '@fluentui/non-existent-package';

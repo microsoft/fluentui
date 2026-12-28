@@ -9,9 +9,8 @@ import type {
 } from './types';
 import { computePosition } from './utils/computePosition';
 import type { ComputePositionResult } from './utils/computePosition';
-import { getWindow, px, setInlineStyle } from './utils/domGeometry';
+import { getPhysicalParent, getWindow, px, setInlineStyle } from './utils/domGeometry';
 import { debounce } from './utils';
-import { listScrollParents } from './utils/listScrollParents';
 import {
   DATA_POSITIONING_ESCAPED,
   DATA_POSITIONING_HIDDEN,
@@ -113,14 +112,65 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
       });
 
   let isFirstUpdate = true;
-  // The window and the scroll parents of the container and the target, the target is only observed
-  // when it is an element as virtual elements are not part of the DOM
-  const scrollTargets = new Set<EventTarget>([targetWindow]);
+  const scrollRoots = new Set<Document | ShadowRoot>();
   const elements = isHTMLElement(target) ? [container, target] : [container];
-  const listenToScroll = (scrollTarget: EventTarget) => {
-    scrollTargets.add(scrollTarget);
-    scrollTarget.addEventListener('scroll', updatePosition, { passive: true });
+  const getScrollElements = () =>
+    isHTMLElement(target) || !target.contextElement ? elements : [...elements, target.contextElement];
+  const onScroll = (event: Event) => {
+    // Non-composed scroll events stay inside shadow roots; use the original target when an event is retargeted.
+    const scrollTarget = event.composedPath()[0] ?? event.target;
+    const isVirtualContextScroll = !isHTMLElement(target) && scrollTarget === target.contextElement;
+    const affectsPosition = getScrollElements().some(element => {
+      if (scrollTarget === element.ownerDocument) {
+        return true;
+      }
+      for (let parent = getPhysicalParent(element); parent; parent = getPhysicalParent(parent)) {
+        if (parent === scrollTarget) {
+          return true;
+        }
+      }
+      return false;
+    });
+    if (isVirtualContextScroll || affectsPosition) {
+      updatePosition();
+    }
   };
+  const updateScrollRoots = () => {
+    const nextRoots = new Set<Document | ShadowRoot>();
+    const addShadowRoot = (root: Node | null) => {
+      if (root?.nodeType === 11 && 'host' in root) {
+        nextRoots.add(root as ShadowRoot);
+      }
+    };
+    getScrollElements().forEach(element => {
+      nextRoots.add(element.ownerDocument);
+      addShadowRoot(element.getRootNode());
+      for (let node: Element | null = element; node; ) {
+        const parent = getPhysicalParent(node);
+        addShadowRoot(node.parentNode);
+        if (!parent) {
+          // A top-layer ancestor can stop the physical walk before its shadow boundary.
+          addShadowRoot(node.getRootNode());
+        }
+        node = parent;
+      }
+    });
+    scrollRoots.forEach(root => {
+      if (!nextRoots.has(root)) {
+        root.removeEventListener('scroll', onScroll, true);
+        scrollRoots.delete(root);
+      }
+    });
+    nextRoots.forEach(root => {
+      if (!scrollRoots.has(root)) {
+        root.addEventListener('scroll', onScroll, { capture: true, passive: true });
+        scrollRoots.add(root);
+      }
+    });
+  };
+  // Identifies the latest position computation that started. A computation that started earlier can resolve later,
+  // so only the latest one may write the position.
+  let latestComputation = 0;
 
   // Writes the styles in their order, a measured container isn't written
   const setStyles = (element: HTMLElement, styles: Record<string, string>) =>
@@ -139,7 +189,6 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
 
     if (isFirstUpdate) {
       elements.forEach(element => {
-        listScrollParents(element, true).forEach(listenToScroll);
         resizeObserver && resizeObserver.observe(element, measure ? { box: 'border-box' } : undefined);
       });
 
@@ -147,14 +196,22 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
     }
 
     setStyles(container, { position: strategy });
+    latestComputation += 1;
+    const computation = latestComputation;
     (measure
       ? Promise.resolve(measure())
-      : computePosition(target, container, { ...managerOptions, setStyle, stopped: () => isDestroyed })
+      : computePosition(target, container, {
+          ...managerOptions,
+          setStyle,
+          stopped: () => isDestroyed || computation !== latestComputation,
+        })
     )
       .then(result => {
-        // Promise can still resolve after destruction
-        // early return to avoid applying outdated position
-        if (isDestroyed || !result) {
+        // Promise can still resolve after destruction or after a newer computation started.
+        if (isDestroyed || computation !== latestComputation) {
+          return;
+        }
+        if (!result) {
           // A container that isn't measured yet (e.g. hidden) is updated by the first notification
           observed = true;
           return;
@@ -212,16 +269,24 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
       });
   };
 
-  const updatePosition = debounce(forceUpdate);
+  const scheduleUpdate = debounce(forceUpdate);
+  const updatePosition = () => {
+    if (!isDestroyed) {
+      // A render can move the same element into another shadow root without changing its ref.
+      updateScrollRoots();
+      scheduleUpdate();
+    }
+  };
 
   const dispose = () => {
     isDestroyed = true;
 
     targetWindow.removeEventListener('resize', updatePosition);
-    scrollTargets.forEach(scrollTarget => {
-      scrollTarget.removeEventListener('scroll', updatePosition);
+    targetWindow.removeEventListener('scroll', updatePosition);
+    scrollRoots.forEach(root => {
+      root.removeEventListener('scroll', onScroll, true);
     });
-    scrollTargets.clear();
+    scrollRoots.clear();
 
     resizeObserver && resizeObserver.disconnect();
     if (reobserveFrame) {
@@ -229,7 +294,7 @@ export function createPositionManager(managerOptions: PositionManagerOptions): P
     }
   };
 
-  listenToScroll(targetWindow);
+  targetWindow.addEventListener('scroll', updatePosition, { passive: true });
   targetWindow.addEventListener('resize', updatePosition);
 
   // Update the position on initialization

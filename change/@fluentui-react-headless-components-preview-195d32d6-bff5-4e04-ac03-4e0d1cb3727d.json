@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: PopoverSurface keeps a consumer id and the trigger references it",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "viktorgenaev@microsoft.com"
+}
