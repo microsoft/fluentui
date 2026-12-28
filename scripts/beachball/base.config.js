@@ -6,7 +6,6 @@ const config = {
   branch: 'master',
   commit: false,
   disallowedChangeTypes: ['major'],
-  tag: 'latest',
   generateChangelog: true,
   ignorePatterns: [
     '**/*.{shot,snap}',

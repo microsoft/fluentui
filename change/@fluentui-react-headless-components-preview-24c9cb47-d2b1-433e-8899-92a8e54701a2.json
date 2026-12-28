@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "feat: add unmountOnClose to AccordionPanel",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "viktorgenaev@microsoft.com"
+}

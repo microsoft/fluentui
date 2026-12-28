@@ -41,7 +41,7 @@ export const usePopoverSurface = (
         ref: useMergedRefs(ref, contentRef, positioningCtx.containerRef),
         role: inertTrapFocus ? 'dialog' : 'group',
         ...props,
-        id: surfaceId,
+        id: props.id ?? surfaceId,
         'data-popover-surface': '',
         'data-open': toDataAttributeValue(open),
       },

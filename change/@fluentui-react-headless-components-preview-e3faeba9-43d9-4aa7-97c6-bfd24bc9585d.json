@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: decouple headless Provider types and context values from @fluentui/react-provider",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}

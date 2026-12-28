@@ -1,10 +1,11 @@
 import * as React from 'react';
 import { ResizeGroup } from './ResizeGroup';
 import { getNextResizeGroupStateProvider, getMeasurementCache } from './ResizeGroup.base';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { isConformant } from '../../common/isConformant';
 import { getBySelector } from '../../common/testUtilities';
 import type { IResizeGroupState } from './ResizeGroup.base';
+import type { IResizeGroup } from './ResizeGroup.types';
 
 interface ITestScalingData {
   scalingIndex: number;
@@ -603,5 +604,152 @@ describe('ResizeGroup', () => {
     const nextState = stateProvider.getNextState(props, initialState, getElementToMeasureWidth, containerWidth);
 
     expect(nextState!.dataToMeasure.scalingIndex).toEqual(7);
+  });
+});
+
+describe('ResizeGroup cacheKey and remeasure', () => {
+  interface IItemsData {
+    count: number;
+    cacheKey: string;
+  }
+
+  // The data of the given version: five items, with cacheKey values that no other version has.
+  const makeData = (version: number): IItemsData => ({ count: 5, cacheKey: `v${version}-items5` });
+  const onReduceItems = (data: IItemsData): IItemsData | undefined =>
+    data.count > 1
+      ? { count: data.count - 1, cacheKey: data.cacheKey.replace(/\d+$/, String(data.count - 1)) }
+      : undefined;
+  const onRenderItems = (data: IItemsData) => <div data-item-count={data.count} />;
+
+  // jsdom has no layout, so each test sets the width of one item and of the container.
+  let itemWidth: number;
+  let containerWidth: number;
+  const originalGetBoundingClientRect = Element.prototype.getBoundingClientRect;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    itemWidth = 100;
+    containerWidth = 300;
+    Element.prototype.getBoundingClientRect = function (this: HTMLElement): DOMRect {
+      let width = 0;
+      if (this.classList.contains('resizeGroupRoot')) {
+        width = containerWidth;
+      } else if (this.style.visibility === 'hidden') {
+        // The div that the ResizeGroup renders data into to measure it. Every item has the same width.
+        width = Number(this.querySelector('[data-item-count]')!.getAttribute('data-item-count')) * itemWidth;
+      }
+      return { width, height: 0, top: 0, right: width, bottom: 0, left: 0, x: 0, y: 0 } as DOMRect;
+    };
+  });
+
+  afterEach(() => {
+    Element.prototype.getBoundingClientRect = originalGetBoundingClientRect;
+    jest.useRealTimers();
+  });
+
+  // A measurement pass ends in a render that schedules the next pass, so run the timers until none are left.
+  const runAllTimers = () => {
+    for (let pass = 0; pass < 20 && jest.getTimerCount() > 0; pass++) {
+      act(() => {
+        jest.runAllTimers();
+      });
+    }
+    expect(jest.getTimerCount()).toBe(0);
+  };
+
+  const renderResizeGroup = () => {
+    const componentRef = React.createRef<IResizeGroup>();
+    const group = (data: IItemsData) => (
+      <ResizeGroup
+        className="resizeGroupRoot"
+        componentRef={componentRef}
+        data={data}
+        onReduceData={onReduceItems}
+        onRenderData={onRenderItems}
+      />
+    );
+    const { container, rerender } = render(group(makeData(1)));
+    runAllTimers();
+
+    return {
+      getRenderedCount: () =>
+        Number(
+          getBySelector(container, '[data-automation-id="visibleContent"] [data-item-count]')!.getAttribute(
+            'data-item-count',
+          ),
+        ),
+      remeasure: () => {
+        act(() => {
+          componentRef.current!.remeasure();
+        });
+        runAllTimers();
+      },
+      rerenderWithData: (data: IItemsData) => {
+        rerender(group(data));
+        runAllTimers();
+      },
+    };
+  };
+
+  it('measures content that has become larger again when the data gets cacheKey values that are new', () => {
+    const { getRenderedCount, remeasure, rerenderWithData } = renderResizeGroup();
+    expect(getRenderedCount()).toBe(3);
+
+    // Something other than the data makes every item wider, for example a style sheet.
+    itemWidth = 150;
+
+    // remeasure and a new data object with the same cacheKey keep the cached measurements.
+    remeasure();
+    expect(getRenderedCount()).toBe(3);
+    rerenderWithData(makeData(1));
+    expect(getRenderedCount()).toBe(3);
+
+    rerenderWithData(makeData(2));
+    expect(getRenderedCount()).toBe(2);
+  });
+
+  it('measures content that has become smaller again when the data gets cacheKey values that are new', () => {
+    const { getRenderedCount, remeasure, rerenderWithData } = renderResizeGroup();
+    expect(getRenderedCount()).toBe(3);
+
+    itemWidth = 50;
+
+    remeasure();
+    expect(getRenderedCount()).toBe(3);
+
+    rerenderWithData(makeData(2));
+    expect(getRenderedCount()).toBe(5);
+  });
+
+  it('keeps the measurements of cacheKey values that the data got while the group had no size', () => {
+    const { getRenderedCount, remeasure, rerenderWithData } = renderResizeGroup();
+    expect(getRenderedCount()).toBe(3);
+
+    // The group gets display: none, where every measurement is 0, so all items seem to fit.
+    itemWidth = 0;
+    containerWidth = 0;
+    rerenderWithData(makeData(2));
+    expect(getRenderedCount()).toBe(5);
+
+    itemWidth = 100;
+    containerWidth = 300;
+    remeasure();
+    expect(getRenderedCount()).toBe(5);
+
+    rerenderWithData(makeData(3));
+    expect(getRenderedCount()).toBe(3);
+  });
+
+  it('keeps the measurements of cacheKey values that it has seen before', () => {
+    const { getRenderedCount, rerenderWithData } = renderResizeGroup();
+    expect(getRenderedCount()).toBe(3);
+
+    itemWidth = 150;
+    rerenderWithData(makeData(2));
+    expect(getRenderedCount()).toBe(2);
+
+    // The values of the first data are still in the cache, with the widths of that time.
+    rerenderWithData(makeData(1));
+    expect(getRenderedCount()).toBe(3);
   });
 });

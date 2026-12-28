@@ -47,7 +47,7 @@ export const useTimePickerComboboxState = (
     | 'optionCount'
   >,
   onUserKeyDown?: React.KeyboardEventHandler<HTMLInputElement>,
-): TimePickerState => {
+): Omit<TimePickerState, 'timeOptions'> => {
   const {
     clearIconRef,
     freeform,

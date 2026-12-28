@@ -14,12 +14,16 @@ import type {
   UsePositioningReturn,
 } from './types';
 import { usePositioningOptions } from './usePositioningOptions';
-import { hasAutofocusFilter } from './utils';
+import { hasAutofocusFilter, mergeArrowOffset } from './utils';
 
 /**
+ * @param arrowHeight - Adds the arrow offset and preserves per-render positioning when provided.
  * @internal
  */
-export function usePositioning(options: PositioningProps & PositioningOptions): UsePositioningReturn {
+export function usePositioning(
+  options: PositioningProps & PositioningOptions,
+  arrowHeight?: number,
+): UsePositioningReturn {
   const managerRef = React.useRef<PositionManager | null>(null);
   // The latest elements, an imperatively set target overrides the target ref
   const elementsRef = React.useRef<
@@ -30,7 +34,15 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
   >({});
 
   const { enabled = true } = options;
-  const resolvePositioningOptions = usePositioningOptions(options);
+  const { offset } = options;
+  // Match other positioning options: inline offset objects/functions intentionally invalidate the manager.
+  const arrowOffset = React.useMemo(
+    () => (arrowHeight === undefined ? undefined : mergeArrowOffset(offset, arrowHeight)),
+    [offset, arrowHeight],
+  );
+  const resolvePositioningOptions = usePositioningOptions(
+    arrowHeight === undefined ? options : { ...options, offset: arrowOffset },
+  );
   const updatePositionManager = React.useCallback(() => {
     if (managerRef.current) {
       managerRef.current.dispose();
@@ -56,6 +68,15 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
     updatePositionManager();
   });
 
+  useIsomorphicLayoutEffect(() => {
+    setOverrideTarget(options.target || null);
+  }, [options.target, setOverrideTarget]);
+
+  useIsomorphicLayoutEffect(() => {
+    updatePositionManager();
+  }, [updatePositionManager]);
+
+  // Attach after manager setup so synchronous callback-ref calls aren't overwritten by the setup effects.
   React.useImperativeHandle(
     options.positioningRef,
     () => ({
@@ -78,13 +99,12 @@ export function usePositioning(options: PositioningProps & PositioningOptions): 
     [options.target, setOverrideTarget],
   );
 
+  // Preserve arrow surfaces' render-time target following without recreating their managers.
   useIsomorphicLayoutEffect(() => {
-    setOverrideTarget(options.target || null);
-  }, [options.target, setOverrideTarget]);
-
-  useIsomorphicLayoutEffect(() => {
-    updatePositionManager();
-  }, [updatePositionManager]);
+    if (arrowHeight !== undefined) {
+      managerRef.current?.updatePosition();
+    }
+  });
 
   if (process.env.NODE_ENV !== 'production') {
     // This checked should run only in development mode

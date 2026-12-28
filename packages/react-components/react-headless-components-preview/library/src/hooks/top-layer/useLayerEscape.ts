@@ -13,9 +13,13 @@ import type { UseLayerEscapeOptions } from './types';
 const needsEscapeHandling = (element: HTMLElement): boolean =>
   (element as HTMLElement & { popover?: string | null }).popover === 'manual';
 
-type DocumentLayer = { ref: React.RefObject<HTMLElement | null>; onKeyDown: (event: KeyboardEvent) => void };
+type DocumentLayer = {
+  ref: React.RefObject<HTMLElement | null>;
+  onKeyDown: (event: KeyboardEvent) => void;
+  isEventInScope: (event: KeyboardEvent) => boolean;
+};
 
-// Open `listen: 'document'` layers per document, oldest first; only the newest shown one handles Escape.
+// Open `listen: 'document'` layers per document, oldest first; only the newest eligible shown one handles Escape.
 const documentLayers = new WeakMap<Document, DocumentLayer[]>();
 
 // A browser close leaves a controlled `open` true while the element is hidden.
@@ -40,7 +44,7 @@ export const useLayerEscape = (
   ref: React.RefObject<HTMLElement | null>,
   options: UseLayerEscapeOptions,
 ): { onKeyDown: (event: React.KeyboardEvent) => void } => {
-  const { open, onEscape, when = 'manual', listen = 'layer' } = options;
+  const { open, onEscape, when = 'manual', listen = 'layer', scope } = options;
   const { targetDocument } = useFluent();
 
   const handleEscape = (event: KeyboardEvent | React.KeyboardEvent, isForLayer: (element: HTMLElement) => boolean) => {
@@ -69,9 +73,18 @@ export const useLayerEscape = (
     }
   });
 
+  const isEventInScope = useEventCallback((event: KeyboardEvent) => scope === undefined || scope(event));
+
   const onDocumentKeyDown = useEventCallback((event: KeyboardEvent) => {
+    if (event.key !== Escape || event.defaultPrevented) {
+      return;
+    }
     const layers = getDocumentLayers(event.currentTarget as Document);
-    handleEscape(event, () => layers.filter(isShown).pop()?.onKeyDown === onDocumentKeyDown);
+    handleEscape(
+      event,
+      () =>
+        layers.filter(layer => isShown(layer) && layer.isEventInScope(event)).pop()?.onKeyDown === onDocumentKeyDown,
+    );
   });
 
   // Independent of the element, so one mounted after opening is covered.
@@ -80,14 +93,14 @@ export const useLayerEscape = (
       return;
     }
     const layers = getDocumentLayers(targetDocument);
-    const layer = { ref, onKeyDown: onDocumentKeyDown };
+    const layer = { ref, onKeyDown: onDocumentKeyDown, isEventInScope };
     layers.push(layer);
     targetDocument.addEventListener('keydown', onDocumentKeyDown, { capture: true });
     return () => {
       layers.splice(layers.indexOf(layer), 1);
       targetDocument.removeEventListener('keydown', onDocumentKeyDown, { capture: true });
     };
-  }, [ref, open, listen, onDocumentKeyDown, targetDocument]);
+  }, [ref, open, listen, onDocumentKeyDown, targetDocument, isEventInScope]);
 
   return { onKeyDown };
 };

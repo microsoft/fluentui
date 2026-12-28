@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { render } from '@testing-library/react';
+import { isConformant } from '../../testing/isConformant';
 import { Toolbar } from '.';
 import { ToolbarButton } from './ToolbarButton';
 import { ToolbarDivider } from './ToolbarDivider';
@@ -7,6 +8,11 @@ import { ToolbarGroup } from './ToolbarGroup';
 import { ToolbarToggleButton } from './ToolbarToggleButton';
 
 describe('Toolbar', () => {
+  isConformant({
+    Component: Toolbar,
+    displayName: 'Toolbar',
+  });
+
   it('renders unchecked by default', () => {
     const { getByRole, getAllByRole } = render(
       <Toolbar>

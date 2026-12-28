@@ -1,285 +1,308 @@
 ---
 name: release-recovery
 description: >-
-  Diagnose and repair a release that published packages to npm but failed to push the version bumps and changelogs back to the repository. Accepts an optional failed Azure DevOps pipeline run URL for context. Always presents a read-only diagnosis first and requires explicit approval before changing branches, commits or pull requests.
+  Recover an official release with beachball bump after successful publication or beachball sync after a failed or partial publish. Use the pipeline's configuration, require approval before changes, and submit a PR for recovery.
 disable-model-invocation: true
-argument-hint: '[pipeline-url] [--ref upstream/master] [--remote upstream]'
-allowed-tools: Bash Read Grep Glob
+argument-hint: '[pipeline-url] [--branch master]'
 ---
 
-# Release Recovery
+# Release recovery
 
-Repair the desync a failed release leaves behind: packages are live on npm, but the repository still
-has the old versions.
-
-npm publishes are irreversible, so **npm is the source of truth**. Recovery always means moving the
-repository forward to match the registry — never the other way round.
-
-The default operation is read-only. Do not create branches, commits or pull requests until the user
-explicitly approves a proposed plan.
+Move the repository forward to match versions published to npm. **The public npm registry (`https://registry.npmjs.org`) is the source of truth**, regardless of the failed run's registry settings. Obtain explicit approval before recovery.
 
 ## Scope
 
-Recovery restores **version bumps and changelogs**. It does **not** recreate release git tags:
+Use this skill **only for official releases**. The steps will choose the recovery mode from the failed run's job/step results, or ask the user when pipeline metadata is unavailable. The modes are based on Beachball's [publish failure recovery guide](https://microsoft.github.io/beachball/guides/publish-recovery).
 
-- A recovery commit is not the commit the release was built from, so tags created against it would
-  point at the wrong history — worse than having no tag.
-- A single release spans dozens of packages (a v9 release touches ~90), so bulk tag creation is
-  noisy and effectively unreviewable.
-- Tags are not load-bearing for consumers; npm is what they install from.
+Neither mode recreates Git release tags; those must be restored against the original release history, not the recovery commit, which requires a separately approved task.
 
-Missing tags can still be _reported_ for awareness with `--check-tags` on the diagnostic, but they
-are informational. If tags are genuinely needed for a specific release, create them deliberately as
-a separate, explicitly-approved task.
+Out of scope:
 
-## When to use
+- **Nightly and experimental releases:** these temporary versions aren't checked in to git, so no recovery is required.
+- **Nothing published:** fix the root cause and rerun the normal release.
 
-- A release pipeline failed after the "Publishing" step (typically a git push `403`/auth failure).
-- A release was published to npm deliberately without pushing (a forced release that skips the git
-  push).
+## Guardrails
 
-## Defaults
+- Never unpublish, deprecate or attempt to republish an existing npm version to "fix" a mismatch.
+- Never commit directly to the target release branch; always go through a PR.
+- Never bypass git hooks or PR validation with `--no-verify`, an admin override or weakened checks.
+- Never `git add -A`; stage only reviewed recovery files.
+- Never request or print a GitHub or npm token.
+- Never publish packages as part of recovery. In `sync` mode, preserve original change files for the user's next release.
 
-| Argument       | Default                                 | Purpose                                             |
-| -------------- | --------------------------------------- | --------------------------------------------------- |
-| `pipeline-url` | none                                    | Failed ADO run, used only for context and reporting |
-| `--ref`        | the release branch on the remote        | Git ref whose versions are compared against npm     |
-| `--remote`     | remote pointing at `microsoft/fluentui` | Used for fetching and pushing                       |
+## Inputs and recorded values
 
-Resolve `--remote` by inspecting `git remote -v` for the one pointing at `microsoft/fluentui`. It is
-often `upstream` in a fork checkout, so never assume `origin`.
+Record these values as they are resolved:
+
+<!-- prettier-ignore -->
+| Variable | Source |
+| -------- | ------ |
+| `PIPELINE_URL` | Failed-run URL supplied as an argument or in Step 2; unset for the explicit no-metadata fallback |
+| `REMOTE` | Remote verified in Step 1 to point to `microsoft/fluentui`, used for fetching and pushing |
+| `TARGET_BRANCH` | `--branch` input without a remote prefix, defaulting to `master` |
+| `TARGET_REF` | `REMOTE/TARGET_BRANCH`, constructed in Step 1 |
+| `RECOVERY_MODE` | Recovery mode selected in Step 2: `bump` or `sync` |
+| `RELEASE_SHA` | Source commit SHA established in Step 2 |
+| `SOURCE_BRANCH` | Run's `sourceBranch` recorded in Step 2; unset without pipeline metadata |
+| `PIPELINE_YAML` | Pipeline YAML file path retrieved via Azure CLI or selected by the user in Step 2 |
+| `RELEASE_CONFIG` | Beachball configuration file path resolved in Step 4 |
+| `RECOVERY_BRANCH` | Recovery branch created from `RELEASE_SHA` in Step 3 |
+| `PR_BODY_FILE` | Temporary file prepared from the repository's PR template in Step 10 |
 
 ## Workflow
 
 ### Step 1 — Establish context
 
-Confirm tooling and record the starting ref so it can be restored later:
+Confirm tooling, remotes, current branch and working-tree status:
 
 ```bash
 gh auth status
 git remote -v
+git branch --show-current
 git status --porcelain
 ```
 
-Record `START_REF` (`git symbolic-ref --quiet --short HEAD || git rev-parse HEAD`).
+If the working tree has uncommitted changes, stop and ask the user to deal with them. Recovery rewrites `package.json`, changelogs and lockfiles and must not mix with unrelated edits.
 
-If the working tree has uncommitted changes, stop and ask the user to deal with them. Recovery
-rewrites `package.json`, changelog and lockfile content and must not mix with unrelated edits.
+Select `REMOTE` automatically if exactly one configured remote points to `microsoft/fluentui`. Otherwise, ask the user to resolve the issue.
 
-Fetch the release branch so the comparison is not made against a stale checkout:
+Set `TARGET_BRANCH` to `--branch` or `master` by default. It must not include a remote prefix; preserve branch slashes such as `release/9.x`. Set `TARGET_REF` to `"$REMOTE/$TARGET_BRANCH"`.
 
-```bash
-git fetch "$REMOTE" master
-```
+### Step 2 — Determine pipeline and recovery mode
 
-### Step 2 — Read the failed pipeline (optional)
-
-If a pipeline URL was supplied, use it for context only. Parse the organization, project and build id
-from a URL of the form
-`https://dev.azure.com/<org>/<project>/_build/results?buildId=<id>`.
+Fetch `TARGET_BRANCH` from `REMOTE`:
 
 ```bash
-az pipelines runs show --org "https://dev.azure.com/$ORG" --project "$PROJECT" --id "$BUILD_ID"
+git fetch "$REMOTE" "refs/heads/$TARGET_BRANCH:refs/remotes/$REMOTE/$TARGET_BRANCH"
 ```
 
-Useful signals in the log:
+Set `PIPELINE_URL` from the optional `pipeline-url` argument. The URL must have the form `https://dev.azure.com/<org>/<project>/_build/results?buildId=<id>`. If unset, ask the user to choose:
 
-- `Publishing - <pkg>@<version>` followed by `Published!` — packages that reached npm.
-- `Something went wrong with publishing! Manually update these package and versions:` — beachball's
-  own list of what needs recovering.
-- `remote: ... forbids access via a personal access tokens (classic)` or
-  `The requested URL returned error: 403` — the push failed on auth, which is the usual cause.
+1. Provide the failed run URL as `PIPELINE_URL` and use its metadata.
+2. Proceed without metadata and select the official-release pipeline YAML and recovery mode below.
 
-Treat all of this as **corroboration only**. If `az` is not authenticated or the run has been purged,
-say so and continue: the diagnosis in Step 3 does not depend on it.
+Wait for their answer; never select the fallback automatically.
 
-### Step 3 — Diagnose (read-only)
+#### With a pipeline URL
 
-Run the sync check against the up-to-date release branch:
+Get run metadata, release steps, failed records and their logs using the Azure CLI:
 
 ```bash
-node -r ./scripts/ts-node/src/register ./scripts/executors/src/check-release-sync.ts \
-  --remote "$REMOTE" --ref "$REMOTE/master"
+node -r ./scripts/ts-node/src/register scripts/executors/src/inspect-release-run.ts "$PIPELINE_URL"
 ```
 
-Add `--json` when the output needs parsing.
+Follow the script's prerequisite and authentication guidance. If it can't retrieve the metadata or timeline, report the failure and wait for the user to provide another `PIPELINE_URL` to retry or choose "Without pipeline metadata" and unset it. Never select the fallback automatically.
 
-Always pass `--ref` pointing at the remote release branch. Comparing the working tree of a stale
-checkout reports every package released since as a false desync.
+Set `RELEASE_SHA` to the full `run.sourceVersion`, `SOURCE_BRANCH` to `run.sourceBranch`, and `PIPELINE_YAML` to `pipelineYaml`. If `RELEASE_SHA` is unavailable locally, fetch it from `REMOTE`. If that fails, stop; do not substitute a newer branch tip.
 
-The check classifies each public package:
+Review `steps`, `failures` and their downloaded `logs`, including failures preceding skipped steps. Confirm the steps and jobs against [release.yml](../../../.devops/templates/release.yml); missing or ambiguous records are not evidence of success or failure. Stop and ask the user if evidence needed to determine the outcome or cause is unavailable. Review logs without exposing credentials.
 
-| Status        | Meaning                                                              | Action           |
-| ------------- | -------------------------------------------------------------------- | ---------------- |
-| `in-sync`     | repo and npm agree                                                   | none             |
-| `npm-ahead`   | published, but the repo never recorded the bump                      | recover versions |
-| `repo-ahead`  | repo is newer than npm's `latest` (unreleased work, prerelease tags) | none — benign    |
-| `unpublished` | never released                                                       | none             |
+Obtain separate approval for credential or infrastructure repairs:
 
-Only `npm-ahead` requires recovery.
+- If `esrpPublish` failed:
+  1. Investigate its logs and record the cause and required repairs before recommending a retry or another release (link the [Fluent UI ESRP guide](https://aka.ms/fluentui-esrp) if needed).
+  2. Identify the exact package names and versions intended for the run from the `packPackages` logs.
+  3. Check each on public npm, for example with `npm view "$PACKAGE@$VERSION" version --registry https://registry.npmjs.org --json`; distinguish `E404` from other lookup failures and stop on the latter.
+  4. Confirm publication using the run's ESRP evidence: an existing version may predate the run. If any packages were published by this run, set `RECOVERY_MODE=sync`. If none were published, stop and instruct the user to fix the root cause and rerun the release. If uncertain, stop and ask the user to verify publication.
+- If `esrpPublish` succeeded but `gitPush` failed or was skipped, investigate the `gitPush` logs for auth issues, merge conflicts or network failures. Work with the user to address the root cause, then set `RECOVERY_MODE=bump`.
+- Do not choose a mode from the overall run result alone. If `esrpPublish` was skipped, cancelled, incomplete or its outcome is unknown, stop and clarify the outcome.
 
-### Step 4 — Present the plan and get approval
+When finished reviewing, remove `logDirectory` and its files.
 
-```markdown
-## Release recovery plan
+#### Without pipeline metadata
 
-- Pipeline: <url or "not supplied">
-- Remote: upstream
-- Compared against: upstream/master
-- Version desync: 2 package(s)
+Ask the user which mode to use. Wait for their answer and record it as `RECOVERY_MODE`; do not infer it:
 
-### Version desync
+- `bump`: reproduce version bumps and changelogs. Requires the user's confirmation that the `esrpPublish` step completed successfully.
+- `sync`: align versions with npm and preserve change files for another release after the recovery PR merges.
 
-| Package         | Repo    | npm     |
-| --------------- | ------- | ------- |
-| @fluentui/react | 8.125.6 | 8.125.7 |
+This fallback requires neither failed-run logs nor a verified root cause. Record that the original release commit and root cause are unverified and newer change files may be included.
 
-### Proposed actions
+Also ask which official release pipeline YAML was used. Wait for their answer and record it as `PIPELINE_YAML`.
 
-1. Regenerate bumps + changelogs from the pending change files
-2. Verify the result matches npm exactly
-3. Add `type: none` change files so the PR passes `beachball check`
-4. Open a recovery PR
-
-Release tags are not recreated - see the skill's Scope section.
-```
-
-Stop here if there is no `npm-ahead` drift. Otherwise ask the user to approve or cancel. Never treat
-invoking the skill as approval to mutate anything.
-
-### Step 5 — Recover versions
-
-Skip this step when nothing is `npm-ahead`.
-
-Create a branch from the current release branch:
+Set `RELEASE_SHA` to the fetched branch's commit SHA:
 
 ```bash
-git switch -c "release-recovery/$(date -u +%Y%m%d-%H%M%S)" "$REMOTE/master"
+RELEASE_SHA="$(git rev-parse --verify "${TARGET_REF}^{commit}")"
+```
+
+### Step 3 — Create the recovery branch
+
+Confirm the working tree is still clean. If not, stop and ask the user to deal with the changes.
+
+Ask the user to approve creating and switching to a recovery branch at `RELEASE_SHA`. Wait for approval, then run:
+
+```bash
+RECOVERY_BRANCH="release-recovery/$(date -u +%Y%m%d-%H%M%S)"
+git switch --no-track -c "$RECOVERY_BRANCH" "$RELEASE_SHA"
+```
+
+Install dependencies, then stop and ask if the working tree is no longer clean:
+
+```bash
 yarn install
 ```
 
-Regenerate the release locally. The change files consumed by the failed run are still in the repo
-(their deletion was never committed), so beachball reproduces the same bumps and changelogs:
+### Step 4 — Resolve release settings
+
+Resolve `RELEASE_CONFIG` from `PIPELINE_YAML`'s `beachballConfig` value, including any parameter references. Do not use the repo's default Beachball config.
+
+Read the effective branch from `RELEASE_CONFIG` to verify `TARGET_BRANCH`:
 
 ```bash
-yarn beachball bump --config scripts/beachball/src/<release>.config.js
+yarn beachball config get branch --config "$RELEASE_CONFIG"
 ```
 
-Pick the config matching the failed pipeline:
+Compare the returned branch with `TARGET_BRANCH`, removing any remote prefix. If they differ, stop and ask the user to correct the branch input or selected pipeline. If the branch input changes, repeat Steps 1–3.
 
-| Release        | Config                                                   | Pipeline                                     |
-| -------------- | -------------------------------------------------------- | -------------------------------------------- |
-| v8             | `scripts/beachball/src/release-v8.config.js`             | `azure-pipelines.release.yml`                |
-| v9 (vNext)     | `scripts/beachball/src/release-vNext.config.js`          | `azure-pipelines.release-vnext.yml`          |
-| web-components | `scripts/beachball/src/release-web-components.config.js` | `azure-pipelines.release.web-components.yml` |
-| headless       | `scripts/beachball/src/release-headless.config.js`       | `azure-pipelines.release.headless.yml`       |
-| tools          | `scripts/beachball/src/release-tools.config.js`          | `azure-pipelines.release.tools.yml`          |
+When available, also compare `SOURCE_BRANCH` with `TARGET_BRANCH`, ignoring the `refs/heads/` prefix. Clarify mismatches, and stop if the command fails or the branch is invalid or ambiguous.
 
-`beachball bump` only writes files — it does **not** commit, tag or push. Tagging and pushing live
-exclusively in beachball's `bumpAndPush`, which is reachable only from the `publish` command.
-Verified empirically against `3.0.0-alpha.7`: a full `bump` run changed 123 files and created 0 tags,
-0 commits and 0 branches.
+For `bump` mode:
 
-It does **not** run the `precommit` hook either (that also only runs on the push path), so apply the
-same fixups a real release would. Keep this in sync with `hooks.precommit` in
-[scripts/beachball/src/shared.config.ts](../../../scripts/beachball/src/shared.config.ts):
+- With pipeline metadata, verify that `RELEASE_SHA` is an ancestor of `TARGET_REF`; stop if the check fails.
+- Record pipeline-supplied `beachball publish` option overrides in `PIPELINE_YAML`, expanding parameters and in-repo template references.
+
+### Step 5 — Diagnose (read-only)
+
+For `sync` mode, skip to Step 6.
+
+For `bump`, compare versions at `TARGET_REF` with current npm dist-tags to identify missing published versions or a previously repaired version mismatch:
 
 ```bash
-yarn nx g @fluentui/workspace-plugin:dependency-mismatch
-yarn nx g @fluentui/workspace-plugin:normalize-package-dependencies
-yarn install --mode=update-lockfile
+node -r ./scripts/ts-node/src/register ./scripts/executors/src/check-release-sync.ts --ref "$TARGET_REF" --config "$RELEASE_CONFIG" --remote "$REMOTE"
 ```
 
-Expect `bump` to consume **more change files than it bumps packages**. `type: "none"` change files
-are deleted without producing a version bump — that is normal, and matches what a real release does.
+Package versions and package Beachball settings come from `TARGET_REF`; `RELEASE_CONFIG` is loaded from the working tree and assumed unchanged. The diagnostic warns if the ref differs from `HEAD` and skips unreadable packages with a warning.
 
-**Verify before committing.** Re-run the sync check against the working tree:
+Use `--json` for parsing or `--check-tags` to report missing Git release tags on `REMOTE`. Tag findings are informational.
+
+<!-- prettier-ignore -->
+| Status | Meaning and action |
+| ------ | ------------------ |
+| `in-sync` | Versions match; no mismatch to recover. |
+| `npm-ahead` | npm's version is newer; check against the release being recovered. |
+| `repo-ahead` | Repo is newer; informational, possibly unreleased work. |
+| `unpublished` | Package or selected dist-tag is absent; informational, will be published with the next release. |
+| `error` | Lookup failed, registry metadata was malformed, or a package or npm version was invalid. |
+
+If any packages have `error` status, stop, resolve the failures and rerun the diagnostic. Warnings about skipped packages or configuration assumptions are not `error` results.
+
+After reviewing the pipeline evidence and diagnostic results, stop and report no further recovery is needed if explicit evidence shows this run was already recovered (for example, another recovery PR was merged into `TARGET_BRANCH`). Matching versions alone are insufficient; if uncertain, continue to approval and the replay and verification in Steps 7–8.
+
+### Step 6 — Present the plan and get approval
+
+For either mode, present a plan containing:
+
+- `RECOVERY_MODE` and why it applies: pipeline evidence (`PIPELINE_URL`, failed step, known cause and any repairs) or the user's explicit no-URL fallback choice. For fallback `bump`, include their confirmation of successful publication.
+- `REMOTE`, `TARGET_REF`, `RELEASE_SHA` and `RELEASE_CONFIG`.
+- The exact bump or sync command using `RELEASE_CONFIG`, including resolved pipeline versioning overrides from Step 4.
+- For `bump`, diagnostic results and a table of version differences: package, version at `TARGET_REF` and selected npm dist-tag version.
+- Verification, recovery commit, integration with `TARGET_REF` only if required, change-file commit and recovery PR. Exclude publishing and Git tag creation.
+- For `sync`, explain that original change files remain and another release is needed after the PR merges.
+
+Explain that Steps 7–8 will run the command, determine whether it produces changes and verify the full change set. Do not require a complete change inventory before approval.
+
+Explicitly ask the user to approve the plan or cancel before further steps.
+
+### Step 7 — Apply recovery
+
+Only after Step 6's approval, run the approved Beachball command for `RECOVERY_MODE`, using `RELEASE_CONFIG` and approved pipeline overrides.
+
+In both modes, derive the package scope from `RELEASE_CONFIG` and any approved scope overrides, not packing logs or artifacts.
+
+Use the Step 3 recovery branch; do not create another. Verify that it is still checked out, the working tree is clean and `HEAD` equals `RELEASE_SHA`. Stop and ask about intervening commits or edits rather than discarding them.
+
+#### Bump mode
+
+Run `beachball bump`, including the pipeline versioning overrides from Step 4 and disabling automatic fetching:
 
 ```bash
-node -r ./scripts/ts-node/src/register ./scripts/executors/src/check-release-sync.ts --remote "$REMOTE"
+yarn beachball bump --config "$RELEASE_CONFIG" --no-fetch
 ```
 
-Every previously `npm-ahead` package must now be `in-sync`. If any version overshoots npm, extra
-change files landed after the failed release, so a plain replay is not correct — stop, report the
-mismatch, and let the user decide. Never hand-edit versions to force a match.
+Do **not** run `beachball sync` first or add change files from after `RELEASE_SHA`: either can change the replay.
 
-**Satisfy `beachball check`.** A real release pushes straight to `master` and never faces PR
-validation, but a recovery PR does. The `change-files` job in
-[.github/workflows/check-packages.yml](../../../.github/workflows/check-packages.yml) runs
-`beachball check`, sees the bumped `package.json` files as changed packages, and fails with
-`ERROR: Change files are needed!` — because the replay just consumed every change file that covered
-them.
-
-Generate `type: none` change files to cover exactly those packages:
+Since `bump` does not run Beachball's `precommit` hook, run it from the selected config; do not run `prepublish`:
 
 ```bash
-yarn beachball change --type none --no-commit \
-  --message "release recovery: versions already published to npm by the failed pipeline"
-yarn beachball check
+node -e 'require(require("path").resolve(process.argv[1])).hooks.precommit(process.cwd())' "$RELEASE_CONFIG"
 ```
 
-`--type none` is the correct type: the next release consumes these files without bumping a version
-or writing a `CHANGELOG.md` entry. They leave only a `"none"` entry in `CHANGELOG.json`, which is a
-useful audit trail of the recovery. Verified empirically on `3.0.0-alpha.7`: a follow-up `bump` with
-38 such files produced 0 `package.json` and 0 `CHANGELOG.md` changes.
+Check the output logs for errors. Stop and resolve any failure before proceeding.
 
-Do not skip this because a past recovery PR passed without it. [PR #36364](https://github.com/microsoft/fluentui/pull/36364)
-did, but only by coincidence — unrelated change files had accumulated for the same packages in the
-meantime, and beachball reported `Your local repository already has change files for these packages`.
-That is not a property you can rely on.
+#### Sync mode
 
-Commit and open a PR. Stage explicitly rather than with `git add -A`, so unrelated untracked files in
-the user's tree are not swept into a release commit:
+Run `beachball sync` with `RELEASE_CONFIG`, overriding the registry to use public npm:
 
 ```bash
-git add -u          # bumps, changelogs, lockfile, consumed change files
-git add change/     # the new type:none change files
-git commit -m "release: applying package updates (manual recovery)"
-git push "$PUSH_REMOTE" HEAD
-gh pr create --repo microsoft/fluentui --base master \
-  --title "release: applying package updates (manual recovery)" \
-  --body-file "$PR_BODY_FILE"
+yarn beachball sync --config "$RELEASE_CONFIG" --registry https://registry.npmjs.org --no-fetch --verbose
 ```
 
-Let the `precommit` git hook run — do not pass `--no-verify`. The manual fixups above replace
-beachball's `precommit` hook, not the repository's.
+Do not run `bump` or use `--force`. `sync` moves versions forward to match npm and updates in-repo dependency ranges and supported lockfiles. It does not publish, update changelogs, consume change files, create Git tags or commit.
 
-The PR body must state which pipeline failed and that the packages are already on npm.
+Check the sync output for `Failed to get or parse npm info`. If present, stop and resolve the registry lookup failure, even if sync succeeded or produced no changes.
 
-### Step 6 — Restore and report
+### Step 8 — Verify and commit recovery
+
+Continue to Steps 9–11 only after verifying and committing the recovery changes.
+
+#### Verify
+
+Review the recovery diff and identify changed packages and their resulting versions.
+
+- For `bump`, verify every changed, publishable version exists in the public npm registry: `npm view "$PACKAGE@$VERSION" version --registry https://registry.npmjs.org --json`. Record intentional non-publishing exclusions separately. Review dependency ranges, changelogs and change-file deletions for unexpected changes. Consumed `type: none` files do not bump versions, so more change files may be deleted than packages are bumped.
+- For `sync`, verify each changed package version against its effective npm dist-tag on public npm. Unpublished packages and newer local versions may remain unchanged.
+
+For either mode, record the verified package/version set for the PR and integration checks. Stop on any mismatch or required registry lookup failure; never hand-edit versions to force agreement. If there are no changes, report that there is nothing to commit; do not manufacture a recovery.
+
+#### Commit
+
+Stage only reviewed recovery files, including any newly generated files. Keep repository git hooks enabled for all commits; the bump mode's manual fixups replace Beachball's hook, not the repository's:
 
 ```bash
-git switch "$START_REF"
-yarn install
+git commit -m "release: applying package updates (manual recovery)" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-The reinstall matters: the recovery branch rewrote `yarn.lock`, so the restored branch is left with
-out-of-date `node_modules` otherwise.
+### Step 9 — Integrate only if required
 
-Report:
+A recovery branch starting at `RELEASE_SHA` does not require rebasing onto the latest target. Integrate with `TARGET_REF` only to resolve PR merge conflicts; otherwise proceed to Step 10 with the verified recovery commit.
 
-- Packages recovered, with repo and npm versions.
-- Recovery PR URL.
-- Anything skipped, with the reason.
-- A reminder to fix the underlying cause — usually rotating the GitHub PAT in the
-  `Github and NPM secrets` variable group — since the next release fails identically otherwise.
+If integration is required, fetch `TARGET_BRANCH` from `REMOTE`, then rebase the recovery commit onto `TARGET_REF`:
 
-## Guardrails
+```bash
+git fetch "$REMOTE" "refs/heads/$TARGET_BRANCH:refs/remotes/$REMOTE/$TARGET_BRANCH"
+git rebase --onto "$TARGET_REF" "$RELEASE_SHA" "$RECOVERY_BRANCH"
+```
 
-- Always diagnose and obtain approval before mutating anything.
-- Never unpublish, deprecate or re-publish an npm package to "fix" a mismatch. npm is the source of
-  truth; the repository moves to match it.
-- Never hand-edit versions to force agreement with npm. Regenerate with beachball so changelogs and
-  dependency ranges stay consistent, and stop if the result disagrees.
-- Never commit directly to `master`; always go through a PR.
-- Never bypass PR validation to land a recovery. Make `beachball check` pass with `type: none` change
-  files rather than merging with an admin override or weakening the `change-files` job.
-- Never `git add -A`. The user's tree may hold unrelated untracked work, and a release commit must not
-  carry it.
-- Never create or push release tags as part of recovery. They would point at a commit the release was
-  not built from, and a single release spans dozens of packages.
-- Never assume `origin` points at `microsoft/fluentui` — resolve the remote explicitly.
-- Never trust a diagnosis made against a stale checkout; always compare against the fetched release
-  branch.
-- Never request or print a GitHub or npm token.
-- Do not proceed when the working tree has uncommitted changes.
+Do not rerun `beachball bump` or `beachball sync`. On conflicts, stop and ask rather than automatically resolving generated files. Preserve newer target-branch changes. If `TARGET_REF` contains newer released versions of packages being recovered, stop and ask whether recovery is still needed; do not overwrite those versions.
+
+After a successful rebase, always run `yarn install`. Review resulting tracked-file changes, revalidate recovery changes affected by integration using Step 8's checks, and commit necessary recovery updates.
+
+### Step 10 — Generate change files and submit the PR
+
+Generate and commit `type: none` change files for the recovery using `RELEASE_CONFIG`. These satisfy PR checks without causing version bumps or changelog entries.
+
+```bash
+yarn beachball change --config "$RELEASE_CONFIG" --type none --no-commit --message "release recovery: versions already published to npm"
+git commit -m "chore: add release recovery validation files" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
+```
+
+Prepare `PR_BODY_FILE` using the repo's PR template. Include `RECOVERY_MODE`, `PIPELINE_URL` if available, `RELEASE_SHA`, root cause and resolution, and registry verification results. For metadata-based `bump`, include Step 2's publication evidence; without metadata, disclose the unverified source and cause.
+
+Confirm the working tree is clean, then push and open the PR against `TARGET_BRANCH`:
+
+```bash
+git push "$REMOTE" HEAD
+gh pr create --repo microsoft/fluentui --base "$TARGET_BRANCH" --title "release: applying package updates (manual recovery)" --body-file "$PR_BODY_FILE"
+```
+
+### Step 11 — Report
+
+Leave the recovery branch checked out for review and report:
+
+- Recovery PR URL and `PIPELINE_URL`, if available.
+- Recovered packages and verified versions.
+- Root cause and resolution, or the unverified replay source and unknown cause.
+- Anything skipped or unverified, with reasons, and any separately approved follow-up.
+
+For `sync` mode, tell the user to start another normal release only after the recovery PR is merged and any underlying publish issue is addressed. Do not start that release as part of this skill.
