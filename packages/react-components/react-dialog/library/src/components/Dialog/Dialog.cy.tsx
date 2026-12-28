@@ -702,6 +702,93 @@ describe('Dialog', () => {
   });
 });
 
+describe('Several dialogs', () => {
+  [true, false].forEach(nested => {
+    it(`should keep the page locked until the last one is closed, ${nested ? 'nested' : 'side by side'}`, () => {
+      const Example = () => {
+        const [firstOpen, setFirstOpen] = React.useState(false);
+        const [secondOpen, setSecondOpen] = React.useState(false);
+        const second = (
+          <Dialog open={secondOpen}>
+            <DialogSurface>
+              <button id="close-second" onClick={() => setSecondOpen(false)}>
+                Close second
+              </button>
+            </DialogSurface>
+          </Dialog>
+        );
+
+        return (
+          <div style={{ height: 3000 }}>
+            <button id="open-first" onClick={() => setFirstOpen(true)}>
+              Open first
+            </button>
+            <Dialog open={firstOpen}>
+              <DialogSurface>
+                <button id="open-second" onClick={() => setSecondOpen(true)}>
+                  Open second
+                </button>
+                <button id="close-first" onClick={() => setFirstOpen(false)}>
+                  Close first
+                </button>
+                {nested && second}
+              </DialogSurface>
+            </Dialog>
+            {!nested && second}
+          </div>
+        );
+      };
+
+      mount(<Example />);
+      cy.get('#open-first').realClick();
+      cy.get('#open-second').realClick();
+      cy.get('#close-second').should('be.visible');
+      cy.get('html').should('have.css', 'overflow', 'visible clip');
+      cy.get('#close-second').realClick();
+      cy.get('#close-second').should('not.exist');
+      cy.get('html').should('have.css', 'overflow', 'visible clip');
+
+      cy.get('#close-first').realClick();
+      cy.get('#close-first').should('not.exist');
+      cy.get('html').should('not.have.css', 'overflow', 'visible clip');
+    });
+  });
+
+  it('should lock the page while a modal dialog is open in a non-modal one', () => {
+    const Example = () => {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <div style={{ height: 3000 }}>
+          <Dialog open modalType="non-modal">
+            <DialogSurface>
+              <button id="open" onClick={() => setOpen(true)}>
+                Open
+              </button>
+              <Dialog open={open}>
+                <DialogSurface>
+                  <button id="close" onClick={() => setOpen(false)}>
+                    Close
+                  </button>
+                </DialogSurface>
+              </Dialog>
+            </DialogSurface>
+          </Dialog>
+        </div>
+      );
+    };
+
+    mount(<Example />);
+    cy.get('#open').should('be.visible');
+    cy.get('html').should('not.have.css', 'overflow', 'visible clip');
+    cy.get('#open').realClick();
+    cy.get('#close').should('be.visible');
+    cy.get('html').should('have.css', 'overflow', 'visible clip');
+    cy.get('#close').realClick();
+    cy.get('#close').should('not.exist');
+    cy.get('html').should('not.have.css', 'overflow', 'visible clip');
+  });
+});
+
 const lorem = (
   <>
     {Array.from({ length: 10 }, (_, i) => (
