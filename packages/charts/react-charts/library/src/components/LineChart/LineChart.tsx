@@ -1986,77 +1986,74 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
       tickFormat,
     };
 
+    const chart = (
+      <CartesianChart
+        {...props}
+        chartTitle={_getChartTitle()}
+        points={points}
+        chartType={ChartTypes.LineChart}
+        calloutProps={calloutProps}
+        tickParams={tickParams}
+        legendBars={legendBars}
+        createYAxis={createNumericYAxis}
+        getmargins={_getMargins}
+        getMinMaxOfYAxis={_getNumericMinMaxOfY}
+        getGraphData={_initializeLineChartData}
+        xAxisType={_isXAxisDateType ? XAxisTypes.DateAxis : XAxisTypes.NumericAxis}
+        {...(_isScatterPolar ? { yMaxValue: 1, yMinValue: -1 } : {})}
+        getDomainNRangeValues={_getDomainNRangeValues}
+        createStringYAxis={createStringYAxis}
+        onChartMouseLeave={_dismissCallout}
+        onChartBlur={_dismissCallout}
+        enableFirstRenderOptimization={props.enablePerfOptimization && _firstRenderOptimization}
+        componentRef={cartesianChartRef}
+        children={(props: ChildProps) => {
+          _xAxisScale = props.xScale!;
+          _yScalePrimary = props.yScalePrimary!;
+          _yScaleSecondary = props.yScaleSecondary;
+          return (
+            <>
+              <g>
+                <line
+                  x1={0}
+                  y1={0}
+                  x2={0}
+                  y2={props.containerHeight}
+                  stroke={'#323130'}
+                  id={_verticalLine}
+                  visibility={'hidden'}
+                  strokeDasharray={'5,5'}
+                />
+                {props.optimizeLargeData ? (
+                  <rect id={_rectId} width={props.containerWidth} height={props.containerHeight} fill={'transparent'} />
+                ) : (
+                  <></>
+                )}
+                <g>
+                  {_renderedColorFillBars}
+                  {lines}
+                </g>
+                {eventAnnotationProps && (
+                  <EventsAnnotation
+                    {...eventAnnotationProps}
+                    scale={props.xScale!}
+                    chartYTop={margins.top! + eventLabelHeight}
+                    chartYBottom={props.containerHeight! - 35}
+                  />
+                )}
+              </g>
+            </>
+          );
+        }}
+      />
+    );
+
     return (
       <>
         {_isChartEmpty() && (
           <div id={_emptyChartId} role={'alert'} style={{ opacity: '0' }} aria-label={'Graph has no data to display'} />
         )}
-        {(!_isChartEmpty() || _axisLines.length > 0) && (
-          <CartesianChart
-            {...props}
-            chartTitle={_getChartTitle()}
-            points={points}
-            chartType={ChartTypes.LineChart}
-            calloutProps={calloutProps}
-            tickParams={tickParams}
-            legendBars={legendBars}
-            createYAxis={createNumericYAxis}
-            getmargins={_getMargins}
-            getMinMaxOfYAxis={_getNumericMinMaxOfY}
-            getGraphData={_initializeLineChartData}
-            xAxisType={_isXAxisDateType ? XAxisTypes.DateAxis : XAxisTypes.NumericAxis}
-            {...(_isScatterPolar ? { yMaxValue: 1, yMinValue: -1 } : {})}
-            getDomainNRangeValues={_getDomainNRangeValues}
-            createStringYAxis={createStringYAxis}
-            onChartMouseLeave={_dismissCallout}
-            onChartBlur={_dismissCallout}
-            enableFirstRenderOptimization={props.enablePerfOptimization && _firstRenderOptimization}
-            componentRef={cartesianChartRef}
-            children={(props: ChildProps) => {
-              _xAxisScale = props.xScale!;
-              _yScalePrimary = props.yScalePrimary!;
-              _yScaleSecondary = props.yScaleSecondary;
-              return (
-                <>
-                  <g>
-                    <line
-                      x1={0}
-                      y1={0}
-                      x2={0}
-                      y2={props.containerHeight}
-                      stroke={'#323130'}
-                      id={_verticalLine}
-                      visibility={'hidden'}
-                      strokeDasharray={'5,5'}
-                    />
-                    {props.optimizeLargeData ? (
-                      <rect
-                        id={_rectId}
-                        width={props.containerWidth}
-                        height={props.containerHeight}
-                        fill={'transparent'}
-                      />
-                    ) : (
-                      <></>
-                    )}
-                    <g>
-                      {_renderedColorFillBars}
-                      {lines}
-                    </g>
-                    {eventAnnotationProps && (
-                      <EventsAnnotation
-                        {...eventAnnotationProps}
-                        scale={props.xScale!}
-                        chartYTop={margins.top! + eventLabelHeight}
-                        chartYBottom={props.containerHeight! - 35}
-                      />
-                    )}
-                  </g>
-                </>
-              );
-            }}
-          />
-        )}
+        {(!_isChartEmpty() || _axisLines.length > 0) && chart}
       </>
     );
   },
