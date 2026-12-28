@@ -268,10 +268,14 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
 
   const showDatePickerPopup = React.useCallback((): void => {
     if (!open && !props.disabled) {
+      // The calendar opens at the typed date
+      if (allowTextInput && formattedDate) {
+        validateTextInput();
+      }
       preventNextFocusOpeningPicker();
       setOpen(true);
     }
-  }, [open, preventNextFocusOpeningPicker, props.disabled, setOpen]);
+  }, [allowTextInput, formattedDate, open, preventNextFocusOpeningPicker, props.disabled, setOpen, validateTextInput]);
 
   /**
    * Callback for closing the calendar callout
@@ -300,7 +304,8 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
   );
 
   const onInputBlur: React.FocusEventHandler<HTMLInputElement> = (ev): void => {
-    // The calendar that takes the focus when it opens is not a reason to validate the text. That happens when it closes.
+    // The calendar that takes the focus when it opens is not a reason to validate the text again, or to report an empty
+    // field before a date is picked. That happens when it closes.
     if (elementContains(popupRef.current, ev.relatedTarget)) {
       setIsValidationDue(true);
     } else {
@@ -327,7 +332,6 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
           ev.preventDefault();
           ev.stopPropagation();
           if (!open) {
-            validateTextInput();
             showDatePickerPopup();
           } else {
             // When DatePicker allows input date string directly,
@@ -357,7 +361,7 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
           break;
       }
     },
-    [calendarDismissed, dismissDatePickerPopup, open, props.allowTextInput, showDatePickerPopup, validateTextInput],
+    [calendarDismissed, dismissDatePickerPopup, open, props.allowTextInput, showDatePickerPopup],
   );
 
   const onInputFocus: React.FocusEventHandler<HTMLInputElement> = React.useCallback((): void => {

@@ -117,13 +117,34 @@ describe('DatePicker', () => {
     expect(onSelectDate).toHaveBeenCalledTimes(1);
   });
 
-  it('should validate an empty required input when the calendar closes and not when it opens', () => {
+  it.each(['click', 'ArrowDown', 'Enter'])('should open the calendar at the typed date (%s)', how => {
+    const onSelectDate = jest.fn();
+    const result = render(<DatePicker allowTextInput onSelectDate={onSelectDate} />);
+    const input = result.getByRole('combobox');
+    // With React 17, the effects of the first render can run as late as the next one, and one of them writes the text
+    result.rerender(<DatePicker allowTextInput onSelectDate={onSelectDate} />);
+
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: '1/2/2026' } });
+    if (how === 'click') {
+      fireEvent.click(input);
+    } else {
+      fireEvent.keyDown(input, { key: how });
+    }
+
+    expect(queryByRoleDialog(result)!.textContent).toContain('January 2026');
+    expect(document.activeElement!.textContent).toBe('2');
+    expect(onSelectDate).toHaveBeenCalledTimes(1);
+    expect(onSelectDate).toHaveBeenCalledWith(new Date(2026, 0, 2));
+  });
+
+  it.each(['ArrowDown', 'Enter'])('should validate an empty required input when the calendar closes (%s)', key => {
     const onValidationResult = jest.fn();
     const result = render(<DatePicker allowTextInput required onValidationResult={onValidationResult} />);
     const input = result.getByRole('combobox');
 
     act(() => input.focus());
-    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key });
     expect(queryByRoleDialog(result)!.contains(document.activeElement)).toBe(true);
     expect(onValidationResult).not.toHaveBeenCalled();
 
