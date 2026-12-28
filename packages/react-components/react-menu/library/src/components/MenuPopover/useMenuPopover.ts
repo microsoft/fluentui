@@ -54,17 +54,14 @@ export const useMenuPopoverBase_unstable = (props: MenuPopoverProps, ref: React.
         // Needs to trigger on mouseover to support keyboard + mouse together
         // i.e. keyboard opens submenus while cursor is still on the parent
         node.addEventListener('mouseover', e => {
-          if (canDispatchCustomEventRef.current) {
+          // A mouse that comes from outside always dispatches the event, even within the throttle time
+          if (canDispatchCustomEventRef.current || !node.contains(e.relatedTarget as Node | null)) {
             canDispatchCustomEventRef.current = false;
             dispatchMenuEnterEvent(popoverRef.current as HTMLElement, e);
             setThrottleTimeout(() => {
               canDispatchCustomEventRef.current = true;
             }, 250);
           }
-        });
-        // A mouse that comes back always dispatches the event, even within the throttle time
-        node.addEventListener('mouseleave', () => {
-          canDispatchCustomEventRef.current = true;
         });
       }
     },
