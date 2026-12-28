@@ -2634,7 +2634,9 @@ export const transformPlotlyJsonToHeatmapProps = (
     : defaultDomain;
 
   const rangeValuesForColorScale: string[] = Array.isArray(colorscale)
-    ? (colorscale as Array<[number, string]>).map(arr => arr[1])
+    ? (colorscale as Array<[number, string]>).map(
+        (arr, index) => getValidColor(arr[1]) ?? defaultRange[index % defaultRange.length],
+      )
     : defaultRange;
 
   return {

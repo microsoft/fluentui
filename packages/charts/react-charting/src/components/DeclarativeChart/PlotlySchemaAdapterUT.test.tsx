@@ -32,6 +32,7 @@ import {
   SINGLE_REPEAT,
 } from './PlotlySchemaAdapter';
 import { getColor, getSchemaColors } from './PlotlyColorAdapter';
+import { DataVizPalette, getColorFromToken } from '../../utilities/colors';
 import type { PlotlySchema } from '@fluentui/chart-utilities';
 import {
   getValidColor,
@@ -1082,6 +1083,48 @@ describe('transform Plotly Json To chart Props', () => {
     expect(
       transformPlotlyJsonToHeatmapProps(plotlySchema, false, { current: colorMap }, 'default', true),
     ).toMatchSnapshot();
+  });
+
+  test.each([
+    { source: 'trace', type: 'heatmap', wrap: (colorscale: unknown) => ({ trace: { colorscale } }) },
+    { source: 'layout', type: 'heatmap', wrap: (colorscale: unknown) => ({ layout: { colorscale } }) },
+    {
+      source: 'coloraxis',
+      type: 'heatmap',
+      wrap: (colorscale: unknown) => ({ layout: { coloraxis: { colorscale } } }),
+    },
+    {
+      source: 'template layout',
+      type: 'heatmap',
+      wrap: (sequential: unknown) => ({ layout: { template: { layout: { colorscale: { sequential } } } } }),
+    },
+    {
+      source: 'histogram2d template',
+      type: 'histogram2d',
+      wrap: (colorscale: unknown) => ({ layout: { template: { data: { histogram2d: [{ colorscale }] } } } }),
+    },
+  ])('transformPlotlyJsonToHeatmapProps - validates $source colorscale colors', ({ type, wrap }) => {
+    const colorscale = [
+      [0, '#336699'],
+      [0.5, 'not-a-color'],
+      [1, 'rgba(1, 2, 3, 0.5)'],
+    ];
+    const { trace, layout }: { trace?: object; layout?: object } = wrap(colorscale);
+    const data = type === 'heatmap' ? { x: ['a', 'b'], y: ['c'], z: [[1, 2]] } : { x: [1, 1, 2], y: [1, 2, 2] };
+    const plotlySchema = { data: [{ type, ...data, ...trace }], layout: { ...layout } } as unknown as PlotlySchema;
+
+    const { rangeValuesForColorScale } = transformPlotlyJsonToHeatmapProps(
+      plotlySchema,
+      false,
+      { current: new Map() },
+      'default',
+    );
+
+    expect(rangeValuesForColorScale).toEqual([
+      '#336699',
+      getColorFromToken(DataVizPalette.color2),
+      'rgba(1, 2, 3, 0.5)',
+    ]);
   });
 
   test('transformPlotlyJsonToHeatmapProps - Should throw an error when we pass invalid data', () => {
