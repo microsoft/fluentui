@@ -61,14 +61,14 @@
       "baseline": "low",
       "baselineLowDate": "2026-12-08",
       "baselineHighDate": null,
-      "partial": false,
-      "representativeBaseline": null,
-      "representativeBaselineLowDate": null,
+      "partial": true,
+      "representativeBaseline": "low",
+      "representativeBaselineLowDate": "2026-01-13",
       "support": {
-        "chrome": "157",
-        "edge": "157",
-        "firefox": "162",
-        "safari": "27"
+        "chrome": "125",
+        "edge": "125",
+        "firefox": "147",
+        "safari": "26"
       }
     },
     "anchor-name": {

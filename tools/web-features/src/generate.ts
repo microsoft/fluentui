@@ -131,13 +131,13 @@ export function normalizeFeature(
     };
   }
 
-  const hasAggregateSupport = Boolean(status.support && Object.keys(status.support).length > 0);
-
   let support = status.support;
   let representativeBaseline: Baseline | null = null;
   let representativeBaselineLowDate: string | null = null;
 
-  if (!hasAggregateSupport && request.representativeCompatKey) {
+  // A requested representative key always wins: aggregate support covers every sub-feature of the group, including
+  // ones we don't use, so it can raise the minimum versions.
+  if (request.representativeCompatKey) {
     const compat = status.by_compat_key && status.by_compat_key[request.representativeCompatKey];
 
     if (!compat) {
@@ -157,7 +157,7 @@ export function normalizeFeature(
     baseline: status.baseline as Baseline,
     baselineLowDate: status.baseline_low_date || null,
     baselineHighDate: status.baseline_high_date || null,
-    partial: !hasAggregateSupport && Boolean(request.representativeCompatKey),
+    partial: Boolean(request.representativeCompatKey),
     representativeBaseline,
     representativeBaselineLowDate,
     support: pickBrowsers(support, browsers),
