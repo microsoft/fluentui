@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: Tooltip leaves an Escape from inside a modal surface that does not hold it to that surface",
+  "packageName": "@fluentui/react-tooltip",
+  "email": "171317405+jakesalvesen@users.noreply.github.com",
+  "dependentChangeType": "patch"
+}
