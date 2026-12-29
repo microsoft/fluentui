@@ -91,6 +91,13 @@ export class BaseTextArea extends FASTElement {
   protected defaultSlottedNodesChanged() {
     Updates.enqueue(() => {
       const next = this.getContent();
+
+      // A move in the DOM empties the nodes and fills them again. Only new content may replace the value.
+      if (!this.$fastController.isConnected || next === this.slottedContent) {
+        return;
+      }
+
+      this.slottedContent = next;
       this.defaultValue = next;
       this.value = next;
     });
@@ -118,6 +125,8 @@ export class BaseTextArea extends FASTElement {
   }
 
   private userInteracted = false;
+
+  private slottedContent = '';
 
   private autoSizerObserver?: ResizeObserver;
 
@@ -414,14 +423,16 @@ export class BaseTextArea extends FASTElement {
         return;
       }
 
+      // Only the first connection sets up the value, so a move in the DOM keeps it.
       const preConnect = this.preConnectControlEl;
-      const content = this.getContent();
+      if (preConnect) {
+        this.defaultValue = this.getContent() || preConnect.defaultValue;
+        this.value = preConnect.value || this.defaultValue;
+        this.preConnectControlEl = null;
+      }
 
-      this.defaultValue = content || preConnect?.defaultValue || '';
-      this.value = preConnect?.value || this.defaultValue;
       this.setFormValue(this.value);
       this.setValidity();
-      this.preConnectControlEl = null;
 
       this.maybeCreateAutoSizerEl();
       maybeSetAutoFocus(this);
