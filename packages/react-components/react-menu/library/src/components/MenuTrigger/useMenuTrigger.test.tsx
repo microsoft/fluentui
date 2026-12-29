@@ -2,7 +2,8 @@ import * as React from 'react';
 import { renderHook } from '@testing-library/react-hooks';
 import * as ReactSharedContexts from '@fluentui/react-shared-contexts';
 import { getReactElementRef } from '@fluentui/react-utilities';
-import { useMenuTrigger_unstable } from './useMenuTrigger';
+import { useMenuTrigger_unstable, useMenuTriggerBase_unstable } from './useMenuTrigger';
+import { MENU_SAFEZONE_TIMEOUT_EVENT } from '../../utils/useOnMenuSafeZoneTimeout';
 import { MenuProvider } from '../../contexts/menuContext';
 import { MenuListProvider } from '../../contexts/menuListContext';
 import type { MenuContextValue } from '../../contexts/menuContext';
@@ -845,6 +846,65 @@ describe('useMenuTrigger_unstable', () => {
       } as Partial<React.MouseEvent>);
       props.onMouseMove(event);
       props.onMouseLeave(event);
+
+      expect(setOpen).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('safe zone timeout', () => {
+    const renderSubmenuTrigger = (useHook: (props: MenuTriggerProps) => MenuTriggerState) => {
+      const setOpen = jest.fn();
+      const { wrapper } = makeWrapper({ menu: { openOnHover: true, isSubmenu: true, setOpen } });
+      const { result } = renderHook(() => useHook({ children: <button>trigger</button> } as MenuTriggerProps), {
+        wrapper,
+      });
+      const element = document.createElement('button');
+      const ref = getReactElementRef(result.current.children) as React.RefCallback<HTMLElement>;
+      ref(element);
+
+      const props = () =>
+        getChildProps<{
+          onMouseMove: (e: React.MouseEvent) => void;
+          onMouseOver: (e: React.MouseEvent) => void;
+        }>(result.current);
+
+      return { setOpen, element, props };
+    };
+
+    it('opens a submenu immediately on mouse over after the safe zone timed out over the trigger', () => {
+      const { setOpen, element, props } = renderSubmenuTrigger(useMenuTrigger_unstable);
+
+      element.dispatchEvent(new Event(MENU_SAFEZONE_TIMEOUT_EVENT));
+      props().onMouseOver(buildMouseEvent());
+
+      expect(setOpen).toHaveBeenCalledTimes(1);
+      expect(setOpen).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ open: true, ignoreHoverDelay: true, type: 'menuTriggerMouseEnter' }),
+      );
+
+      // the safe zone flag is consumed by the first mouse over
+      setOpen.mockClear();
+      props().onMouseOver(buildMouseEvent());
+      expect(setOpen).not.toHaveBeenCalled();
+    });
+
+    it('prefers the hover delay once the mouse has moved over the trigger', () => {
+      const { setOpen, element, props } = renderSubmenuTrigger(useMenuTrigger_unstable);
+
+      props().onMouseMove(buildMouseEvent());
+      element.dispatchEvent(new Event(MENU_SAFEZONE_TIMEOUT_EVENT));
+      setOpen.mockClear();
+      props().onMouseOver(buildMouseEvent());
+
+      expect(setOpen).toHaveBeenCalledWith(expect.anything(), expect.not.objectContaining({ ignoreHoverDelay: true }));
+    });
+
+    it('is not handled by useMenuTriggerBase_unstable', () => {
+      const { setOpen, element, props } = renderSubmenuTrigger(useMenuTriggerBase_unstable);
+
+      element.dispatchEvent(new Event(MENU_SAFEZONE_TIMEOUT_EVENT));
+      props().onMouseOver(buildMouseEvent());
 
       expect(setOpen).not.toHaveBeenCalled();
     });

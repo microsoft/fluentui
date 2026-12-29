@@ -6,7 +6,7 @@ import { slot } from '@fluentui/react-utilities';
 import type { MenuItemLinkProps, MenuItemLinkState } from './MenuItemLink.types';
 import { useMenuItem_unstable } from '../MenuItem/useMenuItem';
 import { useMenuItemBase_unstable } from '../MenuItem/useMenuItemBase';
-import type { MenuItemProps } from '../MenuItem/MenuItem.types';
+import type { MenuItemProps, MenuItemState } from '../MenuItem/MenuItem.types';
 
 /**
  * Create the state required to render MenuItemLink.
@@ -22,32 +22,7 @@ export const useMenuItemLink_unstable = (
   ref: React.Ref<HTMLAnchorElement>,
 ): MenuItemLinkState => {
   // casting because the root slot changes from div to a
-  const baseState = useMenuItem_unstable(props as MenuItemProps, null);
-  // FIXME: casting because the root slot changes from div to a,
-  // ideal solution would be to extract common logic from useMenuItem_unstable root
-  // and use it in both without assuming element type
-  const _props = {
-    ...getAnchorProps(props),
-    ...(baseState.root as ExtractSlotProps<Slot<'a'>>),
-    ref,
-    tabIndex: props.tabIndex,
-  };
-
-  return {
-    ...baseState,
-    components: {
-      // eslint-disable-next-line @typescript-eslint/no-deprecated
-      ...baseState.components,
-      root: 'a',
-    },
-    root: slot.always(
-      {
-        role: 'menuitem',
-        ..._props,
-      },
-      { elementType: 'a' },
-    ),
-  };
+  return toMenuItemLinkState(props, ref, useMenuItem_unstable(props as MenuItemProps, null));
 };
 
 /**
@@ -61,7 +36,20 @@ export const useMenuItemLinkBase_unstable = (
   props: MenuItemLinkProps,
   ref: React.Ref<HTMLAnchorElement>,
 ): MenuItemLinkState => {
-  const baseState = useMenuItemBase_unstable(props as MenuItemProps, null);
+  return toMenuItemLinkState(props, ref, useMenuItemBase_unstable(props as MenuItemProps, null));
+};
+
+/**
+ * Turns MenuItem state into MenuItemLink state by rendering its root as an anchor.
+ */
+const toMenuItemLinkState = (
+  props: MenuItemLinkProps,
+  ref: React.Ref<HTMLAnchorElement>,
+  baseState: MenuItemState,
+): MenuItemLinkState => {
+  // FIXME: casting because the root slot changes from div to a,
+  // ideal solution would be to extract common logic from useMenuItem_unstable root
+  // and use it in both without assuming element type
   const _props = {
     ...getAnchorProps(props),
     ...(baseState.root as ExtractSlotProps<Slot<'a'>>),

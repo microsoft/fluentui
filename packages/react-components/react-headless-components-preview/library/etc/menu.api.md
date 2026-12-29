@@ -52,7 +52,7 @@ import { MenuTriggerChildProps } from '@fluentui/react-menu';
 import { MenuTriggerProps } from '@fluentui/react-menu';
 import { MenuTriggerState } from '@fluentui/react-menu';
 import { PositioningShorthand } from '@fluentui/react-positioning';
-import * as React_2 from 'react';
+import type * as React_2 from 'react';
 import { renderMenuDivider_unstable as renderMenuDivider } from '@fluentui/react-menu';
 import { renderMenuGroup_unstable as renderMenuGroup } from '@fluentui/react-menu';
 import { renderMenuGroupHeader_unstable as renderMenuGroupHeader } from '@fluentui/react-menu';

@@ -23,13 +23,16 @@ import type { MenuPopoverProps, MenuPopoverState } from './MenuPopover.types';
  * `@fluentui/react-motion` ref-forwarding APIs internally; the wrapper
  * `useMenuPopover_unstable` layers those on top.
  *
+ * Also does not forward the context `safeZone` or dispatch the throttled `MENU_ENTER_EVENT`
+ * on `mouseover`; both live in `useMenuPopover_unstable`, so consumers of this hook that need
+ * safe-zone or nested-menu mouse-enter handling must provide their own.
+ *
  * @param props - props from this instance of MenuPopover
  * @param ref - reference to root HTMLElement of MenuPopover
  */
 export const useMenuPopoverBase_unstable = (props: MenuPopoverProps, ref: React.Ref<HTMLElement>): MenuPopoverState => {
   'use no memo'; // justified: compiler would optimize useMenuPopoverBase_unstable — manual opt-out to preserve runtime behavior
 
-  const safeZone = useMenuContext_unstable(context => context.safeZone);
   const popoverRef = useMenuContext_unstable(context => context.menuPopoverRef);
   const setOpen = useMenuContext_unstable(context => context.setOpen);
   const open = useMenuContext_unstable(context => context.open);
@@ -39,37 +42,8 @@ export const useMenuPopoverBase_unstable = (props: MenuPopoverProps, ref: React.
   const isSubmenu = useIsSubmenu();
   const shouldCloseOnArrowLeft = useMenuListContext_unstable(ctx => ctx.shouldCloseOnArrowLeft ?? true);
 
-  const canDispatchCustomEventRef = React.useRef(true);
-  const [setThrottleTimeout, clearThrottleTimeout] = useTimeout();
-
   const { dir } = useFluent();
   const CloseArrowKey = dir === 'ltr' ? ArrowLeft : ArrowRight;
-
-  // use DOM listener since react events propagate up the react tree
-  // no need to do `contains` logic as menus are all positioned in different portals
-  const mouseOverListenerCallbackRef = React.useCallback(
-    (node: HTMLElement) => {
-      if (node) {
-        // Dispatches the custom menu mouse enter event with throttling
-        // Needs to trigger on mouseover to support keyboard + mouse together
-        // i.e. keyboard opens submenus while cursor is still on the parent
-        node.addEventListener('mouseover', e => {
-          if (canDispatchCustomEventRef.current) {
-            canDispatchCustomEventRef.current = false;
-            dispatchMenuEnterEvent(popoverRef.current as HTMLElement, e);
-            setThrottleTimeout(() => {
-              canDispatchCustomEventRef.current = true;
-            }, 250);
-          }
-        });
-      }
-    },
-    [popoverRef, setThrottleTimeout],
-  );
-
-  React.useEffect(() => {
-    return () => clearThrottleTimeout();
-  }, [clearThrottleTimeout]);
 
   const inline = useMenuContext_unstable(context => context.inline) ?? false;
   const mountNode = useMenuContext_unstable(context => context.mountNode);
@@ -81,7 +55,7 @@ export const useMenuPopoverBase_unstable = (props: MenuPopoverProps, ref: React.
       // FIXME:
       // `ref` is wrongly assigned to be `HTMLElement` instead of `HTMLDivElement`
       // but since it would be a breaking change to fix it, we are casting ref to it's proper type
-      ref: useMergedRefs(ref, popoverRef, mouseOverListenerCallbackRef) as React.Ref<HTMLDivElement>,
+      ref: useMergedRefs(ref, popoverRef) as React.Ref<HTMLDivElement>,
     },
     { elementType: 'div' },
   );
@@ -116,7 +90,6 @@ export const useMenuPopoverBase_unstable = (props: MenuPopoverProps, ref: React.
   return {
     inline,
     mountNode,
-    safeZone,
     components: { root: 'div' },
     root: rootProps,
   };
@@ -127,6 +100,10 @@ export const useMenuPopoverBase_unstable = (props: MenuPopoverProps, ref: React.
  *
  * The returned state can be modified with hooks such as useMenuPopoverStyles_unstable,
  * before being passed to renderMenuPopover_unstable.
+ *
+ * Composes with `useMenuPopoverBase_unstable` and layers on Tabster focus restoration, motion ref
+ * forwarding, the menu context `safeZone`, and the throttled `MENU_ENTER_EVENT` dispatched on
+ * `mouseover` of the popover root (used by nested menus).
  *
  * @param props - props from this instance of MenuPopover
  * @param ref - reference to root HTMLElement of MenuPopover
@@ -144,14 +121,70 @@ export const useMenuPopover_unstable = (props: MenuPopoverProps, ref: React.Ref<
   const tabsterAttributes = useMergedTabsterAttributes_unstable(restoreFocusSourceAttributes, ignoreEscapeKeyAttribute);
 
   const motionRef = useMotionForwardedRef();
+  const safeZone = useMenuContext_unstable(context => context.safeZone);
+  const popoverRef = useMenuContext_unstable(context => context.menuPopoverRef);
+
+  const canDispatchCustomEventRef = React.useRef(true);
+  const mouseOverListenerRef = React.useRef<{ node: HTMLElement; listener: (e: MouseEvent) => void } | null>(null);
+  const [setThrottleTimeout, clearThrottleTimeout] = useTimeout();
+
+  // use DOM listener since react events propagate up the react tree
+  // no need to do `contains` logic as menus are all positioned in different portals
+  const mouseOverListenerCallbackRef = React.useCallback(
+    (node: HTMLElement | null) => {
+      const attached = mouseOverListenerRef.current;
+      if (attached?.node === node) {
+        return;
+      }
+
+      attached?.node.removeEventListener('mouseover', attached.listener);
+      mouseOverListenerRef.current = null;
+
+      if (node) {
+        // Dispatches the custom menu mouse enter event with throttling
+        // Needs to trigger on mouseover to support keyboard + mouse together
+        // i.e. keyboard opens submenus while cursor is still on the parent
+        const listener = (e: MouseEvent) => {
+          if (canDispatchCustomEventRef.current) {
+            canDispatchCustomEventRef.current = false;
+            dispatchMenuEnterEvent(popoverRef.current as HTMLElement, e);
+            setThrottleTimeout(() => {
+              canDispatchCustomEventRef.current = true;
+            }, 250);
+          }
+        };
+        node.addEventListener('mouseover', listener);
+        mouseOverListenerRef.current = { node, listener };
+      }
+    },
+    [popoverRef, setThrottleTimeout],
+  );
+
+  React.useEffect(() => {
+    // Re-attaches when effects are restored without ref callbacks running again (e.g. React 18 StrictMode).
+    // Adding the same listener twice is a no-op, so this is safe when the ref callback already attached it.
+    const attached = mouseOverListenerRef.current;
+    attached?.node.addEventListener('mouseover', attached.listener);
+
+    return () => {
+      clearThrottleTimeout();
+      // The pending timeout that would re-enable dispatching is canceled, so re-enable it here; otherwise effects
+      // restored with preserved state (StrictMode, <Activity>) would never dispatch MENU_ENTER_EVENT again.
+      canDispatchCustomEventRef.current = true;
+      const current = mouseOverListenerRef.current;
+      current?.node.removeEventListener('mouseover', current.listener);
+    };
+  }, [clearThrottleTimeout]);
+
   const baseState = useMenuPopoverBase_unstable(props, ref);
 
   return {
     ...baseState,
+    safeZone,
     root: {
       ...tabsterAttributes,
       ...baseState.root,
-      ref: useMergedRefs(baseState.root.ref, motionRef) as React.Ref<HTMLDivElement>,
+      ref: useMergedRefs(baseState.root.ref, motionRef, mouseOverListenerCallbackRef) as React.Ref<HTMLDivElement>,
     },
   };
 };
