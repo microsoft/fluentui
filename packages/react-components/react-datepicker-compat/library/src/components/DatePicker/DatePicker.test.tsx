@@ -8,7 +8,7 @@ import { defaultDatePickerStrings } from './defaults';
 import { useDatePicker_unstable } from './useDatePicker';
 import { isConformant } from '../../testing/isConformant';
 import { datePickerClassNames } from './useDatePickerStyles.styles';
-import { resetIdsForTests } from '@fluentui/react-utilities';
+import { resetIdsForTests, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 
 // testing-library's queryByRole function doesn't look inside portals
 function queryByRoleDialog(result: RenderResult) {
@@ -75,7 +75,7 @@ describe('DatePicker', () => {
 
   it('can add an id to the container', () => {
     const result = render(<DatePicker id="test-id" />);
-    expect(result.findByTestId('test-id')).toBeTruthy();
+    expect(result.container.querySelector('#test-id')).not.toBeNull();
   });
 
   it('should not render popup when it is not open', () => {
@@ -264,5 +264,144 @@ describe('DatePicker DOM attributes', () => {
     expect(result.current.root).not.toHaveProperty('open');
     expect(result.current.root).not.toHaveProperty('popupSurface');
     expect(result.current.root).not.toHaveProperty('positioning');
+  });
+});
+
+describe('DatePicker text', () => {
+  it('keeps text that is entered before the effects of the DatePicker run', () => {
+    // Layout effects run before effects
+    const EnterText = () => {
+      useIsomorphicLayoutEffect(() => {
+        fireEvent.change(document.querySelector('input')!, { target: { value: 'next week' } });
+      }, []);
+      return null;
+    };
+
+    const result = render(
+      <>
+        <DatePicker allowTextInput />
+        <EnterText />
+      </>,
+    );
+
+    expect((result.getByRole('combobox') as HTMLInputElement).value).toBe('next week');
+  });
+
+  it('keeps the date without a value prop when formatDate changes, until it is cleared', () => {
+    // A new function on every render, as an inline formatDate is
+    const getDatePicker = () => (
+      <DatePicker allowTextInput formatDate={date => (date ? String(date.getFullYear()) : '')} />
+    );
+    const result = render(getDatePicker());
+    const input = result.getByRole('combobox') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: 'Jan 15 2026' } });
+    fireEvent.blur(input);
+    result.rerender(getDatePicker());
+    expect(input.value).toBe('2026');
+
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    result.rerender(getDatePicker());
+    expect(input.value).toBe('');
+  });
+
+  it.each([
+    ['value', () => ({ value: new Date(2026, 0, 15) })],
+    ['no value', () => ({})],
+  ])('keeps text that is being typed when it renders with an inline formatDate and %s', (_, getProps) => {
+    const getDatePicker = () => (
+      <DatePicker allowTextInput formatDate={date => (date ? String(date.getFullYear()) : '')} {...getProps()} />
+    );
+    const result = render(getDatePicker());
+    const input = result.getByRole('combobox') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: 'Jan' } });
+    result.rerender(getDatePicker());
+    expect(input.value).toBe('Jan');
+  });
+
+  it('follows a value prop that is undefined at first or later', () => {
+    const result = render(<DatePicker allowTextInput />);
+    const input = result.getByRole('combobox') as HTMLInputElement;
+    const value = new Date(2026, 0, 15);
+
+    result.rerender(<DatePicker allowTextInput value={value} />);
+    expect(input.value).toBe(value.toDateString());
+
+    // An inline formatDate, so the text is written again
+    result.rerender(<DatePicker allowTextInput value={value} formatDate={date => String(date?.getFullYear())} />);
+    expect(input.value).toBe('2026');
+
+    result.rerender(<DatePicker allowTextInput value={undefined} />);
+    expect(input.value).toBe('');
+  });
+
+  it('clears a date without a value prop when value becomes null', () => {
+    const result = render(<DatePicker allowTextInput />);
+    const input = result.getByRole('combobox') as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: 'Jan 15 2026' } });
+    fireEvent.blur(input);
+    expect(input.value).toBe(new Date(2026, 0, 15).toDateString());
+
+    result.rerender(<DatePicker allowTextInput value={null} />);
+    expect(input.value).toBe('');
+  });
+
+  it('shows the new format of an inline formatDate that reads a setting', () => {
+    const setting = { current: 'en-US' };
+    const value = new Date(2026, 0, 15);
+    const getDatePicker = () => (
+      <DatePicker value={value} formatDate={date => date?.toLocaleDateString(setting.current) ?? ''} />
+    );
+    const result = render(getDatePicker());
+    const input = result.getByRole('combobox') as HTMLInputElement;
+    expect(input.value).toBe(value.toLocaleDateString('en-US'));
+
+    setting.current = 'de-DE';
+    result.rerender(getDatePicker());
+    expect(input.value).toBe(value.toLocaleDateString('de-DE'));
+  });
+
+  it('selects a date again that was cleared', () => {
+    const onSelectDate = jest.fn();
+    const onValidationResult = jest.fn();
+    const result = render(
+      <DatePicker allowTextInput required onSelectDate={onSelectDate} onValidationResult={onValidationResult} />,
+    );
+    const input = result.getByRole('combobox');
+    const enter = (value: string) => {
+      fireEvent.change(input, { target: { value } });
+      fireEvent.blur(input);
+    };
+
+    const text = new Date(2026, 0, 15).toDateString();
+    enter(text);
+    enter('');
+    expect(onSelectDate).toHaveBeenLastCalledWith(null);
+    expect(onValidationResult).toHaveBeenLastCalledWith({ error: 'required-input' });
+
+    enter(text);
+    expect(onSelectDate).toHaveBeenCalledTimes(3);
+    expect(onSelectDate).toHaveBeenLastCalledWith(new Date(2026, 0, 15));
+    expect(onValidationResult).toHaveBeenLastCalledWith({ error: undefined });
+  });
+
+  it('shows the new date when value changes', () => {
+    const formatDate = (date?: Date) => (date ? String(date.getFullYear()) : '');
+    const firstDate = new Date(2026, 0, 15);
+    const result = render(<DatePicker allowTextInput formatDate={formatDate} value={firstDate} />);
+    const input = result.getByRole('combobox') as HTMLInputElement;
+    expect(input.value).toBe('2026');
+
+    result.rerender(<DatePicker allowTextInput formatDate={formatDate} value={new Date(2027, 0, 15)} />);
+    expect(input.value).toBe('2027');
+
+    result.rerender(<DatePicker allowTextInput formatDate={formatDate} value={firstDate} />);
+    expect(input.value).toBe('2026');
+
+    result.rerender(<DatePicker allowTextInput formatDate={formatDate} value={null} />);
+    expect(input.value).toBe('');
   });
 });

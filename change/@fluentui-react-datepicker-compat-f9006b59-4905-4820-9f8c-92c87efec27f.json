@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: keep text that is entered before the effects of the DatePicker run, keep the picked date when formatDate changes, and forget a date that is cleared",
+  "packageName": "@fluentui/react-datepicker-compat",
+  "email": "171317405+jakesalvesen@users.noreply.github.com",
+  "dependentChangeType": "patch"
+}
