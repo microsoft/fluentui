@@ -13,67 +13,67 @@ import type { Slot } from '@fluentui/react-utilities';
 import type { SlotClassNames } from '@fluentui/react-utilities';
 
 // @public
-export const Body1: React_2.FunctionComponent<TextPresetProps>;
+export const Body1: ForwardRefComponent<TextPresetProps>;
 
 // @public (undocumented)
 export const body1ClassNames: SlotClassNames<TextSlots>;
 
 // @public
-export const Body1Strong: React_2.FunctionComponent<TextPresetProps>;
+export const Body1Strong: ForwardRefComponent<TextPresetProps>;
 
 // @public (undocumented)
 export const body1StrongClassNames: SlotClassNames<TextSlots>;
 
 // @public
-export const Body1Stronger: React_2.FunctionComponent<TextPresetProps>;
+export const Body1Stronger: ForwardRefComponent<TextPresetProps>;
 
 // @public (undocumented)
 export const body1StrongerClassNames: SlotClassNames<TextSlots>;
 
 // @public
-export const Body2: React_2.FunctionComponent<TextPresetProps>;
+export const Body2: ForwardRefComponent<TextPresetProps>;
 
 // @public (undocumented)
 export const body2ClassNames: SlotClassNames<TextSlots>;
 
 // @public
-export const Caption1: React_2.FunctionComponent<TextPresetProps>;
+export const Caption1: ForwardRefComponent<TextPresetProps>;
 
 // @public (undocumented)
 export const caption1ClassNames: SlotClassNames<TextSlots>;
 
 // @public
-export const Caption1Strong: React_2.FunctionComponent<TextPresetProps>;
+export const Caption1Strong: ForwardRefComponent<TextPresetProps>;
 
 // @public (undocumented)
 export const caption1StrongClassNames: SlotClassNames<TextSlots>;
 
 // @public
-export const Caption1Stronger: React_2.FunctionComponent<TextPresetProps>;
+export const Caption1Stronger: ForwardRefComponent<TextPresetProps>;
 
 // @public (undocumented)
 export const caption1StrongerClassNames: SlotClassNames<TextSlots>;
 
 // @public
-export const Caption2: React_2.FunctionComponent<TextPresetProps>;
+export const Caption2: ForwardRefComponent<TextPresetProps>;
 
 // @public (undocumented)
 export const caption2ClassNames: SlotClassNames<TextSlots>;
 
 // @public
-export const Caption2Strong: React_2.FunctionComponent<TextPresetProps>;
+export const Caption2Strong: ForwardRefComponent<TextPresetProps>;
 
 // @public (undocumented)
 export const caption2StrongClassNames: SlotClassNames<TextSlots>;
 
 // @public
-export const Display: React_2.FunctionComponent<TextPresetProps>;
+export const Display: ForwardRefComponent<TextPresetProps>;
 
 // @public (undocumented)
 export const displayClassNames: SlotClassNames<TextSlots>;
 
 // @public
-export const LargeTitle: React_2.FunctionComponent<TextPresetProps>;
+export const LargeTitle: ForwardRefComponent<TextPresetProps>;
 
 // @public (undocumented)
 export const largeTitleClassNames: SlotClassNames<TextSlots>;
@@ -82,19 +82,19 @@ export const largeTitleClassNames: SlotClassNames<TextSlots>;
 export const renderText_unstable: (state: TextState) => JSXElement;
 
 // @public
-export const Subtitle1: React_2.FunctionComponent<TextPresetProps>;
+export const Subtitle1: ForwardRefComponent<TextPresetProps>;
 
 // @public (undocumented)
 export const subtitle1ClassNames: SlotClassNames<TextSlots>;
 
 // @public
-export const Subtitle2: React_2.FunctionComponent<TextPresetProps>;
+export const Subtitle2: ForwardRefComponent<TextPresetProps>;
 
 // @public (undocumented)
 export const subtitle2ClassNames: SlotClassNames<TextSlots>;
 
 // @public
-export const Subtitle2Stronger: React_2.FunctionComponent<TextPresetProps>;
+export const Subtitle2Stronger: ForwardRefComponent<TextPresetProps>;
 
 // @public (undocumented)
 export const subtitle2StrongerClassNames: SlotClassNames<TextSlots>;
@@ -132,19 +132,19 @@ export type TextSlots = {
 export type TextState = ComponentState<TextSlots> & Required<Pick<TextProps, 'align' | 'block' | 'font' | 'italic' | 'size' | 'strikethrough' | 'truncate' | 'underline' | 'weight' | 'wrap'>>;
 
 // @public
-export const Title1: React_2.FunctionComponent<TextPresetProps>;
+export const Title1: ForwardRefComponent<TextPresetProps>;
 
 // @public (undocumented)
 export const title1ClassNames: SlotClassNames<TextSlots>;
 
 // @public
-export const Title2: React_2.FunctionComponent<TextPresetProps>;
+export const Title2: ForwardRefComponent<TextPresetProps>;
 
 // @public (undocumented)
 export const title2ClassNames: SlotClassNames<TextSlots>;
 
 // @public
-export const Title3: React_2.FunctionComponent<TextPresetProps>;
+export const Title3: ForwardRefComponent<TextPresetProps>;
 
 // @public (undocumented)
 export const title3ClassNames: SlotClassNames<TextSlots>;

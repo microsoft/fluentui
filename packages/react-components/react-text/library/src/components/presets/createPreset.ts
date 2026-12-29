@@ -10,7 +10,7 @@ export function createPreset(options: {
   className: string;
   displayName: string;
   useStyles: () => Record<'root', string>;
-}): React.FunctionComponent<TextPresetProps> {
+}): ForwardRefComponent<TextPresetProps> {
   const { useStyles, className, displayName } = options;
   const Wrapper: ForwardRefComponent<TextPresetProps> = React.forwardRef((props, ref) => {
     const styles = useStyles();
