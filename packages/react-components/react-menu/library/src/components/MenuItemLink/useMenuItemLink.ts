@@ -1,6 +1,7 @@
 'use client';
 
 import type * as React from 'react';
+import type { ARIAButtonElement } from '@fluentui/react-aria';
 import type { ExtractSlotProps, Slot } from '@fluentui/react-utilities';
 import { slot } from '@fluentui/react-utilities';
 import type { MenuItemLinkProps, MenuItemLinkState } from './MenuItemLink.types';
@@ -21,15 +22,16 @@ export const useMenuItemLink_unstable = (
   props: MenuItemLinkProps,
   ref: React.Ref<HTMLAnchorElement>,
 ): MenuItemLinkState => {
-  // casting because the root slot changes from div to a
-  const baseState = useMenuItem_unstable(props as MenuItemProps, null);
+  // casting because the root slot changes from div to a.
+  // The base hook merges the ref with its own ref to the item, which it uses to focus the item on mouse move and to
+  // move focus by a typed character.
+  const baseState = useMenuItem_unstable(props as MenuItemProps, ref as React.Ref<ARIAButtonElement<'div'>>);
   // FIXME: casting because the root slot changes from div to a,
   // ideal solution would be to extract common logic from useMenuItem_unstable root
   // and use it in both without assuming element type
   const _props = {
     ...getAnchorProps(props),
     ...(baseState.root as ExtractSlotProps<Slot<'a'>>),
-    ref,
     tabIndex: props.tabIndex,
   };
 
@@ -61,11 +63,11 @@ export const useMenuItemLinkBase_unstable = (
   props: MenuItemLinkProps,
   ref: React.Ref<HTMLAnchorElement>,
 ): MenuItemLinkState => {
-  const baseState = useMenuItemBase_unstable(props as MenuItemProps, null);
+  // casting because the root slot changes from div to a. The base hook merges the ref with its own ref to the item.
+  const baseState = useMenuItemBase_unstable(props as MenuItemProps, ref as React.Ref<ARIAButtonElement<'div'>>);
   const _props = {
     ...getAnchorProps(props),
     ...(baseState.root as ExtractSlotProps<Slot<'a'>>),
-    ref,
     tabIndex: props.tabIndex,
   };
 
