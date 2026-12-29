@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: validate heatmap colorscale colors and fall back to the default palette",
+  "packageName": "@fluentui/react-charting",
+  "email": "paliprandi@microsoft.com"
+}

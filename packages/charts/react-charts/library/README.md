@@ -22,6 +22,9 @@ Rectangle `layout.shapes[].fillcolor` values used for line-chart color-fill bars
 Valid colors are preserved, including transparency; invalid or missing fill colors use Plotly's transparent default,
 `rgba(0,0,0,0)`.
 
+Heatmap and 2D histogram `colorscale` colors use the same validation, including colorscales from the layout or template.
+Invalid colors fall back to the default heatmap palette.
+
 Table header and cell `font.color` values are validated after resolving scalar, column, or per-cell colors.
 Valid colors are preserved; invalid colors are omitted so the table's default text styling applies.
 
