@@ -94,7 +94,8 @@ export const useCard_unstable = (props: CardProps, ref: React.Ref<HTMLDivElement
   // disabled and the focus mode is enabled.
   const shouldApplyFocusAttributes = !disabled && !state.selectable && focusMode !== 'off';
   if (shouldApplyFocusAttributes) {
-    Object.assign(state.root, groupperAttrs, { tabIndex: 0 });
+    // The tabIndex and data-tabster of the app win. A tabIndex of undefined keeps the card in the tab order.
+    Object.assign(state.root, { ...groupperAttrs, ...state.root, tabIndex: state.root.tabIndex ?? 0 });
   }
 
   return {
