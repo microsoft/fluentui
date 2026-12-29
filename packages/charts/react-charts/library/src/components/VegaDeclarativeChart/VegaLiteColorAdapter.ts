@@ -1,13 +1,16 @@
 import { color as d3Color, hsl as d3Hsl, rgb as d3Rgb } from 'd3-color';
 import { DataVizPalette, getColorFromToken, getNextColor } from '../../utilities/colors';
 import { areArraysEqual } from '../../utilities/utilities';
-import { getValidColor } from '../../utilities/StyleAdapter';
 
 /**
  * A ref-like object holding a mutable Map of legend-label to color.
  * Structurally compatible with React.RefObject<Map<string, string>>.
  */
-export type ColorMapRef = { readonly current: Map<string, string> | null };
+export type ColorMapRef = {
+  readonly current: Map<string, string> | null;
+  /** Colors already used in the current render, including explicit ones, shared by concatenated views */
+  readonly resolved?: Map<string, string>;
+};
 
 /**
  * Vega-Lite Color Scheme to Fluent DataViz Palette Adapter
@@ -226,16 +229,17 @@ function getSchemeMapping(scheme: string | undefined): string[] | undefined {
 }
 
 const COLOR_NUMBER = '([+-]?(?:\\d*\\.)?\\d+(?:e[+-]?\\d+)?)';
-const RGB_PATTERN = new RegExp(
-  `^rgba?\\(\\s*${COLOR_NUMBER}(%?)(?:\\s*,\\s*|\\s+)${COLOR_NUMBER}(%?)(?:\\s*,\\s*|\\s+)${COLOR_NUMBER}(%?)` +
-    `(?:\\s*[,/]\\s*${COLOR_NUMBER}(%?))?\\s*\\)$`,
-  'i',
-);
-const HSL_PATTERN = new RegExp(
-  `^hsla?\\(\\s*${COLOR_NUMBER}(deg|grad|rad|turn)?\\s+${COLOR_NUMBER}%\\s+${COLOR_NUMBER}%` +
-    `(?:\\s*/\\s*${COLOR_NUMBER}(%?))?\\s*\\)$`,
-  'i',
-);
+const createColorPatterns = (separator: string, alphaSeparator: string) => {
+  const alpha = `(?:\\s*${alphaSeparator}\\s*${COLOR_NUMBER}(%?))?\\s*\\)$`;
+  const rgbChannels = Array(3).fill(`${COLOR_NUMBER}(%?)`).join(separator);
+  const hslChannels = [`${COLOR_NUMBER}(deg|grad|rad|turn)?`, `${COLOR_NUMBER}%`, `${COLOR_NUMBER}%`].join(separator);
+  return {
+    rgb: new RegExp(`^rgba?\\(\\s*${rgbChannels}${alpha}`, 'i'),
+    hsl: new RegExp(`^hsla?\\(\\s*${hslChannels}${alpha}`, 'i'),
+  };
+};
+const COMMA_PATTERNS = createColorPatterns('\\s*,\\s*', ',');
+const SPACE_PATTERNS = createColorPatterns('\\s+', '/');
 const DEGREES_PER_HUE_UNIT: Record<string, number> = { deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
 
 const clampUnit = (value: number): number => Math.max(0, Math.min(1, value));
@@ -244,7 +248,7 @@ const parseAlpha = (alpha: string | undefined, unit: string | undefined): number
 
 /**
  * Validates a color. The charts parse colors with D3, so valid CSS syntax that D3 does not read
- * (fractional or space-separated channels) is returned as the equivalent `rgb()`/`rgba()` color.
+ * (e.g. fractional or space-separated channels) is returned as the equivalent `rgb()`/`rgba()` color.
  */
 export function getValidD3Color(value: unknown): string | undefined {
   if (typeof value !== 'string') {
@@ -255,7 +259,9 @@ export function getValidD3Color(value: unknown): string | undefined {
   }
 
   const color = value.trim();
-  const hsl = HSL_PATTERN.exec(color);
+  const hasCommas = color.includes(',');
+  const patterns = hasCommas ? COMMA_PATTERNS : SPACE_PATTERNS;
+  const hsl = patterns.hsl.exec(color);
   if (hsl) {
     const [, hue, unit, saturation, lightness, alpha, alphaUnit] = hsl;
     const channels = [Number(hue) * DEGREES_PER_HUE_UNIT[unit?.toLowerCase() ?? 'deg'], +saturation, +lightness];
@@ -265,9 +271,9 @@ export function getValidD3Color(value: unknown): string | undefined {
       : undefined;
   }
 
-  const rgb = RGB_PATTERN.exec(color);
-  // Comma-separated colors follow the shared rules; space-separated ones must not contain any comma
-  if (!rgb || (color.includes(',') ? !getValidColor(color) : false)) {
+  const rgb = patterns.rgb.exec(color);
+  // Comma-separated channels must be all numbers or all percentages
+  if (!rgb || (hasCommas && (rgb[2] !== rgb[4] || rgb[2] !== rgb[6]))) {
     return undefined;
   }
   const channels = [1, 3, 5].map(i => Number(rgb[i]) * (rgb[i + 1] ? 2.55 : 1));
@@ -334,8 +340,9 @@ export function getVegaColorFromMap(
   isDarkTheme: boolean = false,
 ): string {
   // Check if color is already assigned
-  if (colorMap.current?.has(legendLabel)) {
-    return colorMap.current.get(legendLabel)!;
+  const assignedColor = colorMap.resolved?.get(legendLabel) ?? colorMap.current?.get(legendLabel);
+  if (assignedColor) {
+    return assignedColor;
   }
 
   // Assign new color based on current map size

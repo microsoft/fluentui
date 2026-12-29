@@ -1546,6 +1546,53 @@ describe('VegaDeclarativeChart - custom color ranges', () => {
     expect(getStyles('button[role="option"]')).toEqual(range);
   });
 
+  it('uses the resolved colors of the first concatenated view for the shared legend and other views', () => {
+    const createSpec = (mark: object, color: object) => (
+      <VegaDeclarativeChart
+        chartSchema={{
+          vegaLiteSpec: {
+            data: {
+              values: [
+                { x: 1, s: 'A', v: 1 },
+                { x: 2, s: 'B', v: 2 },
+              ],
+            },
+            hconcat: [
+              {
+                mark,
+                encoding: {
+                  x: field('x', 'quantitative'),
+                  y: field('v', 'quantitative'),
+                  theta: field('v', 'quantitative'),
+                  color: { ...field('s', 'nominal'), ...color },
+                },
+              },
+              { mark: 'arc', encoding: { theta: field('v', 'quantitative'), color: field('s', 'nominal') } },
+            ],
+          } as unknown as VegaLiteSpec,
+        }}
+      />
+    );
+    const { container, rerender } = render(
+      createSpec({ type: 'point', color: '#aa0000' }, { scale: { range: ['invalid', '#0000aa'] } }),
+    );
+    const getStyles = (selector: string) =>
+      Array.from(container.querySelectorAll(selector)).map(element => element.getAttribute('style'));
+    const expected = [expect.stringContaining('#aa0000'), expect.stringContaining('#0000aa')];
+    expect(getStyles('button[role="option"]')).toEqual(expected);
+    expect(getStyles('path[role="option"]')).toEqual(expected);
+
+    // Explicit mark colors are not kept once they are removed
+    rerender(createSpec({ type: 'point' }, { scale: { range: ['invalid', '#0000aa'] } }));
+    expect(getStyles('button[role="option"]')[0]).not.toContain('#aa0000');
+
+    rerender(createSpec({ type: 'arc' }, { scale: { scheme: 'category10', range: ['invalid', '#00aa00'] } }));
+    const schemeColor = getColorFromToken(DataVizPalette.color26, false);
+    const mixed = [expect.stringContaining(schemeColor), expect.stringContaining('#00aa00')];
+    expect(getStyles('button[role="option"]')).toEqual(mixed);
+    expect(getStyles('path[role="option"]')).toEqual([...mixed, ...mixed]);
+  });
+
   it.each([
     ['nominal', field('x', 'nominal')],
     ['quantitative', field('v', 'quantitative')],

@@ -31,6 +31,7 @@ import { DonutChart } from '../DonutChart/index';
 import { HeatMapChart } from '../HeatMapChart/index';
 import { PolarChart } from '../PolarChart/index';
 import { useIsDarkTheme, useColorMapping } from './VegaDeclarativeChartHooks';
+import type { ColorMapRef } from './VegaLiteColorAdapter';
 import type { Chart } from '../../types/index';
 
 // Re-export the typed VegaLiteSpec for public API
@@ -235,7 +236,7 @@ interface MultiSelectLegendProps {
  */
 function renderSingleChart(
   spec: VegaLiteSpec,
-  colorMap: React.RefObject<Map<string, string>>,
+  colorMap: ColorMapRef,
   isDarkTheme: boolean,
   interactiveCommonProps: { componentRef: React.RefObject<Chart | null>; legendProps: MultiSelectLegendProps },
 ): React.ReactElement {
@@ -445,16 +446,27 @@ export const VegaDeclarativeChart = React.forwardRef<HTMLDivElement, VegaDeclara
       if (isHConcatSpec(vegaLiteSpec) || isVConcatSpec(vegaLiteSpec)) {
         const gridProps = getVegaConcatGridProperties(vegaLiteSpec);
 
-        // Build shared legend from the first sub-chart's color encoding
-        const firstSubSpec = {
-          ...gridProps.specs[0],
-          data: gridProps.specs[0].data || vegaLiteSpec.data,
+        const viewSpecs = gridProps.specs.map((subSpec: VegaLiteSpec) => ({
+          ...subSpec,
+          data: subSpec.data || vegaLiteSpec.data,
           encoding: {
             ...(vegaLiteSpec.encoding || {}),
-            ...(gridProps.specs[0].encoding || {}),
+            ...(subSpec.encoding || {}),
           },
-        };
-        const sharedLegendProps = getVegaLiteLegendsProps(firstSubSpec, colorMap, isDarkTheme);
+          height:
+            typeof subSpec.height === 'number'
+              ? subSpec.height
+              : typeof vegaLiteSpec.height === 'number'
+              ? vegaLiteSpec.height
+              : 300,
+          // Hide legends on ALL sub-charts — shared legend is rendered below
+          _hideLegend: true,
+        }));
+
+        // The first view is transformed first so that the shared legend and the other views reuse its colors
+        const viewColorMap: ColorMapRef = { current: colorMap.current, resolved: new Map() };
+        const firstChart = renderSingleChart(viewSpecs[0], viewColorMap, isDarkTheme, interactiveCommonProps);
+        const sharedLegendProps = getVegaLiteLegendsProps(viewSpecs[0], viewColorMap, isDarkTheme);
 
         return (
           <div ref={forwardedRef} className={props.className} style={props.style}>
@@ -466,27 +478,7 @@ export const VegaDeclarativeChart = React.forwardRef<HTMLDivElement, VegaDeclara
                 gap: '16px',
               }}
             >
-              {gridProps.specs.map((subSpec: VegaLiteSpec, index: number) => {
-                // Compute default height for sub-charts
-                const defaultSubHeight =
-                  typeof vegaLiteSpec.height === 'number'
-                    ? vegaLiteSpec.height
-                    : typeof subSpec.height === 'number'
-                    ? subSpec.height
-                    : 300;
-
-                const mergedSpec = {
-                  ...subSpec,
-                  data: subSpec.data || vegaLiteSpec.data,
-                  encoding: {
-                    ...(vegaLiteSpec.encoding || {}),
-                    ...(subSpec.encoding || {}),
-                  },
-                  height: typeof subSpec.height === 'number' ? subSpec.height : defaultSubHeight,
-                  // Hide legends on ALL sub-charts — shared legend is rendered below
-                  _hideLegend: true,
-                };
-
+              {viewSpecs.map((viewSpec, index) => {
                 const cellRow = gridProps.isHorizontal ? 1 : index + 1;
                 const cellColumn = gridProps.isHorizontal ? index + 1 : 1;
 
@@ -501,7 +493,9 @@ export const VegaDeclarativeChart = React.forwardRef<HTMLDivElement, VegaDeclara
                       minWidth: 0,
                     }}
                   >
-                    {renderSingleChart(mergedSpec, colorMap, isDarkTheme, interactiveCommonProps)}
+                    {index === 0
+                      ? firstChart
+                      : renderSingleChart(viewSpec, viewColorMap, isDarkTheme, interactiveCommonProps)}
                   </div>
                 );
               })}

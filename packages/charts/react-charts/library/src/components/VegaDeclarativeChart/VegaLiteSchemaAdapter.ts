@@ -124,17 +124,20 @@ function resolveColor(
   colorRange: string[] | undefined,
   isDarkTheme?: boolean,
 ): string {
-  const explicitColor = getValidVegaColor(colorValue, isDarkTheme) ?? getValidVegaColor(markColor, isDarkTheme);
-  if (explicitColor) {
-    return explicitColor;
+  let color =
+    getValidVegaColor(colorValue, isDarkTheme) ??
+    getValidVegaColor(markColor, isDarkTheme) ??
+    // Check the assigned colors for cross-chart consistency
+    colorMap.resolved?.get(legend) ??
+    colorMap.current?.get(legend);
+  if (!color) {
+    // Use local index (not colorMap.size) for deterministic per-chart color assignment
+    color = getVegaColor(index, colorScheme, colorRange, isDarkTheme);
+    colorMap.current?.set(legend, color);
   }
-  // Check colorMap cache first for cross-chart consistency
-  if (colorMap.current?.has(legend)) {
-    return colorMap.current.get(legend)!;
+  if (!colorMap.resolved?.has(legend)) {
+    colorMap.resolved?.set(legend, color);
   }
-  // Use local index (not colorMap.size) for deterministic per-chart color assignment
-  const color = getVegaColor(index, colorScheme, colorRange, isDarkTheme);
-  colorMap.current?.set(legend, color);
   return color;
 }
 
@@ -2035,7 +2038,7 @@ export function getVegaLiteLegendsProps(
     };
   }
 
-  const { colorRange } = extractColorConfig(encoding);
+  const { colorScheme, colorRange } = extractColorConfig(encoding);
 
   // Extract unique series names
   const seriesNames = new Set<string>();
@@ -2047,7 +2050,7 @@ export function getVegaLiteLegendsProps(
 
   // Generate legends
   seriesNames.forEach(seriesName => {
-    const color = getVegaColorFromMap(seriesName, colorMap, undefined, colorRange, isDarkTheme);
+    const color = getVegaColorFromMap(seriesName, colorMap, colorScheme, colorRange, isDarkTheme);
     legends.push({
       title: seriesName,
       color,
