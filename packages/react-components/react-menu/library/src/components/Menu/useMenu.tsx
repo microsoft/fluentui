@@ -28,7 +28,13 @@ import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts
 import { useFocusFinders } from '@fluentui/react-tabster';
 
 import { useMenuContext_unstable } from '../../contexts/menuContext';
-import { MENU_SAFEZONE_TIMEOUT_EVENT, MENU_ENTER_EVENT, useOnMenuMouseEnter, useIsSubmenu } from '../../utils';
+import {
+  MENU_SAFEZONE_TIMEOUT_EVENT,
+  MENU_ENTER_EVENT,
+  dispatchMenuEnterEvent,
+  useOnMenuMouseEnter,
+  useIsSubmenu,
+} from '../../utils';
 import { menuItemClassNames } from '../MenuItem/useMenuItemStyles.styles';
 import type {
   MenuBaseProps,
@@ -327,6 +333,12 @@ const useMenuOpenState = (
 
     if (!data.open) {
       state.setContextTarget(undefined);
+    }
+
+    // Closes another submenu of the same menu. It can still be open when the mouse has left all menus.
+    const isKeyOrClick = data.type === 'menuTriggerKeyDown' || data.type === 'menuTriggerClick';
+    if (data.open && isKeyOrClick && state.isSubmenu && state.triggerRef.current) {
+      dispatchMenuEnterEvent(state.triggerRef.current, event as MouseEvent);
     }
 
     onOpenChange?.(event, { ...data });

@@ -1133,6 +1133,51 @@ describe(`Nested Menus`, () => {
     cy.get(menuSelector).should('have.length', 1);
   });
 
+  it('should close a submenu that stayed open when the keyboard opens another one', () => {
+    const Submenu = ({ name }: { name: string }) => (
+      <Menu hoverDelay={500}>
+        <MenuTrigger disableButtonEnhancement>
+          <MenuItem id={`trigger-${name}`}>{name}</MenuItem>
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            <MenuItem id={`item-${name}`}>Item</MenuItem>
+          </MenuList>
+        </MenuPopover>
+      </Menu>
+    );
+    mount(
+      <>
+        <Menu>
+          <MenuTrigger disableButtonEnhancement>
+            <button id="trigger">Menu</button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <Submenu name="first" />
+              <Submenu name="second" />
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+        <div id="outside" style={{ position: 'fixed', bottom: 0, left: 0 }}>
+          Outside
+        </div>
+      </>,
+    );
+    cy.get('#trigger').click();
+    cy.get('#trigger-first').realHover();
+    cy.get('#item-first').should('be.visible');
+
+    // The mouse crosses the other trigger on its way out and gives it the focus
+    cy.get('#trigger-second').realHover();
+    cy.get('#outside').realHover();
+    cy.focused().should('have.id', 'trigger-second');
+    cy.realPress('ArrowRight');
+
+    cy.get('#item-second').should('be.visible');
+    cy.get('#item-first').should('not.exist');
+  });
+
   it('should close when the mouse crosses a menu that is not a parent', () => {
     mount(
       <>
