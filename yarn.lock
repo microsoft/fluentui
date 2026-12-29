@@ -2866,7 +2866,7 @@ __metadata:
     "@microsoft/eslint-plugin-sdl": "npm:1.0.1"
     "@microsoft/esrp-npm-release": "npm:^0.1.7"
     "@microsoft/fast-build": "npm:0.9.0"
-    "@microsoft/fast-element": "npm:3.0.0"
+    "@microsoft/fast-element": "npm:3.1.4"
     "@microsoft/fast-test-harness": "npm:0.4.0"
     "@microsoft/focusgroup-polyfill": "npm:1.5.0"
     "@microsoft/load-themed-styles": "npm:1.10.26"
@@ -6937,7 +6937,7 @@ __metadata:
     rollup-plugin-fast-tagged-templates: "npm:^1.0.2"
     tslib: "npm:^2.1.0"
   peerDependencies:
-    "@microsoft/fast-element": ^3.0.0
+    "@microsoft/fast-element": ^3.1.4
     "@microsoft/focusgroup-polyfill": ^1.5.0
   languageName: unknown
   linkType: soft
@@ -7964,17 +7964,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@microsoft/fast-element@npm:3.0.0":
-  version: 3.0.0
-  resolution: "@microsoft/fast-element@npm:3.0.0"
-  checksum: 10c0/c7dab7edba0133d80b284621ca23ccfddfc2b7a225ea1847459f7c4f199363116b2e00464cd31daa8961135578b51030eecea183e9aca2948dbb841ed398c336
-  languageName: node
-  linkType: hard
-
-"@microsoft/fast-element@npm:^3.0.0":
-  version: 3.0.1
-  resolution: "@microsoft/fast-element@npm:3.0.1"
-  checksum: 10c0/14a72ee4b377760cc9579129f688ecb5554e317f461c3ffaac62eab204ca5a1a6c048190e7c53b7b4224bed1e49ecc283ed79811984a8e148d119fb00c13a737
+"@microsoft/fast-element@npm:3.1.4, @microsoft/fast-element@npm:^3.0.0":
+  version: 3.1.4
+  resolution: "@microsoft/fast-element@npm:3.1.4"
+  checksum: 10c0/a573450e585e11c114ddc77e1f4fc892861d61bced4ea7fd7b4d2826f827fd071e11989ee58e4bd1820bca8499e22795902f0d95e56eb81b64f69a76aa21d573
   languageName: node
   linkType: hard
 

@@ -50,6 +50,28 @@ test.describe('Link', () => {
     await expect(anchor).toHaveAttribute('type', 'foo');
   });
 
+  test('should filter unsafe URL protocols written to the internal anchor', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const anchor = element.locator('a');
+
+    await fastPage.setTemplate({ attributes: { href: 'javascript:alert(1)' } });
+
+    await expect(anchor).toHaveAttribute('href', '');
+
+    const syncHref = await element.evaluate((node: Link) => {
+      node.href = ' JaVaScRiPt:alert(1)';
+      return node.shadowRoot!.querySelector('a')!.getAttribute('href');
+    });
+
+    expect(syncHref).toBe('');
+
+    await element.evaluate((node: Link) => {
+      node.href = '#safe';
+    });
+
+    await expect(anchor).toHaveAttribute('href', '#safe');
+  });
+
   test('should reflect control attributes to the internal anchor element as aria attributes', async ({ fastPage }) => {
     const { element } = fastPage;
     const anchor = element.locator('a');
