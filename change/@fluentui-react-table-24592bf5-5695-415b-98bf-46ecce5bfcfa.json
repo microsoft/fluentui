@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: keep the native checkbox of a mixed useTableSelectionCellBase_unstable indeterminate after a click",
+  "packageName": "@fluentui/react-table",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

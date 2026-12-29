@@ -159,10 +159,18 @@ export const useCheckboxBase_unstable = (
     }),
   };
 
+  // The mixed state of the last render, also if `onChange` renders synchronously with `flushSync`
+  const mixedRef = React.useRef(mixed);
+
+  // eslint-disable-next-line react-hooks/refs
   state.input.onChange = mergeCallbacks(state.input.onChange, ev => {
-    const val = ev.currentTarget.indeterminate ? 'mixed' : ev.currentTarget.checked;
+    const inputElement = ev.currentTarget;
+    const val = inputElement.indeterminate ? 'mixed' : inputElement.checked;
     onChange?.(ev, { checked: val });
     setChecked(val);
+
+    // The browser clears indeterminate on a click, and the effect below does not run when checked stays "mixed".
+    inputElement.indeterminate = mixedRef.current;
   });
 
   // Create a ref object for the input element so we can use it to set the indeterminate prop.
@@ -173,6 +181,7 @@ export const useCheckboxBase_unstable = (
   // Set the <input> element's checked and indeterminate properties based on our tri-state property.
   // Since indeterminate can only be set via javascript, it has to be done in a layout effect.
   useIsomorphicLayoutEffect(() => {
+    mixedRef.current = mixed;
     if (inputRef.current) {
       inputRef.current.indeterminate = mixed;
     }
