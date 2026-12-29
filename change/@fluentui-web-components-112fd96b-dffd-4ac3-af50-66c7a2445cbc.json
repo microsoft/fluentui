@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix(web-components): let a click handler cancel fluent-button form submission",
+  "packageName": "@fluentui/web-components",
+  "email": "Kalashjain54@gmail.com"
+}

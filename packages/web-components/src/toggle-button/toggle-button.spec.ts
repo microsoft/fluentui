@@ -41,6 +41,23 @@ test.describe('Toggle Button', () => {
     await expect(element).toHaveJSProperty('elementInternals.ariaPressed', 'true');
   });
 
+  test('should expose the updated pressed state to a click listener', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate();
+
+    const pressedDuringClick = await element.evaluate(node => {
+      let pressed = false;
+      node.addEventListener('click', () => {
+        pressed = Boolean((node as HTMLElement & { pressed?: boolean }).pressed);
+      });
+      (node as HTMLElement).click();
+      return pressed;
+    });
+
+    expect(pressedDuringClick).toBe(true);
+  });
+
   test('should toggle the `pressed` attribute when clicked', async ({ fastPage }) => {
     const { element } = fastPage;
 

@@ -59,6 +59,16 @@ export class ToggleButton extends Button {
     this.pressed = !this.pressed;
   }
 
+  /**
+   * Toggle state updates stay synchronous so click listeners observe the new
+   * pressed value, including when `type` is submit or reset.
+   *
+   * @internal
+   */
+  protected defersFormActivation(): boolean {
+    return false;
+  }
+
   connectedCallback(): void {
     super.connectedCallback();
     this.setPressedState();
