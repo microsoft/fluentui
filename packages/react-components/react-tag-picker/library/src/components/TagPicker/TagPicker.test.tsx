@@ -1,9 +1,11 @@
 import * as React from 'react';
 import { fireEvent, render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { isConformant } from '../../testing/isConformant';
 import { TagPicker } from './TagPicker';
 import { TagPickerControl } from '../TagPickerControl/TagPickerControl';
 import { TagPickerInput } from '../TagPickerInput/TagPickerInput';
+import type { TagPickerInputProps } from '../TagPickerInput/TagPickerInput.types';
 import { TagPickerList } from '../TagPickerList/TagPickerList';
 import { TagPickerOption } from '../TagPickerOption/TagPickerOption';
 
@@ -35,6 +37,58 @@ describe('TagPicker', () => {
     expect(onOpenChange.mock.calls[0][1].open).toBe(false);
     expect(onOptionSelect).toHaveBeenCalledTimes(hasOption ? 1 : 0);
     expect((input as HTMLInputElement).value).toBe('');
+  });
+
+  describe.each(['single', 'multiselect'] as const)('Space in the input with selectionMode %s', selectionMode => {
+    const renderPicker = (inputProps?: TagPickerInputProps) => {
+      const onOpenChange = jest.fn();
+      const onOptionSelect = jest.fn();
+      const { getByRole } = render(
+        <TagPicker selectionMode={selectionMode} onOpenChange={onOpenChange} onOptionSelect={onOptionSelect}>
+          <TagPickerControl>
+            <TagPickerInput {...inputProps} />
+          </TagPickerControl>
+          <TagPickerList>
+            <TagPickerOption value="apple">Apple</TagPickerOption>
+            <TagPickerOption value="avocado">Avocado</TagPickerOption>
+          </TagPickerList>
+        </TagPicker>,
+      );
+      return { input: getByRole('combobox') as HTMLInputElement, onOpenChange, onOptionSelect };
+    };
+
+    it.each(['{Backspace}', '{ArrowLeft}{ArrowRight}', '{Shift}'])('types a space after %s', keys => {
+      const { input, onOpenChange, onOptionSelect } = renderPicker();
+
+      userEvent.type(input, `ap${keys} `);
+
+      expect(input.value).toBe(keys === '{Backspace}' ? 'a ' : 'ap ');
+      expect(input.getAttribute('aria-expanded')).toBe('true');
+      expect(onOpenChange).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ open: false }));
+      expect(onOptionSelect).not.toHaveBeenCalled();
+    });
+
+    it('selects the active option after an arrow key', () => {
+      const { input, onOptionSelect } = renderPicker();
+
+      userEvent.type(input, 'a{ArrowDown} ');
+
+      expect(onOptionSelect).toHaveBeenCalledTimes(1);
+      expect(onOptionSelect.mock.calls[0][1].value).toBe('avocado');
+      expect(input.getAttribute('aria-expanded')).toBe('false');
+      expect(input.value).toBe('');
+    });
+
+    it.each(['onKeyDown', 'onKeyDownCapture'])('stays open when %s blocks the typed spaces', handler => {
+      const { input } = renderPicker({
+        [handler]: (event: React.KeyboardEvent) => event.key === ' ' && event.preventDefault(),
+      });
+
+      userEvent.type(input, 'ap  ');
+
+      expect(input.value).toBe('ap');
+      expect(input.getAttribute('aria-expanded')).toBe('true');
+    });
   });
 
   isConformant({
