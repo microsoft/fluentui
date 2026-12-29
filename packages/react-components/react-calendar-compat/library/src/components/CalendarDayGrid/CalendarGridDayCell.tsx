@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter } from '@fluentui/keyboard-keys';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Space } from '@fluentui/keyboard-keys';
 import { getRTLSafeKey } from '@fluentui/react-utilities';
 import { useFluent_unstable } from '@fluentui/react-shared-contexts';
 import { mergeClasses } from '@griffel/react';
@@ -44,7 +44,6 @@ export const CalendarGridDayCell: React.FunctionComponent<CalendarGridDayCellPro
     customDayCellRef,
     dateRangeType,
     daysToSelectInDayView,
-    onSelectDate,
     restrictedDates,
     minDate,
     maxDate,
@@ -194,8 +193,12 @@ export const CalendarGridDayCell: React.FunctionComponent<CalendarGridDayCellPro
   };
 
   const onDayKeyDown = (ev: React.KeyboardEvent<HTMLElement>): void => {
-    if (ev.key === Enter) {
-      onSelectDate?.(day.originalDate);
+    if (ev.key === Enter || ev.key === Space) {
+      if (day.isInBounds) {
+        day.onSelected();
+      }
+      // Space would scroll the page
+      ev.preventDefault();
     } else {
       navigateMonthEdge(ev, day.originalDate);
     }

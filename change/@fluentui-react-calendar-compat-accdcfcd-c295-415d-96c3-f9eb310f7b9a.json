@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: pick a day of the Calendar with Space, and do not pick a disabled day with Enter",
+  "packageName": "@fluentui/react-calendar-compat",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
