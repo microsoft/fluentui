@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: keep a surrounding Dialog or Popover open when Escape discards typed text",
+  "packageName": "@fluentui/react-spinbutton",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
