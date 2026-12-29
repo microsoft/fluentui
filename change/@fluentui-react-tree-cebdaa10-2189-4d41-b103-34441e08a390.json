@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: ArrowLeft in FlatTree goes to a parent whose value has a quote or a backslash",
+  "packageName": "@fluentui/react-tree",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

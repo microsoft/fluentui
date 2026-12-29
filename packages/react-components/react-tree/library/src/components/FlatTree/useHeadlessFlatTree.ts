@@ -8,7 +8,7 @@ import { treeDataTypes } from '../../utils/tokens';
 import { useFlatTreeNavigation } from '../../hooks/useFlatTreeNavigation';
 import { createNextOpenItems, useControllableOpenItems } from '../../hooks/useControllableOpenItems';
 import type { TreeItemValue } from '../../TreeItem';
-import { dataTreeItemValueAttrName } from '../../utils/getTreeItemValueFromElement';
+import { queryTreeItemByValue } from '../../utils/getTreeItemValueFromElement';
 import { ImmutableSet } from '../../utils/ImmutableSet';
 import { createNextFlatCheckedItems, useFlatControllableCheckedItems } from './useFlatControllableCheckedItems';
 import type { FlatTreeProps } from './FlatTree.types';
@@ -172,7 +172,7 @@ export function useHeadlessFlatTree_unstable<Props extends HeadlessTreeItemProps
   );
 
   const getElementFromItem = React.useCallback((item: HeadlessTreeItem<Props>) => {
-    return treeRef.current?.querySelector(`[${dataTreeItemValueAttrName}="${item.value}"]`) as HTMLElement | null;
+    return treeRef.current && queryTreeItemByValue(treeRef.current, item.value);
   }, []);
 
   const ref = useMergedRefs<HTMLDivElement>(treeRef, navigation.rootRef);
