@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: do not click a parent of a button with disabledFocusable, and do not submit its form",
+  "packageName": "@fluentui/react-aria",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

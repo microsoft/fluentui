@@ -3,6 +3,7 @@ import * as React from 'react';
 import { AccordionHeader } from './AccordionHeader';
 import type { AccordionHeaderProps } from './AccordionHeader.types';
 import { render, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { isConformant } from '../../testing/isConformant';
 import { Accordion } from '../Accordion/Accordion';
 import { AccordionItem } from '../AccordionItem';
@@ -25,6 +26,40 @@ describe('AccordionHeader', () => {
 
   afterEach(() => {
     resetIdsForTests();
+  });
+
+  it('calls its onClick when the only open item cannot be closed', () => {
+    const onClick = jest.fn();
+    const onToggle = jest.fn();
+    render(
+      <Accordion openItems={['1']} onToggle={onToggle}>
+        <AccordionItem value="1">
+          <AccordionHeader onClick={onClick}>Header</AccordionHeader>
+        </AccordionItem>
+      </Accordion>,
+    );
+
+    userEvent.click(screen.getByRole('button'));
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onToggle).not.toHaveBeenCalled();
+  });
+
+  it('calls the onClick of its button and onToggle when the button overrides disabledFocusable', () => {
+    const onClick = jest.fn();
+    const onToggle = jest.fn();
+    render(
+      <Accordion openItems={['1']} onToggle={onToggle}>
+        <AccordionItem value="1">
+          <AccordionHeader button={{ disabledFocusable: false, onClick }}>Header</AccordionHeader>
+        </AccordionItem>
+      </Accordion>,
+    );
+
+    userEvent.click(screen.getByRole('button'));
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
   /**
