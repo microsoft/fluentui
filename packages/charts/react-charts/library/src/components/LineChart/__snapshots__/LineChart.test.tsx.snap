@@ -355,8 +355,9 @@ exports[`Line chart rendering Should render the Line chart with numeric x-axis d
         </g>
         <g>
           <line
+            class="fui-line__hover"
             id="verticalLine_r_3_"
-            stroke="#323130"
+            stroke="var(--colorNeutralForeground1)"
             stroke-dasharray="5,5"
             visibility="hidden"
             x1="0"
@@ -980,8 +981,9 @@ exports[`Line chart rendering Should render the Line chart with points in multip
         </g>
         <g>
           <line
+            class="fui-line__hover"
             id="verticalLine_r_e_"
-            stroke="#323130"
+            stroke="var(--colorNeutralForeground1)"
             stroke-dasharray="5,5"
             visibility="hidden"
             x1="0"
@@ -1634,8 +1636,9 @@ exports[`LineChart - mouse events Should render callout correctly on mouseover 1
         </g>
         <g>
           <line
+            class="fui-line__hover"
             id="verticalLine_r_co_"
-            stroke="#323130"
+            stroke="var(--colorNeutralForeground1)"
             stroke-dasharray="5,5"
             transform="translate(630, 185.1086956521739)"
             visibility="visibility"
@@ -2319,8 +2322,9 @@ exports[`LineChart - mouse events Should render customized callout per stack on 
         </g>
         <g>
           <line
+            class="fui-line__hover"
             id="verticalLine_r_dv_"
-            stroke="#323130"
+            stroke="var(--colorNeutralForeground1)"
             stroke-dasharray="5,5"
             transform="translate(630, 185.1086956521739)"
             visibility="visibility"
@@ -2977,8 +2981,9 @@ Object {
             </g>
             <g>
               <line
+                class="fui-line__hover"
                 id="verticalLine_r_8n_"
-                stroke="#323130"
+                stroke="var(--colorNeutralForeground1)"
                 stroke-dasharray="5,5"
                 visibility="hidden"
                 x1="0"
@@ -3600,8 +3605,9 @@ Object {
           </g>
           <g>
             <line
+              class="fui-line__hover"
               id="verticalLine_r_8n_"
-              stroke="#323130"
+              stroke="var(--colorNeutralForeground1)"
               stroke-dasharray="5,5"
               visibility="hidden"
               x1="0"
@@ -4282,8 +4288,9 @@ Object {
             </g>
             <g>
               <line
+                class="fui-line__hover"
                 id="verticalLine_r_6c_"
-                stroke="#323130"
+                stroke="var(--colorNeutralForeground1)"
                 stroke-dasharray="5,5"
                 visibility="hidden"
                 x1="0"
@@ -4905,8 +4912,9 @@ Object {
           </g>
           <g>
             <line
+              class="fui-line__hover"
               id="verticalLine_r_6c_"
-              stroke="#323130"
+              stroke="var(--colorNeutralForeground1)"
               stroke-dasharray="5,5"
               visibility="hidden"
               x1="0"
@@ -5587,8 +5595,9 @@ Object {
             </g>
             <g>
               <line
+                class="fui-line__hover"
                 id="verticalLine_r_7c_"
-                stroke="#323130"
+                stroke="var(--colorNeutralForeground1)"
                 stroke-dasharray="5,5"
                 visibility="hidden"
                 x1="0"
@@ -6216,8 +6225,9 @@ Object {
           </g>
           <g>
             <line
+              class="fui-line__hover"
               id="verticalLine_r_7c_"
-              stroke="#323130"
+              stroke="var(--colorNeutralForeground1)"
               stroke-dasharray="5,5"
               visibility="hidden"
               x1="0"
@@ -6904,8 +6914,9 @@ Object {
             </g>
             <g>
               <line
+                class="fui-line__hover"
                 id="verticalLine_r_6n_"
-                stroke="#323130"
+                stroke="var(--colorNeutralForeground1)"
                 stroke-dasharray="5,5"
                 visibility="hidden"
                 x1="0"
@@ -7443,8 +7454,9 @@ Object {
           </g>
           <g>
             <line
+              class="fui-line__hover"
               id="verticalLine_r_6n_"
-              stroke="#323130"
+              stroke="var(--colorNeutralForeground1)"
               stroke-dasharray="5,5"
               visibility="hidden"
               x1="0"
@@ -8041,8 +8053,9 @@ Object {
             </g>
             <g>
               <line
+                class="fui-line__hover"
                 id="verticalLine_r_71_"
-                stroke="#323130"
+                stroke="var(--colorNeutralForeground1)"
                 stroke-dasharray="5,5"
                 visibility="hidden"
                 x1="0"
@@ -8664,8 +8677,9 @@ Object {
           </g>
           <g>
             <line
+              class="fui-line__hover"
               id="verticalLine_r_71_"
-              stroke="#323130"
+              stroke="var(--colorNeutralForeground1)"
               stroke-dasharray="5,5"
               visibility="hidden"
               x1="0"
@@ -9423,8 +9437,9 @@ Object {
             </g>
             <g>
               <line
+                class="fui-line__hover"
                 id="verticalLine_r_7m_"
-                stroke="#323130"
+                stroke="var(--colorNeutralForeground1)"
                 stroke-dasharray="5,5"
                 visibility="hidden"
                 x1="0"
@@ -10128,8 +10143,9 @@ Object {
           </g>
           <g>
             <line
+              class="fui-line__hover"
               id="verticalLine_r_7m_"
-              stroke="#323130"
+              stroke="var(--colorNeutralForeground1)"
               stroke-dasharray="5,5"
               visibility="hidden"
               x1="0"
@@ -10815,8 +10831,9 @@ Object {
             </g>
             <g>
               <line
+                class="fui-line__hover"
                 id="verticalLine_r_81_"
-                stroke="#323130"
+                stroke="var(--colorNeutralForeground1)"
                 stroke-dasharray="5,5"
                 visibility="hidden"
                 x1="0"
@@ -11438,8 +11455,9 @@ Object {
           </g>
           <g>
             <line
+              class="fui-line__hover"
               id="verticalLine_r_81_"
-              stroke="#323130"
+              stroke="var(--colorNeutralForeground1)"
               stroke-dasharray="5,5"
               visibility="hidden"
               x1="0"
@@ -12020,8 +12038,9 @@ exports[`Screen resolution Should remain unchanged on zoom in 1`] = `
         </g>
         <g>
           <line
+            class="fui-line__hover"
             id="verticalLine_r_4v_"
-            stroke="#323130"
+            stroke="var(--colorNeutralForeground1)"
             stroke-dasharray="5,5"
             visibility="hidden"
             x1="0"
@@ -12550,8 +12569,9 @@ exports[`Screen resolution Should remain unchanged on zoom out 1`] = `
         </g>
         <g>
           <line
+            class="fui-line__hover"
             id="verticalLine_r_5a_"
-            stroke="#323130"
+            stroke="var(--colorNeutralForeground1)"
             stroke-dasharray="5,5"
             visibility="hidden"
             x1="0"
@@ -13179,8 +13199,9 @@ exports[`Theme and accessibility Should reflect theme change 1`] = `
           </g>
           <g>
             <line
+              class="fui-line__hover"
               id="verticalLine_r_5m_"
-              stroke="#323130"
+              stroke="var(--colorNeutralForeground1)"
               stroke-dasharray="5,5"
               visibility="hidden"
               x1="0"

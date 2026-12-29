@@ -1,4 +1,6 @@
-import { screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
+import * as React from 'react';
+import { tokens } from '@fluentui/react-theme';
 import { getByClass, testWithWait, testWithoutWait } from '../../utilities/TestUtility.test';
 import { ScatterChart } from './ScatterChart';
 import { toHaveNoViolations } from 'jest-axe';
@@ -280,4 +282,14 @@ describe('ScatterChart- Subcomponent Legends', () => {
       expect(circles[9]).toHaveAttribute('fill', '#0078d4');
     },
   );
+});
+
+describe('Scatter chart vertical hover line', () => {
+  it('Should draw the line in the text color of the theme', () => {
+    const { container } = render(<ScatterChart data={chartData} />);
+    expect(container.querySelector('line[stroke-dasharray="5,5"]')).toHaveAttribute(
+      'stroke',
+      tokens.colorNeutralForeground1,
+    );
+  });
 });

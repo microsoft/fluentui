@@ -80,6 +80,15 @@ export const getMarkerLabelStyle = (): GriffelStyle => {
   };
 };
 
+export const getHoverLineStyle = (): GriffelStyle => {
+  return {
+    // Forced colors don't replace the stroke of an SVG element
+    [HighContrastSelector]: {
+      stroke: 'CanvasText',
+    },
+  };
+};
+
 export const getChartTitleStyles = (): GriffelStyle => {
   return {
     ...typographyStyles.caption2Strong,

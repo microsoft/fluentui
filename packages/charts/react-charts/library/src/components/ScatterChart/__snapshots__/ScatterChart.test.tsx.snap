@@ -241,8 +241,9 @@ exports[`Scatter chart rendering Should render the Scatter chart properly 1`] = 
         </g>
         <g>
           <line
+            class="fui-line__hover"
             id="verticalLine_r_2_"
-            stroke="#323130"
+            stroke="var(--colorNeutralForeground1)"
             stroke-dasharray="5,5"
             visibility="hidden"
             x1="0"
