@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: a letter typed on a closed Dropdown opens it with the matching option active",
+  "packageName": "@fluentui/react-combobox",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

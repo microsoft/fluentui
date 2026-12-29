@@ -34,13 +34,14 @@ export function useButtonTriggerSlot(
 
   // jump to matching option based on typing
   const searchString = React.useRef('');
-  const [setKeyTimeout, clearKeyTimeout] = useTimeout();
+  const [setKeyTimeout] = useTimeout();
+  const searchOnOpen = React.useRef(false);
 
   const moveToNextMatchingOption = (
     matcher: (optionText: string) => boolean,
-    opt: { startFromNext: boolean } = { startFromNext: false },
+    opt: { startFromNext: boolean; startFromFirst: boolean },
   ) => {
-    const { startFromNext } = opt;
+    const { startFromNext, startFromFirst } = opt;
     const isMatch = (id: string) => {
       const option = getOptionById(id);
       return !!option && matcher(option.text);
@@ -48,7 +49,9 @@ export function useButtonTriggerSlot(
 
     return (
       activeDescendantController.find(isMatch, {
-        startFrom: startFromNext
+        startFrom: startFromFirst
+          ? undefined
+          : startFromNext
           ? activeDescendantController.next({ passive: true })
           : activeDescendantController.active(),
       }) ||
@@ -57,7 +60,7 @@ export function useButtonTriggerSlot(
     );
   };
 
-  const moveToNextMatchingOptionWithSameCharacterHandling = () => {
+  const moveToNextMatchingOptionWithSameCharacterHandling = (startFromFirst = false) => {
     if (
       moveToNextMatchingOption(
         optionText => {
@@ -66,10 +69,11 @@ export function useButtonTriggerSlot(
         {
           // Slowly pressing the same key will cycle through options
           startFromNext: searchString.current.length === 1,
+          startFromFirst,
         },
       )
     ) {
-      return;
+      return true;
     }
 
     // if there are no direct matches, check if the search is all the same letter, e.g. "aaa"
@@ -82,33 +86,48 @@ export function useButtonTriggerSlot(
         {
           // if the search is all the same letter, cycle through options starting with that letter
           startFromNext: true,
+          startFromFirst,
         },
       )
     ) {
-      return;
+      return true;
     }
 
-    activeDescendantController.blur();
+    return false;
   };
 
+  // Opening the list moves the active option to the selected or the first one, so the search has to run after that
+  React.useEffect(() => {
+    if (open && searchOnOpen.current) {
+      searchOnOpen.current = false;
+      moveToNextMatchingOptionWithSameCharacterHandling(true);
+    }
+  });
+
   const onTriggerKeyDown = (ev: React.KeyboardEvent<HTMLButtonElement>) => {
-    // clear timeout, if it exists
-    clearKeyTimeout();
+    const isSearchPending = searchOnOpen.current;
+    searchOnOpen.current = false;
 
     // if the key was a char key, update search string
     if (getDropdownActionFromKey(ev) === 'Type') {
+      // letters that were typed before the list was closed don't count
+      if (!open && !isSearchPending) {
+        searchString.current = '';
+      }
+
       // update search string
       searchString.current += ev.key.toLowerCase();
       setKeyTimeout(() => {
         searchString.current = '';
+        searchOnOpen.current = false;
       }, 500);
 
-      if (open) {
-        moveToNextMatchingOptionWithSameCharacterHandling();
+      if (!open) {
+        searchOnOpen.current = true;
+        setOpen(ev, true);
+      } else if (!moveToNextMatchingOptionWithSameCharacterHandling()) {
+        activeDescendantController.blur();
       }
-
-      // update state
-      !open && setOpen(ev, true);
     }
   };
 
