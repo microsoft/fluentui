@@ -13,12 +13,13 @@ type BrowserTimerSetter =
 /**
  * @internal
  * @param triggerElementRef - Reference to the trigger element
- * @returns A pair of [setTimeout, clearTimeout] that are stable between renders.
+ * @returns [setTimeout, clearTimeout, isPending], stable between renders. isPending(timerId) is true until that timer
+ * is cleared or replaced by a later one.
  */
 export function useTooltipTimeout(
   // eslint-disable-next-line @typescript-eslint/no-deprecated
   triggerElementRef: React.MutableRefObject<HTMLElement>,
-): readonly [(fn: () => void, delay?: number) => number, () => void] {
+): readonly [(fn: () => void, delay?: number) => number, () => void, (timerId: number | undefined) => boolean] {
   const { targetDocument } = useFluent();
   const win = targetDocument?.defaultView;
 
@@ -58,5 +59,10 @@ export function useTooltipTimeout(
     };
   }, [cancel, triggerElementRef]);
 
-  return [set, cancel];
+  const isPending = React.useCallback(
+    (timerId: number | undefined) => timerId !== undefined && id.current === timerId,
+    [],
+  );
+
+  return [set, cancel, isPending];
 }

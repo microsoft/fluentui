@@ -114,7 +114,10 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
     arrowRef: React.MutableRefObject<HTMLDivElement>;
   } = usePositioning(positioningOptions, withArrow ? arrowHeight : undefined);
 
-  const [setDelayTimeout, clearDelayTimeout] = useTooltipTimeout(containerRef);
+  const [setDelayTimeout, clearDelayTimeout, isDelayTimeoutPending] = useTooltipTimeout(containerRef);
+
+  // The timer of the hide that starts at once when the trigger or the tooltip loses focus, see onLeaveTrigger
+  const blurHideTimeoutRef = React.useRef<number | undefined>(undefined);
 
   const setVisible = React.useCallback(
     (ev: React.PointerEvent<HTMLElement> | React.FocusEvent<HTMLElement> | undefined, data: OnVisibleChangeData) => {
@@ -248,15 +251,20 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
         // checking if the blurred element is still the document's activeElement.
         // See https://github.com/microsoft/fluentui/issues/13541
         ignoreNextFocusEventRef.current = targetDocument?.activeElement === ev.target;
+      } else if (isDelayTimeoutPending(blurHideTimeoutRef.current)) {
+        // Focus has just left, so the tooltip hides at once. A pointer leave right after, for example when a modal
+        // dialog opens under the pointer, must not delay that hide: the tooltip would stay and take the next Escape.
+        return;
       }
 
-      setDelayTimeout(() => {
+      const timeoutId = setDelayTimeout(() => {
         setVisible(ev, { visible: false });
       }, delay);
+      blurHideTimeoutRef.current = ev.type === 'blur' ? timeoutId : undefined;
 
       ev.persist(); // Persist the event since the setVisible call will happen asynchronously
     },
-    [setDelayTimeout, setVisible, state.hideDelay, targetDocument],
+    [setDelayTimeout, isDelayTimeoutPending, setVisible, state.hideDelay, targetDocument],
   );
 
   // Cancel the hide timer when the mouse or focus enters the tooltip, and restart it when the mouse or focus leaves.
