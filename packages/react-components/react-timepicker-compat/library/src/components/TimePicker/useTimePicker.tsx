@@ -9,7 +9,7 @@ import {
   useId,
   useMergedRefs,
 } from '@fluentui/react-utilities';
-import { Enter } from '@fluentui/keyboard-keys';
+import { ArrowDown, ArrowUp, Enter } from '@fluentui/keyboard-keys';
 import type { Hour, TimePickerOption, TimePickerProps, TimePickerState, TimeSelectionData } from './TimePicker.types';
 import type { ComboboxProps } from '@fluentui/react-combobox';
 import { useCombobox_unstable, Option } from '@fluentui/react-combobox';
@@ -108,6 +108,8 @@ export const useTimePicker_unstable = (props: TimePickerProps, ref: React.Ref<HT
     {
       autoComplete: 'off',
       ...rest,
+      // Without this the Combobox activates an option on each render, and Enter or Tab would select it
+      ...(freeform && { disableAutoFocus: true }),
       selectedOptions,
       onOptionSelect: handleOptionSelect,
       children: options.map(date => (
@@ -173,28 +175,43 @@ const useStableDateAnchor = (providedDate: Date | undefined, startHour: Hour, en
  * - TimePicker loses focus, signifying a possible change.
  */
 const useSelectTimeFromValue = (state: TimePickerState, callback: TimePickerProps['onTimeChange']) => {
-  const { getOptionById, freeform, parseTimeStringToDate, submittedText, value, activeDescendantController } = state;
+  const { getOptionById, freeform, open, parseTimeStringToDate, submittedText, value, activeDescendantController } =
+    state;
+  const isOpenedWithArrowRef = React.useRef(false);
   const getActiveOption = React.useCallback(() => {
     const activeOptionId = activeDescendantController.active();
     return activeOptionId ? getOptionById(activeOptionId) : null;
   }, [activeDescendantController, getOptionById]);
 
-  // Base Combobox has activeOption default to first option in dropdown even if it doesn't match input value, and Enter key will select it.
-  // This effect ensures that the activeOption is cleared when the input doesn't match any option.
-  // This behavior is specific to a freeform TimePicker where the input value is treated as a valid time even if it's not in the dropdown.
+  // In a freeform TimePicker the text counts, so opening the list only activates the first option that starts with the text.
+  // Otherwise Enter or Tab would replace the text with a time that the user did not choose.
+  // Opening with an arrow key is a choice and activates the selected or the first option.
   React.useEffect(() => {
-    if (freeform && value) {
-      const activeOption = getActiveOption();
-      if (!activeOption) {
-        return;
-      }
+    if (!freeform || !open) {
+      return;
+    }
 
-      const valueMatchesActiveOption = activeOption.text.toLowerCase().indexOf(value.toLowerCase()) === 0;
-      if (!valueMatchesActiveOption) {
+    const activeOption = getActiveOption();
+    if (isOpenedWithArrowRef.current) {
+      isOpenedWithArrowRef.current = false;
+      if (!activeOption) {
+        activeDescendantController.first();
+      }
+    } else if (activeOption?.text.toLowerCase() !== value?.toLowerCase()) {
+      // The same match as for typed text
+      const search = value?.trim().toLowerCase();
+      const match =
+        search &&
+        activeDescendantController.find(id => getOptionById(id)?.text.toLowerCase().indexOf(search) === 0, {
+          passive: true,
+        });
+      if (!match) {
         activeDescendantController.blur();
+      } else if (match !== activeDescendantController.active()) {
+        activeDescendantController.focus(match);
       }
     }
-  }, [freeform, value, activeDescendantController, getActiveOption]);
+  }, [freeform, open, value, activeDescendantController, getActiveOption, getOptionById]);
 
   const selectTimeFromValue = useEventCallback(
     (e: React.KeyboardEvent<HTMLInputElement> | React.FocusEvent<HTMLInputElement>) => {
@@ -212,6 +229,7 @@ const useSelectTimeFromValue = (state: TimePickerState, callback: TimePickerProp
   );
 
   const handleKeyDown: ComboboxProps['onKeyDown'] = useEventCallback(e => {
+    isOpenedWithArrowRef.current = !open && (e.key === ArrowDown || e.key === ArrowUp);
     const activeOption = getActiveOption();
     if (!activeOption && e.key === Enter) {
       selectTimeFromValue(e);
@@ -235,6 +253,7 @@ const useSelectTimeFromValue = (state: TimePickerState, callback: TimePickerProp
   }
 
   const handleInputBlur = useEventCallback((e: React.FocusEvent<HTMLInputElement>) => {
+    isOpenedWithArrowRef.current = false;
     const isOutside = e.relatedTarget ? !elementContains(rootRef.current, e.relatedTarget) : true;
     if (isOutside) {
       selectTimeFromValue(e);

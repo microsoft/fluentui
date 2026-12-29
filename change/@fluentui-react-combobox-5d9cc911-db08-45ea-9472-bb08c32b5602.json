@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: Page Down and Page Up reach an option when no option is active",
+  "packageName": "@fluentui/react-combobox",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

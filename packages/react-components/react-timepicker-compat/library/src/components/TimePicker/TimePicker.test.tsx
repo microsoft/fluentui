@@ -210,6 +210,144 @@ describe('TimePicker', () => {
     });
   });
 
+  describe('freeform text that the user did not replace', () => {
+    const onTimeChange = jest.fn();
+    const format = (date: Date) =>
+      `${`${date.getHours()}`.padStart(2, '0')}:${`${date.getMinutes()}`.padStart(2, '0')}`;
+
+    const Example = ({ time = null, text = '' }: { time?: Date | null; text?: string }) => {
+      const [selectedTime, setSelectedTime] = React.useState<Date | null>(time);
+      const [value, setValue] = React.useState(text);
+      return (
+        <TimePicker
+          freeform
+          dateAnchor={dateAnchor}
+          hourCycle="h23"
+          formatDateToTimeString={format}
+          selectedTime={selectedTime}
+          value={value}
+          onInput={(e: React.ChangeEvent<HTMLInputElement>) => setValue(e.target.value)}
+          onTimeChange={(_, data) => {
+            onTimeChange(data.selectedTime && format(data.selectedTime));
+            setSelectedTime(data.selectedTime);
+            setValue(data.selectedTimeText ?? '');
+          }}
+        />
+      );
+    };
+    const stored = (hours: number, minutes: number) => {
+      const time = new Date(dateAnchor);
+      time.setHours(hours, minutes, 0, 0);
+      return { time, text: format(time) };
+    };
+    // `skipClick`, because a click would close the open list
+    const type = (input: Element, text: string) =>
+      userEvent.type(input, `{selectall}{del}${text}`, { skipClick: true });
+
+    beforeEach(() => {
+      onTimeChange.mockClear();
+    });
+
+    it.each`
+      name                              | start             | typed        | reopen   | text       | time
+      ${'an empty field, only opened'}  | ${{}}             | ${undefined} | ${false} | ${''}      | ${null}
+      ${'a time without an option'}     | ${stored(9, 20)}  | ${undefined} | ${false} | ${'09:20'} | ${'09:20'}
+      ${'a time with an option'}        | ${stored(10, 30)} | ${undefined} | ${false} | ${'10:30'} | ${'10:30'}
+      ${'deleted text'}                 | ${stored(10, 30)} | ${''}        | ${false} | ${''}      | ${null}
+      ${'deleted text, reopened'}       | ${stored(10, 30)} | ${''}        | ${true}  | ${''}      | ${null}
+      ${'typed text without an option'} | ${{}}             | ${'9:20'}    | ${false} | ${'9:20'}  | ${'09:20'}
+      ${'typed text, reopened'}         | ${stored(7, 30)}  | ${'9:20'}    | ${true}  | ${'9:20'}  | ${'09:20'}
+    `('$name - is kept on Enter and Tab', ({ start, typed, reopen, text, time }) => {
+      ['{enter}', 'Tab'].forEach(key => {
+        onTimeChange.mockClear();
+        const { getByRole, rerender, unmount } = render(<Example {...start} />);
+        const input = getByRole('combobox') as HTMLInputElement;
+        userEvent.click(input);
+        if (typed !== undefined) {
+          type(input, typed);
+        }
+        if (reopen) {
+          userEvent.keyboard('{esc}');
+          userEvent.click(input);
+        }
+        rerender(<Example {...start} />);
+        expect(input.getAttribute('aria-expanded')).toBe('true');
+
+        if (key === 'Tab') {
+          userEvent.tab();
+        } else {
+          userEvent.keyboard(key);
+        }
+
+        expect(input.value).toBe(text);
+        expect(onTimeChange.mock.calls).toEqual([[time]]);
+        unmount();
+      });
+    });
+
+    it.each`
+      name                                    | start             | typed   | text
+      ${'an empty field'}                     | ${{}}             | ${'11'} | ${'11:00'}
+      ${'a field with another selected time'} | ${stored(10, 30)} | ${'10'} | ${'10:00'}
+    `('selects the first option that starts with the text after reopening $name', ({ start, typed, text }) => {
+      const { getByRole } = render(<Example {...start} />);
+      const input = getByRole('combobox') as HTMLInputElement;
+      userEvent.click(input);
+      type(input, typed);
+      userEvent.keyboard('{esc}');
+      userEvent.click(input);
+
+      userEvent.keyboard('{enter}');
+
+      expect(input.value).toBe(text);
+      expect(onTimeChange.mock.calls).toEqual([[text]]);
+    });
+
+    it('stays empty on Tab after the clear button is clicked with the list open', () => {
+      const { getByRole, getByText } = render(
+        <TimePicker
+          freeform
+          clearable
+          clearIcon={{ children: 'CLEAR BUTTON' }}
+          dateAnchor={dateAnchor}
+          onTimeChange={(_, data) => onTimeChange(data.selectedTime)}
+        />,
+      );
+      const input = getByRole('combobox') as HTMLInputElement;
+      userEvent.click(input);
+      userEvent.click(getByRole('option', { name: '10:30 AM' }));
+      userEvent.click(input);
+      onTimeChange.mockClear();
+
+      userEvent.click(getByText('CLEAR BUTTON'));
+      userEvent.tab();
+
+      expect(input.value).toBe('');
+      expect(onTimeChange.mock.calls).toEqual([[null]]);
+    });
+
+    it.each`
+      name                                   | keys                        | text
+      ${'ArrowDown'}                         | ${'{arrowdown}'}            | ${'00:00'}
+      ${'ArrowDown twice'}                   | ${'{arrowdown}{arrowdown}'} | ${'00:30'}
+      ${'End'}                               | ${'{end}'}                  | ${'23:30'}
+      ${'PageDown'}                          | ${'{pagedown}'}             | ${'05:00'}
+      ${'opening with ArrowDown'}            | ${'{esc}{arrowdown}'}       | ${'00:00'}
+      ${'a text that an option starts with'} | ${'11'}                     | ${'11:00'}
+    `('selects the option that the user reaches with $name', ({ keys, text }) => {
+      const { getByRole, rerender } = render(<Example />);
+      const input = getByRole('combobox') as HTMLInputElement;
+      userEvent.click(input);
+      userEvent.keyboard(keys);
+      rerender(<Example />);
+
+      userEvent.keyboard('{enter}');
+
+      expect(input.value).toBe(text);
+      expect(onTimeChange.mock.calls).toEqual([[text]]);
+    });
+  });
+
   it('supports clearing its value', () => {
     const { getByRole, getByText } = render(<TimePicker clearable clearIcon={{ children: 'CLEAR BUTTON' }} />);
 
