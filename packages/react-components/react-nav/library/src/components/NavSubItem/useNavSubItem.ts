@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { slot, useEventCallback, isHTMLElement } from '@fluentui/react-utilities';
+import { slot, isHTMLElement } from '@fluentui/react-utilities';
 import { useARIAButtonProps } from '@fluentui/react-aria';
 import { useNavContext_unstable } from '../NavContext';
 import { useNavCategoryContext_unstable } from '../NavCategoryContext';
@@ -55,15 +55,14 @@ export const useNavSubItemBase_unstable = (
 
   const innerRef = React.useRef<HTMLElement>(null);
 
-  const onNavSubItemClick = useEventCallback(
-    (event: React.MouseEvent<HTMLButtonElement> & React.MouseEvent<HTMLAnchorElement>) => {
-      onClick?.(event);
+  // useARIAButtonProps keeps the latest handler and doesn't call it while the item is disabled
+  const onNavSubItemClick = (event: React.MouseEvent<HTMLButtonElement> & React.MouseEvent<HTMLAnchorElement>) => {
+    onClick?.(event);
 
-      if (!event.defaultPrevented && isHTMLElement(event.target)) {
-        onSelect(event, { type: 'click', event, value: subItemValue, categoryValue: parentCategoryValue });
-      }
-    },
-  );
+    if (!event.defaultPrevented && isHTMLElement(event.target)) {
+      onSelect(event, { type: 'click', event, value: subItemValue, categoryValue: parentCategoryValue });
+    }
+  };
 
   const root = slot.always<ARIAButtonSlotProps<'a'>>(
     useARIAButtonProps(rootElementType, {
