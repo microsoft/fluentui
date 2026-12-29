@@ -1485,6 +1485,67 @@ describe('VegaDeclarativeChart - custom color ranges', () => {
     expect(getFills(container)).toContain('red');
   });
 
+  it('keeps series colors when a view without a range is added', () => {
+    const createSpec = (values: object[], extra: object[] = []) => (
+      <VegaDeclarativeChart
+        chartSchema={{
+          vegaLiteSpec: {
+            data: { values },
+            layer: [
+              {
+                mark: 'bar',
+                encoding: { x: field('x', 'nominal'), y: field('v', 'quantitative'), color: field('x', 'nominal') },
+              },
+              ...extra,
+            ],
+          } as unknown as VegaLiteSpec,
+        }}
+      />
+    );
+    const [a, b] = [
+      { x: 'A', v: 1 },
+      { x: 'B', v: 2 },
+    ];
+    const { container, rerender } = render(createSpec([a, b]));
+    const fills = getFills(container);
+    expect(new Set(fills).size).toBeGreaterThan(1);
+
+    const note = { mark: 'text', encoding: { x: { datum: 'A' }, y: { datum: 1 }, text: { value: 'note' } } };
+    rerender(createSpec([b, a], [note]));
+    expect(getFills(container)).toEqual([...fills].reverse());
+  });
+
+  it('applies the updated range of the first concatenated view to its slices and the shared legend', () => {
+    const createSpec = (range: string[]) => {
+      const donut = { mark: 'arc', encoding: { theta: field('v', 'quantitative'), color: field('x', 'nominal') } };
+      const color = { ...field('x', 'nominal'), scale: { range } };
+      return (
+        <VegaDeclarativeChart
+          chartSchema={{
+            vegaLiteSpec: {
+              data: {
+                values: [
+                  { x: 'A', v: 1 },
+                  { x: 'B', v: 2 },
+                ],
+              },
+              hconcat: [{ ...donut, encoding: { ...donut.encoding, color } }, donut],
+            } as unknown as VegaLiteSpec,
+          }}
+        />
+      );
+    };
+    const { container, rerender } = render(createSpec(['#111111', '#222222']));
+    rerender(createSpec(['#aa0000', '#00aa00']));
+
+    const getStyles = (selector: string) =>
+      Array.from(container.querySelectorAll(selector)).map(element => element.getAttribute('style'));
+    const range = [expect.stringContaining('#aa0000'), expect.stringContaining('#00aa00')];
+    // Both views share the color map, so the second donut matches the first
+    expect(getStyles('path[role="option"]')).toEqual([...range, ...range]);
+    expect(getStyles('button[role="option"]')).toEqual(range);
+  });
+
   it.each([
     ['nominal', field('x', 'nominal')],
     ['quantitative', field('v', 'quantitative')],

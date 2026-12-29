@@ -1,6 +1,3 @@
-import * as React from 'react';
-import { render } from '@testing-library/react';
-import { ChartTable } from '../ChartTable/index';
 import { isDateArray, isMonthArray, isNumberArray, sanitizeJson, isInvalidValue } from '@fluentui/chart-utilities';
 
 import {
@@ -38,7 +35,6 @@ import {
   getValidStyleLength,
   getValidStyleNumber,
   getValidTextAlign,
-  parseColor,
 } from '../../utilities/StyleAdapter';
 
 const date = new Date();
@@ -81,36 +77,7 @@ describe('schema CSS styles', () => {
     'rgb(127.5, 0, 127.5)',
     'rgba(127.5, 0, 127.5, 0.5)',
     ' RGB( +1.5e2, .5, 127.5 ) ',
-    'rgb(1 2 3)',
-    'rgb(1 2 3 / 50%)',
-    'rgba(10% 20% 30% / .5)',
-    'hsl(120deg 50% 50% / 0.5)',
-    'hsl(0.5turn 100% 50%)',
-    'hsl(200grad 100% 50%)',
-    'hsl(3.14rad 100% 50%)',
   ])('preserves valid color %s without normalization', color => expect(getValidColor(color)).toBe(color));
-
-  test.each([
-    ['rgb(238 238 238)', '#eeeeee'],
-    ['rgb(100% 0% 0% / 50%)', '#ff0000'],
-    ['hsl(0.5turn 100% 50%)', '#00ffff'],
-    ['hsl(200grad 100% 50%)', '#00ffff'],
-    ['hsl(180 100% 50%)', '#00ffff'],
-  ])('parses %s as %s', (color, hex) => expect(parseColor(color)?.formatHex()).toBe(hex));
-
-  test('table contrast check reads space-separated colors', () => {
-    const table = (
-      <ChartTable
-        headers={[{ value: 'h' }]}
-        rows={[[{ value: 'cell', style: { color: 'rgb(238 238 238)', backgroundColor: '#eee' } }]]}
-      />
-    );
-    const { rerender, getByText } = render(table);
-    rerender(React.cloneElement(table, { width: 300 }));
-
-    expect(getByText('cell').style.color).toBe('rgb(238, 238, 238)');
-    expect(getByText('cell').style.backgroundColor).toBe('rgb(17, 17, 17)');
-  });
 
   test.each([
     'rgb(1.5, 2, 3); color:red',
@@ -120,12 +87,6 @@ describe('schema CSS styles', () => {
     'rgb(NaN, 2, 3)',
     'rgb(1.5, 2)',
     'rgba(1.5, 2, 3, 0.5, 4)',
-    'rgb(1 2 3 / 50%); color:red',
-    'rgb(1 2 3 / 50%)} html{color:red',
-    'rgb(1 2 3 / 1e999)',
-    'rgb(1 2, 3)',
-    'rgb(1 2 var(--x))',
-    'hsl(120 50 50)',
   ])('rejects malformed or nonfinite RGB color %s', color => expect(getValidColor(color)).toBeUndefined());
 
   test.each([

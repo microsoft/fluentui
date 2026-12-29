@@ -14,6 +14,7 @@ import {
 } from './VegaLiteSchemaAdapter';
 import type { VegaLiteSpec } from './VegaLiteTypes';
 import { color as d3Color } from 'd3-color';
+import { getValidVegaColor } from './VegaLiteColorAdapter';
 import { DataVizPalette, getColorFromToken } from '../../utilities/colors';
 import { specialChartNames } from '../../utilities/test-data/specialChartNames';
 import { getChartTitleInlineStyles } from '../../utilities/Common.styles';
@@ -2323,6 +2324,41 @@ describe('VegaLiteSchemaAdapter', () => {
 
       expect(run(valid)).toContain(valid);
       expect(run(invalid)).not.toContain(invalid);
+    });
+
+    test.each([
+      ['rgb(1 2 3)', 'rgb(1, 2, 3)'],
+      ['rgb(1 2 3 / 50%)', 'rgba(1, 2, 3, 0.5)'],
+      ['rgba(100% 0% 0% / .5)', 'rgba(255, 0, 0, 0.5)'],
+      ['rgb(300 300 300)', 'rgb(255, 255, 255)'],
+      ['rgba(127.5, 0, 127.5, 0.5)', 'rgba(128, 0, 128, 0.5)'],
+      ['hsl(180 100% 50%)', 'rgb(0, 255, 255)'],
+      ['hsl(180deg 100% 50% / 50%)', 'rgba(0, 255, 255, 0.5)'],
+      ['hsl(0.5turn 100% 50%)', 'rgb(0, 255, 255)'],
+      ['hsl(200grad 100% 50%)', 'rgb(0, 255, 255)'],
+      ['hsl(0rad 100% 50%)', 'rgb(255, 0, 0)'],
+      ['hsl(120, 50%, 50%)', 'hsl(120, 50%, 50%)'],
+      ['rgb(1 2 3 / 50%); color:red', undefined],
+      ['rgb(1 2 3 / 1e999)', undefined],
+      ['rgb(1 2, 3)', undefined],
+      ['rgb(1 2 3, 0.5)', undefined],
+      ['rgb(1.5, 2, 3 / 0.5)', undefined],
+      ['rgb(1 2 var(--x))', undefined],
+      ['hsl(120 50 50)', undefined],
+    ])('reads %s as %s', (color, expected) => expect(getValidVegaColor(color)).toBe(expected));
+
+    test.each([
+      ['nominal', c],
+      ['quantitative', y],
+    ])('%s heatmap ignores an object color scheme', (_name, color) => {
+      const spec = {
+        data: { values },
+        mark: 'rect',
+        encoding: { x: c, y: c, color: { ...color, scale: { scheme: { name: 'blues' }, range: ['red', 'blue'] } } },
+      };
+      const props = transformVegaLiteToHeatMapChartProps(spec as unknown as VegaLiteSpec, { current: new Map() });
+
+      expect(props.rangeValuesForColorScale).toEqual(['red', 'blue']);
     });
 
     test('replaces only the invalid entries of a color range', () => {

@@ -1,6 +1,5 @@
 import { tokens } from '@fluentui/react-theme';
 import { rgb as d3Rgb } from 'd3-color';
-import { parseColor } from './StyleAdapter';
 
 export const DataVizPalette = {
   color1: 'qualitative.1',
@@ -164,8 +163,8 @@ const lrgbLuminance = ({ r, g, b }: { r: number; g: number; b: number }): number
 };
 
 export const getColorContrast = (c1: string, c2: string): number => {
-  const l1 = lrgbLuminance(rgbLrgb(d3Rgb(parseColor(c1) ?? c1)));
-  const l2 = lrgbLuminance(rgbLrgb(d3Rgb(parseColor(c2) ?? c2)));
+  const l1 = lrgbLuminance(rgbLrgb(d3Rgb(c1)));
+  const l2 = lrgbLuminance(rgbLrgb(d3Rgb(c2)));
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 };
 

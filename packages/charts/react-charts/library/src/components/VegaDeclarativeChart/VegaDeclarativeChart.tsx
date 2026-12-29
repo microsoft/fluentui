@@ -58,11 +58,18 @@ function validateJsonDepth(value: unknown, depth: number = 0): void {
 }
 
 /**
- * Collects the custom color ranges of a spec and its nested views
+ * Collects the custom color ranges of a spec and its nested views, with the location of each view
  */
-function getColorRanges(spec: VegaLiteSpec): unknown[] {
-  const views = [spec.layer, spec.hconcat, spec.vconcat].flatMap(nested => (Array.isArray(nested) ? nested : []));
-  return [spec.encoding?.color?.scale?.range, ...views.map(view => getColorRanges(view as VegaLiteSpec))];
+function getColorRanges(spec: VegaLiteSpec, path: string = ''): Array<[string, unknown]> {
+  const range = spec.encoding?.color?.scale?.range;
+  const ranges: Array<[string, unknown]> = range === undefined ? [] : [[path, range]];
+  (['layer', 'hconcat', 'vconcat'] as const).forEach(key => {
+    const views = spec[key] as VegaLiteSpec[] | undefined;
+    if (Array.isArray(views)) {
+      views.forEach((view, i) => ranges.push(...getColorRanges(view, `${path}/${key}/${i}`)));
+    }
+  });
+  return ranges;
 }
 
 /**

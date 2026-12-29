@@ -47,6 +47,7 @@ import type { TitleStyles } from '../../utilities/Common.styles';
 import {
   getVegaColorFromMap,
   getVegaColor,
+  getValidD3Color,
   getValidVegaColor,
   getSequentialSchemeColors,
 } from './VegaLiteColorAdapter';
@@ -57,13 +58,7 @@ import type { Bin } from 'd3-array';
 import { format as d3Format } from 'd3-format';
 import { scaleLinear as d3ScaleLinear } from 'd3-scale';
 import { isInvalidValue } from '@fluentui/chart-utilities';
-import {
-  getInterpolableColor,
-  getValidColor,
-  getValidFont,
-  getValidFontWeight,
-  getValidPadding,
-} from '../../utilities/StyleAdapter';
+import { getValidFont, getValidFontWeight, getValidPadding } from '../../utilities/StyleAdapter';
 
 /**
  * Vega-Lite to Fluent Charts adapter for line/point charts.
@@ -735,7 +730,7 @@ function extractAnnotations(spec: VegaLiteSpec): ChartAnnotation[] {
             y: encoding.y.datum || yValue || 0,
           },
           style: {
-            textColor: typeof layer.mark === 'object' ? getValidColor(layer.mark.color) : undefined,
+            textColor: typeof layer.mark === 'object' ? getValidD3Color(layer.mark.color) : undefined,
           },
         });
       }
@@ -743,7 +738,7 @@ function extractAnnotations(spec: VegaLiteSpec): ChartAnnotation[] {
 
     // Rule marks can become reference lines (horizontal or vertical)
     if (mark === 'rule') {
-      const markColor = typeof layer.mark === 'object' ? getValidColor(layer.mark.color) ?? '#000' : '#000';
+      const markColor = typeof layer.mark === 'object' ? getValidD3Color(layer.mark.color) ?? '#000' : '#000';
       const markStrokeWidth = typeof layer.mark === 'object' ? layer.mark.strokeWidth || 1 : 1;
       const markStrokeDash =
         typeof layer.mark === 'object' ? (layer.mark as Record<string, unknown>).strokeDash : undefined;
@@ -2040,6 +2035,8 @@ export function getVegaLiteLegendsProps(
     };
   }
 
+  const { colorRange } = extractColorConfig(encoding);
+
   // Extract unique series names
   const seriesNames = new Set<string>();
   dataValues.forEach(row => {
@@ -2050,7 +2047,7 @@ export function getVegaLiteLegendsProps(
 
   // Generate legends
   seriesNames.forEach(seriesName => {
-    const color = getVegaColorFromMap(seriesName, colorMap, undefined, undefined, isDarkTheme);
+    const color = getVegaColorFromMap(seriesName, colorMap, undefined, colorRange, isDarkTheme);
     legends.push({
       title: seriesName,
       color,
@@ -3474,7 +3471,7 @@ export function transformVegaLiteToHeatMapChartProps(
       domainValues.push(minValue + (maxValue - minValue) * t);
     }
 
-    if (colorScheme) {
+    if (typeof colorScheme === 'string') {
       const schemeColors = getSequentialSchemeColors(colorScheme, steps);
       if (schemeColors) {
         const isReversed =
@@ -3515,9 +3512,6 @@ export function transformVegaLiteToHeatMapChartProps(
       }
     }
   }
-
-  // Both nominal and quantitative heatmaps interpolate these colors with D3
-  rangeValues = rangeValues.map(getInterpolableColor);
 
   return {
     chartTitle: titles.chartTitle,

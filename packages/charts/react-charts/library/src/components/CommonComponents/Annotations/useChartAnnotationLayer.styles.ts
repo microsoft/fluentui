@@ -3,7 +3,7 @@
 import { makeStyles, mergeClasses } from '@griffel/react';
 import type { SlotClassNames } from '@fluentui/react-utilities';
 import { tokens, typographyStyles } from '@fluentui/react-theme';
-import { parseColor } from '../../../utilities/StyleAdapter';
+import { color as d3Color } from 'd3-color';
 import type { ChartAnnotationArrowHead } from '../../../types/ChartAnnotation';
 
 export interface ChartAnnotationLayerStyles {
@@ -42,7 +42,7 @@ export const applyOpacityToColor = (
     return undefined;
   }
 
-  const parsed = parseColor(color);
+  const parsed = d3Color(color);
   if (!parsed) {
     return color;
   }
