@@ -5,6 +5,15 @@ const colorNumber = '[+-]?(?:\\d*\\.)?\\d+(?:[eE][+-]?\\d+)?';
 const rgbChannels = `\\s*(${colorNumber})\\s*,\\s*(${colorNumber})\\s*,\\s*(${colorNumber})\\s*`;
 const rgbPattern = new RegExp(`^rgb\\(${rgbChannels}\\)$`, 'i');
 const rgbaPattern = new RegExp(`^rgba\\(${rgbChannels},\\s*(${colorNumber})\\s*\\)$`, 'i');
+const alphaChannel = `\\s*(?:/\\s*(${colorNumber})%?\\s*)?`;
+const spacedRgbPattern = new RegExp(
+  `^rgba?\\(\\s*(${colorNumber})%?\\s+(${colorNumber})%?\\s+(${colorNumber})%?${alphaChannel}\\)$`,
+  'i',
+);
+const spacedHslPattern = new RegExp(
+  `^hsla?\\(\\s*(${colorNumber})(?:deg)?\\s+(${colorNumber})%\\s+(${colorNumber})%${alphaChannel}\\)$`,
+  'i',
+);
 
 export const getValidColor = (value: unknown): string | undefined => {
   if (typeof value !== 'string') {
@@ -13,9 +22,13 @@ export const getValidColor = (value: unknown): string | undefined => {
   if (d3Color(value)) {
     return value;
   }
-  // D3 rejects fractional numeric RGB channels that CSS accepts.
-  const match = rgbPattern.exec(value.trim()) ?? rgbaPattern.exec(value.trim());
-  return match && match.slice(1).every(channel => Number.isFinite(Number(channel))) ? value : undefined;
+  // D3 rejects fractional numeric RGB channels and space-separated channels that CSS accepts.
+  const color = value.trim();
+  const match =
+    rgbPattern.exec(color) ?? rgbaPattern.exec(color) ?? spacedRgbPattern.exec(color) ?? spacedHslPattern.exec(color);
+  return match && match.slice(1).every(channel => channel === undefined || Number.isFinite(Number(channel)))
+    ? value
+    : undefined;
 };
 
 export const getValidStyleNumber = (value: unknown, min = 0, max = Infinity): number | undefined =>

@@ -14,7 +14,7 @@ The code snippets can be used as usage guide for all the props and chart variati
 Pie and donut `marker.colors` values and Gantt scatter `fillcolor` values for `fill: 'toself'` traces are validated
 using D3's color parser with additional validation for fractional numeric RGB channels.
 Supported values include named colors, hexadecimal colors, `rgb()`/`rgba()` (including fractional channels), and
-`hsl()`/`hsla()`. Valid colors are preserved without rounding or normalization.
+`hsl()`/`hsla()`, with comma-separated or space-separated channels. Valid colors are preserved without rounding or normalization.
 Invalid values, including CSS declarations or rules, use the existing schema/palette color fallback instead of being
 included in chart or legend styles. This validation also applies during server-side rendering.
 
@@ -29,8 +29,10 @@ Title `font.color`, annotation-only layout `paper_bgcolor`, `plot_bgcolor`, and 
 `bgcolor`, `bordercolor`, `font.color`, and `arrowcolor` use the same validation. Invalid colors are omitted to
 retain default styling; invalid arrow colors fall back to the validated annotation text color.
 
-Vega-Lite mark colors, `encoding.color.value`, and `encoding.color.scale.range` entries use the same validation. Invalid
-colors fall back to the next available color for the series, or are omitted when the mark has no default.
+Vega-Lite mark colors and `encoding.color.scale.range` entries use the same validation, as does `encoding.color.value` in
+the vertical, stacked, and horizontal bar charts that read it. `DataVizPalette` tokens are also accepted for series and
+region colors. Invalid colors fall back to the next available color for the series, invalid quantitative heatmap stops use
+the default gradient, and rule marks use their default color. Text mark colors are omitted when invalid.
 
 ### Declarative chart styles
 

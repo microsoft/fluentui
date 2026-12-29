@@ -225,6 +225,13 @@ function getSchemeMapping(scheme: string | undefined): string[] | undefined {
 }
 
 /**
+ * Resolves Fluent palette tokens (e.g. `DataVizPalette.color6`) and validates every other color.
+ */
+export function getValidVegaColor(value: unknown, isDarkTheme: boolean = false): string | undefined {
+  return getValidColor(typeof value === 'string' ? getColorFromToken(value, isDarkTheme) : value);
+}
+
+/**
  * Gets a color for a series based on Vega-Lite color encoding
  *
  * @param index - Series index
@@ -240,7 +247,8 @@ export function getVegaColor(
   isDarkTheme: boolean = false,
 ): string {
   // Priority 1: Custom range (highest priority)
-  const rangeColor = range && range.length > 0 ? getValidColor(range[index % range.length]) : undefined;
+  const rangeColor =
+    range && range.length > 0 ? getValidVegaColor(range[index % range.length], isDarkTheme) : undefined;
   if (rangeColor) {
     return rangeColor;
   }

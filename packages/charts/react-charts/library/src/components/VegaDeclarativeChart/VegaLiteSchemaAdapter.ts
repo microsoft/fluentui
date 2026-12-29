@@ -44,7 +44,12 @@ import type {
 import type { ColorFillBarsProps } from '../LineChart/index';
 import type { Legend, LegendsProps } from '../Legends/index';
 import type { TitleStyles } from '../../utilities/Common.styles';
-import { getVegaColorFromMap, getVegaColor, getSequentialSchemeColors } from './VegaLiteColorAdapter';
+import {
+  getVegaColorFromMap,
+  getVegaColor,
+  getValidVegaColor,
+  getSequentialSchemeColors,
+} from './VegaLiteColorAdapter';
 import { safeEvaluateExpression } from './VegaLiteExpressionEvaluator';
 import type { ColorMapRef } from './VegaLiteColorAdapter';
 import { bin as d3Bin, extent as d3Extent, sum as d3Sum, min as d3Min, max as d3Max, mean as d3Mean } from 'd3-array';
@@ -117,7 +122,7 @@ function resolveColor(
   colorRange: string[] | undefined,
   isDarkTheme?: boolean,
 ): string {
-  const explicitColor = getValidColor(colorValue) ?? getValidColor(markColor);
+  const explicitColor = getValidVegaColor(colorValue, isDarkTheme) ?? getValidVegaColor(markColor, isDarkTheme);
   if (explicitColor) {
     return explicitColor;
   }
@@ -666,7 +671,10 @@ function mapInterpolateToCurve(
 /**
  * Extracts mark properties from VegaLiteMarkDef
  */
-function getMarkProperties(mark: VegaLiteMarkDef): {
+function getMarkProperties(
+  mark: VegaLiteMarkDef,
+  isDarkTheme?: boolean,
+): {
   color?: string;
   interpolate?: VegaLiteInterpolate;
   strokeWidth?: number;
@@ -677,7 +685,7 @@ function getMarkProperties(mark: VegaLiteMarkDef): {
     return {};
   }
   return {
-    color: getValidColor(mark.color),
+    color: getValidVegaColor(mark.color, isDarkTheme),
     interpolate: mark.interpolate,
     strokeWidth: mark.strokeWidth,
     strokeDash: mark.strokeDash,
@@ -728,7 +736,7 @@ function extractAnnotations(spec: VegaLiteSpec): ChartAnnotation[] {
 
     // Rule marks can become reference lines (horizontal or vertical)
     if (mark === 'rule') {
-      const markColor = typeof layer.mark === 'object' ? getValidColor(layer.mark.color) : '#000';
+      const markColor = typeof layer.mark === 'object' ? getValidColor(layer.mark.color) ?? '#000' : '#000';
       const markStrokeWidth = typeof layer.mark === 'object' ? layer.mark.strokeWidth || 1 : 1;
       const markStrokeDash =
         typeof layer.mark === 'object' ? (layer.mark as Record<string, unknown>).strokeDash : undefined;
@@ -818,7 +826,7 @@ function extractColorFillBars(spec: VegaLiteSpec, colorMap: ColorMapRef, isDarkT
     if (mark === 'rect' && encoding.x && encoding.x2) {
       const legend = `region-${index}`;
       const color =
-        (typeof layer.mark === 'object' ? getValidColor(layer.mark.color) : undefined) ??
+        (typeof layer.mark === 'object' ? getValidVegaColor(layer.mark.color, isDarkTheme) : undefined) ??
         getVegaColorFromMap(legend, colorMap, undefined, undefined, isDarkTheme);
 
       // Extract start and end x values
@@ -1167,7 +1175,7 @@ function extractAxisCategoryOrderProps(encoding: VegaLiteEncoding): {
  * @param spec - Vega-Lite specification
  * @returns Normalized context with unit specs, data values, encoding, and mark properties
  */
-function initializeTransformContext(spec: VegaLiteSpec) {
+function initializeTransformContext(spec: VegaLiteSpec, isDarkTheme?: boolean) {
   const unitSpecs = normalizeSpec(spec);
 
   if (unitSpecs.length === 0) {
@@ -1265,7 +1273,7 @@ function initializeTransformContext(spec: VegaLiteSpec) {
     }
   }
 
-  const markProps = getMarkProperties(primarySpec.mark);
+  const markProps = getMarkProperties(primarySpec.mark, isDarkTheme);
 
   return {
     unitSpecs,
@@ -1784,7 +1792,7 @@ export function transformVegaLiteToLineChartProps(
   // Apply any transforms (fold, etc.) from the spec
   const dataValues = applyTransforms(rawDataValues, spec.transform);
   const encoding = primarySpec.encoding || {};
-  const markProps = getMarkProperties(primarySpec.mark);
+  const markProps = getMarkProperties(primarySpec.mark, isDarkTheme);
 
   // Extract field names
   const { xField, yField, colorField } = extractEncodingFields(encoding);
@@ -1912,7 +1920,7 @@ export function transformVegaLiteToLineChartProps(
         return;
       }
 
-      const ruleMarkProps = getMarkProperties(layer.mark);
+      const ruleMarkProps = getMarkProperties(layer.mark, isDarkTheme);
       const ruleColor = ruleMarkProps.color || '#d62728';
 
       // Find companion text annotation for legend name
@@ -2141,7 +2149,7 @@ export function transformVegaLiteToVerticalBarChartProps(
   isDarkTheme?: boolean,
 ): VerticalBarChartProps {
   // Initialize transformation context
-  const { dataValues, encoding, markProps } = initializeTransformContext(spec);
+  const { dataValues, encoding, markProps } = initializeTransformContext(spec, isDarkTheme);
 
   // Extract field names and aggregates
   const { xField, yField, colorField, yAggregate } = extractEncodingFields(encoding);
@@ -2349,7 +2357,7 @@ export function transformVegaLiteToVerticalStackedBarChartProps(
   isDarkTheme?: boolean,
 ): VerticalStackedBarChartProps {
   // Initialize transformation context (skip warnings as we handle layered spec differently)
-  const { unitSpecs } = initializeTransformContext(spec);
+  const { unitSpecs } = initializeTransformContext(spec, isDarkTheme);
 
   // Separate bar, line, and rule specs from layered specifications
   const barSpecs = unitSpecs.filter(s => getMarkType(s.mark) === 'bar');
@@ -2368,7 +2376,7 @@ export function transformVegaLiteToVerticalStackedBarChartProps(
   let dataValues = applyTransforms(rawDataValues, spec.transform);
   dataValues = applyTransforms(dataValues, primarySpec.transform);
   const encoding = primarySpec.encoding || {};
-  const markProps = getMarkProperties(primarySpec.mark);
+  const markProps = getMarkProperties(primarySpec.mark, isDarkTheme);
 
   // Extract field names and aggregates
   const { xField, yField, colorField, yAggregate } = extractEncodingFields(encoding);
@@ -2527,7 +2535,7 @@ export function transformVegaLiteToVerticalStackedBarChartProps(
     lineDataValues = applyTransforms(lineDataValues, spec.transform);
     lineDataValues = applyTransforms(lineDataValues, lineSpec.transform);
     const lineEncoding = lineSpec.encoding || {};
-    const lineMarkProps = getMarkProperties(lineSpec.mark);
+    const lineMarkProps = getMarkProperties(lineSpec.mark, isDarkTheme);
 
     const lineXField = lineEncoding.x?.field;
     const lineYField = lineEncoding.y?.field;
@@ -2611,7 +2619,7 @@ export function transformVegaLiteToVerticalStackedBarChartProps(
   // Each rule with a constant y-value becomes a flat line across all x-axis points
   ruleSpecs.forEach((ruleSpec, ruleIndex) => {
     const ruleEncoding = ruleSpec.encoding || {};
-    const ruleMarkProps = getMarkProperties(ruleSpec.mark);
+    const ruleMarkProps = getMarkProperties(ruleSpec.mark, isDarkTheme);
     const yDatum = ruleEncoding.y?.datum ?? ruleEncoding.y?.value;
 
     if (yDatum !== undefined) {
@@ -2742,7 +2750,7 @@ export function transformVegaLiteToGroupedVerticalBarChartProps(
   isDarkTheme?: boolean,
 ): GroupedVerticalBarChartProps {
   // Initialize transformation context
-  const { dataValues, encoding } = initializeTransformContext(spec);
+  const { dataValues, encoding } = initializeTransformContext(spec, isDarkTheme);
 
   // Extract field names
   const { xField, yField, colorField } = extractEncodingFields(encoding);
@@ -2843,7 +2851,7 @@ export function transformVegaLiteToHorizontalBarChartProps(
   isDarkTheme?: boolean,
 ): HorizontalBarChartWithAxisProps {
   // Initialize transformation context
-  const { dataValues, encoding, markProps } = initializeTransformContext(spec);
+  const { dataValues, encoding, markProps } = initializeTransformContext(spec, isDarkTheme);
 
   // Extract field names and aggregates
   const { xField, yField, colorField, xAggregate, x2Field } = extractEncodingFields(encoding);
@@ -3072,7 +3080,7 @@ export function transformVegaLiteToScatterChartProps(
   isDarkTheme?: boolean,
 ): ScatterChartProps {
   // Initialize transformation context
-  const { dataValues, encoding, markProps } = initializeTransformContext(spec);
+  const { dataValues, encoding, markProps } = initializeTransformContext(spec, isDarkTheme);
 
   // Extract field names
   const { xField, yField, colorField, sizeField } = extractEncodingFields(encoding);
@@ -3148,15 +3156,13 @@ export function transformVegaLiteToScatterChartProps(
     });
 
     // Get color for this series
-    const colorValue =
-      colorField && encoding.color?.scale?.range && Array.isArray(encoding.color.scale.range)
-        ? encoding.color.scale.range[index]
-        : markProps.color;
+    const rangeColor =
+      colorField && Array.isArray(encoding.color?.scale?.range) ? encoding.color.scale.range[index] : undefined;
     const color = resolveColor(
       seriesName,
       colorIndex.get(seriesName)!,
-      colorValue as string | undefined,
-      undefined,
+      rangeColor as string | undefined,
+      markProps.color,
       colorMap,
       undefined,
       undefined,
@@ -3244,7 +3250,7 @@ export function transformVegaLiteToDonutChartProps(
   isDarkTheme?: boolean,
 ): DonutChartProps {
   // Initialize transformation context
-  const { dataValues, encoding, primarySpec } = initializeTransformContext(spec);
+  const { dataValues, encoding, primarySpec } = initializeTransformContext(spec, isDarkTheme);
 
   // Extract field names
   const { thetaField, colorField } = extractEncodingFields(encoding);
@@ -3322,7 +3328,7 @@ export function transformVegaLiteToHeatMapChartProps(
   isDarkTheme?: boolean,
 ): HeatMapChartProps {
   // Initialize transformation context
-  const { dataValues, encoding } = initializeTransformContext(spec);
+  const { dataValues, encoding } = initializeTransformContext(spec, isDarkTheme);
 
   // Extract field names
   const { xField, yField, colorField } = extractEncodingFields(encoding);
@@ -3461,11 +3467,7 @@ export function transformVegaLiteToHeatMapChartProps(
       domainValues.push(minValue + (maxValue - minValue) * t);
     }
 
-    if (Array.isArray(customRange) && customRange.length > 0) {
-      rangeValues = customRange
-        .slice(0, steps)
-        .map((_, i) => getVegaColor(i, colorScheme, customRange, isDarkTheme ?? false));
-    } else if (colorScheme) {
+    if (colorScheme) {
       const schemeColors = getSequentialSchemeColors(colorScheme, steps);
       if (schemeColors) {
         const isReversed =
@@ -3489,6 +3491,14 @@ export function transformVegaLiteToHeatMapChartProps(
           const b = Math.round(255 - 255 * t);
           rangeValues.push(`rgb(${r}, ${g}, ${b})`);
         }
+      }
+    }
+
+    // Keep valid custom stops and use the gradient color at the same position for invalid ones
+    if (Array.isArray(customRange)) {
+      const customColors = customRange.slice(0, steps).map(color => getValidVegaColor(color, isDarkTheme));
+      if (customColors.some(Boolean)) {
+        rangeValues = customColors.map((color, i) => color ?? rangeValues[i]);
       }
     }
   }
@@ -3564,7 +3574,7 @@ export function transformVegaLiteToHistogramProps(
   isDarkTheme?: boolean,
 ): VerticalBarChartProps {
   // Initialize transformation context
-  const { dataValues, encoding } = initializeTransformContext(spec);
+  const { dataValues, encoding } = initializeTransformContext(spec, isDarkTheme);
 
   // Extract field names
   const { xField } = extractEncodingFields(encoding);
@@ -3704,7 +3714,7 @@ export function transformVegaLiteToPolarChartProps(
   isDarkTheme?: boolean,
 ): PolarChartProps {
   // Initialize transformation context
-  const { dataValues, encoding, markProps, primarySpec } = initializeTransformContext(spec);
+  const { dataValues, encoding, markProps, primarySpec } = initializeTransformContext(spec, isDarkTheme);
 
   // Extract field names
   const { thetaField, radiusField, colorField } = extractEncodingFields(encoding);

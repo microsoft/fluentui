@@ -77,6 +77,10 @@ describe('schema CSS styles', () => {
     'rgb(127.5, 0, 127.5)',
     'rgba(127.5, 0, 127.5, 0.5)',
     ' RGB( +1.5e2, .5, 127.5 ) ',
+    'rgb(1 2 3)',
+    'rgb(1 2 3 / 50%)',
+    'rgba(10% 20% 30% / .5)',
+    'hsl(120deg 50% 50% / 0.5)',
   ])('preserves valid color %s without normalization', color => expect(getValidColor(color)).toBe(color));
 
   test.each([
@@ -87,6 +91,12 @@ describe('schema CSS styles', () => {
     'rgb(NaN, 2, 3)',
     'rgb(1.5, 2)',
     'rgba(1.5, 2, 3, 0.5, 4)',
+    'rgb(1 2 3 / 50%); color:red',
+    'rgb(1 2 3 / 50%)} html{color:red',
+    'rgb(1 2 3 / 1e999)',
+    'rgb(1 2, 3)',
+    'rgb(1 2 var(--x))',
+    'hsl(120 50 50)',
   ])('rejects malformed or nonfinite RGB color %s', color => expect(getValidColor(color)).toBeUndefined());
 
   test.each([

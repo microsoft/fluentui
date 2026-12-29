@@ -13,6 +13,7 @@ import {
   getVegaLiteTitles,
 } from './VegaLiteSchemaAdapter';
 import type { VegaLiteSpec } from './VegaLiteTypes';
+import { DataVizPalette, getColorFromToken } from '../../utilities/colors';
 import { specialChartNames } from '../../utilities/test-data/specialChartNames';
 import { getChartTitleInlineStyles } from '../../utilities/Common.styles';
 
@@ -2334,6 +2335,73 @@ describe('VegaLiteSchemaAdapter', () => {
         transformVegaLiteToHeatMapChartProps(createSpec(range), { current: new Map() }).rangeValuesForColorScale;
 
       expect(getRange([invalid, valid])).toEqual([getRange()[0], valid]);
+    });
+
+    test.each([
+      ['line range', transformVegaLiteToLineChartProps, withRange('line', { x, y })],
+      ['line mark', transformVegaLiteToLineChartProps, (color: string) => ({ ...line, mark: { type: 'line', color } })],
+      [
+        'line region',
+        transformVegaLiteToLineChartProps,
+        (color: string) => ({
+          layer: [line, { mark: { type: 'rect', color }, encoding: { x: { datum: 1 }, x2: { datum: 2 } } }],
+        }),
+      ],
+      ['scatter range', transformVegaLiteToScatterChartProps, withRange('point', { x, y })],
+      ['donut range', transformVegaLiteToDonutChartProps, withRange('arc', { theta: y })],
+    ])('%s resolves Fluent palette tokens for the active theme', (_name, transform, createSpec) => {
+      [false, true].forEach(isDarkTheme => {
+        const result = JSON.stringify(
+          transform(
+            { data: { values }, ...createSpec(DataVizPalette.color6) } as unknown as VegaLiteSpec,
+            { current: new Map() },
+            isDarkTheme,
+          ),
+        );
+
+        expect(result).toContain(getColorFromToken(DataVizPalette.color6, isDarkTheme));
+        expect(result).not.toContain(DataVizPalette.color6);
+      });
+    });
+
+    test.each([{ type: 'rule', color: invalid }, { type: 'rule' }, 'rule'])(
+      'keeps the default annotation stroke for rule mark %j',
+      mark => {
+        const spec = { data: { values }, layer: [line, { mark, encoding: { y: { datum: 4 } } }] };
+        const { annotations } = transformVegaLiteToLineChartProps(spec as unknown as VegaLiteSpec, {
+          current: new Map(),
+        });
+
+        expect(annotations![0].style).toMatchObject({ textColor: '#000', borderColor: '#000' });
+      },
+    );
+
+    test('scatter uses the mark color for invalid range entries', () => {
+      const spec = {
+        data: { values },
+        mark: { type: 'point', color: 'red' },
+        encoding: { x, y, color: { ...c, scale: { range: [invalid, 'blue'] } } },
+      };
+      const { data } = transformVegaLiteToScatterChartProps(spec as unknown as VegaLiteSpec, { current: new Map() });
+
+      expect(data.scatterChartData!.map(series => series.color)).toEqual(['red', 'blue']);
+    });
+
+    test.each([undefined, 'blues'])('quantitative heatmap uses the %s gradient for invalid range entries', scheme => {
+      const getRange = (range?: string[]) =>
+        transformVegaLiteToHeatMapChartProps(
+          {
+            data: { values },
+            mark: 'rect',
+            encoding: { x: c, y: c, color: { ...y, scale: { scheme, range } } },
+          } as unknown as VegaLiteSpec,
+          { current: new Map() },
+        ).rangeValuesForColorScale;
+      const gradient = getRange();
+
+      expect(gradient).toHaveLength(5);
+      expect(getRange([valid, invalid, valid])).toEqual([valid, gradient[1], valid]);
+      expect(getRange([invalid])).toEqual(gradient);
     });
   });
 });
