@@ -85,9 +85,9 @@ export const usePopoverSurface_unstable = (
   };
 
   state.root.onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    // only close if the event happened inside the current popover
-    // If using a stack of inline popovers, the user should call `stopPropagation` to avoid dismissing the entire stack
-    if (e.key === 'Escape' && contentRef.current?.contains(e.target as HTMLDivElement)) {
+    // only close if the event happened inside the current popover, and if nothing inside has handled it already,
+    // for example an inline Menu or another inline Popover
+    if (e.key === 'Escape' && !e.isDefaultPrevented() && contentRef.current?.contains(e.target as HTMLDivElement)) {
       e.preventDefault();
       setOpen(e, false);
     }

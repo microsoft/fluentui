@@ -454,7 +454,7 @@ Shift + F10 on the trigger opens the popover
 
 #### Escape key
 
-The popover closes with the escape key when the trigger or popover content has focus.
+The popover closes with the escape key when the trigger or popover content has focus, unless something in the content has already handled the key press and called `preventDefault()`.
 
 #### Click outside
 

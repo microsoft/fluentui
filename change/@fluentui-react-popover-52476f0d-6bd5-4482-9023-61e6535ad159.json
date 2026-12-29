@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: keep the Popover open when something inside has handled Escape already",
+  "packageName": "@fluentui/react-popover",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
