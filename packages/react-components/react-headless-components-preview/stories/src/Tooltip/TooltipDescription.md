@@ -6,6 +6,25 @@ If this is necessary behavior, an expand/collapse button + popover should be use
 <br />
 Hover or focus the buttons in the examples to see their tooltips.
 
+### Escape
+
+Escape closes the topmost open tooltip, as WCAG 1.4.13 requires, without moving
+focus. Tooltip handles Escape last: the focused control, its handlers, and any
+newer open layer such as a listbox, menu or nested dialog go first, and a tooltip
+leaves alone an Escape they prevented. Inside a dialog, the first Escape closes
+the tooltip and the next one closes the dialog.
+
+Stopping the Escape (`stopPropagation()`) before it reaches the window counts as
+handling it too. An Escape that clears a focused search field is left to the field,
+and the next Escape closes the tooltip.
+
+The tooltip is a `popover="manual"` top-layer element that behaves like a native
+hint: it also closes on a click outside, when another tooltip or a plain
+`popover="hint"` element shows, and when an `auto` popover such as a listbox opens
+(not when that open is canceled). Showing it hides a plain `popover="hint"` element
+the browser shows, if it opened after a tooltip mounted in the document. Each close is reported once through `onVisibleChange`; a
+controlled tooltip whose `visible` stays `true` stays shown.
+
 ### Escape in independent applications
 
 When several React applications share a document, use Tooltip's optional
@@ -42,6 +61,7 @@ same ownership rule for all tooltips belonging to an application.
 
 Accepted Escape still closes a tooltip before an enclosing dialog handles it,
 including in owned portals. It propagates with `defaultPrevented` set.
-Without `escapeScope`, tooltips retain document-wide Escape handling, so opt in
-every tooltip-owning application that needs isolation. Native browser dismissal
-of `hint` popovers still applies if no handler prevents Escape.
+Without `escapeScope` (the default), a tooltip takes every Escape in its
+document, also from other providers and React roots, so opt in every
+tooltip-owning application that needs isolation. There is no wrapper element to
+infer ownership from.

@@ -148,6 +148,63 @@ describe('Dialog', () => {
     );
   });
 
+  it('closes only the innermost nested dialog on Escape, then the outer one', () => {
+    const onOuterOpenChange = jest.fn();
+    const onInnerOpenChange = jest.fn();
+    const Example = () => {
+      const [innerOpen, setInnerOpen] = React.useState(true);
+      return (
+        <Dialog defaultOpen onOpenChange={onOuterOpenChange}>
+          <DialogSurface aria-label="Outer">
+            <button>Outer control</button>
+            <Dialog
+              open={innerOpen}
+              onOpenChange={(event, data) => {
+                onInnerOpenChange(event, data);
+                setInnerOpen(data.open);
+              }}
+            >
+              <DialogSurface aria-label="Inner">
+                <button>Inner control</button>
+              </DialogSurface>
+            </Dialog>
+          </DialogSurface>
+        </Dialog>
+      );
+    };
+    const { getByText } = render(<Example />);
+
+    expect(fireEvent.keyDown(getByText('Inner control'), { key: 'Escape' })).toBe(false);
+    expect(onInnerOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOuterOpenChange).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(getByText('Outer control'), { key: 'Escape' });
+    expect(onOuterOpenChange).toHaveBeenCalledTimes(1);
+    expect(onInnerOpenChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the outer dialog open when a nested dialog vetoes Escape', () => {
+    const onOuterOpenChange = jest.fn();
+    const onInnerOpenChange = jest.fn();
+    const { getByText } = render(
+      <Dialog open onOpenChange={onOuterOpenChange}>
+        <DialogSurface aria-label="Outer">
+          <Dialog open onOpenChange={onInnerOpenChange}>
+            <DialogSurface aria-label="Inner">
+              <button>Inner control</button>
+            </DialogSurface>
+          </Dialog>
+        </DialogSurface>
+      </Dialog>,
+    );
+
+    fireEvent.keyDown(getByText('Inner control'), { key: 'Escape' });
+    fireEvent.keyDown(getByText('Inner control'), { key: 'Escape' });
+
+    expect(onInnerOpenChange).toHaveBeenCalledTimes(2);
+    expect(onOuterOpenChange).not.toHaveBeenCalled();
+  });
+
   it('returns focus to the element focused before opening a non-modal dialog, even if focus moved outside', () => {
     const Example = ({ open }: { open: boolean }) => (
       <>

@@ -9,8 +9,10 @@ import {
   slot,
   useControllableState,
   useEventCallback,
+  useForceUpdate,
   useId,
   useIsSSR,
+  useIsomorphicLayoutEffect,
   useMergedRefs,
   useTimeout,
 } from '@fluentui/react-utilities';
@@ -21,7 +23,10 @@ import { KEYBORG_FOCUSIN, useIsNavigatingWithKeyboard } from '@fluentui/react-ta
 import type { OnVisibleChangeData, TooltipProps, TooltipState, TooltipTriggerProps } from './Tooltip.types';
 import { resolvePositioningShorthand, usePositioning } from '../../positioning';
 import { toDataAttributeValue } from '../../utils';
-import { useLayerEscape, useLayerOpenState, useLayerPresence } from '../../hooks/top-layer';
+import { useLayerEscape } from '../../hooks/top-layer/useLayerEscape';
+import { useLayerOpenStateWith } from '../../hooks/top-layer/useLayerOpenState';
+import { observeHints } from '../../hooks/top-layer/hintLayers';
+import { useLayerPresence } from '../../hooks/top-layer/useLayerPresence';
 
 /**
  * Create the state required to render Tooltip.
@@ -60,7 +65,7 @@ export const useTooltip = (props: TooltipProps): TooltipState => {
     content: slot.always(content, {
       defaultProps: {
         role: 'tooltip',
-        popover: 'hint',
+        popover: 'manual',
       },
       elementType: 'div',
     }),
@@ -77,18 +82,47 @@ export const useTooltip = (props: TooltipProps): TooltipState => {
 
   const [setDelayTimeout, clearDelayTimeout] = useTimeout();
 
-  const setVisible = React.useCallback(
+  // The visibility last committed, and the one requested since. Each change is reported once, however many sources
+  // (Escape, pointer leave, blur, an outside click, another tooltip) request it before React commits; a vetoed request
+  // is reported again.
+  const committedVisible = React.useRef(visible);
+  const requestedVisible = React.useRef<boolean | undefined>(undefined);
+  const rerender = useForceUpdate();
+  // Counts reported hides, so a hide queued for later (an outside click) is dropped when the tooltip was asked to hide
+  // meanwhile, e.g. by its trigger's `pointerup`, and isn't reported twice.
+  const hideRequests = React.useRef(0);
+  useIsomorphicLayoutEffect(() => {
+    committedVisible.current = visible;
+    requestedVisible.current = undefined;
+  });
+
+  const setVisible = useEventCallback(
     (ev: React.PointerEvent<HTMLElement> | React.FocusEvent<HTMLElement> | undefined, data: OnVisibleChangeData) => {
       clearDelayTimeout();
-      setVisibleInternal(oldVisible => {
-        if (data.visible !== oldVisible) {
-          onVisibleChange?.(ev, data);
-        }
-        return data.visible;
-      });
+      if (data.visible === (requestedVisible.current ?? committedVisible.current)) {
+        return;
+      }
+      requestedVisible.current = data.visible;
+      if (!data.visible) {
+        hideRequests.current++;
+      }
+      onVisibleChange?.(ev, data);
+      setVisibleInternal(data.visible);
+      // A controlled `visible` that stays the same doesn't render, but the request still has to be settled.
+      rerender();
     },
-    [clearDelayTimeout, setVisibleInternal, onVisibleChange],
   );
+  const hide = useEventCallback(() => setVisible(undefined, { visible: false }));
+  // A hide to run later, unless the tooltip is asked to hide before it runs.
+  const queueHide = (): (() => void) => {
+    const requests = hideRequests.current;
+    return () => {
+      if (hideRequests.current === requests) {
+        hide();
+      }
+    };
+  };
+  const triggerRef = React.useRef<HTMLElement | null>(null);
 
   // Rendered while hidden, so `aria-labelledby` / `aria-describedby` resolve.
   const alwaysRendered =
@@ -96,24 +130,73 @@ export const useTooltip = (props: TooltipProps): TooltipState => {
   const { shouldRender } = useLayerPresence(contentRef, { open: visible, unmountOnClose: !alwaysRendered });
   state.shouldRenderTooltip = shouldRender;
 
-  // Without `hint` support it acts as `manual`, so it never closes an open `auto` popover.
-  useLayerOpenState(contentRef, {
-    open: visible,
-    mode: 'hint',
-    onOpenChange: nextOpen => {
-      if (!nextOpen) {
-        setVisible(undefined, { visible: false });
-      }
+  // A `manual` popover that acts as a `hint` one, without the browser closing it on its own: it closes on an outside
+  // click, when another tooltip, a plain `hint` popover or an `auto` popover is shown, and on an Escape it owns (below).
+  // So it never closes an open `auto` popover, and a controlled `visible` keeps it shown until it changes. One tooltip
+  // at a time (`hintLayers.ts`): registered each time its content enters the top layer, which asks the one shown before
+  // to hide, once.
+  useLayerOpenStateWith(
+    contentRef,
+    {
+      open: visible,
+      mode: 'manual',
+      // Hidden outside React, e.g. by `hidePopover()`.
+      onOpenChange: nextOpen => !nextOpen && hide(),
     },
-  });
+    undefined,
+    undefined,
+    false,
+    hide,
+  );
+  useIsomorphicLayoutEffect(() => (targetDocument ? observeHints(targetDocument) : undefined), [targetDocument]);
 
-  // The content never takes focus: listen on the document, ahead of an enclosing DialogSurface.
+  // An outside click: a pointer pressed and released outside the tooltip. Captured, as the browser's light dismiss
+  // ignores `stopPropagation()`. As the browser reports a light dismiss in a later task, the hide waits for one, so a
+  // click handler that toggles `visible` sees it still shown.
+  React.useEffect(() => {
+    const targetWindow = targetDocument?.defaultView;
+    if (!visible || !targetDocument || !targetWindow) {
+      return;
+    }
+    let pressedOutside = false;
+    let timeout: number | undefined;
+    // Not the trigger: it hides the tooltip on its own `pointerup`.
+    const isOutside = (event: PointerEvent) => {
+      const path = event.composedPath();
+      return (
+        !!contentRef.current &&
+        !path.includes(contentRef.current) &&
+        !(triggerRef.current && path.includes(triggerRef.current))
+      );
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      pressedOutside = isOutside(event);
+    };
+    const onPointerUp = (event: PointerEvent) => {
+      if (pressedOutside && isOutside(event)) {
+        targetWindow.clearTimeout(timeout);
+        timeout = targetWindow.setTimeout(queueHide());
+      }
+      pressedOutside = false;
+    };
+    targetDocument.addEventListener('pointerdown', onPointerDown, true);
+    targetDocument.addEventListener('pointerup', onPointerUp, true);
+    return () => {
+      targetWindow.clearTimeout(timeout);
+      targetDocument.removeEventListener('pointerdown', onPointerDown, true);
+      targetDocument.removeEventListener('pointerup', onPointerUp, true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, targetDocument, contentRef]);
+
+  // The tooltip's place in the Escape stack, so an older layer, like an enclosing Dialog, leaves the Escapes in scope to
+  // it, and it yields to a newer one, like an open Menu or listbox. A window listener closes it last, after the focused
+  // control and every React, document and window handler, which can handle, prevent or stop the Escape first.
   useLayerEscape(contentRef, {
     open: visible,
     listen: 'document',
-    when: 'always',
     scope: props.escapeScope,
-    onEscape: () => setVisible(undefined, { visible: false }),
+    onEscape: hide,
   });
 
   // Used to skip showing the tooltip  in certain situations when the trigger is focused.
@@ -243,6 +326,7 @@ export const useTooltip = (props: TooltipProps): TooltipState => {
     ref: useMergedRefs(
       getReactElementRef<HTMLButtonElement>(child),
       keyborgListenerCallbackRef,
+      triggerRef,
       // If the target prop is not provided, attach targetRef to the trigger element's ref prop
       positioningOptions.target === undefined ? targetRef : undefined,
     ),

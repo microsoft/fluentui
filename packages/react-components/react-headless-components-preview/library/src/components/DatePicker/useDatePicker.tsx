@@ -13,7 +13,7 @@ import {
   useMergedRefs,
 } from '@fluentui/react-utilities';
 import { resolvePositioningShorthand, usePositioning } from '../../hooks';
-import { useLayerOpenState } from '../../hooks/top-layer';
+import { provideTopLayerParent, useLayerOpenState } from '../../hooks/top-layer';
 import { toDataAttributeValue } from '../../utils';
 import { Calendar } from '../Calendar/Calendar';
 import { compareDatePart, focusCalendarGrid, isRestrictedDate } from '../Calendar/utils';
@@ -528,12 +528,13 @@ export const useDatePicker = (
   // Declared after the surface handlers, so focus moved while showing the popover reaches them.
   // `manual` popovers only report `native-open`/`native-close` (something outside React opened or closed the popover),
   // which map to 'outsideClick' so the reason union stays unchanged.
-  useLayerOpenState(surfaceRef, {
+  const topLayerParent = useLayerOpenState(surfaceRef, {
     open,
     mode: 'manual',
     onOpenChange: (nextOpen, { event, type }) =>
       requestOpen(event as unknown as DatePickerEvent, nextOpen, type === 'escape' ? 'escape' : 'outsideClick'),
   });
+  provideTopLayerParent(popupSurface, topLayerParent);
 
   // Root
 

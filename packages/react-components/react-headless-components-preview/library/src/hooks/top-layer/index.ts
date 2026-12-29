@@ -14,3 +14,5 @@ export type {
   UseLayerFocusReturnOptions,
   UseLayerEscapeOptions,
 } from './types';
+export { provideTopLayerParent, withTopLayerParent } from './topLayerParent';
+export type { TopLayerParent } from './topLayerParent';

@@ -59,6 +59,11 @@ export type UseDialogLayerOpenStateOptions = UseLayerOpenStateOptions<TopLayerMo
    * shown as a popover. Off when omitted.
    */
   returnFocus?: UseLayerFocusReturnOptions;
+  /**
+   * Set when the caller closes a `modal` dialog on Escape itself with `useLayerEscape`, and blocks `cancel`. Otherwise a
+   * modal dialog joins the Escape stack as a layer the browser closes.
+   */
+  handlesEscape?: boolean;
 };
 
 /**
@@ -102,7 +107,8 @@ export type UseLayerEscapeOptions = {
   onEscape: (event: KeyboardEvent | React.KeyboardEvent) => void;
   /**
    * Which Escapes to handle:
-   * - `manual`: only where the browser doesn't close the layer itself: `popover="manual"`, and `hint` where unsupported;
+   * - `manual`: only where the browser doesn't close the layer itself, as it does an `auto` popover and a `hint` popover
+   *   where supported;
    * - `always`: every Escape for the layer, e.g. to report it before the browser closes a modal dialog.
    * @default 'manual'
    */
@@ -110,13 +116,17 @@ export type UseLayerEscapeOptions = {
   /**
    * Where Escape is caught:
    * - `layer`: merge the returned `onKeyDown` into the element. Escape from a popover or dialog nested inside it is
-   *   left alone; content portaled out of it still counts;
-   * - `document`: a capture listener on the document while open, for layers that never hold focus, like a tooltip.
+   *   left alone; content portaled out of it, in the DOM or through a React portal, still counts;
+   * - `document`: a bubble-phase listener on the window while open, for layers that never hold focus, like a tooltip.
+   *   It runs last, after the focused control, every React handler (React 16 listens on the document) and every
+   *   document and window listener, so any of them can handle, prevent or stop Escape first.
+   * Either way the layer yields to a newer shown layer that takes the Escape; see `escapeStack.ts`.
    * @default 'layer'
    */
   listen?: 'layer' | 'document';
   /**
-   * Which document Escapes belong to this layer. Evaluated before selecting the newest shown layer.
+   * Which document Escapes belong to this layer. Evaluated before selecting the newest shown layer, also when an
+   * older `listen: 'layer'` layer checks whether to yield to this one.
    * Must be pure; it may be evaluated more than once per Escape.
    * Omit for document-wide handling. Only used with `listen: 'document'`.
    */

@@ -15,7 +15,7 @@ import {
 import { resolvePositioningShorthand, usePositioning } from '../../positioning';
 import type { Listbox } from './Listbox';
 import { useListboxSlot } from './useListboxSlot';
-import { useLayerPresence } from '../../hooks/top-layer';
+import { useLayerPresence } from '../../hooks/top-layer/useLayerPresence';
 
 type TriggerElement = HTMLButtonElement | HTMLInputElement;
 

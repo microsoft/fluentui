@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useControllableState, useEventCallback, useId, useTimeout } from '@fluentui/react-utilities';
 import { usePositioning, resolvePositioningShorthand } from '../../hooks';
-import { useDialogLayerOpenState, useLayerPresence } from '../../hooks/top-layer';
+import { useDialogLayerOpenState, useLayerPresence, withTopLayerParent } from '../../hooks/top-layer';
 import type { PopoverProps, PopoverState, PopoverContextValues, OpenPopoverEvents } from './Popover.types';
 
 // Browser closes pass their native event.
@@ -89,7 +89,7 @@ export const usePopover = (props: PopoverProps): PopoverState => {
 
   const { shouldRender: shouldRenderSurface } = useLayerPresence(contentRef, { open });
 
-  useDialogLayerOpenState(contentRef, {
+  const topLayerParent = useDialogLayerOpenState(contentRef, {
     open,
     mode: modal ? 'modal' : 'auto',
     onOpenChange: (nextOpen, { event }) => setOpen(event, nextOpen),
@@ -123,6 +123,10 @@ export const usePopover = (props: PopoverProps): PopoverState => {
 
   // Keep the trigger's references in sync with a consumer-provided surface id.
   const surfaceId = (popoverSurface?.props as { id?: string } | undefined)?.id ?? props.id ?? generatedSurfaceId;
+  // Layers inside the surface that open with it are shown after it, above it.
+  if (popoverSurface) {
+    popoverSurface = withTopLayerParent(topLayerParent, popoverSurface);
+  }
 
   return {
     open,
