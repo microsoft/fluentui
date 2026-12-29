@@ -18,11 +18,11 @@ type IDictionary = { [key: string]: any };
 
 interface IRuleSet {
   __order: string[];
-  [key: string]: IDictionary;
+  rules: { [selector: string]: IDictionary };
 }
 
-function getDisplayName(rules?: { [key: string]: IRawStyle }): string | undefined {
-  const rootStyle: IStyle = rules && rules['&'];
+function getDisplayName(ruleSet: IRuleSet): string | undefined {
+  const rootStyle: IStyle = ruleSet.rules['&'];
 
   return rootStyle ? (rootStyle as IRawStyle).displayName : undefined;
 }
@@ -95,7 +95,7 @@ function expandSelector(newSelector: string, currentSelector: string): string {
 
 function extractSelector(
   currentSelector: string,
-  rules: IRuleSet = { __order: [] },
+  rules: IRuleSet,
   selector: string,
   value: IStyle,
   stylesheet: Stylesheet,
@@ -117,15 +117,16 @@ function extractSelector(
 
 function extractRules(
   args: IStyle[],
-  rules: IRuleSet = { __order: [] },
+  rules: IRuleSet = { __order: [], rules: Object.create(null) },
   currentSelector: string = '&',
   stylesheet: Stylesheet,
 ): IRuleSet {
-  let currentRules: IDictionary | undefined = rules[currentSelector] as IDictionary;
+  let currentRules: IDictionary | undefined = rules.rules[currentSelector];
 
   if (!currentRules) {
-    currentRules = {};
-    rules[currentSelector] = currentRules;
+    const newRules: IDictionary = Object.create(null);
+    currentRules = newRules;
+    rules.rules[currentSelector] = newRules;
     rules.__order.push(currentSelector);
   }
 
@@ -142,14 +143,14 @@ function extractRules(
       extractRules(arg, rules, currentSelector, stylesheet);
     } else {
       for (const prop in arg as any) {
-        if ((arg as any).hasOwnProperty(prop)) {
+        if (Object.prototype.hasOwnProperty.call(arg, prop)) {
           const propValue = (arg as any)[prop];
           if (prop === 'selectors') {
             // every child is a selector.
             const selectors: { [key: string]: IStyle } = (arg as any).selectors;
 
             for (const newSelector in selectors) {
-              if (selectors.hasOwnProperty(newSelector)) {
+              if (Object.prototype.hasOwnProperty.call(selectors, newSelector)) {
                 extractSelector(currentSelector, rules, newSelector, selectors[newSelector], stylesheet);
               }
             }
@@ -200,10 +201,13 @@ function getKeyForRules(options: IStyleOptions, rules: IRuleSet): string | undef
 
   for (const selector of rules.__order) {
     serialized.push(selector);
-    const rulesForSelector = rules[selector];
+    const rulesForSelector = rules.rules[selector];
 
     for (const propName in rulesForSelector) {
-      if (rulesForSelector.hasOwnProperty(propName) && rulesForSelector[propName] !== undefined) {
+      if (
+        Object.prototype.hasOwnProperty.call(rulesForSelector, propName) &&
+        rulesForSelector[propName] !== undefined
+      ) {
         hasProps = true;
         serialized.push(propName, rulesForSelector[propName]);
       }
@@ -233,7 +237,11 @@ export function serializeRuleEntries(options: IStyleOptions, ruleEntries: { [key
   const allEntries: (string | number)[] = [];
 
   for (const entry in ruleEntries) {
-    if (ruleEntries.hasOwnProperty(entry) && entry !== DISPLAY_NAME && ruleEntries[entry] !== undefined) {
+    if (
+      Object.prototype.hasOwnProperty.call(ruleEntries, entry) &&
+      entry !== DISPLAY_NAME &&
+      ruleEntries[entry] !== undefined
+    ) {
       allEntries.push(entry, ruleEntries[entry]);
     }
   }
@@ -280,7 +288,7 @@ export function styleToRegistration(options: IStyleOptions, ...args: IStyle[]): 
       const rulesToInsert: string[] = [];
 
       for (const selector of rules.__order) {
-        rulesToInsert.push(selector, serializeRuleEntries(options, rules[selector]));
+        rulesToInsert.push(selector, serializeRuleEntries(options, rules.rules[selector]));
       }
       registration.rulesToInsert = rulesToInsert;
     }
