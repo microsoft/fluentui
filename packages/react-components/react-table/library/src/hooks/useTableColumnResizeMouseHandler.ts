@@ -15,21 +15,22 @@ export function useTableColumnResizeMouseHandler(columnResizeState: ColumnResize
   const colId = React.useRef<TableColumnId | undefined>(undefined);
   const [dragging, setDragging] = React.useState<boolean>(false);
 
-  const { targetDocument } = useFluent();
+  const { targetDocument, dir } = useFluent();
 
   const { getColumnWidth, setColumnWidth } = columnResizeState;
 
   const recalculatePosition = React.useCallback(
     (e: NativeTouchOrMouseEvent) => {
       const { clientX } = getEventClientCoords(e);
-      const dx = clientX - mouseX.current;
+      // The handle is at the end of the column, which is its left edge in right to left
+      const dx = dir === 'rtl' ? mouseX.current - clientX : clientX - mouseX.current;
 
       // Update the local width for the column and set it
       currentWidth.current += dx;
       colId.current && setColumnWidth(e, { columnId: colId.current, width: currentWidth.current });
       mouseX.current = clientX;
     },
-    [setColumnWidth],
+    [setColumnWidth, dir],
   );
 
   const [requestRecalcFrame] = useAnimationFrame();

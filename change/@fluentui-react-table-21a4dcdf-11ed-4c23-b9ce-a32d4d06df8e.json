@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: resize a column in the direction of the pointer and of the arrow keys in right to left",
+  "packageName": "@fluentui/react-table",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
