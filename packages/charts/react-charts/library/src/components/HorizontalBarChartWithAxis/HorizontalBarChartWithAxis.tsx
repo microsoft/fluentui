@@ -95,6 +95,7 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
   const [isPopoverOpen, setPopoverOpen] = React.useState<boolean>(false);
   const [clickPosition, setClickPosition] = React.useState({ x: 0, y: 0 });
   const prevPropsRef = React.useRef<HorizontalBarChartWithAxisProps | null>(null);
+  const [barLabelWidths, setBarLabelWidths] = React.useState<number[]>([]);
 
   React.useEffect(() => {
     if (prevPropsRef.current) {
@@ -161,6 +162,48 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
     return props.onRenderCalloutPerDataPoint
       ? props.onRenderCalloutPerDataPoint(dataPointCalloutProps, _renderCallout)
       : null;
+  }
+
+  function _measureBarLabels(bars: SVGGElement | null) {
+    // There are no bars before the chart knows its size
+    if (bars?.querySelector('rect')) {
+      // Labels of negative totals are on the other side
+      const endLabel = `text[text-anchor="${_isRtl ? 'end' : 'start'}"]`;
+      const widths = Array.from(bars.children, row => {
+        const label = row.querySelector<SVGTextElement>(endLabel);
+        return Math.ceil(label?.getBBox?.().width ?? 0);
+      });
+      setBarLabelWidths(prev => (prev.join() === widths.join() ? prev : widths));
+    }
+  }
+
+  // Widens the margin at the end of the bars when a label does not fit
+  function _getDomainMarginsForBarLabels(containerWidth: number): Margins {
+    const startSide = _isRtl ? 'right' : 'left';
+    const endSide = _isRtl ? 'left' : 'right';
+    if (props.margins?.[endSide] !== undefined) {
+      return _margins;
+    }
+
+    const rows = groupChartDataByYValue(_points);
+    const { longestPositiveBar, longestNegativeBar } = computeLongestBars(rows, X_ORIGIN);
+    // Where a bar ends, as a fraction of the plot width
+    const barEndScale = d3ScaleLinear().domain([longestNegativeBar, longestPositiveBar]).nice();
+    // In this mode the chart width follows from the margins, so the margin must not depend on the width
+    const isMinWidth = props.reflowProps?.mode === 'min-width';
+    const available = containerWidth - _margins[startSide]!;
+    let plotWidth = available - _margins[endSide]!;
+    rows.forEach((row, index) => {
+      const labelWidth = barLabelWidths[index];
+      const barEnd = isMinWidth ? 1 : barEndScale(computeLongestBars([row], X_ORIGIN).longestPositiveBar);
+      // 4px is the gap between a bar and its label
+      const room = available - labelWidth - 4;
+      if (labelWidth > 0 && barEnd > 0 && room > 0) {
+        plotWidth = Math.min(plotWidth, room / barEnd);
+      }
+    });
+    _margins[endSide] = available - plotWidth;
+    return _margins;
   }
 
   function _getGraphData(
@@ -921,6 +964,7 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
         getMinMaxOfYAxis={findHBCWANumericMinMaxOfY}
         barwidth={_barHeight}
         getmargins={_getMargins}
+        getDomainMargins={_getDomainMarginsForBarLabels}
         getYDomainMargins={_getDomainMarginsForHorizontalBarChart}
         getGraphData={_getGraphData}
         getAxisData={_getAxisData}
@@ -932,7 +976,7 @@ export const HorizontalBarChartWithAxis: React.FunctionComponent<HorizontalBarCh
         children={(props: ChildProps) => {
           return (
             <>
-              <g>{_bars}</g>
+              <g ref={element => _measureBarLabels(element)}>{_bars}</g>
             </>
           );
         }}
