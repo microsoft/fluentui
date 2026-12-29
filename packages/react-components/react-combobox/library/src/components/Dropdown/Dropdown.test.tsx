@@ -745,6 +745,7 @@ describe('Dropdown', () => {
     it.each([
       ['a click', (trigger: HTMLElement) => userEvent.click(trigger)],
       ['the focus moves', (trigger: HTMLElement) => act(() => trigger.blur())],
+      ['Escape', () => userEvent.keyboard('{esc}')],
     ])('should forget the letter when the list did not open before %s', (_, interact) => {
       const { getByRole } = render(<ControlledDropdown />);
       const trigger = getByRole('combobox');
@@ -758,11 +759,11 @@ describe('Dropdown', () => {
       expect(trigger.getAttribute('aria-activedescendant')).toEqual(getByRole('option', { name: 'Banana' }).id);
     });
 
-    it('should keep the letter when a key without an action is pressed before the list opens', () => {
+    it.each(['{shift}', '{home}'])('should keep the letter when %s is pressed before the list opens', key => {
       const { getByRole } = render(<ControlledDropdown />);
 
       userEvent.tab();
-      userEvent.keyboard('m{shift}');
+      userEvent.keyboard(`m${key}`);
       act(() => commit());
 
       expect(getByRole('combobox').getAttribute('aria-activedescendant')).toEqual(

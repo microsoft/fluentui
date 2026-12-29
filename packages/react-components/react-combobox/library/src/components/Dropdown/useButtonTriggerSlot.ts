@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { Escape } from '@fluentui/keyboard-keys';
 import { useTimeout, mergeCallbacks } from '@fluentui/react-utilities';
 import type { Slot, ExtractSlotProps, SlotComponentType } from '@fluentui/react-utilities';
 import type { ActiveDescendantImperativeRef } from '@fluentui/react-aria';
@@ -110,9 +111,10 @@ export function useButtonTriggerSlot(
   };
 
   const onTriggerKeyDown = (ev: React.KeyboardEvent<HTMLButtonElement>) => {
-    const action = getDropdownActionFromKey(ev);
+    const action = getDropdownActionFromKey(ev, { open });
     const isSearchPending = searchOnOpen.current;
-    if (action !== 'None') {
+    // Escape does nothing on a closed list, but it still cancels a waiting letter
+    if (action !== 'None' || ev.key === Escape) {
       cancelSearchOnOpen();
     }
 
