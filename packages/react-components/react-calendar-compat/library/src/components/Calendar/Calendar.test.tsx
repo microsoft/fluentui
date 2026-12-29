@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { Calendar } from './Calendar';
 import { isConformant } from '../../testing/isConformant';
 
@@ -20,6 +20,15 @@ describe('Calendar', () => {
 
   it('should render without crashing when value is undefined', () => {
     expect(() => render(<Calendar value={undefined} />)).not.toThrow();
+  });
+
+  it('should call onDismiss without arguments when the close button is clicked', () => {
+    const onDismiss = jest.fn();
+    const { getByTitle } = render(<Calendar showCloseButton onDismiss={onDismiss} />);
+
+    fireEvent.click(getByTitle('Close'));
+
+    expect(onDismiss.mock.calls).toEqual([[]]);
   });
 
   it('should render correctly when value is undefined', () => {

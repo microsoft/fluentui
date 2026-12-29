@@ -162,7 +162,7 @@ const CalendarDayNavigationButtons = (props: CalendarDayNavigationButtonsProps):
       {showCloseButton && (
         <button
           className={classNames.headerIconButton}
-          onClick={onDismiss}
+          onClick={() => onDismiss?.()}
           onKeyDown={onButtonKeyDown(onDismiss)}
           title={strings.closeButtonAriaLabel}
           type="button"
