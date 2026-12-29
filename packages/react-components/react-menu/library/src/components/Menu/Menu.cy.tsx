@@ -1369,6 +1369,8 @@ describe('safeZone', () => {
     );
 
     cy.get('#item-2').should('be.visible');
+    // The first mouse event of a page has a movement of 0. While the focus is visible, that doesn't count as a hover
+    cy.get('body').realMouseMove(0, 0, { position: 'bottomRight' });
 
     cy.get('#item-2').realHover();
     cy.get('[data-safe-zone]').should('have.css', 'display', 'block');
@@ -1396,6 +1398,8 @@ describe('safeZone', () => {
     );
 
     cy.get('#item-2').should('be.visible');
+    // The first mouse event of a page has a movement of 0. While the focus is visible, that doesn't count as a hover
+    cy.get('body').realMouseMove(0, 0, { position: 'bottomRight' });
 
     cy.get('#item-2').realHover();
     cy.get('#secondary-item-2a').should('be.visible');
@@ -1420,6 +1424,8 @@ describe('safeZone', () => {
     );
 
     cy.get('#item-2').should('be.visible');
+    // The first mouse event of a page has a movement of 0. While the focus is visible, that doesn't count as a hover
+    cy.get('body').realMouseMove(0, 0, { position: 'bottomRight' });
 
     cy.get(`#item-2 .${menuItemClassNames.submenuIndicator}`).realHover();
     cy.get('[data-safe-zone]').should('have.css', 'display', 'block');
