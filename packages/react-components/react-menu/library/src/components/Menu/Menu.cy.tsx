@@ -1132,6 +1132,44 @@ describe(`Nested Menus`, () => {
     cy.get('#item-1').realHover();
     cy.get(menuSelector).should('have.length', 1);
   });
+
+  it('should close when the mouse crosses a menu that is not a parent', () => {
+    mount(
+      <>
+        <Menu openOnHover hoverDelay={500}>
+          <MenuTrigger disableButtonEnhancement>
+            <button id="hover-trigger">Hover</button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem id="hover-item">Item</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+        <Menu open>
+          <MenuTrigger disableButtonEnhancement>
+            <button style={{ position: 'fixed', right: 100, top: 0 }}>Other menu</button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem id="other-item">Item</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+        <div id="outside" style={{ position: 'fixed', bottom: 0, left: 0 }}>
+          Outside
+        </div>
+      </>,
+    );
+    cy.get('#other-item').should('be.visible');
+    cy.get('#outside').realHover();
+    cy.get('#hover-trigger').realHover();
+    cy.get('#hover-item').should('be.visible');
+
+    cy.get('#other-item').realHover();
+    cy.get('#outside').realHover();
+    cy.get('#hover-item').should('not.exist');
+  });
 });
 
 describe('Context menu', () => {
