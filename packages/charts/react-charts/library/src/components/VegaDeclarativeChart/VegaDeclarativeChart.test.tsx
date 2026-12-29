@@ -4,6 +4,9 @@ import { renderToString } from 'react-dom/server';
 import { VegaDeclarativeChart } from './VegaDeclarativeChart';
 import type { VegaDeclarativeChartProps, VegaLiteSpec } from './VegaDeclarativeChart';
 import { resetIdsForTests } from '@fluentui/react-utilities';
+import { ThemeContext_unstable as ThemeContext } from '@fluentui/react-shared-contexts';
+import { webDarkTheme, webLightTheme } from '@fluentui/tokens';
+import { DataVizPalette, getColorFromToken } from '../../utilities/colors';
 
 import { specialChartNames } from '../../utilities/test-data/specialChartNames';
 
@@ -1437,5 +1440,59 @@ describe('VegaDeclarativeChart - Grouped Bar Special Names', () => {
         Reflect.deleteProperty(Object, pollutionKey);
       }
     }
+  });
+});
+
+describe('VegaDeclarativeChart - custom color ranges', () => {
+  const field = (name: string, type: string) => ({ field: name, type });
+  const createChart = (mark: string, color: object, theme = webLightTheme) => (
+    <ThemeContext.Provider value={theme}>
+      <VegaDeclarativeChart
+        chartSchema={{
+          vegaLiteSpec: {
+            mark,
+            data: {
+              values: [
+                { x: 'A', y: 'P', v: 1 },
+                { x: 'B', y: 'P', v: 2 },
+              ],
+            },
+            encoding: {
+              x: field('x', 'nominal'),
+              y: field(...((mark === 'rect' ? ['y', 'nominal'] : ['v', 'quantitative']) as [string, string])),
+              color,
+            },
+          } as unknown as VegaLiteSpec,
+        }}
+      />
+    </ThemeContext.Provider>
+  );
+  const getFills = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('rect[fill]')).map(rect => rect.getAttribute('fill'));
+
+  it('refreshes range colors when the theme or range changes', () => {
+    const color = (first: string) => ({ ...field('x', 'nominal'), scale: { range: [first, 'blue'] } });
+    const token = DataVizPalette.color11;
+    const { container, rerender } = render(createChart('bar', color(token)));
+    expect(getFills(container)).toContain(getColorFromToken(token, false));
+
+    rerender(createChart('bar', color(token), webDarkTheme));
+    expect(getFills(container)).toContain(getColorFromToken(token, true));
+
+    rerender(createChart('bar', color('not-a-color'), webDarkTheme));
+    expect(getFills(container)).not.toContain('red');
+    rerender(createChart('bar', color('red'), webDarkTheme));
+    expect(getFills(container)).toContain('red');
+  });
+
+  it.each([
+    ['nominal', field('x', 'nominal')],
+    ['quantitative', field('v', 'quantitative')],
+  ])('renders both ends of a %s heatmap range with space-separated colors', (_name, encoding) => {
+    const { container } = render(
+      createChart('rect', { ...encoding, scale: { range: ['blue', 'rgb(255 0 0 / 50%)'] } }),
+    );
+
+    expect(getFills(container)).toEqual(expect.arrayContaining(['rgb(0, 0, 255)', 'rgba(255, 0, 0, 0.5)']));
   });
 });

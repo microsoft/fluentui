@@ -55,8 +55,15 @@ import type { ColorMapRef } from './VegaLiteColorAdapter';
 import { bin as d3Bin, extent as d3Extent, sum as d3Sum, min as d3Min, max as d3Max, mean as d3Mean } from 'd3-array';
 import type { Bin } from 'd3-array';
 import { format as d3Format } from 'd3-format';
+import { scaleLinear as d3ScaleLinear } from 'd3-scale';
 import { isInvalidValue } from '@fluentui/chart-utilities';
-import { getValidColor, getValidFont, getValidFontWeight, getValidPadding } from '../../utilities/StyleAdapter';
+import {
+  getInterpolableColor,
+  getValidColor,
+  getValidFont,
+  getValidFontWeight,
+  getValidPadding,
+} from '../../utilities/StyleAdapter';
 
 /**
  * Vega-Lite to Fluent Charts adapter for line/point charts.
@@ -3494,14 +3501,23 @@ export function transformVegaLiteToHeatMapChartProps(
       }
     }
 
-    // Keep valid custom stops and use the gradient color at the same position for invalid ones
+    // Spread custom stops over the full domain and use the gradient color at the same position for invalid ones
     if (Array.isArray(customRange)) {
-      const customColors = customRange.slice(0, steps).map(color => getValidVegaColor(color, isDarkTheme));
+      const customColors = customRange.map(color => getValidVegaColor(color, isDarkTheme));
       if (customColors.some(Boolean)) {
-        rangeValues = customColors.map((color, i) => color ?? rangeValues[i]);
+        const stops = customColors.length === 1 ? [customColors[0], customColors[0]] : customColors;
+        const positions = stops.map((_, i) => i / (stops.length - 1));
+        const gradient = d3ScaleLinear<string>()
+          .domain(rangeValues.map((_, i) => i / (rangeValues.length - 1)))
+          .range(rangeValues);
+        domainValues = positions.map(t => minValue + (maxValue - minValue) * t);
+        rangeValues = stops.map((color, i) => color ?? gradient(positions[i]));
       }
     }
   }
+
+  // Both nominal and quantitative heatmaps interpolate these colors with D3
+  rangeValues = rangeValues.map(getInterpolableColor);
 
   return {
     chartTitle: titles.chartTitle,

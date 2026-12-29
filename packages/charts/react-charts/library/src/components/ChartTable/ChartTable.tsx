@@ -6,6 +6,7 @@ import { useChartTableStyles } from './useChartTableStyles.styles';
 import { tokens } from '@fluentui/react-theme';
 import * as d3 from 'd3-color';
 import { getColorContrast } from '../../utilities/colors';
+import { parseColor } from '../../utilities/StyleAdapter';
 import { resolveCSSVariables } from '../../utilities/utilities';
 import { ChartTitle } from '../../utilities/index';
 import { useImageExport } from '../../utilities/hooks';
@@ -30,8 +31,8 @@ function getSafeBackgroundColor(chartContainer: HTMLElement, foreground?: string
   const resolvedFg = resolveCSSVariables(chartContainer, foreground || fallbackFg);
   const resolvedBg = resolveCSSVariables(chartContainer, background || fallbackBg);
 
-  const fg = d3.color(resolvedFg);
-  const bg = d3.color(resolvedBg);
+  const fg = parseColor(resolvedFg);
+  const bg = parseColor(resolvedBg);
 
   if (!fg || !bg) {
     return resolvedBg;
@@ -60,7 +61,7 @@ export const ChartTable: React.FunctionComponent<ChartTableProps> = React.forwar
     const bgColorSet = new Set<string>();
     headers.forEach(header => {
       const bg = header?.style?.backgroundColor;
-      const normalized = d3.color(bg || '')?.formatHex();
+      const normalized = parseColor(bg || '')?.formatHex();
       if (normalized) {
         bgColorSet.add(normalized);
       }

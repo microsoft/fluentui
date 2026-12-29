@@ -13,6 +13,7 @@ import {
   getVegaLiteTitles,
 } from './VegaLiteSchemaAdapter';
 import type { VegaLiteSpec } from './VegaLiteTypes';
+import { color as d3Color } from 'd3-color';
 import { DataVizPalette, getColorFromToken } from '../../utilities/colors';
 import { specialChartNames } from '../../utilities/test-data/specialChartNames';
 import { getChartTitleInlineStyles } from '../../utilities/Common.styles';
@@ -2388,20 +2389,25 @@ describe('VegaLiteSchemaAdapter', () => {
     });
 
     test.each([undefined, 'blues'])('quantitative heatmap uses the %s gradient for invalid range entries', scheme => {
-      const getRange = (range?: string[]) =>
-        transformVegaLiteToHeatMapChartProps(
-          {
-            data: { values },
-            mark: 'rect',
-            encoding: { x: c, y: c, color: { ...y, scale: { scheme, range } } },
-          } as unknown as VegaLiteSpec,
-          { current: new Map() },
-        ).rangeValuesForColorScale;
-      const gradient = getRange();
+      const getScale = (range?: string[]) => {
+        const { domainValuesForColorScale: domain, rangeValuesForColorScale: colors } =
+          transformVegaLiteToHeatMapChartProps(
+            {
+              data: { values },
+              mark: 'rect',
+              encoding: { x: c, y: c, color: { ...y, scale: { scheme, range } } },
+            } as unknown as VegaLiteSpec,
+            { current: new Map() },
+          );
+        return { domain, colors };
+      };
+      const gradient = getScale();
+      const middle = d3Color(gradient.colors[2])!.formatRgb();
 
-      expect(gradient).toHaveLength(5);
-      expect(getRange([valid, invalid, valid])).toEqual([valid, gradient[1], valid]);
-      expect(getRange([invalid])).toEqual(gradient);
+      expect(gradient.domain).toEqual([3, 3.5, 4, 4.5, 5]);
+      expect(getScale([valid, invalid, valid])).toEqual({ domain: [3, 4, 5], colors: [valid, middle, valid] });
+      expect(getScale([valid])).toEqual({ domain: [3, 5], colors: [valid, valid] });
+      expect(getScale([invalid])).toEqual(gradient);
     });
   });
 });

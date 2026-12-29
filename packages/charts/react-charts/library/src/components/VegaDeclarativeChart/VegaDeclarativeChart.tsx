@@ -58,6 +58,14 @@ function validateJsonDepth(value: unknown, depth: number = 0): void {
 }
 
 /**
+ * Collects the custom color ranges of a spec and its nested views
+ */
+function getColorRanges(spec: VegaLiteSpec): unknown[] {
+  const views = [spec.layer, spec.hconcat, spec.vconcat].flatMap(nested => (Array.isArray(nested) ? nested : []));
+  return [spec.encoding?.color?.scale?.range, ...views.map(view => getColorRanges(view as VegaLiteSpec))];
+}
+
+/**
  * Schema for VegaDeclarativeChart component
  */
 export interface VegaSchema {
@@ -397,8 +405,8 @@ export const VegaDeclarativeChart = React.forwardRef<HTMLDivElement, VegaDeclara
     // Guard against excessively deep JSON specs that could cause stack overflow / memory exhaustion
     validateJsonDepth(vegaLiteSpec);
 
-    const colorMap = useColorMapping();
     const isDarkTheme = useIsDarkTheme();
+    const colorMap = useColorMapping(isDarkTheme, JSON.stringify(getColorRanges(vegaLiteSpec)));
     const chartRef = React.useRef<Chart>(null);
 
     const [activeLegends, setActiveLegends] = React.useState<string[]>(selectedLegends);
