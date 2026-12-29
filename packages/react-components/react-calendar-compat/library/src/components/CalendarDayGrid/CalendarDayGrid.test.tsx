@@ -69,6 +69,33 @@ describe('CalendarDayGrid', () => {
     it.each([
       ['Enter', '{Enter}'],
       ['Space', ' '],
+    ])('selects the same dates with %s as with a click', (_, keys) => {
+      const onSelectDate = jest.fn();
+      const onNavigateDate = jest.fn();
+      const { container } = render(
+        <CalendarDayGrid
+          {...defaultProps}
+          dateRangeType={DateRangeType.Week}
+          maxDate={new Date(2020, 8, 24)}
+          restrictedDates={[new Date(2020, 8, 21)]}
+          onSelectDate={onSelectDate}
+          onNavigateDate={onNavigateDate}
+        />,
+      );
+      const day = findDayCellByLabel(container, 22, 'September', 2020);
+      userEvent.click(day);
+      day.focus();
+      userEvent.keyboard(keys);
+
+      expect(onSelectDate).toHaveBeenCalledTimes(2);
+      expect(onSelectDate.mock.calls[0][1]).toEqual([20, 22, 23, 24].map(date => new Date(2020, 8, date)));
+      expect(onSelectDate.mock.calls[1]).toEqual(onSelectDate.mock.calls[0]);
+      expect(onNavigateDate.mock.calls[1]).toEqual(onNavigateDate.mock.calls[0]);
+    });
+
+    it.each([
+      ['Enter', '{Enter}'],
+      ['Space', ' '],
     ])('does not select a disabled day with %s', (_, keys) => {
       const onSelectDate = jest.fn();
       const { container } = render(

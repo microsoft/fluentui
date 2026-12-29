@@ -44,7 +44,6 @@ export const CalendarGridDayCell: React.FunctionComponent<CalendarGridDayCellPro
     customDayCellRef,
     dateRangeType,
     daysToSelectInDayView,
-    onSelectDate,
     restrictedDates,
     minDate,
     maxDate,
@@ -196,7 +195,7 @@ export const CalendarGridDayCell: React.FunctionComponent<CalendarGridDayCellPro
   const onDayKeyDown = (ev: React.KeyboardEvent<HTMLElement>): void => {
     if (ev.key === Enter || ev.key === Space) {
       if (day.isInBounds) {
-        onSelectDate?.(day.originalDate);
+        day.onSelected();
       }
       // Space would scroll the page
       ev.preventDefault();
