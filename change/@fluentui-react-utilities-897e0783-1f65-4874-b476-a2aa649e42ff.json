@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: useControllableState gives a function updater the latest controlled state before the passive effects of a commit run",
+  "packageName": "@fluentui/react-utilities",
+  "email": "171317405+jakesalvesen@users.noreply.github.com",
+  "dependentChangeType": "patch"
+}

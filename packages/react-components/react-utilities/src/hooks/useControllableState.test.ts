@@ -1,5 +1,6 @@
 import { renderHook, act } from '@testing-library/react-hooks';
 import { useControllableState } from './useControllableState';
+import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 
 type RenderProps<T> = {
   state: boolean | undefined;
@@ -39,6 +40,29 @@ describe('useControllableState', () => {
     const initialState = true;
     const { result } = renderHook(() => useControllableState({ state, defaultState, initialState }));
     expect(result.current[0]).toBe(initialState);
+  });
+
+  it('should pass the latest controlled state to a function updater before passive effects run', () => {
+    const prevStates: string[] = [];
+    const { rerender } = renderHook(
+      ({ state }: { state: string }) => {
+        const [, setState] = useControllableState({ state, initialState: '' });
+
+        // A layout effect runs before the passive effects of its commit, as an event that comes right after the
+        // commit can
+        useIsomorphicLayoutEffect(() => {
+          setState(prevState => {
+            prevStates.push(prevState);
+            return prevState;
+          });
+        }, [state, setState]);
+      },
+      { initialProps: { state: 'foo' } },
+    );
+
+    rerender({ state: 'bar' });
+
+    expect(prevStates).toEqual(['foo', 'bar']);
   });
 
   it('should call setState() with a value when is controlled', () => {

@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 
 /**
  * @internal
@@ -69,7 +70,9 @@ export const useControllableState = <State>(
 
   const stateValueRef = React.useRef<State | undefined>(options.state);
 
-  React.useEffect(() => {
+  // Updated in a layout effect, not a passive one, so that a function updater called from an event that comes
+  // before the passive effects of a commit have run still gets the state of that commit
+  useIsomorphicLayoutEffect(() => {
     stateValueRef.current = options.state;
   }, [options.state]);
 
