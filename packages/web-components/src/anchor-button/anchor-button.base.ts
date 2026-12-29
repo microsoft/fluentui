@@ -1,5 +1,6 @@
 import { attr, FASTElement, observable } from '@microsoft/fast-element';
 import { getElementsByIdRefs } from '../patterns/aria-globals.js';
+import { setPolicedAttribute } from '../utils/attributes.js';
 import { toggleState } from '../utils/element-internals.js';
 import { AnchorARIAElementMappings, AnchorAttributes, type AnchorTarget } from './anchor-button.options.js';
 
@@ -525,12 +526,8 @@ export class BaseAnchor extends FASTElement {
    * changes made just before or during a click must already be on the control.
    */
   private syncControlAttribute(attribute: AnchorAttributes): void {
-    const value = this[attribute];
-
-    if (value === null || value === undefined) {
-      this.control?.removeAttribute(attribute);
-    } else {
-      this.control?.setAttribute(attribute, value);
+    if (this.control) {
+      setPolicedAttribute(this.control, attribute, this[attribute]);
     }
   }
 

@@ -1,4 +1,5 @@
 import { attr, FASTElement, observable } from '@microsoft/fast-element';
+import { setPolicedAttribute, setPolicedBooleanAttribute } from '../utils/attributes.js';
 import { maybeSetAutoFocus } from '../utils/autofocus.js';
 import { type ButtonFormTarget, ButtonType } from './button.options.js';
 
@@ -276,37 +277,22 @@ export class BaseButton extends FASTElement {
     fallbackControl.setAttribute('type', 'submit');
     fallbackControl.setAttribute('slot', 'internal');
 
-    if (this.formNoValidate) {
-      fallbackControl.toggleAttribute('formnovalidate', true);
-    }
+    // The control is reused, so every attribute is written each time to remove the ones which were dropped.
+    setPolicedBooleanAttribute(fallbackControl, 'formnovalidate', this.formNoValidate);
 
     if (this.elementInternals.form?.id) {
       fallbackControl.setAttribute('form', this.elementInternals.form.id);
+    } else {
+      fallbackControl.removeAttribute('form');
     }
 
-    if (this.name) {
-      fallbackControl.setAttribute('name', this.name);
-    }
-
-    if (this.value) {
-      fallbackControl.setAttribute('value', this.value);
-    }
-
-    if (this.formAction) {
-      fallbackControl.setAttribute('formaction', this.formAction ?? '');
-    }
-
-    if (this.formEnctype) {
-      fallbackControl.setAttribute('formenctype', this.formEnctype ?? '');
-    }
-
-    if (this.formMethod) {
-      fallbackControl.setAttribute('formmethod', this.formMethod ?? '');
-    }
-
-    if (this.formTarget) {
-      fallbackControl.setAttribute('formtarget', this.formTarget ?? '');
-    }
+    // Empty values are omitted.
+    setPolicedAttribute(fallbackControl, 'name', this.name || null);
+    setPolicedAttribute(fallbackControl, 'value', this.value || null);
+    setPolicedAttribute(fallbackControl, 'formaction', this.formAction || null);
+    setPolicedAttribute(fallbackControl, 'formenctype', this.formEnctype || null);
+    setPolicedAttribute(fallbackControl, 'formmethod', this.formMethod || null);
+    setPolicedAttribute(fallbackControl, 'formtarget', this.formTarget || null);
 
     this.append(fallbackControl);
 
@@ -411,6 +397,8 @@ export class BaseButton extends FASTElement {
       !this.formNoValidate &&
       !this.formTarget
     ) {
+      // A leftover fallback control would be the form's default button, with attributes which have since been removed.
+      this.formSubmissionFallbackControl?.remove();
       this.elementInternals.form.requestSubmit();
       return;
     }

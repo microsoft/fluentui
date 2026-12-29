@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: write forwarded anchor and button attributes to the internal elements through the FAST DOM policy, and remove dropped attributes from the form submission fallback button. Internal values can now differ from the raw input: custom policies apply, and with @microsoft/fast-element 3.1.3 or later the default policy blanks javascript:, vbscript: and data: URLs in anchor href and button formaction.",
+  "packageName": "@fluentui/web-components",
+  "email": "45858897+carlosrobert0@users.noreply.github.com",
+  "dependentChangeType": "patch"
+}

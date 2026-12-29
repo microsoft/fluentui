@@ -1,5 +1,6 @@
 import type { InitialTemplateAttributes } from '@microsoft/fast-test-harness/fixtures/csr-fixture.js';
 import { expect, test } from '../../test/playwright/index.js';
+import { getNativeBindingAttributes, setRewritingDOMPolicy } from '../../test/playwright/dom-policy.js';
 import { tagName } from './button.options.js';
 
 test.describe('Button', () => {
@@ -415,6 +416,195 @@ test.describe('Button', () => {
     await element.click();
 
     await expect(page).toHaveURL(/foo/);
+  });
+
+  test('should write attributes to the form submission fallback control through the DOM policy', async ({
+    fastPage,
+    page,
+  }) => {
+    await fastPage.setTemplate('');
+    await setRewritingDOMPolicy(
+      page,
+      'button',
+      ['name', 'value', 'formenctype', 'formmethod', 'formtarget'],
+      ['formnovalidate'],
+    );
+
+    await page.evaluate(tagName => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        `<form>
+          <${tagName} type="submit" name="n" value="v" formaction="javascript:void(0)" formenctype="text/plain"
+            formmethod="post" formtarget="_self" formnovalidate>Submit</${tagName}>
+        </form>`,
+      );
+      document.querySelector('form')!.addEventListener('submit', event => event.preventDefault());
+    }, tagName);
+
+    await page.locator(tagName).click();
+
+    const fallbackControl = page.locator(`${tagName} > button[slot="internal"]`);
+
+    await expect(fallbackControl).toHaveAttribute('formaction', '');
+    await expect(fallbackControl).toHaveAttribute('name', 'guarded-n');
+    await expect(fallbackControl).toHaveAttribute('value', 'guarded-v');
+    await expect(fallbackControl).toHaveAttribute('formenctype', 'guarded-text/plain');
+    await expect(fallbackControl).toHaveAttribute('formmethod', 'guarded-post');
+    await expect(fallbackControl).toHaveAttribute('formtarget', 'guarded-_self');
+    await expect(fallbackControl).not.toHaveAttribute('formnovalidate');
+  });
+
+  test('should match a native template binding on the form submission fallback control', async ({ fastPage, page }) => {
+    await fastPage.setTemplate('');
+
+    const element = page.locator(tagName);
+    const fallbackControl = element.locator('button[slot="internal"]');
+    const initial: Record<string, string | null> = {
+      name: 'n',
+      value: 'v',
+      formaction: 'javascript:void(0)',
+      formenctype: 'text/plain',
+      formmethod: 'post',
+      formtarget: '_self',
+    };
+    const updates: Record<string, string | null>[] = [
+      { ...initial, value: 'v2', formaction: '  https://example.com/a  ', formmethod: 'get' },
+      { ...initial, formaction: 'data:text/plain,hello' },
+      // `name` is kept, since the fallback control is only used when there is something to override.
+      { ...Object.fromEntries(Object.keys(initial).map(name => [name, null])), name: 'n' },
+    ];
+
+    await page.evaluate(tagName => {
+      document.body.insertAdjacentHTML('beforeend', `<form><${tagName} type="submit">Submit</${tagName}></form>`);
+      document.querySelector('form')!.addEventListener('submit', event => event.preventDefault());
+    }, tagName);
+
+    for (const values of [initial, ...updates]) {
+      await element.evaluate((node, values) => {
+        Object.entries(values).forEach(([name, value]) =>
+          value === null ? node.removeAttribute(name) : node.setAttribute(name, value),
+        );
+      }, values);
+
+      await element.click();
+
+      const expected = await getNativeBindingAttributes(page, 'button', values);
+
+      await expect
+        .poll(() =>
+          fallbackControl.evaluate(
+            (node, names) => Object.fromEntries(names.map(name => [name, node.getAttribute(name)])),
+            Object.keys(values),
+          ),
+        )
+        .toEqual(expected);
+    }
+  });
+
+  test('should pass ordinary URLs through to the form submission fallback control unchanged', async ({
+    fastPage,
+    page,
+  }) => {
+    await fastPage.setTemplate('');
+
+    await page.evaluate(tagName => {
+      document.body.insertAdjacentHTML('beforeend', `<form><${tagName} type="submit">Submit</${tagName}></form>`);
+      document.querySelector('form')!.addEventListener('submit', event => event.preventDefault());
+    }, tagName);
+
+    const element = page.locator(tagName);
+    const fallbackControl = element.locator('button[slot="internal"]');
+
+    for (const url of [
+      '/root?query=1#hash',
+      '../relative.html',
+      'https://example.com/path',
+      'mailto:someone@example.com',
+      'tel:+15555550100',
+    ]) {
+      await element.evaluate((node, url) => node.setAttribute('formaction', url), url);
+      await element.click();
+
+      await expect(fallbackControl).toHaveAttribute('formaction', url);
+    }
+  });
+
+  test('should remove dropped attributes from the form submission fallback control', async ({ fastPage, page }) => {
+    await fastPage.setTemplate('');
+
+    await page.evaluate(tagName => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        `<form>
+          <${tagName} type="submit" name="n" value="v" formaction="a" formenctype="text/plain" formmethod="post"
+            formtarget="_self" formnovalidate>Submit</${tagName}>
+        </form>`,
+      );
+      document.querySelector('form')!.addEventListener('submit', event => event.preventDefault());
+    }, tagName);
+
+    const element = page.locator(tagName);
+    const fallbackControl = element.locator('button[slot="internal"]');
+    const dropped = ['value', 'formaction', 'formenctype', 'formmethod', 'formtarget', 'formnovalidate'];
+
+    await element.click();
+
+    await expect(fallbackControl).toHaveAttribute('formnovalidate', '');
+
+    await element.evaluate((node, names) => names.forEach(name => node.removeAttribute(name)), dropped);
+    await element.click();
+
+    await expect(fallbackControl).toHaveAttribute('name', 'n');
+
+    for (const name of dropped) {
+      await expect(fallbackControl).not.toHaveAttribute(name);
+    }
+
+    await element.evaluate(node => {
+      node.removeAttribute('name');
+      node.setAttribute('formnovalidate', '');
+    });
+    await element.click();
+
+    await expect(fallbackControl).toHaveAttribute('formnovalidate', '');
+    await expect(fallbackControl).not.toHaveAttribute('name');
+
+    // Without any override the form is submitted directly, so no fallback control is left behind.
+    await element.evaluate(node => node.removeAttribute('formnovalidate'));
+    await element.click();
+
+    await expect(fallbackControl).toHaveCount(0);
+  });
+
+  test('should submit the parent form after the `form` attribute is removed', async ({ fastPage, page }) => {
+    await fastPage.setTemplate('');
+
+    await page.evaluate(tagName => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        `<form id="other"></form>
+        <form data-testid="parent">
+          <${tagName} type="submit" name="n" form="other">Submit</${tagName}>
+        </form>`,
+      );
+      document.addEventListener('submit', event => {
+        event.preventDefault();
+        const form = event.target as HTMLFormElement;
+        document.body.dataset.submitted = form.id || form.dataset.testid;
+      });
+    }, tagName);
+
+    const element = page.locator(tagName);
+
+    await element.click();
+
+    await expect(page.locator('body')).toHaveAttribute('data-submitted', 'other');
+
+    await element.evaluate(node => node.removeAttribute('form'));
+    await element.click();
+
+    await expect(page.locator('body')).toHaveAttribute('data-submitted', 'parent');
+    await expect(element.locator('button[slot="internal"]')).not.toHaveAttribute('form');
   });
 
   test('should override the form action when the `formaction` attribute is provided', async ({ fastPage, page }) => {

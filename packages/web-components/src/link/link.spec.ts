@@ -1,5 +1,6 @@
 import type { Locator } from '@playwright/test';
 import { expect, pauseHydration, test } from '../../test/playwright/index.js';
+import { getNativeBindingAttributes, setRewritingDOMPolicy } from '../../test/playwright/dom-policy.js';
 import type { Link } from './link.js';
 import { tagName } from './link.options.js';
 
@@ -48,6 +49,113 @@ test.describe('Link', () => {
     await expect(anchor).toHaveAttribute('rel', 'external');
     await expect(anchor).toHaveAttribute('target', '_blank');
     await expect(anchor).toHaveAttribute('type', 'foo');
+  });
+
+  test('should write anchor attributes to the internal anchor through the DOM policy', async ({ fastPage, page }) => {
+    await fastPage.setTemplate('');
+    await setRewritingDOMPolicy(page, 'a', ['rel']);
+
+    await page.evaluate(tagName => {
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        `<${tagName} href="javascript:void(0)" rel="external"></${tagName}>`,
+      );
+    }, tagName);
+
+    const element = page.locator(tagName);
+    const anchor = element.locator('a');
+
+    await expect(anchor).toHaveAttribute('href', '');
+    await expect(anchor).toHaveAttribute('rel', 'guarded-external');
+
+    await element.evaluate(node => {
+      node.setAttribute('href', 'https://example.com/');
+      node.setAttribute('rel', 'help');
+    });
+
+    await expect(anchor).toHaveAttribute('href', 'https://example.com/');
+    await expect(anchor).toHaveAttribute('rel', 'guarded-help');
+
+    await element.evaluate(node => {
+      node.setAttribute('href', ' JavaScript:void(1)');
+      node.removeAttribute('rel');
+    });
+
+    await expect(anchor).toHaveAttribute('href', '');
+    await expect(anchor).not.toHaveAttribute('rel');
+
+    await element.evaluate(node => node.removeAttribute('href'));
+
+    await expect(anchor).not.toHaveAttribute('href');
+  });
+
+  test('should match a native template binding under the default DOM policy', async ({ fastPage, page }) => {
+    await fastPage.setTemplate('');
+
+    const element = page.locator(tagName);
+    const anchor = element.locator('a');
+    const initial: Record<string, string | null> = {
+      href: 'javascript:void(0)',
+      download: 'file.txt',
+      hreflang: 'en-GB',
+      ping: '/ping',
+      referrerpolicy: 'no-referrer',
+      rel: 'external',
+      target: '_self',
+      type: 'text/plain',
+    };
+    const updates: Record<string, string | null>[] = [
+      { ...initial, href: '  https://example.com/a  ', download: '', rel: 'help' },
+      { ...initial, href: 'data:text/plain,hello' },
+      Object.fromEntries(Object.keys(initial).map(name => [name, null])),
+    ];
+
+    await page.evaluate(
+      ({ tagName, initial }) => {
+        const node = document.createElement(tagName);
+        Object.entries(initial).forEach(([name, value]) => node.setAttribute(name, value!));
+        document.body.append(node);
+      },
+      { tagName, initial },
+    );
+
+    for (const values of [initial, ...updates]) {
+      await element.evaluate((node, values) => {
+        Object.entries(values).forEach(([name, value]) =>
+          value === null ? node.removeAttribute(name) : node.setAttribute(name, value),
+        );
+      }, values);
+
+      const expected = await getNativeBindingAttributes(page, 'a', values);
+
+      await expect
+        .poll(() =>
+          anchor.evaluate(
+            (node, names) => Object.fromEntries(names.map(name => [name, node.getAttribute(name)])),
+            Object.keys(values),
+          ),
+        )
+        .toEqual(expected);
+    }
+  });
+
+  test('should pass ordinary URLs through to the internal anchor unchanged', async ({ fastPage, page }) => {
+    await fastPage.setTemplate({ attributes: { href: '#initial' } });
+
+    const element = page.locator(tagName);
+    const anchor = element.locator('a');
+
+    for (const url of [
+      '/root?query=1#hash',
+      '../relative.html',
+      'https://example.com/path',
+      'mailto:someone@example.com',
+      'tel:+15555550100',
+    ]) {
+      await element.evaluate((node, url) => node.setAttribute('href', url), url);
+
+      await expect(anchor).toHaveAttribute('href', url);
+    }
   });
 
   test('should reflect control attributes to the internal anchor element as aria attributes', async ({ fastPage }) => {
