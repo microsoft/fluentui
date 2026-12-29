@@ -7,6 +7,10 @@ import type { PositioningProps } from '@fluentui/react-positioning';
 
 export type DatePickerSlots = {
   root: NonNullable<Slot<typeof Input>>;
+  /**
+   * Calendar configuration.
+   * @type Slot
+   */
   calendar: NonNullable<Slot<Partial<CalendarProps>>>;
   popupSurface?: Slot<'div'>;
 };

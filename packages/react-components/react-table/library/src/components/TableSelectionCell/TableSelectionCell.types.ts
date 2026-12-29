@@ -7,10 +7,12 @@ import type { TableContextValue } from '../Table/Table.types';
 export type TableSelectionCellSlots = {
   /**
    * Selection indicator if selection type is checkbox
+   * @type Slot
    */
   checkboxIndicator: Slot<typeof Checkbox>;
   /**
    * Selection indicator if selection type is radio
+   * @type Slot
    */
   radioIndicator: Slot<typeof Radio>;
 } & Pick<TableCellSlots, 'root'>;

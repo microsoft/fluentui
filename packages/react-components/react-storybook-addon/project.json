@@ -6,6 +6,16 @@
   "tags": ["vNext", "platform:any", "tools"],
   "implicitDependencies": [],
   "targets": {
+    "test": {
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/jest.preset.js",
+        "{workspaceRoot}/tsconfig.base.all.json",
+        "{workspaceRoot}/typings/**/*.d.ts",
+        "{workspaceRoot}/packages/**/src/**/*.{ts,tsx}"
+      ]
+    },
     "build": {
       "dependsOn": [
         {

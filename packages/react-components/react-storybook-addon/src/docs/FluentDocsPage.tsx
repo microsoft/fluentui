@@ -191,7 +191,13 @@ function withSlotEnhancer(story: PreparedStory, options: { slotsApi?: boolean; n
       return `Slot`;
     }
 
-    if (typeName === 'Slot' || /^Slot<.+>$/.test(typeName)) {
+    // Docgen can merge identical @type tags from intersected prop declarations.
+    if (/^Slot(?:\r?\nSlot)*$/.test(typeName)) {
+      hasArgAsSlot = true;
+      return 'Slot';
+    }
+
+    if (/^Slot<.+>$/.test(typeName)) {
       hasArgAsSlot = true;
     }
 
@@ -300,7 +306,7 @@ const RenderArgsTable = ({
                 approach to customizing components. Each slot is exposed as a top-level prop and can be filled with
                 primitive values, JSX/TSX, props objects, or render functions. This allows for more dynamic and reusable
                 component structures, similar to slots in other frameworks.{' '}
-                <Link href="./?path=/docs/concepts-developer-customizing-components-with-slots--docs">
+                <Link href="https://react.fluentui.dev/?path=/docs/concepts-developer-customizing-components-with-slots--docs">
                   Customizing components with slots{' '}
                 </Link>
               </span>

@@ -6,6 +6,7 @@ export type DrawerHeaderTitleSlots = {
   /**
    * By default this is a h2, but can be any heading or div.
    * If `div` is provided do not forget to also provide proper `role="heading"` and `aria-level` attributes
+   * @type Slot
    */
   heading?: Slot<'h2', 'h1' | 'h3' | 'h4' | 'h5' | 'h6' | 'div'>;
 

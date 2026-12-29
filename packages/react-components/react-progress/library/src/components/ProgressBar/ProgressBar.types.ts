@@ -12,6 +12,7 @@ export type ProgressBarSlots = {
   bar?: NonNullable<Slot<'div'>>;
   /**
    * Motion slot for the indeterminate animation. Pass `null` to disable the animation.
+   * @type Slot
    */
   indeterminateMotion?: Slot<MotionSlotProps>;
 };

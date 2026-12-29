@@ -8,6 +8,10 @@ export type SurfaceMotionSlotProps = PresenceMotionSlotProps<DrawerMotionParams>
 
 export type InlineDrawerSlots = {
   root: Slot<'div', 'aside'>;
+  /**
+   * Surface motion slot.
+   * @type Slot
+   */
   surfaceMotion?: Slot<SurfaceMotionSlotProps>;
 };
 
