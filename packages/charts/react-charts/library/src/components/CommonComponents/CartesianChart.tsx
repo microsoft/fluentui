@@ -64,8 +64,23 @@ export const CartesianChart: React.FunctionComponent<ModifiedCartesianChartProps
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let _xScale: any;
   const isIntegralDataset = React.useMemo(() => {
-    return !props.points.some((point: { y: number }) => point.y % 1 !== 0);
-  }, [props.points]);
+    let yValues: number[];
+    switch (props.chartType) {
+      case ChartTypes.LineChart:
+      case ChartTypes.AreaChart:
+      case ChartTypes.ScatterChart:
+        yValues = props.points.flatMap((series: { data: { y: number }[] }) => series.data.map(point => point.y));
+        break;
+      case ChartTypes.GroupedVerticalBarChart:
+        yValues = props.points.flatMap((group: { groupSeries: { data: number }[] }) =>
+          group.groupSeries.map(series => series.data),
+        );
+        break;
+      default:
+        yValues = props.points.map((point: { y: number }) => point.y);
+    }
+    return !yValues.some(y => y % 1 !== 0);
+  }, [props.points, props.chartType]);
   const _tooltipId: string = useId('tooltip_');
   /* Used for when WrapXAxisLabels props appeared.
    * To display the total word (space separated words), Need to have more space than usual.

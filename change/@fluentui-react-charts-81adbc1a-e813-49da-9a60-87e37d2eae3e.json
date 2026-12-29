@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: show whole number y axis ticks for whole number data in LineChart, AreaChart, ScatterChart and GroupedVerticalBarChart",
+  "packageName": "@fluentui/react-charts",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
