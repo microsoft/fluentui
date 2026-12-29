@@ -4,6 +4,9 @@ import { renderToString } from 'react-dom/server';
 import { VegaDeclarativeChart } from './VegaDeclarativeChart';
 import type { VegaDeclarativeChartProps, VegaLiteSpec } from './VegaDeclarativeChart';
 import { resetIdsForTests } from '@fluentui/react-utilities';
+import { ThemeContext_unstable as ThemeContext } from '@fluentui/react-shared-contexts';
+import { webDarkTheme, webLightTheme } from '@fluentui/tokens';
+import { DataVizPalette, getColorFromToken } from '../../utilities/colors';
 
 import { specialChartNames } from '../../utilities/test-data/specialChartNames';
 
@@ -1437,5 +1440,188 @@ describe('VegaDeclarativeChart - Grouped Bar Special Names', () => {
         Reflect.deleteProperty(Object, pollutionKey);
       }
     }
+  });
+});
+
+describe('VegaDeclarativeChart - custom color ranges', () => {
+  const field = (name: string, type: string) => ({ field: name, type });
+  const createChart = (mark: string, color: object, theme = webLightTheme) => (
+    <ThemeContext.Provider value={theme}>
+      <VegaDeclarativeChart
+        chartSchema={{
+          vegaLiteSpec: {
+            mark,
+            data: {
+              values: [
+                { x: 'A', y: 'P', v: 1 },
+                { x: 'B', y: 'P', v: 2 },
+              ],
+            },
+            encoding: {
+              x: field('x', 'nominal'),
+              y: field(...((mark === 'rect' ? ['y', 'nominal'] : ['v', 'quantitative']) as [string, string])),
+              color,
+            },
+          } as unknown as VegaLiteSpec,
+        }}
+      />
+    </ThemeContext.Provider>
+  );
+  const getFills = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('rect[fill]')).map(rect => rect.getAttribute('fill'));
+
+  it('refreshes range colors when the theme or range changes', () => {
+    const color = (first: string) => ({ ...field('x', 'nominal'), scale: { range: [first, 'blue'] } });
+    const token = DataVizPalette.color11;
+    const { container, rerender } = render(createChart('bar', color(token)));
+    expect(getFills(container)).toContain(getColorFromToken(token, false));
+
+    rerender(createChart('bar', color(token), webDarkTheme));
+    expect(getFills(container)).toContain(getColorFromToken(token, true));
+
+    rerender(createChart('bar', color('not-a-color'), webDarkTheme));
+    expect(getFills(container)).not.toContain('red');
+    rerender(createChart('bar', color('red'), webDarkTheme));
+    expect(getFills(container)).toContain('red');
+  });
+
+  it('keeps series colors when a view without a range is added', () => {
+    const createSpec = (values: object[], extra: object[] = []) => (
+      <VegaDeclarativeChart
+        chartSchema={{
+          vegaLiteSpec: {
+            data: { values },
+            layer: [
+              {
+                mark: 'bar',
+                encoding: { x: field('x', 'nominal'), y: field('v', 'quantitative'), color: field('x', 'nominal') },
+              },
+              ...extra,
+            ],
+          } as unknown as VegaLiteSpec,
+        }}
+      />
+    );
+    const [a, b] = [
+      { x: 'A', v: 1 },
+      { x: 'B', v: 2 },
+    ];
+    const { container, rerender } = render(createSpec([a, b]));
+    const fills = getFills(container);
+    expect(new Set(fills).size).toBeGreaterThan(1);
+
+    const note = { mark: 'text', encoding: { x: { datum: 'A' }, y: { datum: 1 }, text: { value: 'note' } } };
+    rerender(createSpec([b, a], [note]));
+    expect(getFills(container)).toEqual([...fills].reverse());
+  });
+
+  it('applies the updated range of the first concatenated view to its slices and the shared legend', () => {
+    const createSpec = (range: string[]) => {
+      const donut = { mark: 'arc', encoding: { theta: field('v', 'quantitative'), color: field('x', 'nominal') } };
+      const color = { ...field('x', 'nominal'), scale: { range } };
+      return (
+        <VegaDeclarativeChart
+          chartSchema={{
+            vegaLiteSpec: {
+              data: {
+                values: [
+                  { x: 'A', v: 1 },
+                  { x: 'B', v: 2 },
+                ],
+              },
+              hconcat: [{ ...donut, encoding: { ...donut.encoding, color } }, donut],
+            } as unknown as VegaLiteSpec,
+          }}
+        />
+      );
+    };
+    const { container, rerender } = render(createSpec(['#111111', '#222222']));
+    rerender(createSpec(['#aa0000', '#00aa00']));
+
+    const getStyles = (selector: string) =>
+      Array.from(container.querySelectorAll(selector)).map(element => element.getAttribute('style'));
+    const range = [expect.stringContaining('#aa0000'), expect.stringContaining('#00aa00')];
+    // Both views share the color map, so the second donut matches the first
+    expect(getStyles('path[role="option"]')).toEqual([...range, ...range]);
+    expect(getStyles('button[role="option"]')).toEqual(range);
+  });
+
+  it('uses the resolved colors of the first concatenated view for the shared legend and other views', () => {
+    const createSpec = (mark: object, color: object) => (
+      <VegaDeclarativeChart
+        chartSchema={{
+          vegaLiteSpec: {
+            data: {
+              values: [
+                { x: 1, s: 'A', v: 1 },
+                { x: 2, s: 'B', v: 2 },
+              ],
+            },
+            hconcat: [
+              {
+                mark,
+                encoding: {
+                  x: field('x', 'quantitative'),
+                  y: field('v', 'quantitative'),
+                  theta: field('v', 'quantitative'),
+                  color: { ...field('s', 'nominal'), ...color },
+                },
+              },
+              { mark: 'arc', encoding: { theta: field('v', 'quantitative'), color: field('s', 'nominal') } },
+            ],
+          } as unknown as VegaLiteSpec,
+        }}
+      />
+    );
+    const { container, rerender } = render(
+      createSpec({ type: 'point', color: '#aa0000' }, { scale: { range: ['invalid', '#0000aa'] } }),
+    );
+    const getStyles = (selector: string) =>
+      Array.from(container.querySelectorAll(selector)).map(element => element.getAttribute('style'));
+    const expected = [expect.stringContaining('#aa0000'), expect.stringContaining('#0000aa')];
+    expect(getStyles('button[role="option"]')).toEqual(expected);
+    expect(getStyles('path[role="option"]')).toEqual(expected);
+
+    // Explicit mark colors are not kept once they are removed
+    rerender(createSpec({ type: 'point' }, { scale: { range: ['invalid', '#0000aa'] } }));
+    expect(getStyles('button[role="option"]')[0]).not.toContain('#aa0000');
+
+    rerender(createSpec({ type: 'arc' }, { scale: { scheme: 'category10', range: ['invalid', '#00aa00'] } }));
+    const schemeColor = getColorFromToken(DataVizPalette.color26, false);
+    const mixed = [expect.stringContaining(schemeColor), expect.stringContaining('#00aa00')];
+    expect(getStyles('button[role="option"]')).toEqual(mixed);
+    expect(getStyles('path[role="option"]')).toEqual([...mixed, ...mixed]);
+  });
+
+  it('does not show conditional colors of the first concatenated view in the shared legend', () => {
+    const encoding = { x: field('x', 'nominal'), y: field('v', 'quantitative') };
+    const color = { condition: { test: 'datum.v > 1', value: '#aa0000' }, value: '#0000aa' };
+    const vegaLiteSpec = {
+      data: {
+        values: [
+          { x: 'A', v: 1 },
+          { x: 'B', v: 2 },
+        ],
+      },
+      hconcat: [
+        { mark: 'bar', encoding: { ...encoding, color } },
+        { mark: 'bar', encoding },
+      ],
+    } as unknown as VegaLiteSpec;
+    const { container } = render(<VegaDeclarativeChart chartSchema={{ vegaLiteSpec }} />);
+
+    expect(getFills(container)).toEqual(expect.arrayContaining(['#aa0000', '#0000aa']));
+    expect(container.querySelectorAll('button[role="option"]')).toHaveLength(0);
+  });
+
+  it.each([
+    ['nominal', field('x', 'nominal')],
+    ['quantitative', field('v', 'quantitative')],
+  ])('renders both ends of a %s heatmap range with space-separated colors', (_name, encoding) => {
+    const { container } = render(
+      createChart('rect', { ...encoding, scale: { range: ['blue', 'rgb(255 0 0 / 50%)'] } }),
+    );
+
+    expect(getFills(container)).toEqual(expect.arrayContaining(['rgb(0, 0, 255)', 'rgba(255, 0, 0, 0.5)']));
   });
 });

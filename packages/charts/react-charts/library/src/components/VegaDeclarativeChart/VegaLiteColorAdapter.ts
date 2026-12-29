@@ -1,3 +1,4 @@
+import { color as d3Color, hsl as d3Hsl, rgb as d3Rgb } from 'd3-color';
 import { DataVizPalette, getColorFromToken, getNextColor } from '../../utilities/colors';
 import { areArraysEqual } from '../../utilities/utilities';
 
@@ -5,7 +6,11 @@ import { areArraysEqual } from '../../utilities/utilities';
  * A ref-like object holding a mutable Map of legend-label to color.
  * Structurally compatible with React.RefObject<Map<string, string>>.
  */
-export type ColorMapRef = { readonly current: Map<string, string> | null };
+export type ColorMapRef = {
+  readonly current: Map<string, string> | null;
+  /** Colors already used in the current render, including explicit ones, shared by concatenated views */
+  readonly resolved?: Map<string, string>;
+};
 
 /**
  * Vega-Lite Color Scheme to Fluent DataViz Palette Adapter
@@ -190,7 +195,7 @@ export type VegaColorScheme =
  * Gets the Fluent color mapping for a given Vega-Lite color scheme
  */
 function getSchemeMapping(scheme: string | undefined): string[] | undefined {
-  if (!scheme) {
+  if (typeof scheme !== 'string') {
     return undefined;
   }
 
@@ -223,6 +228,67 @@ function getSchemeMapping(scheme: string | undefined): string[] | undefined {
   }
 }
 
+const COLOR_NUMBER = '([+-]?(?:\\d*\\.)?\\d+(?:e[+-]?\\d+)?)';
+const createColorPatterns = (separator: string, alphaSeparator: string) => {
+  const alpha = `(?:\\s*${alphaSeparator}\\s*${COLOR_NUMBER}(%?))?\\s*\\)$`;
+  const rgbChannels = Array(3).fill(`${COLOR_NUMBER}(%?)`).join(separator);
+  const hslChannels = [`${COLOR_NUMBER}(deg|grad|rad|turn)?`, `${COLOR_NUMBER}%`, `${COLOR_NUMBER}%`].join(separator);
+  return {
+    rgb: new RegExp(`^rgba?\\(\\s*${rgbChannels}${alpha}`, 'i'),
+    hsl: new RegExp(`^hsla?\\(\\s*${hslChannels}${alpha}`, 'i'),
+  };
+};
+const COMMA_PATTERNS = createColorPatterns('\\s*,\\s*', ',');
+const SPACE_PATTERNS = createColorPatterns('\\s+', '/');
+const DEGREES_PER_HUE_UNIT: Record<string, number> = { deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
+
+const clampUnit = (value: number): number => Math.max(0, Math.min(1, value));
+const parseAlpha = (alpha: string | undefined, unit: string | undefined): number =>
+  alpha === undefined ? 1 : clampUnit(Number(alpha) / (unit ? 100 : 1));
+
+/**
+ * Validates a color. The charts parse colors with D3, so valid CSS syntax that D3 does not read
+ * (e.g. fractional or space-separated channels) is returned as the equivalent `rgb()`/`rgba()` color.
+ */
+export function getValidD3Color(value: unknown): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  if (d3Color(value)) {
+    return value;
+  }
+
+  const color = value.trim();
+  const hasCommas = color.includes(',');
+  const patterns = hasCommas ? COMMA_PATTERNS : SPACE_PATTERNS;
+  const hsl = patterns.hsl.exec(color);
+  if (hsl) {
+    const [, hue, unit, saturation, lightness, alpha, alphaUnit] = hsl;
+    const channels = [Number(hue) * DEGREES_PER_HUE_UNIT[unit?.toLowerCase() ?? 'deg'], +saturation, +lightness];
+    const opacity = parseAlpha(alpha, alphaUnit);
+    return [...channels, Number(alpha ?? 1)].every(Number.isFinite)
+      ? d3Hsl(channels[0], clampUnit(channels[1] / 100), clampUnit(channels[2] / 100), opacity).formatRgb()
+      : undefined;
+  }
+
+  const rgb = patterns.rgb.exec(color);
+  // Comma-separated channels must be all numbers or all percentages
+  if (!rgb || (hasCommas && (rgb[2] !== rgb[4] || rgb[2] !== rgb[6]))) {
+    return undefined;
+  }
+  const channels = [1, 3, 5].map(i => Number(rgb[i]) * (rgb[i + 1] ? 2.55 : 1));
+  return [...channels, Number(rgb[7] ?? 1)].every(Number.isFinite)
+    ? d3Rgb(channels[0], channels[1], channels[2], parseAlpha(rgb[7], rgb[8])).formatRgb()
+    : undefined;
+}
+
+/**
+ * Resolves Fluent palette tokens (e.g. `DataVizPalette.color6`) and validates every other color.
+ */
+export function getValidVegaColor(value: unknown, isDarkTheme: boolean = false): string | undefined {
+  return getValidD3Color(typeof value === 'string' ? getColorFromToken(value, isDarkTheme) : value);
+}
+
 /**
  * Gets a color for a series based on Vega-Lite color encoding
  *
@@ -239,8 +305,10 @@ export function getVegaColor(
   isDarkTheme: boolean = false,
 ): string {
   // Priority 1: Custom range (highest priority)
-  if (range && range.length > 0) {
-    return range[index % range.length];
+  const rangeColor =
+    range && range.length > 0 ? getValidVegaColor(range[index % range.length], isDarkTheme) : undefined;
+  if (rangeColor) {
+    return rangeColor;
   }
 
   // Priority 2: Named color scheme mapped to Fluent
@@ -272,8 +340,9 @@ export function getVegaColorFromMap(
   isDarkTheme: boolean = false,
 ): string {
   // Check if color is already assigned
-  if (colorMap.current?.has(legendLabel)) {
-    return colorMap.current.get(legendLabel)!;
+  const assignedColor = colorMap.resolved?.get(legendLabel) ?? colorMap.current?.get(legendLabel);
+  if (assignedColor) {
+    return assignedColor;
   }
 
   // Assign new color based on current map size

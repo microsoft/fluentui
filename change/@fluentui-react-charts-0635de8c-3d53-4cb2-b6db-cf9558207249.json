@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: validate Vega-Lite mark and range colors and fall back to the default palette",
+  "packageName": "@fluentui/react-charts",
+  "email": "paliprandi@microsoft.com"
+}

@@ -29,6 +29,13 @@ Title `font.color`, annotation-only layout `paper_bgcolor`, `plot_bgcolor`, and 
 `bgcolor`, `bordercolor`, `font.color`, and `arrowcolor` use the same validation. Invalid colors are omitted to
 retain default styling; invalid arrow colors fall back to the validated annotation text color.
 
+Vega-Lite mark colors and `encoding.color.scale.range` entries are also validated, as is `encoding.color.value` in the
+vertical, stacked, and horizontal bar charts that read it. Unlike the Plotly values above, these colors can also use
+space-separated channels, hue units, and percentage alpha; colors that D3 cannot parse are converted to the equivalent
+`rgb()`/`rgba()` color. `DataVizPalette` tokens are also accepted for series and
+region colors. Invalid colors fall back to the next available color for the series, invalid quantitative heatmap stops use
+the default gradient, and rule marks use their default color. Text mark colors are omitted when invalid.
+
 ### Declarative chart styles
 
 Plotly and Vega adapters share the internal validators in [StyleAdapter](src/utilities/StyleAdapter.ts).

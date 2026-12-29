@@ -23,7 +23,9 @@ export function useIsDarkTheme(): boolean {
 
 /**
  * Hook for color mapping across charts - maintains persistent color assignments
+ * until the theme or the custom color ranges they were resolved from change
  */
-export function useColorMapping(): React.RefObject<Map<string, string>> {
-  return React.useRef<Map<string, string>>(new Map());
+export function useColorMapping(isDarkTheme: boolean, colorRangeKey: string): React.RefObject<Map<string, string>> {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return React.useMemo(() => ({ current: new Map<string, string>() }), [isDarkTheme, colorRangeKey]);
 }
