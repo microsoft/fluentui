@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: don't set min or max on Home and End with a modifier",
+  "packageName": "@fluentui/react-spinbutton",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

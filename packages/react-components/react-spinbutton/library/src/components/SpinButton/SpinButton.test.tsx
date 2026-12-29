@@ -898,6 +898,41 @@ describe('SpinButton', () => {
     });
   });
 
+  describe('Home and End with a modifier', () => {
+    it.each(['shift', 'ctrl', 'alt', 'meta'])('keep the value with %s held', modifier => {
+      const onChange = jest.fn();
+      render(<SpinButton defaultValue={5} min={0} max={10} onChange={onChange} />);
+      const input = getSpinButtonInput();
+
+      userEvent.type(input, `{${modifier}}{home}{/${modifier}}`);
+      expect(input.value).toBe('5');
+      userEvent.type(input, `{${modifier}}{end}{/${modifier}}`);
+      expect(input.value).toBe('5');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('set min and max without a modifier', () => {
+      render(<SpinButton defaultValue={5} min={0} max={10} />);
+      const input = getSpinButtonInput();
+
+      userEvent.type(input, '{home}');
+      expect(input.value).toBe('0');
+      userEvent.type(input, '{end}');
+      expect(input.value).toBe('10');
+    });
+
+    it('keep typed text that is not committed yet', () => {
+      const onChange = jest.fn();
+      render(<SpinButton value={5} min={0} max={10} onChange={onChange} />);
+      const input = getSpinButtonInput();
+
+      userEvent.type(input, '{selectall}42{ctrl}{home}{/ctrl}');
+
+      expect(input.value).toBe('42');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+  });
+
   describe('tab interaction', () => {
     it('removes the increment and decrement buttons from the tab order', () => {
       const { getAllByRole } = render(<SpinButton defaultValue={10} />);
