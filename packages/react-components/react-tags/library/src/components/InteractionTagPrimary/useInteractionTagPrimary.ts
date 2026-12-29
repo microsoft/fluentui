@@ -1,7 +1,7 @@
 'use client';
 
 import type * as React from 'react';
-import { mergeCallbacks, slot, useEventCallback } from '@fluentui/react-utilities';
+import { slot, useEventCallback } from '@fluentui/react-utilities';
 import type {
   InteractionTagPrimaryBaseProps,
   InteractionTagPrimaryBaseState,
@@ -41,11 +41,12 @@ export const useInteractionTagPrimaryBase_unstable = (
   } = useInteractionTagContext_unstable();
   const { hasSecondaryAction = false, media, icon, primaryText, secondaryText, ...rest } = props;
 
-  const onClick = useEventCallback(
-    mergeCallbacks(props?.onClick, (event: React.MouseEvent<HTMLButtonElement>) =>
-      handleTagSelect?.(event, { type: 'click', event, value, selectedValues }),
-    ),
-  );
+  const onClick = useEventCallback((event: React.MouseEvent<HTMLButtonElement>) => {
+    props?.onClick?.(event);
+    if (!event.defaultPrevented) {
+      handleTagSelect?.(event, { type: 'click', event, value, selectedValues });
+    }
+  });
 
   return {
     disabled,
@@ -66,8 +67,8 @@ export const useInteractionTagPrimaryBase_unstable = (
         disabled,
         id: interactionTagPrimaryId,
         ...(handleTagSelect !== undefined && { 'aria-pressed': contextSelected }),
-        onClick,
         ...rest,
+        onClick,
       },
       { elementType: 'button' },
     ),
