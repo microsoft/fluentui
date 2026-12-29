@@ -121,6 +121,34 @@ describe('SpinButton', () => {
     jest.useRealTimers();
   });
 
+  describe('aria-valuenow', () => {
+    it.each([
+      ['Escape discards it', '99', (input: HTMLInputElement) => userEvent.type(input, '{esc}')],
+      ['it is not a number', 'abc', (input: HTMLInputElement) => fireEvent.blur(input)],
+    ])('goes back to the value when text is typed and %s', (_, text, leave) => {
+      render(<SpinButton defaultValue={5} />);
+      const input = getSpinButtonInput();
+
+      userEvent.type(input, `{selectall}${text}`);
+      expect(input.getAttribute('aria-valuenow')).toBe(text);
+
+      leave(input);
+      expect(input.value).toBe('5');
+      expect(input.getAttribute('aria-valuenow')).toBe('5');
+    });
+
+    it('is removed again when the value is null', () => {
+      render(<SpinButton defaultValue={null} />);
+      const input = getSpinButtonInput();
+
+      userEvent.type(input, 'abc');
+      expect(input.getAttribute('aria-valuenow')).toBe('abc');
+
+      fireEvent.blur(input);
+      expect(input.hasAttribute('aria-valuenow')).toBe(false);
+    });
+  });
+
   describe('displayValue', () => {
     it('does not render `displayValue` when uncontrolled', () => {
       render(<SpinButton defaultValue={1} displayValue="$1.00" onChange={jest.fn()} />);

@@ -342,8 +342,10 @@ export const useSpinButtonBase_unstable = (
   state.input['aria-valuemin'] = min;
   // eslint-disable-next-line react-hooks/refs
   state.input['aria-valuemax'] = max;
+  // handleInputChange writes the typed text to aria-valuenow. The prop has it too, so that React writes the value again
+  // when the text is discarded.
   // eslint-disable-next-line react-hooks/refs
-  state.input['aria-valuenow'] = internalState.current.value ?? undefined;
+  state.input['aria-valuenow'] = (textValue as number | undefined) ?? internalState.current.value ?? undefined;
   // eslint-disable-next-line react-hooks/refs
   state.input['aria-valuetext'] = state.input['aria-valuetext'] ?? ((value !== undefined && displayValue) || undefined);
   // eslint-disable-next-line react-hooks/refs
