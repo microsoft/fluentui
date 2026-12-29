@@ -53,6 +53,10 @@ export const useRootDefaultClassName = makeResetStyles({
   transitionTimingFunction: navItemTokens.animationTokens.animationTimingFunction,
   transitionProperty: 'background',
 
+  '@media screen and (prefers-reduced-motion: reduce)': {
+    transitionDuration: '0.01ms',
+  },
+
   width: '100%',
   ...typographyStyles.body1,
   ':hover': {
@@ -105,6 +109,11 @@ export const useIndicatorStyles = makeStyles({
       '::after': {
         outline: `solid 2px ${tokens.colorTransparentStroke}`,
         outlineOffset: '-2px',
+      },
+    },
+    '@media screen and (prefers-reduced-motion: reduce)': {
+      '::after': {
+        animationDuration: '0.01ms',
       },
     },
   },
@@ -160,6 +169,14 @@ export const useIconStyles = makeStyles({
           opacity: 0,
           color: 'transparent',
         },
+      },
+    },
+    '@media screen and (prefers-reduced-motion: reduce)': {
+      [`& .${iconFilledClassName}`]: {
+        animationDuration: '0.01ms',
+      },
+      [`& .${iconRegularClassName}`]: {
+        animationDuration: '0.01ms',
       },
     },
   },
