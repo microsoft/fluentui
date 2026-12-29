@@ -123,9 +123,9 @@ const initializeElementFactory = (targetRoot: HTMLElement | ShadowRoot, elements
  * React adds its event listeners to the element of a new target while it renders, and that creates the element. If something
  * suspends, React can give up that render and start again with another proxy and another element. No effect runs for the first one.
  */
-const removeUnusedElements = (elements: Set<HTMLDivElement>, usedElement?: HTMLDivElement) => {
+const removeUnusedElements = (elements: Set<HTMLDivElement>) => {
   elements.forEach(element => {
-    if (element !== usedElement && element.childNodes.length === 0) {
+    if (element.childNodes.length === 0) {
       element.remove();
       elements.delete(element);
     }
@@ -243,13 +243,10 @@ const useModernElementFactory: UseElementFactory = options => {
   React.useEffect(() => {
     return () => {
       elementProxy?.remove();
+      // The element of a mounted portal is never empty, see `renderPortal_unstable`
+      removeUnusedElements(elements);
     };
-  }, [elementProxy]);
-
-  React.useEffect(() => {
-    removeUnusedElements(elements, elementFactory?.get(false));
-  }, [elements, elementFactory]);
-  React.useEffect(() => () => removeUnusedElements(elements), [elements]);
+  }, [elements, elementProxy]);
 
   return elementProxy;
 };
