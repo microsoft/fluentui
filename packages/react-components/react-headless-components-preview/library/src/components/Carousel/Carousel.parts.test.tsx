@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { isConformant } from '../../testing/isConformant';
 import {
   Carousel,
@@ -9,7 +10,13 @@ import {
   CarouselNext,
   CarouselPrevious,
   CarouselViewport,
+  renderCarousel,
+  renderCarouselCard,
+  useCarousel,
+  useCarouselCard,
+  useCarouselContextValues,
 } from './index';
+import type { CarouselCardProps, CarouselProps } from './index';
 
 const parts = {
   CarouselAutoplayButton,
@@ -51,5 +58,57 @@ Object.entries(parts).forEach(([name, Component]) => {
       requiredProps: { 'data-testid': 'part', ...(name === 'CarouselViewport' && { children: ['First', 'Second'] }) },
       disabledTests: ['has-top-level-file-extra'],
     });
+  });
+});
+
+describe('render fan-out', () => {
+  it('does not re-render cards on a page change', () => {
+    // A card built from the public hook, counting its renders. Its element is static, so it re-renders only when a
+    // context that `useCarouselCard` reads changes.
+    const cardRenders: number[] = [0, 0, 0, 0, 0];
+    const CountingCard = React.forwardRef<HTMLDivElement, CarouselCardProps & { slide: number }>(
+      ({ slide, ...props }, ref) => {
+        cardRenders[slide]++;
+        return renderCarouselCard(useCarouselCard(props, ref));
+      },
+    );
+    render(
+      <Carousel aria-label="Notes">
+        <CarouselPrevious />
+        <CarouselViewport>
+          {[0, 1, 2, 3, 4].map(i => (
+            <CountingCard key={i} slide={i}>{`Slide ${i}`}</CountingCard>
+          ))}
+        </CarouselViewport>
+        <CarouselNext />
+        <CarouselNav>{() => <CarouselNavButton />}</CarouselNav>
+      </Carousel>,
+    );
+    const before = [...cardRenders];
+    fireEvent.click(screen.getByRole('button', { name: /next/i }));
+    expect(screen.getAllByRole('tab', { selected: true })[0]).toHaveAttribute('aria-label', 'Page 2 of 5');
+    expect(cardRenders).toEqual(before);
+  });
+
+  it('gives cards a getSlideLabel override applied after spreading the context values', () => {
+    // A recomposed Carousel that localizes labels by overriding the spread hook values.
+    const LocalizedCarousel = React.forwardRef<HTMLDivElement, CarouselProps>((props, ref) => {
+      const state = useCarousel(props, ref);
+      const values = useCarouselContextValues(state);
+      return renderCarousel(state, {
+        ...values,
+        carousel: { ...values.carousel, getSlideLabel: (position, total) => `Élément ${position} sur ${total}` },
+      });
+    });
+    render(
+      <LocalizedCarousel aria-label="Notes">
+        <CarouselViewport>
+          <CarouselCard>A</CarouselCard>
+          <CarouselCard>B</CarouselCard>
+        </CarouselViewport>
+      </LocalizedCarousel>,
+    );
+    const cards = Array.from(document.querySelectorAll('[data-carousel-card]'));
+    expect(cards.map(card => card.getAttribute('aria-label'))).toEqual(['Élément 1 sur 2', 'Élément 2 sur 2']);
   });
 });

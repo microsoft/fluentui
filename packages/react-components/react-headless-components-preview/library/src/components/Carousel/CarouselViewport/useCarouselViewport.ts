@@ -83,5 +83,6 @@ export const useCarouselViewport = (
     focusablePages: pages.map((page, i) => nav && !page.some((_, j) => cards.has(i * groupSize + j))),
     registerCard,
     getPageLabel: context.getPageLabel,
+    getSlideLabel: context.getSlideLabel,
   };
 };
