@@ -10,6 +10,7 @@ import type { ToasterOptions, ToastStatus } from '../../state';
 import type { ToastContainerProps, ToastContainerState } from './ToastContainer.types';
 import type { TimerProps } from '../Timer/Timer';
 import { Timer } from '../Timer/Timer';
+import { isTextField } from '../../utils/textFieldKeys';
 
 const intentPolitenessMap = {
   success: 'assertive',
@@ -206,7 +207,7 @@ export const useToastContainer_unstable = (
 
   const { findFirstFocusable, findLastFocusable } = useFocusFinders();
   const onKeyDown = useEventCallback((e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === Delete) {
+    if (e.key === Delete && !isTextField(e.target)) {
       e.preventDefault();
       close();
     }

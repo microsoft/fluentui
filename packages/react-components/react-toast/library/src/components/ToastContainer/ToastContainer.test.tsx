@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { render, act, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { ToastContainer } from './ToastContainer';
 import { isConformant } from '../../testing/isConformant';
 import type { ToastContainerProps } from './ToastContainer.types';
@@ -228,6 +229,24 @@ describe('ToastContainer', () => {
     });
 
     expect(container.querySelector(runningTimerSelector)).not.toBeNull();
+  });
+
+  it('should close with Delete, but not when it is pressed in a text field', () => {
+    const close = jest.fn();
+    const { getByRole } = render(
+      <ToastContainer {...defaultToastContainerProps} close={close}>
+        <input defaultValue="hello" />
+        <button>Send</button>
+      </ToastContainer>,
+    );
+
+    const input = getByRole('textbox') as HTMLInputElement;
+    userEvent.type(input, '{selectall}{del}');
+    expect(input.value).toBe('');
+    expect(close).not.toHaveBeenCalled();
+
+    userEvent.type(getByRole('button'), '{del}');
+    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it('should render different timer on update', () => {
