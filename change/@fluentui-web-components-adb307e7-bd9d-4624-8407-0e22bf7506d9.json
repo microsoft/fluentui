@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix(badge): ensure outline and ghost appearances override filled color background",
+  "packageName": "@fluentui/web-components",
+  "email": "joseanodev@gmail.com",
+  "dependentChangeType": "patch"
+}

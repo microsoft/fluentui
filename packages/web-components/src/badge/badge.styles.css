@@ -10,6 +10,41 @@
   border-radius: var(--borderRadiusSmall);
 }
 
+:host([color='danger']) {
+  background-color: var(--colorPaletteRedBackground3);
+  color: var(--colorNeutralForegroundOnBrand);
+}
+
+:host([color='important']) {
+  background-color: var(--colorNeutralForeground1);
+  color: var(--colorNeutralBackground1);
+}
+
+:host([color='informative']) {
+  background-color: var(--colorNeutralBackground5);
+  color: var(--colorNeutralForeground3);
+}
+
+:host([color='severe']) {
+  background-color: var(--colorPaletteDarkOrangeBackground3);
+  color: var(--colorNeutralForegroundOnBrand);
+}
+
+:host([color='subtle']) {
+  background-color: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+}
+
+:host([color='success']) {
+  background-color: var(--colorPaletteGreenBackground3);
+  color: var(--colorNeutralForegroundOnBrand);
+}
+
+:host([color='warning']) {
+  background-color: var(--colorPaletteYellowBackground3);
+  color: var(--colorNeutralForeground1Static);
+}
+
 :host([appearance='tint']) {
   background-color: var(--colorBrandBackground2);
   color: var(--colorBrandForeground2);
@@ -125,41 +160,6 @@
 
 :host([appearance='ghost'][color='warning']) {
   color: var(--colorPaletteYellowForeground2);
-}
-
-:host([color='danger']) {
-  background-color: var(--colorPaletteRedBackground3);
-  color: var(--colorNeutralForegroundOnBrand);
-}
-
-:host([color='important']) {
-  background-color: var(--colorNeutralForeground1);
-  color: var(--colorNeutralBackground1);
-}
-
-:host([color='informative']) {
-  background-color: var(--colorNeutralBackground5);
-  color: var(--colorNeutralForeground3);
-}
-
-:host([color='severe']) {
-  background-color: var(--colorPaletteDarkOrangeBackground3);
-  color: var(--colorNeutralForegroundOnBrand);
-}
-
-:host([color='subtle']) {
-  background-color: var(--colorNeutralBackground1);
-  color: var(--colorNeutralForeground1);
-}
-
-:host([color='success']) {
-  background-color: var(--colorPaletteGreenBackground3);
-  color: var(--colorNeutralForegroundOnBrand);
-}
-
-:host([color='warning']) {
-  background-color: var(--colorPaletteYellowBackground3);
-  color: var(--colorNeutralForeground1Static);
 }
 
 :host([size='tiny']) {
