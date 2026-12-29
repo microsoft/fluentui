@@ -726,6 +726,35 @@ describe('Tree', () => {
   });
 });
 
+const setReducedMotionPreference = (value?: 'no-preference' | 'reduce') =>
+  cy.then(() =>
+    Cypress.automation('remote:debugger:protocol', {
+      command: 'Emulation.setEmulatedMedia',
+      params: { features: value ? [{ name: 'prefers-reduced-motion', value }] : [] },
+    }),
+  );
+
+describe('TreeItem expand icon motion', () => {
+  afterEach(() => setReducedMotionPreference());
+
+  (
+    [
+      ['no-preference', '0.2s'],
+      ['reduce', '1e-05s'],
+    ] as const
+  ).forEach(([preference, duration]) => {
+    it(`should turn in ${duration} with prefers-reduced-motion: ${preference}`, () => {
+      setReducedMotionPreference(preference);
+      mount(<TreeTest />);
+
+      cy.get('.fui-TreeItemLayout__expandIcon svg')
+        .first()
+        .should('have.css', 'transition-property', 'transform')
+        .and('have.css', 'transition-duration', duration);
+    });
+  });
+});
+
 describe('TreeItem', () => {
   it('should not call onClick when clicking on: expand icon, actions or subtree', () => {
     const handleClick = cy.stub().as('onClick');

@@ -3,23 +3,17 @@
 import * as React from 'react';
 import { useFluent_unstable } from '@fluentui/react-shared-contexts';
 import { ChevronRight12Regular } from '@fluentui/react-icons';
-import { durations, curves } from '@fluentui/react-motion';
 import { useTreeItemContext_unstable } from '../contexts/treeItemContext';
+import { useTreeItemChevronStyles } from './useTreeItemChevronStyles.styles';
 
 export const TreeItemChevron = React.memo(() => {
   const open = useTreeItemContext_unstable(ctx => ctx.open);
 
   const { dir } = useFluent_unstable();
+  const className = useTreeItemChevronStyles();
 
   const expandIconRotation = open ? 90 : dir !== 'rtl' ? 0 : 180;
-  return (
-    <ChevronRight12Regular
-      style={{
-        ...expandIconInlineStyles[expandIconRotation],
-        transition: `transform ${durations.durationNormal}ms ${curves.curveEasyEaseMax}`,
-      }}
-    />
-  );
+  return <ChevronRight12Regular className={className} style={expandIconInlineStyles[expandIconRotation]} />;
 });
 TreeItemChevron.displayName = 'TreeItemChevron';
 

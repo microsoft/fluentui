@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: don't animate the TreeItem chevron with reduced motion",
+  "packageName": "@fluentui/react-tree",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

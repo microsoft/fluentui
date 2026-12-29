@@ -1,6 +1,7 @@
 'use client';
 
-import { shorthands, makeStyles, mergeClasses } from '@griffel/react';
+import { shorthands, makeResetStyles, makeStyles, mergeClasses } from '@griffel/react';
+import { motionTokens } from '@fluentui/react-motion';
 import { createFocusOutlineStyle } from '@fluentui/react-tabster';
 import { tokens, typographyStyles } from '@fluentui/react-theme';
 import type { AccordionHeaderSlots, AccordionHeaderState } from './AccordionHeader.types';
@@ -12,6 +13,20 @@ export const accordionHeaderClassNames: SlotClassNames<AccordionHeaderSlots> = {
   expandIcon: 'fui-AccordionHeader__expandIcon',
   icon: 'fui-AccordionHeader__icon',
 };
+
+/**
+ * Styles of the default chevron. The state hook applies them, so they also apply with a custom style hook.
+ * @internal
+ */
+export const useExpandIconChevronStyles = makeResetStyles({
+  transitionProperty: 'transform',
+  transitionDuration: `${motionTokens.durationNormal}ms`,
+  transitionTimingFunction: 'ease-out',
+
+  '@media screen and (prefers-reduced-motion: reduce)': {
+    transitionDuration: '0.01ms',
+  },
+});
 
 const useStyles = makeStyles({
   // TODO: this should be extracted to another package
