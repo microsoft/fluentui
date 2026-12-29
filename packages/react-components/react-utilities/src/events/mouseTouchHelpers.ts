@@ -28,7 +28,9 @@ export function getEventClientCoords(event: TouchOrMouseEvent): { clientX: numbe
   if (isMouseEvent(event)) {
     return { clientX: event.clientX, clientY: event.clientY };
   } else if (isTouchEvent(event)) {
-    return { clientX: event.touches[0].clientX, clientY: event.touches[0].clientY };
+    // When the last touch point ends (touchend, touchcancel), touches is empty and that point is only in changedTouches
+    const touch = event.touches.length > 0 ? event.touches[0] : event.changedTouches[0];
+    return { clientX: touch.clientX, clientY: touch.clientY };
   } else {
     if (process.env.NODE_ENV !== 'production') {
       throw new Error('@fluentui/react-utilities]: Unable to get clientX. Unknown event type.');
