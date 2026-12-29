@@ -18,6 +18,13 @@ export const useCharacterSearch = (state: MenuItemState, ref: React.RefObject<HT
       return;
     }
 
+    // A letter with a modifier is a shortcut, unless the modifier is there to type it: AltGr on Windows can arrive as
+    // Ctrl and Alt, and Option on macOS types letters like "ł"
+    const isShortcut = e.metaKey || (e.ctrlKey && !e.altKey) || (e.altKey && /^[a-z0-9]$/i.test(e.key));
+    if (isShortcut) {
+      return;
+    }
+
     if (ref.current) {
       setFocusByFirstCharacter?.(e, ref.current);
     }
