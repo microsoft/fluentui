@@ -4,7 +4,8 @@ import type * as React from 'react';
 import { useTagGroupBase_unstable } from '@fluentui/react-tags';
 import { useTagPickerContext_unstable } from '@fluentui/react-tag-picker';
 import { isHTMLElement, useEventCallback, useMergedRefs } from '@fluentui/react-utilities';
-import { ArrowRight } from '@fluentui/keyboard-keys';
+import { ArrowLeft, ArrowRight } from '@fluentui/keyboard-keys';
+import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 
 import type { TagPickerGroupProps, TagPickerGroupState } from './TagPickerGroup.types';
 import { toDataAttributeValue } from '../../../utils';
@@ -20,6 +21,9 @@ export const useTagPickerGroup = (props: TagPickerGroupProps, ref: React.Ref<HTM
   const tagPickerGroupRef = useTagPickerContext_unstable(ctx => ctx.tagPickerGroupRef);
   const selectOption = useTagPickerContext_unstable(ctx => ctx.selectOption);
   const disabled = useTagPickerContext_unstable(ctx => ctx.disabled);
+  const { dir } = useFluent();
+  // The key that moves past the last tag, to the input, in reading order.
+  const nextKey = dir === 'rtl' ? ArrowLeft : ArrowRight;
 
   const state: Omit<TagPickerGroupState, 'hasSelectedOptions'> = useTagGroupBase_unstable(
     {
@@ -30,7 +34,7 @@ export const useTagPickerGroup = (props: TagPickerGroupProps, ref: React.Ref<HTM
         props.onKeyDown?.(event);
         if (
           isHTMLElement(event.target) &&
-          event.key === ArrowRight &&
+          event.key === nextKey &&
           isLastFocusableTag(event.currentTarget, event.target)
         ) {
           triggerRef.current?.focus();
@@ -38,6 +42,9 @@ export const useTagPickerGroup = (props: TagPickerGroupProps, ref: React.Ref<HTM
       }),
       onDismiss: useEventCallback((event, data) => {
         props.onDismiss?.(event, data);
+        if (event.isDefaultPrevented()) {
+          return;
+        }
         selectOption(event as React.MouseEvent<HTMLDivElement> | React.KeyboardEvent<HTMLDivElement>, {
           value: data.value,
           // These values no longer exist because the option has unregistered itself
@@ -45,6 +52,7 @@ export const useTagPickerGroup = (props: TagPickerGroupProps, ref: React.Ref<HTM
           id: 'ERROR_DO_NOT_USE',
           text: 'ERROR_DO_NOT_USE',
         });
+        // onOptionSelect may prevent the dismissal of the last tag, which then keeps focus.
         if (hasOneSelectedOption && !event.isDefaultPrevented()) {
           triggerRef.current?.focus();
         }

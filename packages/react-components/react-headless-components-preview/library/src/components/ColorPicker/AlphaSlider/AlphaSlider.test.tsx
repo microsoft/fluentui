@@ -2,8 +2,7 @@ import * as React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { isConformant } from '../../../testing/isConformant';
 import { AlphaSlider } from './AlphaSlider';
-import { FluentProvider } from '@fluentui/react-provider';
-import { webLightTheme } from '@fluentui/react-theme';
+import { Provider } from '../../Provider';
 
 describe('AlphaSlider', () => {
   isConformant({
@@ -51,9 +50,9 @@ describe('AlphaSlider', () => {
   it('inherits RTL transparency direction, uncontrolled alpha and orientation from the base', () => {
     const onChange = jest.fn();
     render(
-      <FluentProvider dir="rtl" theme={webLightTheme}>
+      <Provider dir="rtl">
         <AlphaSlider defaultColor={{ h: 240, s: 0.4, v: 0.8, a: 0.6 }} transparency onChange={onChange} />
-      </FluentProvider>,
+      </Provider>,
     );
     const input = screen.getByRole('slider');
     expect(input).toHaveAttribute('aria-orientation', 'horizontal');

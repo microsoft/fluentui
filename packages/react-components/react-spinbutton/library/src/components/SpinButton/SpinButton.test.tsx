@@ -121,6 +121,304 @@ describe('SpinButton', () => {
     jest.useRealTimers();
   });
 
+  describe('mouse spin', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const getButtons = () => screen.getAllByRole('button') as HTMLButtonElement[];
+
+    it('ignores non-primary mouse buttons', () => {
+      const onChange = jest.fn();
+      render(<SpinButton defaultValue={0} onChange={onChange} />);
+      const [incrementButton, decrementButton] = getButtons();
+
+      act(() => {
+        fireEvent.mouseDown(incrementButton, { button: 2 });
+        fireEvent.mouseDown(decrementButton, { button: 1 });
+        jest.advanceTimersByTime(1000);
+      });
+
+      expect(getSpinButtonInput().value).toEqual('0');
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('never spins faster than the minimum delay during a long hold', () => {
+      render(<SpinButton defaultValue={0} />);
+      const [incrementButton] = getButtons();
+
+      act(() => {
+        fireEvent.mouseDown(incrementButton);
+        jest.advanceTimersByTime(3000);
+      });
+      act(() => {
+        fireEvent.mouseUp(incrementButton);
+      });
+
+      // Once the ease reaches the 80ms floor, the delay must stay there instead of turning negative.
+      expect(Number(getSpinButtonInput().value)).toBeLessThanOrEqual(1 + Math.ceil(3000 / 80));
+    });
+
+    it.each([
+      ['increment', 0, 3],
+      ['decrement', 3, 0],
+    ] as const)('stops spinning when the %s button reaches its bound', (direction, defaultValue, bound) => {
+      const onChange = jest.fn();
+      render(<SpinButton defaultValue={defaultValue} min={0} max={3} onChange={onChange} />);
+      const [incrementButton, decrementButton] = getButtons();
+      const button = direction === 'increment' ? incrementButton : decrementButton;
+
+      act(() => {
+        fireEvent.mouseDown(button);
+        jest.advanceTimersByTime(5000);
+      });
+
+      expect(getSpinButtonInput().value).toEqual(String(bound));
+      expect(button.disabled).toBe(true);
+      expect(onChange).toHaveBeenCalledTimes(3);
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it.each(['mouseup', 'pointerup'])('stops spinning on a %s outside of the button', type => {
+      render(<SpinButton defaultValue={0} />);
+      const [incrementButton] = getButtons();
+
+      act(() => {
+        fireEvent.mouseDown(incrementButton);
+      });
+      act(() => {
+        document.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+        jest.advanceTimersByTime(2000);
+      });
+
+      expect(getSpinButtonInput().value).toEqual('1');
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('removes window listeners when the spin stops and on unmount', () => {
+      const removeSpy = jest.spyOn(window, 'removeEventListener');
+      const { unmount } = render(<SpinButton defaultValue={0} />);
+      const [incrementButton] = getButtons();
+
+      act(() => {
+        fireEvent.mouseDown(incrementButton);
+      });
+      act(() => {
+        fireEvent.mouseUp(incrementButton);
+      });
+      expect(removeSpy).toHaveBeenCalledWith('mouseup', expect.any(Function));
+
+      removeSpy.mockClear();
+      act(() => {
+        fireEvent.mouseDown(incrementButton);
+      });
+      unmount();
+      expect(removeSpy).toHaveBeenCalledWith('mouseup', expect.any(Function));
+      expect(removeSpy).toHaveBeenCalledWith('pointerup', expect.any(Function));
+
+      removeSpy.mockRestore();
+    });
+
+    it('applies a controlled bound that changes while the button is held', () => {
+      const values: number[] = [];
+      const ControlledSpinButton = () => {
+        const [value, setValue] = React.useState<number>(0);
+        const [max, setMax] = React.useState(10);
+        return (
+          <SpinButton
+            value={value}
+            max={max}
+            onChange={(_e, data) => {
+              values.push(data.value!);
+              setValue(data.value!);
+              setMax(1);
+            }}
+          />
+        );
+      };
+      render(<ControlledSpinButton />);
+      const [incrementButton] = getButtons();
+
+      act(() => {
+        fireEvent.mouseDown(incrementButton);
+      });
+      act(() => {
+        jest.advanceTimersByTime(2000);
+      });
+
+      expect(values).toEqual([1]);
+      expect(getSpinButtonInput().value).toEqual('1');
+      expect(incrementButton.disabled).toBe(true);
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('does not round past a fractional bound and stops spinning', () => {
+      const onChange = jest.fn();
+      render(<SpinButton defaultValue={0} step={1} max={1.5} onChange={onChange} />);
+      const [incrementButton] = getButtons();
+
+      act(() => {
+        fireEvent.mouseDown(incrementButton);
+      });
+      act(() => {
+        jest.advanceTimersByTime(2000);
+      });
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange.mock.calls[0][1]).toEqual({ value: 1, displayValue: undefined });
+      expect(getSpinButtonInput().value).toEqual('1');
+      expect(incrementButton.disabled).toBe(true);
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('steps once from a value with extra precision on a single press', () => {
+      const onChange = jest.fn();
+      render(<SpinButton defaultValue={1.234} precision={2} onChange={onChange} />);
+      const [incrementButton] = getButtons();
+
+      act(() => {
+        fireEvent.mouseDown(incrementButton);
+      });
+      act(() => {
+        fireEvent.mouseUp(incrementButton);
+      });
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange.mock.calls[0][1]).toEqual({ value: 2.23, displayValue: undefined });
+      expect(getSpinButtonInput().value).toEqual('2.23');
+    });
+
+    it('steps from the controlled value when the parent rejects a change while the button is held', () => {
+      const onChange = jest.fn();
+      render(<SpinButton value={0} onChange={onChange} />);
+      const [incrementButton] = getButtons();
+
+      act(() => {
+        fireEvent.mouseDown(incrementButton);
+      });
+      for (let i = 0; i < 3; i++) {
+        act(() => {
+          jest.advanceTimersByTime(300);
+        });
+      }
+      act(() => {
+        fireEvent.mouseUp(incrementButton);
+      });
+
+      expect(onChange.mock.calls.length).toBeGreaterThan(1);
+      expect(onChange.mock.calls.map(([, data]) => data.value)).toEqual(onChange.mock.calls.map(() => 1));
+      expect(getSpinButtonInput().value).toEqual('0');
+    });
+
+    it('keeps spinning when the parent raises the bound from onChange', () => {
+      const values: number[] = [];
+      const ControlledSpinButton = () => {
+        const [value, setValue] = React.useState<number>(0);
+        const [max, setMax] = React.useState(1);
+        return (
+          <SpinButton
+            value={value}
+            max={max}
+            onChange={(_e, data) => {
+              values.push(data.value!);
+              setValue(data.value!);
+              if (data.value === 1) {
+                setMax(2);
+              }
+            }}
+          />
+        );
+      };
+      render(<ControlledSpinButton />);
+      const [incrementButton] = getButtons();
+
+      act(() => {
+        fireEvent.mouseDown(incrementButton);
+      });
+      for (let i = 0; i < 5; i++) {
+        act(() => {
+          jest.advanceTimersByTime(300);
+        });
+      }
+
+      expect(values).toEqual([1, 2]);
+      expect(getSpinButtonInput().value).toEqual('2');
+      expect(incrementButton.disabled).toBe(true);
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('stops spinning when the held button slot gets disabled', () => {
+      const onChange = jest.fn();
+      const { rerender } = render(<SpinButton defaultValue={0} onChange={onChange} />);
+      const [incrementButton] = getButtons();
+
+      act(() => {
+        fireEvent.mouseDown(incrementButton);
+      });
+      rerender(<SpinButton defaultValue={0} onChange={onChange} incrementButton={{ disabled: true }} />);
+      act(() => {
+        jest.advanceTimersByTime(2000);
+      });
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(getSpinButtonInput().value).toEqual('1');
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('does not round past a fractional bound from the keyboard', () => {
+      const onChange = jest.fn();
+      render(<SpinButton defaultValue={1} step={1} min={-1.5} max={1.5} onChange={onChange} />);
+      const input = getSpinButtonInput();
+
+      fireEvent.keyDown(input, { key: 'End' });
+      fireEvent.keyDown(input, { key: 'Home' });
+      fireEvent.keyDown(input, { key: 'ArrowDown' });
+
+      expect(onChange.mock.calls.map(([, data]) => data.value)).toEqual([-1]);
+    });
+
+    it('does not emit a lower value with ArrowUp at a fractional maximum', () => {
+      const onChange = jest.fn();
+      render(<SpinButton value={1.5} max={1.5} precision={0} onChange={onChange} />);
+
+      fireEvent.keyDown(getSpinButtonInput(), { key: ArrowUp });
+
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('corrects a value above the maximum with ArrowUp even when it displays as within the bounds', () => {
+      const onChange = jest.fn();
+      render(<SpinButton value={1.4} max={1} precision={0} onChange={onChange} />);
+
+      fireEvent.keyDown(getSpinButtonInput(), { key: ArrowUp });
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange.mock.calls[0][1]).toEqual({ value: 1, displayValue: undefined });
+    });
+
+    it('does not decrease the value with End when rounding keeps a fractional maximum out of reach', () => {
+      const onChange = jest.fn();
+      render(<SpinButton value={1.4} max={1.5} precision={0} onChange={onChange} />);
+
+      fireEvent.keyDown(getSpinButtonInput(), { key: End });
+
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('does not increase the value with Home when rounding keeps a fractional minimum out of reach', () => {
+      const onChange = jest.fn();
+      render(<SpinButton value={-1.4} min={-1.5} precision={0} onChange={onChange} />);
+
+      fireEvent.keyDown(getSpinButtonInput(), { key: Home });
+
+      expect(onChange).not.toHaveBeenCalled();
+    });
+  });
+
   describe('displayValue', () => {
     it('does not render `displayValue` when uncontrolled', () => {
       render(<SpinButton defaultValue={1} displayValue="$1.00" onChange={jest.fn()} />);
@@ -211,6 +509,14 @@ describe('SpinButton', () => {
       fireEvent.keyDown(getSpinButtonInput(), { key: End });
       expect(decrementBtn.disabled).toBeFalsy();
       expect(incrementBtn.disabled).toBeTruthy();
+    });
+
+    it('disables both buttons at the minimum when rounding keeps the value from moving up', () => {
+      const { getAllByRole } = render(<SpinButton value={1} min={1} max={1.5} precision={0} />);
+
+      const [incrementBtn, decrementBtn] = getAllByRole('button') as HTMLButtonElement[];
+      expect(incrementBtn.disabled).toBe(true);
+      expect(decrementBtn.disabled).toBe(true);
     });
 
     it('clamps value at min when uncontrolled', () => {
@@ -421,6 +727,59 @@ describe('SpinButton', () => {
       rerender(<SpinButton value={1.23456} step={0.5} />);
       expect(getSpinButtonInput().value).toEqual('1.2');
     });
+
+    it('does not call onChange when blurring an untouched value with extra precision', () => {
+      const onChange = jest.fn();
+      render(<SpinButton defaultValue={1.234} precision={2} onChange={onChange} />);
+      const input = getSpinButtonInput();
+
+      act(() => {
+        input.focus();
+        input.blur();
+      });
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(input.value).toEqual('1.23');
+    });
+
+    it('commits text typed over a value with extra precision on blur', () => {
+      const onChange = jest.fn();
+      render(<SpinButton defaultValue={1.234} precision={2} onChange={onChange} />);
+      const input = getSpinButtonInput();
+
+      fireEvent.change(input, { target: { value: '9' } });
+      fireEvent.blur(input);
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange.mock.calls[0][1]).toEqual({ value: undefined, displayValue: '9' });
+      expect(input.value).toEqual('9');
+    });
+
+    it('keeps a value within bounds that no value of the given precision fits', () => {
+      const onChange = jest.fn();
+      render(<SpinButton defaultValue={0.2} min={0.2} max={0.4} precision={0} onChange={onChange} />);
+      const input = getSpinButtonInput();
+
+      fireEvent.keyDown(input, { key: End });
+
+      expect(onChange.mock.calls.map(([, data]) => data.value)).toEqual([0.4]);
+      expect(input.value).toEqual('0.4');
+      expect(input.getAttribute('aria-valuenow')).toEqual('0.4');
+    });
+
+    it('commits typed text within bounds that no value of the given precision fits', () => {
+      const onChange = jest.fn();
+      render(<SpinButton defaultValue={0.2} min={0.2} max={0.4} precision={0} onChange={onChange} />);
+      const input = getSpinButtonInput();
+
+      fireEvent.change(input, { target: { value: '0.3' } });
+      fireEvent.blur(input);
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange.mock.calls[0][1]).toEqual({ value: undefined, displayValue: '0.3' });
+      expect(input.value).toEqual('0.3');
+      expect(input.getAttribute('aria-valuenow')).toEqual('0.3');
+    });
   });
 
   describe('step', () => {
@@ -605,7 +964,7 @@ describe('SpinButton', () => {
 
     it('calls on change when value is `null` without min when controlled', () => {
       const onChange = jest.fn();
-      const { getAllByRole } = render(<SpinButton value={null} onChange={onChange} />);
+      const { getAllByRole, rerender } = render(<SpinButton value={null} onChange={onChange} />);
 
       const [incrementButton, decrementButton] = getAllByRole('button');
       userEvent.click(incrementButton);
@@ -613,6 +972,7 @@ describe('SpinButton', () => {
       expect(onChange).toHaveBeenCalledTimes(1);
       expect(onChange.mock.calls[0][1]).toEqual({ value: 1, displayValue: undefined });
 
+      rerender(<SpinButton value={1} onChange={onChange} />);
       userEvent.click(decrementButton);
 
       expect(onChange).toHaveBeenCalledTimes(2);

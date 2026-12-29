@@ -237,7 +237,7 @@ export const useTimePickerComboboxState = (
   });
 
   const onClearIconKeyDown = useEventCallback((event: React.KeyboardEvent<HTMLSpanElement>) => {
-    if (event.key === Enter || event.key === Space) {
+    if (showClearIcon && (event.key === Enter || event.key === Space)) {
       event.preventDefault();
       comboboxState.clearSelection(event);
       inputRef.current?.focus();

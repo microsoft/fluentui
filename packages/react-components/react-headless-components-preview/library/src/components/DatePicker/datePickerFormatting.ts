@@ -79,6 +79,9 @@ type DatePickerFormat = {
   parseDate: (text: string) => Date | null;
 };
 
+// Bounded, so arbitrary locale strings, such as per-request locales during server rendering, cannot grow it without
+// limit. A Map iterates in insertion order, so the first key is the least recently used locale.
+const MAX_CACHED_LOCALES = 50;
 const localeFormats = new Map<string, DatePickerFormat>();
 
 /**
@@ -87,6 +90,8 @@ const localeFormats = new Map<string, DatePickerFormat>();
 export const createDatePickerFormat = (locale: string): DatePickerFormat => {
   const cached = localeFormats.get(locale);
   if (cached) {
+    localeFormats.delete(locale);
+    localeFormats.set(locale, cached);
     return cached;
   }
   const dateTime = createCalendarDateTimeFormatter(locale);
@@ -156,6 +161,9 @@ export const createDatePickerFormat = (locale: string): DatePickerFormat => {
       return NUMERIC_DATE.test(normalized) ? null : defaultParseDate(normalized);
     },
   };
+  if (localeFormats.size >= MAX_CACHED_LOCALES) {
+    localeFormats.delete(localeFormats.keys().next().value!);
+  }
   localeFormats.set(locale, localeFormat);
   return localeFormat;
 };

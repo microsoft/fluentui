@@ -52,12 +52,12 @@ export const useColorSliderBase_unstable = (
     ...primaryProps
   } = props;
 
-  const hslColor = createHslColor(color || colorFromContext);
   const [currentColor, setCurrentColor] = useControllableState<HsvColor>({
     defaultState: defaultColor,
     state: color || colorFromContext,
     initialState: INITIAL_COLOR_HSV,
   });
+  const hslColor = createHslColor(currentColor);
 
   const MAX = channel === 'hue' ? HUE_MAX : COLOR_MAX;
 

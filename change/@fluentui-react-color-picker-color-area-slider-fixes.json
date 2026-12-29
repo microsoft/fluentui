@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: ColorArea handles zero-size areas, non-primary mouse buttons, RTL, focus and iframes; ColorSlider respects an uncontrolled hslColor",
+  "packageName": "@fluentui/react-color-picker",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}

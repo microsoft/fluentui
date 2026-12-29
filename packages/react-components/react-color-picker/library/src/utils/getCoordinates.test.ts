@@ -27,6 +27,24 @@ describe('getCoordinates', () => {
     const result = getCoordinates(mockElement, event);
     expect(result).toEqual({ x: 1, y: 0 });
   });
+
+  it('should mirror the x coordinate in RTL', () => {
+    const event = { clientX: 30, clientY: 50 } as PointerEvent;
+    expect(getCoordinates(mockElement, event, 'rtl')).toEqual({ x: 0.7, y: 0.5 });
+  });
+
+  it.each([
+    [0, 100],
+    [100, 0],
+    [0, 0],
+  ])('should return null for an element with width %i and height %i', (width, height) => {
+    const element = {
+      getBoundingClientRect: () => ({ left: 0, top: 0, width, height }),
+    } as unknown as HTMLElement;
+    const event = { clientX: 50, clientY: 50 } as PointerEvent;
+
+    expect(getCoordinates(element, event)).toBeNull();
+  });
 });
 
 describe('roundTwoDecimal', () => {

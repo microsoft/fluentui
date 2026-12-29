@@ -2,7 +2,8 @@
 
 import type * as React from 'react';
 import { useEventCallback } from '@fluentui/react-utilities';
-import { ArrowLeft, Backspace } from '@fluentui/keyboard-keys';
+import { ArrowLeft, ArrowRight, Backspace } from '@fluentui/keyboard-keys';
+import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import { useTagPickerContext_unstable, useTagPickerInputBase_unstable } from '@fluentui/react-tag-picker';
 
 import type { TagPickerInputProps, TagPickerInputState } from './TagPickerInput.types';
@@ -17,11 +18,14 @@ export const useTagPickerInput = (
   ref: React.Ref<HTMLInputElement>,
 ): TagPickerInputState => {
   const tagPickerGroupRef = useTagPickerContext_unstable(ctx => ctx.tagPickerGroupRef);
+  const { dir } = useFluent();
+  // The key that moves back from the input start, to the last tag, in reading order.
+  const previousKey = dir === 'rtl' ? ArrowRight : ArrowLeft;
 
   const onKeyDown = useEventCallback((event: React.KeyboardEvent<HTMLInputElement>) => {
     props.onKeyDown?.(event);
     if (
-      (event.key === ArrowLeft || event.key === Backspace) &&
+      (event.key === previousKey || event.key === Backspace) &&
       event.currentTarget.selectionStart === 0 &&
       event.currentTarget.selectionEnd === 0 &&
       tagPickerGroupRef.current

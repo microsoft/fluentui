@@ -39,4 +39,13 @@ describe('ColorSlider', () => {
     expect(root.style.getPropertyValue('--fui-Slider__rail--color-low')).not.toBe('');
     expect(root.style.getPropertyValue('--fui-Slider__rail--color')).not.toBe('');
   });
+
+  it('derives the hue rail color from the uncontrolled color', () => {
+    const { container } = render(<ColorSlider aria-label="Hue" defaultColor={{ h: 0, s: 1, v: 1 }} />);
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.style.getPropertyValue('--fui-Slider__rail--color')).toBe('hsl(0, 100%, 50%)');
+
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '120' } });
+    expect(root.style.getPropertyValue('--fui-Slider__rail--color')).toBe('hsl(120, 100%, 50%)');
+  });
 });

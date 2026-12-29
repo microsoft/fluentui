@@ -810,6 +810,57 @@ describe('DatePicker', () => {
       expect(input).toHaveAttribute('aria-invalid', 'true');
     });
 
+    it('keeps id, placeholder and disabled overrides from the input slot', () => {
+      const { input } = renderEditable({
+        input: { id: 'due-date-input', placeholder: 'DD/MM/YYYY', disabled: true },
+      });
+
+      expect(input).toHaveAttribute('id', 'due-date-input');
+      expect(input).toHaveAttribute('placeholder', 'DD/MM/YYYY');
+      expect(input).toBeDisabled();
+    });
+
+    it('marks the root invalid for an invalid state from the input slot', () => {
+      const { container } = renderEditable({ input: { 'aria-invalid': true } });
+
+      expect(container.firstElementChild).toHaveAttribute('data-invalid', '');
+    });
+
+    it('keeps the required error when a controlled parent rejects clearing the value', () => {
+      const onDateChange = jest.fn();
+      const { input, getByText, rerender } = renderEditable({ required: true, value: today, onDateChange });
+
+      fireEvent.change(input, { target: { value: '' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      rerender(
+        <DatePicker
+          aria-label="Due date"
+          today={today}
+          allowTextInput
+          required
+          value={today}
+          onDateChange={onDateChange}
+        />,
+      );
+
+      expect(onDateChange.mock.calls[0][1]).toMatchObject({ value: null, reason: 'clear' });
+      expect(input.value).toBe('August 12, 2026');
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(getByText('Enter a date.')).toBeInTheDocument();
+
+      rerender(
+        <DatePicker
+          aria-label="Due date"
+          today={today}
+          allowTextInput
+          required
+          value={new Date(2026, 7, 13)}
+          onDateChange={onDateChange}
+        />,
+      );
+      expect(input).not.toHaveAttribute('aria-invalid');
+    });
+
     it('does not validate pending text when focus moves into the calendar', async () => {
       const onValidationResult = jest.fn();
       const { input, getByRole } = renderEditable({ onValidationResult });
@@ -1012,6 +1063,103 @@ describe('DatePicker', () => {
 
     expect(trigger).toHaveAttribute('aria-describedby', 'field-help trigger-help');
     expect(trigger).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('keeps an id override from the trigger slot and marks the root invalid for a Field error', () => {
+    const { getByRole } = render(
+      <Field label="Due date" validationState="error" validationMessage="Pick a date">
+        <DatePicker today={today} trigger={{ id: 'due-date-trigger' }} />
+      </Field>,
+    );
+    const trigger = getByRole('combobox', { name: /^Due date/ });
+
+    expect(trigger).toHaveAttribute('id', 'due-date-trigger');
+    expect(trigger).toHaveAttribute('aria-invalid', 'true');
+    // The DatePicker root, which is the closest element exposing the placeholder state.
+    expect(trigger.closest('[data-placeholder]')).toHaveAttribute('data-invalid', '');
+  });
+
+  it('keeps the Field label association for an id override from the input slot', () => {
+    const { getByRole } = render(
+      <Field label="Due date">
+        <DatePicker today={today} allowTextInput input={{ id: 'due' }} />
+      </Field>,
+    );
+
+    expect(getByRole('combobox', { name: 'Due date' })).toHaveAttribute('id', 'due');
+  });
+
+  it('opens from a trigger slot that re-enables a disabled DatePicker', () => {
+    const { container, getByRole, queryByRole } = renderDatePicker({ disabled: true, trigger: { disabled: false } });
+    const trigger = getByRole('combobox', { name: 'Due date Select a date' });
+
+    expect(trigger).not.toBeDisabled();
+    expect(container.firstElementChild).not.toHaveAttribute('data-disabled');
+    fireEvent.keyDown(trigger, { key: 'ArrowDown', altKey: true });
+    expect(getByRole('dialog')).toBeInTheDocument();
+    fireEvent.keyDown(trigger, { key: 'Escape' });
+    expect(queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(trigger);
+    expect(getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('cannot open from a disabled trigger slot', () => {
+    const onOpenChange = jest.fn();
+    const { container, getByRole, queryByRole } = renderDatePicker({ onOpenChange, trigger: { disabled: true } });
+    const trigger = getByRole('combobox', { name: 'Due date Select a date' });
+
+    expect(trigger).toBeDisabled();
+    fireEvent.click(trigger);
+    fireEvent.keyDown(trigger, { key: 'ArrowDown', altKey: true });
+    fireEvent.click(getByRole('button', { name: 'Open calendar' }));
+
+    expect(queryByRole('dialog')).not.toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(container.firstElementChild).toHaveAttribute('data-disabled', '');
+  });
+
+  it.each([
+    [true, false],
+    [false, true],
+  ])('follows the input slot disabled state (DatePicker disabled=%s, input disabled=%s)', (disabled, inputDisabled) => {
+    const onDateChange = jest.fn();
+    const { getByRole, queryByRole } = renderDatePicker({
+      allowTextInput: true,
+      disabled,
+      input: { disabled: inputDisabled },
+      onDateChange,
+    });
+    const input = getByRole('combobox', { name: 'Due date' });
+
+    fireEvent.change(input, { target: { value: '2026-08-24' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.keyDown(input, { key: 'ArrowDown', altKey: true });
+
+    if (inputDisabled) {
+      expect(input).toBeDisabled();
+      expect(onDateChange).not.toHaveBeenCalled();
+      expect(queryByRole('dialog')).not.toBeInTheDocument();
+    } else {
+      expect(input).not.toBeDisabled();
+      expect(onDateChange).toHaveBeenCalledTimes(1);
+      expect(getByRole('dialog')).toBeInTheDocument();
+    }
+  });
+
+  it('shows the placeholder prop in the trigger and lets the input slot override it', () => {
+    const { getByRole, rerender } = render(<DatePicker aria-label="Due date" today={today} placeholder="Pick a day" />);
+    expect(getByRole('combobox', { name: 'Due date Pick a day' })).toBeInTheDocument();
+
+    rerender(
+      <DatePicker
+        aria-label="Due date"
+        today={today}
+        allowTextInput
+        placeholder="Pick a day"
+        input={{ placeholder: 'DD/MM/YYYY' }}
+      />,
+    );
+    expect(getByRole('combobox', { name: 'Due date' })).toHaveAttribute('placeholder', 'DD/MM/YYYY');
   });
 
   it('keeps reporting close requests that a controlled consumer ignores', () => {
