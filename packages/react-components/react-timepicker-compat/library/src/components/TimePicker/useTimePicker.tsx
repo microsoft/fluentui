@@ -140,7 +140,7 @@ export const useTimePicker_unstable = (props: TimePickerProps, ref: React.Ref<HT
   };
 
   useDefaultChevronIconLabel(state);
-  useSelectTimeFromValue(state, selectTime);
+  useSelectTimeFromValue(state, selectTime, setSubmittedText);
 
   return state;
 };
@@ -172,7 +172,11 @@ const useStableDateAnchor = (providedDate: Date | undefined, startHour: Hour, en
  * - Enter/Tab key is pressed on the input.
  * - TimePicker loses focus, signifying a possible change.
  */
-const useSelectTimeFromValue = (state: TimePickerState, callback: TimePickerProps['onTimeChange']) => {
+const useSelectTimeFromValue = (
+  state: TimePickerState,
+  callback: TimePickerProps['onTimeChange'],
+  setSubmittedText: (text: string | undefined) => void,
+) => {
   const { getOptionById, freeform, parseTimeStringToDate, submittedText, value, activeDescendantController } = state;
   const getActiveOption = React.useCallback(() => {
     const activeOptionId = activeDescendantController.active();
@@ -196,11 +200,24 @@ const useSelectTimeFromValue = (state: TimePickerState, callback: TimePickerProp
     }
   }, [freeform, value, activeDescendantController, getActiveOption]);
 
+  // Only text typed by the user is submitted, not text that comes from props such as `value` or `defaultValue`.
+  const hasUserTypedRef = React.useRef(false);
+  const handleInputChange = useEventCallback((_: React.ChangeEvent<HTMLInputElement>) => {
+    if (!hasUserTypedRef.current) {
+      hasUserTypedRef.current = true;
+      // `value` is still the text from before this edit, which is what the typed text has to differ from.
+      setSubmittedText(value);
+    }
+  });
+  // eslint-disable-next-line react-hooks/immutability
+  state.input.onChange = mergeCallbacks(handleInputChange, state.input.onChange);
+
   const selectTimeFromValue = useEventCallback(
     (e: React.KeyboardEvent<HTMLInputElement> | React.FocusEvent<HTMLInputElement>) => {
-      if (!freeform) {
+      if (!freeform || !hasUserTypedRef.current) {
         return;
       }
+      hasUserTypedRef.current = false;
 
       const { date: selectedTime, errorType } = parseTimeStringToDate(value);
 
