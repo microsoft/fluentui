@@ -184,6 +184,40 @@ describe('createNumericXAxis', () => {
     expect(xAxisParams.xAxisElement).toMatchSnapshot();
   });
 
+  it.each([
+    ['neither', {}, [100, 10]],
+    ['xMinValue', { xMinValue: 0 }, [100, 0]],
+    ['xMaxValue', { xMaxValue: 120 }, [120, 10]],
+    ['xMinValue and xMaxValue', { xMinValue: 0, xMaxValue: 120 }, [120, 0]],
+  ])('should keep the domain of the data in right to left with %s', (_, range, domain) => {
+    // The domain that a chart passes in right to left starts with the highest value
+    const xAxisParams = createXAxisParams({ domainNRangeValues: { dStartValue: 100, dEndValue: 10 } });
+    const { xScale } = utils.createNumericXAxis(
+      { ...xAxisParams, ...range },
+      {},
+      utils.ChartTypes.LineChart,
+      undefined,
+      undefined,
+      true,
+    );
+
+    expect(xScale.domain()).toEqual(domain);
+  });
+
+  it('should keep the direction in right to left when the data has one x value', () => {
+    const xAxisParams = createXAxisParams({ domainNRangeValues: { dStartValue: 50, dEndValue: 50 } });
+    const { xScale } = utils.createNumericXAxis(
+      { ...xAxisParams, xMinValue: 0 },
+      {},
+      utils.ChartTypes.LineChart,
+      undefined,
+      undefined,
+      true,
+    );
+
+    expect(xScale.domain()).toEqual([50, 0]);
+  });
+
   it('should create rounded x-axis labels when showRoundOffXTickValues is true', () => {
     const xAxisParams = createXAxisParams({
       domainNRangeValues: { dStartValue: 0.243, dEndValue: 0.433 },
