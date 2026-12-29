@@ -9,7 +9,7 @@ import {
   slot,
   useIsomorphicLayoutEffect,
 } from '@fluentui/react-utilities';
-import type * as React from 'react';
+import * as React from 'react';
 
 import { useDialogContext_unstable, useDialogBackdropContext_unstable } from '../../contexts';
 import { useDisableBodyScroll } from '../../utils/useDisableBodyScroll';
@@ -44,8 +44,19 @@ export const useDialogSurface_unstable = (
   const dialogTitleID = useDialogContext_unstable(ctx => ctx.dialogTitleId);
   const open = useDialogContext_unstable(ctx => ctx.open);
   const unmountOnClose = useDialogContext_unstable(ctx => ctx.unmountOnClose);
+  const surfaceRef = React.useRef<HTMLDivElement>(null);
 
   const handledBackdropClick = useEventCallback((event: React.MouseEvent<HTMLDivElement>) => {
+    // Escape is only heard inside the dialog. This runs before the handlers of the app, so that a focus they move wins.
+    const surface = surfaceRef.current;
+    if (modalType !== 'non-modal' && event.target === event.currentTarget && surface) {
+      const { activeElement } = surface.getRootNode() as Document | ShadowRoot;
+
+      if (!surface.contains(activeElement)) {
+        surface.focus();
+      }
+    }
+
     if (isResolvedShorthand(backdropProp)) {
       backdropProp.onClick?.(event);
     }
@@ -132,7 +143,7 @@ export const useDialogSurface_unstable = (
         // FIXME:
         // `DialogSurfaceElement` is wrongly assigned to be `HTMLElement` instead of `HTMLDivElement`
         // but since it would be a breaking change to fix it, we are casting ref to it's proper type
-        ref: useMergedRefs(ref, contextRef, dialogRef) as React.Ref<HTMLDivElement>,
+        ref: useMergedRefs(ref, contextRef, dialogRef, surfaceRef) as React.Ref<HTMLDivElement>,
       },
       { elementType: 'div' },
     ),

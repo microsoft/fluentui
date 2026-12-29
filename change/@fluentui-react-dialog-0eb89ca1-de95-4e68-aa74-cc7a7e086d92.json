@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: focus the dialog on a click on the backdrop, so that Escape keeps working",
+  "packageName": "@fluentui/react-dialog",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
