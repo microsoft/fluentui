@@ -142,6 +142,31 @@ test.describe('Dropdown', () => {
     await expect(control).toHaveAttribute('aria-expanded', 'true');
   });
 
+  for (const type of ['dropdown', 'combobox']) {
+    test(`should reflect the \`required\` state to \`aria-required\` on the control when the type is "${type}"`, async ({
+      fastPage,
+    }) => {
+      const { element } = fastPage;
+      const control = element.locator('[role=combobox]');
+
+      await fastPage.setTemplate({ attributes: { type, required: true } });
+
+      await expect(control).toHaveAttribute('aria-required', 'true');
+
+      await element.evaluate((node: Dropdown) => {
+        node.required = false;
+      });
+
+      await expect(control).toHaveAttribute('aria-required', 'false');
+
+      await element.evaluate((node: Dropdown) => {
+        node.required = true;
+      });
+
+      await expect(control).toHaveAttribute('aria-required', 'true');
+    });
+  }
+
   test('should open the dropdown on click', async ({ fastPage }) => {
     const { element } = fastPage;
     const listbox = element.locator(ListboxTagName);

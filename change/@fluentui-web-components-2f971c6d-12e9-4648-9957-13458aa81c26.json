@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: expose the required state of Dropdown on its control with aria-required",
+  "packageName": "@fluentui/web-components",
+  "email": "165251628+nothing17777@users.noreply.github.com",
+  "dependentChangeType": "patch"
+}
