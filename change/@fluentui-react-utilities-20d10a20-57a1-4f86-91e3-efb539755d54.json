@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: useOnClickOutside works with a press, a touch and a focused iframe inside a shadow root",
+  "packageName": "@fluentui/react-utilities",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

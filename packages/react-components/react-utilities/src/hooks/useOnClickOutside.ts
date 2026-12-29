@@ -19,7 +19,7 @@ export type UseOnClickOrScrollOutsideOptions = {
   React.MutableRefObject<HTMLElement | undefined | null>[];
 
   /**
-   * By default uses element.contains, but custom contain function can be provided
+   * By default an element inside of a ref counts as inside, but custom contain function can be provided
    *
    * @param parent - provided parent element
    * @param child - event target element
@@ -42,7 +42,18 @@ export type UseOnClickOrScrollOutsideOptions = {
   callback: (ev: MouseEvent | TouchEvent) => void;
 };
 
-const DEFAULT_CONTAINS: UseOnClickOrScrollOutsideOptions['contains'] = (parent, child) => !!parent?.contains(child);
+// A listener on the document gets the shadow host as `ev.target`, the path has the elements inside the shadow root
+const isInside = (
+  ev: Event,
+  refs: UseOnClickOrScrollOutsideOptions['refs'],
+  contains: UseOnClickOrScrollOutsideOptions['contains'],
+): boolean => {
+  const path = ev.composedPath();
+
+  return refs.some(ref =>
+    contains ? contains(ref.current || null, path[0] as HTMLElement) : path.includes(ref.current as HTMLElement),
+  );
+};
 
 /**
  * Utility to perform checks where a click/touch event was made outside a component
@@ -52,7 +63,7 @@ const DEFAULT_CONTAINS: UseOnClickOrScrollOutsideOptions['contains'] = (parent, 
 export const useOnClickOutside = (options: UseOnClickOrScrollOutsideOptions): void => {
   const { targetDocument } = useFluent();
   const win = targetDocument?.defaultView;
-  const { refs, callback, element, disabled, disabledFocusOnIframe, contains = DEFAULT_CONTAINS } = options;
+  const { refs, callback, element, disabled, disabledFocusOnIframe, contains } = options;
   const timeoutId = React.useRef<number | undefined>(undefined);
 
   useIFrameFocus({ element, disabled: disabledFocusOnIframe || disabled, callback, refs, contains });
@@ -64,8 +75,7 @@ export const useOnClickOutside = (options: UseOnClickOrScrollOutsideOptions): vo
       return;
     }
 
-    const target = ev.composedPath()[0] as HTMLElement;
-    const isOutside = refs.every(ref => !contains(ref.current || null, target));
+    const isOutside = !isInside(ev, refs, contains);
 
     if (isOutside && !disabled) {
       callback(ev);
@@ -76,7 +86,7 @@ export const useOnClickOutside = (options: UseOnClickOrScrollOutsideOptions): vo
     // Selecting text from inside to outside will rigger click event.
     // In this case click event target is outside but mouse down event target is inside.
     // And this click event should be considered as inside click.
-    isMouseDownInsideRef.current = refs.some(ref => contains(ref.current || null, ev.target as HTMLElement));
+    isMouseDownInsideRef.current = isInside(ev, refs, contains);
   });
 
   React.useEffect(() => {
@@ -153,22 +163,15 @@ interface UseIFrameFocusOptions
  *   - clicking inside
  *   - tabbing inside
  *
- * Polls the value of `document.activeElement`. If it is an iframe, then dispatch
+ * Polls the focused element, also in open shadow roots. If it is an iframe, then dispatch
  * a custom DOM event. When the custom event is received call the provided callback
  */
 const useIFrameFocus = (options: UseIFrameFocusOptions) => {
-  const {
-    disabled,
-    element: targetDocument,
-    callback,
-    contains = DEFAULT_CONTAINS,
-    pollDuration = 100,
-    refs,
-  } = options;
+  const { disabled, element: targetDocument, callback, contains, pollDuration = 100, refs } = options;
   const timeoutRef = React.useRef<number | undefined>(undefined);
 
   const listener = useEventCallback((e: Event) => {
-    const isOutside = refs.every(ref => !contains(ref.current || null, e.target as HTMLElement));
+    const isOutside = !isInside(e, refs, contains);
 
     if (isOutside && !disabled) {
       callback(e as MouseEvent);
@@ -195,10 +198,14 @@ const useIFrameFocus = (options: UseIFrameFocusOptions) => {
     }
 
     timeoutRef.current = targetDocument?.defaultView?.setInterval(() => {
-      const activeElement = targetDocument?.activeElement;
+      let activeElement = targetDocument?.activeElement;
+
+      while (activeElement?.shadowRoot?.activeElement) {
+        activeElement = activeElement.shadowRoot.activeElement;
+      }
 
       if (activeElement?.tagName === 'IFRAME' || activeElement?.tagName === 'WEBVIEW') {
-        const event = new CustomEvent(FUI_FRAME_EVENT, { bubbles: true });
+        const event = new CustomEvent(FUI_FRAME_EVENT, { bubbles: true, composed: true });
         activeElement.dispatchEvent(event);
       }
     }, pollDuration);
