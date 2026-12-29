@@ -7,7 +7,9 @@ import { CalendarMonthRegular } from '@fluentui/react-icons';
 import { defaultDatePickerStrings } from './defaults';
 import { Input } from '@fluentui/react-input';
 import {
+  elementContains,
   mergeCallbacks,
+  useAnimationFrame,
   useControllableState,
   useEventCallback,
   useId,
@@ -41,6 +43,20 @@ function useFocusLogic() {
   }, []);
 
   return [focus, inputRef, preventFocusOpeningPicker, preventNextFocusOpeningPicker] as const;
+}
+
+/**
+ * A flag that handlers and effects can read and set without a render.
+ */
+function useFlag() {
+  const flagRef = React.useRef(false);
+
+  const getFlag = React.useCallback(() => flagRef.current, []);
+  const setFlag = React.useCallback((flag: boolean) => {
+    flagRef.current = flag;
+  }, []);
+
+  return [getFlag, setFlag] as const;
 }
 
 function usePopupVisibility(props: DatePickerProps) {
@@ -166,8 +182,12 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
   const defaultId = useId('datePicker-input');
   const popupSurfaceId = useId('datePicker-popupSurface');
 
+  // The calendar took the focus from the input before the text was validated
+  const [isValidationDue, setIsValidationDue] = useFlag();
+  const [isValidatingForOpening, setIsValidatingForOpening] = useFlag();
   const validateTextInput = React.useCallback(
     (date: Date | null = null): void => {
+      setIsValidationDue(false);
       let error: DatePickerValidationResultData['error'];
 
       if (allowTextInput) {
@@ -216,6 +236,7 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
       parseDateFromString,
       required,
       selectedDate,
+      setIsValidationDue,
       setSelectedDate,
     ],
   );
@@ -249,10 +270,25 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
 
   const showDatePickerPopup = React.useCallback((): void => {
     if (!open && !props.disabled) {
+      // The calendar opens at the typed date
+      if (allowTextInput && formattedDate) {
+        setIsValidatingForOpening(true);
+        validateTextInput();
+        setIsValidatingForOpening(false);
+      }
       preventNextFocusOpeningPicker();
       setOpen(true);
     }
-  }, [open, preventNextFocusOpeningPicker, props.disabled, setOpen]);
+  }, [
+    allowTextInput,
+    formattedDate,
+    open,
+    preventNextFocusOpeningPicker,
+    props.disabled,
+    setIsValidatingForOpening,
+    setOpen,
+    validateTextInput,
+  ]);
 
   /**
    * Callback for closing the calendar callout
@@ -280,9 +316,32 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
     [allowTextInput, dismissDatePickerPopup, open, setFormattedDate],
   );
 
-  const onInputBlur: React.FocusEventHandler<HTMLInputElement> = React.useCallback((): void => {
-    validateTextInput();
-  }, [validateTextInput]);
+  const onInputBlur: React.FocusEventHandler<HTMLInputElement> = (ev): void => {
+    // The app moved the focus in `onSelectDate`, so the text is being validated already
+    if (isValidatingForOpening()) {
+      return;
+    }
+
+    // The calendar that takes the focus when it opens is not a reason to validate the text again, or to report an empty
+    // field before a date is picked. That happens when it closes.
+    if (elementContains(popupRef.current, ev.relatedTarget)) {
+      setIsValidationDue(true);
+    } else {
+      validateTextInput();
+    }
+  };
+
+  // An app that controls `open` can close the calendar without dismissDatePickerPopup
+  const validateSkippedText = useEventCallback(() => {
+    if (isValidationDue()) {
+      validateTextInput();
+    }
+  });
+  React.useEffect(() => {
+    if (!open) {
+      validateSkippedText();
+    }
+  }, [open, validateSkippedText]);
 
   const onInputKeyDown = React.useCallback(
     (ev: React.KeyboardEvent<HTMLElement>): void => {
@@ -291,7 +350,6 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
           ev.preventDefault();
           ev.stopPropagation();
           if (!open) {
-            validateTextInput();
             showDatePickerPopup();
           } else {
             // When DatePicker allows input date string directly,
@@ -321,7 +379,7 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
           break;
       }
     },
-    [calendarDismissed, dismissDatePickerPopup, open, props.allowTextInput, showDatePickerPopup, validateTextInput],
+    [calendarDismissed, dismissDatePickerPopup, open, props.allowTextInput, showDatePickerPopup],
   );
 
   const onInputFocus: React.FocusEventHandler<HTMLInputElement> = React.useCallback((): void => {
@@ -462,11 +520,22 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
   }); // When the popup is opened, focus should go to the calendar.
   // In v8 this was done by focusing after the callout was positioned, but in v9 this can be simulated by using a
   // useEffect hook.
+  const isOpenSinceMountRef = React.useRef(open);
+  const [requestFocusFrame, cancelFocusFrame] = useAnimationFrame();
   React.useEffect(() => {
-    if (open && !props.disabled && calendar.current) {
-      calendar.current.focus();
+    if (!open) {
+      isOpenSinceMountRef.current = false;
+    } else if (!props.disabled && isOpenSinceMountRef.current) {
+      // A Dialog that opens with this DatePicker in it takes the focus in its own effect, which runs after this one
+      requestFocusFrame(() => calendar.current?.focus());
+    } else if (!props.disabled) {
+      calendar.current?.focus();
     }
-  }, [disableAutoFocus, open, props.disabled]);
+
+    return () => {
+      cancelFocusFrame();
+    };
+  }, [cancelFocusFrame, disableAutoFocus, open, props.disabled, requestFocusFrame]);
   // eslint-disable-next-line react-hooks/refs
   const calendarShorthand = slot.always(props.calendar, {
     defaultProps: {

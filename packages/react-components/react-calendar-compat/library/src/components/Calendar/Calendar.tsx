@@ -119,7 +119,16 @@ function useFocusLogic({ componentRef }: CalendarProps, isDayPickerVisible: bool
     }
   }, [isDayPickerVisible, isMonthPickerVisible, win]);
 
-  React.useImperativeHandle(componentRef, () => ({ focus }), [focus]);
+  // Moves the focus at once. A frame later, a modal that opened in the same tick may have the focus already.
+  const focusNow = React.useCallback(() => {
+    if (isDayPickerVisible) {
+      dayPicker.current?.focus();
+    } else if (isMonthPickerVisible) {
+      monthPicker.current?.focus();
+    }
+  }, [isDayPickerVisible, isMonthPickerVisible]);
+
+  React.useImperativeHandle(componentRef, () => ({ focus: focusNow }), [focusNow]);
 
   React.useEffect(() => {
     if (focusOnUpdate.current) {

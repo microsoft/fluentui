@@ -1,7 +1,8 @@
 import * as React from 'react';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { Calendar } from './Calendar';
 import { isConformant } from '../../testing/isConformant';
+import type { ICalendar } from './Calendar.types';
 
 describe('Calendar', () => {
   isConformant({
@@ -20,6 +21,23 @@ describe('Calendar', () => {
 
   it('should render without crashing when value is undefined', () => {
     expect(() => render(<Calendar value={undefined} />)).not.toThrow();
+  });
+
+  it.each([
+    ['day', true],
+    ['month', false],
+  ])('should move the focus to the %s grid at once with componentRef.focus()', (_, isDayPickerVisible) => {
+    const componentRef = React.createRef<ICalendar>();
+    render(
+      <Calendar
+        componentRef={componentRef}
+        isDayPickerVisible={isDayPickerVisible}
+        isMonthPickerVisible={!isDayPickerVisible}
+      />,
+    );
+
+    componentRef.current?.focus();
+    expect(screen.getByRole('grid').contains(document.activeElement)).toBe(true);
   });
 
   it('should render correctly when value is undefined', () => {

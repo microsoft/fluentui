@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: leave the focus in a modal that opens together with the calendar",
+  "packageName": "@fluentui/react-datepicker-compat",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

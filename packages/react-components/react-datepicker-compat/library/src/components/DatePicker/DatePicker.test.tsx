@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { RenderResult } from '@testing-library/react';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { renderHook } from '@testing-library/react-hooks';
 import { DEFAULT_DATE_FORMATTING, DayOfWeek, FirstWeekOfYear } from '@fluentui/react-calendar-compat';
 import { DatePicker } from './DatePicker';
@@ -115,6 +115,81 @@ describe('DatePicker', () => {
     result.getAllByRole('gridcell')[10].click();
 
     expect(onSelectDate).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['click', 'ArrowDown', 'Enter'])('should open the calendar at the typed date (%s)', how => {
+    const onSelectDate = jest.fn();
+    const result = render(<DatePicker allowTextInput onSelectDate={onSelectDate} />);
+    const input = result.getByRole('combobox');
+    // With React 17, the effects of the first render can run as late as the next one, and one of them writes the text
+    result.rerender(<DatePicker allowTextInput onSelectDate={onSelectDate} />);
+
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: '1/2/2026' } });
+    if (how === 'click') {
+      fireEvent.click(input);
+    } else {
+      fireEvent.keyDown(input, { key: how });
+    }
+
+    expect(queryByRoleDialog(result)!.textContent).toContain('January 2026');
+    expect(document.activeElement!.textContent).toBe('2');
+    expect(onSelectDate).toHaveBeenCalledTimes(1);
+    expect(onSelectDate).toHaveBeenCalledWith(new Date(2026, 0, 2));
+  });
+
+  it('should select the typed date once when the app moves the focus in onSelectDate', () => {
+    const onSelectDate = jest.fn(() => document.getElementById('next')!.focus());
+    const getExample = () => (
+      <>
+        <DatePicker allowTextInput onSelectDate={onSelectDate} />
+        <button id="next">Next</button>
+      </>
+    );
+    const result = render(getExample());
+    const input = result.getByRole('combobox');
+    // With React 17, the effects of the first render can run as late as the next one, and one of them writes the text
+    result.rerender(getExample());
+
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: '1/2/2026' } });
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+
+    expect(onSelectDate).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['ArrowDown', 'Enter'])('should validate an empty required input when the calendar closes (%s)', key => {
+    const onValidationResult = jest.fn();
+    const result = render(<DatePicker allowTextInput required onValidationResult={onValidationResult} />);
+    const input = result.getByRole('combobox');
+
+    act(() => input.focus());
+    fireEvent.keyDown(input, { key });
+    expect(queryByRoleDialog(result)!.contains(document.activeElement)).toBe(true);
+    expect(onValidationResult).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onValidationResult).toHaveBeenCalledTimes(1);
+    expect(onValidationResult).toHaveBeenCalledWith({ error: 'required-input' });
+  });
+
+  it('should select the typed date when the app closes the calendar', async () => {
+    const onSelectDate = jest.fn();
+    const getDatePicker = (open: boolean) => <DatePicker allowTextInput open={open} onSelectDate={onSelectDate} />;
+    const result = render(getDatePicker(false));
+    const input = result.getByRole('combobox');
+    // With React 17, the effects of the first render can run as late as the next one, and one of them writes the text
+    result.rerender(getDatePicker(false));
+
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: '1/2/2026' } });
+    result.rerender(getDatePicker(true));
+    expect(queryByRoleDialog(result)!.contains(document.activeElement)).toBe(true);
+    expect(onSelectDate).not.toHaveBeenCalled();
+
+    result.rerender(getDatePicker(false));
+    await waitFor(() => expect(onSelectDate).toHaveBeenCalledTimes(1));
+    expect(onSelectDate).toHaveBeenCalledWith(new Date(2026, 0, 2));
   });
 
   it('should set "Calendar" as the Callout\'s aria-label', () => {
