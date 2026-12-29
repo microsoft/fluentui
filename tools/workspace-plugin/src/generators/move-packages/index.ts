@@ -92,6 +92,7 @@ async function movePackage(tree: Tree, schema: AssertedSchema) {
     destination: derivedDestination,
     importPath: name,
     updateImportPath,
+    skipFormat: true,
   });
 
   updateApiExtractor(tree, schema);

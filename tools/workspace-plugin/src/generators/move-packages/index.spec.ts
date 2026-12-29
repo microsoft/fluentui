@@ -12,7 +12,13 @@ import {
   readJson,
   updateJson,
   NxJsonConfiguration,
+  formatFiles,
 } from '@nx/devkit';
+
+jest.mock('@nx/devkit', () => {
+  const actual = jest.requireActual<typeof import('@nx/devkit')>('@nx/devkit');
+  return { ...actual, formatFiles: jest.fn(actual.formatFiles) };
+});
 
 import generator from './index';
 import { TsConfig } from '../../types';
@@ -32,6 +38,7 @@ describe('move-packages generator', () => {
 
   beforeEach(() => {
     jest.restoreAllMocks();
+    jest.mocked(formatFiles).mockClear();
     jest.spyOn(console, 'log').mockImplementation(noop);
 
     tree = createTreeWithEmptyWorkspace();
@@ -63,6 +70,7 @@ describe('move-packages generator', () => {
       await generator(tree, options);
       const config = readProjectConfiguration(tree, options.name);
       expect(config).toBeDefined();
+      expect(formatFiles).toHaveBeenCalledTimes(1);
     });
 
     describe('schema validation', () => {
@@ -217,6 +225,7 @@ describe('move-packages generator', () => {
 
       const destinationFolder = 'testFolder';
       await generator(tree, { allConverged: true, destination: destinationFolder });
+      expect(formatFiles).toHaveBeenCalledTimes(1);
 
       expect(tree.exists(`packages/${destinationFolder}/react-foo/src/index.ts`)).toBeTruthy();
       expect(tree.exists(`packages/${destinationFolder}/react-bar/src/index.ts`)).toBeTruthy();
@@ -245,6 +254,7 @@ describe('move-packages generator', () => {
 
       const destinationFolder = 'testFolder';
       await generator(tree, { allV8: true, destination: destinationFolder });
+      expect(formatFiles).toHaveBeenCalledTimes(1);
 
       expect(tree.exists(`packages/${destinationFolder}/react-foo/src/index.ts`)).toBeTruthy();
       expect(tree.exists(`packages/${destinationFolder}/react-bar/src/index.ts`)).toBeTruthy();
