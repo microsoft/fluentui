@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: don't take Escape while the popup of the trigger is open",
+  "packageName": "@fluentui/react-tooltip",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

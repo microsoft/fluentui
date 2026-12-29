@@ -132,6 +132,14 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
   state.content.ref = useMergedRefs(state.content.ref, containerRef);
   state.arrowRef = arrowRef;
 
+  const child = getTriggerChild(children);
+  const isPopupExpanded =
+    child?.props?.['aria-haspopup'] &&
+    (child?.props?.['aria-expanded'] === true || child?.props?.['aria-expanded'] === 'true');
+
+  // While the popup of the trigger is open, the tooltip isn't rendered and the key is for the popup
+  const isEscapeForThisTooltip = useEventCallback(() => !isPopupExpanded);
+
   // When this tooltip is visible, hide any other tooltips, and register it
   // as the visibleTooltip with the TooltipContext.
   // Also add a listener on document to hide the tooltip if Escape is pressed
@@ -146,7 +154,7 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
       context.visibleTooltip = thisTooltip;
 
       const onDocumentKeyDown = (ev: KeyboardEvent) => {
-        if (ev.key === Escape && !ev.defaultPrevented) {
+        if (ev.key === Escape && !ev.defaultPrevented && isEscapeForThisTooltip()) {
           thisTooltip.hide(ev);
           // stop propagation to avoid conflicting with other elements that listen for `Escape`
           // e,g: Dialog, Popover, Menu and Tooltip
@@ -180,7 +188,7 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
         targetDocument?.removeEventListener('visibilitychange', onDocumentVisibilityChange);
       };
     }
-  }, [context, targetDocument, visible, setVisible]);
+  }, [context, targetDocument, visible, setVisible, isEscapeForThisTooltip]);
 
   // Used to skip showing the tooltip  in certain situations when the trigger is focused.
   // See comments where this is set for more info.
@@ -270,12 +278,7 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
   // eslint-disable-next-line react-hooks/immutability, react-hooks/refs
   state.content.onBlur = mergeCallbacks(state.content.onBlur, onLeaveTrigger);
 
-  const child = getTriggerChild(children);
-
   const triggerAriaProps: Pick<TooltipChildProps, 'aria-label' | 'aria-labelledby' | 'aria-describedby'> = {};
-  const isPopupExpanded =
-    child?.props?.['aria-haspopup'] &&
-    (child?.props?.['aria-expanded'] === true || child?.props?.['aria-expanded'] === 'true');
 
   if (relationship === 'label') {
     // aria-label only works if the content is a string. Otherwise, need to use aria-labelledby.

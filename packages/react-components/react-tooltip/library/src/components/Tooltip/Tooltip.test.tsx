@@ -151,6 +151,51 @@ describe('Tooltip', () => {
     expect(target.getAttribute('aria-describedby')).toBe('test-describedby');
   });
 
+  it('leaves Escape alone while the popup of the trigger is open', () => {
+    const onVisibleChange = jest.fn();
+    const tooltip = (expanded: boolean) => (
+      <Tooltip content="Tooltip content" relationship="label" visible onVisibleChange={onVisibleChange}>
+        <button aria-haspopup="menu" aria-expanded={expanded} />
+      </Tooltip>
+    );
+    const result = render(tooltip(false));
+    // fireEvent returns false when a listener called preventDefault
+    const pressEscape = () => fireEvent.keyDown(result.getByRole('button'), { key: 'Escape' });
+
+    expect(pressEscape()).toBe(false);
+    expect(onVisibleChange).toHaveBeenCalledTimes(1);
+
+    result.rerender(tooltip(true));
+
+    expect(pressEscape()).toBe(true);
+    expect(onVisibleChange).toHaveBeenCalledTimes(1);
+
+    result.rerender(tooltip(false));
+
+    expect(pressEscape()).toBe(false);
+    expect(onVisibleChange).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not hide another visible tooltip when the popup of the trigger opens or closes', () => {
+    const onVisibleChange = jest.fn();
+    const tooltips = (expanded: boolean) => (
+      <>
+        <Tooltip content="Tooltip of the popup trigger" relationship="label" visible>
+          <button aria-haspopup="menu" aria-expanded={expanded} />
+        </Tooltip>
+        <Tooltip content="Other tooltip" relationship="label" visible onVisibleChange={onVisibleChange}>
+          <button />
+        </Tooltip>
+      </>
+    );
+    const result = render(tooltips(false));
+
+    result.rerender(tooltips(true));
+    result.rerender(tooltips(false));
+
+    expect(onVisibleChange).not.toHaveBeenCalled();
+  });
+
   it('hides the tooltip when the document becomes hidden (e.g. tab backgrounded on mobile)', () => {
     const onVisibleChange = jest.fn();
     const result = render(

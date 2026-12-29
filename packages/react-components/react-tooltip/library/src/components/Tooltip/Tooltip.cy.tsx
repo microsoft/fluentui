@@ -4,6 +4,7 @@ import { mount as mountBase } from '@fluentui/scripts-cypress';
 import { FluentProvider } from '@fluentui/react-provider';
 import { teamsLightTheme } from '@fluentui/react-theme';
 import { Button } from '@fluentui/react-button';
+import { Menu, MenuItem, MenuList, MenuPopover, MenuTrigger } from '@fluentui/react-menu';
 import { Tooltip } from './index';
 
 const mount = (element: React.ReactElement) => {
@@ -336,5 +337,33 @@ describe('Tooltip', () => {
           cy.wrap($tooltip).should('be.visible');
         });
     });
+  });
+
+  it('closes an open menu on the first Escape after the pointer returned to its trigger', () => {
+    const onVisibleChange = cy.stub().as('onVisibleChange');
+    mount(
+      <Menu>
+        <MenuTrigger disableButtonEnhancement>
+          <Tooltip content="More options" relationship="description" onVisibleChange={onVisibleChange}>
+            <Button id="trigger">Options</Button>
+          </Tooltip>
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            <MenuItem>Rename</MenuItem>
+          </MenuList>
+        </MenuPopover>
+      </Menu>,
+    );
+
+    cy.get('#trigger').realClick();
+    cy.get('[role="menuitem"]').should('be.focused');
+    cy.get('body').realHover({ position: 'bottomRight' });
+    cy.get('@onVisibleChange').invoke('resetHistory');
+    hoverTrigger();
+    cy.get('@onVisibleChange').should('have.been.calledWithMatch', Cypress.sinon.match.any, { visible: true });
+
+    cy.realPress('Escape');
+    cy.get('[role="menu"]').should('not.exist');
   });
 });
