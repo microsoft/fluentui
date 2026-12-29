@@ -79,6 +79,20 @@ describe('TagPicker', () => {
       expect(input.value).toBe('');
     });
 
+    it('closes the list again when a second option is selected after a click', () => {
+      const { input, onOptionSelect } = renderPicker();
+
+      userEvent.type(input, '{ArrowDown} ');
+      expect(input.getAttribute('aria-expanded')).toBe('false');
+
+      userEvent.click(input);
+      expect(input.getAttribute('aria-expanded')).toBe('true');
+      userEvent.keyboard(' ');
+
+      expect(onOptionSelect).toHaveBeenCalledTimes(2);
+      expect(input.getAttribute('aria-expanded')).toBe('false');
+    });
+
     it.each(['onKeyDown', 'onKeyDownCapture'])('stays open when %s blocks the typed spaces', handler => {
       const { input } = renderPicker({
         [handler]: (event: React.KeyboardEvent) => event.key === ' ' && event.preventDefault(),
