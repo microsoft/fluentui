@@ -134,6 +134,27 @@ describe('PopoverTrigger', () => {
     },
   );
 
+  it('should ignore a click on a child with aria-disabled when disableButtonEnhancement is set', () => {
+    // Arrange
+    const toggleOpen = jest.fn();
+    const onClick = jest.fn();
+    mockPopoverContext({ toggleOpen });
+    const { getByRole } = render(
+      <PopoverTrigger disableButtonEnhancement>
+        <button aria-disabled="true" onClick={onClick}>
+          Trigger
+        </button>
+      </PopoverTrigger>,
+    );
+
+    // Act
+    fireEvent.click(getByRole('button'));
+
+    // Assert
+    expect(toggleOpen).not.toHaveBeenCalled();
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
   it('should retain original child callback ref', () => {
     // Arrange
     const ref = jest.fn();

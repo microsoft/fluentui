@@ -92,6 +92,10 @@ export const usePopoverTrigger_unstable = (props: PopoverTriggerProps): PopoverT
   );
 
   return {
-    children: applyTriggerPropsToChildren(props.children, disableButtonEnhancement ? childProps : ariaButtonChildProps),
+    children: applyTriggerPropsToChildren(
+      props.children,
+      // The click handler of useARIAButtonProps stays, because it ignores a click on a disabled child
+      disableButtonEnhancement ? { ...childProps, onClick: ariaButtonChildProps.onClick } : ariaButtonChildProps,
+    ),
   };
 };
