@@ -340,7 +340,7 @@ export const useDatePicker_unstable = (props: DatePickerProps, ref: React.Ref<HT
 
   const onInputClick: React.MouseEventHandler<HTMLInputElement> = React.useCallback((): void => {
     // default openOnClick to !props.disableAutoFocus for legacy support of disableAutoFocus behavior
-    if ((props.openOnClick || !props.disableAutoFocus) && !open && !props.disabled) {
+    if ((props.openOnClick ?? !props.disableAutoFocus) && !open && !props.disabled) {
       showDatePickerPopup();
       return;
     }

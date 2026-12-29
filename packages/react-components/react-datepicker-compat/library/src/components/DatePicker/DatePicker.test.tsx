@@ -1,6 +1,7 @@
 import * as React from 'react';
 import type { RenderResult } from '@testing-library/react';
 import { fireEvent, render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { renderHook } from '@testing-library/react-hooks';
 import { DEFAULT_DATE_FORMATTING, DayOfWeek, FirstWeekOfYear } from '@fluentui/react-calendar-compat';
 import { DatePicker } from './DatePicker';
@@ -183,6 +184,38 @@ describe('DatePicker', () => {
 
     expect(onSelectDate).toHaveBeenCalledTimes(1);
     expect(formatDate).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [undefined, undefined, true],
+    [undefined, true, false],
+    [undefined, false, true],
+    [true, undefined, true],
+    [true, true, true],
+    [true, false, true],
+    [false, undefined, false],
+    [false, true, false],
+    [false, false, false],
+  ])('with openOnClick=%s and disableAutoFocus=%s opens on click: %s', (openOnClick, disableAutoFocus, opens) => {
+    // With allowTextInput the calendar does not open on focus, so only the click counts
+    const result = render(<DatePicker allowTextInput openOnClick={openOnClick} disableAutoFocus={disableAutoFocus} />);
+
+    userEvent.click(result.getByRole('combobox'));
+
+    expect(queryByRoleDialog(result) !== null).toBe(opens);
+  });
+
+  it.each([
+    ['the calendar icon', (result: RenderResult) => userEvent.click(result.getByRole('button'))],
+    ['Enter', (result: RenderResult) => userEvent.type(result.getByRole('combobox'), '{enter}', { skipClick: true })],
+  ])('with openOnClick={false} still opens with %s', (_, open) => {
+    const result = render(<DatePicker openOnClick={false} />);
+
+    userEvent.click(result.getByRole('combobox'));
+    expect(queryByRoleDialog(result)).toBeNull();
+
+    open(result);
+    expect(queryByRoleDialog(result)).not.toBeNull();
   });
 });
 

@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: do not open the DatePicker on click when openOnClick is false",
+  "packageName": "@fluentui/react-datepicker-compat",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

@@ -64,7 +64,7 @@ export type DatePickerProps = Omit<ComponentProps<Partial<DatePickerSlots>>, 'de
 
     /**
      * Whether the DatePicker should open when the input is clicked
-     * @default true
+     * @default true, or false when `disableAutoFocus` is set to `true`
      */
     openOnClick?: boolean;
 
