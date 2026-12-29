@@ -20,6 +20,11 @@ import { useTabsterEscapeIgnore } from '../../utils/useTabsterEscapeIgnore';
 
 const noopClearSelection = () => undefined;
 
+const isComposing = (event: React.KeyboardEvent): boolean =>
+  // keyCode 229 covers Safari, which fires the keydown that ends a composition after compositionend
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  event.nativeEvent?.isComposing || event.keyCode === 229;
+
 /**
  * Create the base state required to render TagPickerInput, without design-only props.
  * The Base hook omits Tabster-driven focus management; consumers can re-add it via the
@@ -71,6 +76,12 @@ export const useTagPickerInputBase_unstable = (
       ...fieldProps,
       onKeyDown: useEventCallback((event: React.KeyboardEvent<HTMLInputElement>) => {
         fieldProps.onKeyDown?.(event);
+        // Enter that commits IME composition (e.g. Korean, Japanese, Chinese input) must not clear the typed text
+        if (isComposing(event)) {
+          // composing text is typing, so the next Space inserts a space instead of closing the popover
+          isTypingRef.current = true;
+          return;
+        }
         const activeOptionId = activeDescendantController.active();
         const activeOption = activeOptionId ? getOptionById(activeOptionId) : undefined;
         // The shared trigger already closes single selection unless the active option is disabled.
@@ -143,6 +154,7 @@ export const useTagPickerInput_unstable = (
   const onKeyDown = useEventCallback((event: React.KeyboardEvent<HTMLInputElement>) => {
     props.onKeyDown?.(event);
     if (
+      !isComposing(event) &&
       (event.key === ArrowLeft || event.key === Backspace) &&
       event.currentTarget.selectionStart === 0 &&
       event.currentTarget.selectionEnd === 0 &&
