@@ -28,13 +28,7 @@ import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts
 import { useFocusFinders } from '@fluentui/react-tabster';
 
 import { useMenuContext_unstable } from '../../contexts/menuContext';
-import {
-  MENU_SAFEZONE_TIMEOUT_EVENT,
-  MENU_ENTER_EVENT,
-  dispatchMenuEnterEvent,
-  useOnMenuMouseEnter,
-  useIsSubmenu,
-} from '../../utils';
+import { MENU_SAFEZONE_TIMEOUT_EVENT, MENU_ENTER_EVENT, useOnMenuMouseEnter, useIsSubmenu } from '../../utils';
 import { menuItemClassNames } from '../MenuItem/useMenuItemStyles.styles';
 import type {
   MenuBaseProps,
@@ -318,6 +312,7 @@ const useMenuOpenState = (
   const onOpenChange: MenuProps['onOpenChange'] = useEventCallback((e, data) => state.onOpenChange?.(e, data));
 
   const enteringTriggerRef = React.useRef(false);
+  const openEventRef = React.useRef<MenuOpenEvent | undefined>(undefined);
 
   const [open, setOpenState] = useControllableState({
     state: state.open,
@@ -335,11 +330,7 @@ const useMenuOpenState = (
       state.setContextTarget(undefined);
     }
 
-    // Closes another submenu of the same menu. It can still be open when the mouse has left all menus.
-    const isKeyOrClick = data.type === 'menuTriggerKeyDown' || data.type === 'menuTriggerClick';
-    if (data.open && isKeyOrClick && state.isSubmenu && state.triggerRef.current) {
-      dispatchMenuEnterEvent(state.triggerRef.current, event as MouseEvent);
-    }
+    openEventRef.current = data.open ? event : undefined;
 
     onOpenChange?.(event, { ...data });
 
@@ -401,10 +392,16 @@ const useMenuOpenState = (
   useOnMenuMouseEnter({
     element: targetDocument,
     callback: event => {
-      // When moving from a menu directly back to its trigger, this handler can close the menu
-      // Explicitly check a flag to see if this situation happens
-      if (!enteringTriggerRef.current) {
-        setOpen(event, { open: false, type: 'menuMouseEnter', event });
+      const { ignoreHoverDelay } = (event as unknown as CustomEvent<{ ignoreHoverDelay?: true }>).detail;
+      const shouldClose = ignoreHoverDelay
+        ? // Another submenu opened, see the effect below
+          state.isSubmenu && event.target !== state.triggerRef.current
+        : // When moving from a menu directly back to its trigger, this handler can close the menu
+          // Explicitly check a flag to see if this situation happens
+          !enteringTriggerRef.current;
+
+      if (shouldClose) {
+        setOpen(event, { open: false, type: 'menuMouseEnter', event, ignoreHoverDelay });
         // Leaving a parent menu again cancels the close. It can be several levels up.
         const enteredMenu = event.target as HTMLElement;
         if (elementContains(enteredMenu, state.triggerRef.current)) {
@@ -427,6 +424,18 @@ const useMenuOpenState = (
     parentPopover.addEventListener('mouseleave', clearOpenTimeout);
     return () => parentPopover.removeEventListener('mouseleave', clearOpenTimeout);
   }, [open, parentPopoverRef, clearOpenTimeout, targetDocument]);
+
+  // A submenu that opens closes the other open submenus. Without the hover delay, because leaving the parent menu cancels it.
+  React.useEffect(() => {
+    const openEvent = openEventRef.current;
+    openEventRef.current = undefined;
+    if (open && openEvent && state.isSubmenu) {
+      const nativeEvent = 'nativeEvent' in openEvent ? openEvent.nativeEvent : openEvent;
+      state.triggerRef.current?.dispatchEvent(
+        new CustomEvent(MENU_ENTER_EVENT, { bubbles: true, detail: { nativeEvent, ignoreHoverDelay: true } }),
+      );
+    }
+  }, [open, state.isSubmenu, state.triggerRef]);
 
   // Manage focus for open state
   const { findFirstFocusable } = useFocusFinders();
