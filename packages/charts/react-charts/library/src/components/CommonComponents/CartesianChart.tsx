@@ -84,7 +84,11 @@ export const CartesianChart: React.FunctionComponent<ModifiedCartesianChartProps
 
   const classes = useCartesianChartStyles(props);
   const focusAttributes = useFocusableGroup();
-  const arrowAttributes = useArrowNavigationGroup({ circular: true, axis: 'horizontal' });
+  const arrowAttributes = useArrowNavigationGroup({
+    circular: true,
+    // The bars of a HorizontalBarChartWithAxis are one below the other
+    axis: props.chartType === ChartTypes.HorizontalBarChartWithAxis ? 'both' : 'horizontal',
+  });
   // ComponentdidMount and Componentwillunmount logic
   React.useEffect(() => {
     _fitParentContainer();
