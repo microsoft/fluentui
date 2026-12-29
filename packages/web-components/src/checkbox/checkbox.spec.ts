@@ -237,6 +237,25 @@ test.describe('Checkbox', () => {
     await expect(element).toHaveJSProperty('validity.valueMissing', false);
   });
 
+  test('should clear custom validity while preserving the required state', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate(/* html */ `<form><${tagName} required></${tagName}></form>`);
+
+    await element.evaluate((node: Checkbox) => {
+      node.setCustomValidity('Custom error');
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', true);
+
+    await element.evaluate((node: Checkbox) => {
+      node.setCustomValidity('');
+    });
+
+    await expect(element).toHaveJSProperty('validity.customError', false);
+    await expect(element).toHaveJSProperty('validity.valueMissing', true);
+  });
+
   test('should set the `checked` property to false if the `checked` attribute is unset', async ({ fastPage, page }) => {
     const { element } = fastPage;
     const form = page.locator('form');

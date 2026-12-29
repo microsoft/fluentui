@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix(web-components): clear custom validity",
+  "packageName": "@fluentui/web-components",
+  "email": "eruvalca@outlook.com"
+}
