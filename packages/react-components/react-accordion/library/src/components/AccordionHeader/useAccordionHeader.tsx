@@ -13,7 +13,7 @@ import { useAccordionContext_unstable } from '../../contexts/accordion';
 import { ChevronRightRegular } from '@fluentui/react-icons';
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import { useAccordionItemContext_unstable } from '../../contexts/accordionItem';
-import { motionTokens } from '@fluentui/react-motion';
+import { useExpandIconChevronStyles } from './useAccordionHeaderStyles.styles';
 
 /**
  * Returns the props and state required to render the component
@@ -28,6 +28,7 @@ export const useAccordionHeader_unstable = (
   const { inline = false, size = 'medium', ...baseProps } = props;
   const state = useAccordionHeaderBase_unstable(baseProps, ref);
   const { dir } = useFluent();
+  const chevronClassName = useExpandIconChevronStyles();
 
   // Calculate how to rotate the expand icon [>] (ChevronRightRegular)
   let expandIconRotation: 0 | 90 | -90 | 180;
@@ -41,12 +42,7 @@ export const useAccordionHeader_unstable = (
 
   if (state.expandIcon) {
     state.expandIcon.children ??= (
-      <ChevronRightRegular
-        style={{
-          transform: `rotate(${expandIconRotation}deg)`,
-          transition: `transform ${motionTokens.durationNormal}ms ease-out`,
-        }}
-      />
+      <ChevronRightRegular className={chevronClassName} style={{ transform: `rotate(${expandIconRotation}deg)` }} />
     );
   }
 

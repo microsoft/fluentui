@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: don't animate the AccordionHeader chevron with reduced motion",
+  "packageName": "@fluentui/react-accordion",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
