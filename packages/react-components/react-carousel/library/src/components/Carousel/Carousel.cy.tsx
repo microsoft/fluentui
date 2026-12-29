@@ -318,3 +318,24 @@ describe('CarouselAddCardsTest', () => {
     });
   });
 });
+
+describe('Carousel autoplay with one scroll position', () => {
+  [1, 0].forEach(count => {
+    it(`renders with autoplay on and ${count} slides`, () => {
+      mount(
+        <Carousel circular>
+          <CarouselViewport>
+            <CarouselSlider>
+              {Array.from({ length: count }, (_, index) => (
+                <CarouselCard key={index}>Card {index + 1}</CarouselCard>
+              ))}
+            </CarouselSlider>
+          </CarouselViewport>
+          <CarouselNavContainer autoplay={{ id: 'autoplay', 'aria-label': 'Autoplay', defaultChecked: true }} />
+        </Carousel>,
+      );
+
+      cy.get('#autoplay').click().click().should('have.attr', 'aria-pressed', 'true');
+    });
+  });
+});

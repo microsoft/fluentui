@@ -3,6 +3,25 @@ import * as React from 'react';
 
 import { isConformant } from '../../testing/isConformant';
 import { CarouselAutoplayButton } from './CarouselAutoplayButton';
+import { Carousel } from '../Carousel/Carousel';
+
+const mockPlay = jest.fn();
+let mockScrollSnaps: number[] = [];
+jest.mock('embla-carousel', () => ({
+  __esModule: true,
+  default: () => ({
+    on: jest.fn(),
+    off: jest.fn(),
+    destroy: jest.fn(),
+    slideNodes: jest.fn(),
+    slidesInView: jest.fn(),
+    scrollTo: jest.fn(),
+    reInit: jest.fn(),
+    selectedScrollSnap: () => 0,
+    scrollSnapList: () => mockScrollSnaps,
+    plugins: () => ({ autoplay: { play: mockPlay, stop: jest.fn(), reset: jest.fn() } }),
+  }),
+}));
 import type { CarouselAutoplayButtonProps } from './CarouselAutoplayButton.types';
 
 describe('CarouselAutoplayButton', () => {
@@ -18,6 +37,23 @@ describe('CarouselAutoplayButton', () => {
         },
       ],
     },
+  });
+
+  it.each([
+    [0, false],
+    [1, false],
+    [2, true],
+  ])('with %s scroll position(s), play() is called: %s', (count, starts) => {
+    mockPlay.mockClear();
+    mockScrollSnaps = Array.from({ length: count }, (_, index) => index);
+
+    render(
+      <Carousel>
+        <CarouselAutoplayButton defaultChecked />
+      </Carousel>,
+    );
+
+    expect(mockPlay.mock.calls.length > 0).toBe(starts);
   });
 
   it('renders a default state', () => {
