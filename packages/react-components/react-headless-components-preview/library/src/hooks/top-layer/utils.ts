@@ -70,6 +70,18 @@ export const isEscapeForLayer = (layer: Element, event: Event): boolean => {
 };
 
 /**
+ * Whether the focused control takes the Escape `event` as its default action, as a search field with text does to clear
+ * it. The browser then closes no top-layer element on it, so no layer should either.
+ * Call it while the event is dispatched.
+ */
+export const isNativeEscapeAction = (event: Event): boolean => {
+  const target = event.composedPath()[0] as Partial<HTMLInputElement> | undefined;
+  return (
+    target?.tagName === 'INPUT' && target.type === 'search' && !!target.value && !target.readOnly && !target.disabled
+  );
+};
+
+/**
  * Calls `onFinished` once the finite animations on the element and its pseudo-elements (`::backdrop`, `::before`,
  * `::after`) end, or right away when none run. Animations on descendants are ignored. Returns a cancel function.
  */

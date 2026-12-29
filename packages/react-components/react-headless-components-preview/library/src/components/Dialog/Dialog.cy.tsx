@@ -10,6 +10,13 @@ import { Provider } from '../Provider';
 // TODO: replace with headless alternatives when available
 import { Popover, PopoverSurface, PopoverTrigger } from '@fluentui/react-popover';
 import { Tooltip } from '@fluentui/react-tooltip';
+import { Tooltip as HeadlessTooltip } from '../Tooltip';
+import { createPortal } from 'react-dom';
+import {
+  Popover as HeadlessPopover,
+  PopoverSurface as HeadlessPopoverSurface,
+  PopoverTrigger as HeadlessPopoverTrigger,
+} from '../Popover';
 import { Menu, MenuItem, MenuList, MenuPopover, MenuTrigger } from '@fluentui/react-menu';
 
 const dialogTriggerId = 'dialog-trigger';
@@ -543,6 +550,252 @@ describe('Dialog', () => {
       cy.get('#invoker').realClick();
       cy.get('#native-dialog').should('not.match', ':popover-open').and('not.have.attr', 'data-open');
       cy.then(() => expect(types).to.deep.equal(['surfaceToggle:true', 'surfaceToggle:false']));
+    });
+  });
+
+  describe('Escape ordering', () => {
+    const NestedDialogs = ({
+      innerDefaultOpen = false,
+      outerDefaultOpen = innerDefaultOpen,
+      innerOpen,
+      onInnerOpenChange,
+      onOuterOpenChange,
+      onInnerKeyDown,
+    }: {
+      innerDefaultOpen?: boolean;
+      outerDefaultOpen?: boolean;
+      innerOpen?: boolean;
+      onInnerOpenChange?: DialogProps['onOpenChange'];
+      onOuterOpenChange?: DialogProps['onOpenChange'];
+      onInnerKeyDown?: React.KeyboardEventHandler;
+    }) => (
+      <Dialog defaultOpen={outerDefaultOpen} onOpenChange={onOuterOpenChange}>
+        <DialogTrigger>
+          <Button id="open-outer">Open outer</Button>
+        </DialogTrigger>
+        <DialogSurface id="outer" aria-label="Outer">
+          <Dialog defaultOpen={innerDefaultOpen} open={innerOpen} onOpenChange={onInnerOpenChange}>
+            <DialogTrigger>
+              <Button id="open-inner">Open inner</Button>
+            </DialogTrigger>
+            <DialogSurface id="inner" aria-label="Inner">
+              <input id="inner-input" onKeyDown={onInnerKeyDown} />
+            </DialogSurface>
+          </Dialog>
+        </DialogSurface>
+      </Dialog>
+    );
+
+    it('closes the inner of nested modal dialogs first, then the outer', () => {
+      mount(<NestedDialogs />);
+      cy.get('#open-outer').realClick();
+      cy.get('#open-inner').realClick();
+      cy.get('#inner').should('match', ':modal');
+
+      cy.get('#inner-input').focus().realType('{esc}');
+      cy.get('#inner').should('not.exist');
+      cy.get('#outer').should('match', ':modal');
+      cy.get('#open-inner').should('have.focus');
+
+      cy.focused().realType('{esc}');
+      cy.get('#outer').should('not.exist');
+      cy.get('#open-outer').should('have.focus');
+    });
+
+    it('closes the inner dialog first when both open in the same commit, without closing either at mount', () => {
+      const closes: string[] = [];
+      const changes: string[] = [];
+      cy.document().then(doc =>
+        doc.addEventListener('close', event => closes.push((event.target as Element).id), true),
+      );
+      mount(
+        <NestedDialogs
+          innerDefaultOpen
+          onOuterOpenChange={(_, data) => changes.push(`outer:${data.open}`)}
+          onInnerOpenChange={(_, data) => changes.push(`inner:${data.open}`)}
+        />,
+      );
+      cy.get('#inner').should('match', ':modal');
+      cy.get('#outer').should('match', ':modal');
+      // Focus is left where the dialogs put it: the inner one, shown above the outer.
+      cy.focused().should('have.id', 'inner-input');
+      cy.then(() => {
+        expect(closes).to.deep.equal([]);
+        expect(changes).to.deep.equal([]);
+      });
+
+      cy.realPress('Escape');
+      cy.get('#inner').should('not.exist');
+      cy.get('#outer').should('match', ':modal');
+
+      cy.realPress('Escape');
+      cy.get('#outer').should('not.exist');
+      cy.then(() => expect(changes).to.deep.equal(['inner:false', 'outer:false']));
+    });
+
+    it('closes a dialog portaled out of a dialog opened in the same commit first', () => {
+      mount(
+        <Dialog defaultOpen>
+          <DialogSurface id="outer" aria-label="Outer">
+            {createPortal(
+              <Dialog defaultOpen>
+                <DialogSurface id="inner" aria-label="Inner">
+                  <input id="inner-input" />
+                </DialogSurface>
+              </Dialog>,
+              document.body,
+            )}
+          </DialogSurface>
+        </Dialog>,
+      );
+      cy.get('#inner').should('match', ':modal');
+      cy.get('#outer').should('match', ':modal');
+      cy.focused().should('have.id', 'inner-input');
+
+      cy.realPress('Escape');
+      cy.get('#inner').should('not.exist');
+      cy.get('#outer').should('match', ':modal');
+    });
+
+    it('closes a portaled tooltip and popover opened in the same commit as their dialog first', () => {
+      // Hides as it reports `false`: a tooltip kept visible keeps taking Escape.
+      const ControlledTooltip = (props: { onVisibleChange: (visible: boolean) => void }) => {
+        const [visible, setVisible] = React.useState(true);
+        return (
+          <HeadlessTooltip
+            content="Tip"
+            relationship="description"
+            visible={visible}
+            onVisibleChange={(_, data) => {
+              props.onVisibleChange(data.visible);
+              setVisible(data.visible);
+            }}
+          >
+            <button id="tip-trigger">Tooltip</button>
+          </HeadlessTooltip>
+        );
+      };
+      const onDialogChange = cy.stub().as('onDialogChange');
+      const onPopoverChange = cy.stub().as('onPopoverChange');
+      const onVisibleChange = cy.stub().as('onVisibleChange');
+      // Without a user activation since the dialog showed, the browser groups the popover's close watcher with the
+      // dialog's, and one Escape closes both: a click first, as when a user opens them.
+      cy.get('body').realClick({ position: 'bottomRight' });
+      mount(
+        <Dialog defaultOpen onOpenChange={onDialogChange}>
+          <DialogSurface id="surface" aria-label="Dialog">
+            <button id="dialog-control">Dialog control</button>
+            {createPortal(
+              <>
+                <HeadlessPopover defaultOpen onOpenChange={(_, data) => onPopoverChange(data.open)}>
+                  <HeadlessPopoverTrigger>
+                    <button id="popover-trigger">Popover</button>
+                  </HeadlessPopoverTrigger>
+                  <HeadlessPopoverSurface id="popover-surface">Popover content</HeadlessPopoverSurface>
+                </HeadlessPopover>
+                <ControlledTooltip onVisibleChange={onVisibleChange} />
+              </>,
+              document.body,
+            )}
+          </DialogSurface>
+        </Dialog>,
+      );
+      cy.get('#surface').should('match', ':modal');
+      cy.get('#popover-surface').should('match', ':popover-open');
+      cy.get('[role="tooltip"]').should('match', ':popover-open');
+
+      // The tooltip, shown last, then the popover, then the dialog.
+      cy.realPress('Escape');
+      cy.get('@onVisibleChange').should('have.been.calledOnceWith', false);
+      cy.get('@onPopoverChange').should('not.have.been.called');
+      cy.get('@onDialogChange').should('not.have.been.called');
+
+      cy.realPress('Escape');
+      cy.get('@onPopoverChange').should('have.been.calledOnceWith', false);
+      cy.get('#surface').should('match', ':modal');
+      cy.get('@onDialogChange').should('not.have.been.called');
+
+      // Chromium 118 (Electron 118, which runs the React 17 tests) blurs the dialog's control as the popover shows, and a
+      // dialog only takes an Escape dispatched in it.
+      cy.get('#dialog-control').focus();
+      cy.realPress('Escape');
+      cy.get('@onDialogChange').should('have.been.calledOnce');
+    });
+
+    it('closes a tooltip visible in the same commit as its enclosing dialog first', () => {
+      const onDialogChange = cy.stub().as('onDialogChange');
+      const onVisibleChange = cy.stub().as('onVisibleChange');
+      const VisibleTooltip = () => {
+        const [visible, setVisible] = React.useState(true);
+        return (
+          <HeadlessTooltip
+            content="Tip"
+            relationship="description"
+            visible={visible}
+            onVisibleChange={(event, data) => {
+              onVisibleChange(event, data);
+              setVisible(data.visible);
+            }}
+          >
+            <Button id="tip-trigger">Trigger</Button>
+          </HeadlessTooltip>
+        );
+      };
+      const closes: string[] = [];
+      cy.document().then(doc => doc.addEventListener('close', () => closes.push('close'), true));
+      mount(
+        <Dialog defaultOpen onOpenChange={onDialogChange}>
+          <DialogSurface id="surface" aria-label="Dialog">
+            <VisibleTooltip />
+          </DialogSurface>
+        </Dialog>,
+      );
+      cy.get('#surface').should('match', ':modal');
+      cy.get('[role="tooltip"]').should('match', ':popover-open');
+      cy.then(() => expect(closes).to.deep.equal([]));
+
+      cy.realPress('Escape');
+      cy.get('[role="tooltip"]').should('not.match', ':popover-open');
+      cy.get('#surface').should('match', ':modal');
+      cy.get('@onDialogChange').should('not.have.been.called');
+      cy.get('@onVisibleChange').should('have.been.calledOnceWith', Cypress.sinon.match.any, { visible: false });
+
+      cy.realPress('Escape');
+      cy.get('@onDialogChange').should('have.been.calledOnce');
+    });
+
+    it('keeps both dialogs open when a focused control in the inner one prevents Escape', () => {
+      mount(<NestedDialogs onInnerKeyDown={event => event.key === 'Escape' && event.preventDefault()} />);
+      cy.get('#open-outer').realClick();
+      cy.get('#open-inner').realClick();
+
+      cy.get('#inner-input').focus().realType('{esc}');
+      cy.get('#inner').should('match', ':modal');
+      cy.get('#outer').should('match', ':modal');
+      cy.get('#inner-input').should('have.focus');
+    });
+
+    it('lets a controlled inner dialog that stays open keep Escape, and the outer close once the browser closes it', () => {
+      const changes: string[] = [];
+      mount(
+        <NestedDialogs
+          outerDefaultOpen
+          innerOpen
+          onInnerOpenChange={(_, data) => changes.push(`${data.type}:${data.open}`)}
+        />,
+      );
+      cy.get('#inner').should('match', ':modal');
+
+      cy.get('#inner-input').focus().realType('{esc}');
+      cy.get('#inner').should('match', ':modal');
+      cy.get('#outer').should('match', ':modal');
+      cy.then(() => expect(changes).to.deep.equal(['escapeKeyDown:false']));
+
+      // A native close the controlled state doesn't follow, e.g. `<form method="dialog">`.
+      cy.get<HTMLDialogElement>('#inner').then(([inner]) => inner.close());
+      cy.get('#inner').should('not.match', ':modal');
+      cy.get('#open-inner').focus().realType('{esc}');
+      cy.get('#outer').should('not.exist');
     });
   });
 });

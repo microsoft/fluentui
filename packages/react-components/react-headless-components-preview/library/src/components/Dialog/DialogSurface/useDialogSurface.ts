@@ -6,7 +6,12 @@ import { slot, useMergedRefs, useEventCallback, useIsomorphicLayoutEffect } from
 import { useDialogContext } from '../dialogContext';
 import { toDataAttributeValue } from '../../../utils';
 import { lockDocumentScroll, unlockDocumentScroll } from '../utils/scroll';
-import { useDialogLayerOpenState, useLayerEscape, useLayerPresence } from '../../../hooks/top-layer';
+import {
+  provideTopLayerParent,
+  useDialogLayerOpenState,
+  useLayerEscape,
+  useLayerPresence,
+} from '../../../hooks/top-layer';
 import type { DialogSurfaceProps, DialogSurfaceState } from './DialogSurface.types';
 
 /**
@@ -28,12 +33,14 @@ export const useDialogSurface = (props: DialogSurfaceProps, ref: React.Ref<HTMLD
   const { shouldRender } = useLayerPresence(dialogRef, { open, unmountOnClose });
 
   // A browser open or close (`popovertarget`, `commandfor`, `<form method="dialog">`) is reported as `surfaceToggle`.
-  useDialogLayerOpenState(dialogRef, {
+  const topLayerParent = useDialogLayerOpenState(dialogRef, {
     open,
     mode: isNonModal ? 'manual' : 'modal',
     onOpenChange: (nextOpen, { event }) => requestOpenChange({ type: 'surfaceToggle', open: nextOpen, event }),
     // Non-modal: back to the element focused before opening. A modal dialog's `close()` returns focus itself.
     returnFocus: { when: isNonModal ? 'always' : false },
+    // Escape is closed through `useLayerEscape` below, never through `cancel`.
+    handlesEscape: true,
   });
 
   // Let React own the close state: block the browser closing a modal on Escape, so `onOpenChange` can veto it.
@@ -55,7 +62,8 @@ export const useDialogSurface = (props: DialogSurfaceProps, ref: React.Ref<HTMLD
     return () => unlockDocumentScroll(targetDocument);
   }, [open, modalType, targetDocument]);
 
-  // Report every Escape so `onOpenChange` can veto it.
+  // Report every Escape so `onOpenChange` can veto it, unless a newer layer takes it first: a tooltip, a nested
+  // dialog, or a popover the browser closes. A control inside that handles Escape prevents it, and the dialog leaves it.
   const { onKeyDown: onEscapeKeyDown } = useLayerEscape(dialogRef, {
     open,
     when: 'always',
@@ -132,6 +140,8 @@ export const useDialogSurface = (props: DialogSurfaceProps, ref: React.Ref<HTMLD
       { elementType: 'dialog' },
     ),
   };
+  // Layers inside, portaled too, that open with the dialog are shown after it, above it.
+  provideTopLayerParent(state.root, topLayerParent);
 
   return state;
 };

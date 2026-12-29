@@ -1,10 +1,12 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { Provider_unstable as Provider } from '@fluentui/react-shared-contexts';
 import { useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import { useLayerEscape } from './useLayerEscape';
 import { isPopoverOpen } from './utils';
+import { pushEscapeLayer } from './escapeStack';
+import { useLayerOpenState } from './useLayerOpenState';
 import type { UseLayerEscapeOptions } from './types';
 
 type ExampleProps = Partial<UseLayerEscapeOptions> & {
@@ -323,5 +325,210 @@ describe('useLayerEscape', () => {
     expect(onEscape).not.toHaveBeenCalled();
     expect(notCancelled).toBe(true);
     expect(onOuterKeyDown).toHaveBeenCalledTimes(1);
+  });
+
+  it("yields an enclosing listen: 'layer' Escape to a newer listen: 'document' layer, without preventing it", () => {
+    const onLayerEscape = jest.fn();
+    const onDocumentEscape = jest.fn();
+    const onOuterKeyDown = jest.fn((event: React.KeyboardEvent) => event.isDefaultPrevented());
+    const { getAllByText, rerender } = render(
+      <div onKeyDown={onOuterKeyDown}>
+        <Example onEscape={onLayerEscape} when="always" />
+      </div>,
+    );
+    const Both = ({ documentOpen }: { documentOpen: boolean }) => (
+      <div onKeyDown={onOuterKeyDown}>
+        <Example onEscape={onLayerEscape} when="always" />
+        <Example onEscape={onDocumentEscape} listen="document" when="always" open={documentOpen} />
+      </div>
+    );
+    rerender(<Both documentOpen />);
+
+    expect(fireEvent.keyDown(getAllByText('Inside')[0], { key: 'Escape' })).toBe(false);
+    expect(onDocumentEscape).toHaveBeenCalledTimes(1);
+    expect(onLayerEscape).not.toHaveBeenCalled();
+    expect(onOuterKeyDown).toHaveReturnedWith(false);
+
+    rerender(<Both documentOpen={false} />);
+    fireEvent.keyDown(getAllByText('Inside')[0], { key: 'Escape' });
+    expect(onLayerEscape).toHaveBeenCalledTimes(1);
+    expect(onDocumentEscape).toHaveBeenCalledTimes(1);
+  });
+
+  it("handles the Escape in a listen: 'layer' layer when a newer document layer's scope rejects it", () => {
+    const onLayerEscape = jest.fn();
+    const onDocumentEscape = jest.fn();
+    const { getAllByText, rerender } = render(<Example onEscape={onLayerEscape} when="always" />);
+    rerender(
+      <>
+        <Example onEscape={onLayerEscape} when="always" />
+        <Example onEscape={onDocumentEscape} listen="document" when="always" scope={() => false} />
+      </>,
+    );
+
+    fireEvent.keyDown(getAllByText('Inside')[0], { key: 'Escape' });
+
+    expect(onLayerEscape).toHaveBeenCalledTimes(1);
+    expect(onDocumentEscape).not.toHaveBeenCalled();
+  });
+
+  it("lets the innermost of nested listen: 'layer' layers handle the Escape", () => {
+    const onOuterEscape = jest.fn();
+    const onInnerEscape = jest.fn();
+    const Nested = () => {
+      const outerRef = React.useRef<HTMLDivElement>(null);
+      const innerRef = React.useRef<HTMLDivElement>(null);
+      const outer = useLayerEscape(outerRef, { open: true, when: 'always', onEscape: onOuterEscape });
+      const inner = useLayerEscape(innerRef, { open: true, when: 'always', onEscape: onInnerEscape });
+      return (
+        <div ref={outerRef} popover="manual" onKeyDown={outer.onKeyDown}>
+          <div ref={innerRef} popover="manual" onKeyDown={inner.onKeyDown}>
+            <button>Inner control</button>
+          </div>
+        </div>
+      );
+    };
+    const { getByText } = render(<Nested />);
+
+    fireEvent.keyDown(getByText('Inner control'), { key: 'Escape' });
+
+    expect(onInnerEscape).toHaveBeenCalledTimes(1);
+    expect(onOuterEscape).not.toHaveBeenCalled();
+  });
+
+  it('yields an older layer to a newer layer the browser closes on Escape', () => {
+    const onEscape = jest.fn();
+    const BrowserLayer = () => {
+      const ref = React.useRef<HTMLDivElement>(null);
+      useIsomorphicLayoutEffect(() => {
+        ref.current!.showPopover();
+        // Stands in for an `auto` popover's open state registration.
+        return pushEscapeLayer(document, {
+          isShown: () => isPopoverOpen(ref.current!),
+          takes: () => true,
+          element: () => ref.current,
+        });
+      }, []);
+      return <div ref={ref} popover="manual" />;
+    };
+    const { getByText, rerender } = render(<Example onEscape={onEscape} when="always" listen="document" />);
+    rerender(
+      <>
+        <Example onEscape={onEscape} when="always" listen="document" />
+        <BrowserLayer />
+      </>,
+    );
+
+    fireEvent.keyDown(getByText('Inside'), { key: 'Escape' });
+    expect(onEscape).not.toHaveBeenCalled();
+
+    rerender(<Example onEscape={onEscape} when="always" listen="document" />);
+    fireEvent.keyDown(getByText('Inside'), { key: 'Escape' });
+    expect(onEscape).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the Escape to a nested layer whose element is shown in a later commit than an outer layer', () => {
+    const onOuterEscape = jest.fn();
+    const onInnerEscape = jest.fn();
+    const Layer = ({
+      onEscape,
+      children,
+      late = false,
+    }: {
+      onEscape: jest.Mock;
+      children?: React.ReactNode;
+      late?: boolean;
+    }) => {
+      const ref = React.useRef<HTMLDivElement>(null);
+      // A surface that mounts after its open state registers, like one behind `useLayerPresence`.
+      const [mounted, setMounted] = React.useState(!late);
+      React.useEffect(() => setMounted(true), []);
+      useLayerOpenState(ref, { open: true, mode: 'manual' });
+      useLayerEscape(ref, { open: true, when: 'always', listen: 'document', onEscape });
+      return (
+        <>
+          {mounted && (
+            <div ref={ref} popover="manual">
+              <button>{late ? 'Inner' : 'Outer'}</button>
+            </div>
+          )}
+          {children}
+        </>
+      );
+    };
+    const { getByText } = render(
+      <Layer onEscape={onOuterEscape}>
+        <Layer onEscape={onInnerEscape} late />
+      </Layer>,
+    );
+
+    expect(isPopoverOpen(getByText('Inner').parentElement!)).toBe(true);
+    fireEvent.keyDown(getByText('Inner'), { key: 'Escape' });
+
+    expect(onInnerEscape).toHaveBeenCalledTimes(1);
+    expect(onOuterEscape).not.toHaveBeenCalled();
+  });
+  describe('a controlled layer the browser shows again while open stays true', () => {
+    const Layer = ({ name, open, onEscape }: { name: string; open: boolean; onEscape: jest.Mock }) => {
+      const ref = React.useRef<HTMLDivElement>(null);
+      useLayerOpenState(ref, { open, mode: 'manual' });
+      useLayerEscape(ref, { open, when: 'always', listen: 'document', onEscape });
+      return (
+        <div ref={ref} popover="manual" data-testid={name}>
+          <button>{name}</button>
+        </div>
+      );
+    };
+    const flushToggleEvents = () =>
+      act(
+        () =>
+          new Promise<void>(resolve => {
+            setTimeout(resolve, 0);
+          }),
+      );
+    const reopenNatively = (element: HTMLElement) => {
+      element.hidePopover();
+      element.showPopover();
+    };
+
+    it('moves above a layer shown after it', async () => {
+      const onA = jest.fn();
+      const onB = jest.fn();
+      const { getByTestId } = render(
+        <>
+          <Layer name="A" open onEscape={onA} />
+          <Layer name="B" open onEscape={onB} />
+        </>,
+      );
+      reopenNatively(getByTestId('A'));
+      await flushToggleEvents();
+
+      fireEvent.keyDown(getByTestId('A'), { key: 'Escape' });
+      expect(onA).toHaveBeenCalledTimes(1);
+      expect(onB).not.toHaveBeenCalled();
+    });
+
+    it('stays below a layer React shows before its queued toggle event', async () => {
+      const onA = jest.fn();
+      const onB = jest.fn();
+      const { getByTestId, rerender } = render(
+        <>
+          <Layer name="A" open onEscape={onA} />
+          <Layer name="B" open={false} onEscape={onB} />
+        </>,
+      );
+      reopenNatively(getByTestId('A'));
+      rerender(
+        <>
+          <Layer name="A" open onEscape={onA} />
+          <Layer name="B" open onEscape={onB} />
+        </>,
+      );
+      await flushToggleEvents();
+
+      fireEvent.keyDown(getByTestId('A'), { key: 'Escape' });
+      expect(onB).toHaveBeenCalledTimes(1);
+      expect(onA).not.toHaveBeenCalled();
+    });
   });
 });
