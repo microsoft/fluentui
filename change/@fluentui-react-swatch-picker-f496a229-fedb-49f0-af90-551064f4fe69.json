@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: a data-tabster prop on SwatchPicker replaces its arrow navigation attribute again",
+  "packageName": "@fluentui/react-swatch-picker",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

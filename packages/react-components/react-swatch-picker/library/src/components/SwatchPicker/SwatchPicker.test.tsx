@@ -12,6 +12,13 @@ describe('SwatchPicker', () => {
     displayName: 'SwatchPicker',
   });
 
+  it('applies a data-tabster prop instead of its own arrow navigation attribute', () => {
+    const dataTabster = JSON.stringify({ focusable: { ignoreKeydown: { Tab: true } } });
+    const { getByRole } = render(<SwatchPicker data-tabster={dataTabster} />);
+
+    expect(getByRole('radiogroup').getAttribute('data-tabster')).toBe(dataTabster);
+  });
+
   it('renders with swatches', () => {
     const result = render(
       <SwatchPicker>
