@@ -1,8 +1,10 @@
 'use client';
 
+import * as React from 'react';
 import { makeResetStyles, makeStyles, mergeClasses } from '@griffel/react';
 import type { SearchBoxSlots, SearchBoxState } from './SearchBox.types';
 import type { SlotClassNames } from '@fluentui/react-utilities';
+import { SLOT_RENDER_FUNCTION_SYMBOL } from '@fluentui/react-utilities';
 import { tokens } from '@fluentui/react-theme';
 import { useInputStyles_unstable } from '@fluentui/react-input';
 
@@ -97,6 +99,9 @@ const useDismissStyles = makeStyles({
   disabled: {
     color: tokens.colorNeutralForegroundDisabled,
   },
+  hidden: {
+    display: 'none',
+  },
   // Ensure resizable icons show up with the proper font size
   small: {
     '> svg, > .fui-Icon-font': { fontSize: '16px' },
@@ -113,7 +118,17 @@ const useDismissStyles = makeStyles({
  * Apply styling to the SearchBox slots based on the state
  */
 export const useSearchBoxStyles_unstable = (state: SearchBoxState): SearchBoxState => {
-  const { disabled, focused, size } = state;
+  const { contentAfter, disabled, dismiss, focused, input, size } = state;
+
+  const hasValue = !!input.value;
+  // The slot keeps a render function under a symbol, not in `children`
+  const hasContent =
+    !!contentAfter &&
+    (SLOT_RENDER_FUNCTION_SYMBOL in contentAfter ||
+      // toArray leaves out null, undefined and booleans, which render nothing
+      React.Children.toArray(contentAfter.children).some(child => child !== ''));
+  // An empty contentAfter still has padding, so it opens on focus only if it has something to show
+  const showContentAfter = focused && ((hasValue && !!dismiss) || hasContent);
 
   const rootStyles = useRootStyles();
   const inputStyles = useInputStyles();
@@ -125,14 +140,14 @@ export const useSearchBoxStyles_unstable = (state: SearchBoxState): SearchBoxSta
   state.root.className = mergeClasses(
     searchBoxClassNames.root,
     rootStyles[size],
-    !focused && rootStyles.unfocusedNoContentAfter,
+    !showContentAfter && rootStyles.unfocusedNoContentAfter,
     state.root.className,
   );
   // eslint-disable-next-line react-hooks/immutability
   state.input.className = mergeClasses(
     searchBoxClassNames.input,
     rootStyles.input,
-    !focused && inputStyles[size],
+    !showContentAfter && inputStyles[size],
     state.input.className,
   );
 
@@ -142,6 +157,7 @@ export const useSearchBoxStyles_unstable = (state: SearchBoxState): SearchBoxSta
       searchBoxClassNames.dismiss,
       dismissClassName,
       disabled && dismissStyles.disabled,
+      !hasValue && dismissStyles.hidden,
       dismissStyles[size],
 
       state.dismiss.className,
@@ -159,7 +175,7 @@ export const useSearchBoxStyles_unstable = (state: SearchBoxState): SearchBoxSta
       searchBoxClassNames.contentAfter,
       contentAfterStyles.contentAfter,
 
-      !focused && contentAfterStyles.rest,
+      !showContentAfter && contentAfterStyles.rest,
 
       state.contentAfter.className,
     );

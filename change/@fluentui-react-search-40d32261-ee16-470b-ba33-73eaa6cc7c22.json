@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: hide the SearchBox dismiss button while the value is empty",
+  "packageName": "@fluentui/react-search",
+  "email": "171317405+jakesalvesen@users.noreply.github.com",
+  "dependentChangeType": "patch"
+}
