@@ -15,6 +15,7 @@ import {
   MoverKeys,
 } from '@fluentui/react-tabster';
 import { isHTMLElement } from '@fluentui/react-utilities';
+import { needsArrowKeys } from '../utils/dataGridDomNavigation';
 
 export function useTableCompositeNavigation(): {
   onTableKeyDown: React.KeyboardEventHandler;
@@ -31,12 +32,16 @@ export function useTableCompositeNavigation(): {
 
   const onKeyDown: React.KeyboardEventHandler = React.useCallback(
     e => {
-      if (!targetDocument) {
+      // A control in the cell has used the key already, for example a Dropdown that opens its list
+      if (!targetDocument || e.defaultPrevented) {
         return;
       }
 
       let activeElement = targetDocument.activeElement;
       if (!activeElement || !e.currentTarget.contains(activeElement)) {
+        return;
+      }
+      if (isHTMLElement(activeElement) && needsArrowKeys(activeElement)) {
         return;
       }
       const activeElementRole = activeElement.getAttribute('role');
