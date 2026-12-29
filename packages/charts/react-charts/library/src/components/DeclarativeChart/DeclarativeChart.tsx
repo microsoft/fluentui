@@ -11,10 +11,9 @@ import {
   sanitizeJson,
 } from '@fluentui/chart-utilities';
 import type { GridProperties } from './PlotlySchemaAdapter';
-import { tokens, typographyStyles } from '@fluentui/react-theme';
+import { tokens, typographyStyles, webLightTheme } from '@fluentui/react-theme';
+import type { Theme } from '@fluentui/react-theme';
 import { ThemeContext_unstable as V9ThemeContext } from '@fluentui/react-shared-contexts';
-import type { Theme } from '@fluentui/tokens';
-import { webLightTheme } from '@fluentui/tokens';
 import * as d3Color from 'd3-color';
 
 import {
