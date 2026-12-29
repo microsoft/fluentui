@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: keep the selection of a multiple dropdown when Tab moves the focus away",
+  "packageName": "@fluentui/web-components",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
