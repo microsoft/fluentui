@@ -105,6 +105,16 @@ describe('Card', () => {
     expect(getByTestId('card').getAttribute('data-tabster')).toEqual(dataTabster);
   });
 
+  it('keeps an interactive card in the tab order when its tabIndex is undefined', () => {
+    const { getByTestId } = render(
+      <Card data-testid="card" onClick={jest.fn()} tabIndex={undefined}>
+        Default Card
+      </Card>,
+    );
+
+    expect(getByTestId('card').getAttribute('tabindex')).toEqual('0');
+  });
+
   it('applies disabled state correctly', () => {
     const { getByTestId } = render(
       <Card data-testid="card" disabled>
