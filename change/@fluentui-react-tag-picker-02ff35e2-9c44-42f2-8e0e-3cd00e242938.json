@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: keep the list open when a space is typed after Backspace, Shift or a key that moves the caret",
+  "packageName": "@fluentui/react-tag-picker",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

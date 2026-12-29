@@ -91,8 +91,15 @@ export const useTagPickerInputBase_unstable = (
             setOpen(event, true);
           }
         }
-        isTypingRef.current =
-          event.key.length === 1 && event.code !== Space && !event.altKey && !event.ctrlKey && !event.metaKey;
+        // Only a key that acts on the list ends typing. The shared trigger has prevented the default of such a key.
+        // Backspace, Shift and the keys that move the caret don't end it
+        if (event.key.length > 1) {
+          if (event.defaultPrevented) {
+            isTypingRef.current = false;
+          }
+        } else if (event.key !== Space && !event.altKey && !event.ctrlKey && !event.metaKey) {
+          isTypingRef.current = true;
+        }
       }),
     },
     useMergedRefs(triggerRef, ref),
