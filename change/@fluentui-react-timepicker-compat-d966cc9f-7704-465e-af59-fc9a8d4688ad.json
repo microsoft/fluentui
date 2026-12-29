@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: keep a selected time after midnight when startHour is after endHour. Without a dateAnchor, the options start on the day before that time",
+  "packageName": "@fluentui/react-timepicker-compat",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
