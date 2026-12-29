@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: useIsSSR no longer re-renders components mounted after hydration inside SSRProvider (React 18+)",
+  "packageName": "@fluentui/react-utilities",
+  "email": "dmytrokirpa@microsoft.com"
+}

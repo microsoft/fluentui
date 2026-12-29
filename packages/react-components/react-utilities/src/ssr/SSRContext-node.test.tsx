@@ -6,7 +6,8 @@
 
 import * as React from 'react';
 import { renderToString } from 'react-dom/server';
-import { SSRProvider, useIsSSR } from './SSRContext';
+import { SSRProvider } from './SSRContext';
+import { useIsSSR } from './useIsSSR';
 
 describe('useIsSSR (node)', () => {
   afterEach(() => {
