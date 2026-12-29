@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { transform } from '@swc/core';
-import glob from 'glob';
+import { globSync } from 'glob';
 import * as micromatch from 'micromatch';
 
 import { Options } from './types';
@@ -17,11 +17,11 @@ async function swcTransform(options: Options) {
   let sourceFiles: string[] = [];
 
   if (moduleType === 'es6') {
-    sourceFiles = glob.sync(`${sourceRootDirName}/**/*.{ts,tsx}`);
+    sourceFiles = globSync(`${sourceRootDirName}/**/*.{ts,tsx}`);
   }
 
   if (moduleType === 'commonjs' || moduleType === 'amd') {
-    sourceFiles = glob.sync(`${sourceRootDirName}/**/*.js`);
+    sourceFiles = globSync(`${sourceRootDirName}/**/*.js`);
   }
 
   const swcConfig = JSON.parse(fs.readFileSync(path.resolve(packageRoot, '.swcrc'), 'utf-8'));

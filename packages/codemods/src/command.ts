@@ -2,7 +2,7 @@ import yarr from 'yargs';
 import { Maybe } from './helpers/maybe';
 import { CodeMod, ModRunnerConfigType, ModError } from './codeMods/types';
 import { getModFilter, getModExcludeFilter } from './modRunner/modFilter';
-import { Glob } from 'glob';
+import { globSync } from 'glob';
 import { Result, Err, Ok } from './helpers/result';
 import { getEnabledMods, getModsPaths } from './modRunner/runnerUtilities';
 
@@ -111,19 +111,18 @@ export class CommandParser {
 }
 
 function getModRunnerConfig(): Result<ModRunnerConfigType, ModError> {
-  const foundJsonFile = new Glob('/**/modConfig.json', {
-    absolute: false,
-    root: process.cwd(),
+  const foundJsonFiles = globSync('**/modConfig.json', {
+    absolute: true,
+    cwd: process.cwd(),
     ignore: ['**/node_modules/**'],
-    sync: true,
   });
   let configObj: ModRunnerConfigType = { stringFilters: [], regexFilters: [], includeMods: false };
   // eslint-disable-next-line no-console
   console.log('Configuration detected. Attempting to run mods from config...');
-  if (!foundJsonFile.found || foundJsonFile.found.length !== 1) {
+  if (foundJsonFiles.length !== 1) {
     return Err<ModRunnerConfigType, ModError>({ error: new Error('Error, could not locate correct config file.') });
   } else {
-    configObj = require(foundJsonFile.found[0]);
+    configObj = require(foundJsonFiles[0]);
     return Ok(configObj);
   }
 }

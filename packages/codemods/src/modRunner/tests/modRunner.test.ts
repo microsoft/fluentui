@@ -9,6 +9,55 @@ import {
 import { CodeMod, CodeModResult } from '../../codeMods/types';
 import { Maybe, Nothing } from '../../helpers/maybe';
 import { Ok } from '../../helpers/result';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { dirname, join } from 'path';
+
+describe('file discovery', () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'codemods [discovery] '));
+    for (const file of [
+      'a.mod.js',
+      'nested/z.mod.js',
+      'nested/source.ts',
+      'tsconfig.json',
+      'nested/tsconfig.json',
+      'node_modules/dependency/tsconfig.json',
+      'nested/node_modules/dependency/tsconfig.json',
+      '.hidden/tsconfig.json',
+    ]) {
+      mkdirSync(dirname(join(root, file)), { recursive: true });
+      writeFileSync(join(root, file), '');
+    }
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('returns sorted absolute mod paths rooted outside the working directory', () => {
+    const normalize = (file: string) => file.replace(/\\/g, '/');
+    expect(getModsPaths(root).map(normalize)).toEqual([
+      normalize(join(root, 'a.mod.js')),
+      normalize(join(root, 'nested/z.mod.js')),
+    ]);
+    expect(getModsPaths(root, getModsPattern(true)).map(normalize)).toEqual([
+      normalize(join(root, 'a.mod.js')),
+      normalize(join(root, 'nested/source.ts')),
+      normalize(join(root, 'nested/z.mod.js')),
+    ]);
+  });
+
+  it('finds nested configs but excludes dependencies and hidden directories', () => {
+    expect(getTsConfigs(root).map(file => file.replace(/\\/g, '/'))).toEqual(
+      [join(root, 'nested/tsconfig.json'), join(root, 'tsconfig.json')].map(file => file.replace(/\\/g, '/')),
+    );
+    expect(getTsConfigs(join(root, 'missing'))).toEqual([]);
+    expect(getModsPaths(root, '/**/*.missing.js')).toEqual([]);
+  });
+});
 
 describe('modRunner tests', () => {
   it('gets the appropriate path to mods based on current dir', () => {

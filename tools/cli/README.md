@@ -12,6 +12,8 @@ npx @fluentui/cli <command> [options]
 
 > Run any command with `--help` for detailed options.
 
+The published CLI retains Node 18-compatible dependencies, including ts-morph 25.
+
 ## Commands
 
 ### `report`

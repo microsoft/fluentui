@@ -11,9 +11,8 @@ describe('Top Level Component File Conformance', () => {
   const privateComponents = new Set<string>();
   privateComponents.add('ContextualMenuItemWrapper');
 
-  const componentsBarrelFilesGlob = path.resolve(__dirname, '../..', 'src/components/**/index.ts*');
   const components: string[] = glob
-    .sync(componentsBarrelFilesGlob)
+    .sync('**/index.ts*', { cwd: __dirname, absolute: true })
     .map(file => {
       const componentName = path.basename(path.dirname(file));
       return componentName[0] === componentName[0].toUpperCase() ? path.basename(path.dirname(file)) : '';
@@ -34,6 +33,10 @@ describe('Top Level Component File Conformance', () => {
 
   beforeEach(() => {
     jest.resetModules();
+  });
+
+  it('discovers top-level component files', () => {
+    expect(topLevelComponentFiles).toContain(path.resolve(__dirname, '..', 'Button.ts'));
   });
 
   // make sure that there is a version import in each corresponding top level component file

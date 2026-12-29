@@ -4,5 +4,14 @@
   "projectType": "library",
   "implicitDependencies": [],
   "tags": ["v8", "platform:node"],
-  "sourceRoot": "packages/codemods/src"
+  "sourceRoot": "packages/codemods/src",
+  "targets": {
+    "test-discovery": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "packages/codemods",
+        "command": "yarn run -T jest --runInBand --testNamePattern=file.discovery"
+      }
+    }
+  }
 }

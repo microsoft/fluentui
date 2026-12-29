@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "Update file discovery and lint tool dependencies while preserving Node 18 installation support.",
+  "packageName": "@fluentui/cli",
+  "email": "223556219+Copilot@users.noreply.github.com"
+}

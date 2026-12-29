@@ -37,6 +37,10 @@ Output of this command is crucial for CI.
 
 `visual-regression-assert report --outputPath dist/vrt`
 
+Report search patterns accept forward slashes or Windows path separators. The
+same matching reports and their baseline files are collected on either platform.
+Hidden directories are excluded by default.
+
 ## Building
 
 Run `nx build visual-regression-assert` to build the library.

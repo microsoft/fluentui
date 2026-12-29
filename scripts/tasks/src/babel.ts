@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { BabelFileResult, transformAsync } from '@babel/core';
-import * as glob from 'glob';
+import { globSync } from 'glob';
 import { logger } from 'just-scripts';
 
 const EOL_REGEX = /\r?\n/g;
@@ -13,7 +13,7 @@ function addSourceMappingUrl(code: string, loc: string): string {
 }
 
 export async function babel() {
-  const files = glob.sync('lib/**/*.styles.js');
+  const files = globSync('lib/**/*.styles.js');
 
   for (const filename of files) {
     const filePath = path.resolve(process.cwd(), filename);

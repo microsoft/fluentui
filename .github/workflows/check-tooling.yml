@@ -5,6 +5,10 @@ on:
       - yarn.lock
       - tools/workspace-plugin/**
       - scripts/executors/**
+      - tools/visual-regression-assert/**
+      - packages/codemods/**
+      - scripts/tasks/**
+      - scripts/test-ssr/**
   workflow_dispatch:
 
 env:
@@ -29,6 +33,18 @@ jobs:
           node-version: '22'
 
       - run: yarn install --immutable
+
+      - name: Check report file discovery on Linux and Windows
+        run: yarn nx run visual-regression-assert:test --runInBand
+
+      - name: Check codemod file discovery on Linux and Windows
+        run: yarn nx run codemods:test-discovery
+
+      - name: Check native import paths on Linux and Windows
+        run: yarn nx run scripts-tasks:test --runInBand --testPathPatterns=lint-imports.spec --excludeTaskDependencies --nxIgnoreCycles
+
+      - name: Check SSR story matching on Linux and Windows
+        run: yarn nx run scripts-test-ssr:test --runInBand --testPathPatterns=main.test --excludeTaskDependencies --nxIgnoreCycles
 
       - run: yarn nx run scripts-executors:test --testNamePattern='smoke test'
 
