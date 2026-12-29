@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: do not move focus in a menu when a letter is pressed with Ctrl, Alt or Command",
+  "packageName": "@fluentui/react-menu",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

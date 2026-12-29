@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { MenuList } from './MenuList';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useHasParentContext } from '@fluentui/react-context-selector';
 import { isConformant } from '../../testing/isConformant';
 import { MenuListContext } from '../../contexts/menuListContext';
@@ -17,6 +18,69 @@ import type { MenuItemProps } from '../MenuItem/MenuItem.types';
 import type { MenuListProps } from './MenuList.types';
 
 describe('MenuList', () => {
+  describe('first character navigation', () => {
+    const renderList = () => {
+      const result = render(
+        <MenuList>
+          <MenuItem>Alpha</MenuItem>
+          <MenuItemCheckbox name="edit" value="copy">
+            Copy
+          </MenuItemCheckbox>
+          <MenuItemRadio name="edit" value="paste">
+            Paste
+          </MenuItemRadio>
+          <MenuItem>Łącze</MenuItem>
+        </MenuList>,
+      );
+      const item = (name: string) => result.getByText(name).closest<HTMLElement>('[role^="menuitem"]')!;
+      item('Alpha').focus();
+      return item;
+    };
+
+    it.each([
+      ['Ctrl', '{Control>}c{/Control}'],
+      ['Command', '{Meta>}c{/Meta}'],
+      ['Alt', '{Alt>}c{/Alt}'],
+    ])('keeps the focus when a letter is pressed with %s', (_, keys) => {
+      const item = renderList();
+
+      userEvent.keyboard(keys);
+
+      expect(document.activeElement).toBe(item('Alpha'));
+    });
+
+    it('moves the focus when a letter is pressed with Shift', () => {
+      const item = renderList();
+
+      userEvent.keyboard('{Shift>}C{/Shift}');
+
+      expect(document.activeElement).toBe(item('Copy'));
+    });
+
+    // Firefox reports AltGraph for Ctrl and Alt together on Windows, and for Option on macOS
+    it.each([
+      ['Ctrl and Alt', { ctrlKey: true, altKey: true, modifierAltGraph: true }],
+      ['Command and Option', { metaKey: true, altKey: true, modifierAltGraph: true }],
+    ])('keeps the focus when a letter is pressed with %s in Firefox', (_, modifiers) => {
+      const item = renderList();
+
+      fireEvent.keyDown(item('Alpha'), { key: 'c', ...modifiers });
+
+      expect(document.activeElement).toBe(item('Alpha'));
+    });
+
+    it.each([
+      ['AltGr on Windows', { ctrlKey: true, altKey: true, modifierAltGraph: true }],
+      ['Option on macOS', { altKey: true }],
+    ])('moves the focus for a letter typed with %s', (_, modifiers) => {
+      const item = renderList();
+
+      fireEvent.keyDown(item('Alpha'), { key: 'ł', ...modifiers });
+
+      expect(document.activeElement).toBe(item('Łącze'));
+    });
+  });
+
   isConformant({
     Component: MenuList,
     displayName: 'MenuList',
