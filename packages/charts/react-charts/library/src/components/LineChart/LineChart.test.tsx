@@ -2,6 +2,7 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import * as React from 'react';
 import { FluentProvider } from '@fluentui/react-provider';
+import userEvent from '@testing-library/user-event';
 import type { LineChartPoints } from './index';
 import { LineChart } from './index';
 import '@testing-library/jest-dom';
@@ -1073,4 +1074,30 @@ describe('LineChart - mouse events', () => {
     fireEvent.blur(dataPoint!, { relatedTarget: calloutAction });
     expect(screen.getByTestId('callout-action')).toBeInTheDocument();
   });
+
+  it.each(['lines', 'lines+markers'] as const)(
+    'Should call onDataPointClick once for a click on the last point, mode %s',
+    mode => {
+      const clicks: string[] = [];
+      const data = {
+        lineChartData: ['first', 'second'].map((legend, line) => ({
+          legend,
+          lineOptions: { mode },
+          data: [20, 40, 60].map(x => ({ x, y: x + line * 10, onDataPointClick: () => clicks.push(`${legend} ${x}`) })),
+        })),
+      };
+      const { container } = render(<LineChart data={data} />, { container: root! });
+
+      // An invisible circle lies over the last point of each line and takes the clicks of the mouse
+      const covers = container.querySelectorAll('circle[opacity="0"]');
+      expect(covers).toHaveLength(2);
+      covers.forEach(cover => expect(cover).toHaveAttribute('aria-hidden', 'true'));
+      covers.forEach(cover => userEvent.click(cover));
+      expect(clicks.sort()).toEqual(['first 60', 'second 60']);
+
+      clicks.length = 0;
+      screen.getAllByRole('option').forEach(point => userEvent.click(point));
+      expect(clicks.sort()).toEqual(['first 20', 'first 40', 'first 60', 'second 20', 'second 40', 'second 60']);
+    },
+  );
 });

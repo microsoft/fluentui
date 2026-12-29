@@ -411,6 +411,7 @@ exports[`Line chart rendering Should render the Line chart with numeric x-axis d
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="276"
                 cy="51.95652173913044"
                 focusable="false"
@@ -467,6 +468,7 @@ exports[`Line chart rendering Should render the Line chart with numeric x-axis d
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="394"
                 cy="25.326086956521735"
                 focusable="false"
@@ -523,6 +525,7 @@ exports[`Line chart rendering Should render the Line chart with numeric x-axis d
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="276"
                 cy="51.95652173913044"
                 focusable="false"
@@ -1032,6 +1035,7 @@ exports[`Line chart rendering Should render the Line chart with points in multip
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="276"
                 cy="51.95652173913044"
                 focusable="false"
@@ -1088,6 +1092,7 @@ exports[`Line chart rendering Should render the Line chart with points in multip
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="394"
                 cy="25.326086956521735"
                 focusable="false"
@@ -1144,6 +1149,7 @@ exports[`Line chart rendering Should render the Line chart with points in multip
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="276"
                 cy="51.95652173913044"
                 focusable="false"
@@ -1691,6 +1697,7 @@ exports[`LineChart - mouse events Should render callout correctly on mouseover 1
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="276"
                 cy="51.95652173913044"
                 focusable="false"
@@ -1747,6 +1754,7 @@ exports[`LineChart - mouse events Should render callout correctly on mouseover 1
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="394"
                 cy="25.326086956521735"
                 focusable="false"
@@ -1803,6 +1811,7 @@ exports[`LineChart - mouse events Should render callout correctly on mouseover 1
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="276"
                 cy="51.95652173913044"
                 focusable="false"
@@ -2376,6 +2385,7 @@ exports[`LineChart - mouse events Should render customized callout per stack on 
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="276"
                 cy="51.95652173913044"
                 focusable="false"
@@ -2432,6 +2442,7 @@ exports[`LineChart - mouse events Should render customized callout per stack on 
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="394"
                 cy="25.326086956521735"
                 focusable="false"
@@ -2488,6 +2499,7 @@ exports[`LineChart - mouse events Should render customized callout per stack on 
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="276"
                 cy="51.95652173913044"
                 focusable="false"
@@ -3033,6 +3045,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="276"
                     cy="51.95652173913044"
                     focusable="false"
@@ -3089,6 +3102,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="394"
                     cy="25.326086956521735"
                     focusable="false"
@@ -3145,6 +3159,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="276"
                     cy="51.95652173913044"
                     focusable="false"
@@ -3656,6 +3671,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="276"
                   cy="51.95652173913044"
                   focusable="false"
@@ -3712,6 +3728,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="394"
                   cy="25.326086956521735"
                   focusable="false"
@@ -3768,6 +3785,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="276"
                   cy="51.95652173913044"
                   focusable="false"
@@ -4338,6 +4356,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="276"
                     cy="51.95652173913044"
                     focusable="false"
@@ -4394,6 +4413,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="394"
                     cy="25.326086956521735"
                     focusable="false"
@@ -4450,6 +4470,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="276"
                     cy="51.95652173913044"
                     focusable="false"
@@ -4961,6 +4982,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="276"
                   cy="51.95652173913044"
                   focusable="false"
@@ -5017,6 +5039,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="394"
                   cy="25.326086956521735"
                   focusable="false"
@@ -5073,6 +5096,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="276"
                   cy="51.95652173913044"
                   focusable="false"
@@ -5643,6 +5667,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="276"
                     cy="51.95652173913044"
                     focusable="false"
@@ -5699,6 +5724,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="394"
                     cy="25.326086956521735"
                     focusable="false"
@@ -5755,6 +5781,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="276"
                     cy="51.95652173913044"
                     focusable="false"
@@ -6272,6 +6299,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="276"
                   cy="51.95652173913044"
                   focusable="false"
@@ -6328,6 +6356,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="394"
                   cy="25.326086956521735"
                   focusable="false"
@@ -6384,6 +6413,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="276"
                   cy="51.95652173913044"
                   focusable="false"
@@ -6960,6 +6990,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="276"
                     cy="19.34782608695652"
                     focusable="false"
@@ -7016,6 +7047,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="394"
                     cy="19.891304347826086"
                     focusable="false"
@@ -7072,6 +7104,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="276"
                     cy="19.34782608695652"
                     focusable="false"
@@ -7499,6 +7532,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="276"
                   cy="19.34782608695652"
                   focusable="false"
@@ -7555,6 +7589,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="394"
                   cy="19.891304347826086"
                   focusable="false"
@@ -7611,6 +7646,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="276"
                   cy="19.34782608695652"
                   focusable="false"
@@ -8097,6 +8133,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="276"
                     cy="51.95652173913044"
                     focusable="false"
@@ -8153,6 +8190,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="394"
                     cy="25.326086956521735"
                     focusable="false"
@@ -8209,6 +8247,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="276"
                     cy="51.95652173913044"
                     focusable="false"
@@ -8720,6 +8759,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="276"
                   cy="51.95652173913044"
                   focusable="false"
@@ -8776,6 +8816,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="394"
                   cy="25.326086956521735"
                   focusable="false"
@@ -8832,6 +8873,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="276"
                   cy="51.95652173913044"
                   focusable="false"
@@ -9479,6 +9521,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="276"
                     cy="51.95652173913044"
                     focusable="false"
@@ -9535,6 +9578,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="394"
                     cy="25.326086956521735"
                     focusable="false"
@@ -9591,6 +9635,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="276"
                     cy="51.95652173913044"
                     focusable="false"
@@ -10184,6 +10229,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="276"
                   cy="51.95652173913044"
                   focusable="false"
@@ -10240,6 +10286,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="394"
                   cy="25.326086956521735"
                   focusable="false"
@@ -10296,6 +10343,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="276"
                   cy="51.95652173913044"
                   focusable="false"
@@ -10871,6 +10919,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="276"
                     cy="51.95652173913044"
                     focusable="false"
@@ -10927,6 +10976,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="394"
                     cy="25.326086956521735"
                     focusable="false"
@@ -10983,6 +11033,7 @@ Object {
                     tabindex="0"
                   />
                   <circle
+                    aria-hidden="true"
                     cx="276"
                     cy="51.95652173913044"
                     focusable="false"
@@ -11494,6 +11545,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="276"
                   cy="51.95652173913044"
                   focusable="false"
@@ -11550,6 +11602,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="394"
                   cy="25.326086956521735"
                   focusable="false"
@@ -11606,6 +11659,7 @@ Object {
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="276"
                   cy="51.95652173913044"
                   focusable="false"
@@ -12076,6 +12130,7 @@ exports[`Screen resolution Should remain unchanged on zoom in 1`] = `
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="276"
                 cy="51.95652173913044"
                 focusable="false"
@@ -12132,6 +12187,7 @@ exports[`Screen resolution Should remain unchanged on zoom in 1`] = `
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="394"
                 cy="25.326086956521735"
                 focusable="false"
@@ -12188,6 +12244,7 @@ exports[`Screen resolution Should remain unchanged on zoom in 1`] = `
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="276"
                 cy="51.95652173913044"
                 focusable="false"
@@ -12606,6 +12663,7 @@ exports[`Screen resolution Should remain unchanged on zoom out 1`] = `
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="276"
                 cy="51.95652173913044"
                 focusable="false"
@@ -12662,6 +12720,7 @@ exports[`Screen resolution Should remain unchanged on zoom out 1`] = `
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="394"
                 cy="25.326086956521735"
                 focusable="false"
@@ -12718,6 +12777,7 @@ exports[`Screen resolution Should remain unchanged on zoom out 1`] = `
                 tabindex="0"
               />
               <circle
+                aria-hidden="true"
                 cx="276"
                 cy="51.95652173913044"
                 focusable="false"
@@ -13235,6 +13295,7 @@ exports[`Theme and accessibility Should reflect theme change 1`] = `
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="276"
                   cy="51.95652173913044"
                   focusable="false"
@@ -13291,6 +13352,7 @@ exports[`Theme and accessibility Should reflect theme change 1`] = `
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="394"
                   cy="25.326086956521735"
                   focusable="false"
@@ -13347,6 +13409,7 @@ exports[`Theme and accessibility Should reflect theme change 1`] = `
                   tabindex="0"
                 />
                 <circle
+                  aria-hidden="true"
                   cx="276"
                   cy="51.95652173913044"
                   focusable="false"

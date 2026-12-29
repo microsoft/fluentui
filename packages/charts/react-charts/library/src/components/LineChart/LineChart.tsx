@@ -1172,6 +1172,7 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
                       cy={yPoint2}
                       opacity={0}
                       width={0}
+                      aria-hidden={true}
                       onMouseOver={(event: React.MouseEvent<SVGElement>) =>
                         _handleHover(
                           x2,
@@ -1206,6 +1207,7 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
                       strokeWidth={0}
                       focusable={false}
                       onBlur={_handleMouseOut}
+                      {..._getClickHandler(_points[i].data[j].onDataPointClick)}
                     />
                   </React.Fragment>,
                 );

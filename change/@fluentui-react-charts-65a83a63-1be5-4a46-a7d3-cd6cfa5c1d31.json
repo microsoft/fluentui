@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: call onDataPointClick for a click on the last point of a line in LineChart",
+  "packageName": "@fluentui/react-charts",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
