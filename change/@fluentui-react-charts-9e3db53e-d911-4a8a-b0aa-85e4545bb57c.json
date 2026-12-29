@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: make room for the label of the longest bar in HorizontalBarChartWithAxis",
+  "packageName": "@fluentui/react-charts",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

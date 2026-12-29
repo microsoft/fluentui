@@ -6,6 +6,7 @@ import type { HorizontalBarChartWithAxisDataPoint } from '../../HorizontalBarCha
 import { render } from '@testing-library/react';
 import { tokens } from '@fluentui/react-theme';
 import * as React from 'react';
+import { FluentProvider } from '@fluentui/react-provider';
 expect.extend(toHaveNoViolations);
 
 const pointsForWrapLabels = [
@@ -526,6 +527,95 @@ describe('HorizontalBarChartWithAxis snapShot testing', () => {
   it('Should render rounded corners on bars', () => {
     const component = render(<HorizontalBarChartWithAxis data={chartPointsHBCWA} roundCorners={true} />);
     expect(component).toMatchSnapshot();
+  });
+});
+
+describe('HorizontalBarChartWithAxis - room for the bar labels', () => {
+  // jsdom has no layout, so every label is 30px wide here
+  const labelWidth = 30;
+  const svgPrototype = window.SVGElement.prototype as unknown as { getBBox?: () => { width: number } };
+
+  beforeEach(() => {
+    updateChartWidthAndHeight();
+    svgPrototype.getBBox = () => ({ width: labelWidth });
+  });
+  afterEach(() => {
+    delete svgPrototype.getBBox;
+    sharedAfterEach();
+  });
+
+  const points = (...values: number[]) => values.map((x, index) => ({ x, y: `row ${index}` }));
+
+  const renderChart = (element: React.ReactElement, dir: 'ltr' | 'rtl' = 'ltr') => {
+    const { container, unmount } = render(<FluentProvider dir={dir}>{element}</FluentProvider>);
+    act(() => {
+      jest.runAllTimers();
+    });
+    const label = container.querySelector('.fui-hbcwa__barLabel');
+    const result = {
+      chartWidth: Number(container.querySelector('rect')!.closest('svg')!.getAttribute('width')),
+      labelStart: Number(label?.getAttribute('x')),
+      barWidths: Array.from(container.querySelectorAll('rect'), bar => Number(bar.getAttribute('width'))),
+    };
+    unmount();
+    return result;
+  };
+
+  it('Should fit the label of the longest bar into the chart', () => {
+    const { chartWidth, labelStart } = renderChart(<HorizontalBarChartWithAxis data={points(100, 60)} />);
+    expect(labelStart + 4 + labelWidth).toBeLessThanOrEqual(chartWidth);
+  });
+
+  it('Should fit the label of the longest bar into the chart in right to left', () => {
+    const { labelStart } = renderChart(<HorizontalBarChartWithAxis data={points(100, 60)} />, 'rtl');
+    expect(labelStart - 4 - labelWidth).toBeGreaterThanOrEqual(0);
+  });
+
+  it('Should not shorten the bars when the label already fits', () => {
+    // The axis ends at 90, so there is room after the bar of 85
+    const withLabels = renderChart(<HorizontalBarChartWithAxis data={points(85, 60)} />);
+    const withoutLabels = renderChart(<HorizontalBarChartWithAxis data={points(85, 60)} hideLabels />);
+    expect(withLabels.barWidths).toEqual(withoutLabels.barWidths);
+  });
+
+  it('Should not shorten the bars for the labels of negative bars', () => {
+    const withLabels = renderChart(<HorizontalBarChartWithAxis data={points(-100, -60)} />);
+    const withoutLabels = renderChart(<HorizontalBarChartWithAxis data={points(-100, -60)} hideLabels />);
+    expect(withLabels.barWidths).toEqual(withoutLabels.barWidths);
+  });
+
+  describe('with labels of different widths', () => {
+    beforeEach(() => {
+      svgPrototype.getBBox = function (this: SVGElement) {
+        return { width: this.textContent === '1k' ? 13 : 38 };
+      } as () => { width: number };
+    });
+
+    it('Should not shorten the bars when only the label of a shorter bar is wide', () => {
+      const withLabels = renderChart(<HorizontalBarChartWithAxis data={points(1000, 123.45)} />);
+      const withoutLabels = renderChart(<HorizontalBarChartWithAxis data={points(1000, 123.45)} hideLabels />);
+      expect(withLabels.barWidths).toEqual(withoutLabels.barWidths);
+    });
+
+    it('Should give the room back when the labels get shorter', () => {
+      const longestBar = (container: HTMLElement) => Number(container.querySelector('rect')!.getAttribute('width'));
+      const { container, rerender } = render(<HorizontalBarChartWithAxis data={points(1000)} />);
+      act(() => {
+        jest.runAllTimers();
+      });
+      const before = longestBar(container);
+      rerender(<HorizontalBarChartWithAxis data={points(999.99)} />);
+      expect(longestBar(container)).toBeLessThan(before - 10);
+      rerender(<HorizontalBarChartWithAxis data={points(1000)} />);
+      expect(longestBar(container)).toBe(before);
+    });
+  });
+
+  it('Should keep the margin that is passed in', () => {
+    const { chartWidth, labelStart } = renderChart(
+      <HorizontalBarChartWithAxis data={points(100, 60)} margins={{ right: 5 }} />,
+    );
+    expect(labelStart).toBe(chartWidth - 5);
   });
 });
 
