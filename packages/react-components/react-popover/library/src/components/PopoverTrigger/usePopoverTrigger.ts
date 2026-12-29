@@ -9,8 +9,10 @@ import {
   useMergedRefs,
   useEventCallback,
 } from '@fluentui/react-utilities';
+import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import { useModalAttributes } from '@fluentui/react-tabster';
 import { usePopoverContext_unstable } from '../../popoverContext';
+import { cancelTabsterMoveFocus } from '../../utils/cancelTabsterMoveFocus';
 import type { PopoverTriggerProps, PopoverTriggerState } from './PopoverTrigger.types';
 import { useARIAButtonProps } from '@fluentui/react-aria';
 import { Escape } from '@fluentui/keyboard-keys';
@@ -35,6 +37,8 @@ export const usePopoverTrigger_unstable = (props: PopoverTriggerProps): PopoverT
   const openOnContext = usePopoverContext_unstable(context => context.openOnContext);
   const { triggerAttributes } = useModalAttributes();
 
+  const { targetDocument } = useFluent();
+
   const onContextMenu = (e: React.MouseEvent<HTMLElement>) => {
     if (openOnContext) {
       e.preventDefault();
@@ -54,6 +58,7 @@ export const usePopoverTrigger_unstable = (props: PopoverTriggerProps): PopoverT
       // stop propagation to avoid conflicting with other elements that listen for `Escape`
       // e,g: Dialog, Popover, Menu and Tooltip
       e.preventDefault();
+      cancelTabsterMoveFocus(e.nativeEvent, targetDocument);
     }
   };
 

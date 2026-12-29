@@ -1,8 +1,9 @@
 import { resetIdsForTests } from '@fluentui/react-utilities';
 import * as React from 'react';
 import { PopoverSurface } from './PopoverSurface';
-import { render, fireEvent } from '@testing-library/react';
+import { render, fireEvent, createEvent } from '@testing-library/react';
 import { renderHook } from '@testing-library/react-hooks';
+import { TabsterMoveFocusEvent } from '@fluentui/react-tabster';
 import { isConformant } from '../../testing/isConformant';
 import { mockPopoverContext } from '../../testing/mockUsePopoverContext';
 import type { PopoverSurfaceProps } from './PopoverSurface.types';
@@ -54,6 +55,32 @@ describe('PopoverSurface', () => {
 
     // Assert
     expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['cancel the focus move of tabster for an Escape that closed the popover', true],
+    ['not cancel the focus move of tabster for an Escape while the closed surface fades out', false],
+  ])('should %s', (_, open) => {
+    // Arrange
+    const setOpen = jest.fn();
+    mockPopoverContext({ open, setOpen });
+    const { getByTestId } = render(<PopoverSurface {...props}>Content</PopoverSurface>);
+    const escape = createEvent.keyDown(getByTestId(testid), { key: 'Escape' }) as KeyboardEvent;
+
+    // Act
+    fireEvent(getByTestId(testid), escape);
+    // Tabster dispatches this event before it moves the focus out of a focusable group
+    const moveFocus = new TabsterMoveFocusEvent({
+      by: 'groupper',
+      owner: document.body,
+      next: document.body,
+      relatedEvent: escape,
+    });
+    document.body.dispatchEvent(moveFocus);
+
+    // Assert
+    expect(setOpen).toHaveBeenCalledWith(expect.anything(), false);
+    expect(moveFocus.defaultPrevented).toBe(open);
   });
 
   it('should set aria-modal true if focus trap is active', () => {
