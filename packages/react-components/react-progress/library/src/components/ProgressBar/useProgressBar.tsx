@@ -84,7 +84,7 @@ export const useProgressBarBase_unstable = (
       'aria-valuemin': value !== undefined ? 0 : undefined,
       'aria-valuemax': value !== undefined ? max : undefined,
       'aria-valuenow': value,
-      'aria-labelledby': field?.labelId,
+      'aria-labelledby': rest['aria-label']?.trim() ? undefined : field?.labelId,
       ...rest,
     },
     { elementType: 'div' },
