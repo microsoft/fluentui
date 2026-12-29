@@ -360,6 +360,43 @@ describe('positioning engine browser regressions', () => {
     });
   });
 
+  it('updates when the content of a surface on an inline target grows before the first resize notification', () => {
+    const Details = () => {
+      const contentRef = React.useRef<HTMLDivElement>(null);
+      const { targetRef, containerRef } = usePositioning({
+        position: 'below',
+        // The first update ends before the browser delivers the first resize notification
+        onPositioningEnd: () => {
+          contentRef.current!.style.width = '300px';
+        },
+      });
+      return (
+        <>
+          <div style={{ position: 'fixed', left: 600, top: 100 }}>
+            Read the <span ref={targetRef}>details</span>
+          </div>
+          <div ref={containerRef} data-details="">
+            <div ref={contentRef} style={{ width: 50, height: 20 }} />
+          </div>
+        </>
+      );
+    };
+    mount(
+      createPortal(
+        <FluentProvider>
+          <Details />
+        </FluentProvider>,
+        root,
+      ),
+      // In StrictMode the position manager is created again after the content has grown
+      { strict: false },
+    );
+    cy.get('[data-details]').should($details => {
+      const { width, right } = $details[0].getBoundingClientRect();
+      expect({ width, right }).to.deep.equal({ width: 300, right: 800 });
+    });
+  });
+
   it('ignores positioned display: contents ancestors in a scrolled document', () => {
     cy.document().then(async doc => {
       const win = doc.defaultView!;
