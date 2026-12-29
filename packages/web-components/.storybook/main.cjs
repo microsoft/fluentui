@@ -1,5 +1,6 @@
 const path = require('node:path');
 const fs = require('node:fs');
+const { getPreviewChannelGuardHead } = require('@fluentui/scripts-storybook');
 
 const tsConfigPath = path.resolve(__dirname, '../../../tsconfig.base.wc.json');
 
@@ -18,6 +19,7 @@ module.exports =
     build: {
       previewUrl: process.env.DEPLOY_PATH,
     },
+    previewHead: head => getPreviewChannelGuardHead() + head,
     viteFinal: async config => {
       // Configure path aliases
       config.resolve = config.resolve || {};

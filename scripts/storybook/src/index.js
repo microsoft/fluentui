@@ -1,3 +1,4 @@
+const { getPreviewChannelGuardHead } = require('./preview-channel-guard');
 const { configureReactIcons } = require('./react-icons-webpack');
 const rules = require('./rules');
 const {
@@ -12,6 +13,7 @@ const {
 module.exports = {
   configureReactIcons,
   getPackageStoriesGlob,
+  getPreviewChannelGuardHead,
   loadWorkspaceAddon,
   registerRules,
   registerTsPaths,

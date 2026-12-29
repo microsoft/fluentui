@@ -4,6 +4,21 @@ Utils for storybook.
 
 > **NOTE:** This module contains solely v9 packages storybook tools.
 
+## Preview channel policy
+
+Production previews only act on Storybook channel messages from the immediate
+parent on the preview's own origin or `https://react.fluentui.dev`, which composes
+the charts docs. `getPreviewChannelGuardHead()` returns the inline script that
+enforces this. The root `.storybook/main.js` installs it; a config that doesn't
+spread a guarded config must put it before any other head content:
+
+```js
+previewHead: head => getPreviewChannelGuardHead() + head,
+```
+
+After Storybook upgrades, run
+`yarn nx run scripts-storybook:test --testPathPatterns=preview-channel`.
+
 # API
 
 ## `configureReactIcons`
