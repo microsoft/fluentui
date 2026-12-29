@@ -24,6 +24,25 @@ describe('ToolbarRadioButton', () => {
     expect(result.container).toMatchSnapshot();
   });
 
+  it.each([{ disabled: true }, { disabledFocusable: true }])('should not be checked with %j', props => {
+    const onCheckedValueChange = jest.fn();
+    const onClick = jest.fn();
+
+    const { getByRole } = render(
+      <Toolbar onCheckedValueChange={onCheckedValueChange}>
+        <ToolbarRadioButton name="text" value="bold" onClick={onClick} {...props}>
+          bold
+        </ToolbarRadioButton>
+      </Toolbar>,
+    );
+
+    userEvent.click(getByRole('radio'));
+
+    expect(onCheckedValueChange).not.toHaveBeenCalled();
+    expect(onClick).not.toHaveBeenCalled();
+    expect(getByRole('radio').getAttribute('aria-checked')).toBe('false');
+  });
+
   it('should call onCheckedValueChange with proper value', () => {
     const onCheckedValueChange = jest.fn();
 

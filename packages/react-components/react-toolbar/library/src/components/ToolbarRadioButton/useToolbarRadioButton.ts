@@ -61,6 +61,12 @@ export const useToolbarRadioButtonBase_unstable = (
 
   const handleOnClick = useEventCallback(
     (e: React.MouseEvent<HTMLButtonElement, MouseEvent> & React.MouseEvent<HTMLAnchorElement, MouseEvent>) => {
+      if (state.disabled || state.disabledFocusable) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+
       handleRadio?.(e, state.name, state.value, state.checked);
       onClickOriginal?.(e);
     },
