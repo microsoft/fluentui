@@ -240,6 +240,20 @@ describe('DataGrid', () => {
         .should(el => expect(el.width()).eq(width));
     };
 
+    it('does not pan when a resize handle is dragged by touch', () => {
+      mount(
+        <DataGrid items={testItems} columns={testColumns} resizableColumns>
+          <DataGridHeader>
+            <DataGridRow<Item>>
+              {({ renderHeaderCell }) => <DataGridHeaderCell>{renderHeaderCell()}</DataGridHeaderCell>}
+            </DataGridRow>
+          </DataGridHeader>
+        </DataGrid>,
+      );
+
+      cy.get('.fui-TableResizeHandle').first().should('have.css', 'touch-action', 'none');
+    });
+
     it('renders ideal column widths', () => {
       const columnSizingOptions = {
         first: {
