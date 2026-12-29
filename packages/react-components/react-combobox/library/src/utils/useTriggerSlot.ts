@@ -148,11 +148,17 @@ function useTriggerKeydown(
         }
         break;
       case 'PageDown':
+        if (!activeOption) {
+          activeDescendantController.first();
+        }
         for (let i = 0; i < 10; i++) {
           activeDescendantController.next();
         }
         break;
       case 'PageUp':
+        if (!activeOption) {
+          activeDescendantController.first();
+        }
         for (let i = 0; i < 10; i++) {
           activeDescendantController.prev();
         }

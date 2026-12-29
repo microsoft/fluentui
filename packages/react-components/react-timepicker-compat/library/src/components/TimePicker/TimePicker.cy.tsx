@@ -127,6 +127,27 @@ describe('TimePicker', () => {
         cy.get('#selected-time-text').should('have.text', 'a');
       });
 
+      it(`${name} should stay empty on Tab when the user only opened it`, () => {
+        mount(<Example freeform />);
+        cy.get(inputSelector).click().should('have.attr', 'aria-expanded', 'true');
+        cy.realPress('Tab');
+        cy.get(inputSelector).should('have.value', '');
+        cy.get('#selected-time-text').should('have.text', '');
+      });
+
+      it(`${name} should stay empty on Tab after the text is deleted`, () => {
+        mount(<Example freeform />);
+        cy.get(inputSelector).click().type('14{enter}').should('have.value', '14:00');
+        cy.get(inputSelector).click().should('have.attr', 'aria-expanded', 'true');
+
+        cy.realPress(['Control', 'a']);
+        cy.realPress('Delete');
+        cy.realPress('Tab');
+
+        cy.get(inputSelector).should('have.value', '');
+        cy.get('#selected-time-text').should('have.text', '');
+      });
+
       it(`${name} should select input value on blur`, () => {
         mount(<Example freeform />);
         cy.get(inputSelector).click().type('a').get(inputSelector).should('have.value', 'a');

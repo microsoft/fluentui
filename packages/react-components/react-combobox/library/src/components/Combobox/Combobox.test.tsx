@@ -911,6 +911,25 @@ describe('Combobox', () => {
     expect(combobox.getAttribute('aria-activedescendant')).toEqual(getByText('Black').id);
   });
 
+  it.each`
+    key           | text
+    ${'PageDown'} | ${'Blue'}
+    ${'PageUp'}   | ${'Aqua'}
+  `('should reach an option with $key when no option is active', ({ key, text }) => {
+    const { getByRole, getByText } = render(
+      <Combobox open disableAutoFocus>
+        <Option>Aqua</Option>
+        <Option>Black</Option>
+        <Option>Blue</Option>
+      </Combobox>,
+    );
+
+    userEvent.tab();
+    userEvent.keyboard(`{${key}}`);
+
+    expect(getByRole('combobox').getAttribute('aria-activedescendant')).toEqual(getByText(text).id);
+  });
+
   it('should move active option with page up and page down with less than 10 options', () => {
     const { getByTestId, getByText } = render(
       <Combobox open data-testid="combobox">
