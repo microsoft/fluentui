@@ -17,6 +17,8 @@ const MESSAGE_DURATION = 500;
  */
 export const useAriaLive_unstable = (props: AriaLiveProps): AriaLiveState => {
   const [currentMessage, setCurrentMessage] = React.useState<LiveMessage | undefined>(undefined);
+  // The state is one render behind when announce is called more than once in a code block
+  const currentMessageRef = React.useRef<LiveMessage | undefined>(undefined);
   // Can't rely on Date.now() if user invokes announce more than once in a code block
   const order = React.useRef(0);
   const [messageQueue] = React.useState(() =>
@@ -29,9 +31,14 @@ export const useAriaLive_unstable = (props: AriaLiveProps): AriaLiveState => {
     }),
   );
 
+  const showMessage = React.useCallback((message: LiveMessage | undefined) => {
+    currentMessageRef.current = message;
+    setCurrentMessage(message);
+  }, []);
+
   const announce = useEventCallback((message: string, options: AnnounceOptions) => {
     const { politeness } = options;
-    if (message === currentMessage?.message) {
+    if (message === currentMessageRef.current?.message) {
       return;
     }
 
@@ -41,8 +48,8 @@ export const useAriaLive_unstable = (props: AriaLiveProps): AriaLiveState => {
       createdAt: order.current++,
     };
 
-    if (!currentMessage) {
-      setCurrentMessage(liveMessage);
+    if (!currentMessageRef.current) {
+      showMessage(liveMessage);
     } else {
       messageQueue.enqueue(liveMessage);
     }
@@ -52,15 +59,11 @@ export const useAriaLive_unstable = (props: AriaLiveProps): AriaLiveState => {
 
   React.useEffect(() => {
     setMessageTimeout(() => {
-      if (messageQueue.peek()) {
-        setCurrentMessage(messageQueue.dequeue());
-      } else {
-        setCurrentMessage(undefined);
-      }
+      showMessage(messageQueue.peek() ? messageQueue.dequeue() : undefined);
     }, MESSAGE_DURATION);
 
     return () => clearMessageTimeout();
-  }, [currentMessage, messageQueue, setMessageTimeout, clearMessageTimeout]);
+  }, [currentMessage, messageQueue, setMessageTimeout, clearMessageTimeout, showMessage]);
 
   React.useImperativeHandle(props.announceRef, () => announce);
 

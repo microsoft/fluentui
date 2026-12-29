@@ -95,6 +95,42 @@ describe('AriaLive', () => {
     }
   });
 
+  it('should announce every message when several are announced at once', () => {
+    jest.useFakeTimers();
+    const ref = React.createRef<Announce>();
+    const { container } = render(<AriaLive announceRef={ref}>Default AriaLive</AriaLive>);
+    const texts = () =>
+      ['assertive', 'polite'].map(politeness => container.querySelector(`[aria-live="${politeness}"]`)?.textContent);
+
+    act(() => {
+      ref.current?.('first', { politeness: 'assertive' });
+      ref.current?.('second', { politeness: 'polite' });
+      ref.current?.('third', { politeness: 'polite' });
+    });
+    expect(texts()).toEqual(['first', '']);
+
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(texts()).toEqual(['', 'second']);
+
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(texts()).toEqual(['', 'third']);
+
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(texts()).toEqual(['', '']);
+
+    // The region is free again, so the next message does not have to wait
+    act(() => {
+      ref.current?.('fourth', { politeness: 'polite' });
+    });
+    expect(texts()).toEqual(['', 'fourth']);
+  });
+
   it('should announce assertive before polite messages in queue', () => {
     jest.useFakeTimers();
     const msgs: [string, AriaLivePoliteness][] = [
