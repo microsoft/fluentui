@@ -934,6 +934,47 @@ describe(`Nested Menus`, () => {
         cy.get(menuSelector).should('have.length', 1);
       });
 
+      describe('when the mouse goes from the trigger to a place outside all menus', () => {
+        beforeEach(() => {
+          // Stops the hover delay, so that a slow machine doesn't change the result
+          cy.clock();
+          mount(
+            <>
+              <Example />
+              <div id="outside" style={{ position: 'fixed', bottom: 0, left: 0 }}>
+                Outside
+              </div>
+            </>,
+          );
+          cy.get(menuTriggerSelector).click();
+          cy.get('#menu-l1-trigger').realHover();
+          cy.tick(1000);
+          cy.get(menuSelector).should('have.length', 2);
+        });
+
+        it('should stay open until the mouse enters the parent menu', () => {
+          // a slow mouse is on the padding of the parent menu first
+          cy.get(`.${menuPopoverClassNames.root}`).first().realHover({ position: 'bottom' });
+          cy.get('#outside').realHover();
+          cy.tick(1000);
+          // time for React to render
+          cy.wait(100);
+          cy.get(menuSelector).should('have.length', 2);
+
+          cy.get(menuItemSelector).first().realHover();
+          cy.tick(1000);
+          cy.get(menuSelector).should('have.length', 1);
+        });
+
+        it('should close when the mouse enters the parent menu right away', () => {
+          cy.get(`#menu-l1-trigger .${menuItemClassNames.submenuIndicator}`).realHover();
+          cy.get('#outside').realHover();
+          cy.get(menuItemSelector).first().realHover();
+          cy.tick(1000);
+          cy.get(menuSelector).should('have.length', 1);
+        });
+      });
+
       it('should focus first menuitem in an open submenu with right arrow from the trigger', () => {
         mount(<Example />);
         cy.get(menuTriggerSelector)
@@ -1059,6 +1100,231 @@ describe(`Nested Menus`, () => {
         cy.get('#menu-l2-2').should('be.visible');
       });
     });
+  });
+
+  it('should keep all levels open when the mouse only crosses the root menu on its way out', () => {
+    const Example = ({ level = 1 }: { level?: number }) => (
+      <Menu hoverDelay={500}>
+        <MenuTrigger disableButtonEnhancement>
+          {level === 1 ? <button id="trigger-1">Menu</button> : <MenuItem id={`trigger-${level}`}>Submenu</MenuItem>}
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            <MenuItem id={`item-${level}`}>Item</MenuItem>
+            {level < 3 && <Example level={level + 1} />}
+          </MenuList>
+        </MenuPopover>
+      </Menu>
+    );
+    // Stops the hover delay, so that a slow machine doesn't change the result
+    cy.clock();
+    mount(
+      <>
+        <Example />
+        <div id="outside" style={{ position: 'fixed', bottom: 0, left: 0 }}>
+          Outside
+        </div>
+      </>,
+    );
+    cy.get('#trigger-1').click();
+    cy.get('#trigger-2').realHover();
+    cy.tick(1000);
+    // time for the submenu to get its position
+    cy.wait(100);
+    cy.get('#trigger-3').realHover();
+    cy.tick(1000);
+    cy.get(menuSelector).should('have.length', 3);
+
+    cy.get('#item-1').realHover();
+    cy.get('#outside').realHover();
+    cy.tick(1000);
+    // time for React to render
+    cy.wait(100);
+    cy.get(menuSelector).should('have.length', 3);
+
+    cy.get('#item-1').realHover();
+    cy.tick(1000);
+    cy.get(menuSelector).should('have.length', 1);
+  });
+
+  describe('with two submenus', () => {
+    let onOpenChange: Cypress.Agent<sinon.SinonSpy>;
+
+    const Submenu = ({ name, hoverDelay }: { name: string; hoverDelay: number }) => (
+      <Menu hoverDelay={hoverDelay} onOpenChange={(_, data) => onOpenChange(name, data.open)}>
+        <MenuTrigger disableButtonEnhancement>
+          <MenuItem id={`trigger-${name}`}>{name}</MenuItem>
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            <MenuItem id={`item-${name}`}>Item</MenuItem>
+          </MenuList>
+        </MenuPopover>
+      </Menu>
+    );
+
+    beforeEach(() => {
+      onOpenChange = cy.spy();
+      // Stops the hover delays, so that a slow machine doesn't change the result
+      cy.clock();
+      mount(
+        <>
+          <Menu>
+            <MenuTrigger disableButtonEnhancement>
+              <button id="trigger">Menu</button>
+            </MenuTrigger>
+            <MenuPopover>
+              <MenuList>
+                <Submenu name="first" hoverDelay={500} />
+                <Submenu name="second" hoverDelay={100} />
+              </MenuList>
+            </MenuPopover>
+          </Menu>
+          <div id="outside" style={{ position: 'fixed', bottom: 0, left: 0 }}>
+            Outside
+          </div>
+        </>,
+      );
+      cy.get('#trigger').click();
+      cy.get('#trigger-first').realHover({ position: 'left' });
+      cy.tick(500);
+      cy.focused().should('have.id', 'item-first');
+    });
+
+    const leaveAllMenus = () => {
+      cy.get('#outside').realHover();
+      cy.tick(1000);
+      // time for React to render
+      cy.wait(100);
+      cy.get('#item-first').should('be.visible');
+    };
+
+    const expectOnlySecond = () => {
+      cy.get('#item-second').should('be.visible');
+      cy.get('#item-first').should('not.exist');
+      // A second call would come after the hover delay
+      cy.tick(1000);
+      cy.then(() => {
+        expect(onOpenChange.withArgs('first', false)).to.have.been.calledOnce;
+      });
+    };
+
+    it('should close the one that stayed open when ArrowRight opens the other one', () => {
+      leaveAllMenus();
+      cy.get('#trigger-second').focus().type('{rightarrow}');
+      expectOnlySecond();
+    });
+
+    it('should close the one that stayed open when Enter opens the other one', () => {
+      leaveAllMenus();
+      cy.get('#trigger-second').focus().type('{enter}');
+      expectOnlySecond();
+    });
+
+    it('should close the open one when ArrowRight opens the other one with the mouse on the open trigger', () => {
+      cy.get('#trigger-first').realHover();
+      cy.focused().should('have.id', 'trigger-first').type('{downarrow}');
+      cy.focused().should('have.id', 'trigger-second').type('{rightarrow}');
+      expectOnlySecond();
+    });
+
+    it('should close the open one when the other one opens after a shorter hover delay', () => {
+      cy.get('#trigger-second').realHover();
+      cy.tick(100);
+      expectOnlySecond();
+    });
+
+    it('should keep the one that stayed open when ArrowRight is pressed on its trigger', () => {
+      leaveAllMenus();
+      cy.get('#trigger-first').focus().type('{rightarrow}');
+      cy.focused().should('have.id', 'item-first');
+      cy.tick(1000);
+      cy.wait(100);
+      cy.get('#item-first').should('be.visible');
+      cy.then(() => {
+        expect(onOpenChange).not.to.have.been.calledWith('first', false);
+      });
+    });
+  });
+
+  it('should keep a nested submenu with defaultOpen when its parent opens', () => {
+    mount(
+      <Menu>
+        <MenuTrigger disableButtonEnhancement>
+          <button id="trigger">Menu</button>
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            <Menu>
+              <MenuTrigger disableButtonEnhancement>
+                <MenuItem id="trigger-submenu">Submenu</MenuItem>
+              </MenuTrigger>
+              <MenuPopover>
+                <MenuList>
+                  <Menu defaultOpen>
+                    <MenuTrigger disableButtonEnhancement>
+                      <MenuItem>Nested</MenuItem>
+                    </MenuTrigger>
+                    <MenuPopover>
+                      <MenuList>
+                        <MenuItem id="item-nested">Item</MenuItem>
+                      </MenuList>
+                    </MenuPopover>
+                  </Menu>
+                </MenuList>
+              </MenuPopover>
+            </Menu>
+          </MenuList>
+        </MenuPopover>
+      </Menu>,
+    );
+    cy.get('#trigger').click();
+    cy.get('#trigger-submenu').focus().type('{rightarrow}');
+    cy.get('#item-nested').should('be.visible');
+    // time for React to close it
+    cy.wait(100);
+    cy.get('#item-nested').should('be.visible');
+  });
+
+  it('should close when the mouse crosses a menu that is not a parent', () => {
+    cy.clock();
+    mount(
+      <>
+        <Menu openOnHover hoverDelay={500}>
+          <MenuTrigger disableButtonEnhancement>
+            <button id="hover-trigger">Hover</button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem id="hover-item">Item</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+        <Menu open>
+          <MenuTrigger disableButtonEnhancement>
+            <button style={{ position: 'fixed', right: 100, top: 0 }}>Other menu</button>
+          </MenuTrigger>
+          <MenuPopover>
+            <MenuList>
+              <MenuItem id="other-item">Item</MenuItem>
+            </MenuList>
+          </MenuPopover>
+        </Menu>
+        <div id="outside" style={{ position: 'fixed', bottom: 0, left: 0 }}>
+          Outside
+        </div>
+      </>,
+    );
+    cy.get('#other-item').should('be.visible');
+    cy.get('#outside').realHover();
+    cy.get('#hover-trigger').realHover();
+    cy.tick(500);
+    cy.get('#hover-item').should('be.visible');
+
+    cy.get('#other-item').realHover();
+    cy.get('#outside').realHover();
+    cy.tick(1000);
+    cy.get('#hover-item').should('not.exist');
   });
 });
 

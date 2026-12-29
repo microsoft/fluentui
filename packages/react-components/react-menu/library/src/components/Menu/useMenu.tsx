@@ -308,9 +308,11 @@ const useMenuOpenState = (
 ) => {
   const { targetDocument } = useFluent();
   const parentSetOpen = useMenuContext_unstable(context => context.setOpen);
+  const parentPopoverRef = useMenuContext_unstable(context => context.menuPopoverRef);
   const onOpenChange: MenuProps['onOpenChange'] = useEventCallback((e, data) => state.onOpenChange?.(e, data));
 
   const enteringTriggerRef = React.useRef(false);
+  const openEventRef = React.useRef<MenuOpenEvent | undefined>(undefined);
 
   const [open, setOpenState] = useControllableState({
     state: state.open,
@@ -327,6 +329,8 @@ const useMenuOpenState = (
     if (!data.open) {
       state.setContextTarget(undefined);
     }
+
+    openEventRef.current = data.open ? event : undefined;
 
     onOpenChange?.(event, { ...data });
 
@@ -388,15 +392,50 @@ const useMenuOpenState = (
   useOnMenuMouseEnter({
     element: targetDocument,
     callback: event => {
-      // When moving from a menu directly back to its trigger, this handler can close the menu
-      // Explicitly check a flag to see if this situation happens
-      if (!enteringTriggerRef.current) {
-        setOpen(event, { open: false, type: 'menuMouseEnter', event });
+      const { ignoreHoverDelay } = (event as unknown as CustomEvent<{ ignoreHoverDelay?: true }>).detail;
+      const shouldClose = ignoreHoverDelay
+        ? // Another submenu opened, see the effect below. A menu inside of that one stays open.
+          state.isSubmenu && !elementContains(event.target as HTMLElement, state.triggerRef.current)
+        : // When moving from a menu directly back to its trigger, this handler can close the menu
+          // Explicitly check a flag to see if this situation happens
+          !enteringTriggerRef.current;
+
+      if (shouldClose) {
+        setOpen(event, { open: false, type: 'menuMouseEnter', event, ignoreHoverDelay });
+        // Leaving a parent menu again cancels the close. It can be several levels up.
+        const enteredMenu = event.target as HTMLElement;
+        if (elementContains(enteredMenu, state.triggerRef.current)) {
+          enteredMenu.addEventListener('mouseleave', clearOpenTimeout, { once: true });
+        }
       }
     },
     disabled: !open,
     refs: [state.menuPopoverRef],
   });
+
+  // Same as system menus: an open submenu stays open when the mouse leaves its parent menu.
+  // Not in a shadow root, where the menu enter event that closes the submenu later does not reach the document.
+  React.useEffect(() => {
+    const parentPopover = parentPopoverRef.current;
+    if (!open || !parentPopover || parentPopover.getRootNode() !== targetDocument) {
+      return;
+    }
+
+    parentPopover.addEventListener('mouseleave', clearOpenTimeout);
+    return () => parentPopover.removeEventListener('mouseleave', clearOpenTimeout);
+  }, [open, parentPopoverRef, clearOpenTimeout, targetDocument]);
+
+  // A submenu that opens closes the other open submenus. Without the hover delay, because leaving the parent menu cancels it.
+  React.useEffect(() => {
+    const openEvent = openEventRef.current;
+    openEventRef.current = undefined;
+    if (open && openEvent && state.isSubmenu) {
+      const nativeEvent = 'nativeEvent' in openEvent ? openEvent.nativeEvent : openEvent;
+      state.menuPopoverRef.current?.dispatchEvent(
+        new CustomEvent(MENU_ENTER_EVENT, { bubbles: true, detail: { nativeEvent, ignoreHoverDelay: true } }),
+      );
+    }
+  }, [open, state.isSubmenu, state.menuPopoverRef]);
 
   // Manage focus for open state
   const { findFirstFocusable } = useFocusFinders();
