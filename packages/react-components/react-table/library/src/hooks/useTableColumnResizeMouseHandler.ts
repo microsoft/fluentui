@@ -51,11 +51,25 @@ export function useTableColumnResizeMouseHandler(columnResizeState: ColumnResize
       }
       if (isTouchEvent(event)) {
         targetDocument?.removeEventListener('touchend', onDragEnd);
+        targetDocument?.removeEventListener('touchcancel', onDragEnd);
         targetDocument?.removeEventListener('touchmove', onDrag);
       }
       setDragging(false);
     },
     [onDrag, targetDocument],
+  );
+
+  // A drag ends with the component, without waiting for the mouse button or the finger
+  React.useEffect(
+    () => () => {
+      targetDocument?.removeEventListener('mouseup', onDragEnd);
+      targetDocument?.removeEventListener('mousemove', onDrag);
+      targetDocument?.removeEventListener('touchend', onDragEnd);
+      targetDocument?.removeEventListener('touchcancel', onDragEnd);
+      targetDocument?.removeEventListener('touchmove', onDrag);
+      setDragging(false);
+    },
+    [onDrag, onDragEnd, targetDocument],
   );
 
   const getOnMouseDown = React.useCallback(
@@ -78,6 +92,7 @@ export function useTableColumnResizeMouseHandler(columnResizeState: ColumnResize
 
       if (isTouchEvent(event)) {
         targetDocument?.addEventListener('touchend', onDragEnd);
+        targetDocument?.addEventListener('touchcancel', onDragEnd);
         targetDocument?.addEventListener('touchmove', onDrag);
         setDragging(true);
       }

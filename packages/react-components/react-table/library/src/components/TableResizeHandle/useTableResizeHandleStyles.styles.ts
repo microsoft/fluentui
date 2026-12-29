@@ -23,6 +23,8 @@ const useStyles = makeStyles({
     width: '16px',
     margin: '0 -8px',
     cursor: 'col-resize',
+    // A finger that drags the handle must not also scroll the table
+    touchAction: 'none',
     opacity: 0,
     transitionProperty: 'opacity',
     transitionDuration: '.2s',
