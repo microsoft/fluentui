@@ -7,7 +7,8 @@
 import type { JSXElement } from '@fluentui/react-utilities';
 import { OnVisibleChangeData } from '@fluentui/react-tooltip';
 import { PositioningShorthand } from '@fluentui/react-positioning';
-import type * as React_2 from 'react';
+import * as React_2 from 'react';
+import type { RefAttributes } from '@fluentui/react-utilities';
 import type { TooltipBaseProps } from '@fluentui/react-tooltip';
 import type { TooltipBaseState } from '@fluentui/react-tooltip';
 import { TooltipSlots } from '@fluentui/react-tooltip';
@@ -20,7 +21,7 @@ export { OnVisibleChangeData }
 export const renderTooltip: (state: TooltipState) => JSXElement;
 
 // @public
-export const Tooltip: ComponentWithoutRef<TooltipProps>;
+export const Tooltip: React_2.ForwardRefExoticComponent<TooltipProps & RefAttributes<HTMLElement>>;
 
 // @public
 export type TooltipProps = Omit<TooltipBaseProps, 'children' | 'mountNode' | 'positioning'> & TriggerProps<TooltipTriggerProps> & {
@@ -41,7 +42,7 @@ export type TooltipState = Omit<TooltipBaseState, 'mountNode' | 'hidden'> & {
 export type TooltipTriggerProps = TooltipTriggerProps_2 & Pick<React_2.HTMLAttributes<HTMLElement>, 'onPointerUp'>;
 
 // @public
-export const useTooltip: (props: TooltipProps) => TooltipState;
+export const useTooltip: (props: TooltipProps, ref?: React_2.Ref<HTMLElement>) => TooltipState;
 
 // (No @packageDocumentation comment for this package)
 
