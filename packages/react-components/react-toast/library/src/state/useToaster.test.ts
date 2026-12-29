@@ -46,6 +46,31 @@ describe('useToaster', () => {
     expect(toaster.dismissToast).toHaveBeenCalledTimes(1);
   });
 
+  it('rerenders even if a dismiss-all callback throws', () => {
+    const error = new Error('Dismissal failed');
+    const actual: { createToaster: typeof createToaster } = jest.requireActual('./vanilla/createToaster');
+    (createToaster as jest.Mock).mockImplementation(actual.createToaster);
+    // Call the listener directly so the DOM doesn't report the error as uncaught.
+    const add = jest.spyOn(document, 'addEventListener');
+    const { result } = renderHook(() => useToaster().isToastVisible('foo'));
+    const listener = add.mock.calls.find(([event]) => event === EVENTS.dismissAll)?.[1] as EventListener;
+    add.mockRestore();
+
+    const onStatusChange = (_: null, { status }: { status: string }) => {
+      if (status === 'dismissed') {
+        throw error;
+      }
+    };
+    act(() => {
+      document.dispatchEvent(new CustomEvent(EVENTS.show, { detail: { toastId: 'foo', onStatusChange } }));
+    });
+    expect(result.current).toBe(true);
+    act(() => {
+      expect(() => listener(new CustomEvent(EVENTS.dismissAll, { detail: {} }))).toThrow(error);
+    });
+    expect(result.current).toBe(false);
+  });
+
   it('should respect toasterId for events', () => {
     const toaster = mockToaster();
     renderHook(() => useToaster({ toasterId: 'foo' }));
