@@ -138,6 +138,26 @@ describe('DatePicker', () => {
     expect(onSelectDate).toHaveBeenCalledWith(new Date(2026, 0, 2));
   });
 
+  it('should select the typed date once when the app moves the focus in onSelectDate', () => {
+    const onSelectDate = jest.fn(() => document.getElementById('next')!.focus());
+    const getExample = () => (
+      <>
+        <DatePicker allowTextInput onSelectDate={onSelectDate} />
+        <button id="next">Next</button>
+      </>
+    );
+    const result = render(getExample());
+    const input = result.getByRole('combobox');
+    // With React 17, the effects of the first render can run as late as the next one, and one of them writes the text
+    result.rerender(getExample());
+
+    act(() => input.focus());
+    fireEvent.change(input, { target: { value: '1/2/2026' } });
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+
+    expect(onSelectDate).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['ArrowDown', 'Enter'])('should validate an empty required input when the calendar closes (%s)', key => {
     const onValidationResult = jest.fn();
     const result = render(<DatePicker allowTextInput required onValidationResult={onValidationResult} />);
