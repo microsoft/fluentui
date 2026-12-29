@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { fireEvent, render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Dialog } from './Dialog';
 import type { DialogProps } from './Dialog.types';
 import { isConformant } from '../../testing/isConformant';
@@ -24,6 +25,50 @@ describe('Dialog', () => {
       // Dialog does not have own styles
       'make-styles-overrides-win',
     ],
+  });
+
+  it('keeps the focus where it is when modalType changes while the dialog is open', () => {
+    const Example = () => {
+      const [value, setValue] = React.useState('');
+      return (
+        <Dialog defaultOpen modalType={value ? 'alert' : 'modal'}>
+          <DialogSurface>
+            <button>First</button>
+            <input aria-label="name" value={value} onChange={e => setValue(e.target.value)} />
+          </DialogSurface>
+        </Dialog>
+      );
+    };
+    const { getByLabelText } = render(<Example />);
+
+    userEvent.type(getByLabelText('name'), 'abc');
+
+    expect(getByLabelText('name')).toHaveFocus();
+    expect((getByLabelText('name') as HTMLInputElement).value).toBe('abc');
+  });
+
+  // jsdom has no layout, so the dialog surface gets the focus instead of its first button
+  it('moves the focus into the dialog on each open, and on a change of modalType when it is outside', () => {
+    const Example = ({ open, modalType }: { open: boolean; modalType: DialogProps['modalType'] }) => (
+      <>
+        <button>Outside</button>
+        <Dialog open={open} modalType={modalType} unmountOnClose={false}>
+          <DialogSurface>
+            <button>Inside</button>
+          </DialogSurface>
+        </Dialog>
+      </>
+    );
+    const { getByText, getByRole, rerender } = render(<Example open modalType="non-modal" />);
+
+    getByText('Outside').focus();
+    rerender(<Example open modalType="modal" />);
+    expect(getByRole('dialog')).toHaveFocus();
+
+    rerender(<Example open={false} modalType="modal" />);
+    getByText('Inside').focus();
+    rerender(<Example open modalType="modal" />);
+    expect(getByRole('dialog')).toHaveFocus();
   });
 
   it('renders a default state', () => {
