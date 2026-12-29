@@ -116,11 +116,19 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
 
   const [setDelayTimeout, clearDelayTimeout] = useTooltipTimeout(containerRef);
 
+  // What this tooltip asked for last. A controlled `visible` only follows once the parent has rendered.
+  const requestedVisibleRef = React.useRef(visible);
+  useIsomorphicLayoutEffect(() => {
+    requestedVisibleRef.current = visible;
+  }, [visible]);
+
   const setVisible = React.useCallback(
     (ev: React.PointerEvent<HTMLElement> | React.FocusEvent<HTMLElement> | undefined, data: OnVisibleChangeData) => {
       clearDelayTimeout();
+      const requestedVisible = requestedVisibleRef.current;
+      requestedVisibleRef.current = data.visible;
       setVisibleInternal(oldVisible => {
-        if (data.visible !== oldVisible) {
+        if (data.visible !== oldVisible || data.visible !== requestedVisible) {
           onVisibleChange?.(ev, data);
         }
         return data.visible;
