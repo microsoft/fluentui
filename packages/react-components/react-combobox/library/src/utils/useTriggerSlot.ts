@@ -96,7 +96,7 @@ export function useTriggerSlot(
 
   // handle combobox keyboard interaction
   trigger.onKeyDown = mergeCallbacks(
-    useTriggerKeydown({ activeDescendantController, ...options.state }),
+    useTriggerKeydown({ activeDescendantController, editable: elementType === 'input', ...options.state }),
     trigger.onKeyDown,
   );
 
@@ -106,9 +106,10 @@ export function useTriggerSlot(
 function useTriggerKeydown(
   options: {
     activeDescendantController: ActiveDescendantImperativeRef;
+    editable: boolean;
   } & Pick<UseTriggerSlotState, 'setOpen' | 'selectOption' | 'getOptionById' | 'multiselect' | 'open'>,
 ) {
-  const { activeDescendantController, getOptionById, setOpen, selectOption, multiselect, open } = options;
+  const { activeDescendantController, editable, getOptionById, setOpen, selectOption, multiselect, open } = options;
 
   const setKeyboardNavigation = useSetKeyboardNavigation();
   return useEventCallback((e: React.KeyboardEvent<HTMLInputElement> & React.KeyboardEvent<HTMLButtonElement>) => {
@@ -116,7 +117,7 @@ function useTriggerKeydown(
       return;
     }
 
-    const action = getDropdownActionFromKey(e, { open, multiselect });
+    const action = getDropdownActionFromKey(e, { open, multiselect, editable });
     const activeOptionId = activeDescendantController.active();
     const activeOption = activeOptionId ? getOptionById(activeOptionId) : undefined;
 

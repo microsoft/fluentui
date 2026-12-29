@@ -613,6 +613,24 @@ describe('Dropdown', () => {
     expect(combobox.getAttribute('aria-activedescendant')).toEqual(getByText('Green').id);
   });
 
+  it('should move the active option with Home and End also with a modifier, as there is no text to select', () => {
+    const { getByRole, getByText } = render(
+      <Dropdown open>
+        <Option>Red</Option>
+        <Option>Green</Option>
+        <Option>Blue</Option>
+      </Dropdown>,
+    );
+    const combobox = getByRole('combobox');
+    combobox.focus();
+
+    userEvent.keyboard('{Shift>}{End}{/Shift}');
+    expect(combobox.getAttribute('aria-activedescendant')).toEqual(getByText('Blue').id);
+
+    userEvent.keyboard('{Control>}{Home}{/Control}');
+    expect(combobox.getAttribute('aria-activedescendant')).toEqual(getByText('Red').id);
+  });
+
   it('should move to first matching active option by typing a matching string', () => {
     const { getByRole, getByText } = render(
       <Dropdown>
