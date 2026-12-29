@@ -394,8 +394,8 @@ const useMenuOpenState = (
     callback: event => {
       const { ignoreHoverDelay } = (event as unknown as CustomEvent<{ ignoreHoverDelay?: true }>).detail;
       const shouldClose = ignoreHoverDelay
-        ? // Another submenu opened, see the effect below
-          state.isSubmenu && event.target !== state.triggerRef.current
+        ? // Another submenu opened, see the effect below. A menu inside of that one stays open.
+          state.isSubmenu && !elementContains(event.target as HTMLElement, state.triggerRef.current)
         : // When moving from a menu directly back to its trigger, this handler can close the menu
           // Explicitly check a flag to see if this situation happens
           !enteringTriggerRef.current;
@@ -431,11 +431,11 @@ const useMenuOpenState = (
     openEventRef.current = undefined;
     if (open && openEvent && state.isSubmenu) {
       const nativeEvent = 'nativeEvent' in openEvent ? openEvent.nativeEvent : openEvent;
-      state.triggerRef.current?.dispatchEvent(
+      state.menuPopoverRef.current?.dispatchEvent(
         new CustomEvent(MENU_ENTER_EVENT, { bubbles: true, detail: { nativeEvent, ignoreHoverDelay: true } }),
       );
     }
-  }, [open, state.isSubmenu, state.triggerRef]);
+  }, [open, state.isSubmenu, state.menuPopoverRef]);
 
   // Manage focus for open state
   const { findFirstFocusable } = useFocusFinders();

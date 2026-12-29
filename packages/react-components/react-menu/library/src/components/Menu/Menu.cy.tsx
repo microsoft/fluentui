@@ -1247,6 +1247,45 @@ describe(`Nested Menus`, () => {
     });
   });
 
+  it('should keep a nested submenu with defaultOpen when its parent opens', () => {
+    mount(
+      <Menu>
+        <MenuTrigger disableButtonEnhancement>
+          <button id="trigger">Menu</button>
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            <Menu>
+              <MenuTrigger disableButtonEnhancement>
+                <MenuItem id="trigger-submenu">Submenu</MenuItem>
+              </MenuTrigger>
+              <MenuPopover>
+                <MenuList>
+                  <Menu defaultOpen>
+                    <MenuTrigger disableButtonEnhancement>
+                      <MenuItem>Nested</MenuItem>
+                    </MenuTrigger>
+                    <MenuPopover>
+                      <MenuList>
+                        <MenuItem id="item-nested">Item</MenuItem>
+                      </MenuList>
+                    </MenuPopover>
+                  </Menu>
+                </MenuList>
+              </MenuPopover>
+            </Menu>
+          </MenuList>
+        </MenuPopover>
+      </Menu>,
+    );
+    cy.get('#trigger').click();
+    cy.get('#trigger-submenu').focus().type('{rightarrow}');
+    cy.get('#item-nested').should('be.visible');
+    // time for React to close it
+    cy.wait(100);
+    cy.get('#item-nested').should('be.visible');
+  });
+
   it('should close when the mouse crosses a menu that is not a parent', () => {
     cy.clock();
     mount(
