@@ -79,7 +79,7 @@
     "@microsoft/eslint-plugin-sdl": "1.0.1",
     "@microsoft/esrp-npm-release": "^0.1.7",
     "@microsoft/fast-build": "0.9.0",
-    "@microsoft/fast-element": "3.0.0",
+    "@microsoft/fast-element": "3.1.4",
     "@microsoft/fast-test-harness": "0.4.0",
     "@microsoft/focusgroup-polyfill": "1.5.0",
     "@microsoft/load-themed-styles": "1.10.26",

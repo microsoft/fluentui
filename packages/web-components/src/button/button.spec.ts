@@ -433,6 +433,20 @@ test.describe('Button', () => {
     await expect(page).toHaveURL(/bar/);
   });
 
+  test('should filter unsafe URL protocols from the `formaction` attribute', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate(/* html */ `
+      <form action="foo" onsubmit="event.preventDefault()">
+        <${tagName} type="submit" formaction="javascript:alert(1)">Submit Button</${tagName}>
+      </form>
+    `);
+
+    await element.click();
+
+    await expect(page.locator(`${tagName} > button[slot="internal"]`)).toHaveAttribute('formaction', '');
+  });
+
   test('should override the action of the referenced form when the `formaction` and `form` attributes are provided', async ({
     fastPage,
     page,

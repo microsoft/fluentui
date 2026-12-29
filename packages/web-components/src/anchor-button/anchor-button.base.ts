@@ -1,5 +1,6 @@
 import { attr, FASTElement, observable } from '@microsoft/fast-element';
 import { getElementsByIdRefs } from '../patterns/aria-globals.js';
+import { setAttributeWithPolicy } from '../utils/dom-policy.js';
 import { toggleState } from '../utils/element-internals.js';
 import { AnchorARIAElementMappings, AnchorAttributes, type AnchorTarget } from './anchor-button.options.js';
 
@@ -523,14 +524,13 @@ export class BaseAnchor extends FASTElement {
    * @privateRemarks
    * Template bindings update the anchor asynchronously. A native anchor reads its attributes when it is activated, so
    * changes made just before or during a click must already be on the control.
+   *
+   * The write goes through the active DOM policy so that URL guards (for example, `a[href]`) apply exactly as they do
+   * for template bindings.
    */
   private syncControlAttribute(attribute: AnchorAttributes): void {
-    const value = this[attribute];
-
-    if (value === null || value === undefined) {
-      this.control?.removeAttribute(attribute);
-    } else {
-      this.control?.setAttribute(attribute, value);
+    if (this.control) {
+      setAttributeWithPolicy(this.control, attribute, this[attribute]);
     }
   }
 

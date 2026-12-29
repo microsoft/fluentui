@@ -1,5 +1,6 @@
 import { attr, FASTElement, observable } from '@microsoft/fast-element';
 import { maybeSetAutoFocus } from '../utils/autofocus.js';
+import { setAttributeWithPolicy } from '../utils/dom-policy.js';
 import { type ButtonFormTarget, ButtonType } from './button.options.js';
 
 /**
@@ -293,7 +294,7 @@ export class BaseButton extends FASTElement {
     }
 
     if (this.formAction) {
-      fallbackControl.setAttribute('formaction', this.formAction ?? '');
+      setAttributeWithPolicy(fallbackControl, 'formaction', this.formAction);
     }
 
     if (this.formEnctype) {
