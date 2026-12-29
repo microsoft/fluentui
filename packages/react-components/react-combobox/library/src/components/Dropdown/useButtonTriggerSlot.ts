@@ -104,12 +104,20 @@ export function useButtonTriggerSlot(
     }
   });
 
-  const onTriggerKeyDown = (ev: React.KeyboardEvent<HTMLButtonElement>) => {
-    const isSearchPending = searchOnOpen.current;
+  // The app can refuse to open the list, or open it later. A click or a blur in between has nothing to do with the letter
+  const cancelSearchOnOpen = () => {
     searchOnOpen.current = false;
+  };
+
+  const onTriggerKeyDown = (ev: React.KeyboardEvent<HTMLButtonElement>) => {
+    const action = getDropdownActionFromKey(ev);
+    const isSearchPending = searchOnOpen.current;
+    if (action !== 'None') {
+      cancelSearchOnOpen();
+    }
 
     // if the key was a char key, update search string
-    if (getDropdownActionFromKey(ev) === 'Type') {
+    if (action === 'Type') {
       // letters that were typed before the list was closed don't count
       if (!open && !isSearchPending) {
         searchString.current = '';
@@ -139,6 +147,10 @@ export function useButtonTriggerSlot(
   });
   // eslint-disable-next-line react-hooks/immutability, react-hooks/refs
   trigger.onKeyDown = mergeCallbacks(onTriggerKeyDown, trigger.onKeyDown);
+  // eslint-disable-next-line react-hooks/immutability, react-hooks/refs
+  trigger.onClick = mergeCallbacks(trigger.onClick, cancelSearchOnOpen);
+  // eslint-disable-next-line react-hooks/immutability, react-hooks/refs
+  trigger.onBlur = mergeCallbacks(trigger.onBlur, cancelSearchOnOpen);
 
   return trigger;
 }

@@ -721,6 +721,56 @@ describe('Dropdown', () => {
     );
   });
 
+  describe('typing on a closed dropdown whose open state is controlled', () => {
+    let commit: () => void;
+
+    // Opens only when the test calls `commit`
+    const ControlledDropdown = () => {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <Dropdown
+          open={open}
+          defaultSelectedOptions={['Banana']}
+          onOpenChange={(_, data) => {
+            commit = () => setOpen(data.open);
+          }}
+        >
+          <Option>Apple</Option>
+          <Option>Banana</Option>
+          <Option>Mango</Option>
+        </Dropdown>
+      );
+    };
+
+    it.each([
+      ['a click', (trigger: HTMLElement) => userEvent.click(trigger)],
+      ['the focus moves', (trigger: HTMLElement) => act(() => trigger.blur())],
+    ])('should forget the letter when the list did not open before %s', (_, interact) => {
+      const { getByRole } = render(<ControlledDropdown />);
+      const trigger = getByRole('combobox');
+
+      userEvent.tab();
+      userEvent.keyboard('m');
+      const open = commit;
+      interact(trigger);
+      act(() => open());
+
+      expect(trigger.getAttribute('aria-activedescendant')).toEqual(getByRole('option', { name: 'Banana' }).id);
+    });
+
+    it('should keep the letter when a key without an action is pressed before the list opens', () => {
+      const { getByRole } = render(<ControlledDropdown />);
+
+      userEvent.tab();
+      userEvent.keyboard('m{shift}');
+      act(() => commit());
+
+      expect(getByRole('combobox').getAttribute('aria-activedescendant')).toEqual(
+        getByRole('option', { name: 'Mango' }).id,
+      );
+    });
+  });
+
   it('should clear active option when typing a string with no matches', () => {
     const { getByRole, getByText } = render(
       <Dropdown>
