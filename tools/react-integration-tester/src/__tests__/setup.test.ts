@@ -246,7 +246,8 @@ describe('setup()', () => {
       logger,
     );
 
-    expect(project.commands).toHaveProperty('test');
+    // There is no cypress.config.ts
+    expect(Object.keys(project.commands)).toEqual(['type-check', 'test']);
     const jestConfig = readFileSync(join(project.projectPath, 'jest.config.js'), 'utf-8');
     expect(jestConfig).toMatch(new RegExp(`const baseConfig = require\\(".*/${expected.replace(/\./g, '\\.')}"\\)`));
   });

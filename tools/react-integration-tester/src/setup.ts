@@ -540,7 +540,7 @@ export async function setup(
 
   return {
     projectPath,
-    commands: templatePrepared.commands,
+    commands: useCommands,
     cleanup: () => {
       removeTmpProject(scaffoldRoot, react, createdProjectName);
     },
