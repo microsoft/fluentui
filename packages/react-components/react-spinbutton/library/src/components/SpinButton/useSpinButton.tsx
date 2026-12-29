@@ -187,6 +187,8 @@ export const useSpinButtonBase_unstable = (
       return;
     }
 
+    const hasModifier = e.shiftKey || e.ctrlKey || e.altKey || e.metaKey;
+
     if (e.key === ArrowUp) {
       stepValue(e, 'up', textValue);
       nextKeyboardSpinState = 'up';
@@ -201,10 +203,10 @@ export const useSpinButtonBase_unstable = (
       e.preventDefault();
       stepValue(e, 'downPage', textValue);
       nextKeyboardSpinState = 'down';
-    } else if (!e.shiftKey && e.key === Home && min !== undefined) {
+    } else if (!hasModifier && e.key === Home && min !== undefined) {
       commit(e, min);
       nextKeyboardSpinState = 'down';
-    } else if (!e.shiftKey && e.key === End && max !== undefined) {
+    } else if (!hasModifier && e.key === End && max !== undefined) {
       commit(e, max);
       nextKeyboardSpinState = 'up';
     } else if (e.key === Enter) {
