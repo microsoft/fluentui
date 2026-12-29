@@ -47,7 +47,7 @@ export type MessageBarProps = ComponentProps<MessageBarSlots> &
  */
 export type MessageBarState = ComponentState<MessageBarSlots> &
   Required<Pick<MessageBarProps, 'layout' | 'intent' | 'shape'>> &
-  Pick<MessageBarContextValue, 'actionsRef' | 'bodyRef' | 'titleId'> & {
+  Pick<MessageBarContextValue, 'actionsRef' | 'bodyRef' | 'titleId' | 'registerTitle'> & {
     /**
      * @deprecated Code is unused, replaced by motion components
      */
