@@ -211,6 +211,11 @@ export const useSpinButtonBase_unstable = (
       commit(e, currentValue, textValue);
       internalState.current.previousTextValue = undefined;
     } else if (e.key === Escape) {
+      if (textValue !== undefined) {
+        // The key is used up by discarding the text, so a Dialog or Popover around must not close on it
+        e.preventDefault();
+        e.stopPropagation();
+      }
       if (internalState.current.previousTextValue) {
         setTextValue(undefined);
         internalState.current.previousTextValue = undefined;

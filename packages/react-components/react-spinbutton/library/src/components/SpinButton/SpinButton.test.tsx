@@ -898,6 +898,50 @@ describe('SpinButton', () => {
     });
   });
 
+  describe('Escape in a parent that closes on it', () => {
+    // A Popover closes on an Escape that reaches it, a Dialog on one that is also not default prevented
+    const renderInParent = () => {
+      const events: KeyboardEvent[] = [];
+      const onParentEscape = jest.fn();
+      render(
+        <div
+          onKeyDownCapture={e => e.key === Escape && events.push(e.nativeEvent)}
+          onKeyDown={e => e.key === Escape && onParentEscape()}
+        >
+          <SpinButton defaultValue={5} />
+        </div>,
+      );
+      return { input: getSpinButtonInput(), events, onParentEscape };
+    };
+
+    it('keeps the Escape that discards typed text from the parent', () => {
+      const { input, events, onParentEscape } = renderInParent();
+
+      userEvent.type(input, '{selectall}42{esc}');
+
+      expect(input.value).toBe('5');
+      expect(onParentEscape).not.toHaveBeenCalled();
+      expect(events.map(e => e.defaultPrevented)).toEqual([true]);
+
+      userEvent.type(input, '{esc}');
+
+      expect(onParentEscape).toHaveBeenCalledTimes(1);
+      expect(events.map(e => e.defaultPrevented)).toEqual([true, false]);
+    });
+
+    it.each([
+      ['nothing was typed', ''],
+      ['a step committed the typed text', '{selectall}42{arrowup}'],
+    ])('leaves Escape to the parent when %s', (_, keys) => {
+      const { input, events, onParentEscape } = renderInParent();
+
+      userEvent.type(input, `${keys}{esc}`);
+
+      expect(onParentEscape).toHaveBeenCalledTimes(1);
+      expect(events.map(e => e.defaultPrevented)).toEqual([false]);
+    });
+  });
+
   describe('tab interaction', () => {
     it('removes the increment and decrement buttons from the tab order', () => {
       const { getAllByRole } = render(<SpinButton defaultValue={10} />);
