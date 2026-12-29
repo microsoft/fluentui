@@ -97,7 +97,10 @@ function useSelectedDate({ formatDate, onSelectDate, value }: DatePickerProps) {
 
 const defaultFormatDate = (date?: Date) => (date ? date.toDateString() : '');
 const defaultParseDateFromString = (dateStr: string) => {
-  const date = Date.parse(dateStr);
+  // Date.parse() reads an ISO 8601 date without a time as UTC, which is the day before in time zones west of UTC.
+  // With a time it is read as local time.
+  const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(dateStr);
+  const date = Date.parse(isDateOnly ? `${dateStr}T12:00` : dateStr);
   return date ? new Date(date) : null;
 };
 
