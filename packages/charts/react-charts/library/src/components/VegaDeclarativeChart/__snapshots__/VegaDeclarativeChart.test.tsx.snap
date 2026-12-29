@@ -5233,8 +5233,9 @@ exports[`VegaDeclarativeChart - Scatter Charts should render scatter chart from 
             </g>
             <g>
               <line
+                class="fui-line__hover"
                 id="verticalLine_r_49_"
-                stroke="#323130"
+                stroke="var(--colorNeutralForeground1)"
                 stroke-dasharray="5,5"
                 visibility="hidden"
                 x1="0"
@@ -5592,8 +5593,9 @@ exports[`VegaDeclarativeChart - Scatter Charts should render scatter chart with 
             </g>
             <g>
               <line
+                class="fui-line__hover"
                 id="verticalLine_r_3t_"
-                stroke="#323130"
+                stroke="var(--colorNeutralForeground1)"
                 stroke-dasharray="5,5"
                 visibility="hidden"
                 x1="0"
@@ -5948,8 +5950,9 @@ exports[`VegaDeclarativeChart - Scatter Charts should render scatter chart with 
             </g>
             <g>
               <line
+                class="fui-line__hover"
                 id="verticalLine_r_43_"
-                stroke="#323130"
+                stroke="var(--colorNeutralForeground1)"
                 stroke-dasharray="5,5"
                 visibility="hidden"
                 x1="0"

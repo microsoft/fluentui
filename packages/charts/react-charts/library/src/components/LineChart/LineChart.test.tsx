@@ -2,6 +2,7 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import * as React from 'react';
 import { FluentProvider } from '@fluentui/react-provider';
+import { tokens } from '@fluentui/react-theme';
 import type { LineChartPoints } from './index';
 import { LineChart } from './index';
 import '@testing-library/jest-dom';
@@ -1072,5 +1073,13 @@ describe('LineChart - mouse events', () => {
 
     fireEvent.blur(dataPoint!, { relatedTarget: calloutAction });
     expect(screen.getByTestId('callout-action')).toBeInTheDocument();
+  });
+
+  it('Should draw the vertical hover line in the text color of the theme', () => {
+    const { container } = render(<LineChart data={basicChartPoints} />, { container: root! });
+    expect(container.querySelector('line[stroke-dasharray="5,5"]')).toHaveAttribute(
+      'stroke',
+      tokens.colorNeutralForeground1,
+    );
   });
 });

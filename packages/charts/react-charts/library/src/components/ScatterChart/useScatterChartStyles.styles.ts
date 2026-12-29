@@ -4,7 +4,7 @@ import type { GriffelStyle } from '@griffel/react';
 import { makeStyles, mergeClasses } from '@griffel/react';
 import type { ScatterChartProps, ScatterChartStyles } from './ScatterChart.types';
 import type { SlotClassNames } from '@fluentui/react-utilities/src/index';
-import { getMarkerLabelStyle, getTooltipStyle } from '../../utilities/index';
+import { getHoverLineStyle, getMarkerLabelStyle, getTooltipStyle } from '../../utilities/index';
 
 /**
  * @internal
@@ -36,6 +36,7 @@ export const scatterChartClassNames: SlotClassNames<ScatterChartStyles> = {
 const useStyles = makeStyles({
   tooltip: getTooltipStyle() as GriffelStyle,
   markerLabel: getMarkerLabelStyle() as GriffelStyle,
+  hover: getHoverLineStyle() as GriffelStyle,
 });
 
 /**
@@ -45,6 +46,7 @@ export const useScatterChartStyles = (props: ScatterChartProps): ScatterChartSty
   const baseStyles = useStyles();
   return {
     tooltip: mergeClasses(scatterChartClassNames.tooltip, baseStyles.tooltip /*props.styles?.tooltip*/),
+    hover: mergeClasses(scatterChartClassNames.hover, baseStyles.hover),
     markerLabel: mergeClasses(scatterChartClassNames.markerLabel, baseStyles.markerLabel, props.styles?.markerLabel),
   };
 };

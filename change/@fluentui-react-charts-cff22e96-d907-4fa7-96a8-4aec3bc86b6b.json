@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: show the vertical hover line of LineChart and ScatterChart in dark, high contrast and forced colors",
+  "packageName": "@fluentui/react-charts",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
