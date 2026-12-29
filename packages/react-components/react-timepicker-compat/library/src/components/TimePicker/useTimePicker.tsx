@@ -104,6 +104,13 @@ export const useTimePicker_unstable = (props: TimePickerProps, ref: React.Ref<HT
     selectTime(e, timeSelectionData);
   });
 
+  // Each request to open the list sets this again, so an arrow key that the app refused has no effect on a later click
+  const isOpenedWithArrowRef = React.useRef(false);
+  const handleOpenChange: ComboboxProps['onOpenChange'] = useEventCallback((e, data) => {
+    isOpenedWithArrowRef.current = data.open && 'key' in e && (e.key === ArrowDown || e.key === ArrowUp);
+    rest.onOpenChange?.(e, data);
+  });
+
   const baseState = useCombobox_unstable(
     {
       autoComplete: 'off',
@@ -112,6 +119,7 @@ export const useTimePicker_unstable = (props: TimePickerProps, ref: React.Ref<HT
       ...(freeform && { disableAutoFocus: true }),
       selectedOptions,
       onOptionSelect: handleOptionSelect,
+      onOpenChange: handleOpenChange,
       children: options.map(date => (
         <Option key={date.key} value={date.key}>
           {date.text}
@@ -142,7 +150,7 @@ export const useTimePicker_unstable = (props: TimePickerProps, ref: React.Ref<HT
   };
 
   useDefaultChevronIconLabel(state);
-  useSelectTimeFromValue(state, selectTime);
+  useSelectTimeFromValue(state, selectTime, isOpenedWithArrowRef);
 
   return state;
 };
@@ -174,10 +182,14 @@ const useStableDateAnchor = (providedDate: Date | undefined, startHour: Hour, en
  * - Enter/Tab key is pressed on the input.
  * - TimePicker loses focus, signifying a possible change.
  */
-const useSelectTimeFromValue = (state: TimePickerState, callback: TimePickerProps['onTimeChange']) => {
+const useSelectTimeFromValue = (
+  state: TimePickerState,
+  callback: TimePickerProps['onTimeChange'],
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  isOpenedWithArrowRef: React.MutableRefObject<boolean>,
+) => {
   const { getOptionById, freeform, open, parseTimeStringToDate, submittedText, value, activeDescendantController } =
     state;
-  const isOpenedWithArrowRef = React.useRef(false);
   const getActiveOption = React.useCallback(() => {
     const activeOptionId = activeDescendantController.active();
     return activeOptionId ? getOptionById(activeOptionId) : null;
@@ -211,7 +223,7 @@ const useSelectTimeFromValue = (state: TimePickerState, callback: TimePickerProp
         activeDescendantController.focus(match);
       }
     }
-  }, [freeform, open, value, activeDescendantController, getActiveOption, getOptionById]);
+  }, [freeform, open, value, activeDescendantController, getActiveOption, getOptionById, isOpenedWithArrowRef]);
 
   const selectTimeFromValue = useEventCallback(
     (e: React.KeyboardEvent<HTMLInputElement> | React.FocusEvent<HTMLInputElement>) => {
@@ -229,7 +241,6 @@ const useSelectTimeFromValue = (state: TimePickerState, callback: TimePickerProp
   );
 
   const handleKeyDown: ComboboxProps['onKeyDown'] = useEventCallback(e => {
-    isOpenedWithArrowRef.current = !open && (e.key === ArrowDown || e.key === ArrowUp);
     const activeOption = getActiveOption();
     if (!activeOption && e.key === Enter) {
       selectTimeFromValue(e);

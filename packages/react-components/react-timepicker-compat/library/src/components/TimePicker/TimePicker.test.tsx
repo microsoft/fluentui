@@ -326,6 +326,36 @@ describe('TimePicker', () => {
       expect(onTimeChange.mock.calls).toEqual([[null]]);
     });
 
+    it.each(['combobox', 'button'])(
+      'stays empty when a click on the %s opens the list after the app refused to open it with ArrowDown',
+      role => {
+        const NoKeys = () => {
+          const [open, setOpen] = React.useState(false);
+          return (
+            <TimePicker
+              freeform
+              dateAnchor={dateAnchor}
+              open={open}
+              onOpenChange={(e, data) => setOpen(data.open && e.type !== 'keydown')}
+              onTimeChange={(_, data) => onTimeChange(data.selectedTime)}
+            />
+          );
+        };
+        const { getByRole } = render(<NoKeys />);
+        const input = getByRole('combobox') as HTMLInputElement;
+        userEvent.tab();
+        userEvent.keyboard('{arrowdown}');
+        expect(input.getAttribute('aria-expanded')).toBe('false');
+
+        userEvent.click(getByRole(role));
+        expect(input.getAttribute('aria-expanded')).toBe('true');
+        userEvent.keyboard('{enter}');
+
+        expect(input.value).toBe('');
+        expect(onTimeChange).not.toHaveBeenCalled();
+      },
+    );
+
     it.each`
       name                                   | keys                        | text
       ${'ArrowDown'}                         | ${'{arrowdown}'}            | ${'00:00'}
