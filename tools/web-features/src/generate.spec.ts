@@ -117,7 +117,7 @@ describe('normalizeFeature', () => {
     });
   });
 
-  it('falls back to the representative compat key when the group is not Baseline', () => {
+  it('uses the representative compat key when the group is not Baseline', () => {
     expect(
       normalizeFeature(parseFeatureToken('anchor-positioning=css.properties.anchor-name'), browsers, allFeatures),
     ).toMatchObject({
@@ -126,6 +126,25 @@ describe('normalizeFeature', () => {
       partial: true,
       representativeBaseline: 'low',
       representativeBaselineLowDate: '2026-01-13',
+      support: { chrome: '125', edge: null, firefox: '147', safari: null },
+    });
+  });
+
+  it('prefers the representative compat key over aggregate support', () => {
+    const group = allFeatures['anchor-positioning'];
+    const withAggregate = {
+      'anchor-positioning': {
+        ...group,
+        status: { ...group.status, baseline: 'low', support: { chrome: '157', firefox: '162' } },
+      },
+    } as unknown as AllFeatures;
+
+    expect(
+      normalizeFeature(parseFeatureToken('anchor-positioning=css.properties.anchor-name'), browsers, withAggregate),
+    ).toMatchObject({
+      baseline: 'low',
+      partial: true,
+      representativeBaseline: 'low',
       support: { chrome: '125', edge: null, firefox: '147', safari: null },
     });
   });

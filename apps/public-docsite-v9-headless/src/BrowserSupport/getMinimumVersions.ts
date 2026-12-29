@@ -1,7 +1,11 @@
 import { browsers, features, MATRIX_ORDER } from './constants';
 import type { FeatureKey } from './types';
 
-const NATIVE_FEATURES: FeatureKey[] = MATRIX_ORDER;
+/**
+ * `focusgroup` is excluded: only some browsers support it natively, and consumers polyfill it in the others,
+ * so it must not raise the minimum version of the browsers that do support it.
+ */
+const NATIVE_FEATURES: FeatureKey[] = MATRIX_ORDER.filter(key => key !== 'focusgroup');
 
 export function compareVersions(a: string, b: string): number {
   const pa = a.split('.').map(Number);

@@ -37,9 +37,10 @@ any desired alignment, offset, fallback positions, or target-size matching. The 
 apply the styled TagPicker's presentation defaults; these stories explicitly add an offset for visual
 spacing. Consumers do not need to pass an `inline` prop.
 
-### Keyboard navigation requires a focusgroup polyfill
+### Keyboard navigation and the focusgroup polyfill
 
-Arrow-key navigation across the tags relies on the native `focusgroup` attribute, which is not yet
-shipped in browsers. These stories load [`@microsoft/focusgroup-polyfill`](https://www.npmjs.com/package/@microsoft/focusgroup-polyfill)
-in `.storybook/preview.js`; consumers must load an equivalent polyfill until `focusgroup` is
-natively supported.
+Arrow-key navigation across the tags relies on the native `focusgroup` attribute, which Chrome and
+Edge support since version 150. Firefox, Safari, and Chrome and Edge versions below 150 do not. These stories load
+[`@microsoft/focusgroup-polyfill`](https://www.npmjs.com/package/@microsoft/focusgroup-polyfill)
+in `.storybook/preview.js`; consumers must load an equivalent polyfill for browsers without native
+support.

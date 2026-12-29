@@ -22,8 +22,9 @@ work **without a polyfill**:
 
 <MinimumVersions />
 
-The `focusgroup` attribute is excluded from this native browser floor because no browser supports it
-yet. Components that use arrow-key navigation require the consumer-provided
+The `focusgroup` attribute is excluded from this native browser floor because only Chrome and Edge
+support it natively, starting with version 150. In browsers without native support, including Firefox,
+Safari, and Chrome and Edge versions below 150, components that use arrow-key navigation require the consumer-provided
 [`@microsoft/focusgroup-polyfill`](https://github.com/microsoft/polyfills/tree/main/packages/focusgroup).
 
 ## Detailed feature support
