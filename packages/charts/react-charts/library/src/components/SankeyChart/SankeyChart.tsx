@@ -565,7 +565,7 @@ export const SankeyChart: React.FunctionComponent<SankeyChartProps> = React.forw
   const _numColumns = React.useRef<number>(0);
   const _nodeBarId = useId('nodeBar');
   const _nodeGElementId = useId('nodeGElement');
-  const _arrowNavigationAttributes = useArrowNavigationGroup({ axis: 'grid' });
+  const _arrowNavigationAttributes = useArrowNavigationGroup({ axis: 'both' });
   const _tooltip = React.useRef<HTMLDivElement>(null);
 
   const [containerHeight, setContainerHeight] = React.useState<number>(468);
@@ -908,9 +908,6 @@ export const SankeyChart: React.FunctionComponent<SankeyChartProps> = React.forw
   };
 
   const _onFocusLink = (focusEvent: React.FocusEvent<SVGElement>, singleLink: SLink, from: string): void => {
-    // There is a big difference in how "Tab" and the "Arrow keys" are handled in this diagram.
-    // In particular, I would expect the "Down" key to be like "Tab", but it jumps a little wildly. I'm not sure
-    // if this behavior is an accessiblity violation, but it we might want to investigate it.
     focusEvent.persist();
     _onCloseCallout();
     const boundingRect = focusEvent.currentTarget.getBoundingClientRect();
@@ -1142,10 +1139,8 @@ export const SankeyChart: React.FunctionComponent<SankeyChartProps> = React.forw
     return (
       <div className={classes.root} ref={chartContainer} onMouseLeave={_onCloseCallout}>
         {/*
-        - Horizontal navigation has been disabled because the nodes and links are rendered vertically,
-        causing the left/right arrow keys to move focus up or down to the previous or next sibling element.
-        - Bidirectional navigation has been disabled because it causes the up/down arrow keys to move the focus
-        in a non-sequential and erratic manner within a 2D grid.
+        - The nodes and links are in the document column by column. Grid navigation expects rows and skips some of them,
+        so both pairs of arrow keys follow the document order.
         */}
         <div className={classes.chartWrapper} {..._arrowNavigationAttributes}>
           <svg

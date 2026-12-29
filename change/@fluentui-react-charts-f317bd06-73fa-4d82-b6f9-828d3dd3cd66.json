@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: reach every node and link of SankeyChart with the arrow keys",
+  "packageName": "@fluentui/react-charts",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
