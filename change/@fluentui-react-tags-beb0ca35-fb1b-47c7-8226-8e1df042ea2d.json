@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: default Tag dismissIcon role to 'img' when aria-label or aria-labelledby is provided",
+  "packageName": "@fluentui/react-tags",
+  "email": "jankozhang@microsoft.com",
+  "dependentChangeType": "patch"
+}
