@@ -204,6 +204,36 @@ describe('TreeItem', () => {
       expect(onNavigation).not.toHaveBeenCalled();
     });
 
+    it('explores a disabled branch in the computed direction of a dir="auto" ancestor', () => {
+      const getComputedStyle = window.getComputedStyle.bind(window);
+      const getComputedStyleSpy = jest.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+        const style = getComputedStyle(element, pseudo);
+        Object.defineProperty(style, 'direction', { value: 'rtl' });
+        return style;
+      });
+      render(
+        <div dir="auto">
+          <Tree aria-label="Tree" defaultOpenItems={['branch']}>
+            <TreeItem disabled itemType="branch" value="branch">
+              <TreeItemLayout>Branch</TreeItemLayout>
+              <Tree>
+                <TreeItem itemType="leaf" value="child">
+                  <TreeItemLayout>Child</TreeItemLayout>
+                </TreeItem>
+              </Tree>
+            </TreeItem>
+          </Tree>
+        </div>,
+      );
+      const branch = screen.getByText('Branch').closest<HTMLElement>('[role="treeitem"]')!;
+
+      branch.focus();
+      fireEvent.keyDown(branch, { key: 'ArrowLeft' });
+
+      expect(screen.getByText('Child').closest('[role="treeitem"]')).toHaveFocus();
+      getComputedStyleSpy.mockRestore();
+    });
+
     it('leaves custom actions consumer-owned and navigable in treegrid mode', () => {
       const onAction = jest.fn();
       render(

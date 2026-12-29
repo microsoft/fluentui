@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { isConformant } from '../../testing/isConformant';
+import { Field } from '../Field';
 import { RangeSlider } from './RangeSlider';
 
 const thumbLabels = {
@@ -138,6 +139,51 @@ describe('RangeSlider', () => {
       expect(container.firstElementChild).not.toHaveAttribute('data-disabled');
       expect(container.firstElementChild).toHaveAttribute('data-orientation', 'horizontal');
       expect(startThumb).not.toHaveAttribute('data-disabled');
+    });
+  });
+
+  describe('data-invalid', () => {
+    it('is set on the root when aria-invalid is set', () => {
+      const { rerender } = render(<RangeSlider aria-label="Range" aria-invalid {...thumbLabels} />);
+
+      expect(screen.getByRole('group')).toHaveAttribute('data-invalid', '');
+
+      rerender(<RangeSlider aria-label="Range" aria-invalid="false" {...thumbLabels} />);
+      expect(screen.getByRole('group')).not.toHaveAttribute('data-invalid');
+
+      rerender(<RangeSlider aria-label="Range" aria-invalid="grammar" {...thumbLabels} />);
+      expect(screen.getByRole('group')).not.toHaveAttribute('data-invalid');
+      for (const slider of screen.getAllByRole('slider')) {
+        expect(slider).toHaveAttribute('aria-invalid', 'grammar');
+      }
+    });
+
+    it('is set on the root inside an error Field', () => {
+      render(
+        <Field label="Range" validationState="error">
+          <RangeSlider {...thumbLabels} />
+        </Field>,
+      );
+
+      expect(screen.getByRole('group')).toHaveAttribute('data-invalid', '');
+    });
+
+    it('is set on the root when a single input is invalid', () => {
+      render(
+        <RangeSlider
+          aria-label="Range"
+          startInput={{ 'aria-label': 'Minimum' }}
+          endInput={{ 'aria-label': 'Maximum', 'aria-invalid': true }}
+        />,
+      );
+
+      expect(screen.getByRole('group')).toHaveAttribute('data-invalid', '');
+    });
+
+    it('is absent by default', () => {
+      render(<RangeSlider aria-label="Range" {...thumbLabels} />);
+
+      expect(screen.getByRole('group')).not.toHaveAttribute('data-invalid');
     });
   });
 });

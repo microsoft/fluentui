@@ -19,5 +19,14 @@ export const useRadio = (props: RadioProps, ref: React.Ref<HTMLInputElement>): R
   // eslint-disable-next-line react-hooks/immutability
   state.root['data-label-position'] = state.labelPosition;
 
+  if (state.label) {
+    // Headless renders a plain <label>, which has no `disabled` or `required` attributes. The root carries
+    // data-disabled, and the input carries `required`.
+    // eslint-disable-next-line react-hooks/immutability
+    state.label.disabled = undefined;
+    // eslint-disable-next-line react-hooks/immutability
+    state.label.required = undefined;
+  }
+
   return state;
 };

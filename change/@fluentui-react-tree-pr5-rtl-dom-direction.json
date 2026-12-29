@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: support RTL ArrowLeft/ArrowRight navigation in TreeItem via Fluent context and DOM dir",
+  "packageName": "@fluentui/react-tree",
+  "email": "dmytrokirpa@microsoft.com",
+  "dependentChangeType": "patch"
+}

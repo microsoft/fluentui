@@ -27,6 +27,7 @@ export type SwitchState = SwitchBaseState & {
         'data-disabled-focusable'?: string;
         'data-checked'?: string;
         'data-label-position'?: SwitchBaseState['labelPosition'];
+        'data-invalid'?: string;
     };
 };
 

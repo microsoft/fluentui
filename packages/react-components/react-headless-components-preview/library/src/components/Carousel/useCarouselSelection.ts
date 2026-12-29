@@ -163,7 +163,7 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
         ? undefined
         : (viewportRef.current?.children[view.outgoing] as HTMLElement | undefined);
     let disposed = false;
-    if (!incoming || !outgoing || targetDocument?.hidden || skipMotion.current || !paged) {
+    if (!incoming || !outgoing || (incoming.ownerDocument ?? targetDocument)?.hidden || skipMotion.current || !paged) {
       settle();
       return;
     }
@@ -214,7 +214,8 @@ export function useCarouselSelection(options: SelectionOptions): CarouselSelecti
       }
       pending.current = { index: nextIndex, direction };
       setRequested(nextIndex);
-      const EventConstructor = targetDocument?.defaultView?.Event;
+      const doc = viewportRef.current?.ownerDocument ?? rootRef.current?.ownerDocument ?? targetDocument;
+      const EventConstructor = doc?.defaultView?.Event;
       const changeEvent = event ?? (EventConstructor && new EventConstructor('autoplay'));
       if (changeEvent) {
         options.onActiveIndexChange?.(changeEvent, { type: 'select', event: changeEvent, index: nextIndex, reason });

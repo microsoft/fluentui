@@ -8,6 +8,7 @@ import {
   useTreeItemContext_unstable,
   useTreeItemContextValues_unstable,
 } from '@fluentui/react-tree';
+import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
 import { useEventCallback, useTimeout } from '@fluentui/react-utilities';
 
 import type { TreeItemContextValues, TreeItemProps, TreeItemState } from './TreeItem.types';
@@ -25,6 +26,7 @@ export const useTreeItem = (props: TreeItemProps, ref: React.Ref<HTMLDivElement>
   const navigationMode = useTreeContext_unstable(ctx => ctx.navigationMode ?? 'tree');
   const requestTreeResponse = useTreeContext_unstable(ctx => ctx.requestTreeResponse);
   const parentValue = useTreeItemContext_unstable(ctx => props.parentValue ?? ctx.value);
+  const { dir } = useFluent();
   const [setActionsNavigationTimeout] = useTimeout();
 
   state.root['data-disabled'] = toDataAttributeValue(disabled);
@@ -49,11 +51,13 @@ export const useTreeItem = (props: TreeItemProps, ref: React.Ref<HTMLDivElement>
   state.root['data-open'] = toDataAttributeValue(state.itemType === 'branch' && state.open);
   state.root['data-checked'] = toDataAttributeValue(state.checked);
 
-  // In a treegrid, ArrowLeft on an action first lets the actions focusgroup move focus to the preceding action,
+  // In a treegrid, the backward arrow key (ArrowLeft, or ArrowRight in RTL) on an action first lets the actions focusgroup move focus to the preceding action,
   // in the reading direction. Focus only returns to the tree item when the focusgroup did not move it.
   const { onKeyDown: handleTreeItemKeyDown } = state.root;
   // eslint-disable-next-line react-hooks/immutability
   state.root.onKeyDown = useEventCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    // Expanding and moving to the first child follow the reading direction, so the horizontal arrow keys are swapped in RTL
+    const key = getLogicalKey(event.key, getDirection(event.currentTarget, dir));
     if (
       disabled &&
       event.target === event.currentTarget &&
@@ -67,16 +71,16 @@ export const useTreeItem = (props: TreeItemProps, ref: React.Ref<HTMLDivElement>
         event.preventDefault();
         return;
       }
-      if (event.key === ArrowLeft || event.key === ArrowRight) {
+      if (key === ArrowLeft || key === ArrowRight) {
         // Disabled items can still be explored, but must never expand or collapse.
-        if (event.key === ArrowLeft || state.open || state.itemType === 'leaf' || navigationMode === 'treegrid') {
+        if (key === ArrowLeft || state.open || state.itemType === 'leaf' || navigationMode === 'treegrid') {
           requestTreeResponse({
             requestType: 'navigate',
             event,
             value: state.value,
             itemType: state.itemType,
             parentValue,
-            type: event.key,
+            type: key,
             target: event.currentTarget,
           });
         }
@@ -87,7 +91,7 @@ export const useTreeItem = (props: TreeItemProps, ref: React.Ref<HTMLDivElement>
     const actions = actionsRef && 'current' in actionsRef ? actionsRef.current : null;
     if (
       navigationMode !== 'treegrid' ||
-      event.key !== ArrowLeft ||
+      key !== ArrowLeft ||
       event.altKey ||
       !actions?.contains(event.target as Node)
     ) {
@@ -144,4 +148,29 @@ export const useTreeItemContextValues = (state: TreeItemState): TreeItemContextV
   const { treeItem } = useTreeItemContextValues_unstable(state);
   const { disabled } = state;
   return React.useMemo(() => ({ treeItem: { ...treeItem, disabled } }), [treeItem, disabled]);
+};
+
+/**
+ * The direction of the closest element with a `dir` attribute, as a tree under a native `dir="rtl"` without an RTL
+ * Provider is laid out (and navigated by its focusgroups) right-to-left. A `dir="auto"` is resolved from the computed
+ * direction of the element. Falls back to the direction of the Provider, which doesn't have to write `dir` to the DOM.
+ */
+const getDirection = (element: HTMLElement, fallback: 'ltr' | 'rtl'): 'ltr' | 'rtl' => {
+  let dir = element.closest?.('[dir]')?.getAttribute('dir')?.toLowerCase();
+  if (dir === 'auto') {
+    dir = element.ownerDocument?.defaultView?.getComputedStyle(element).direction;
+  }
+  return dir === 'rtl' || dir === 'ltr' ? dir : fallback;
+};
+
+const getLogicalKey = (key: string, dir: 'ltr' | 'rtl'): string => {
+  if (dir === 'rtl') {
+    if (key === ArrowLeft) {
+      return ArrowRight;
+    }
+    if (key === ArrowRight) {
+      return ArrowLeft;
+    }
+  }
+  return key;
 };

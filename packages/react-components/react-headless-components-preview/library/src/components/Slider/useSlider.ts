@@ -18,6 +18,10 @@ export const useSlider = (props: SliderProps, ref: React.Ref<HTMLInputElement>):
   state.root['data-disabled'] = toDataAttributeValue(state.disabled);
   // eslint-disable-next-line react-hooks/immutability
   state.root['data-orientation'] = state.vertical ? 'vertical' : 'horizontal';
+  // Only `true` marks the control invalid, `grammar` and `spelling` are not a validation failure.
+  const ariaInvalid = state.input['aria-invalid'];
+  // eslint-disable-next-line react-hooks/immutability
+  state.root['data-invalid'] = toDataAttributeValue(ariaInvalid === true || ariaInvalid === 'true');
 
   return state;
 };

@@ -25,6 +25,7 @@ export type SliderState = SliderBaseState & {
     root: {
         'data-disabled'?: string;
         'data-orientation'?: string;
+        'data-invalid'?: string;
     };
 };
 

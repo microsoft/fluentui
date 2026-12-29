@@ -16,5 +16,10 @@ export type SliderState = SliderBaseState & {
      * Data attribute with the component's orientation.
      */
     'data-orientation'?: string;
+
+    /**
+     * Data attribute set when the slider is invalid.
+     */
+    'data-invalid'?: string;
   };
 };

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { renderToString } from 'react-dom/server';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import { useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import { isConformant } from '../../testing/isConformant';
 import { Carousel } from './Carousel';
@@ -19,6 +19,22 @@ import { useCarouselContext } from './carouselContext';
 import { Provider } from '../Provider';
 
 const items = ['A', 'B', 'C', 'D', 'E'];
+/**
+ * jsdom has no PointerEvent, so the pointer type the carousel checks to tell hover from touch contact is defined here.
+ */
+const pointerOver = (element: Element, pointerType = 'mouse') => {
+  const event = createEvent.pointerOver(element);
+  Object.defineProperty(event, 'pointerType', { value: pointerType });
+  fireEvent(element, event);
+};
+/**
+ * React derives pointerleave from pointerout, which carries the pointer type here.
+ */
+const pointerLeave = (element: Element, pointerType = 'mouse') => {
+  const event = createEvent.pointerOut(element);
+  Object.defineProperty(event, 'pointerType', { value: pointerType });
+  fireEvent(element, event);
+};
 const selected = () => screen.getByRole('tab', { selected: true });
 const runningAnimation = (finished: Promise<unknown>, cancel: () => void): Animation =>
   ({
@@ -339,19 +355,19 @@ describe('Carousel', () => {
     act(() => jest.advanceTimersByTime(5000));
     expect(selected()).toHaveAttribute('aria-label', 'Page 1 of 3');
     // Entering on Play doesn't suspend the rotation it starts.
-    fireEvent.pointerOver(screen.getByRole('button', { name: 'Play' }));
+    pointerOver(screen.getByRole('button', { name: 'Play' }));
     fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     expect(screen.getByRole('tabpanel').parentElement).toHaveAttribute('aria-live', 'off');
     act(() => jest.advanceTimersByTime(1000));
     expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
-    fireEvent.pointerOver(screen.getByRole('tabpanel'));
+    pointerOver(screen.getByRole('tabpanel'));
     act(() => jest.advanceTimersByTime(3000));
     expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
     // Moving from a slide onto Pause, without leaving the carousel, keeps the suspension.
-    fireEvent.pointerOver(screen.getByRole('button', { name: 'Pause' }));
+    pointerOver(screen.getByRole('button', { name: 'Pause' }));
     act(() => jest.advanceTimersByTime(3000));
     expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
-    fireEvent.pointerLeave(screen.getByRole('region'));
+    pointerLeave(screen.getByRole('region'));
     act(() => jest.advanceTimersByTime(999));
     expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
     act(() => jest.advanceTimersByTime(1));
@@ -487,6 +503,91 @@ describe('Carousel', () => {
     expect(selected()).toHaveAttribute('aria-label', 'Page 1 of 5');
     expect(screen.getByRole('region')).not.toHaveAttribute('data-playing');
     expect(screen.getByRole('region')).not.toHaveAttribute('data-circular');
+  });
+
+  it('suspends rotation for a hovering mouse but not for touch contact', () => {
+    jest.useFakeTimers();
+    render(example({ autoplay: true, circular: true, autoplayInterval: 1000 }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+
+    pointerOver(screen.getByRole('tabpanel'), 'touch');
+    act(() => jest.advanceTimersByTime(1000));
+    expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
+    expect(screen.getByRole('region')).toHaveAttribute('data-playing', '');
+
+    pointerOver(screen.getByRole('tabpanel'));
+    act(() => jest.advanceTimersByTime(3000));
+    expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
+
+    // A touch or pen leaving doesn't end the suspension of the mouse that still hovers.
+    pointerLeave(screen.getByRole('region'), 'touch');
+    pointerLeave(screen.getByRole('region'), 'pen');
+    act(() => jest.advanceTimersByTime(3000));
+    expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
+
+    pointerLeave(screen.getByRole('region'));
+    act(() => jest.advanceTimersByTime(1000));
+    expect(selected()).toHaveAttribute('aria-label', 'Page 3 of 3');
+  });
+
+  it('does not suspend rotation for pen contact', () => {
+    jest.useFakeTimers();
+    render(example({ autoplay: true, circular: true, autoplayInterval: 1000 }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+
+    pointerOver(screen.getByRole('tabpanel'), 'pen');
+    act(() => jest.advanceTimersByTime(1000));
+    expect(selected()).toHaveAttribute('aria-label', 'Page 2 of 3');
+  });
+
+  it('observes and reads the document of an iframe it is rendered into', () => {
+    jest.useFakeTimers();
+    const iframe = document.createElement('iframe');
+    document.body.appendChild(iframe);
+    const doc = iframe.contentDocument!;
+    const win = doc.defaultView!;
+    const container = doc.body.appendChild(doc.createElement('div'));
+    let notify: (entries: { target: Element; isIntersecting: boolean }[]) => void = jest.fn();
+    const observe = jest.fn();
+    replaceProperty(
+      win,
+      'IntersectionObserver',
+      jest.fn(callback => {
+        notify = callback;
+        return { observe, disconnect: jest.fn() };
+      }),
+    );
+    replaceProperty(doc, 'hidden', false);
+    // jest fakes the timers of the main window only, the carousel must schedule on the window of the iframe.
+    const setTimeoutSpy = jest.fn((callback: () => void, delay?: number) => setTimeout(callback, delay));
+    const clearTimeoutSpy = jest.fn((id: ReturnType<typeof setTimeout>) => clearTimeout(id));
+    replaceProperty(win, 'setTimeout', setTimeoutSpy);
+    replaceProperty(win, 'clearTimeout', clearTimeoutSpy);
+    const onActiveIndexChange = jest.fn();
+    const { unmount } = render(
+      example({ autoplay: true, circular: true, autoplayInterval: 1000, onActiveIndexChange, dir: undefined }),
+      { container },
+    );
+    const view = within(container);
+    const region = view.getByRole('region');
+    expect(observe).toHaveBeenCalledWith(region);
+
+    fireEvent.click(view.getByRole('button', { name: 'Play' }));
+    act(() => notify([{ target: region, isIntersecting: true }]));
+    expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 1000);
+    act(() => jest.advanceTimersByTime(1000));
+    expect(view.getByRole('tab', { selected: true })).toHaveAttribute('aria-label', 'Page 2 of 3');
+    expect(onActiveIndexChange.mock.calls[0][0]).toBeInstanceOf(win.Event);
+
+    replaceProperty(doc, 'hidden', true);
+    fireEvent(doc, new win.Event('visibilitychange'));
+    act(() => jest.advanceTimersByTime(3000));
+    expect(view.getByRole('tab', { selected: true })).toHaveAttribute('aria-label', 'Page 2 of 3');
+
+    expect(clearTimeoutSpy).toHaveBeenCalled();
+
+    unmount();
+    iframe.remove();
   });
 
   it('suspends offscreen/background timers, resumes with a fresh interval and cleans up', () => {
@@ -757,18 +858,18 @@ describe('Carousel', () => {
       fireEvent.click(outerPlay());
       expect(innerPlay()).not.toBe(outerPause());
       // The outer carousel's own Pause stays exempt from suspension and interruption.
-      fireEvent.pointerOver(outerPause());
+      pointerOver(outerPause());
       act(() => outerPause().focus());
       fireEvent.keyDown(outerPause(), { key: 'Tab' });
       act(() => jest.advanceTimersByTime(1000));
       expect(outerSelected()).toHaveAttribute('aria-label', 'Page 2 of 3');
       fireEvent.click(screen.getByRole('tab', { name: 'Page 1 of 3' }));
       fireEvent.click(outerPlay());
-      fireEvent.pointerOver(innerPlay());
+      pointerOver(innerPlay());
       act(() => jest.advanceTimersByTime(3000));
       expect(outerSelected()).toHaveAttribute('aria-label', 'Page 1 of 3');
       expect(outerPause()).toBeVisible();
-      fireEvent.pointerLeave(screen.getByRole('region', { name: 'Outer' }));
+      pointerLeave(screen.getByRole('region', { name: 'Outer' }));
       act(() => jest.advanceTimersByTime(1000));
       expect(outerSelected()).toHaveAttribute('aria-label', 'Page 2 of 3');
     });
@@ -814,7 +915,7 @@ describe('Carousel', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Play' }));
       const pause = screen.getByRole('button', { name: 'Pause' });
       expect(pause).toHaveAttribute('aria-controls', 'elsewhere');
-      fireEvent.pointerOver(pause);
+      pointerOver(pause);
       act(() => pause.focus());
       fireEvent.keyDown(pause, { key: 'Tab' });
       expect(screen.getByRole('button', { name: 'Pause' })).toBe(pause);

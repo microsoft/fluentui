@@ -21,5 +21,10 @@ export type CheckboxState = CheckboxBaseState & {
      * Data attribute reflecting the label position.
      */
     'data-label-position'?: CheckboxBaseState['labelPosition'];
+
+    /**
+     * Data attribute set when the checkbox is invalid.
+     */
+    'data-invalid'?: string;
   };
 };

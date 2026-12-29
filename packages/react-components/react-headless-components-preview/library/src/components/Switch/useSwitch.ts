@@ -34,6 +34,19 @@ export const useSwitch = (props: SwitchProps, ref: React.Ref<HTMLInputElement>):
   state.root['data-checked'] = toDataAttributeValue(checked);
   // eslint-disable-next-line react-hooks/immutability
   state.root['data-label-position'] = state.labelPosition;
+  // Only `true` marks the control invalid, `grammar` and `spelling` are not a validation failure.
+  const ariaInvalid = state.input['aria-invalid'];
+  // eslint-disable-next-line react-hooks/immutability
+  state.root['data-invalid'] = toDataAttributeValue(ariaInvalid === true || ariaInvalid === 'true');
+
+  if (state.label) {
+    // Headless renders a plain <label>, which has no `disabled` or `required` attributes. The root carries
+    // data-disabled, and the input carries `required`.
+    // eslint-disable-next-line react-hooks/immutability
+    state.label.disabled = undefined;
+    // eslint-disable-next-line react-hooks/immutability
+    state.label.required = undefined;
+  }
 
   return state;
 };

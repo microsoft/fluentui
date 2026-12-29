@@ -6,10 +6,11 @@
 
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
 import type { RadioBaseState } from '@fluentui/react-radio';
+import type { RadioGroupBaseProps } from '@fluentui/react-radio';
 import type { RadioGroupBaseState } from '@fluentui/react-radio';
 import { RadioGroupContextValue } from '@fluentui/react-radio';
 import { RadioGroupContextValues } from '@fluentui/react-radio';
-import { RadioGroupBaseProps as RadioGroupProps } from '@fluentui/react-radio';
+import type { RadioGroupProps as RadioGroupProps_2 } from '@fluentui/react-radio';
 import { RadioGroupSlots } from '@fluentui/react-radio';
 import { RadioBaseProps as RadioProps } from '@fluentui/react-radio';
 import { RadioSlots } from '@fluentui/react-radio';
@@ -28,14 +29,17 @@ export { RadioGroupContextValue }
 
 export { RadioGroupContextValues }
 
-export { RadioGroupProps }
+// @public
+export type RadioGroupProps = RadioGroupBaseProps & Pick<RadioGroupProps_2, 'layout'>;
 
 export { RadioGroupSlots }
 
-// @public (undocumented)
-export type RadioGroupState = RadioGroupBaseState & {
+// @public
+export type RadioGroupState = RadioGroupBaseState & Required<Pick<RadioGroupProps, 'layout'>> & {
     root: {
         'data-disabled'?: string;
+        'data-invalid'?: string;
+        'data-orientation'?: string;
     };
 };
 
