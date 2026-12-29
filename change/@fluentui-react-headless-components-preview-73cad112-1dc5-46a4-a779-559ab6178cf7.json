@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: use the Enter handling of the base hook in Card",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

@@ -82,11 +82,16 @@ export const useCardSelectable = (
   const onKeyDownHandler = React.useCallback(
     (event: React.KeyboardEvent<HTMLElement>) => {
       if ([Enter].includes(event.key)) {
+        // Leave the key to a control inside the card, for example a button or a link.
+        if (checkboxRef.current !== event.target && shouldRestrictTriggerAction?.(event)) {
+          return;
+        }
+
         event.preventDefault();
         onChangeHandler(event);
       }
     },
-    [onChangeHandler],
+    [onChangeHandler, shouldRestrictTriggerAction],
   );
 
   const checkboxSlot = React.useMemo(() => {
