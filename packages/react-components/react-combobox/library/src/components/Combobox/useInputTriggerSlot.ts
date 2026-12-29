@@ -130,7 +130,7 @@ export function useInputTriggerSlot(
    */
   const defaultOnKeyDown = trigger.onKeyDown;
   const onKeyDown = useEventCallback((event: React.KeyboardEvent<HTMLInputElement>) => {
-    const action = getDropdownActionFromKey(event, { open, multiselect });
+    const action = getDropdownActionFromKey(event, { open, multiselect, editable: true });
     if (!open && action === 'Type') {
       setOpen(event, true);
     }

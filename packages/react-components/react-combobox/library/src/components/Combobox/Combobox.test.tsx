@@ -876,6 +876,63 @@ describe('Combobox', () => {
     expect(combobox.getAttribute('aria-activedescendant')).toEqual(getByText('Red').id);
   });
 
+  it.each([
+    '{Shift>}{Home}{/Shift}',
+    '{Shift>}{End}{/Shift}',
+    '{Control>}{Home}{/Control}',
+    '{Control>}{End}{/Control}',
+    '{Shift>}{ArrowUp}{/Shift}',
+    '{Control>}{ArrowDown}{/Control}',
+  ])('should leave %s to the input', keys => {
+    const onKeyDown = jest.fn((event: React.KeyboardEvent) => event.defaultPrevented);
+    const { getByRole, getByText } = render(
+      <Combobox open onKeyDown={onKeyDown}>
+        <Option>Red</Option>
+        <Option>Green</Option>
+        <Option>Blue</Option>
+      </Combobox>,
+    );
+
+    userEvent.click(getByText('Green'));
+    onKeyDown.mockClear();
+    userEvent.keyboard(keys);
+
+    expect(getByRole('combobox').getAttribute('aria-activedescendant')).toEqual(getByText('Green').id);
+    expect(onKeyDown).toHaveLastReturnedWith(false);
+  });
+
+  it.each(['{Meta>}{End}{/Meta}', '{Meta>}{Shift>}{End}{/Shift}{/Meta}'])(
+    'should still move the active option with %s',
+    keys => {
+      const { getByRole, getByText } = render(
+        <Combobox open>
+          <Option>Red</Option>
+          <Option>Green</Option>
+          <Option>Blue</Option>
+        </Combobox>,
+      );
+
+      userEvent.click(getByText('Green'));
+      userEvent.keyboard(keys);
+
+      expect(getByRole('combobox').getAttribute('aria-activedescendant')).toEqual(getByText('Blue').id);
+    },
+  );
+
+  it('should still type a space after the caret was moved', () => {
+    const { getByRole } = render(
+      <Combobox freeform>
+        <Option>Green</Option>
+      </Combobox>,
+    );
+    const input = getByRole('combobox') as HTMLInputElement;
+
+    userEvent.type(input, 'gre');
+    userEvent.keyboard('{Control>}{End}{/Control} ');
+
+    expect(input.value).toEqual('gre ');
+  });
+
   it('should move active option with page up and page down', () => {
     const { getByTestId, getByText } = render(
       <Combobox open data-testid="combobox">

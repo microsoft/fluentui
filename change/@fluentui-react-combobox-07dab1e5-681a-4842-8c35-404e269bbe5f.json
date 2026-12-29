@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: leave Home, End and the arrow keys with Shift or Ctrl to the input of Combobox",
+  "packageName": "@fluentui/react-combobox",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

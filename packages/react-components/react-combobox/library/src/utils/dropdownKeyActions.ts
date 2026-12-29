@@ -23,6 +23,8 @@ export type DropdownActions =
 export interface DropdownActionOptions {
   open?: boolean;
   multiselect?: boolean;
+  /** the trigger is a text field */
+  editable?: boolean;
 }
 
 /**
@@ -32,13 +34,19 @@ export function getDropdownActionFromKey(
   e: KeyboardEvent | React.KeyboardEvent,
   options: DropdownActionOptions = {},
 ): DropdownActions {
-  const { open = true, multiselect = false } = options;
+  const { open = true, multiselect = false, editable = false } = options;
   const code = e.key;
-  const { altKey, ctrlKey, key, metaKey } = e;
+  const { altKey, ctrlKey, key, metaKey, shiftKey } = e;
 
   // typing action occurs whether open or closed
   if (key.length === 1 && code !== keys.Space && !altKey && !ctrlKey && !metaKey) {
     return 'Type';
+  }
+
+  // With Shift or Ctrl these keys move the caret or select text in a text field
+  const isCaretKey = code === keys.Home || code === keys.End || code === keys.ArrowUp || code === keys.ArrowDown;
+  if (editable && isCaretKey && (shiftKey || ctrlKey) && !metaKey) {
+    return 'None';
   }
 
   // handle opening the dropdown if closed
