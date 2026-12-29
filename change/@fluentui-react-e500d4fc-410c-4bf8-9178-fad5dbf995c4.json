@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "Slider: keep the decimal places of min when rounding values, so min={0.5} step={1} gives 0.5, 1.5, 2.5 instead of whole numbers.",
+  "packageName": "@fluentui/react",
+  "email": "swastiktripathi.space@gmail.com",
+  "dependentChangeType": "patch"
+}
