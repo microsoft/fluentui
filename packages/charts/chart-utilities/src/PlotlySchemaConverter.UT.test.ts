@@ -953,3 +953,40 @@ describe('mapFluentChart UTs', () => {
     expect(result.errorMessage).toContain('Unsupported');
   });
 });
+
+describe('sanitizeJson and the object that it gets', () => {
+  const freeze = <V>(value: V): V => {
+    Object.values(value as object)
+      .filter(item => typeof item === 'object' && item !== null)
+      .forEach(freeze);
+    return Object.freeze(value);
+  };
+
+  test('returns a sanitized copy and leaves a frozen input as it is', () => {
+    const input = freeze({ data: [{ x: ['<18'] }] });
+
+    expect(sanitizeJson(input)).toEqual({ data: [{ x: ['&lt;18'] }] });
+    expect(input).toEqual({ data: [{ x: ['<18'] }] });
+  });
+
+  test('keeps Dates, typed arrays and prototypes, and escapes the strings of class instances', () => {
+    class Title {
+      public text = '<b>';
+    }
+    const date = new Date(0);
+    const values = new Float64Array([1, 2]);
+
+    const result = sanitizeJson({ date, values, title: new Title() });
+
+    expect(result.date).toBe(date);
+    expect(result.values).toBe(values);
+    expect(result.title).toBeInstanceOf(Title);
+    expect(result.title.text).toBe('&lt;b&gt;');
+  });
+
+  test('is used by mapFluentChart without writing into its input', () => {
+    const input = freeze({ data: [{ type: 'bar', x: ['<18'], y: [1] }] });
+
+    expect(mapFluentChart(input).isValid).toBe(true);
+  });
+});

@@ -175,23 +175,26 @@ export const isInvalidValue = (value: any): boolean => {
 
 const MAX_DEPTH = 15;
 export const sanitizeJson = (jsonObject: any, depth: number = 0): any => {
+  if (typeof jsonObject === 'string') {
+    return jsonObject.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
   if (depth > MAX_DEPTH) {
     throw new Error('Maximum json depth exceeded');
   }
-
-  if (typeof jsonObject === 'object' && jsonObject !== null) {
-    for (const key in jsonObject) {
-      if (jsonObject.hasOwnProperty(key)) {
-        if (typeof jsonObject[key] === 'string') {
-          jsonObject[key] = jsonObject[key].replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        } else {
-          jsonObject[key] = sanitizeJson(jsonObject[key], depth + 1);
-        }
-      }
-    }
+  if (Array.isArray(jsonObject)) {
+    return jsonObject.map(item => sanitizeJson(item, depth + 1));
   }
-
-  return jsonObject;
+  // Typed arrays hold no strings. An object without own keys, like a Date, has nothing to escape.
+  if (
+    typeof jsonObject !== 'object' ||
+    jsonObject === null ||
+    isTypedArray(jsonObject) ||
+    !Object.keys(jsonObject).length
+  ) {
+    return jsonObject;
+  }
+  const entries = Object.entries(jsonObject).map(([key, value]) => [key, sanitizeJson(value, depth + 1)]);
+  return Object.setPrototypeOf(Object.fromEntries(entries), Object.getPrototypeOf(jsonObject));
 };
 
 export function isTypedArray(a: any): boolean {
@@ -476,7 +479,7 @@ const getValidTraces = (dataArr: Data[], layout: Partial<Layout> | undefined) =>
 
 export const mapFluentChart = (input: any): OutputChartType => {
   try {
-    sanitizeJson(input);
+    input = sanitizeJson(input);
   } catch (error) {
     return { isValid: false, errorMessage: `Invalid JSON: ${error}` };
   }
