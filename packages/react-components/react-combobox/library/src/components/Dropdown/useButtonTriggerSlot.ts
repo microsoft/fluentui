@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { Escape } from '@fluentui/keyboard-keys';
 import { useTimeout, mergeCallbacks } from '@fluentui/react-utilities';
 import type { Slot, ExtractSlotProps, SlotComponentType } from '@fluentui/react-utilities';
 import type { ActiveDescendantImperativeRef } from '@fluentui/react-aria';
@@ -34,13 +35,14 @@ export function useButtonTriggerSlot(
 
   // jump to matching option based on typing
   const searchString = React.useRef('');
-  const [setKeyTimeout, clearKeyTimeout] = useTimeout();
+  const [setKeyTimeout] = useTimeout();
+  const searchOnOpen = React.useRef(false);
 
   const moveToNextMatchingOption = (
     matcher: (optionText: string) => boolean,
-    opt: { startFromNext: boolean } = { startFromNext: false },
+    opt: { startFromNext: boolean; startFromFirst: boolean },
   ) => {
-    const { startFromNext } = opt;
+    const { startFromNext, startFromFirst } = opt;
     const isMatch = (id: string) => {
       const option = getOptionById(id);
       return !!option && matcher(option.text);
@@ -48,7 +50,9 @@ export function useButtonTriggerSlot(
 
     return (
       activeDescendantController.find(isMatch, {
-        startFrom: startFromNext
+        startFrom: startFromFirst
+          ? undefined
+          : startFromNext
           ? activeDescendantController.next({ passive: true })
           : activeDescendantController.active(),
       }) ||
@@ -57,7 +61,7 @@ export function useButtonTriggerSlot(
     );
   };
 
-  const moveToNextMatchingOptionWithSameCharacterHandling = () => {
+  const moveToNextMatchingOptionWithSameCharacterHandling = (startFromFirst = false) => {
     if (
       moveToNextMatchingOption(
         optionText => {
@@ -66,10 +70,11 @@ export function useButtonTriggerSlot(
         {
           // Slowly pressing the same key will cycle through options
           startFromNext: searchString.current.length === 1,
+          startFromFirst,
         },
       )
     ) {
-      return;
+      return true;
     }
 
     // if there are no direct matches, check if the search is all the same letter, e.g. "aaa"
@@ -82,33 +87,57 @@ export function useButtonTriggerSlot(
         {
           // if the search is all the same letter, cycle through options starting with that letter
           startFromNext: true,
+          startFromFirst,
         },
       )
     ) {
-      return;
+      return true;
     }
 
-    activeDescendantController.blur();
+    return false;
+  };
+
+  // Opening the list moves the active option to the selected or the first one, so the search has to run after that
+  React.useEffect(() => {
+    if (open && searchOnOpen.current) {
+      searchOnOpen.current = false;
+      moveToNextMatchingOptionWithSameCharacterHandling(true);
+    }
+  });
+
+  // The app can refuse to open the list, or open it later. A click or a blur in between has nothing to do with the letter
+  const cancelSearchOnOpen = () => {
+    searchOnOpen.current = false;
   };
 
   const onTriggerKeyDown = (ev: React.KeyboardEvent<HTMLButtonElement>) => {
-    // clear timeout, if it exists
-    clearKeyTimeout();
+    const action = getDropdownActionFromKey(ev, { open });
+    const isSearchPending = searchOnOpen.current;
+    // Escape does nothing on a closed list, but it still cancels a waiting letter
+    if (action !== 'None' || ev.key === Escape) {
+      cancelSearchOnOpen();
+    }
 
     // if the key was a char key, update search string
-    if (getDropdownActionFromKey(ev) === 'Type') {
+    if (action === 'Type') {
+      // letters that were typed before the list was closed don't count
+      if (!open && !isSearchPending) {
+        searchString.current = '';
+      }
+
       // update search string
       searchString.current += ev.key.toLowerCase();
       setKeyTimeout(() => {
         searchString.current = '';
+        searchOnOpen.current = false;
       }, 500);
 
-      if (open) {
-        moveToNextMatchingOptionWithSameCharacterHandling();
+      if (!open) {
+        searchOnOpen.current = true;
+        setOpen(ev, true);
+      } else if (!moveToNextMatchingOptionWithSameCharacterHandling()) {
+        activeDescendantController.blur();
       }
-
-      // update state
-      !open && setOpen(ev, true);
     }
   };
 
@@ -120,6 +149,10 @@ export function useButtonTriggerSlot(
   });
   // eslint-disable-next-line react-hooks/immutability, react-hooks/refs
   trigger.onKeyDown = mergeCallbacks(onTriggerKeyDown, trigger.onKeyDown);
+  // eslint-disable-next-line react-hooks/immutability, react-hooks/refs
+  trigger.onClick = mergeCallbacks(trigger.onClick, cancelSearchOnOpen);
+  // eslint-disable-next-line react-hooks/immutability, react-hooks/refs
+  trigger.onBlur = mergeCallbacks(trigger.onBlur, cancelSearchOnOpen);
 
   return trigger;
 }

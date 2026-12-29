@@ -630,6 +630,148 @@ describe('Dropdown', () => {
     expect(combobox.getAttribute('aria-activedescendant')).toEqual(getByText('Green').id);
   });
 
+  it.each([
+    ['the matching option', 'm', undefined, 'Mango'],
+    ['the first of two matching options', 'a', undefined, 'Apple'],
+    ['the match of several letters', 'apr', undefined, 'Apricot'],
+    ['the first match, also when it is selected', 'a', 'Apple', 'Apple'],
+    ['the first match before the selected option', 'a', 'Apricot', 'Apple'],
+    ['the selected option when it is the only match', 'm', 'Mango', 'Mango'],
+    ['the first option when nothing matches', 'x', undefined, 'Apple'],
+    ['the selected option when nothing matches', 'x', 'Banana', 'Banana'],
+  ])('should open on typing with %s active', (_, keys, selected, expected) => {
+    const onOpenChange = jest.fn();
+    const onOptionSelect = jest.fn();
+    const { getByRole } = render(
+      <Dropdown
+        defaultSelectedOptions={selected ? [selected] : []}
+        onOpenChange={onOpenChange}
+        onOptionSelect={onOptionSelect}
+      >
+        <Option>Apple</Option>
+        <Option>Apricot</Option>
+        <Option>Banana</Option>
+        <Option>Mango</Option>
+      </Dropdown>,
+    );
+
+    userEvent.tab();
+    userEvent.keyboard(keys);
+
+    expect(getByRole('combobox').getAttribute('aria-activedescendant')).toEqual(
+      getByRole('option', { name: expected }).id,
+    );
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+    expect(onOptionSelect).not.toHaveBeenCalled();
+  });
+
+  it('should open a multiselect dropdown on typing with the first match active', () => {
+    const { getByRole } = render(
+      <Dropdown multiselect defaultSelectedOptions={['Apple']}>
+        <Option>Apple</Option>
+        <Option>Apricot</Option>
+      </Dropdown>,
+    );
+
+    userEvent.tab();
+    userEvent.keyboard('a');
+
+    expect(getByRole('combobox').getAttribute('aria-activedescendant')).toEqual(
+      getByRole('menuitemcheckbox', { name: 'Apple' }).id,
+    );
+  });
+
+  it('should forget the typed letters after a while, also when an arrow key was pressed', () => {
+    jest.useFakeTimers();
+    const { getByRole } = render(
+      <Dropdown>
+        <Option>Apple</Option>
+        <Option>Banana</Option>
+        <Option>Mango</Option>
+      </Dropdown>,
+    );
+
+    userEvent.click(getByRole('combobox'));
+    userEvent.keyboard('m{ArrowDown}');
+    act(() => {
+      jest.advanceTimersByTime(600);
+    });
+    userEvent.keyboard('b');
+
+    expect(getByRole('combobox').getAttribute('aria-activedescendant')).toEqual(
+      getByRole('option', { name: 'Banana' }).id,
+    );
+    jest.useRealTimers();
+  });
+
+  it('should not add to the letters typed before the list was closed', () => {
+    const { getByRole } = render(
+      <Dropdown>
+        <Option>Apple</Option>
+        <Option>Banana</Option>
+        <Option>Mango</Option>
+      </Dropdown>,
+    );
+
+    userEvent.tab();
+    userEvent.keyboard('m{esc}b');
+
+    expect(getByRole('combobox').getAttribute('aria-activedescendant')).toEqual(
+      getByRole('option', { name: 'Banana' }).id,
+    );
+  });
+
+  describe('typing on a closed dropdown whose open state is controlled', () => {
+    let commit: () => void;
+
+    // Opens only when the test calls `commit`
+    const ControlledDropdown = () => {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <Dropdown
+          open={open}
+          defaultSelectedOptions={['Banana']}
+          onOpenChange={(_, data) => {
+            commit = () => setOpen(data.open);
+          }}
+        >
+          <Option>Apple</Option>
+          <Option>Banana</Option>
+          <Option>Mango</Option>
+        </Dropdown>
+      );
+    };
+
+    it.each([
+      ['a click', (trigger: HTMLElement) => userEvent.click(trigger)],
+      ['the focus moves', (trigger: HTMLElement) => act(() => trigger.blur())],
+      ['Escape', () => userEvent.keyboard('{esc}')],
+    ])('should forget the letter when the list did not open before %s', (_, interact) => {
+      const { getByRole } = render(<ControlledDropdown />);
+      const trigger = getByRole('combobox');
+
+      userEvent.tab();
+      userEvent.keyboard('m');
+      const open = commit;
+      interact(trigger);
+      act(() => open());
+
+      expect(trigger.getAttribute('aria-activedescendant')).toEqual(getByRole('option', { name: 'Banana' }).id);
+    });
+
+    it.each(['{shift}', '{home}'])('should keep the letter when %s is pressed before the list opens', key => {
+      const { getByRole } = render(<ControlledDropdown />);
+
+      userEvent.tab();
+      userEvent.keyboard(`m${key}`);
+      act(() => commit());
+
+      expect(getByRole('combobox').getAttribute('aria-activedescendant')).toEqual(
+        getByRole('option', { name: 'Mango' }).id,
+      );
+    });
+  });
+
   it('should clear active option when typing a string with no matches', () => {
     const { getByRole, getByText } = render(
       <Dropdown>
