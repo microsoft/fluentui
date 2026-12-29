@@ -93,7 +93,7 @@ describe('useTeachingPopoverHeader_unstable', () => {
     expect(focus).toHaveBeenCalledTimes(1);
   });
 
-  it('dismissButton.onClick skips setOpen when ev.defaultPrevented is true (but still focuses triggerRef)', () => {
+  it('dismissButton.onClick skips setOpen and focus restoration when ev.defaultPrevented is true', () => {
     const ref = React.createRef<HTMLDivElement>();
     const setOpen = jest.fn();
     const focus = jest.fn();
@@ -105,7 +105,69 @@ describe('useTeachingPopoverHeader_unstable', () => {
     const ev = { defaultPrevented: true } as unknown as React.MouseEvent<HTMLButtonElement>;
     result.current.dismissButton?.onClick?.(ev);
     expect(setOpen).not.toHaveBeenCalled();
+    expect(focus).not.toHaveBeenCalled();
+  });
+
+  it('dismissButton.onClick does not throw when triggerRef is empty', () => {
+    const ref = React.createRef<HTMLDivElement>();
+    const setOpen = jest.fn();
+    const { result } = renderHook(() => useTeachingPopoverHeader_unstable({}, ref), {
+      wrapper: makeWrapper({ setOpen, triggerRef: { current: null } }),
+    });
+    const ev = { defaultPrevented: false } as unknown as React.MouseEvent<HTMLButtonElement>;
+    expect(() => result.current.dismissButton?.onClick?.(ev)).not.toThrow();
+    expect(setOpen).toHaveBeenCalledWith(ev, false);
+  });
+
+  it('merges a user dismissButton.onClick with the default dismiss, calling the user handler first', () => {
+    const ref = React.createRef<HTMLDivElement>();
+    const calls: string[] = [];
+    const setOpen = jest.fn(() => calls.push('setOpen'));
+    const onClick = jest.fn(() => calls.push('onClick'));
+    const focus = jest.fn();
+    const triggerRef = { current: { focus } as unknown as HTMLElement } as React.RefObject<HTMLElement>;
+    const { result } = renderHook(() => useTeachingPopoverHeader_unstable({ dismissButton: { onClick } }, ref), {
+      wrapper: makeWrapper({ setOpen, triggerRef }),
+    });
+    const ev = { defaultPrevented: false } as unknown as React.MouseEvent<HTMLButtonElement>;
+    result.current.dismissButton?.onClick?.(ev);
+    expect(onClick).toHaveBeenCalledWith(ev);
+    expect(calls).toEqual(['onClick', 'setOpen']);
     expect(focus).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a user dismissButton.onClick prevent the dismiss and focus restoration', () => {
+    const ref = React.createRef<HTMLDivElement>();
+    const setOpen = jest.fn();
+    const focus = jest.fn();
+    const triggerRef = { current: { focus } as unknown as HTMLElement } as React.RefObject<HTMLElement>;
+    const onClick = (e: React.MouseEvent<HTMLButtonElement>) => e.preventDefault();
+    const { result } = renderHook(() => useTeachingPopoverHeader_unstable({ dismissButton: { onClick } }, ref), {
+      wrapper: makeWrapper({ setOpen, triggerRef }),
+    });
+    const ev = {
+      defaultPrevented: false,
+      preventDefault() {
+        ev.defaultPrevented = true;
+      },
+    };
+    result.current.dismissButton?.onClick?.(ev as unknown as React.MouseEvent<HTMLButtonElement>);
+    expect(setOpen).not.toHaveBeenCalled();
+    expect(focus).not.toHaveBeenCalled();
+  });
+
+  it('dismissButton defaults to type="button" and honors a user-provided type', () => {
+    const ref = React.createRef<HTMLDivElement>();
+    const { result: defaultResult } = renderHook(() => useTeachingPopoverHeader_unstable({}, ref), {
+      wrapper: makeWrapper(),
+    });
+    expect(defaultResult.current.dismissButton?.type).toBe('button');
+
+    const { result: customResult } = renderHook(
+      () => useTeachingPopoverHeader_unstable({ dismissButton: { type: 'submit' } }, ref),
+      { wrapper: makeWrapper() },
+    );
+    expect(customResult.current.dismissButton?.type).toBe('submit');
   });
 
   it.each([undefined, 'brand', 'inverted'] as const)(
