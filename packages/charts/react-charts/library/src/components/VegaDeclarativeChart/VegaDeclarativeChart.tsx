@@ -465,7 +465,9 @@ export const VegaDeclarativeChart = React.forwardRef<HTMLDivElement, VegaDeclara
 
         // The first view is transformed first so that the shared legend and the other views reuse its colors
         const viewColorMap: ColorMapRef = { current: colorMap.current, resolved: new Map() };
-        const firstChart = renderSingleChart(viewSpecs[0], viewColorMap, isDarkTheme, interactiveCommonProps);
+        // Transforms can replace encodings (e.g. conditional colors), so the legend keeps the original ones
+        const firstSpec = { ...viewSpecs[0], encoding: { ...viewSpecs[0].encoding } };
+        const firstChart = renderSingleChart(firstSpec, viewColorMap, isDarkTheme, interactiveCommonProps);
         const sharedLegendProps = getVegaLiteLegendsProps(viewSpecs[0], viewColorMap, isDarkTheme);
 
         return (

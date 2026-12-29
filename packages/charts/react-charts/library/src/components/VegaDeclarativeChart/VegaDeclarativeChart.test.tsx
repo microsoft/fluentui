@@ -1593,6 +1593,27 @@ describe('VegaDeclarativeChart - custom color ranges', () => {
     expect(getStyles('path[role="option"]')).toEqual([...mixed, ...mixed]);
   });
 
+  it('does not show conditional colors of the first concatenated view in the shared legend', () => {
+    const encoding = { x: field('x', 'nominal'), y: field('v', 'quantitative') };
+    const color = { condition: { test: 'datum.v > 1', value: '#aa0000' }, value: '#0000aa' };
+    const vegaLiteSpec = {
+      data: {
+        values: [
+          { x: 'A', v: 1 },
+          { x: 'B', v: 2 },
+        ],
+      },
+      hconcat: [
+        { mark: 'bar', encoding: { ...encoding, color } },
+        { mark: 'bar', encoding },
+      ],
+    } as unknown as VegaLiteSpec;
+    const { container } = render(<VegaDeclarativeChart chartSchema={{ vegaLiteSpec }} />);
+
+    expect(getFills(container)).toEqual(expect.arrayContaining(['#aa0000', '#0000aa']));
+    expect(container.querySelectorAll('button[role="option"]')).toHaveLength(0);
+  });
+
   it.each([
     ['nominal', field('x', 'nominal')],
     ['quantitative', field('v', 'quantitative')],
