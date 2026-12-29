@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "Fix overlapping numeric and date histogram bars while preserving other chart modes.",
+  "packageName": "@fluentui/react-charts",
+  "email": "paulmardling@microsoft.com"
+}
