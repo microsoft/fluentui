@@ -25,6 +25,12 @@ export const createActiveDescendantChangeEvent = (
     detail,
   });
 
+/**
+ * An option can have an id that is not valid in an `#id` selector, for example one that starts with a number.
+ */
+const findById = (listbox: HTMLElement | null, id: string | null) =>
+  id ? listbox?.querySelector<HTMLElement>(`[id="${id.replace(/["\\]/g, '\\$&')}"]`) : null;
+
 export function useActiveDescendant<TActiveParentElement extends HTMLElement, TListboxElement extends HTMLElement>(
   options: ActiveDescendantOptions,
 ): UseActiveDescendantReturn<TActiveParentElement, TListboxElement> {
@@ -71,7 +77,7 @@ export function useActiveDescendant<TActiveParentElement extends HTMLElement, TL
 
   // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const getActiveDescendant = React.useCallback(() => {
-    return listboxRef.current?.querySelector<HTMLElement>(`#${activeIdRef.current}`);
+    return findById(listboxRef.current, activeIdRef.current);
   }, [listboxRef]);
 
   const setShouldShowFocusVisibleAttribute = React.useCallback(
@@ -185,7 +191,7 @@ export function useActiveDescendant<TActiveParentElement extends HTMLElement, TL
           return;
         }
 
-        const target = listboxRef.current.querySelector<HTMLElement>(`#${id}`);
+        const target = findById(listboxRef.current, id);
         if (target) {
           focusActiveDescendant(target);
         }
@@ -195,7 +201,7 @@ export function useActiveDescendant<TActiveParentElement extends HTMLElement, TL
           return;
         }
 
-        const target = listboxRef.current.querySelector<HTMLElement>(`#${lastActiveIdRef.current}`);
+        const target = findById(listboxRef.current, lastActiveIdRef.current);
         if (target) {
           focusActiveDescendant(target);
           return true;
