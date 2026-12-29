@@ -68,6 +68,10 @@ function useMultipleSelection(params: Omit<SelectionHookParams, 'selectionMode'>
     },
     isSelected: itemId => selected.has(itemId),
     toggleAllItems: (event, itemIds) => {
+      if (itemIds.length === 0) {
+        return;
+      }
+
       const allItemsSelected = itemIds.every(itemId => selected.has(itemId));
       const nextSelectedItems = new Set(selected);
       if (allItemsSelected) {
