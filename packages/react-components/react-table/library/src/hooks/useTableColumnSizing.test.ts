@@ -1,7 +1,9 @@
+import * as React from 'react';
 import type { RenderHookResult } from '@testing-library/react-hooks';
 import { renderHook } from '@testing-library/react-hooks';
 import { useTableColumnSizing_unstable as useTableColumnSizing } from './useTableColumnSizing';
 import { createTableColumn } from './createColumn';
+import { useTableColumnSizingBase } from './useColumnSizingFeature';
 import { mockTableState } from '../testing/mockTableState';
 import type { TableFeaturesState } from './types';
 
@@ -124,5 +126,26 @@ describe('useTableColumnSizing', () => {
         },
       }
     `);
+  });
+
+  const classNameOf = (aside: unknown) =>
+    React.isValidElement<{ className?: string }>(aside) ? aside.props.className : 'no handle';
+
+  it('gives the class of the last column only to the handle of the last column', () => {
+    const columns = [createTableColumn({ columnId: 1 }), createTableColumn({ columnId: 2 })];
+    const { result } = renderHook(() => useTableColumnSizing({ autoFitColumns: false })(mockTableState({ columns })));
+    const { getTableHeaderCellProps } = result.current.columnSizing_unstable;
+
+    expect(classNameOf(getTableHeaderCellProps(1).aside)).toBeUndefined();
+    expect(classNameOf(getTableHeaderCellProps(2).aside)).toEqual(expect.any(String));
+  });
+
+  it('renders the handle of the last column without a class in the base plugin', () => {
+    const columns = [createTableColumn({ columnId: 1 }), createTableColumn({ columnId: 2 })];
+    const { result } = renderHook(() =>
+      useTableColumnSizingBase({ autoFitColumns: false })(mockTableState({ columns })),
+    );
+
+    expect(classNameOf(result.current.columnSizing_unstable.getTableHeaderCellProps(2).aside)).toBeUndefined();
   });
 });

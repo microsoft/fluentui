@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: keep the resize handle of the last column inside the column, so it is 8px wide and adds no horizontal scroll",
+  "packageName": "@fluentui/react-table",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

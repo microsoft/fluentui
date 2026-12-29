@@ -53,6 +53,28 @@ const useStyles = makeStyles({
 });
 
 /**
+ * Styles for the handle of the last column. The last column has no neighbor to share the handle with, so the handle
+ * stays inside the column, with its line on the end edge of the column, and does not add to a scroll range.
+ */
+const useLastColumnStyles = makeStyles({
+  root: {
+    width: tokens.spacingHorizontalS,
+    margin: 0,
+
+    '::after': {
+      left: 'auto',
+      right: 0,
+    },
+  },
+});
+
+/**
+ * Class name for the handle of the last column. Internal: used by the column sizing hook and not exported
+ * from the package.
+ */
+export const useTableResizeHandleLastColumnClassName = (): string => useLastColumnStyles().root;
+
+/**
  * Apply styling to the TableResizeHandle slots based on the state
  */
 export const useTableResizeHandleStyles_unstable = (state: TableResizeHandleState): TableResizeHandleState => {
