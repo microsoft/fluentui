@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { FunnelChart } from './FunnelChart';
 import { DataVizPalette, getColorFromToken } from '../../utilities/colors';
 
@@ -61,6 +61,44 @@ describe('FunnelChart', () => {
     );
 
     expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
+  });
+
+  describe('arrow keys', () => {
+    beforeEach(() => {
+      // Tabster only moves in a page that has a size
+      jest.spyOn(document.body, 'getBoundingClientRect').mockReturnValue({ width: 400, height: 300 } as DOMRect);
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+      jest.restoreAllMocks();
+    });
+
+    it('moves the focus through the stages with both pairs of arrow keys, around at the ends', async () => {
+      render(<FunnelChart data={basicData} chartTitle="Test Funnel Chart" width={400} height={300} />);
+      act(() => {
+        jest.runOnlyPendingTimers();
+      });
+      const stages = screen.getAllByRole('option');
+      const last = basicData.length - 1;
+      const steps: [string, number][] = [
+        ['ArrowDown', 1],
+        ['ArrowRight', 2],
+        ['ArrowUp', 1],
+        ['ArrowLeft', 0],
+        ['ArrowUp', last],
+        ['ArrowDown', 0],
+      ];
+
+      act(() => stages[0].focus());
+      for (const [key, index] of steps) {
+        await act(async () => {
+          fireEvent.keyDown(document.activeElement!, { key });
+        });
+        expect(document.activeElement).toBe(stages[index]);
+      }
+    });
   });
 
   it('hides legend when hideLegend is true', () => {

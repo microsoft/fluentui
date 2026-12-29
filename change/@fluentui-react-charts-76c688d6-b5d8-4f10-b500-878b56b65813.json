@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: use both pairs of arrow keys to move between the bars of GanttChart and VerticalStackedBarChart and the stages of FunnelChart",
+  "packageName": "@fluentui/react-charts",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

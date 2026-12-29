@@ -833,6 +833,76 @@ describe.skip('Vertical Stacked Bar Chart - axe-core', () => {
   }, 10000);
 });
 
+describe('VerticalStackedBarChart - arrow keys', () => {
+  beforeEach(sharedBeforeEach);
+  afterEach(() => {
+    sharedAfterEach();
+    jest.restoreAllMocks();
+  });
+
+  it.each([
+    ['the stacks', true, 'g[role="listbox"][tabindex="0"]'],
+    ['the bars of a stack', false, 'rect[role="option"]'],
+  ])('should move the focus between %s with both pairs of arrow keys', async (_, isCalloutForStack, selector) => {
+    const { container } = render(
+      <VerticalStackedBarChart data={chartPointsVSBC} isCalloutForStack={isCalloutForStack} />,
+    );
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    const stops = Array.from(container.querySelectorAll<SVGElement>(selector));
+    expect(stops.length).toBeGreaterThan(1);
+
+    act(() => stops[0].focus());
+    for (const [key, index] of [
+      ['ArrowRight', 1],
+      ['ArrowLeft', 0],
+      ['ArrowDown', 1],
+      ['ArrowUp', 0],
+    ] as const) {
+      await act(async () => {
+        fireEvent.keyDown(document.activeElement!, { key });
+      });
+      expect(document.activeElement).toBe(stops[index]);
+    }
+  });
+
+  it('should move the focus from the last bar to the points of a line and to an annotation', async () => {
+    // jsdom has no layout, and Tabster takes an HTML element without an offsetParent for hidden
+    jest.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(document.body);
+    const data = chartPointsVSBC.map((point, index) => ({
+      ...point,
+      lineData: [{ legend: 'Line', y: 10 + index, color: '#107c10' }],
+    }));
+    const { container, getByRole } = render(
+      <VerticalStackedBarChart
+        data={data}
+        annotations={[{ id: 'note', text: 'Note', coordinates: { type: 'relative', x: 0.5, y: 0.5 } }]}
+      />,
+    );
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    const bars = Array.from(container.querySelectorAll<SVGRectElement>('rect[role="option"]'));
+    const points = Array.from(container.querySelectorAll<SVGCircleElement>('circle[role="option"]'));
+    const press = async (key: string) => {
+      await act(async () => {
+        fireEvent.keyDown(document.activeElement!, { key });
+      });
+    };
+
+    act(() => bars[bars.length - 1].focus());
+    await press('ArrowDown');
+    expect(document.activeElement).toBe(points[0]);
+
+    act(() => points[points.length - 1].focus());
+    await press('ArrowDown');
+    expect(document.activeElement).toBe(getByRole('note'));
+    await press('ArrowUp');
+    expect(document.activeElement).toBe(points[points.length - 1]);
+  });
+});
+
 describe('VerticalStackedBarChart snapShot testing', () => {
   beforeEach(sharedBeforeEach);
 

@@ -13,7 +13,6 @@ import {
 import { useId } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
 import { tokens } from '@fluentui/react-theme';
-import { useArrowNavigationGroup } from '@fluentui/react-tabster';
 import type {
   AccessibilityProps,
   ChildProps,
@@ -95,7 +94,6 @@ export const VerticalStackedBarChart: React.FunctionComponent<VerticalStackedBar
     data: VerticalStackedChartProps[],
   ) => _getLineLegends(data);
   const _emptyChartId: string = useId('_VSBC_empty');
-  const _arrowNavigationAttributes = useArrowNavigationGroup({ axis: 'vertical', circular: true });
   let _points: VerticalStackedChartProps[] = [];
   let _dataset: VerticalStackedBarDataPoint[];
   let _xAxisLabels: string[] = [];
@@ -1405,7 +1403,7 @@ export const VerticalStackedBarChart: React.FunctionComponent<VerticalStackedBar
         children={(props: ChildProps) => {
           return (
             <>
-              <g {..._arrowNavigationAttributes}>{_bars}</g>
+              <g>{_bars}</g>
               <g>
                 {_isHavingLines &&
                   _createLines(
