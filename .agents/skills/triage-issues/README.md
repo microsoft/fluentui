@@ -126,6 +126,7 @@ selected issue in `plan.json`:
     "reason": "The reported failure requires VoiceOver; headless Chrome cannot observe it."
   },
   "needs_human_followup": ["Accessibility owner: verify the reported VoiceOver behavior."],
+  "triage_blockers": [],
   "actions": [
     {
       "kind": "add_label",
@@ -142,7 +143,7 @@ selected issue in `plan.json`:
     {
       "kind": "remove_label",
       "value": "Needs: Triage :mag:",
-      "evidence": "Remove only after routing is verified and the VoiceOver follow-up is resolved.",
+      "evidence": "Classification is supported by DOM evidence; remove after routing verifies. VoiceOver validation is downstream work.",
       "independent": false
     }
   ]
@@ -153,22 +154,31 @@ This is the added portion of one issue, not a complete plan. Other action kinds:
 `remove_label`, `comment` (value is the exact public-safe draft), `close` (no value), and
 `convert` (value is the intended category, reported as unsupported). The current public API
 does not expose issue-to-Discussion conversion; a maintainer must do it in GitHub's UI.
-Questions retain triage and are not closed as a substitute.
+Questions can finish triage after classification and routing; conversion remains a named
+maintainer follow-up, never a substitute closure or a planned unsupported write.
 
 Every action needs evidence and an `independent` flag. Evidence must name the actual policy,
 source, search or browser observation supporting the decision, not just assert approval.
 Classification follows the skill's existing tree; this helper does not replace judgment or
 verify that prose claims are true. Unknown labels and unverified individual assignees are skipped.
-`needs_human_followup` contains concrete reasons and the next owner, not a boolean. Any follow-up
-blocks closure, resolution labels and triage removal. A `needs-human-review` label blocks all writes.
+`needs_human_followup` contains downstream work and its next owner, not a boolean. It blocks
+dependent actions, closure and resolution labels, but not triage removal after classification
+and routing are complete. Put unfinished classification or ownership decisions in
+`triage_blockers`; every new plan must include this list, even when empty. These blockers and
+failed/skipped planned edits prevent triage removal. A `needs-human-review` label blocks all writes.
+For compatibility, plans without `triage_blockers` retain the old follow-up gating. Review and
+approve any changed completion criteria before resuming an old plan; do not silently empty its
+follow-ups, replace its original baseline or erase saved comment progress.
 
 When CODEOWNERS names only teams, keep `assignees` empty and record the owning team in `owner_team`,
 not `needs_human_followup`. A verified component or product label is sufficient routing. The helper
 permits team-routed triage removal only after such a label is present and verified against the live
-label list, including labels successfully applied earlier in the run. Without it, or with any other
-follow-up, retain triage and explain why. Teams are still rejected as individual assignees. Report
+label list, including labels successfully applied earlier in the run. Without verified routing,
+retain triage and explain why. Teams are still rejected as individual assignees. Report
 "routed to @microsoft/cxe-prg via `Component: X`" with the actual team and label. In the example above,
-the independent labels can apply, but the VoiceOver follow-up keeps triage.
+the DOM-supported classification and routing allow triage removal; VoiceOver verification remains
+with the accessibility owner. If the missing AT evidence prevents classification instead, record
+that specific decision in `triage_blockers`.
 
 Every bug with an allowlisted repro URL or behavior a hosted Storybook story can show is a validation
 candidate unless headless Chrome cannot observe it. Unattended runs validate every candidate.
@@ -184,7 +194,9 @@ allowlist before starting a browser; that is `cannot_determine` with a follow-up
 open the link another way. Unsupported requirements that
 prevent an attempt are `cannot_determine`, not `does_not_repro`. Use `not_selected` with a reason
 when a bug meets a skip reason above, or for non-bugs. An interactive operator declining candidate
-validation is an unattempted `cannot_determine` with a follow-up. Unattended `does_not_repro` cannot
+validation is an unattempted `cannot_determine` with a follow-up. An inconclusive capture does not
+itself mean classification and routing are incomplete; record a blocker only when the evidence
+gap prevents a supported disposition. Unattended `does_not_repro` cannot
 close or apply `Resolution: Can't Repro`, and must retain triage for a human.
 Do not add `Needs: Author Feedback` for unattended non-repros: `.github/policies/botRules.yml`
 removes triage when that label is added. The helper rejects that action for unattended non-repros.
@@ -193,7 +205,7 @@ still requires follow-up. Keep evidence through the job's retention period and i
 job-artifact link when available. Never imply local screenshots were attached to GitHub.
 
 For `repros` and `does_not_repro`, draft a public outcome with the existing `comment` action and
-`independent: true`, even when another follow-up keeps triage. Include browser, viewport, public URL,
+`independent: true`, even when a separate triage blocker remains. Include browser, viewport, public URL,
 steps run and observed behavior. Confirm observed bugs without promising a fix or date. For a
 non-repro, neutrally say the steps did not show the problem and ask for more detail or a minimal
 repro. For `cannot_determine` due to tool limits, post no validation comment; summarize the limit
@@ -204,6 +216,40 @@ The Step 6 summary must list each issue's validation result and reason (or skip 
 and short evidence description, link to any posted outcome comment (or why none was posted), routed
 team and label, and remaining follow-ups with their next owners. Keep local artifact paths in the
 private run log, not public output.
+
+## Label lifecycle and follow-up
+
+The approved `apply` step updates labels according to the supported findings and reads each
+edit back from GitHub. It does not merely leave recommendations, but it also does not watch
+issues or reconcile labels automatically after the process exits.
+
+Report reproduction, GitHub edits and triage completion separately. For example:
+
+> Reproduction: observed in Chrome; screen-reader output was not tested.
+> GitHub changes: `Area: Accessibility` added, `smhigley` assigned and `Needs: Triage :mag:`
+> removed; all three edits verified.
+> Triage: complete; the bug disposition and ownership are established.
+> Downstream follow-up: the accessibility owner must confirm required `v-a11y` board
+> placement and perform the remaining screen-reader check. Neither requires repeat
+> triage or another triage-label update.
+
+`Needs: Triage :mag:` means classification/routing is unfinished, not that an issue has
+pending work. Every new plan with `triage_blockers: []` must include its removal, last, after
+the other required edits. Board/backlog placement, Teams notices, specialist checks after an
+established disposition, and fixing the bug remain named downstream work. If the prescribed
+individual is unavailable, verified CODEOWNERS team routing can complete the hand-off instead;
+an actual planned assignment rejection still blocks removal until the plan is reviewed.
+
+Each issue result reports `triage_status: complete` only when no triage blocker remains and
+label removal was verified or already applied; otherwise it reports `incomplete`. This is separate from the batch's
+`followup` status and exit code 1, which can still mean all issues were triaged but downstream
+work remains. Unfinished decisions, routing failures, unsupported/skipped/failed edits,
+unverified writes and human-review holds are not successful triage.
+
+The helper does not watch for changes after it exits. Follow-up completion does not put an
+already-triaged issue back in the queue. A maintainer or authorized later run can finish
+genuinely incomplete triage after checking new evidence and the existing stale-state guards.
+Preserve original issue/event baselines and helper-managed comment progress on resume.
 
 ## Applying and resuming
 
@@ -291,7 +337,9 @@ Supported closures need a verified explanation and resolution label first. Triag
 last, so earlier failed work keeps an issue visible. The helper does not perform board/backlog
 updates, Teams notifications, GitHub Discussion conversions or report-comment publication.
 Put required but unavailable policy actions in `needs_human_followup` with the responsible
-maintainer and retain triage rather than substituting actions or treating them as optional.
+maintainer. They remain required downstream work, but do not retain the triage label once
+classification and routing are complete. Do not plan an unsupported helper action for an
+external follow-up; unsupported planned edits block removal.
 
 ## Verification
 
@@ -312,7 +360,8 @@ task-issue authorization before validation and writes, reordered arguments and l
 the complete daily task body (including the skill file path), mutable embedded-call options,
 interactive approval and hostile content, task/identity/permission failures, uncertain repros and
 human holds, unsupported conversion, readback failures, lost responses, concurrent changes,
-idempotent resumes, team-only routing with verified labels and other follow-ups, rejection of team
+idempotent resumes, completed triage with downstream follow-ups, explicit triage blockers and
+legacy-plan compatibility, team-only routing with verified labels, rejection of team
 assignees, independent validation comments and the unattended author-feedback guard, the comment
 footer, deferral of issues waiting on others and the repro URL
 allowlist. Real browser installation, real GitHub writes and discovery by a freshly
