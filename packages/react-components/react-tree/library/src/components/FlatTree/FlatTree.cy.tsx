@@ -3,12 +3,7 @@ import { mount as mountBase } from '@fluentui/scripts-cypress';
 import { FluentProvider } from '@fluentui/react-provider';
 import { teamsLightTheme } from '@fluentui/react-theme';
 import type { ForwardRefComponent, JSXElement } from '@fluentui/react-utilities';
-import type {
-  TreeItemValue,
-  FlatTreeProps,
-  HeadlessFlatTreeOptions,
-  TreeItemLayoutBaseProps,
-} from '@fluentui/react-tree';
+import type { TreeItemValue, FlatTreeProps, HeadlessFlatTreeOptions, TreeItemLayoutBaseProps } from '../../index';
 import {
   Tree,
   TreeItem,
@@ -20,7 +15,7 @@ import {
   FlatTreeItem,
   useTreeItemLayoutBase_unstable,
   renderTreeItemLayout_unstable,
-} from '@fluentui/react-tree';
+} from '../../index';
 import { Button } from '@fluentui/react-button';
 import { Avatar } from '@fluentui/react-avatar';
 import { flattenTreeFromElement } from '../../testing/flattenTreeFromElement';

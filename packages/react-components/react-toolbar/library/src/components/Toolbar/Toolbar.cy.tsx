@@ -8,13 +8,7 @@ import { TextBoldRegular } from '@fluentui/react-icons';
 import { TextBoldRegular as TextBoldFont } from '@fluentui/react-icons/lib/fonts';
 import type { JSXElement } from '@fluentui/react-utilities';
 
-import {
-  Toolbar,
-  ToolbarButton,
-  ToolbarDivider,
-  ToolbarToggleButton,
-  ToolbarRadioButton,
-} from '@fluentui/react-toolbar';
+import { Toolbar, ToolbarButton, ToolbarDivider, ToolbarToggleButton, ToolbarRadioButton } from '../../index';
 
 const button = "[type='button']";
 

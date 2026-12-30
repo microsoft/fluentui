@@ -1,4 +1,4 @@
-import { createContext, createContextSelector } from '@fluentui/global-context';
+import { createContext, createContextSelector } from './index';
 import { SYMBOL_NAMESPACE } from './global-context';
 import { SYMBOL_NAMESPACE as CONTEXT_SELECTOR_SYMBOL_NAMESPACE } from './global-context-selector';
 

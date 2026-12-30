@@ -1,12 +1,6 @@
 import * as React from 'react';
 import { mount as mountBase } from '@fluentui/scripts-cypress';
-import {
-  Overflow,
-  OverflowItem,
-  useOverflowMenu,
-  type OverflowProps,
-  type OverflowItemProps,
-} from '@fluentui/react-overflow';
+import { Overflow, OverflowItem, useOverflowMenu, type OverflowProps, type OverflowItemProps } from './index';
 import type { DistributiveOmit } from '@fluentui/react-utilities';
 
 // Disable StrictMode so the probe measures a single mount/commit path.

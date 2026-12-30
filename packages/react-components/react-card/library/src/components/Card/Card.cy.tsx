@@ -12,8 +12,8 @@ import {
   cardHeaderClassNames,
   cardPreviewClassNames,
   CardPreview,
-} from '@fluentui/react-card';
-import type { CardProps, CardOnSelectionChangeEvent } from '@fluentui/react-card';
+} from '../../index';
+import type { CardProps, CardOnSelectionChangeEvent } from '../../index';
 
 const mountFluent = (element: JSXElement) => {
   mount(<FluentProvider theme={webLightTheme}>{element}</FluentProvider>);
