@@ -50,7 +50,9 @@ import {
   getCurveFactory,
   isScatterPolarSeries,
   getDomainPaddingForMarkers,
+  getScatterXDomainExtent,
   isPlottable,
+  isValidDomainValue,
   getRangeForScatterMarkerSize,
   calculateMarkerRadius,
 } from '../../utilities/index';
@@ -150,6 +152,7 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
     let _isXAxisDateType: boolean = false;
     let _isScatterPolar: boolean = false;
     let _points: LineChartDataWithIndex[] = _injectIndexPropertyInLineChartData(props.data.lineChartData);
+    let _axisLines: LineChartPoints[] = [];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let _xAxisScale: any = '';
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -213,6 +216,10 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
       if (_points !== _injectIndexPropertyInLineChartData(props.data.lineChartData) || props.data !== _points) {
         pointsRef.current = _injectIndexPropertyInLineChartData(props.data.lineChartData);
         calloutPointsRef.current = calloutData(pointsRef.current);
+      }
+      // A callout that was open when the data went away has nothing left to point at.
+      if (_isChartEmpty()) {
+        _dismissCallout();
       }
     }, [props.height, props.width, props.data]);
 
@@ -350,7 +357,8 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
       _yScalePrimary = yScalePrimary;
       _yScaleSecondary = yScaleSecondary;
       _renderedColorFillBars = props.colorFillBars ? _createColorFillBars(containerHeight) : [];
-      lines = _createLines(xElement!, containerHeight!);
+      // Without data points there are no lines to draw, but a selected line can still hold the points from before.
+      lines = _isChartEmpty() ? [] : _createLines(xElement!, containerHeight!);
     }
 
     function _handleSingleLegendSelectionAction(lineChartItem: LineChartDataWithIndex | ColorFillBarsProps) {
@@ -1376,13 +1384,15 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
 
     function _createColorFillBars(containerHeight: number) {
       const colorFillBars: JSXElement[] = [];
-      if (isSelectedLegend) {
+      // When the lines are gone, so are their legends. Only a selected color fill bar can hide the others then.
+      const hasSelection = props.data.lineChartData?.length ? isSelectedLegend : selectedColorBarLegend.length > 0;
+      if (hasSelection) {
         _colorFillBars.current = selectedColorBarLegend;
       } else {
         _colorFillBars.current = props.colorFillBars!;
       }
 
-      const yMinMaxValues = findNumericMinMaxOfY(_points);
+      const yMinMaxValues = findNumericMinMaxOfY(_axisLines.length ? _axisLines : _points);
       const FILL_Y_PADDING = 3;
       for (let i = 0; i < _colorFillBars.current.length; i++) {
         const colorFillBar = _colorFillBars.current[i];
@@ -1787,7 +1797,7 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
 
       if (
         areAllColorFillBarLegendsSelected &&
-        ((props.data && props.data.lineChartData!.length === selectedLegendPoints.length) || !props.data)
+        ((props.data && (props.data.lineChartData?.length ?? 0) === selectedLegendPoints.length) || !props.data)
       ) {
         // Clear all legends if all legends, including line legends, are selected
         // Or clear all legends if all legends are selected and there is no line data
@@ -1859,21 +1869,72 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
       );
     }
 
+    /** The range that a y-axis gets from its own options. Both ends count as 0 when they are not set. */
+    function _getYAxisRange(
+      { yMinValue = 0, yMaxValue = 0 }: { yMinValue?: number; yMaxValue?: number },
+      scaleType: LineChartProps['yScaleType'],
+    ): [number, number] | undefined {
+      return yMinValue < yMaxValue && isValidDomainValue(yMinValue, scaleType) ? [yMinValue, yMaxValue] : undefined;
+    }
+
+    /**
+     * Without data points, the axes are drawn around invisible lines, one for each y-axis. They go through the values
+     * that the props give to the axes, so the axis utilities find the ranges in them as they do in data.
+     */
+    function _getAxisLines(): LineChartPoints[] {
+      const { xMinValue, xMaxValue, xScaleType, secondaryYScaleOptions } = props;
+      const yRange = _getYAxisRange(props, props.yScaleType);
+      if (!yRange) {
+        return [];
+      }
+
+      const tickValues = props.tickValues ?? [];
+      const xValues =
+        tickValues[0] instanceof Date
+          ? (tickValues as Date[])
+          : [...tickValues, xMinValue, xMaxValue].filter((value): value is number => typeof value === 'number');
+      const getLine = ([yStart, yEnd]: [number, number], useSecondaryYScale: boolean): LineChartPoints => ({
+        legend: '',
+        useSecondaryYScale,
+        data: xValues.map((x, index) => ({ x, y: index === 0 ? yStart : yEnd })),
+      });
+      const line = getLine(yRange, false);
+      const [xStart, xEnd] = getScatterXDomainExtent([line], xScaleType);
+      // createNumericXAxis extends the domain down to xMinValue, and a log scale cannot start at or below 0.
+      if (!(xStart < xEnd) || !isValidDomainValue(xMinValue, xScaleType)) {
+        return [];
+      }
+
+      // As in CartesianChart, the secondary axis ends at 100 when it has no yMaxValue
+      const secondaryYRange =
+        secondaryYScaleOptions &&
+        _getYAxisRange(
+          { ...secondaryYScaleOptions, yMaxValue: secondaryYScaleOptions.yMaxValue ?? 100 },
+          props.secondaryYScaleType,
+        );
+      return [line, ...(secondaryYRange ? [getLine(secondaryYRange, true)] : [])];
+    }
+
     const { legendProps, tickValues, tickFormat, eventAnnotationProps } = props;
     _points = _injectIndexPropertyInLineChartData(props.data.lineChartData);
 
-    _isXAxisDateType = getXAxisType(_points);
-    let points = _points;
+    _axisLines = _isChartEmpty() ? _getAxisLines() : [];
+    _isXAxisDateType = getXAxisType(_axisLines.length ? _axisLines : _points);
+    let points: LineChartPoints[] = _points;
     if (legendProps && !!legendProps.canSelectMultipleLegends) {
       points = selectedLegendPoints.length >= 1 ? selectedLegendPoints : _points;
       calloutPointsRef.current = calloutData(points);
+    }
+    if (_axisLines.length) {
+      points = _axisLines;
     }
 
     let legendBars = null;
     // reduce computation cost by only creating legendBars
     // if when hideLegend is false.
     // NOTE: they are rendered only when hideLegend is false in CartesianChart.
-    if (!props.hideLegend) {
+    // A chart without lines and without color fill bars has no legends to list.
+    if (!props.hideLegend && (_points.length > 0 || !!props.colorFillBars?.length)) {
       legendBars = _createLegends(_points!); // ToDo: Memoize legends to improve performance.
     }
     const calloutProps = {
@@ -1890,7 +1951,8 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
       tabIndex: 0,
       xAxisCalloutAccessibilityData,
       ...props.calloutProps,
-      isPopoverOpen,
+      // An effect closes the callout when the data goes away. This hides it in the render before that.
+      isPopoverOpen: isPopoverOpen && !_isChartEmpty(),
       clickPosition,
       positioning: {
         target: refSelected,
@@ -1910,7 +1972,7 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
       tickFormat,
     };
 
-    return !_isChartEmpty() ? (
+    const chart = (
       <CartesianChart
         {...props}
         chartTitle={_getChartTitle()}
@@ -1938,16 +2000,18 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
           return (
             <>
               <g>
-                <line
-                  x1={0}
-                  y1={0}
-                  x2={0}
-                  y2={props.containerHeight}
-                  stroke={'#323130'}
-                  id={_verticalLine}
-                  visibility={'hidden'}
-                  strokeDasharray={'5,5'}
-                />
+                {!_isChartEmpty() && (
+                  <line
+                    x1={0}
+                    y1={0}
+                    x2={0}
+                    y2={props.containerHeight}
+                    stroke={'#323130'}
+                    id={_verticalLine}
+                    visibility={'hidden'}
+                    strokeDasharray={'5,5'}
+                  />
+                )}
                 {props.optimizeLargeData ? (
                   <rect id={_rectId} width={props.containerWidth} height={props.containerHeight} fill={'transparent'} />
                 ) : (
@@ -1970,8 +2034,15 @@ export const LineChart: React.FunctionComponent<LineChartProps> = React.forwardR
           );
         }}
       />
-    ) : (
-      <div id={_emptyChartId} role={'alert'} style={{ opacity: '0' }} aria-label={'Graph has no data to display'} />
+    );
+
+    return (
+      <>
+        {_isChartEmpty() && (
+          <div id={_emptyChartId} role={'alert'} style={{ opacity: '0' }} aria-label={'Graph has no data to display'} />
+        )}
+        {(!_isChartEmpty() || _axisLines.length > 0) && chart}
+      </>
     );
   },
 );
