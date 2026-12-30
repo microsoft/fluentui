@@ -4,8 +4,8 @@ import { mount as mountBase } from '@fluentui/scripts-cypress';
 import { FluentProvider } from '@fluentui/react-provider';
 import { teamsLightTheme } from '@fluentui/react-theme';
 
-import { MessageBar, MessageBarActions, MessageBarBody, MessageBarTitle } from '@fluentui/react-message-bar';
-import type { MessageBarProps } from '@fluentui/react-message-bar';
+import { MessageBar, MessageBarActions, MessageBarBody, MessageBarTitle } from '../../index';
+import type { MessageBarProps } from '../../index';
 import type { JSXElement } from '@fluentui/react-utilities';
 
 const mount = (element: JSXElement) => {

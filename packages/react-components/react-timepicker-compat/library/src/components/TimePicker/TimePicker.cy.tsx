@@ -3,8 +3,8 @@ import { mount as mountBase } from '@fluentui/scripts-cypress';
 
 import { FluentProvider } from '@fluentui/react-provider';
 import { teamsLightTheme } from '@fluentui/react-theme';
-import type { TimePickerProps } from '@fluentui/react-timepicker-compat';
-import { TimePicker } from '@fluentui/react-timepicker-compat';
+import type { TimePickerProps } from '../../index';
+import { TimePicker } from '../../index';
 import type { JSXElement } from '@fluentui/react-utilities';
 
 const mount = (element: JSXElement) => {

@@ -12,8 +12,8 @@ import {
   renderCombobox_unstable,
   useComboboxBase_unstable,
   useComboboxContextValues,
-} from '@fluentui/react-combobox';
-import type { ComboboxProps, ComboboxState, OptionOnSelectData, SelectionEvents } from '@fluentui/react-combobox';
+} from '../../index';
+import type { ComboboxProps, ComboboxState, OptionOnSelectData, SelectionEvents } from '../../index';
 
 import { triggerSelector, listboxSelector, triggerId } from '../../testing/selectors';
 import type { JSXElement } from '@fluentui/react-utilities';
