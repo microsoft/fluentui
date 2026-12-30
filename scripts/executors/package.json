@@ -6,5 +6,8 @@
   "dependencies": {
     "@fluentui/scripts-monorepo": "*",
     "@fluentui/scripts-utils": "*"
+  },
+  "devDependencies": {
+    "@fluentui/scripts-beachball": "*"
   }
 }

@@ -6376,7 +6376,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@fluentui/scripts-beachball@workspace:scripts/beachball":
+"@fluentui/scripts-beachball@npm:*, @fluentui/scripts-beachball@workspace:scripts/beachball":
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-beachball@workspace:scripts/beachball"
   dependencies:
@@ -6396,6 +6396,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@fluentui/scripts-executors@workspace:scripts/executors"
   dependencies:
+    "@fluentui/scripts-beachball": "npm:*"
     "@fluentui/scripts-monorepo": "npm:*"
     "@fluentui/scripts-utils": "npm:*"
   languageName: unknown
