@@ -33,7 +33,7 @@
       "cache": true
     },
     "type-check": {
-      "dependsOn": ["build", "^build"],
+      "dependsOn": ["^build"],
       "cache": true
     },
     "prepare": {
