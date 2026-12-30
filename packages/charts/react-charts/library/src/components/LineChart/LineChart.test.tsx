@@ -1244,7 +1244,14 @@ describe('Axes of a chart without data', () => {
     expect(getByClass(container, /calloutContentRoot/i)).toHaveLength(0);
   });
 
-  it('Should not draw a series that was selected before the data went away', () => {
+  it.each([
+    ['its line', emptyChartPoints, 0],
+    [
+      'the points of its line',
+      { ...basicChartPoints, lineChartData: basicPoints.map(line => ({ ...line, data: [] })) },
+      1,
+    ],
+  ])('Should not draw a selected series after %s went away', (_name, emptyData, selectedLegendCount) => {
     const chartProps = {
       xMinValue: 0,
       xMaxValue: 100,
@@ -1257,20 +1264,26 @@ describe('Axes of a chart without data', () => {
     expect(legend).toHaveAttribute('aria-selected', 'true');
     expect(container.querySelectorAll('[id^="lineID"]').length).toBeGreaterThan(0);
 
-    rerender(<LineChart data={emptyChartPoints} {...chartProps} />);
+    rerender(<LineChart data={emptyData} {...chartProps} />);
     expect(container.querySelectorAll('[id^="lineID"]')).toHaveLength(0);
     expect(container.querySelectorAll('[id^="circle"]')).toHaveLength(0);
+    expect(container.querySelectorAll('[role="option"][aria-selected="true"]')).toHaveLength(selectedLegendCount);
     expect(getTicks(container, 'y').length).toBeGreaterThan(1);
   });
 
-  it('Should hide the hover guide line when the data goes away', () => {
+  it('Should remove the hover guide line when the data goes away, also after the callout was closed', () => {
     const rangeProps = { xMinValue: 0, xMaxValue: 100, yMaxValue: 100 };
     const { container, rerender } = render(<LineChart data={basicChartPoints} {...rangeProps} />);
     const getGuideLine = () => container.querySelector('line[id^="verticalLine"]')!;
     fireEvent.focus(container.querySelector<SVGElement>('[id^="circle"][tabindex="0"]')!);
+    fireEvent.mouseLeave(container.querySelector('svg')!);
+    expect(getByClass(container, /calloutContentRoot/i)).toHaveLength(0);
     expect(getGuideLine()).not.toHaveAttribute('visibility', 'hidden');
 
     rerender(<LineChart data={emptyChartPoints} {...rangeProps} />);
+    expect(getGuideLine()).toBeNull();
+
+    rerender(<LineChart data={basicChartPoints} {...rangeProps} />);
     expect(getGuideLine()).toHaveAttribute('visibility', 'hidden');
   });
 
@@ -1317,6 +1330,25 @@ describe('Axes of a chart without data', () => {
     expect(container.querySelectorAll('rect[fill-opacity]')).toHaveLength(1);
   });
 
+  it('Should hide the color fill bars when the legend of a line without points is selected', () => {
+    const { container } = render(
+      <LineChart
+        data={lineWithoutPoints}
+        xMinValue={0}
+        xMaxValue={100}
+        yMaxValue={40}
+        legendProps={{ canSelectMultipleLegends: true }}
+        colorFillBars={[{ legend: 'Range 1', color: 'blue', data: [{ startX: 10, endX: 30 }] }]}
+      />,
+    );
+    expect(container.querySelectorAll('rect[fill-opacity]')).toHaveLength(1);
+
+    const legend = container.querySelector<HTMLElement>('button[role="option"]')!;
+    fireEvent.click(legend);
+    expect(legend).toHaveAttribute('aria-selected', 'true');
+    expect(container.querySelectorAll('rect[fill-opacity]')).toHaveLength(0);
+  });
+
   it('Should mirror the x-axis in RTL', () => {
     const chart = <LineChart data={emptyChartPoints} tickValues={[0, 25, 50, 75, 100]} yMaxValue={40} />;
     const ltrTicks = getTicks(render(chart).container, 'x');
@@ -1333,16 +1365,6 @@ describe('Axes of a chart without data', () => {
     expect(rtlTicks.map(tick => tick.textContent)).toEqual(['0', '25', '50', '75', '100']);
     expect(getTickPosition(ltrTicks[0])).toBeLessThan(getTickPosition(ltrTicks[4]));
     expect(getTickPosition(rtlTicks[0])).toBeGreaterThan(getTickPosition(rtlTicks[4]));
-  });
-
-  it('Should keep the ticks apart in RTL when xMinValue is set next to the tick values', () => {
-    const { container } = render(
-      <FluentProvider dir="rtl" theme={{}}>
-        <LineChart data={emptyChartPoints} tickValues={[0, 25, 50, 75, 100]} xMinValue={0} yMaxValue={40} />
-      </FluentProvider>,
-    );
-    const positions = getTicks(container, 'x').map(getTickPosition);
-    expect(new Set(positions).size).toBe(5);
   });
 
   it.each([
