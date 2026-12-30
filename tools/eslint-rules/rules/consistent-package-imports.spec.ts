@@ -234,6 +234,16 @@ describe(RULE_NAME, () => {
       },
       {
         filename,
+        code: `import ${JSON.stringify(join(root, 'packages/alpha/src/helpers'))};`,
+        errors: [
+          {
+            messageId: 'selfImport',
+            data: { packageName: '@scope/alpha', specifier: join(root, 'packages/alpha/src/helpers') },
+          },
+        ],
+      },
+      {
+        filename,
         languageOptions: { globals: { require: 'readonly' } },
         code: `require('@scope/alpha');`,
         errors: [{ messageId: 'selfImport' }],

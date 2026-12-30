@@ -217,7 +217,9 @@ export function createRule(getResolver: () => WorkspaceResolver): TSESLint.RuleM
           return;
         }
         const target = resolver.ownerOfFile(resolve(dirname(filename), specifier));
-        if (target && target.root !== packageRoot) {
+        if (target?.root === packageRoot && isAbsolute(specifier)) {
+          context.report({ node, messageId: 'selfImport', data: { packageName, specifier } });
+        } else if (target && target.root !== packageRoot) {
           context.report({
             node,
             messageId: 'crossProjectImport',
