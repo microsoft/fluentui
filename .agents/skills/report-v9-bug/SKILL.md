@@ -78,7 +78,9 @@ node .agents/skills/triage-issues/scripts/repro.mjs \
 `candidate.json` contains `{ "number": 123, "url": "https://...", "steps": [] }`.
 For an existing report use its number; for a new report this is only a positive local
 artifact identifier, not a claim that an issue exists. Keep all artifacts outside the checkout.
-Use snapshot refs for `click`, `fill`, `press`, `hover` and `resize`; refresh stale refs.
+Use snapshot refs for `click`, `fill` and `hover`; refresh stale refs and supply text
+as the second argument to `fill`. For `press`, supply a key, such as `["press", "Tab"]`.
+For `resize`, supply width and height, such as `["resize", "1280", "720"]`.
 The helper takes screenshots, not videos, and `captured` is not a reproduction verdict.
 
 For recording or gestures beyond those steps, first check the installed browser tool's
@@ -198,11 +200,16 @@ request broader access or expose credentials to make it work.
 
 - **No push access, unsupported CLI/authentication, or unavailable attachment:** give
   the reporter the finished Markdown text and exact absolute video file location.
-  Say: "The video is saved locally, not attached. Open the approved issue/comment in
-  GitHub's browser editor, paste this text, drag this video file into the editor, wait
-  for upload to finish, preview it, then submit." Provide the v9 form URL
-  `https://github.com/microsoft/fluentui/issues/new?template=01-react-components-bug-report.yml`
-  or the approved existing issue URL. Do not auto-file a video-less duplicate or claim
+  Say: "The video is saved locally, not attached."
+  For a new issue, open the [v9 bug form](https://github.com/microsoft/fluentui/issues/new?template=01-react-components-bug-report.yml).
+  Enter the approved title and populate each corresponding field from the approved
+  draft, including required text inputs, dropdowns and truthful validations. Do not
+  paste the whole draft into one textarea. Drag the video into **Video (optional)**,
+  wait for upload to finish, preview it, then submit.
+  For an existing issue, open the approved issue URL, paste the complete approved
+  evidence comment into the comment editor and drag the video into that same editor.
+  Wait for upload to finish, preview it, then submit.
+  Do not auto-file a video-less duplicate or claim
   a local path is an attachment. This fallback does not require the reporter to gain push access.
 - **Approved CLI submission:** use a body file and quoted path arguments, with
   `gh issue create --repo microsoft/fluentui --title ... --body-file ... --attach ...`,
@@ -217,6 +224,8 @@ request broader access or expose credentials to make it work.
   say "attachment unverified" and provide the local file/browser-upload fallback.
 - **No video:** present the finished text with the reason and required public
   reproduction, get reporter approval, then file/comment without attachment flags.
+  For manual submission, follow the new-issue form or existing-comment instructions
+  above, skipping the video upload.
   Missing video alone is not a reason to block or close a report.
 
 Return the issue/comment link only after confirming the write. Otherwise return the
