@@ -182,4 +182,71 @@ describe('MenuItemCheckbox', () => {
     expect(slot).not.toBeNull();
     expect(slot?.querySelector('svg')).not.toBeNull();
   });
+
+  it('should reflect controlled checked state without name or value and skip toggleCheckbox', () => {
+    const toggleCheckbox = jest.fn();
+    const onClick = jest.fn();
+    const { getByRole, rerender } = render(
+      <TestMenuListContextProvider context={{ toggleCheckbox }}>
+        <MenuItemCheckbox checked={false} onClick={onClick}>
+          Checkbox
+        </MenuItemCheckbox>
+      </TestMenuListContextProvider>,
+    );
+
+    const item = getByRole('menuitemcheckbox');
+    expect(item.getAttribute('aria-checked')).toEqual('false');
+    expect(item.hasAttribute('checked')).toBe(false);
+    expect(item.hasAttribute('name')).toBe(false);
+
+    rerender(
+      <TestMenuListContextProvider context={{ toggleCheckbox }}>
+        <MenuItemCheckbox checked={true} onClick={onClick}>
+          Checkbox
+        </MenuItemCheckbox>
+      </TestMenuListContextProvider>,
+    );
+
+    expect(item.getAttribute('aria-checked')).toEqual('true');
+
+    fireEvent.click(item);
+    expect(toggleCheckbox).not.toHaveBeenCalled();
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(item, { key: Enter });
+    fireEvent.keyUp(item, { key: Enter });
+    fireEvent.keyDown(item, { key: Space });
+    fireEvent.keyUp(item, { key: Space });
+    expect(toggleCheckbox).not.toHaveBeenCalled();
+    expect(onClick).toHaveBeenCalledTimes(3);
+  });
+
+  it('should let controlled checked override MenuListContext checkedValues and skip toggleCheckbox', () => {
+    const toggleCheckbox = jest.fn();
+    const onClick = jest.fn();
+    const { getByRole, rerender } = render(
+      <TestMenuListContextProvider context={{ checkedValues: { test: ['1'] }, toggleCheckbox }}>
+        <MenuItemCheckbox name="test" value="1" checked={false} onClick={onClick}>
+          Checkbox
+        </MenuItemCheckbox>
+      </TestMenuListContextProvider>,
+    );
+
+    const item = getByRole('menuitemcheckbox');
+    expect(item.getAttribute('aria-checked')).toEqual('false');
+
+    fireEvent.click(item);
+    expect(toggleCheckbox).not.toHaveBeenCalled();
+    expect(onClick).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <TestMenuListContextProvider context={{ checkedValues: {}, toggleCheckbox }}>
+        <MenuItemCheckbox name="test" value="1" checked={true} onClick={onClick}>
+          Checkbox
+        </MenuItemCheckbox>
+      </TestMenuListContextProvider>,
+    );
+
+    expect(item.getAttribute('aria-checked')).toEqual('true');
+  });
 });

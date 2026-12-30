@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat(react-menu): add optional controlled checked prop to MenuItemCheckbox and MenuItemSwitch and make name/value optional",
+  "packageName": "@fluentui/react-menu",
+  "email": "ajaykeshri881@gmail.com",
+  "dependentChangeType": "patch"
+}

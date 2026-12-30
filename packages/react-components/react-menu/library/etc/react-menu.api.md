@@ -135,7 +135,9 @@ export const MenuItemCheckbox: ForwardRefComponent<MenuItemCheckboxProps>;
 export const menuItemCheckboxClassNames: SlotClassNames<Omit<MenuItemSlots, 'submenuIndicator'>>;
 
 // @public (undocumented)
-export type MenuItemCheckboxProps = MenuItemProps & MenuItemSelectableProps;
+export type MenuItemCheckboxProps = MenuItemProps & Partial<MenuItemSelectableProps> & {
+    checked?: boolean;
+};
 
 // @public (undocumented)
 export type MenuItemCheckboxState = MenuItemState & MenuItemSelectableState;
@@ -222,7 +224,7 @@ export const MenuItemSwitch: ForwardRefComponent<MenuItemSwitchProps>;
 export const menuItemSwitchClassNames: SlotClassNames<MenuItemSwitchSlots>;
 
 // @public
-export type MenuItemSwitchProps = ComponentProps<MenuItemSwitchSlots> & Pick<MenuItemCheckboxProps, 'disabled' | 'persistOnClick' | 'name' | 'value'>;
+export type MenuItemSwitchProps = ComponentProps<MenuItemSwitchSlots> & Pick<MenuItemCheckboxProps, 'disabled' | 'persistOnClick' | 'name' | 'value' | 'checked'>;
 
 // @public (undocumented)
 export type MenuItemSwitchSlots = Pick<MenuItemSlots, 'root' | 'content' | 'secondaryContent' | 'icon' | 'subText'> & {

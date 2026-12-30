@@ -176,6 +176,62 @@ describe('useMenuItemCheckbox_unstable', () => {
 
       expect(result.current.checked).toBe(expectedChecked);
     });
+
+    it('uses controlled checked prop, defaults name/value to empty strings, and skips toggleCheckbox', () => {
+      const ref = React.createRef<ARIAButtonElement<'div'>>();
+      const toggleCheckbox = jest.fn();
+      const onClick = jest.fn();
+
+      const { result } = renderHook(() => useMenuItemCheckbox_unstable({ checked: true, onClick }, ref), {
+        wrapper: makeWrapper({ menuList: { checkedValues: {}, toggleCheckbox } }),
+      });
+
+      expect(result.current.checked).toBe(true);
+      expect(result.current.root['aria-checked']).toBe(true);
+      expect(result.current.name).toBe('');
+      expect(result.current.value).toBe('');
+      expect('checked' in result.current.root).toBe(false);
+
+      result.current.root.onClick?.({} as React.MouseEvent<HTMLDivElement>);
+      expect(toggleCheckbox).not.toHaveBeenCalled();
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns false and skips toggleCheckbox when checked, name, and value are all omitted', () => {
+      const ref = React.createRef<ARIAButtonElement<'div'>>();
+      const toggleCheckbox = jest.fn();
+      const checkedValues: Record<string, string[]> = { ['undefined']: ['undefined'] };
+
+      const { result } = renderHook(() => useMenuItemCheckbox_unstable({}, ref), {
+        wrapper: makeWrapper({ menuList: { checkedValues, toggleCheckbox } }),
+      });
+
+      expect(result.current.checked).toBe(false);
+      expect(result.current.root['aria-checked']).toBe(false);
+
+      result.current.root.onClick?.({} as React.MouseEvent<HTMLDivElement>);
+      expect(toggleCheckbox).not.toHaveBeenCalled();
+    });
+
+    it('lets controlled checked=false override checkedValues and preserves name/value in state', () => {
+      const ref = React.createRef<ARIAButtonElement<'div'>>();
+      const toggleCheckbox = jest.fn();
+
+      const { result } = renderHook(
+        () => useMenuItemCheckbox_unstable({ name: 'foo', value: '1', checked: false }, ref),
+        {
+          wrapper: makeWrapper({ menuList: { checkedValues: { foo: ['1'] }, toggleCheckbox } }),
+        },
+      );
+
+      expect(result.current.checked).toBe(false);
+      expect(result.current.root['aria-checked']).toBe(false);
+      expect(result.current.name).toBe('foo');
+      expect(result.current.value).toBe('1');
+
+      result.current.root.onClick?.({} as React.MouseEvent<HTMLDivElement>);
+      expect(toggleCheckbox).not.toHaveBeenCalled();
+    });
   });
 
   describe('checkmark slot — default icon injection', () => {
