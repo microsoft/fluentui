@@ -182,6 +182,18 @@ body:
     validations:
       required: true
 
+  - type: textarea
+    id: video
+    attributes:
+      label: Video (optional)
+      description: |
+        A short video can help show dragging, scrolling, focus or animation bugs. Drag a video into this field and wait for the upload to finish.
+        Show the pointer or emulated finger, any keys pressed and the moment the problem occurs. Play the final video to check what it actually shows.
+        Record only the minimal public reproduction with sample data. Do not include Microsoft product screens, internal links, signed-in accounts, tokens or personal information. Report security problems privately through SECURITY.md.
+        Video is recommended, never required. If it does not help or cannot be recorded, explain why if useful and submit without it. The public reproduction link above is still required.
+    validations:
+      required: false
+
   - type: dropdown
     id: a11y-bug
     attributes:
