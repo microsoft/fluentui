@@ -2,9 +2,11 @@ import { resetIdsForTests } from '@fluentui/react-utilities';
 import * as React from 'react';
 import { PopoverSurface } from './PopoverSurface';
 import { render, fireEvent } from '@testing-library/react';
+import { renderHook } from '@testing-library/react-hooks';
 import { isConformant } from '../../testing/isConformant';
 import { mockPopoverContext } from '../../testing/mockUsePopoverContext';
 import type { PopoverSurfaceProps } from './PopoverSurface.types';
+import { usePopoverSurface_unstable } from './usePopoverSurface';
 
 jest.mock('../../popoverContext');
 
@@ -79,5 +81,33 @@ describe('PopoverSurface', () => {
 
     // Assert
     expect(getByTestId(testid)).not.toBeNull();
+  });
+
+  it('forwards React native props to the root slot', () => {
+    const html = { __html: 'Details' };
+    const { result } = renderHook(() =>
+      usePopoverSurface_unstable({ dangerouslySetInnerHTML: html, suppressHydrationWarning: true }, null),
+    );
+
+    expect(result.current.root.dangerouslySetInnerHTML).toBe(html);
+    expect(result.current.root.suppressHydrationWarning).toBe(true);
+  });
+
+  it('renders dangerouslySetInnerHTML content when no children or arrow are provided', () => {
+    const { getByTestId } = render(
+      <PopoverSurface {...props} dangerouslySetInnerHTML={{ __html: '<b>Details</b>' }} />,
+    );
+
+    expect(getByTestId(testid).textContent).toBe('Details');
+    expect(getByTestId(testid).querySelector('b')).not.toBeNull();
+  });
+
+  it('renders children together with the arrow', () => {
+    mockPopoverContext({ withArrow: true });
+    const { getByTestId } = render(<PopoverSurface {...props}>Content</PopoverSurface>);
+
+    const surface = getByTestId(testid);
+    expect(surface.textContent).toBe('Content');
+    expect(surface.firstElementChild).not.toBeNull();
   });
 });

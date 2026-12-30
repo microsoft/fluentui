@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "perf: Popover's positioning context value is stable",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "vgenaev@gmail.com"
+}

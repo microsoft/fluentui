@@ -15,6 +15,9 @@ export type TagPickerSlots = {};
 
 export type TagPickerSize = 'medium' | 'large' | 'extra-large';
 
+/** Controls whether TagPicker replaces or accumulates selected options. */
+export type TagPickerSelectionMode = 'single' | 'multiselect';
+
 /**
  * Event data for the `onOptionSelect` event.
  *
@@ -47,6 +50,13 @@ export type TagPickerProps = ComponentProps<TagPickerSlots> &
   > &
   Pick<Partial<TagPickerContextValue>, 'size' | 'appearance'> & {
     /**
+     * Controls whether selecting an option replaces the current selection or adds to it.
+     *
+     * @default 'multiselect'
+     */
+    selectionMode?: TagPickerSelectionMode;
+
+    /**
      * By default, when a single children is provided, the TagPicker will assume that the children
      * is a popover. By setting this prop to true, the children will be treated as a trigger instead.
      *
@@ -54,6 +64,11 @@ export type TagPickerProps = ComponentProps<TagPickerSlots> &
      */
     noPopover?: boolean;
     onOpenChange?: EventHandler<TagPickerOnOpenChangeData>;
+    /**
+     * Called when selection changes. In single mode, Tab/Shift+Tab also commits the active option
+     * at a Tabster boundary. Consumers performing actions can ignore keyboard events with
+     * `event.key === 'Tab'` and `event.shiftKey` to exclude backward Tab from those actions.
+     */
     onOptionSelect?: EventHandler<TagPickerOnOptionSelectData>;
 
     /**
@@ -102,6 +117,7 @@ export type TagPickerState = ComponentState<TagPickerSlots> &
     | 'tagPickerGroupRef'
     | 'size'
     | 'noPopover'
+    | 'selectionMode'
   > & {
     trigger: React.ReactNode;
     popover?: React.ReactNode;

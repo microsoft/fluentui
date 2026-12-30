@@ -230,6 +230,8 @@ export const Typeahead = (): JSXElement => {
       <div className={styles.root}>
         <SearchBox
           ref={inputRef}
+          type="text"
+          role="combobox"
           aria-autocomplete="list"
           aria-controls={listboxId}
           aria-expanded={showDropdown || noResults}

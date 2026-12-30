@@ -1,7 +1,7 @@
 'use client';
 
 import type * as React from 'react';
-import { getIntrinsicElementProps, slot } from '@fluentui/react-utilities';
+import { slot } from '@fluentui/react-utilities';
 import type { ToastBodyBaseProps, ToastBodyBaseState, ToastBodyProps, ToastBodyState } from './ToastBody.types';
 import { useToastContainerContext } from '../../contexts/toastContainerContext';
 import { useBackgroundAppearance } from '@fluentui/react-shared-contexts';
@@ -16,22 +16,28 @@ export const useToastBodyBase_unstable = (
   props: ToastBodyBaseProps,
   ref: React.Ref<HTMLElement>,
 ): ToastBodyBaseState => {
+  const {
+    subtitle,
+    // the root always renders its own children
+    dangerouslySetInnerHTML: _dangerouslySetInnerHTML,
+    ...rest
+  } = props;
   const { bodyId } = useToastContainerContext();
   return {
     components: {
       root: 'div',
       subtitle: 'div',
     },
-    subtitle: slot.optional(props.subtitle, { elementType: 'div' }),
+    subtitle: slot.optional(subtitle, { elementType: 'div' }),
     root: slot.always(
-      getIntrinsicElementProps('div', {
+      {
         // FIXME:
         // `ref` is wrongly assigned to be `HTMLElement` instead of `HTMLDivElement`
         // but since it would be a breaking change to fix it, we are casting ref to it's proper type
         ref: ref as React.Ref<HTMLDivElement>,
         id: bodyId,
-        ...props,
-      }),
+        ...rest,
+      },
       { elementType: 'div' },
     ),
   };

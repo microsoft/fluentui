@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: preserve configured Storybook addon options for Windows preset paths",
+  "packageName": "@fluentui/react-storybook-addon-export-to-sandbox",
+  "email": "paulmardling@microsoft.com"
+}

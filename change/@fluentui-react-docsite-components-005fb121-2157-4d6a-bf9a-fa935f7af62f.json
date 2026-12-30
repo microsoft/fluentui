@@ -1,0 +1,5 @@
+{
+  "type": "patch",
+  "comment": "fix: retain default Markdown tag filtering while preserving supported documentation HTML and component overrides",
+  "packageName": "@fluentui/react-docsite-components"
+}

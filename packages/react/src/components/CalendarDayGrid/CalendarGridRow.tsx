@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { format } from '@fluentui/utilities';
-import { getWeekNumbersInMonth } from '@fluentui/date-time-utilities';
+import { getWeekNumber } from '@fluentui/date-time-utilities';
 import { CalendarGridDayCell } from './CalendarGridDayCell';
 import type { ICalendarDayGridProps, ICalendarDayGridStyles } from './CalendarDayGrid.types';
 import type { IProcessedStyleSet } from '@fluentui/style-utilities';
@@ -33,35 +33,35 @@ export const CalendarGridRow: React.FunctionComponent<ICalendarGridRowProps> = p
   const {
     classNames,
     week,
-    weeks,
     weekIndex,
     rowClassName,
     ariaRole,
+    ariaHidden,
     showWeekNumbers,
     firstDayOfWeek,
     firstWeekOfYear,
-    navigatedDate,
     strings,
   } = props;
-  const weekNumbers = showWeekNumbers
-    ? getWeekNumbersInMonth(weeks!.length, firstDayOfWeek, firstWeekOfYear, navigatedDate)
+  // Use the end of this row, matching full-month numbering even when the week crosses a year boundary.
+  const weekNumber = showWeekNumbers
+    ? getWeekNumber(week[week.length - 1].originalDate, firstDayOfWeek, firstWeekOfYear)
     : null;
 
-  const titleString = weekNumbers
-    ? strings.weekNumberFormatString && format(strings.weekNumberFormatString, weekNumbers[weekIndex])
-    : '';
+  const titleString =
+    weekNumber !== null ? strings.weekNumberFormatString && format(strings.weekNumberFormatString, weekNumber) : '';
 
   return (
     <tr role={ariaRole} className={rowClassName} key={weekIndex + '_' + week[0].key}>
-      {showWeekNumbers && weekNumbers && (
+      {showWeekNumbers && weekNumber !== null && (
         <th
           className={classNames.weekNumberCell}
           key={weekIndex}
           title={titleString}
           aria-label={titleString}
+          aria-hidden={ariaHidden}
           scope="row"
         >
-          <span>{weekNumbers[weekIndex]}</span>
+          <span>{weekNumber}</span>
         </th>
       )}
       {week.map((day: IDayInfo, dayIndex: number) => (

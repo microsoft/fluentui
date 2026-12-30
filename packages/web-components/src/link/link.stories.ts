@@ -18,9 +18,25 @@ const storyTemplate = html<StoryArgs<FluentLink>>`
     target="${story => story.target}"
     inline="${story => story.inline}"
     appearance="${story => story.appearance}"
+    control-aria-atomic="${story => story['control-aria-atomic']}"
+    control-aria-braillelabel="${story => story['control-aria-braillelabel']}"
+    control-aria-brailleroledescription="${story => story['control-aria-brailleroledescription']}"
+    control-aria-busy="${story => story['control-aria-busy']}"
+    control-aria-controls="${story => story['control-aria-controls']}"
+    control-aria-current="${story => story['control-aria-current']}"
+    control-aria-describedby="${story => story['control-aria-describedby']}"
+    control-aria-description="${story => story['control-aria-description']}"
+    control-aria-details="${story => story['control-aria-details']}"
+    control-aria-flowto="${story => story['control-aria-flowto']}"
+    control-aria-keyshortcuts="${story => story['control-aria-keyshortcuts']}"
+    control-aria-label="${story => story['control-aria-label']}"
+    control-aria-labelledby="${story => story['control-aria-labelledby']}"
+    control-aria-live="${story => story['control-aria-live']}"
+    control-aria-owns="${story => story['control-aria-owns']}"
+    control-aria-relevant="${story => story['control-aria-relevant']}"
+    control-aria-roledescription="${story => story['control-aria-roledescription']}"
+    >${story => story.slottedContent?.()}</fluent-link
   >
-    ${story => story.slottedContent?.()}
-  </fluent-link>
 `;
 
 export default {
@@ -75,8 +91,8 @@ export const Wrapping: Story = {
     </style>
     <p class="max-width">
       This paragraph contains a link which is very long.
-      <fluent-link href="#">Fluent links wrap correctly between lines when they are very long.</fluent-link> This is
-      because they are inline elements.
+      <fluent-link href="#" inline>Fluent links wrap correctly between lines when they are very long.</fluent-link> This
+      is because they are inline elements.
     </p>
   `),
 };

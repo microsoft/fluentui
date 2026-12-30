@@ -44,6 +44,7 @@ export {
   IdPrefixProvider,
   resetIdsForTests,
   useAnimationFrame,
+  useCallbackRef,
   useApplyScrollbarWidth,
   useControllableState,
   useEventCallback,

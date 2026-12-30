@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat(react-motion-components-preview): add temporal from/in/to presence params while preserving legacy out* aliases",
+  "packageName": "@fluentui/react-motion-components-preview",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "patch"
+}

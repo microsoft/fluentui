@@ -40,10 +40,30 @@ test('parses repeatable and equals-form options using Node argument parsing', ()
       account: undefined,
       reviewers: 2,
       staleDays: 0,
+      apply: false,
+      maxRequests: undefined,
     },
   );
   assert.throws(() => parseArguments(['--reviewers=0']), /Invalid --reviewers/);
   assert.throws(() => parseArguments(['--unknown=value']), /Unknown option/);
+});
+
+test('--apply requires a pinned --account and explicit --repo, and caps requests per run', () => {
+  assert.deepEqual(parseArguments(['--apply', '--account', 'octocat', '--repo', 'microsoft/fluentui']), {
+    repos: ['microsoft/fluentui'],
+    teams: [],
+    account: 'octocat',
+    reviewers: undefined,
+    staleDays: undefined,
+    apply: true,
+    maxRequests: 20,
+  });
+  const pinned = ['--apply', '--account=octocat', '--repo=microsoft/fluentui'];
+  assert.equal(parseArguments([...pinned, '--max-requests=5']).maxRequests, 5);
+  assert.throws(() => parseArguments(['--apply', '--repo=microsoft/fluentui']), /--apply requires --account/);
+  assert.throws(() => parseArguments(['--apply', '--account=octocat']), /--apply requires --repo/);
+  assert.throws(() => parseArguments(['--account=octocat', '--max-requests=5']), /--max-requests requires --apply/);
+  assert.throws(() => parseArguments([...pinned, '--max-requests=0']), /Invalid --max-requests/);
 });
 
 test('deduplicates overlapping queues within a repository, not across repositories', () => {

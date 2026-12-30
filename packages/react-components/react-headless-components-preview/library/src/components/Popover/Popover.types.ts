@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import type { EventData, EventHandler, JSXElement } from '@fluentui/react-utilities';
-import type { PositioningShorthand, PositioningReturn } from '../../hooks/usePositioning';
+import type { PositioningShorthand, UsePositioningReturn } from '../../hooks/usePositioning';
 
 /**
  * Events that can trigger Popover open/close changes.
@@ -116,7 +116,7 @@ export type PopoverState = Required<Pick<PopoverProps, 'open' | 'inertTrapFocus'
     popoverSurface: React.ReactElement | undefined;
     contextTarget: { x: number; y: number } | undefined;
     setContextTarget: (target: { x: number; y: number } | undefined) => void;
-    positioning: PositioningReturn;
+    positioning: UsePositioningReturn;
     surfaceId: string;
     /** Determines whether the surface is present in the DOM. */
     shouldRenderSurface: boolean;
@@ -139,10 +139,7 @@ export type PopoverContextValue = Pick<
   | 'surfaceId'
   | 'inertTrapFocus'
 > & {
-  positioning: {
-    targetRef: React.RefCallback<HTMLElement>;
-    containerRef: React.RefCallback<HTMLElement>;
-  };
+  positioning: Pick<UsePositioningReturn, 'targetRef' | 'containerRef'>;
 };
 
 /**

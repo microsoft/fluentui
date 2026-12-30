@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { type FieldControlProps, useFieldControlProps_unstable } from '@fluentui/react-field';
+import { useFieldContext_unstable } from '@fluentui/react-field';
 import type { DropdownOpenEvents } from '@fluentui/react-combobox';
 import {
   mergeCallbacks,
@@ -9,12 +9,12 @@ import {
   useEventCallback,
   slot,
   isResolvedShorthand,
-  useIsomorphicLayoutEffect,
   useMergedRefs,
 } from '@fluentui/react-utilities';
 import type { ExtractSlotProps, Slot, SlotComponentType } from '@fluentui/react-utilities';
 import type { DropdownState } from './Dropdown.types';
 import { Listbox } from './Listbox';
+import { useLayerOpenState } from '../../hooks/top-layer';
 import type { ListboxProps } from './Listbox';
 
 export type UseListboxSlotState = Pick<DropdownState, 'multiselect' | 'open' | 'setOpen'>;
@@ -55,22 +55,16 @@ export function useListboxSlot(
       id: listboxId,
       multiselect,
       tabIndex: undefined,
+      popover: 'auto',
       ...defaultProps,
     },
   });
 
-  const fieldControlProps = useFieldControlProps_unstable({ id: listboxId } as FieldControlProps, {
-    supportsLabelFor: true,
-  });
+  const fieldContext = useFieldContext_unstable();
 
   // Use the field's label to provide an accessible name for the listbox if it doesn't already have one
-  if (
-    listboxSlot &&
-    !listboxSlot['aria-label'] &&
-    !listboxSlot['aria-labelledby'] &&
-    fieldControlProps['aria-labelledby']
-  ) {
-    listboxSlot['aria-labelledby'] = fieldControlProps['aria-labelledby'];
+  if (listboxSlot && !listboxSlot['aria-label'] && !listboxSlot['aria-labelledby'] && fieldContext?.labelId) {
+    listboxSlot['aria-labelledby'] = fieldContext.labelId;
   }
 
   /**
@@ -101,45 +95,12 @@ export function useListboxSlot(
     listboxSlot.onClick = onClick;
   }
 
-  const onListboxToggle = useEventCallback((event: Event & { newState?: 'open' | 'closed' }) => {
-    const nextOpen = event.newState === 'open';
-    if (nextOpen === open) {
-      return;
-    }
-    setOpen(event as unknown as DropdownOpenEvents, nextOpen);
+  // Focus stays on the trigger (`aria-activedescendant`).
+  useLayerOpenState(popoverRef, {
+    open,
+    mode: 'auto',
+    onOpenChange: (nextOpen, { event }) => setOpen(event as unknown as DropdownOpenEvents, nextOpen),
   });
-
-  useIsomorphicLayoutEffect(() => {
-    const el = listboxRef.current;
-    if (!el) {
-      return;
-    }
-
-    el.addEventListener('toggle', onListboxToggle);
-
-    try {
-      if (open) {
-        el.showPopover();
-      } else if (el.matches(':popover-open')) {
-        el.hidePopover();
-      }
-    } catch (error) {
-      if (process.env.NODE_ENV === 'development') {
-        // eslint-disable-next-line no-console
-        console.warn(
-          [
-            'Popover API is not supported in this browser, and the listbox will not work correctly.',
-            'Please include a popover polyfill for better browser support.',
-          ].join(' '),
-          { error },
-        );
-      }
-    }
-
-    return () => {
-      el.removeEventListener('toggle', onListboxToggle);
-    };
-  }, [listboxRef, open, onListboxToggle]);
 
   return listboxSlot;
 }

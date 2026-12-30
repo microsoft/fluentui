@@ -1,6 +1,6 @@
 {
   "name": "@fluentui/tokens",
-  "version": "1.0.0-alpha.24",
+  "version": "1.0.0-alpha.25",
   "description": "Fluent UI Theme Tokens",
   "main": "lib-commonjs/index.cjs",
   "module": "lib/index.js",
@@ -15,11 +15,15 @@
     "@swc/helpers": "^0.5.1"
   },
   "beachball": {
+    "tag": "alpha",
     "disallowedChangeTypes": [
       "major",
       "minor",
       "patch"
     ]
+  },
+  "publishConfig": {
+    "tag": "alpha"
   },
   "exports": {
     ".": {

@@ -68,4 +68,11 @@ describe('useToolbar_unstable', () => {
       `"{\\"mover\\":{\\"cyclic\\":true,\\"direction\\":0,\\"memorizeCurrent\\":true}}"`,
     );
   });
+
+  it('should not forward size to the root slot', () => {
+    const { result } = renderHook(() => useToolbar_unstable({ size: 'large' }, ref));
+
+    expect(result.current.size).toBe('large');
+    expect(result.current.root).not.toHaveProperty('size');
+  });
 });

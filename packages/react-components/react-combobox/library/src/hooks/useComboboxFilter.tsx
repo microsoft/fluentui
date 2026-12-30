@@ -2,7 +2,9 @@
 
 import * as React from 'react';
 import { Option } from '../Option';
+import { getIntrinsicElementProps } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
+import type { OptionProps } from '../Option';
 
 type UseComboboxFilterConfig<T extends { children: React.ReactNode; value: string } | string> = {
   /** Provides a custom filter for the option. */
@@ -33,6 +35,24 @@ function defaultToString(option: string | { value: string }) {
   return typeof option === 'string' ? option : option.value;
 }
 
+// v9's native props allow-list only contains bubble-phase event handlers, so capture variants
+// (e.g. `onPointerDownCapture`) are forwarded when their base handler would be.
+const getDivProps = (props: object): Record<string, unknown> => {
+  const result: Record<string, unknown> = getIntrinsicElementProps('div', props);
+
+  for (const [key, value] of Object.entries(props)) {
+    if (/^on[A-Z]\w*Capture$/.test(key) && !(key in result)) {
+      const baseName = key.slice(0, -'Capture'.length);
+
+      if (baseName in getIntrinsicElementProps('div', { [baseName]: value })) {
+        result[key] = value;
+      }
+    }
+  }
+
+  return result;
+};
+
 /**
  * @internal
  */
@@ -52,8 +72,19 @@ export function useComboboxFilter<T extends { children: React.ReactNode; value: 
         return <Option key={option}>{option}</Option>;
       }
 
+      const optionProps = option as unknown as OptionProps;
+
+      // Options may be arbitrary data records, so only native DOM props (including capture event handlers) and Option-specific props
+      // are forwarded
       return (
-        <Option {...option} key={optionToReactKey(option)} text={optionToText(option)} value={option.value}>
+        <Option
+          {...getDivProps(optionProps)}
+          checkIcon={optionProps.checkIcon}
+          disabled={optionProps.disabled}
+          key={optionToReactKey(option)}
+          text={optionToText(option)}
+          value={option.value}
+        >
           {option.children}
         </Option>
       );

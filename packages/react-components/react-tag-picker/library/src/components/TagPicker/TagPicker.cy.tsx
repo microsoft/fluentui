@@ -8,10 +8,13 @@ import { TagPickerControl } from '../TagPickerControl/TagPickerControl';
 import { TagPickerGroup } from '../TagPickerGroup/TagPickerGroup';
 import { Tag } from '@fluentui/react-tags';
 import { TagPickerInput } from '../TagPickerInput/TagPickerInput';
+import { TagPickerButton } from '../TagPickerButton/TagPickerButton';
 import { TagPickerList } from '../TagPickerList/TagPickerList';
 import { TagPickerOption } from '../TagPickerOption/TagPickerOption';
 import { Avatar } from '@fluentui/react-avatar';
 import { Button } from '@fluentui/react-button';
+import { useTabsterAttributes } from '@fluentui/react-tabster';
+import { createTabster, disposeTabster } from 'tabster';
 
 import 'cypress-real-events';
 import { tagPickerControlClassNames } from '../TagPickerControl/useTagPickerControlStyles.styles';
@@ -32,16 +35,25 @@ const options = [
   'Maria Rossi',
 ];
 
-type TagPickerControlledProps = Pick<TagPickerProps, 'open' | 'defaultOpen' | 'defaultSelectedOptions' | 'noPopover'>;
+type TagPickerControlledProps = Pick<
+  TagPickerProps,
+  'open' | 'defaultOpen' | 'defaultSelectedOptions' | 'noPopover' | 'onOptionSelect' | 'selectionMode'
+> & { trigger?: 'input' | 'button' };
 
 const TagPickerControlled = ({
   open,
   defaultOpen,
   defaultSelectedOptions = [],
   noPopover = false,
+  onOptionSelect: onOptionSelectProp,
+  selectionMode,
+  trigger = 'input',
 }: TagPickerControlledProps) => {
   const [selectedOptions, setSelectedOptions] = React.useState<string[]>(defaultSelectedOptions);
-  const onOptionSelect: TagPickerProps['onOptionSelect'] = (_, data) => setSelectedOptions(data.selectedOptions);
+  const onOptionSelect: TagPickerProps['onOptionSelect'] = (event, data) => {
+    setSelectedOptions(data.selectedOptions);
+    onOptionSelectProp?.(event, data);
+  };
   const handleAllClear: React.MouseEventHandler = _ => setSelectedOptions([]);
 
   return (
@@ -54,6 +66,7 @@ const TagPickerControlled = ({
         selectedOptions={selectedOptions}
         open={open}
         defaultOpen={defaultOpen}
+        selectionMode={selectionMode}
         inline
       >
         <TagPickerControl
@@ -83,7 +96,11 @@ const TagPickerControlled = ({
               </Tag>
             ))}
           </TagPickerGroup>
-          <TagPickerInput data-testid="tag-picker-input" aria-labelledby="Selected Employees" />
+          {trigger === 'input' ? (
+            <TagPickerInput data-testid="tag-picker-input" aria-labelledby="Selected Employees" />
+          ) : (
+            <TagPickerButton data-testid="tag-picker-button" aria-label="Selected Employees" />
+          )}
         </TagPickerControl>
         {noPopover ? undefined : (
           <TagPickerList data-testid="tag-picker-list">
@@ -109,6 +126,98 @@ const TagPickerControlled = ({
     </div>
   );
 };
+
+const TabsterRoot = (props: { children?: React.ReactNode }) => {
+  const tabsterAttrs = useTabsterAttributes({ root: {} });
+  return <div {...tabsterAttrs}>{props.children}</div>;
+};
+
+describe('TagPicker single-select replacement navigation', () => {
+  let hostTabster: ReturnType<typeof createTabster> | undefined;
+  afterEach(() => {
+    if (hostTabster) {
+      disposeTabster(hostTabster);
+      hostTabster = undefined;
+    }
+  });
+
+  const ReplacementPicker = (props: {
+    trigger: 'input' | 'button';
+    onOptionSelect: TagPickerProps['onOptionSelect'];
+  }) => {
+    const [selected, setSelected] = React.useState(['Cat']);
+    return (
+      <TagPicker
+        selectionMode="single"
+        selectedOptions={selected}
+        onOptionSelect={(event, data) => {
+          setSelected(data.selectedOptions);
+          props.onOptionSelect?.(event, data);
+        }}
+      >
+        <TagPickerControl>
+          <TagPickerGroup>
+            {selected.map(value => (
+              <Tag key={value} value={value} dismissible data-testid={`selected-${value}`}>
+                {value}
+              </Tag>
+            ))}
+          </TagPickerGroup>
+          {props.trigger === 'input' ? (
+            <TagPickerInput id="replacement-trigger" />
+          ) : (
+            <TagPickerButton id="replacement-trigger" />
+          )}
+        </TagPickerControl>
+        <TagPickerList>
+          {['Cat', 'Dog']
+            .filter(value => !selected.includes(value))
+            .map(value => (
+              <TagPickerOption key={value} value={value}>
+                {value}
+              </TagPickerOption>
+            ))}
+        </TagPickerList>
+      </TagPicker>
+    );
+  };
+
+  [false, true].forEach(controlTab => {
+    (['input', 'button'] as const).forEach(trigger => {
+      it(`moves backward to the replacement tag with ${trigger} and controlTab=${controlTab}`, () => {
+        const onOptionSelect = cy.stub().as('onOptionSelect');
+        cy.window().then(win => {
+          hostTabster = createTabster(win, { controlTab, autoRoot: {} });
+        });
+        mount(<ReplacementPicker trigger={trigger} onOptionSelect={onOptionSelect} />);
+        cy.get('#replacement-trigger').focus().realPress('ArrowDown');
+        cy.get('#replacement-trigger').should('have.attr', 'aria-activedescendant').realPress(['Shift', 'Tab']);
+
+        cy.get('@onOptionSelect').should('have.been.calledOnce');
+        cy.get('[data-testid="selected-Cat"]').should('not.exist');
+        cy.get('[data-testid="selected-Dog"]').should('be.focused');
+        cy.get('#replacement-trigger').should('have.attr', 'aria-expanded', 'false');
+      });
+    });
+  });
+
+  it('preserves consumer cancellation when selection replaces the pending destination', () => {
+    const onOptionSelect = cy
+      .stub()
+      .callsFake((event: React.KeyboardEvent<HTMLElement>) => event.preventDefault())
+      .as('onOptionSelect');
+    cy.window().then(win => {
+      hostTabster = createTabster(win, { controlTab: true, autoRoot: {} });
+    });
+    mount(<ReplacementPicker trigger="input" onOptionSelect={onOptionSelect} />);
+    cy.get('#replacement-trigger').focus().realPress('ArrowDown');
+    cy.get('#replacement-trigger').should('have.attr', 'aria-activedescendant').realPress(['Shift', 'Tab']);
+
+    cy.get('@onOptionSelect').should('have.been.calledOnce');
+    cy.get('[data-testid="selected-Dog"]').should('exist');
+    cy.get('#replacement-trigger').should('be.focused').and('have.attr', 'aria-expanded', 'true');
+  });
+});
 
 describe('TagPicker', () => {
   it('should render a closed listbox', () => {
@@ -289,6 +398,170 @@ describe('TagPicker', () => {
         cy.get(`[data-testid="tag--${options[0]}"]`).should('exist');
       }),
     );
+
+    it('should close the listbox without selecting the active option on Tab', () => {
+      const onOptionSelect = cy.stub().as('onOptionSelect');
+
+      mount(
+        <TabsterRoot>
+          <TagPickerControlled onOptionSelect={onOptionSelect} />
+        </TabsterRoot>,
+      );
+
+      cy.get('#before-button').realClick().realPress('Tab');
+      cy.get('[data-testid="tag-picker-input"]').should('be.focused').realPress('Enter');
+      cy.get('[data-testid="tag-picker-input"]')
+        .should('have.attr', 'aria-activedescendant', 'tag-picker-option--0')
+        .realPress('Tab');
+
+      cy.get('@onOptionSelect').should('not.have.been.called');
+      cy.get('[data-testid="tag-picker-list"]').should('not.exist');
+      cy.get(`[data-testid="tag--${options[0]}"]`).should('not.exist');
+    });
+
+    (['input', 'button'] as const).forEach(trigger => {
+      (['Tab', ['Shift', 'Tab'] as ['Shift', 'Tab']] as const).forEach(keypress => {
+        it(`commits once before real Tabster root exit on ${keypress.toString()} with ${trigger}`, () => {
+          const onMoveFocus = cy.stub().as('onMoveFocus');
+          const onOptionSelect = cy
+            .stub()
+            .callsFake((event: React.KeyboardEvent<HTMLElement>) => {
+              expect(event.currentTarget.ownerDocument.activeElement).to.equal(event.currentTarget);
+              expect(event).to.include({ charCode: 0, keyCode: 9, which: 9 });
+            })
+            .as('onOptionSelect');
+
+          mount(
+            <>
+              <button id="before-root">Before</button>
+              <TabsterRoot>
+                <TagPicker selectionMode="single" onOptionSelect={onOptionSelect}>
+                  <TagPickerControl>{trigger === 'input' ? <TagPickerInput /> : <TagPickerButton />}</TagPickerControl>
+                  <TagPickerList>
+                    <TagPickerOption value="john">John Doe</TagPickerOption>
+                  </TagPickerList>
+                </TagPicker>
+              </TabsterRoot>
+              <button id="after-root">After</button>
+            </>,
+          );
+          cy.document().then(doc => doc.addEventListener('tabster:movefocus', onMoveFocus));
+          cy.get('[role="combobox"]').realClick().should('have.attr', 'aria-activedescendant').realPress(keypress);
+
+          cy.get('@onMoveFocus').should('have.been.called');
+          cy.get('@onOptionSelect').should('have.been.calledOnce');
+          cy.focused().should('have.id', keypress === 'Tab' ? 'after-root' : 'before-root');
+          cy.get('[role="combobox"]').should('have.attr', 'aria-expanded', 'false');
+          cy.document().then(doc => doc.removeEventListener('tabster:movefocus', onMoveFocus));
+        });
+      });
+
+      (['Tab', ['Shift', 'Tab'] as ['Shift', 'Tab']] as const).forEach(keypress => {
+        it(`should select the active option on ${keypress.toString()} in single mode with ${trigger} trigger`, () => {
+          const triggerSelector = `[data-testid="tag-picker-${trigger}"]`;
+
+          mount(
+            <TabsterRoot>
+              <TagPickerControlled selectionMode="single" trigger={trigger} />
+            </TabsterRoot>,
+          );
+
+          cy.get('#before-button').realClick().realPress('Tab');
+          cy.get(triggerSelector).should('be.focused').realPress('Enter');
+          cy.get(triggerSelector)
+            .should('have.attr', 'aria-activedescendant', 'tag-picker-option--0')
+            .realPress(keypress);
+
+          cy.get(`[data-testid="tag--${options[0]}"]`).should('exist');
+          cy.get('[data-testid="tag-picker-list"]').should('not.exist');
+          if (keypress === 'Tab') {
+            cy.focused().should('have.attr', 'data-testid', 'tag-picker-control__secondaryAction');
+          } else {
+            cy.get(`[data-testid="tag--${options[0]}"]`).should('be.focused');
+          }
+          if (trigger === 'input') {
+            cy.get(triggerSelector).should('have.value', '');
+          }
+        });
+      });
+    });
+
+    it('should replace the selected option in single mode', () => {
+      const onOptionSelect = cy.stub().as('onOptionSelect');
+
+      mount(
+        <TagPickerControlled
+          defaultOpen
+          defaultSelectedOptions={[options[0]]}
+          selectionMode="single"
+          onOptionSelect={onOptionSelect}
+        />,
+      );
+
+      cy.get(`[data-testid="tag-picker-option--${options[1]}"]`).realClick();
+
+      cy.get(`[data-testid="tag--${options[0]}"]`).should('not.exist');
+      cy.get(`[data-testid="tag--${options[1]}"]`).should('exist');
+      cy.get('@onOptionSelect').should('have.been.calledOnce');
+      cy.then(() => {
+        expect(onOptionSelect.getCall(0).args[1].selectedOptions).to.deep.equal([options[1]]);
+      });
+    });
+
+    it('should clear the selected option when dismissing a tag in single mode', () => {
+      const onOptionSelect = cy.stub().as('onOptionSelect');
+
+      mount(
+        <TagPickerControlled
+          defaultSelectedOptions={[options[0]]}
+          selectionMode="single"
+          onOptionSelect={onOptionSelect}
+        />,
+      );
+
+      cy.get(`[data-testid="tag--${options[0]}"]`).realClick().should('not.exist');
+      cy.get('@onOptionSelect').should('have.been.calledOnce');
+      cy.then(() => {
+        expect(onOptionSelect.getCall(0).args[1]).to.include({ value: options[0] });
+        expect(onOptionSelect.getCall(0).args[1].selectedOptions).to.deep.equal([]);
+      });
+    });
+
+    it('should keep the selected option when typing a query without a match in single mode', () => {
+      const onOptionSelect = cy.stub().as('onOptionSelect');
+
+      mount(
+        <TagPickerControlled
+          defaultSelectedOptions={[options[0]]}
+          selectionMode="single"
+          onOptionSelect={onOptionSelect}
+        />,
+      );
+
+      cy.get('[data-testid="tag-picker-input"]').realClick().realType('z');
+
+      cy.get('[data-testid="tag-picker-input"]').should('have.value', 'z');
+      cy.get(`[data-testid="tag--${options[0]}"]`).should('exist');
+      cy.get('@onOptionSelect').should('not.have.been.called');
+    });
+
+    it('should keep the selected option when clearing the query in single mode', () => {
+      const onOptionSelect = cy.stub().as('onOptionSelect');
+
+      mount(
+        <TagPickerControlled
+          defaultSelectedOptions={[options[0]]}
+          selectionMode="single"
+          onOptionSelect={onOptionSelect}
+        />,
+      );
+
+      cy.get('[data-testid="tag-picker-input"]').realClick().realType('z').realPress('Backspace');
+
+      cy.get('[data-testid="tag-picker-input"]').should('have.value', '');
+      cy.get(`[data-testid="tag--${options[0]}"]`).should('exist');
+      cy.get('@onOptionSelect').should('not.have.been.called');
+    });
 
     describe('Tags', () => {
       it('should focus on last tag on Shift + Tab', () => {

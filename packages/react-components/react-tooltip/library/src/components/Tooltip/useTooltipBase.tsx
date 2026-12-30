@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { mergeArrowOffset, resolvePositioningShorthand, usePositioning } from '@fluentui/react-positioning';
+import { resolvePositioningShorthand, usePositioning } from '@fluentui/react-positioning';
 import type { PositioningProps } from '@fluentui/react-positioning';
 import {
   useTooltipVisibility_unstable as useTooltipVisibility,
@@ -101,10 +101,6 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
     onPositioningEnd,
   };
 
-  if (state.withArrow) {
-    positioningOptions.offset = mergeArrowOffset(positioningOptions.offset, arrowHeight);
-  }
-
   const {
     targetRef,
     containerRef,
@@ -116,7 +112,7 @@ export const useTooltipBase_unstable = (props: TooltipBaseProps): TooltipBaseSta
     containerRef: React.MutableRefObject<HTMLDivElement>;
     // eslint-disable-next-line @typescript-eslint/no-deprecated
     arrowRef: React.MutableRefObject<HTMLDivElement>;
-  } = usePositioning(positioningOptions);
+  } = usePositioning(positioningOptions, withArrow ? arrowHeight : undefined);
 
   const [setDelayTimeout, clearDelayTimeout] = useTooltipTimeout(containerRef);
 

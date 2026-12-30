@@ -1,11 +1,11 @@
 import type { AtomMotion, PresenceMotionFn } from '@fluentui/react-motion';
 import { createPresenceComponent, motionTokens } from '@fluentui/react-motion';
-import { fadeAtom } from '../../atoms/fade-atom';
-import { rotateAtom } from '../../atoms/rotate-atom';
+import { fadeIn, fadeOut } from '../../atoms/fade-atom';
+import { rotate } from '../../atoms/rotate-atom';
 import type { RotateParams } from './rotate-types';
 
 /**
- * Define a presence motion for rotate in/out
+ * Defines enter rotation from `fromAngle` to `inAngle` and exit rotation from `inAngle` to `toAngle`.
  *
  * @param duration - Time (ms) for the enter transition (rotate-in). Defaults to the `durationGentle` value.
  * @param easing - Easing curve for the enter transition (rotate-in). Defaults to the `curveDecelerateMax` value.
@@ -14,9 +14,11 @@ import type { RotateParams } from './rotate-types';
  * @param exitEasing - Easing curve for the exit transition (rotate-out). Defaults to the `curveAccelerateMax` value.
  * @param exitDelay - Time (ms) to delay the exit transition. Defaults to the `delay` param for symmetry.
  * @param axis - The axis of rotation: 'x', 'y', or 'z'. Defaults to 'z'.
- * @param outAngle - Rotation angle for the out state (exited) in degrees. Defaults to -90.
- * @param inAngle - Rotation angle for the in state (entered) in degrees. Defaults to 0.
- * @param animateOpacity - Whether to animate the opacity during the rotation. Defaults to `true`.
+ * @param fromAngle - Rotation angle before entering, in degrees. Defaults to `-90`.
+ * @param inAngle - Rotation angle while present, in degrees. Defaults to `0`.
+ * @param toAngle - Rotation angle after exiting, in degrees. Defaults to `fromAngle`.
+ * @param outAngle - Legacy alias for both endpoints, in degrees. Prefer `fromAngle` (and optionally `toAngle`).
+ * @param animateOpacity - Adds opacity from 0 to 1 on enter and 1 to 0 on exit. Defaults to `true`.
  */
 const rotatePresenceFn: PresenceMotionFn<RotateParams> = ({
   duration = motionTokens.durationGentle,
@@ -26,37 +28,40 @@ const rotatePresenceFn: PresenceMotionFn<RotateParams> = ({
   exitEasing = motionTokens.curveAccelerateMax,
   exitDelay = delay,
   axis = 'z',
-  outAngle = -90,
+  fromAngle,
   inAngle = 0,
+  toAngle,
+  outAngle,
   animateOpacity = true,
 }: RotateParams) => {
+  const resolvedFrom = fromAngle ?? outAngle ?? -90;
+  const resolvedTo = toAngle ?? outAngle ?? resolvedFrom;
+
   const enterAtoms: AtomMotion[] = [
-    rotateAtom({
-      direction: 'enter',
+    rotate({
       duration,
       easing,
       delay,
       axis,
-      outAngle,
-      inAngle,
+      from: resolvedFrom,
+      to: inAngle,
     }),
   ];
 
   const exitAtoms: AtomMotion[] = [
-    rotateAtom({
-      direction: 'exit',
+    rotate({
       duration: exitDuration,
       easing: exitEasing,
       delay: exitDelay,
       axis,
-      outAngle,
-      inAngle,
+      from: inAngle,
+      to: resolvedTo,
     }),
   ];
 
   if (animateOpacity) {
-    enterAtoms.push(fadeAtom({ direction: 'enter', duration, easing, delay }));
-    exitAtoms.push(fadeAtom({ direction: 'exit', duration: exitDuration, easing: exitEasing, delay: exitDelay }));
+    enterAtoms.push(fadeIn({ duration, easing, delay }));
+    exitAtoms.push(fadeOut({ duration: exitDuration, easing: exitEasing, delay: exitDelay }));
   }
 
   return {

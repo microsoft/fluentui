@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { renderHook } from '@testing-library/react-hooks';
 import { CheckmarkCircleFilled, DiamondDismissFilled, InfoFilled, WarningFilled } from '@fluentui/react-icons';
-import { useToastTitle_unstable } from './useToastTitle';
+import { useToastTitleBase_unstable, useToastTitle_unstable } from './useToastTitle';
 import { ToastContainerContextProvider } from '../../contexts/toastContainerContext';
 import { BackgroundAppearanceProvider } from '@fluentui/react-shared-contexts';
 import type { ToastContainerContextValue } from '../../contexts/toastContainerContext';
@@ -188,5 +188,16 @@ describe('useToastTitle_unstable', () => {
       assertReactElement(children);
       expect(children.type).toBe(WarningFilled);
     });
+  });
+});
+
+describe('useToastTitleBase_unstable root props', () => {
+  it('does not forward component props to the root slot', () => {
+    const ref = React.createRef<HTMLElement>();
+    const { result } = renderHook(() => useToastTitleBase_unstable({ action: 'Undo', media: 'icon' }, ref), {
+      wrapper: makeWrapper(),
+    });
+
+    expect(Object.keys(result.current.root).sort()).toEqual(['id', 'ref']);
   });
 });

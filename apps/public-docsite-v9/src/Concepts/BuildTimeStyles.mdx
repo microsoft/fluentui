@@ -19,8 +19,25 @@ about what the build time optimization does.
 
 ## Setup build time style transforms
 
-- For application developers please use the [Webpack loader](#webpack)
-- For library developers please use the [Babel preset](#babel)
+Ahead-of-time (AOT) compilation and CSS extraction are separate optimizations. AOT pre-computes styles;
+the legacy transforms below still insert CSS at runtime through `__styles`. CSS extraction additionally moves
+generated CSS out of JavaScript and into stylesheets.
+
+For application-level AOT compilation **and CSS extraction**, see Griffel's current
+[build optimization guide](https://griffel.js.org/react/build-optimization/introduction/):
+
+- [Vite plugin](https://griffel.js.org/react/build-optimization/with-vite/)
+- [Webpack / Rspack plugin](https://griffel.js.org/react/build-optimization/with-webpack/)
+
+Follow the selected plugin's version requirements and CSS asset handling instructions, including rule ordering
+and loading the generated stylesheets. Extraction does not remove FluentProvider's theme requirements or
+guarantee that all styles are extracted. Development mode and non-ESM files fall back to runtime styling with
+the Vite plugin. It is not, by itself, a guarantee of hydration or streaming correctness in an SSR framework.
+
+For the legacy AOT-only setup documented below:
+
+- For application developers please use the [Webpack loader](#webpack-loader)
+- For library developers please use the [Babel preset](#babel-preset)
 
 ### Webpack loader
 
@@ -71,7 +88,7 @@ module.exports = {
 
 #### Typescript (and additional compilation) support
 
-The Webpack loader [evaluate styles at runtime](#build-time-style-evaluation). For typescript
+The Webpack loader [evaluates styles during the build](#build-time-style-evaluation). For typescript
 it's necessary to install `@babel/preset-typescript` and configure it in the [babelOptions](https://github.com/microsoft/griffel/tree/main/packages/webpack-loader#configuring-babel-settings) of the loader. Similarly
 any other language features that might be required can also be configured here. While the order of loaders will
 ensure that the webpack loader will run on transpiled code (for a specific module), runtime evaluation can potentially require other
@@ -108,7 +125,7 @@ Simply create a Babel configuration file such as `.babelrc.json` and add the pre
 
 #### Typescript (and additional transpilation) support
 
-[Similar to above](#typescript-and-additional-transpilation-support)
+[Similar to the Webpack loader](#typescript-and-additional-compilation-support)
 
 #### Importing from a third party package
 
@@ -168,10 +185,10 @@ You can look at the image below which describes what work is done during style r
 <img className="sbdocs-img" src={imageFile} alt={'Illustration of work done by style resolution'} />
 
 The final result before the CSS rules are inserted into DOM can be compiled ahead of time during build time through
-the methods described above. Once the styles of our simple example are transformed at build time the resulting bundle contains
-a result similar to what is in our diagram. The actual runtime code of `makeStyles` is completely stripped from the
-bundle and replaced with a lightweight function (`__styles`) that simply concatenates the CSS classes and inserts them to
-DOM.
+the legacy AOT-only methods described above. Once the styles of our simple example are transformed at build time,
+the resulting bundle contains a result similar to what is in our diagram. The transformed `makeStyles` call is replaced with a lightweight
+function (`__styles`) that concatenates the CSS classes and inserts the pre-computed CSS into the DOM at runtime.
+This transform does not extract a CSS stylesheet; the CSS rules remain in JavaScript.
 
 **Result of ahead of time compilation:**
 
