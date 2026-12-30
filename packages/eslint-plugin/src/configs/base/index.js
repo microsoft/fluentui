@@ -4,10 +4,12 @@ const compat = require('eslint-plugin-compat');
 const { defineConfig } = require('eslint/config');
 
 const { testFiles, storyFiles } = require('../../utils/configHelpers');
+const { __internal } = require('../../internal');
 
 /** @type { import("eslint").Linter.Config } */
 module.exports = defineConfig(
   core,
+  __internal.overrides.packageImports,
   {
     rules: {
       '@fluentui/max-len': 'off',
