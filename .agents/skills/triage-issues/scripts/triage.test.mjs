@@ -975,8 +975,45 @@ test('team routing retains triage without a verified component or product label'
   }
 });
 
-test('team routing with another follow-up or a failed routing label retains triage', () => {
-  for (const failure of ['followup', 'unknown label', 'write rejected']) {
+test('completed triage removes the label despite downstream work and reports the follow-up separately', () => {
+  for (const validation of ['repros', 'cannot_determine']) {
+    for (const followup of [
+      'Accessibility owner: add the issue to the v-a11y board.',
+      'On-duty maintainer: post the P1 notice in Teams.',
+      'Area owner: schedule backlog review and specialist validation.',
+    ]) {
+      const fixture = fakeGitHub();
+      const label = 'Component: TeachingPopover';
+      fixture.state.labels.push(label);
+      const client = fixture.client();
+      const plan = planFrom(client, item => {
+        item.owner_team = '@microsoft/cxe-prg';
+        item.triage_blockers = [];
+        item.needs_human_followup.push(followup);
+        item.validation = {
+          result: validation,
+          reason: 'Classification and ownership are established by source evidence.',
+        };
+        item.actions = [action('remove_label', triageLabel, false), action('add_label', label)];
+      });
+      const records = [];
+      const report = apply(client, options, plan, entry => records.push(entry));
+      assert.equal(report.status, 'followup');
+      assert.deepEqual(fixture.state.issues[0].labels, [{ name: label }]);
+      assert.equal(report.results[0].triage_status, 'complete');
+      assert.deepEqual(report.results[0].triage_blockers, []);
+      assert.ok(report.results[0].followups.includes(followup));
+      assert.equal(fixture.state.writes.at(-1).method, 'DELETE');
+      assert.equal(records.find(entry => entry.event === 'issue').triage_status, 'complete');
+      const writes = fixture.state.writes.length;
+      assert.equal(apply(client, options, plan).results[0].triage_status, 'complete');
+      assert.equal(fixture.state.writes.length, writes);
+    }
+  }
+});
+
+test('team routing with a triage blocker or a skipped/failed routing label retains triage', () => {
+  for (const failure of ['triage blocker', 'legacy followup', 'dependent edit', 'unknown label', 'write rejected']) {
     const fixture = fakeGitHub();
     const label = 'Component: TeachingPopover';
     if (failure !== 'unknown label') {
@@ -985,9 +1022,20 @@ test('team routing with another follow-up or a failed routing label retains tria
     const client = fixture.client();
     const plan = planFrom(client, item => {
       item.owner_team = '@microsoft/cxe-prg';
+      item.triage_blockers = [];
       item.actions = [action('add_label', label), action('remove_label', triageLabel)];
-      if (failure === 'followup') {
-        item.needs_human_followup.push('On-duty maintainer: post the P1 notice in Teams.');
+      if (failure === 'triage blocker') {
+        item.triage_blockers.push('On-duty maintainer: determine whether the report is a bug or feature.');
+      }
+      if (failure === 'legacy followup') {
+        delete item.triage_blockers;
+        item.needs_human_followup.push(
+          'On-duty maintainer: review the old plan before changing its completion criteria.',
+        );
+      }
+      if (failure === 'dependent edit') {
+        item.needs_human_followup.push('Area owner: confirm which component is affected before applying this label.');
+        item.actions[0].independent = false;
       }
     });
     if (failure === 'write rejected') {
@@ -999,10 +1047,65 @@ test('team routing with another follow-up or a failed routing label retains tria
     }
     const report = apply(client, options, plan);
     assert.equal(report.status, 'followup');
-    assert.ok(report.results[0].followups.length);
+    assert.equal(report.results[0].triage_status, 'incomplete');
+    assert.ok(report.results[0].triage_blockers.length);
     assert.ok(fixture.state.issues[0].labels.some(label => label.name === triageLabel));
     assert.ok(!fixture.state.writes.some(call => call.method === 'DELETE'));
   }
+});
+
+test('triage removal requires routing even when a plan declares no blockers', () => {
+  const fixture = fakeGitHub();
+  const client = fixture.client();
+  const plan = planFrom(client, item => {
+    item.triage_blockers = [];
+    item.actions = [action('remove_label', triageLabel)];
+  });
+  const report = apply(client, options, plan);
+  assert.equal(report.results[0].triage_status, 'incomplete');
+  assert.match(report.results[0].triage_blockers.join('\n'), /Routing needs/);
+  assert.equal(fixture.state.writes.length, 0);
+});
+
+test('invalid triage blockers cannot authorize label removal', () => {
+  for (const blockers of [null, false, 'none', [''], [42]]) {
+    const fixture = fakeGitHub();
+    const client = fixture.client();
+    const plan = planFrom(client, item => {
+      item.triage_blockers = blockers;
+    });
+    assert.throws(() => apply(client, options, plan), /triage_blockers must be a list/);
+    assert.equal(fixture.state.writes.length, 0);
+  }
+});
+
+test('new plans cannot declare triage complete without planning label removal', () => {
+  const fixture = fakeGitHub();
+  const client = fixture.client();
+  const plan = planFrom(client, item => {
+    item.triage_blockers = [];
+    item.actions = [action('assign', 'owner')];
+  });
+  assert.throws(() => apply(client, options, plan), /Completed triage must plan removal/);
+  assert.equal(fixture.state.writes.length, 0);
+});
+
+test('a concurrent hold during triage removal is reported as incomplete, not successful triage', () => {
+  const fixture = fakeGitHub();
+  const client = fixture.client();
+  const plan = planFrom(client, item => {
+    item.triage_blockers = [];
+  });
+  fixture.state.hook = (phase, call) => {
+    if (phase === 'after' && call.method === 'DELETE') {
+      fixture.state.issues[0].labels.push({ name: 'needs-human-review' });
+    }
+  };
+  const report = apply(client, options, plan);
+  assert.equal(report.status, 'followup');
+  assert.equal(report.results[0].triage_status, 'incomplete');
+  assert.match(report.results[0].triage_blockers.join('\n'), /Concurrent changes/);
+  assert.ok(fixture.state.issues[0].labels.some(label => label.name === 'needs-human-review'));
 });
 
 test('team ownership never permits a team in planned assignees', () => {
@@ -1091,6 +1194,7 @@ test('supported closure verifies its explanation and resolution label first, and
   const client = fixture.client();
   const plan = planFrom(client, item => {
     item.classification = 'feature';
+    item.triage_blockers = [];
     item.actions = [
       action('close'),
       action('remove_label', triageLabel),
@@ -1580,7 +1684,9 @@ test('old verified records without the actual body require maintainer review, no
 test('failed edits retain triage; unrelated safe work continues; a resumed attempt is read before retry', () => {
   const fixture = fakeGitHub([issue(1), issue(2)]);
   const client = fixture.client();
-  const plan = planFrom(client);
+  const plan = planFrom(client, item => {
+    item.triage_blockers = [];
+  });
   let rejected = false;
   fixture.state.hook = (phase, call) => {
     if (phase === 'before' && call.method === 'POST' && call.path.endsWith('/1/comments')) {

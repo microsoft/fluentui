@@ -438,7 +438,18 @@ function validatePlan(plan, options) {
         issue.needs_human_followup.every(reason => typeof reason === 'string' && reason.trim()),
       'needs_human_followup must be a list of reasons',
     );
+    assert(
+      issue.triage_blockers === undefined ||
+        (Array.isArray(issue.triage_blockers) &&
+          issue.triage_blockers.every(reason => typeof reason === 'string' && reason.trim())),
+      'triage_blockers must be a list of reasons',
+    );
     assert(Array.isArray(issue.actions), 'Missing planned actions');
+    assert(
+      issue.triage_blockers?.length !== 0 ||
+        issue.actions.some(action => action.kind === 'remove_label' && action.value === triageLabel),
+      'Completed triage must plan removal of Needs: Triage :mag:',
+    );
     assert(Array.isArray(issue.comments), 'Missing original comments');
     assert(
       Array.isArray(issue.comment_progress),
@@ -573,10 +584,23 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
   validatePlan(plan, options);
   record({ event: 'plan', plan });
   const results = [];
+  const summarize = result => ({
+    ...result,
+    triage_status:
+      !result.triage_blockers.length &&
+      result.actions.some(
+        action =>
+          action.kind === 'remove_label' &&
+          action.value === triageLabel &&
+          ['verified', 'already_applied'].includes(action.status),
+      )
+        ? 'complete'
+        : 'incomplete',
+  });
   const finish = (status, reason) => ({
     status,
     ...(reason ? { reason } : {}),
-    results,
+    results: results.map(summarize),
     not_attempted: plan.issues.flatMap(issue => {
       const completed = results.find(result => result.number === issue.number)?.actions ?? [];
       const actions = issue.actions.filter(
@@ -603,6 +627,14 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
       ...(original.owner_team ? { owner_team: original.owner_team } : {}),
       actions: [],
       followups: [...original.needs_human_followup],
+      // Old plans did not distinguish follow-ups from unfinished triage.
+      triage_blockers: [...(original.triage_blockers ?? original.needs_human_followup)],
+    };
+    const blockTriage = reason => {
+      result.triage_blockers.push(reason);
+      if (!result.followups.includes(reason)) {
+        result.followups.push(reason);
+      }
     };
     const closesIssue = original.actions.some(action => action.kind === 'close');
     const progressIntact = (issue, discussion) =>
@@ -649,7 +681,11 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
       original.validation.result === 'cannot_determine' ||
       (original.validation.result === 'does_not_repro' && !options.approved)
     ) {
-      result.followups.push(`Validation ${original.validation.result}: ${original.validation.reason}`);
+      const reason = `Validation ${original.validation.result}: ${original.validation.reason}`;
+      result.followups.push(reason);
+      if (original.triage_blockers === undefined || original.validation.result === 'does_not_repro') {
+        blockTriage(reason);
+      }
     }
     const supported = [];
     for (const action of original.actions) {
@@ -694,7 +730,7 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         }
       }
       if (reason) {
-        result.followups.push(reason);
+        blockTriage(reason);
         result.actions.push({ ...action, status: 'skipped', reason });
       } else {
         supported.push(action);
@@ -716,12 +752,22 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         : 1;
     supported.sort((left, right) => rank(left) - rank(right));
     for (const action of supported) {
-      const finishing =
-        action.kind === 'close' ||
-        (action.kind === 'remove_label' && action.value === triageLabel) ||
-        action.value?.startsWith('Resolution:');
-      if (result.followups.length && (!action.independent || finishing)) {
-        result.actions.push({ ...action, status: 'skipped', reason: 'Requires human follow-up; retain triage' });
+      const finishing = action.kind === 'close' || action.value?.startsWith('Resolution:');
+      const removesTriage = action.kind === 'remove_label' && action.value === triageLabel;
+      if (
+        (removesTriage && result.triage_blockers.length) ||
+        (!removesTriage &&
+          (result.followups.length || result.triage_blockers.length) &&
+          (!action.independent || finishing))
+      ) {
+        if (!removesTriage) {
+          blockTriage(`Planned ${action.kind} requires an unresolved follow-up`);
+        }
+        result.actions.push({
+          ...action,
+          status: 'skipped',
+          reason: removesTriage ? 'Triage is incomplete; retain triage' : 'Requires human follow-up',
+        });
         continue;
       }
       try {
@@ -746,7 +792,7 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
           record({ event: 'blocked', results });
           return finish('blocked', `Issue read rejected authentication or permissions: ${error.message}`);
         }
-        result.followups.push(`Pre-write state unavailable: ${error.message}`);
+        blockTriage(`Pre-write state unavailable: ${error.message}`);
         break;
       }
       let commentConflict;
@@ -756,7 +802,7 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         return finish('blocked', `Cannot persist comment progress: ${error.message}`);
       }
       if (commentConflict) {
-        result.followups.push(commentConflict);
+        blockTriage(commentConflict);
         break;
       }
       if (
@@ -768,18 +814,26 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
           : before.state !== original.state &&
             !(before.state === 'closed' && closesIssue && closureReady(original.actions, before, beforeComments)))
       ) {
-        result.followups.push('Issue changed or has a human-review hold; remaining work skipped');
+        blockTriage('Issue changed or has a human-review hold; remaining work skipped');
         break;
       }
       expectedState = before.state;
       if (
-        original.owner_team &&
+        (original.owner_team || original.triage_blockers !== undefined) &&
         action.kind === 'remove_label' &&
         action.value === triageLabel &&
-        !before.labels.some(label => labels.has(label) && (/^Component: \S/.test(label) || productLabels.has(label)))
+        !(closesIssue && closureReady(original.actions, before, beforeComments)) &&
+        !(
+          before.assignees.length ||
+          (original.owner_team &&
+            before.labels.some(
+              label => labels.has(label) && (/^Component: \S/.test(label) || productLabels.has(label)),
+            ))
+        )
       ) {
-        const reason = 'Team routing needs a verified component or product label; retain triage';
-        result.followups.push(reason);
+        const reason =
+          'Routing needs an individual assignee or a team with a verified component or product label; retain triage';
+        blockTriage(reason);
         result.actions.push({ ...action, status: 'skipped', reason });
         continue;
       }
@@ -811,7 +865,7 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         break;
       }
       if (action.kind === 'close' && !closureReady(original.actions, before, beforeComments)) {
-        result.followups.push('Closure needs a verified resolution label and explanation');
+        blockTriage('Closure needs a verified resolution label and explanation');
         continue;
       }
       if (action.kind === 'comment') {
@@ -852,7 +906,7 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         result.actions.push(entry);
         record({ event: 'action', number: original.number, ...entry });
         if (!verified) {
-          result.followups.push(`Write not applied: ${action.kind}${error ? `: ${error}` : ''}; no automatic retry`);
+          blockTriage(`Write not applied: ${action.kind}${error ? `: ${error}` : ''}; no automatic retry`);
         }
         if (error && authorityFailure(error)) {
           record({ event: 'blocked', results });
@@ -860,7 +914,7 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         }
         commentConflict = checkComments(afterComments);
         if (commentConflict) {
-          result.followups.push(commentConflict);
+          blockTriage(commentConflict);
           break;
         }
         if (
@@ -869,7 +923,7 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
           !historyCompatible(afterEvents, original.events, original.actions) ||
           after.state !== (action.kind === 'close' && verified ? 'closed' : expectedState)
         ) {
-          result.followups.push('Concurrent changes during write; remaining work skipped');
+          blockTriage('Concurrent changes during write; remaining work skipped');
           break;
         }
         expectedState = after.state;
@@ -879,9 +933,11 @@ export function apply(client, options, plan, record = () => {}, savePlan = () =>
         return finish('blocked', 'Write outcome cannot be established; stop all mutations');
       }
     }
-    record({ event: 'issue', ...result });
+    record({ event: 'issue', ...summarize(result) });
   }
-  return finish(results.some(result => result.followups.length) ? 'followup' : 'complete');
+  return finish(
+    results.some(result => result.followups.length || result.triage_blockers.length) ? 'followup' : 'complete',
+  );
 }
 
 export function main(

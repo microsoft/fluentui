@@ -27,7 +27,7 @@ issue labeled "Needs: Triage :mag:"
 │   │   ├── repros → comment with environment, public URL, steps and observed failure
 │   │   ├── does_not_repro → comment neutrally and ask for detail; unattended runs retain triage
 │   │   │                    and do not add "Needs: Author Feedback" (the bot removes triage)
-│   │   └── cannot_determine → retain triage; tool limits go in the summary, not a public comment
+│   │   └── cannot_determine → record the limit; retain triage only if classification/routing is unresolved
 │   └── no → record the headless limitation as the skip reason
 ├── What version?
 │   ├── v9 (N) → always resolve; highest priority among open bugs
@@ -46,9 +46,9 @@ issue labeled "Needs: Triage :mag:"
 └── Route to the area/package owner
     ├── individual owner → assign the verified individual
     ├── team-only CODEOWNERS → record owner_team and route via a verified component/product label
-    └── remove "Needs: Triage :mag:" only when routing is complete and no other follow-up remains
+    └── remove "Needs: Triage :mag:" once classification and routing are complete
         Team routing needs a verified label already present or successfully applied in this run.
-        Otherwise retain triage and explain the missing label or remaining follow-up.
+        Downstream follow-ups do not retain triage; failed edits and unresolved triage decisions do.
 ```
 
 ## Area routing (fixed assignments per the guidelines)
@@ -60,7 +60,7 @@ issue labeled "Needs: Triage :mag:"
 | Date/Time pickers           | `ermercer`            |
 | Accessibility (any product) | `smhigley`            |
 
-For v8 and v9 React components, use `.github/CODEOWNERS` to find the package owner. When it names only teams (`@microsoft/cxe-prg`), leave `assignees` empty and record the team as `owner_team`, not `needs_human_followup`. A verified component or product label is enough routing; report "routed to @microsoft/cxe-prg via `Component: X`" with the actual label. Remove triage only when that label is already present or successfully applied and no other follow-up remains. Missing/unknown labels, failed writes, P1 Teams notices, partner checks, uncertain classification, Discussion conversion, `cannot_determine`, unattended `does_not_repro` and human-review holds still retain triage. Never assign a team as a user.
+For v8 and v9 React components, use `.github/CODEOWNERS` to find the package owner. When it names only teams (`@microsoft/cxe-prg`), leave `assignees` empty and record the team as `owner_team`, not `needs_human_followup`. A verified component or product label is enough routing; report "routed to @microsoft/cxe-prg via `Component: X`" with the actual label. Remove triage once classification and routing are complete and required edits verify. Put unresolved classification/ownership decisions in `triage_blockers`, and downstream work in `needs_human_followup`. Board placement, P1 Teams notices, backlog/conversion hand-offs, partner checks that do not affect the disposition and specialist validation after an established disposition do not keep an already-triaged issue in the queue. Missing/unknown routing, failed edits, uncertain classification, unattended `does_not_repro` and human-review holds still retain triage. Never assign a team as a user.
 
 ## Version-support matrix
 

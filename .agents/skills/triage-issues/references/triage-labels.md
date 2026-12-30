@@ -24,7 +24,7 @@ gh api repos/microsoft/fluentui/labels --paginate -q '.[] | .name' | sort
 
 ## Status labels
 
-- `Needs: Triage :mag:` — remove once triage is done (unless flagged for human follow-up)
+- `Needs: Triage :mag:` — remove once classification/routing and required edits are complete; downstream human follow-ups do not retain it
 - `Needs: Author Feedback` — pair with repro/info requests
 - `Needs: Repro` — when the reproduction is missing or unusable
 - `Needs: Actionable Feedback :female_detective:` — author replied but still not actionable
