@@ -37,6 +37,43 @@ module.exports = [
 npx nx g @fluentui/workspace-plugin:eslint-rule
 ```
 
+## Consistent package imports
+
+`@nx/workspace-consistent-package-imports` takes no options. Within a package,
+use relative source paths instead of its own npm name (including subpaths and
+type-only imports). Paths into another configured project must use that
+project's npm package name. Other bare imports, local helpers/fixtures, and
+shared workspace-root resources such as `prettier.config.js` remain allowed.
+
+The rule checks literal imports, re-exports, dynamic imports, unshadowed
+`require`, TypeScript import-equals and import types. Expression-free template
+strings are checked where supported; computed specifiers are ignored. It
+does not provide automatic fixes or enforce dependency declarations/layering.
+
+Ownership comes from `getProjects(new FsTree(workspaceRoot, false))`, respecting
+Nx project discovery and exclusions such as `.nxignore`, not a nearest-manifest
+search. Ignored fake manifests cannot introduce package boundaries; genuine
+configured nested projects can. Only each encountered project root's
+`package.json` supplies its validated npm name. Missing or invalid project/package
+metadata raises an explicit configuration error.
+
+Discovery, manifest reads, and directory ownership are cached lazily per
+normalized workspace root in one process. No TypeScript program or dependency
+graph is requested. Separate workers/processes have separate snapshots.
+Metadata edits require an ESLint server reload/new CLI process, or an explicit
+host-driven reset; there are no watchers. `resetWorkspaceResolver(workspaceRoot)`
+evicts only that normalized workspace's shared resolver. The exported rule then
+rebuilds it lazily for the next linted file; already-held resolver references
+remain snapshots. When project membership changes, the host must also refresh
+Nx's filesystem context (for example, `resetWorkspaceContext` from
+`nx/src/utils/workspace-context`) before the next lookup. Resetting Nx alone
+does not invalidate the rule's cache.
+
+For isolated tests, `createWorkspaceResolver` creates a fresh resolver and
+`createRule` accepts a resolver provider; the factory does not replace the
+shared resolver. Resolver `stats` expose discovery, manifest-read, and
+uncached-directory lookup counts for focused diagnostics.
+
 ## Component style-hook signatures
 
 The internal v9 React config enables `@nx/workspace-style-hook-signature` for exported
