@@ -15,7 +15,7 @@ import {
   type MenuProps,
   menuItemClassNames,
   menuPopoverClassNames,
-} from '@fluentui/react-menu';
+} from '../../index';
 import { FluentProvider } from '@fluentui/react-provider';
 import { Portal } from '@fluentui/react-portal';
 import { teamsLightTheme } from '@fluentui/react-theme';
