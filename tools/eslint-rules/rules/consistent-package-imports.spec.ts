@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { RuleTester } from '@typescript-eslint/rule-tester';
+import type { Linter } from 'eslint';
 import { resetWorkspaceContext } from 'nx/src/utils/workspace-context';
 import {
   createRule,
@@ -10,6 +11,8 @@ import {
   RULE_NAME,
 } from './consistent-package-imports';
 
+const espree: Linter.Parser = require('espree');
+
 function write(root: string, path: string, content: unknown) {
   const filename = join(root, path);
   mkdirSync(dirname(filename), { recursive: true });
@@ -17,7 +20,16 @@ function write(root: string, path: string, content: unknown) {
 }
 
 function addProject(root: string, directory: string, name: string, projectName = name) {
-  write(root, `${directory}/project.json`, { name: projectName });
+  write(root, `${directory}/project.json`, {
+    name: projectName,
+    sourceRoot: `${directory}/src`,
+    targets: {
+      build: {
+        outputs: ['{projectRoot}/dist', '{projectRoot}/generated/api.d.ts'],
+        options: { outputPath: '{projectRoot}/dist', assets: [{ output: 'src' }] },
+      },
+    },
+  });
   write(root, `${directory}/package.json`, { name });
 }
 
@@ -43,6 +55,8 @@ function createWorkspace() {
   addProject(root, 'packages/alpha/src/fake_node_modules/fake', '@fake/node-module');
   write(root, 'packages/alpha/src/__fixtures__/malformed/project.json', 'not JSON');
   write(root, 'packages/alpha/src/local/package.json', 'not JSON');
+  mkdirSync(join(root, 'node_modules/@scope'), { recursive: true });
+  symlinkSync(join(root, 'packages/beta'), join(root, 'node_modules/@scope/beta'), 'junction');
   return root;
 }
 
@@ -117,6 +131,10 @@ describe(RULE_NAME, () => {
         `,
       },
       {
+        filename,
+        code: `import '../package.json'; import '../config/tests.cjs'; import '../scripts/constants';`,
+      },
+      {
         filename: join(root, 'packages/react-components/babel-preset-global-context/src/transformPlugin.test.ts'),
         code: `const prettier = require('../../../../prettier.config.js');`,
       },
@@ -135,6 +153,11 @@ describe(RULE_NAME, () => {
           namespace.require('@scope/alpha');
           require.resolve('@scope/alpha');
         `,
+      },
+      {
+        filename: join(root, 'packages/alpha/src/index.js'),
+        languageOptions: { parser: espree, parserOptions: { ecmaVersion: 2022, sourceType: 'script' } },
+        code: `module.exports = function load(require) { return require('@scope/alpha'); };`,
       },
       {
         filename,
@@ -193,6 +216,46 @@ describe(RULE_NAME, () => {
             data: { packageName: '@scope/alpha-other', specifier: '../../alpha-other/src/index' },
           },
         ],
+      },
+      {
+        filename,
+        code: `import 'packages/beta/src/index';`,
+        errors: [
+          {
+            messageId: 'crossProjectImport',
+            data: { packageName: '@scope/beta', specifier: 'packages/beta/src/index' },
+          },
+        ],
+      },
+      {
+        filename,
+        code: `import '../../../node_modules/@scope/beta/src/index';`,
+        errors: [
+          {
+            messageId: 'crossProjectImport',
+            data: { packageName: '@scope/beta', specifier: '../../../node_modules/@scope/beta/src/index' },
+          },
+        ],
+      },
+      {
+        filename,
+        code: `import '../../../node_modules/third-party/index';`,
+        errors: [
+          {
+            messageId: 'nodeModulesImport',
+            data: { specifier: '../../../node_modules/third-party/index' },
+          },
+        ],
+      },
+      {
+        filename,
+        code: `import '../dist/index';`,
+        errors: [{ messageId: 'selfImport', data: { packageName: '@scope/alpha', specifier: '../dist/index' } }],
+      },
+      {
+        filename,
+        code: `import '../generated/api';`,
+        errors: [{ messageId: 'selfImport', data: { packageName: '@scope/alpha', specifier: '../generated/api' } }],
       },
       {
         filename,
