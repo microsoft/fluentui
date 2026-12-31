@@ -1,5 +1,6 @@
 import { expect, test } from '../../test/playwright/index.js';
 import { tagName as ListboxTagName } from '../listbox/listbox.options.js';
+import type { DropdownOption } from '../option/option.js';
 import { tagName as OptionTagName } from '../option/option.options.js';
 import type { Dropdown } from './dropdown.js';
 import { tagName } from './dropdown.options.js';
@@ -791,6 +792,59 @@ test.describe('Dropdown', () => {
     }, OptionTagName);
 
     await expect(input).toHaveValue('Cherry');
+  });
+
+  test('should show an option that a script selects in the combobox input', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const input = element.locator('input');
+    const options = element.locator(OptionTagName);
+
+    await fastPage.setTemplate({ attributes: { type: 'combobox' } });
+
+    await options.nth(1).evaluate((node: DropdownOption) => {
+      node.selected = true;
+    });
+
+    await expect(input).toHaveValue('Banana');
+  });
+
+  test('should keep typed text in the combobox input when a script selects an option', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const input = element.locator('input');
+    const options = element.locator(OptionTagName);
+
+    await fastPage.setTemplate({ attributes: { type: 'combobox' } });
+
+    await input.focus();
+    await input.pressSequentially('ap');
+
+    await options.nth(1).evaluate((node: DropdownOption) => {
+      node.selected = true;
+    });
+
+    // The default value follows the selection, the shown text belongs to the user
+    await expect(input).toHaveAttribute('value', 'Banana');
+    await expect(input).toHaveValue('ap');
+  });
+
+  test('should keep a picked option in the combobox input when a script selects another one', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const input = element.locator('input');
+    const options = element.locator(OptionTagName);
+
+    await fastPage.setTemplate({ attributes: { type: 'combobox' } });
+
+    await input.click();
+    await options.nth(0).click();
+    await expect(input).toHaveValue('Apple');
+
+    await options.nth(1).evaluate((node: DropdownOption) => {
+      node.selected = true;
+    });
+
+    // The default value follows the selection, the shown text belongs to the user
+    await expect(input).toHaveAttribute('value', /Banana/);
+    await expect(input).toHaveValue('Apple');
   });
 
   test('should not style typed text in a combobox as a placeholder', async ({ fastPage }) => {
