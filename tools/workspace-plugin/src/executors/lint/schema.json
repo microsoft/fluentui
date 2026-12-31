@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "version": 2,
+  "title": "Lint executor",
+  "description": "Run ESLint for a project, with native post-cache-miss Nx batching for validated v9 packages.",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "lintTargets": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": ["src"],
+      "description": "Files or directories relative to the project root to lint."
+    },
+    "fix": {
+      "type": "boolean",
+      "description": "Automatically fix problems."
+    },
+    "quiet": {
+      "type": "boolean",
+      "description": "Report errors only."
+    },
+    "maxWarnings": {
+      "type": "number",
+      "aliases": ["max-warnings"],
+      "description": "Number of warnings to trigger nonzero exit code."
+    },
+    "outputFile": {
+      "type": "string",
+      "aliases": ["output-file"],
+      "description": "Specify file to write report to."
+    },
+    "format": {
+      "type": "string",
+      "description": "Use a specific output format."
+    },
+    "maxBatchSize": {
+      "type": "number",
+      "default": 5,
+      "description": "Maximum number of projects combined into a single batched ESLint process."
+    },
+    "batchConcurrency": {
+      "type": "number",
+      "description": "Maximum number of batched ESLint child processes to run concurrently."
+    }
+  },
+  "required": []
+}
