@@ -155,6 +155,255 @@ describe('createPresenceComponent', () => {
         expect(onMotionStart).toHaveBeenCalledTimes(1);
         expect(onMotionFinish).toHaveBeenCalledTimes(1);
       });
+
+      it('safely handles skipped exit with unmountOnExit when an atom is infinite', async () => {
+        const onMotionFinish = jest.fn();
+        const onMotionCancel = jest.fn();
+
+        const InfinitePresence = createPresenceComponent({
+          enter: { keyframes: enterKeyframes, duration: 500, iterations: Infinity },
+          exit: { keyframes: exitKeyframes, duration: 500, iterations: Infinity },
+        });
+
+        const animateMock = jest.fn().mockImplementation(() => {
+          const anim = {
+            persist: jest.fn(),
+            finish: jest.fn(() => {
+              throw new Error('InvalidStateError');
+            }),
+            cancel: jest.fn(() => {
+              queueMicrotask(() => anim.oncancel?.());
+            }),
+            onfinish: null as null | (() => void),
+            oncancel: null as null | (() => void),
+          };
+          return anim;
+        });
+        const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+          React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+          return <div>InfinitePresenceElement</div>;
+        });
+
+        // Initial mount with appear={false} calls finish() without callbacks and does not throw
+        const { queryByText, rerender } = render(
+          <InfinitePresence visible unmountOnExit onMotionFinish={onMotionFinish} onMotionCancel={onMotionCancel}>
+            <ElementMock />
+          </InfinitePresence>,
+          { wrapper: ({ children }) => <MotionBehaviourProvider value="skip">{children}</MotionBehaviourProvider> },
+        );
+
+        expect(queryByText('InfinitePresenceElement')).toBeTruthy();
+        expect(onMotionFinish).not.toHaveBeenCalled();
+
+        // Exit under skip finishes cleanly and unmounts
+        rerender(
+          <InfinitePresence
+            visible={false}
+            unmountOnExit
+            onMotionFinish={onMotionFinish}
+            onMotionCancel={onMotionCancel}
+          >
+            <ElementMock />
+          </InfinitePresence>,
+        );
+
+        await act(async () => {
+          await new Promise<void>(process.nextTick);
+        });
+
+        expect(queryByText('InfinitePresenceElement')).toBeNull();
+        expect(onMotionFinish).toHaveBeenCalledWith(null, { direction: 'exit' });
+        expect(onMotionCancel).not.toHaveBeenCalled();
+      });
+
+      it('suppresses imperative play and playbackRate mutations while skipped', () => {
+        const InfinitePresence = createPresenceComponent({
+          enter: { keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 1000, iterations: Infinity },
+          exit: { keyframes: [{ opacity: 1 }, { opacity: 0 }], duration: 1000, iterations: Infinity },
+        });
+
+        const play = jest.fn();
+        const pause = jest.fn();
+        let currentRate = 1;
+        const animateMock = jest.fn().mockImplementation(() => ({
+          persist: jest.fn(),
+          play,
+          pause,
+          finish: jest.fn(),
+          cancel: jest.fn(),
+          get playbackRate() {
+            return currentRate;
+          },
+          set playbackRate(rate: number) {
+            currentRate = rate;
+          },
+          onfinish: null as null | (() => void),
+          oncancel: null as null | (() => void),
+        }));
+        const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+          React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+          return <div>SkippedImperativePresence</div>;
+        });
+
+        const imperativeRef = React.createRef<import('../types').MotionImperativeRef>();
+        const { rerender } = render(
+          <MotionBehaviourProvider value="skip">
+            <InfinitePresence visible appear imperativeRef={imperativeRef}>
+              <ElementMock />
+            </InfinitePresence>
+          </MotionBehaviourProvider>,
+        );
+
+        imperativeRef.current?.setPlayState('running');
+        imperativeRef.current?.setPlaybackRate(0.5);
+
+        expect(play).not.toHaveBeenCalled();
+        expect(currentRate).toBe(1);
+
+        // Once skip is removed, the saved playbackRate from while skipped is applied on play()
+        rerender(
+          <MotionBehaviourProvider value="default">
+            <InfinitePresence visible appear imperativeRef={imperativeRef}>
+              <ElementMock />
+            </InfinitePresence>
+          </MotionBehaviourProvider>,
+        );
+
+        imperativeRef.current?.setPlayState('running');
+        expect(currentRate).toBe(0.5);
+        expect(play).toHaveBeenCalledTimes(1);
+      });
+
+      it('finishes an active presence exit animation when MotionBehaviourProvider switches from default to skip', async () => {
+        const onMotionFinish = jest.fn();
+        const TestPresence = createPresenceComponent(motion);
+        let onFinishCb: (() => void) | null = null;
+        const finish = jest.fn(() => {
+          onFinishCb?.();
+        });
+        const animateMock = jest.fn().mockImplementation(() => ({
+          cancel: jest.fn(),
+          persist: jest.fn(),
+          finish,
+          pause: jest.fn(),
+          play: jest.fn(),
+          set onfinish(fn: (() => void) | null) {
+            onFinishCb = fn;
+          },
+          get onfinish() {
+            return onFinishCb;
+          },
+          oncancel: null,
+        }));
+        const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+          React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+          return <div>ActivePresenceExit</div>;
+        });
+
+        const { queryByText, rerender } = render(
+          <MotionBehaviourProvider value="default">
+            <TestPresence visible unmountOnExit onMotionFinish={onMotionFinish}>
+              <ElementMock />
+            </TestPresence>
+          </MotionBehaviourProvider>,
+        );
+
+        // Start exit animation under default behaviour (remains mounted while exit is running)
+        rerender(
+          <MotionBehaviourProvider value="default">
+            <TestPresence visible={false} unmountOnExit onMotionFinish={onMotionFinish}>
+              <ElementMock />
+            </TestPresence>
+          </MotionBehaviourProvider>,
+        );
+
+        expect(queryByText('ActivePresenceExit')).toBeTruthy();
+        expect(onMotionFinish).not.toHaveBeenCalled();
+
+        // Switching provider to skip finishes the in-flight exit animation and unmounts cleanly
+        await act(async () => {
+          rerender(
+            <MotionBehaviourProvider value="skip">
+              <TestPresence visible={false} unmountOnExit onMotionFinish={onMotionFinish}>
+                <ElementMock />
+              </TestPresence>
+            </MotionBehaviourProvider>,
+          );
+          await new Promise<void>(process.nextTick);
+        });
+
+        expect(finish).toHaveBeenCalled();
+        expect(onMotionFinish).toHaveBeenCalledWith(null, { direction: 'exit' });
+        expect(queryByText('ActivePresenceExit')).toBeNull();
+      });
+
+      it('preserves the reversed playbackRate when pausing and resuming an interruptible presence transition', () => {
+        const INTERRUPTABLE_MOTION_SYMBOL = Symbol.for('interruptablePresence');
+        const InterruptiblePresence = createPresenceComponent({
+          enter: { keyframes: enterKeyframes, duration: 500 },
+          exit: { keyframes: exitKeyframes, duration: 500 },
+          [INTERRUPTABLE_MOTION_SYMBOL]: true,
+        } as PresenceMotion);
+
+        let currentRate = 1;
+        let playState: AnimationPlayState = 'running';
+        const animation = {
+          persist: jest.fn(),
+          cancel: jest.fn(),
+          finish: jest.fn(),
+          pause: jest.fn(() => {
+            playState = 'paused';
+          }),
+          play: jest.fn(() => {
+            playState = 'running';
+          }),
+          reverse: jest.fn(() => {
+            currentRate = -currentRate;
+          }),
+          get playState() {
+            return playState;
+          },
+          get playbackRate() {
+            return currentRate;
+          },
+          set playbackRate(rate: number) {
+            currentRate = rate;
+          },
+          overallProgress: 0.5,
+          onfinish: null as null | (() => void),
+          oncancel: null as null | (() => void),
+        };
+        const animateMock = jest.fn().mockReturnValue(animation);
+        const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+          React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+          return <div>InterruptiblePresenceElement</div>;
+        });
+
+        const imperativeRef = React.createRef<import('../types').MotionImperativeRef>();
+        const { rerender } = render(
+          <InterruptiblePresence visible appear imperativeRef={imperativeRef}>
+            <ElementMock />
+          </InterruptiblePresence>,
+        );
+
+        imperativeRef.current?.setPlaybackRate(0.5);
+        expect(currentRate).toBe(0.5);
+
+        // Interrupting mid-flight reverses the running animation (0.5 -> -0.5).
+        rerender(
+          <InterruptiblePresence visible={false} appear imperativeRef={imperativeRef}>
+            <ElementMock />
+          </InterruptiblePresence>,
+        );
+        expect(animation.reverse).toHaveBeenCalledTimes(1);
+        expect(currentRate).toBe(-0.5);
+
+        // Pausing and resuming must keep the reversed playbackRate (-0.5), not restore +0.5.
+        imperativeRef.current?.setPlayState('paused');
+        imperativeRef.current?.setPlayState('running');
+        expect(currentRate).toBe(-0.5);
+        expect(animation.play).toHaveBeenCalledTimes(1);
+      });
     });
   });
 

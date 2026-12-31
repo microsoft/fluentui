@@ -4,11 +4,12 @@ import type { JSXElement } from '@fluentui/react-utilities';
 import { useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import * as React from 'react';
 
-import { useAnimateAtoms } from '../hooks/useAnimateAtoms';
+import { hasInfiniteAtomInMode, useAnimateAtoms } from '../hooks/useAnimateAtoms';
 import { useMotionImperativeRef } from '../hooks/useMotionImperativeRef';
+import type { MotionImperativeState } from '../hooks/useMotionImperativeRef';
 import { useIsReducedMotion } from '../hooks/useIsReducedMotion';
 import { useChildElement } from '../utils/useChildElement';
-import type { AtomMotion, AtomMotionFn, MotionParam, MotionImperativeRef, AnimationHandle } from '../types';
+import type { AtomMotion, AtomMotionFn, MotionParam, MotionImperativeRef } from '../types';
 import { useMotionBehaviourContext } from '../contexts/MotionBehaviourContext';
 
 /**
@@ -105,16 +106,49 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
     const params = _rest as Exclude<typeof props, MotionComponentProps>;
     const [child, childRef] = useChildElement(children);
 
-    const handleRef = useMotionImperativeRef(imperativeRef);
-    const isInitialRender = React.useRef(true);
+    const imperativeStateRef = React.useRef<MotionImperativeState>({});
     const skipMotions = useMotionBehaviourContext() === 'skip';
-    const optionsRef = React.useRef<{ skipMotions: boolean; params: MotionParams }>({
+    const optionsRef = React.useRef<{
+      skipMotions: boolean;
+      params: MotionParams;
+      replayKey: MotionComponentProps['replayKey'];
+    }>({
       skipMotions,
       params,
+      replayKey,
+    });
+    const handleRef = useMotionImperativeRef(imperativeRef, imperativeStateRef, skipMotions);
+
+    const loopingVariantsRef = React.useRef<{ normal: boolean; reduced: boolean }>({
+      normal: false,
+      reduced: false,
+    });
+    const appliedReducedMotionRef = React.useRef<boolean | undefined>(undefined);
+    const activeCycleIdRef = React.useRef(0);
+    const lastRunWasSkippedRef = React.useRef(skipMotions);
+    const appliedReplayKeyRef = React.useRef<MotionComponentProps['replayKey']>(replayKey);
+    const [reconfigureEpoch, setReconfigureEpoch] = React.useState(0);
+
+    useIsomorphicLayoutEffect(() => {
+      // Heads up!
+      // We store the params in a ref to avoid re-rendering the component when the params change.
+      // This runs before `useIsReducedMotion` so same-commit updates to `skipMotions` or `replayKey`
+      // are visible to the preference change callback.
+      optionsRef.current = { skipMotions, params, replayKey };
     });
 
     const animateAtoms = useAnimateAtoms();
-    const isReducedMotion = useIsReducedMotion();
+    const isReducedMotion = useIsReducedMotion(() => {
+      // Skip scheduling an extra reconfigure commit when `replayKey` already changed in this commit;
+      // the playback effect will run in this same commit and read the updated `isReducedMotion()`.
+      if (
+        (loopingVariantsRef.current.normal || loopingVariantsRef.current.reduced) &&
+        !optionsRef.current.skipMotions &&
+        Object.is(optionsRef.current.replayKey, appliedReplayKeyRef.current)
+      ) {
+        setReconfigureEpoch(epoch => epoch + 1);
+      }
+    });
 
     const onMotionStart = useEventCallback(() => {
       onMotionStartProp?.(null);
@@ -128,66 +162,94 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
       onMotionCancelProp?.(null);
     });
 
-    // Stable callback (all deps are refs or useEventCallback) that activates a handle for a new playback cycle.
-    //
-    // TODO: consider moving the cancel+play+rewire sequence into a handle.replay() method on AnimationHandle,
-    // keeping pure animation sequencing on the handle and React callbacks here in the component.
-    const activateAnimationHandle = React.useCallback(
-      (handle: AnimationHandle) => {
-        onMotionStart();
-        handle.setMotionEndCallbacks(onMotionFinish, onMotionCancel);
-        if (optionsRef.current.skipMotions) {
-          handle.finish();
-        }
-      },
-      [onMotionStart, onMotionFinish, onMotionCancel],
-    );
-
     useIsomorphicLayoutEffect(() => {
-      // Heads up!
-      // We store the params in a ref to avoid re-rendering the component when the params change.
-      optionsRef.current = { skipMotions, params };
-    });
+      appliedReplayKeyRef.current = replayKey;
 
-    useIsomorphicLayoutEffect(() => {
       const element = childRef.current;
 
       if (element) {
+        const cycleId = ++activeCycleIdRef.current;
         const atoms = typeof value === 'function' ? value({ element, ...optionsRef.current.params }) : value;
+        const currentReducedMotion = isReducedMotion();
+        appliedReducedMotionRef.current = currentReducedMotion;
+        loopingVariantsRef.current = {
+          normal: hasInfiniteAtomInMode(atoms, false),
+          reduced: hasInfiniteAtomInMode(atoms, true),
+        };
 
-        const handle = animateAtoms(element, atoms, { isReducedMotion: isReducedMotion() });
+        const handle = animateAtoms(element, atoms, { isReducedMotion: currentReducedMotion });
         handleRef.current = handle;
-        activateAnimationHandle(handle);
+
+        const isCurrentSkip = optionsRef.current.skipMotions;
+        lastRunWasSkippedRef.current = isCurrentSkip;
+
+        onMotionStart();
+        handle.setMotionEndCallbacks(
+          () => {
+            if (activeCycleIdRef.current === cycleId) {
+              onMotionFinish();
+            }
+          },
+          () => {
+            if (activeCycleIdRef.current === cycleId) {
+              onMotionCancel();
+            }
+          },
+        );
+
+        if (isCurrentSkip) {
+          handle.finish();
+        } else {
+          if (imperativeStateRef.current.playbackRate !== undefined) {
+            if (imperativeStateRef.current.playbackRate < 0) {
+              handle.seekToEnd?.();
+            }
+            handle.playbackRate = imperativeStateRef.current.playbackRate;
+          }
+          if (imperativeStateRef.current.playState === 'paused') {
+            handle.pause();
+          }
+        }
 
         return () => {
           handle.cancel();
+          handle.dispose();
         };
       }
-    }, [animateAtoms, childRef, handleRef, isReducedMotion, activateAnimationHandle]);
-
-    // Skips initial mount; on replayKey changes, reuses existing Animation objects via cancel+play
-    // rather than recreating them, preserving DOM continuity.
-    useIsomorphicLayoutEffect(() => {
-      if (isInitialRender.current) {
-        return;
-      }
-
-      const handle = handleRef.current;
-      if (handle) {
-        handle.cancel();
-        handle.play();
-        activateAnimationHandle(handle);
-      }
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- replayKey is intentionally the only trigger; other deps are stable refs/callbacks
-    }, [replayKey]);
+    }, [
+      animateAtoms,
+      childRef,
+      handleRef,
+      isReducedMotion,
+      onMotionStart,
+      onMotionFinish,
+      onMotionCancel,
+      replayKey,
+      reconfigureEpoch,
+    ]);
 
     useIsomorphicLayoutEffect(() => {
-      isInitialRender.current = false;
-
-      return () => {
-        isInitialRender.current = true;
-      };
-    }, []);
+      if (skipMotions) {
+        if (!lastRunWasSkippedRef.current) {
+          lastRunWasSkippedRef.current = true;
+          handleRef.current?.finish();
+        }
+      } else if (lastRunWasSkippedRef.current) {
+        lastRunWasSkippedRef.current = false;
+        const currentReducedMotion = isReducedMotion();
+        const hasAnyLoopingVariant = loopingVariantsRef.current.normal || loopingVariantsRef.current.reduced;
+        const isCurrentVariantInfinite = currentReducedMotion
+          ? loopingVariantsRef.current.reduced
+          : loopingVariantsRef.current.normal;
+        const preferenceChangedWhileSkipped =
+          hasAnyLoopingVariant &&
+          appliedReducedMotionRef.current !== undefined &&
+          appliedReducedMotionRef.current !== currentReducedMotion;
+        if (isCurrentVariantInfinite || preferenceChangedWhileSkipped) {
+          setReconfigureEpoch(epoch => epoch + 1);
+        }
+      }
+    }, [handleRef, isReducedMotion, skipMotions]);
 
     return child;
   };
