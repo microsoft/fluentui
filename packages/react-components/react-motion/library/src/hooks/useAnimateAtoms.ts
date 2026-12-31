@@ -26,16 +26,31 @@ const DEFAULT_REDUCED_MOTION_ATOM: NonNullable<AtomMotion['reducedMotion']> = {
   duration: 1,
 };
 
+type AnimationEntry = {
+  animation: Animation;
+  isInfinite: boolean;
+  resolveFinish?: () => void;
+  settledBySkipFinish?: boolean;
+};
+
+function isInfiniteAnimation(animation: Animation, params?: KeyframeEffectOptions): boolean {
+  if (params?.iterations === Infinity) {
+    return true;
+  }
+
+  return animation.effect?.getComputedTiming?.()?.endTime === Infinity;
+}
+
 /**
  * Creates an animation handle that controls multiple animations.
  * Is used to avoid leaking "element" references from the hook.
  *
- * @param animations
+ * @param entries
  */
-function createHandle(animations: Animation[]): AnimationHandle {
+function createHandle(entries: AnimationEntry[]): AnimationHandle {
   return {
     set playbackRate(rate: number) {
-      animations.forEach(animation => {
+      entries.forEach(({ animation }) => {
         animation.playbackRate = rate;
       });
     },
@@ -43,10 +58,24 @@ function createHandle(animations: Animation[]): AnimationHandle {
       // Heads up!
       // This could use "Animation:finished", but it's causing a memory leak in Chromium.
       // See: https://issues.chromium.org/u/2/issues/383016426
-      const promises = animations.map(animation => {
+      const promises = entries.map(entry => {
+        entry.settledBySkipFinish = false;
+
         return new Promise<void>((resolve, reject) => {
-          animation.onfinish = () => resolve();
-          animation.oncancel = () => reject();
+          entry.resolveFinish = () => {
+            entry.settledBySkipFinish = true;
+            resolve();
+          };
+          entry.animation.onfinish = () => {
+            entry.resolveFinish = undefined;
+            resolve();
+          };
+          entry.animation.oncancel = () => {
+            entry.resolveFinish = undefined;
+            if (!entry.settledBySkipFinish) {
+              reject();
+            }
+          };
         });
       });
 
@@ -59,31 +88,43 @@ function createHandle(animations: Animation[]): AnimationHandle {
         });
     },
     isRunning() {
-      return animations.some(animation => isAnimationRunning(animation));
+      return entries.some(({ animation }) => isAnimationRunning(animation));
     },
 
     dispose: () => {
-      animations.length = 0;
+      entries.length = 0;
     },
 
     cancel: () => {
-      animations.forEach(animation => {
+      entries.forEach(({ animation }) => {
         animation.cancel();
       });
     },
     pause: () => {
-      animations.forEach(animation => {
+      entries.forEach(({ animation }) => {
         animation.pause();
       });
     },
     play: () => {
-      animations.forEach(animation => {
+      entries.forEach(({ animation }) => {
         animation.play();
       });
     },
     finish: () => {
-      animations.forEach(animation => {
-        animation.finish();
+      entries.forEach(entry => {
+        if (entry.isInfinite || isInfiniteAnimation(entry.animation)) {
+          // Infinite animations have no finite end time, so calling native Animation.finish()
+          // throws InvalidStateError. Resolve any pending finish callback and cancel so the
+          // element restores its underlying static appearance.
+          const resolveFinish = entry.resolveFinish;
+          entry.resolveFinish = undefined;
+          entry.settledBySkipFinish = true;
+          resolveFinish?.();
+          entry.animation.cancel();
+          return;
+        }
+
+        entry.animation.finish();
       });
     },
     reverse: () => {
@@ -94,7 +135,7 @@ function createHandle(animations: Animation[]): AnimationHandle {
       // TODO: what do with animations that have "delay"?
       // TODO: what do with animations that have different "durations"?
 
-      animations.forEach(animation => {
+      entries.forEach(({ animation }) => {
         animation.reverse();
       });
     },
@@ -116,7 +157,7 @@ function useAnimateAtomsInSupportedEnvironment() {
       const atoms = Array.isArray(value) ? value : [value];
       const { isReducedMotion } = options;
 
-      const animations = atoms
+      const entries = atoms
         .map(motion => {
           // Grab the custom reduced motion definition if it exists, or fall back to the default reduced motion.
           const { keyframes: motionKeyframes, reducedMotion = DEFAULT_REDUCED_MOTION_ATOM, target, ...params } = motion;
@@ -137,27 +178,32 @@ function useAnimateAtomsInSupportedEnvironment() {
             // Firefox can throw an error when calling `element.animate()`.
             // See: https://github.com/microsoft/fluentui/issues/33902
             const animation = targetElement.animate(animationKeyframes, animationParams);
+            if (!animation) {
+              return null;
+            }
+
+            const isInfinite = isInfiniteAnimation(animation, animationParams);
 
             if (SUPPORTS_PERSIST) {
               // Chromium browsers can return null when calling `element.animate()`.
               // Custom target shims may also return an Animation-like object without `persist()`.
               // See: https://github.com/microsoft/fluentui/issues/33902
-              if (typeof animation?.persist === 'function') {
+              if (typeof animation.persist === 'function') {
                 animation.persist();
               }
-            } else if ('style' in targetElement && shouldPersistEndKeyframe(animationParams.fill)) {
+            } else if (!isInfinite && 'style' in targetElement && shouldPersistEndKeyframe(animationParams.fill)) {
               const resultKeyframe = animationKeyframes[animationKeyframes.length - 1];
               Object.assign((targetElement as HTMLElement | SVGElement).style ?? {}, resultKeyframe);
             }
 
-            return animation;
+            return { animation, isInfinite } as AnimationEntry;
           } catch (e) {
             return null;
           }
         })
-        .filter(animation => !!animation) as Animation[];
+        .filter((entry): entry is AnimationEntry => entry !== null);
 
-      return createHandle(animations);
+      return createHandle(entries);
     },
     [SUPPORTS_PERSIST],
   );

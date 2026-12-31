@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: safely skip infinite animations under MotionBehaviourProvider skip mode and reconfigure looping motions when prefers-reduced-motion changes",
+  "packageName": "@fluentui/react-motion",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "patch"
+}

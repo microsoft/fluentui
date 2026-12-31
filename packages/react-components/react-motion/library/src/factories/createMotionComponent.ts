@@ -6,10 +6,16 @@ import * as React from 'react';
 
 import { useAnimateAtoms } from '../hooks/useAnimateAtoms';
 import { useMotionImperativeRef } from '../hooks/useMotionImperativeRef';
+import type { MotionImperativeState } from '../hooks/useMotionImperativeRef';
 import { useIsReducedMotion } from '../hooks/useIsReducedMotion';
 import { useChildElement } from '../utils/useChildElement';
 import type { AtomMotion, AtomMotionFn, MotionParam, MotionImperativeRef, AnimationHandle } from '../types';
 import { useMotionBehaviourContext } from '../contexts/MotionBehaviourContext';
+
+function hasInfiniteAtom(atoms: AtomMotion | AtomMotion[]): boolean {
+  const list = Array.isArray(atoms) ? atoms : [atoms];
+  return list.some(atom => atom.iterations === Infinity || atom.reducedMotion?.iterations === Infinity);
+}
 
 /**
  * A private symbol to store the motion definition on the component for variants.
@@ -105,8 +111,11 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
     const params = _rest as Exclude<typeof props, MotionComponentProps>;
     const [child, childRef] = useChildElement(children);
 
-    const handleRef = useMotionImperativeRef(imperativeRef);
+    const imperativeStateRef = React.useRef<MotionImperativeState>({});
+    const handleRef = useMotionImperativeRef(imperativeRef, imperativeStateRef);
     const isInitialRender = React.useRef(true);
+    const isLoopingRef = React.useRef(false);
+    const [reducedMotionEpoch, setReducedMotionEpoch] = React.useState(0);
     const skipMotions = useMotionBehaviourContext() === 'skip';
     const optionsRef = React.useRef<{ skipMotions: boolean; params: MotionParams }>({
       skipMotions,
@@ -114,7 +123,11 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
     });
 
     const animateAtoms = useAnimateAtoms();
-    const isReducedMotion = useIsReducedMotion();
+    const isReducedMotion = useIsReducedMotion(() => {
+      if (isLoopingRef.current) {
+        setReducedMotionEpoch(epoch => epoch + 1);
+      }
+    });
 
     const onMotionStart = useEventCallback(() => {
       onMotionStartProp?.(null);
@@ -135,12 +148,16 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
     const activateAnimationHandle = React.useCallback(
       (handle: AnimationHandle) => {
         onMotionStart();
-        handle.setMotionEndCallbacks(onMotionFinish, onMotionCancel);
+        handle.setMotionEndCallbacks(onMotionFinish, () => {
+          if (handleRef.current === handle) {
+            onMotionCancel();
+          }
+        });
         if (optionsRef.current.skipMotions) {
           handle.finish();
         }
       },
-      [onMotionStart, onMotionFinish, onMotionCancel],
+      [handleRef, onMotionStart, onMotionFinish, onMotionCancel],
     );
 
     useIsomorphicLayoutEffect(() => {
@@ -154,16 +171,26 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
 
       if (element) {
         const atoms = typeof value === 'function' ? value({ element, ...optionsRef.current.params }) : value;
+        isLoopingRef.current = hasInfiniteAtom(atoms);
 
         const handle = animateAtoms(element, atoms, { isReducedMotion: isReducedMotion() });
         handleRef.current = handle;
         activateAnimationHandle(handle);
 
+        if (!optionsRef.current.skipMotions) {
+          if (imperativeStateRef.current.playbackRate !== undefined) {
+            handle.playbackRate = imperativeStateRef.current.playbackRate;
+          }
+          if (imperativeStateRef.current.playState === 'paused') {
+            handle.pause();
+          }
+        }
+
         return () => {
           handle.cancel();
         };
       }
-    }, [animateAtoms, childRef, handleRef, isReducedMotion, activateAnimationHandle]);
+    }, [animateAtoms, childRef, handleRef, isReducedMotion, activateAnimationHandle, reducedMotionEpoch]);
 
     // Skips initial mount; on replayKey changes, reuses existing Animation objects via cancel+play
     // rather than recreating them, preserving DOM continuity.
