@@ -42,7 +42,13 @@
     },
     "test": {
       "dependsOn": [],
-      "inputs": ["default", "^production", "{workspaceRoot}/jest.preset.js"],
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/jest.preset.js",
+        "{workspaceRoot}/scripts/jest/src/shared.js",
+        "{workspaceRoot}/scripts/jest/src/conformance-cache-env.js"
+      ],
       "cache": true,
       "options": {
         "passWithNoTests": true
@@ -109,7 +115,13 @@
       "dependsOn": ["^build"]
     },
     "@nx/jest:jest": {
-      "inputs": ["default", "^production", "{workspaceRoot}/jest.preset.js"],
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/jest.preset.js",
+        "{workspaceRoot}/scripts/jest/src/shared.js",
+        "{workspaceRoot}/scripts/jest/src/conformance-cache-env.js"
+      ],
       "cache": true,
       "options": {
         "passWithNoTests": true

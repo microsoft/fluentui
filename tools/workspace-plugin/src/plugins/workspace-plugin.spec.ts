@@ -291,6 +291,8 @@ describe(`workspace-plugin`, () => {
           "default",
           "^production",
           "{workspaceRoot}/jest.preset.js",
+          "{workspaceRoot}/scripts/jest/src/shared.js",
+          "{workspaceRoot}/scripts/jest/src/conformance-cache-env.js",
           Object {
             "externalDependencies": Array [
               "jest",
@@ -513,6 +515,8 @@ describe(`workspace-plugin`, () => {
               "production",
               "^production",
               "{workspaceRoot}/jest.preset.js",
+              "{workspaceRoot}/scripts/jest/src/shared.js",
+              "{workspaceRoot}/scripts/jest/src/conformance-cache-env.js",
               "{workspaceRoot}/tools/react-integration-tester/**",
             ],
             "metadata": Object {
@@ -541,6 +545,8 @@ describe(`workspace-plugin`, () => {
               "production",
               "^production",
               "{workspaceRoot}/jest.preset.js",
+              "{workspaceRoot}/scripts/jest/src/shared.js",
+              "{workspaceRoot}/scripts/jest/src/conformance-cache-env.js",
               "{workspaceRoot}/tools/react-integration-tester/**",
             ],
             "metadata": Object {
@@ -922,6 +928,8 @@ describe(`workspace-plugin`, () => {
                         "production",
                         "^production",
                         "{workspaceRoot}/jest.preset.js",
+                        "{workspaceRoot}/scripts/jest/src/shared.js",
+                        "{workspaceRoot}/scripts/jest/src/conformance-cache-env.js",
                         "{workspaceRoot}/tools/react-integration-tester/**",
                       ],
                       "metadata": Object {

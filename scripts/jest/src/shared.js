@@ -16,12 +16,43 @@ const workersConfig = { maxWorkers: process.env.FLUENT_JEST_WORKER || '50%' };
 
 exports.workersConfig = workersConfig;
 
-// @ts-expect-error -- unused var
-// eslint-disable-next-line no-unused-vars
-function isCI() {
-  return (
-    (process.env.CI && process.env.CI !== 'false') ||
-    (process.env.TF_BUILD && process.env.TF_BUILD.toLowerCase() === 'true') ||
-    process.env.GITHUB_ACTIONS === 'true'
+/**
+ * Determines whether the CI-only host-realm conformance cache should be enabled.
+ *
+ * Enabled by default in CI environments on immutable checkouts; disabled locally
+ * and always disabled in Jest watch mode or when `FLUENT_JEST_CONFORMANCE_CACHE=0`.
+ *
+ * @param {NodeJS.ProcessEnv} [env]
+ * @param {string[]} [argv]
+ * @returns {boolean}
+ */
+function shouldUseConformanceCache(env = process.env, argv = process.argv) {
+  if (env.FLUENT_JEST_CONFORMANCE_CACHE === '0' || env.FLUENT_JEST_CONFORMANCE_CACHE === 'false') {
+    return false;
+  }
+
+  if (argv.includes('--watch') || argv.includes('--watchAll')) {
+    return false;
+  }
+
+  if (env.FLUENT_JEST_CONFORMANCE_CACHE === '1' || env.FLUENT_JEST_CONFORMANCE_CACHE === 'true') {
+    return true;
+  }
+
+  return isCI(env);
+}
+
+exports.shouldUseConformanceCache = shouldUseConformanceCache;
+exports.isCI = isCI;
+
+/**
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {boolean}
+ */
+function isCI(env = process.env) {
+  return Boolean(
+    (env.CI && env.CI !== 'false') ||
+      (env.TF_BUILD && env.TF_BUILD.toLowerCase() === 'true') ||
+      env.GITHUB_ACTIONS === 'true',
   );
 }

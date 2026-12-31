@@ -471,7 +471,14 @@ function buildTestTarget(
     command: `jest`,
     options: { cwd: projectRoot, passWithNoTests: true },
     cache: true,
-    inputs: ['default', '^production', '{workspaceRoot}/jest.preset.js', { externalDependencies: ['jest'] }],
+    inputs: [
+      'default',
+      '^production',
+      '{workspaceRoot}/jest.preset.js',
+      '{workspaceRoot}/scripts/jest/src/shared.js',
+      '{workspaceRoot}/scripts/jest/src/conformance-cache-env.js',
+      { externalDependencies: ['jest'] },
+    ],
     outputs: ['{projectRoot}/coverage'],
     metadata: {
       technologies: ['jest'],
@@ -845,6 +852,8 @@ function buildReactIntegrationTesterProjectConfiguration(
     'production',
     '^production',
     '{workspaceRoot}/jest.preset.js',
+    '{workspaceRoot}/scripts/jest/src/shared.js',
+    '{workspaceRoot}/scripts/jest/src/conformance-cache-env.js',
     '{workspaceRoot}/tools/react-integration-tester/**',
   ];
 
