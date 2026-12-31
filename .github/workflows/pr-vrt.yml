@@ -4,6 +4,8 @@ on:
     branches:
       # Why only master - https://github.com/microsoft/fluentui/pull/34072#discussion_r2011220032
       - master
+      # Temporary CI A/B benchmark showcase base branch (to be deleted after measurements)
+      - users/robertpenner/ci-perf-showcase-base
 
 concurrency:
   # see https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#example-only-cancel-in-progress-jobs-or-runs-for-the-current-workflow
