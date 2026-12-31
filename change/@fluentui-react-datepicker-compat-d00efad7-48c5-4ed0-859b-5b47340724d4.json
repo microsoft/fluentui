@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: the default parser of DatePicker reads a typed date such as 2026-03-15 as local time, not as UTC",
+  "packageName": "@fluentui/react-datepicker-compat",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

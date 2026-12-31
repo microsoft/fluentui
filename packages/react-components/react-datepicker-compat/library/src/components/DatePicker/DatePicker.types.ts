@@ -134,7 +134,7 @@ export type DatePickerProps = Omit<ComponentProps<Partial<DatePickerSlots>>, 'de
 
     /**
      * Optional method to parse the text input value to date, it is only useful when allowTextInput is set to true
-     * @default new Date(Date.parse(dateStr))
+     * @default new Date(Date.parse(dateStr)), with a date without a time such as 2026-03-15 read as local time
      */
     parseDateFromString?: (dateStr: string) => Date | null;
 
