@@ -29,6 +29,8 @@ start local storybook
 
 measure bundle-size differences for code changes based on project fixtures via [monosize](https://github.com/microsoft/monosize)
 
+For fork PR reporting, see the [workflow security model](../../workflows/fork-pr-security.md).
+
 #### `lint`
 
 run eslint on project files
@@ -48,6 +50,8 @@ run SSR tests via [`@fluentui/scripts-test-ssr`](../../../scripts/test-ssr/READM
 #### `test-vr`
 
 run Visual Regression tests via [storywright](https://github.com/microsoft/storywright)
+
+For fork PR screenshot processing and reporting, see the [workflow security model](../../workflows/fork-pr-security.md).
 
 #### `test-perf`
 

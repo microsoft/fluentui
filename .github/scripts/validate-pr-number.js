@@ -27,7 +27,7 @@ function validatePrNumber(filePath) {
   const content = readFileSync(filePath, 'utf-8').trim();
   const prNumber = Number(content);
 
-  if (isNaN(prNumber) || !Number.isInteger(prNumber)) {
+  if (!/^[1-9][0-9]*$/.test(content) || !Number.isSafeInteger(prNumber)) {
     throw new Error('The ID in pr.txt is not a valid PR number.');
   }
 
@@ -37,24 +37,68 @@ function validatePrNumber(filePath) {
 
 /**
  * Validates that the PR number from the artifact matches the workflow run that produced it.
- * This prevents a malicious PR from injecting a different PR number in the artifact.
- *
- * NOTE: This function is designed to run exclusively within `workflow_run` triggered workflows.
- * It uses `context.payload.workflow_run.repository` (not `context.repo`) because in a `workflow_run`
- * context we need to reference the repository that originated the triggering workflow run.
+ * The destination comes from the consumer context; fork heads are matched to the run's source,
+ * not required to belong to the destination repository.
  *
  * @param {{prNumber: number} & Pick<import('../../scripts/triage-bot/src/types.ts').GithubScriptsParams,'github'|'context'>} options
  */
 async function validatePrIdentity({ prNumber, github, context }) {
-  const owner = context.payload.workflow_run.repository.owner.login;
-  const repo = context.payload.workflow_run.repository.name;
-  const expectedSha = context.payload.workflow_run.head_sha;
+  const { owner, repo } = context.repo;
+  const expectedRepository = `${owner}/${repo}`;
+  const workflowRun = context.payload.workflow_run;
+
+  if (context.eventName !== 'workflow_run' || workflowRun?.event !== 'pull_request') {
+    throw new Error('PR identity validation requires a pull_request workflow_run event.');
+  }
+
+  if (workflowRun.repository?.full_name !== expectedRepository) {
+    throw new Error('Workflow run repository does not match the consumer repository.');
+  }
+
+  const expectedSha = workflowRun.head_sha;
+  const expectedHeadRepository = workflowRun.head_repository?.full_name;
+  const expectedHeadBranch = workflowRun.head_branch;
+
+  if (
+    typeof expectedSha !== 'string' ||
+    expectedSha.length === 0 ||
+    typeof expectedHeadRepository !== 'string' ||
+    expectedHeadRepository.length === 0 ||
+    typeof expectedHeadBranch !== 'string' ||
+    expectedHeadBranch.length === 0
+  ) {
+    throw new Error('Workflow run is missing head repository, branch, or SHA metadata.');
+  }
+
+  /** @type {{ number: number }[] | null | undefined} */
+  const associatedPrs = workflowRun.pull_requests;
+
+  if (associatedPrs !== null && !Array.isArray(associatedPrs)) {
+    throw new Error('Workflow run PR association metadata is missing or invalid.');
+  }
+
+  // GitHub may omit PR associations for fork runs; source identity is still checked below.
+  if (associatedPrs?.length && !associatedPrs.some(pr => pr.number === prNumber)) {
+    throw new Error(`PR #${prNumber} is not associated with the workflow run.`);
+  }
 
   const { data: pr } = await github.rest.pulls.get({
     owner,
     repo,
     pull_number: prNumber,
   });
+
+  if (pr.base.repo.full_name !== expectedRepository) {
+    throw new Error(`PR #${prNumber} base repository does not match the consumer repository.`);
+  }
+
+  if (pr.head.repo?.full_name !== expectedHeadRepository) {
+    throw new Error(`PR #${prNumber} head repository does not match the workflow run.`);
+  }
+
+  if (pr.head.ref !== expectedHeadBranch) {
+    throw new Error(`PR #${prNumber} head branch does not match the workflow run.`);
+  }
 
   if (pr.head.sha !== expectedSha) {
     throw new Error(

@@ -48,7 +48,9 @@ jobs:
       # default branch (master), so compare-reports will fail for PRs targeting other branches.
       - name: Skip bundle size comparison notice
         if: ${{ github.event.pull_request.base.ref != 'master' }}
-        run: echo "::warning::Bundle size comparison skipped — base reports are only produced for the default branch (master). PR targets '${{ github.event.pull_request.base.ref }}'."
+        run: echo "::warning::Bundle size comparison skipped — base reports are only produced for the default branch (master). PR targets '$BASE_REF'."
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
 
       # `compare-reports` exits 1 when an entry exceeds the size threshold, but its stdout is the
       # markdown report - without echoing it the job fails with a bare "exit code 1" and no reason.
@@ -56,7 +58,7 @@ jobs:
         if: ${{ github.event.pull_request.base.ref == 'master' }}
         run: |
           exit_code=0
-          npx monosize compare-reports --branch=${{ github.event.pull_request.base.ref }} --output=markdown --quiet > ./monosize-report.md || exit_code=$?
+          npx monosize compare-reports --branch="$BASE_REF" --output=markdown --quiet > ./monosize-report.md || exit_code=$?
           cat ./monosize-report.md >> "$GITHUB_STEP_SUMMARY"
           if [ "$exit_code" -ne 0 ]; then
             echo "::error::Bundle size threshold exceeded - see the job summary for the full report."
@@ -64,11 +66,14 @@ jobs:
           fi
           exit "$exit_code"
         env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Save PR number
         if: ${{ github.event.pull_request.base.ref == 'master' }}
-        run: echo ${{ github.event.number }} > pr.txt
+        run: printf '%s\n' "$PR_NUMBER" > pr.txt
+        env:
+          PR_NUMBER: ${{ github.event.number }}
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: ${{ github.event.pull_request.base.ref == 'master' }}
