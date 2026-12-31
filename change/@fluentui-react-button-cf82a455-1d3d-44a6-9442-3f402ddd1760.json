@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: the icon of an expanded subtle MenuButton gets its selected color",
+  "packageName": "@fluentui/react-button",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

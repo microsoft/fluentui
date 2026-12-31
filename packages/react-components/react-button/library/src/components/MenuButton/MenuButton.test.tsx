@@ -35,6 +35,18 @@ describe('MenuButton', () => {
     },
   });
 
+  it('gives the icon of a subtle button the selected color while it is expanded', () => {
+    const selected = 'var(--colorNeutralForeground2BrandSelected)';
+    const { getByText, rerender } = render(<MenuButton appearance="subtle" icon="Icon" aria-expanded={false} />);
+    const icon = getByText('Icon');
+
+    expect(window.getComputedStyle(icon).color).not.toBe(selected);
+
+    rerender(<MenuButton appearance="subtle" icon="Icon" aria-expanded />);
+
+    expect(window.getComputedStyle(icon).color).toBe(selected);
+  });
+
   describe('when rendered as a button', () => {
     it('renders correctly', () => {
       const { getByRole } = render(<MenuButton>This is a button</MenuButton>);
