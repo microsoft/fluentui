@@ -1,0 +1,6 @@
+{
+  "type": "none",
+  "comment": "chore: type-check source without depending on generated dist outputs",
+  "packageName": "@fluentui/react-charting",
+  "email": "martinhochel@microsoft.com"
+}
