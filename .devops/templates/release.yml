@@ -45,7 +45,8 @@ parameters:
     default: []
 
   # Extra steps to run in the push job after pushing package updates.
-  # The github token is available as $(createToken.GITHUB_APP_TOKEN).
+  # These steps run with access to $(createToken.GITHUB_APP_TOKEN). Do not print untrusted
+  # commit or PR text. Set target.settableVariables to none, or allow-list only required variables.
   # It's up to the caller to skip in dry run mode if needed.
   - name: postPushSteps
     type: stepList
@@ -350,11 +351,13 @@ extends:
                         --no-publish \
                         --config "$BEACHBALL_CONFIG" \
                         --message "release: applying package updates - $RELEASE_LABEL"
-                      git fetch
-                      git reset --hard "origin/$BRANCH_PATH"
+                      git fetch --quiet
+                      git reset --hard --quiet "origin/$BRANCH_PATH"
                     displayName: Push package updates
                     name: gitPush
                     condition: and(succeeded(), not(${{ parameters.dryRun }}))
+                    target:
+                      settableVariables: none
                     env:
                       BEACHBALL_GIT_TOKEN: $(createToken.GITHUB_APP_TOKEN)
                       BEACHBALL_CONFIG: ${{ parameters.beachballConfig }}
@@ -367,5 +370,7 @@ extends:
                   - script: yarn beachball-auth-helper revoke-github-app-token
                     displayName: Revoke GitHub App token
                     condition: and(always(), ne(variables['createToken.GITHUB_APP_TOKEN'], ''))
+                    target:
+                      settableVariables: none
                     env:
                       TOKEN: $(createToken.GITHUB_APP_TOKEN)
