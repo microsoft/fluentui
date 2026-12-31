@@ -37,9 +37,12 @@ established shared reference, removing duplication rather than maintaining two c
 ## Capture and inspect
 
 Keep artifacts outside the checkout. Use existing browser recording, normally
-10-30 seconds, silent, with no narration or slides. Use GitHub-playable MP4 or WebM,
-within current GitHub upload limits. Never commit recordings or upload to another
-service.
+10-30 seconds, silent, with no narration or slides. The **complete final PR video
+must be at most 60 seconds**, including both versions, transitions and labels.
+Bug-report videos have a separate **30-second maximum**; the PR limit does not
+raise that limit. The browser attempt budget below is not a video-duration limit.
+Use GitHub-playable MP4 or WebM within current GitHub upload limits.
+Never commit recordings or upload to another service.
 
 Use real mouse/keyboard or emulated touch actions. Show a pointer or touch indicator
 tracking the actual input and an on-screen indicator for every pressed key,
@@ -54,7 +57,13 @@ with 15 seconds for cleanup. Report cleanup errors before further browser work.
 For local builds, follow `visual-test`'s per-component Storybook setup without
 changing that skill or substituting the workspace-wide Storybook.
 
-Finalize the exact file, then play it from start to finish. Check decoding,
+Finalize the exact file and measure its complete duration before presenting it
+for approval. Record the measured seconds and applicable limit with the evidence.
+Do not treat an unknown or non-finite duration as passing. If it exceeds the
+applicable limit, shorten or re-record it, finalize and measure again, then inspect
+that final file again; an earlier file's duration or inspection does not count.
+
+Play the exact final file from start to finish. Check decoding,
 readable versions and keys, pointer/touch visibility, missing fonts/icons,
 clipping and loading/error screens. Watch the final artifact, not just the live
 session, screenshots, assertions, metadata or a thumbnail. If playback inspection

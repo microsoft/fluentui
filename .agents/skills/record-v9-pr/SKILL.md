@@ -50,7 +50,10 @@ do not claim a verified comparison.
 
 ## 3. Watch and draft
 
-Watch the exact final silent video all the way through under the shared rules.
+Measure the complete final PR video and enforce the
+[shared duration limit](references/v9-video-evidence.md#capture-and-inspect)
+before approval. After shortening or re-recording, measure and inspect the new
+final file again. Watch the exact final silent video all the way through.
 Check every accompanying claim against what it shows; distinguish separately
 measured results from visible observations. Remove unsupported claims.
 Present the playable local file and its absolute path alongside the finished text:
@@ -63,6 +66,7 @@ Present the playable local file and its absolute path alongside the finished tex
 Before: <base SHA and exact preview/build>
 After: <head SHA and exact preview/build; or New, no baseline>
 Browser: <actual name/version, OS, viewport, input and touch emulation if used>
+Duration: <measured complete final file duration in seconds; within the PR limit>
 
 Steps (the same on both builds, or main states for a new component):
 
