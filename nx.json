@@ -77,7 +77,7 @@
       "executor": "nx:run-commands",
       "dependsOn": ["build"],
       "cache": true,
-      "inputs": ["default", "{workspaceRoot/eslint.config.js}"],
+      "inputs": ["default", "{workspaceRoot}/eslint.config.js"],
       "options": {
         "command": "eslint src"
       }
