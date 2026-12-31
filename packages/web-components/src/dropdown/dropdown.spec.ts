@@ -758,8 +758,6 @@ test.describe('Dropdown', () => {
 
   test('should show the selected option in the combobox input from the start', async ({ fastPage }) => {
     const { element } = fastPage;
-    const input = element.locator('input');
-    const listbox = element.locator(ListboxTagName);
 
     await fastPage.setTemplate({
       attributes: { type: 'combobox' },
@@ -771,7 +769,14 @@ test.describe('Dropdown', () => {
       `,
     });
 
-    await expect(input).toHaveValue('Banana');
+    await expect(element.locator('input')).toHaveValue('Banana');
+    await expect(element).toHaveJSProperty('value', 'banana');
+  });
+
+  test('should show a selected option that is added later in the combobox input', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const input = element.locator('input');
+    const listbox = element.locator(ListboxTagName);
 
     await fastPage.setTemplate({
       attributes: { type: 'combobox' },
@@ -779,6 +784,7 @@ test.describe('Dropdown', () => {
     });
 
     await expect(input).toHaveValue('');
+    await expect(element).toHaveJSProperty('value', null);
 
     await listbox.evaluate((node, optionTagName) => {
       node.insertAdjacentHTML('beforeend', `<${optionTagName} value="cherry" selected>Cherry</${optionTagName}>`);
@@ -799,15 +805,34 @@ test.describe('Dropdown', () => {
     expect(await element.evaluate(node => node.matches(':state(placeholder-shown)'))).toBe(false);
   });
 
-  test('should prefer the value attribute and keep a multiple combobox empty', async ({ fastPage }) => {
+  test('should prefer the value attribute over the selected option in the combobox input', async ({ fastPage }) => {
     const { element } = fastPage;
-    const innerHTML = `<${ListboxTagName}><${OptionTagName} value="banana" selected>Banana</${OptionTagName}></${ListboxTagName}>`;
 
-    await fastPage.setTemplate({ attributes: { type: 'combobox', value: 'Typed' }, innerHTML });
+    await fastPage.setTemplate({
+      attributes: { type: 'combobox', value: 'Typed' },
+      innerHTML: /* html */ `
+        <${ListboxTagName}>
+          <${OptionTagName} value="banana" selected>Banana</${OptionTagName}>
+        </${ListboxTagName}>
+      `,
+    });
+
     await expect(element.locator(OptionTagName)).toHaveJSProperty('selected', true);
     await expect(element.locator('input')).toHaveValue('Typed');
+  });
 
-    await fastPage.setTemplate({ attributes: { type: 'combobox', multiple: true }, innerHTML });
+  test('should keep the input of a multiple combobox empty', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate({
+      attributes: { type: 'combobox', multiple: true },
+      innerHTML: /* html */ `
+        <${ListboxTagName}>
+          <${OptionTagName} value="banana" selected>Banana</${OptionTagName}>
+        </${ListboxTagName}>
+      `,
+    });
+
     await expect(element.locator(OptionTagName)).toHaveJSProperty('selected', true);
     await expect(element.locator('input')).toHaveValue('');
   });
