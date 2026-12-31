@@ -227,7 +227,8 @@ export function createPresenceComponent<
       const [mounted, setMounted] = useMountedState(visible, unmountOnExit);
       const [child, childRef] = useChildElement(children, mounted);
 
-      const handleRef = useMotionImperativeRef(imperativeRef);
+      const isSkipped = React.useCallback(() => skipMotions, [skipMotions]);
+      const handleRef = useMotionImperativeRef(imperativeRef, undefined, isSkipped);
       const optionsRef = React.useRef<{ appear?: boolean; params: MotionParams; skipMotions: boolean }>({
         appear,
         params,

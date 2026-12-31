@@ -143,4 +143,63 @@ describe('createMotionComponent', () => {
     });
     cy.get('#cancels').should('have.text', '0');
   });
+
+  it('replays a finite motion with a saved negative playbackRate backwards from endTime without finishing immediately', () => {
+    const FiniteMotion = createMotionComponent({
+      keyframes: [{ opacity: 0 }, { opacity: 1 }],
+      duration: 1500,
+    });
+
+    const TestComponent = () => {
+      const [replayKey, setReplayKey] = React.useState(0);
+      const [finishes, setFinishes] = React.useState(0);
+      const imperativeRef = React.useRef<import('../types').MotionImperativeRef>(null);
+
+      return (
+        <>
+          <button id="reverse-rate" onClick={() => imperativeRef.current?.setPlaybackRate(-1)}>
+            Set Reverse
+          </button>
+          <button id="pause" onClick={() => imperativeRef.current?.setPlayState('paused')}>
+            Pause
+          </button>
+          <button id="replay" onClick={() => setReplayKey(k => k + 1)}>
+            Replay
+          </button>
+          <FiniteMotion
+            imperativeRef={imperativeRef}
+            replayKey={replayKey}
+            onMotionFinish={() => setFinishes(f => f + 1)}
+          >
+            <div id="target">FiniteReverse</div>
+          </FiniteMotion>
+          <div id="finishes">{finishes}</div>
+        </>
+      );
+    };
+
+    mount(<TestComponent />);
+    cy.get('#reverse-rate').click();
+
+    // Replay while running with negative playbackRate: should start near 1500ms and run backwards, not finish immediately
+    cy.get('#replay').click();
+    cy.get('#target').should($el => {
+      const animations = $el[0].getAnimations();
+      expect(animations.length).to.equal(1);
+      expect(animations[0].playState).to.equal('running');
+      expect(animations[0].playbackRate).to.equal(-1);
+      expect(Number(animations[0].currentTime)).to.be.greaterThan(500);
+    });
+
+    // Pause and replay again: should sit paused at endTime (1500ms) with playbackRate -1
+    cy.get('#pause').click();
+    cy.get('#replay').click();
+    cy.get('#target').should($el => {
+      const animations = $el[0].getAnimations();
+      expect(animations.length).to.equal(1);
+      expect(animations[0].playState).to.equal('paused');
+      expect(animations[0].playbackRate).to.equal(-1);
+      expect(Number(animations[0].currentTime)).to.equal(1500);
+    });
+  });
 });

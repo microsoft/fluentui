@@ -38,24 +38,96 @@ type AnimationEntry = {
   resolveFinish?: () => void;
   settledBySkipFinish?: boolean;
   restorePersistedStyles?: () => void;
+  releasePersistedStyles?: () => void;
+};
+
+type StyleSnapshot = {
+  exists: boolean;
+  value: string | number | undefined;
+  priority: string;
+};
+
+type StyleOwnerRecord = {
+  id: symbol;
+  written: StyleSnapshot;
+};
+
+type PropertyOwnership = {
+  base: StyleSnapshot;
+  stack: StyleOwnerRecord[];
 };
 
 const KEYFRAME_METADATA_KEYS = new Set(['offset', 'easing', 'composite']);
 
-function applyPersistedKeyframeStyles(style: CSSStyleDeclaration, keyframe: Keyframe): () => void {
-  const styleRecord = style as unknown as Record<string, string | number | undefined>;
-  const hasCssStyleApi =
+// Tracks no-persist fallback inline style ownership per style object and property across atoms and handles.
+// WeakMap ensures detached elements/style declarations are garbage-collected without leaking.
+const fallbackStyleOwnership = new WeakMap<object, Map<string, PropertyOwnership>>();
+
+function hasCssStyleDeclarationApi(style: CSSStyleDeclaration): boolean {
+  return (
+    typeof style.length === 'number' &&
+    typeof style.item === 'function' &&
     typeof style.getPropertyValue === 'function' &&
+    typeof style.getPropertyPriority === 'function' &&
     typeof style.setProperty === 'function' &&
-    typeof style.removeProperty === 'function';
+    typeof style.removeProperty === 'function'
+  );
+}
 
-  const saved: Array<{
-    key: string;
-    isCustomProperty: boolean;
-    prev: string | number | undefined;
-    written: string | number | undefined;
-  }> = [];
+function toCssPropertyName(key: string): string {
+  return key.startsWith('--') ? key : key.replace(/[A-Z]/g, match => `-${match.toLowerCase()}`);
+}
 
+function snapshotsEqual(a: StyleSnapshot, b: StyleSnapshot): boolean {
+  return a.exists === b.exists && a.value === b.value && a.priority === b.priority;
+}
+
+function snapshotCssStyleDeclaration(style: CSSStyleDeclaration): Map<string, StyleSnapshot> {
+  const snapshot = new Map<string, StyleSnapshot>();
+  for (let i = 0; i < style.length; i++) {
+    const prop = style.item(i);
+    snapshot.set(prop, {
+      exists: true,
+      value: style.getPropertyValue(prop),
+      priority: style.getPropertyPriority(prop),
+    });
+  }
+  return snapshot;
+}
+
+function readCssProp(style: CSSStyleDeclaration, prop: string): StyleSnapshot {
+  const value = style.getPropertyValue(prop);
+  const priority = style.getPropertyPriority(prop);
+  if (value !== '' || priority !== '') {
+    return { exists: true, value, priority };
+  }
+  // Distinguish explicitly present empty custom properties from unset properties.
+  for (let i = 0; i < style.length; i++) {
+    if (style.item(i) === prop) {
+      return { exists: true, value, priority };
+    }
+  }
+  return { exists: false, value: '', priority: '' };
+}
+
+function removeCssProp(style: CSSStyleDeclaration, prop: string): void {
+  style.removeProperty(prop);
+  if (!prop.startsWith('--')) {
+    const camelKey = prop.replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase());
+    (style as unknown as Record<string, string>)[camelKey] = '';
+  }
+}
+
+function writeCssProp(style: CSSStyleDeclaration, prop: string, snapshot: StyleSnapshot): void {
+  if (!snapshot.exists) {
+    removeCssProp(style, prop);
+  } else {
+    style.setProperty(prop, String(snapshot.value ?? ''), snapshot.priority);
+  }
+}
+
+function applyKeyframeToStyle(style: CSSStyleDeclaration, keyframe: Keyframe, useCssApi: boolean): void {
+  const styleRecord = style as unknown as Record<string, string | number | undefined>;
   for (const key of Object.keys(keyframe)) {
     if (KEYFRAME_METADATA_KEYS.has(key)) {
       continue;
@@ -66,40 +138,243 @@ function applyPersistedKeyframeStyles(style: CSSStyleDeclaration, keyframe: Keyf
       continue;
     }
 
-    const isCustomProperty = key.startsWith('--') && hasCssStyleApi;
-    const prev = isCustomProperty ? style.getPropertyValue(key) : styleRecord[key];
-
-    if (isCustomProperty) {
+    if (key.startsWith('--') && useCssApi) {
       style.setProperty(key, String(value));
     } else {
       styleRecord[key] = value;
     }
-
-    const written = isCustomProperty ? style.getPropertyValue(key) : styleRecord[key];
-    saved.push({ key, isCustomProperty, prev, written });
   }
+}
 
-  return () => {
-    for (let i = saved.length - 1; i >= 0; i--) {
-      const { key, isCustomProperty, prev, written } = saved[i];
-      const current = isCustomProperty ? style.getPropertyValue(key) : styleRecord[key];
-      if (current !== written) {
+function getOwnershipMap(style: object): Map<string, PropertyOwnership> {
+  let map = fallbackStyleOwnership.get(style);
+  if (!map) {
+    map = new Map<string, PropertyOwnership>();
+    fallbackStyleOwnership.set(style, map);
+  }
+  return map;
+}
+
+function applyPersistedKeyframeStyles(
+  targetElement: Element,
+  style: CSSStyleDeclaration,
+  keyframe: Keyframe,
+): { restore: () => void; release: () => void } {
+  const useCssApi = hasCssStyleDeclarationApi(style);
+  const styleRecord = style as unknown as Record<string, string | number | undefined>;
+  const ownershipMap = getOwnershipMap(style);
+  const ownedProps: Array<{ prop: string; id: symbol }> = [];
+
+  if (useCssApi) {
+    const before = snapshotCssStyleDeclaration(style);
+    const beforeOwned = new Map<string, StyleSnapshot>();
+    for (const prop of ownershipMap.keys()) {
+      beforeOwned.set(prop, before.get(prop) ?? readCssProp(style, prop));
+    }
+
+    // Probe expanded CSSOM property names on a detached element so shorthands whose longhands
+    // happen to match existing values still register ownership cleanly.
+    const probeProps = new Set<string>();
+    const probeStyle = targetElement.ownerDocument?.createElement?.('div')?.style;
+    if (probeStyle && hasCssStyleDeclarationApi(probeStyle)) {
+      applyKeyframeToStyle(probeStyle, keyframe, true);
+      for (let i = 0; i < probeStyle.length; i++) {
+        probeProps.add(probeStyle.item(i));
+      }
+    } else {
+      for (const key of Object.keys(keyframe)) {
+        if (!KEYFRAME_METADATA_KEYS.has(key) && keyframe[key] !== undefined && keyframe[key] !== null) {
+          probeProps.add(toCssPropertyName(key));
+        }
+      }
+    }
+
+    applyKeyframeToStyle(style, keyframe, true);
+    const after = snapshotCssStyleDeclaration(style);
+
+    const affectedProps = new Set<string>(probeProps);
+    for (const [prop, afterSnap] of after) {
+      const beforeSnap = before.get(prop);
+      if (!beforeSnap || !snapshotsEqual(beforeSnap, afterSnap)) {
+        affectedProps.add(prop);
+      }
+    }
+    for (const prop of before.keys()) {
+      if (!after.has(prop)) {
+        affectedProps.add(prop);
+      }
+    }
+
+    for (const prop of affectedProps) {
+      const prevSnap = before.get(prop) ?? { exists: false, value: '', priority: '' };
+      const prevComparable = beforeOwned.get(prop) ?? prevSnap;
+      const writtenSnap = after.get(prop) ?? readCssProp(style, prop);
+
+      let ownership = ownershipMap.get(prop);
+      if (!ownership) {
+        ownership = { base: prevSnap, stack: [] };
+        ownershipMap.set(prop, ownership);
+      } else {
+        const top = ownership.stack[ownership.stack.length - 1];
+        if (!top || !snapshotsEqual(prevComparable, top.written)) {
+          // A consumer edit occurred before this atom wrote; rebase ownership on the consumer's value.
+          ownership.base = prevSnap;
+          ownership.stack = [];
+        }
+      }
+
+      const id = Symbol();
+      ownership.stack.push({ id, written: writtenSnap });
+      ownedProps.push({ prop, id });
+    }
+  } else {
+    for (const key of Object.keys(keyframe)) {
+      if (KEYFRAME_METADATA_KEYS.has(key)) {
         continue;
       }
 
-      if (isCustomProperty) {
-        if (prev) {
-          style.setProperty(key, String(prev));
-        } else {
-          style.removeProperty(key);
-        }
-      } else if (prev === undefined) {
-        delete styleRecord[key];
-      } else {
-        styleRecord[key] = prev;
+      const value = keyframe[key];
+      if (value === undefined || value === null) {
+        continue;
       }
+
+      const prevSnap: StyleSnapshot = {
+        exists: Object.prototype.hasOwnProperty.call(styleRecord, key) && styleRecord[key] !== undefined,
+        value: styleRecord[key],
+        priority: '',
+      };
+
+      styleRecord[key] = value;
+
+      const writtenSnap: StyleSnapshot = {
+        exists: Object.prototype.hasOwnProperty.call(styleRecord, key) && styleRecord[key] !== undefined,
+        value: styleRecord[key],
+        priority: '',
+      };
+
+      let ownership = ownershipMap.get(key);
+      if (!ownership) {
+        ownership = { base: prevSnap, stack: [] };
+        ownershipMap.set(key, ownership);
+      } else {
+        const top = ownership.stack[ownership.stack.length - 1];
+        if (!top || !snapshotsEqual(prevSnap, top.written)) {
+          ownership.base = prevSnap;
+          ownership.stack = [];
+        }
+      }
+
+      const id = Symbol();
+      ownership.stack.push({ id, written: writtenSnap });
+      ownedProps.push({ prop: key, id });
+    }
+  }
+
+  const cleanupEmptyMap = () => {
+    if (ownershipMap.size === 0) {
+      fallbackStyleOwnership.delete(style);
     }
   };
+
+  const restore = () => {
+    const removals: string[] = [];
+    const writes: Array<{ prop: string; snapshot: StyleSnapshot }> = [];
+
+    for (let i = ownedProps.length - 1; i >= 0; i--) {
+      const { prop, id } = ownedProps[i];
+      const ownership = ownershipMap.get(prop);
+      if (!ownership) {
+        continue;
+      }
+
+      const idx = ownership.stack.findIndex(item => item.id === id);
+      if (idx === -1) {
+        continue;
+      }
+
+      if (idx < ownership.stack.length - 1) {
+        // Another active owner sits above this one; remove our entry without disturbing the current inline style.
+        ownership.stack.splice(idx, 1);
+        continue;
+      }
+
+      const top = ownership.stack[idx];
+      const currentSnap: StyleSnapshot = useCssApi
+        ? readCssProp(style, prop)
+        : {
+            exists: Object.prototype.hasOwnProperty.call(styleRecord, prop) && styleRecord[prop] !== undefined,
+            value: styleRecord[prop],
+            priority: '',
+          };
+
+      if (!snapshotsEqual(currentSnap, top.written)) {
+        // Consumer modified the property after this owner wrote; drop ownership so older owners
+        // in the same or earlier handles do not overwrite the consumer's edit.
+        ownershipMap.delete(prop);
+        continue;
+      }
+
+      ownership.stack.pop();
+      const targetSnap =
+        ownership.stack.length > 0 ? ownership.stack[ownership.stack.length - 1].written : ownership.base;
+
+      if (ownership.stack.length === 0) {
+        ownershipMap.delete(prop);
+      }
+
+      if (!targetSnap.exists) {
+        removals.push(prop);
+      } else {
+        writes.push({ prop, snapshot: targetSnap });
+      }
+    }
+
+    // Remove newly introduced properties (including shorthands in non-expanding engines) before
+    // restoring existing longhand declarations and priorities.
+    for (const prop of removals) {
+      if (useCssApi) {
+        removeCssProp(style, prop);
+      } else {
+        delete styleRecord[prop];
+      }
+    }
+    for (const { prop, snapshot } of writes) {
+      if (useCssApi) {
+        writeCssProp(style, prop, snapshot);
+      } else {
+        styleRecord[prop] = snapshot.value;
+      }
+    }
+
+    cleanupEmptyMap();
+  };
+
+  const release = () => {
+    for (const { prop, id } of ownedProps) {
+      const ownership = ownershipMap.get(prop);
+      if (!ownership) {
+        continue;
+      }
+
+      const idx = ownership.stack.findIndex(item => item.id === id);
+      if (idx === -1) {
+        continue;
+      }
+
+      if (idx === ownership.stack.length - 1) {
+        // Disposing the top owner commits its persisted value as the final state, superseding older owners.
+        ownershipMap.delete(prop);
+      } else {
+        // Disposing an underlying owner commits its value as the new baseline, superseding any owners below it.
+        ownership.base = ownership.stack[idx].written;
+        ownership.stack.splice(0, idx + 1);
+      }
+    }
+
+    cleanupEmptyMap();
+  };
+
+  return { restore, release };
 }
 
 function isInfiniteAnimation(animation: Animation, params?: KeyframeEffectOptions): boolean {
@@ -164,6 +439,11 @@ function createHandle(entries: AnimationEntry[]): AnimationHandle {
     },
 
     dispose: () => {
+      entries.forEach(entry => {
+        entry.releasePersistedStyles?.();
+        entry.releasePersistedStyles = undefined;
+        entry.restorePersistedStyles = undefined;
+      });
       entries.length = 0;
     },
 
@@ -173,10 +453,23 @@ function createHandle(entries: AnimationEntry[]): AnimationHandle {
       for (let i = entries.length - 1; i >= 0; i--) {
         entries[i].restorePersistedStyles?.();
         entries[i].restorePersistedStyles = undefined;
+        entries[i].releasePersistedStyles = undefined;
       }
 
       entries.forEach(({ animation }) => {
         animation.cancel();
+      });
+    },
+    seekToEnd: () => {
+      entries.forEach(entry => {
+        if (entry.isInfinite || isInfiniteAnimation(entry.animation)) {
+          return;
+        }
+
+        const endTime = entry.animation.effect?.getComputedTiming?.()?.endTime;
+        if (typeof endTime === 'number' && Number.isFinite(endTime)) {
+          entry.animation.currentTime = endTime;
+        }
       });
     },
     pause: () => {
@@ -275,6 +568,7 @@ function useAnimateAtomsInSupportedEnvironment() {
 
             const isInfinite = isInfiniteAnimation(animation, animationParams);
             let restorePersistedStyles: (() => void) | undefined;
+            let releasePersistedStyles: (() => void) | undefined;
 
             if (SUPPORTS_PERSIST) {
               // Chromium browsers can return null when calling `element.animate()`.
@@ -287,11 +581,13 @@ function useAnimateAtomsInSupportedEnvironment() {
               const resultKeyframe = animationKeyframes[animationKeyframes.length - 1];
               const targetStyle = (targetElement as HTMLElement | SVGElement).style;
               if (targetStyle && resultKeyframe) {
-                restorePersistedStyles = applyPersistedKeyframeStyles(targetStyle, resultKeyframe);
+                const persisted = applyPersistedKeyframeStyles(targetElement, targetStyle, resultKeyframe);
+                restorePersistedStyles = persisted.restore;
+                releasePersistedStyles = persisted.release;
               }
             }
 
-            return { animation, isInfinite, restorePersistedStyles } as AnimationEntry;
+            return { animation, isInfinite, restorePersistedStyles, releasePersistedStyles } as AnimationEntry;
           } catch (e) {
             return null;
           }

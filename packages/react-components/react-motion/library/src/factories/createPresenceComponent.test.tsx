@@ -215,6 +215,65 @@ describe('createPresenceComponent', () => {
         expect(onMotionFinish).toHaveBeenCalledWith(null, { direction: 'exit' });
         expect(onMotionCancel).not.toHaveBeenCalled();
       });
+
+      it('suppresses imperative play and playbackRate mutations while skipped', () => {
+        const InfinitePresence = createPresenceComponent({
+          enter: { keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 1000, iterations: Infinity },
+          exit: { keyframes: [{ opacity: 1 }, { opacity: 0 }], duration: 1000, iterations: Infinity },
+        });
+
+        const play = jest.fn();
+        const pause = jest.fn();
+        let currentRate = 1;
+        const animateMock = jest.fn().mockImplementation(() => ({
+          persist: jest.fn(),
+          play,
+          pause,
+          finish: jest.fn(),
+          cancel: jest.fn(),
+          get playbackRate() {
+            return currentRate;
+          },
+          set playbackRate(rate: number) {
+            currentRate = rate;
+          },
+          onfinish: null as null | (() => void),
+          oncancel: null as null | (() => void),
+        }));
+        const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+          React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+          return <div>SkippedImperativePresence</div>;
+        });
+
+        const imperativeRef = React.createRef<import('../types').MotionImperativeRef>();
+        const { rerender } = render(
+          <MotionBehaviourProvider value="skip">
+            <InfinitePresence visible appear imperativeRef={imperativeRef}>
+              <ElementMock />
+            </InfinitePresence>
+          </MotionBehaviourProvider>,
+        );
+
+        imperativeRef.current?.setPlayState('running');
+        imperativeRef.current?.setPlaybackRate(0.5);
+
+        expect(play).not.toHaveBeenCalled();
+        expect(currentRate).toBe(1);
+
+        // Once skip is removed, imperative controls work again
+        rerender(
+          <MotionBehaviourProvider value="default">
+            <InfinitePresence visible appear imperativeRef={imperativeRef}>
+              <ElementMock />
+            </InfinitePresence>
+          </MotionBehaviourProvider>,
+        );
+
+        imperativeRef.current?.setPlaybackRate(0.5);
+        imperativeRef.current?.setPlayState('running');
+        expect(currentRate).toBe(0.5);
+        expect(play).toHaveBeenCalledTimes(1);
+      });
     });
   });
 

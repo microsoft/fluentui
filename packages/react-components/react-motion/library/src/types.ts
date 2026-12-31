@@ -42,6 +42,7 @@ export type AnimationHandle = Pick<Animation, 'cancel' | 'finish' | 'pause' | 'p
   setMotionEndCallbacks: (onfinish: () => void, oncancel: () => void) => void;
   isRunning: () => boolean;
   dispose: () => void;
+  seekToEnd?: () => void;
 };
 
 export type MotionImperativeRef = {

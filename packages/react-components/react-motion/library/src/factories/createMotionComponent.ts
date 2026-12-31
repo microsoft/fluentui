@@ -122,7 +122,7 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
       params,
       replayKey,
     });
-    const isSkipped = React.useCallback(() => optionsRef.current.skipMotions, []);
+    const isSkipped = React.useCallback(() => skipMotions, [skipMotions]);
     const handleRef = useMotionImperativeRef(imperativeRef, imperativeStateRef, isSkipped);
 
     const isLoopingRef = React.useRef(false);
@@ -198,6 +198,9 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
           handle.finish();
         } else {
           if (imperativeStateRef.current.playbackRate !== undefined) {
+            if (imperativeStateRef.current.playbackRate < 0) {
+              handle.seekToEnd?.();
+            }
             handle.playbackRate = imperativeStateRef.current.playbackRate;
           }
           if (imperativeStateRef.current.playState === 'paused') {

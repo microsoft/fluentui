@@ -1254,4 +1254,154 @@ describe('createMotionComponent', () => {
     imperativeRef.current?.setPlayState('running');
     expect(callOrder).toEqual(['rate=0.25', 'play@0.25']);
   });
+
+  it('observes the updated skipMotions value inside a callback imperativeRef on skip -> default', () => {
+    const FiniteAtom = createMotionComponent(motion);
+
+    const play = jest.fn();
+    const animationMock = {
+      persist: jest.fn(),
+      cancel: jest.fn(),
+      finish: jest.fn(),
+      pause: jest.fn(),
+      play,
+      playbackRate: 1,
+      onfinish: null,
+      oncancel: null,
+    };
+    const animateMock = jest.fn().mockReturnValue(animationMock);
+    const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+      React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+      return <div>CallbackRefTarget</div>;
+    });
+
+    const { rerender } = render(
+      <MotionBehaviourProvider value="skip">
+        <FiniteAtom
+          imperativeRef={api => {
+            api?.setPlayState('running');
+          }}
+        >
+          <ElementMock />
+        </FiniteAtom>
+      </MotionBehaviourProvider>,
+    );
+
+    expect(play).not.toHaveBeenCalled();
+
+    // Switching skip -> default triggers callback imperativeRef before layout effects; play must not be suppressed.
+    rerender(
+      <MotionBehaviourProvider value="default">
+        <FiniteAtom
+          imperativeRef={api => {
+            api?.setPlayState('running');
+          }}
+        >
+          <ElementMock />
+        </FiniteAtom>
+      </MotionBehaviourProvider>,
+    );
+
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it('seeks finite reverse replays to endTime before applying a negative playbackRate and preserves paused state', () => {
+    const FiniteAtom = createMotionComponent({
+      keyframes: [{ opacity: 0 }, { opacity: 1 }],
+      duration: 500,
+    });
+    const imperativeRef = React.createRef<MotionImperativeRef>();
+
+    const created: Array<{
+      callOrder: string[];
+      currentTime: number;
+      playbackRate: number;
+      pause: jest.Mock;
+    }> = [];
+
+    const animateMock = jest.fn().mockImplementation(() => {
+      const callOrder: string[] = [];
+      let currentTime = 0;
+      let playbackRate = 1;
+      const pause = jest.fn(() => {
+        callOrder.push(`pause@${currentTime}`);
+      });
+      const anim = {
+        persist: jest.fn(),
+        cancel: jest.fn(),
+        finish: jest.fn(),
+        play: jest.fn(),
+        pause,
+        effect: {
+          getComputedTiming: () => ({ endTime: 500 }),
+        },
+        get currentTime() {
+          return currentTime;
+        },
+        set currentTime(t: number) {
+          currentTime = t;
+          callOrder.push(`time=${t}`);
+        },
+        get playbackRate() {
+          return playbackRate;
+        },
+        set playbackRate(rate: number) {
+          playbackRate = rate;
+          callOrder.push(`rate=${rate}`);
+        },
+        onfinish: null,
+        oncancel: null,
+      };
+      created.push({
+        callOrder,
+        get currentTime() {
+          return currentTime;
+        },
+        get playbackRate() {
+          return playbackRate;
+        },
+        pause,
+      });
+      return anim;
+    });
+
+    const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+      React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+      return <div>ReverseReplayTarget</div>;
+    });
+
+    const { rerender } = render(
+      <FiniteAtom imperativeRef={imperativeRef} replayKey={0}>
+        <ElementMock />
+      </FiniteAtom>,
+    );
+
+    // Save negative playback rate and replay while running
+    imperativeRef.current?.setPlaybackRate(-1);
+    rerender(
+      <FiniteAtom imperativeRef={imperativeRef} replayKey={1}>
+        <ElementMock />
+      </FiniteAtom>,
+    );
+
+    expect(created).toHaveLength(2);
+    expect(created[1].callOrder).toEqual(['time=500', 'rate=-1']);
+    expect(created[1].currentTime).toBe(500);
+    expect(created[1].playbackRate).toBe(-1);
+    expect(created[1].pause).not.toHaveBeenCalled();
+
+    // Pause and replay again: should seek to endTime, apply -1, and remain paused at endTime
+    imperativeRef.current?.setPlayState('paused');
+    rerender(
+      <FiniteAtom imperativeRef={imperativeRef} replayKey={2}>
+        <ElementMock />
+      </FiniteAtom>,
+    );
+
+    expect(created).toHaveLength(3);
+    expect(created[2].callOrder).toEqual(['time=500', 'rate=-1', 'pause@500']);
+    expect(created[2].currentTime).toBe(500);
+    expect(created[2].playbackRate).toBe(-1);
+    expect(created[2].pause).toHaveBeenCalledTimes(1);
+  });
 });

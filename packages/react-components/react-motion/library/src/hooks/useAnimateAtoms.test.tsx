@@ -284,6 +284,145 @@ describe('useAnimateAtoms', () => {
         (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
       }
     });
+
+    it('restores overwritten longhand values and !important priorities on cancel while preserving later consumer edits', () => {
+      const originalAnimation = window.Animation;
+      try {
+        (window as unknown as { Animation?: unknown }).Animation = undefined;
+
+        const { result } = renderHook(() => useAnimateAtoms());
+
+        const div = document.createElement('div');
+        div.style.setProperty('margin-left', '8px', 'important');
+        (div as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue({
+          cancel: jest.fn(),
+          finish: jest.fn(),
+        });
+
+        const handle = result.current(
+          div,
+          {
+            keyframes: [{ margin: '0px' } as Keyframe],
+            duration: 1,
+            fill: 'forwards',
+          },
+          { isReducedMotion: false },
+        );
+
+        expect(div.style.getPropertyValue('margin-left')).toBe('0px');
+        expect(div.style.getPropertyPriority('margin-left')).toBe('');
+
+        handle.cancel();
+
+        expect(div.style.getPropertyValue('margin-left')).toBe('8px');
+        expect(div.style.getPropertyPriority('margin-left')).toBe('important');
+        expect(div.style.getPropertyValue('margin-top')).toBe('');
+
+        // Verify custom property !important priority restoration (jsdom's cssstyle drops custom property priorities)
+        const customProps = new Map<string, { value: string; priority: string }>([
+          ['--accent', { value: 'blue', priority: 'important' }],
+        ]);
+        const customStyle = {
+          get length() {
+            return customProps.size;
+          },
+          item: (index: number) => Array.from(customProps.keys())[index] ?? '',
+          getPropertyValue: (prop: string) => customProps.get(prop)?.value ?? '',
+          getPropertyPriority: (prop: string) => customProps.get(prop)?.priority ?? '',
+          setProperty: (prop: string, value: string, priority = '') => {
+            customProps.set(prop, { value, priority });
+          },
+          removeProperty: (prop: string) => {
+            const prev = customProps.get(prop)?.value ?? '';
+            customProps.delete(prop);
+            return prev;
+          },
+        } as unknown as CSSStyleDeclaration;
+        const customEl = {
+          animate: jest.fn().mockReturnValue({ cancel: jest.fn(), finish: jest.fn() }),
+          style: customStyle,
+        } as unknown as HTMLElement;
+
+        const customHandle = result.current(
+          customEl,
+          { keyframes: [{ '--accent': 'red' } as Keyframe], duration: 1, fill: 'forwards' },
+          { isReducedMotion: false },
+        );
+        expect(customStyle.getPropertyValue('--accent')).toBe('red');
+        expect(customStyle.getPropertyPriority('--accent')).toBe('');
+
+        customHandle.cancel();
+        expect(customStyle.getPropertyValue('--accent')).toBe('blue');
+        expect(customStyle.getPropertyPriority('--accent')).toBe('important');
+      } finally {
+        (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
+      }
+    });
+
+    it('tracks no-persist style ownership across overlapping handles cancelled out of order and preserves consumer edits matching older atoms', () => {
+      const originalAnimation = window.Animation;
+      try {
+        (window as unknown as { Animation?: unknown }).Animation = undefined;
+
+        const { result } = renderHook(() => useAnimateAtoms());
+
+        // Case 1: Overlapping handles cancelled out of order
+        const overlapDiv = document.createElement('div');
+        overlapDiv.style.opacity = '0.8';
+        (overlapDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockImplementation(() => ({
+          cancel: jest.fn(),
+          finish: jest.fn(),
+        }));
+
+        const handle1 = result.current(
+          overlapDiv,
+          { keyframes: [{ opacity: 0.2 }], duration: 1, fill: 'forwards' },
+          { isReducedMotion: false },
+        );
+        expect(overlapDiv.style.opacity).toBe('0.2');
+
+        const handle2 = result.current(
+          overlapDiv,
+          { keyframes: [{ opacity: 0.5 }], duration: 1, fill: 'forwards' },
+          { isReducedMotion: false },
+        );
+        expect(overlapDiv.style.opacity).toBe('0.5');
+
+        // Cancelling the earlier handle first leaves handle2's active value intact
+        handle1.cancel();
+        expect(overlapDiv.style.opacity).toBe('0.5');
+
+        // Cancelling handle2 restores the original baseline (0.8), not retired handle1's 0.2
+        handle2.cancel();
+        expect(overlapDiv.style.opacity).toBe('0.8');
+
+        // Case 2: Within one handle, a consumer edit matching an older atom's value must be preserved
+        const singleHandleDiv = document.createElement('div');
+        singleHandleDiv.style.opacity = '0.8';
+        (singleHandleDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockImplementation(() => ({
+          cancel: jest.fn(),
+          finish: jest.fn(),
+        }));
+
+        const multiAtomHandle = result.current(
+          singleHandleDiv,
+          [
+            { keyframes: [{ opacity: 0.2 }], duration: 1, fill: 'forwards' },
+            { keyframes: [{ opacity: 0.5 }], duration: 1, fill: 'forwards' },
+          ],
+          { isReducedMotion: false },
+        );
+        expect(singleHandleDiv.style.opacity).toBe('0.5');
+
+        // Consumer explicitly writes 0.2 (matching atom 0)
+        singleHandleDiv.style.opacity = '0.2';
+
+        multiAtomHandle.cancel();
+        expect(singleHandleDiv.style.opacity).toBe('0.2');
+      } finally {
+        (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
+      }
+    });
   });
 
   describe('target', () => {
