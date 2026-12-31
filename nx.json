@@ -71,11 +71,16 @@
         }
       ],
       "cache": true,
-      "inputs": ["default", "{projectRoot}/cypress.config.ts", "!{projectRoot}/**/?(*.)+cy.[jt]s?(x)?"]
+      "inputs": ["default", "{projectRoot}/cypress.config.ts"]
     },
     "lint": {
       "executor": "nx:run-commands",
-      "dependsOn": ["build"],
+      "dependsOn": [
+        {
+          "target": "build",
+          "projects": "eslint-plugin-react-components"
+        }
+      ],
       "cache": true,
       "inputs": ["default", "{workspaceRoot}/eslint.config.js"],
       "options": {
@@ -127,7 +132,7 @@
     }
   },
   "namedInputs": {
-    "default": ["{projectRoot}/**/*", "sharedGlobals", "{workspaceRoot}/.github/workflows/pr.yml"],
+    "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "sharedGlobals": [],
     "packageJson": ["{projectRoot}/package.json"],
     "production": [

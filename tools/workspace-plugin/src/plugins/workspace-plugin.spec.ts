@@ -231,7 +231,7 @@ describe(`workspace-plugin`, () => {
           ],
         },
         "options": Object {
-          "command": "yarn run -T eslint src",
+          "command": "eslint src",
           "cwd": "proj",
         },
         "outputs": Array [
@@ -245,7 +245,7 @@ describe(`workspace-plugin`, () => {
     expect(targets?.test).toMatchInlineSnapshot(`
       Object {
         "cache": true,
-        "command": "yarn run -T jest",
+        "command": "jest",
         "inputs": Array [
           "default",
           "^production",
@@ -284,7 +284,7 @@ describe(`workspace-plugin`, () => {
     expect(targets?.['bundle-size']).toMatchInlineSnapshot(`
       Object {
         "cache": true,
-        "command": "yarn run -T monosize measure",
+        "command": "monosize measure",
         "inputs": Array [
           "{workspaceRoot}/monosize.config.mjs",
           "{projectRoot}/monosize.config.mjs",
@@ -334,7 +334,7 @@ describe(`workspace-plugin`, () => {
     expect(getTargets(withConfig, 'with-config')?.['verify-bundle-isolation']).toEqual({
       cache: true,
       dependsOn: ['build', '^build'],
-      command: 'yarn run -T verify-bundle-isolation',
+      command: 'verify-bundle-isolation',
       options: { cwd: 'with-config' },
       inputs: [
         'default',
@@ -348,6 +348,34 @@ describe(`workspace-plugin`, () => {
         description: 'Assert entry points do not bundle runtimes the package is meant to stay free of',
       },
     });
+  });
+
+  it('should include test files in e2e inputs for Cypress and Playwright projects', async () => {
+    await tempFs.createFiles({
+      'cy-proj/project.json': serializeJson({ name: 'cy-proj', projectType: 'library', tags: ['vNext'] }),
+      'cy-proj/package.json': serializeJson({ name: '@proj/cy-proj', private: true }),
+      'cy-proj/cypress.config.ts': 'export default {}',
+      'cy-proj/tsconfig.cy.json': serializeJson({}),
+      'pw-proj/project.json': serializeJson({ name: 'pw-proj', projectType: 'library', tags: ['vNext'] }),
+      'pw-proj/package.json': serializeJson({ name: '@proj/pw-proj', private: true }),
+      'pw-proj/playwright.config.ts': 'export default {}',
+      'pw-proj/tsconfig.spec.json': serializeJson({}),
+    });
+
+    const cyResults = await createNodesFunction(['cy-proj/project.json'], options, context);
+    const pwResults = await createNodesFunction(['pw-proj/project.json'], options, context);
+    const cyE2e = getTargets(cyResults, 'cy-proj')?.e2e;
+    const pwE2e = getTargets(pwResults, 'pw-proj')?.e2e;
+
+    expect(cyE2e?.command).toBe('cypress run --component');
+    expect(cyE2e?.metadata?.help?.command).toBe('yarn run -T cypress run --help');
+    expect(cyE2e?.inputs).not.toContain('!{projectRoot}/**/?(*.)+cy.[jt]s?(x)?');
+    expect(cyE2e?.inputs).not.toContain('!{projectRoot}/**/?(*.)+spec.[jt]s?(x)?');
+
+    expect(pwE2e?.command).toBe('playwright test');
+    expect(pwE2e?.metadata?.help?.command).toBe('yarn run -T playwright test --help');
+    expect(pwE2e?.inputs).not.toContain('!{projectRoot}/**/?(*.)+spec.[jt]s?(x)?');
+    expect(pwE2e?.inputs).not.toContain('!{projectRoot}/**/?(*.)+spec-e2e.[jt]s?(x)?');
   });
 
   describe(`v9 project nodes`, () => {
@@ -435,7 +463,7 @@ describe(`workspace-plugin`, () => {
         expect(targets['react-integration-testing--17--type-check']).toMatchInlineSnapshot(`
           Object {
             "cache": true,
-            "command": "yarn run -T rit --project-id ci --react 17 --run type-check --verbose",
+            "command": "rit --project-id ci --react 17 --run type-check --verbose",
             "dependsOn": Array [
               "react-integration-testing--17--prepare",
             ],
@@ -465,7 +493,7 @@ describe(`workspace-plugin`, () => {
         expect(targets['react-integration-testing--17--prepare']).toMatchInlineSnapshot(`
           Object {
             "cache": true,
-            "command": "yarn run -T rit --prepare-only --no-install --project-id ci --react 17 --verbose",
+            "command": "rit --prepare-only --no-install --project-id ci --react 17 --verbose",
             "dependsOn": Array [],
             "inputs": Array [
               "default",
@@ -556,7 +584,7 @@ describe(`workspace-plugin`, () => {
         const targets = getTargets(results, 'proj/library')!;
 
         expect(targets['react-integration-testing--17--e2e'].command).toMatchInlineSnapshot(
-          `"yarn run -T rit --project-id ci --react 17 --run e2e --verbose"`,
+          `"rit --project-id ci --react 17 --run e2e --verbose"`,
         );
         expect(targets['react-integration-testing--17--prepare']).toBeDefined();
       });
@@ -582,7 +610,7 @@ describe(`workspace-plugin`, () => {
         const targets = getTargets(results, 'proj/library')!;
 
         expect(targets['react-integration-testing--17--test'].command).toMatchInlineSnapshot(
-          `"yarn run -T rit --project-id ci --react 17 --run test --verbose"`,
+          `"rit --project-id ci --react 17 --run test --verbose"`,
         );
         expect(targets['react-integration-testing--17--prepare']).toBeDefined();
       });
@@ -972,7 +1000,7 @@ describe(`workspace-plugin`, () => {
       expect(targets?.storybook).toMatchInlineSnapshot(`
         Object {
           "cache": true,
-          "command": "yarn run -T storybook dev",
+          "command": "storybook dev",
           "inputs": Array [
             "production",
             "{workspaceRoot}/.storybook/**",
@@ -1000,7 +1028,7 @@ describe(`workspace-plugin`, () => {
       expect(targets?.['test-ssr']).toMatchInlineSnapshot(`
         Object {
           "cache": true,
-          "command": "yarn run -T test-ssr \\"./src/**/*.stories.tsx\\"",
+          "command": "test-ssr \\"./src/**/*.stories.tsx\\"",
           "metadata": Object {
             "help": Object {
               "command": "yarn run -T test-ssr --help",
@@ -1154,7 +1182,7 @@ describe(`workspace-plugin`, () => {
           expect(targets?.['react-compiler-analyzer--lint']).toMatchInlineSnapshot(`
             Object {
               "cache": true,
-              "command": "yarn run -T react-compiler-analyzer lint ./src",
+              "command": "react-compiler-analyzer lint ./src",
               "dependsOn": Array [
                 Object {
                   "projects": "react-compiler-analyzer",
@@ -1198,7 +1226,7 @@ describe(`workspace-plugin`, () => {
           expect(targets?.['react-compiler-analyzer--analyze']).toMatchInlineSnapshot(`
             Object {
               "cache": true,
-              "command": "yarn run -T react-compiler-analyzer analyze ./src",
+              "command": "react-compiler-analyzer analyze ./src",
               "dependsOn": Array [
                 Object {
                   "projects": "react-compiler-analyzer",

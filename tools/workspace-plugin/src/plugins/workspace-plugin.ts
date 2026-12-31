@@ -355,7 +355,7 @@ function buildReactCompilerAnalyzerTargets(
   const dependsOn = [{ target: 'build', projects: 'react-compiler-analyzer' }];
 
   targets['react-compiler-analyzer--lint'] = {
-    command: `${config.pmc.exec} react-compiler-analyzer lint ./src`,
+    command: `react-compiler-analyzer lint ./src`,
     options: { cwd: projectRoot },
     dependsOn,
     cache: true,
@@ -375,7 +375,7 @@ function buildReactCompilerAnalyzerTargets(
   };
 
   targets['react-compiler-analyzer--analyze'] = {
-    command: `${config.pmc.exec} react-compiler-analyzer analyze ./src`,
+    command: `react-compiler-analyzer analyze ./src`,
     options: { cwd: projectRoot },
     dependsOn,
     cache: true,
@@ -468,7 +468,7 @@ function buildTestTarget(
   }
 
   return {
-    command: `${config.pmc.exec} jest`,
+    command: `jest`,
     options: { cwd: projectRoot, passWithNoTests: true },
     cache: true,
     inputs: ['default', '^production', '{workspaceRoot}/jest.preset.js', { externalDependencies: ['jest'] }],
@@ -505,7 +505,7 @@ function buildAttwTarget(projectRoot: string, config: TaskBuilderConfig): Target
     dependsOn: ['build'],
     options: {
       cwd: projectRoot,
-      command: `${config.pmc.exec} attw --pack --profile node16`,
+      command: `attw --pack --profile node16`,
     },
     inputs: ['default', { externalDependencies: ['@arethetypeswrong/cli'] }],
     metadata: {
@@ -533,7 +533,7 @@ function buildLintTarget(
   return {
     executor: 'nx:run-commands',
     cache: true,
-    options: { cwd: projectRoot, command: `${config.pmc.exec} eslint src` },
+    options: { cwd: projectRoot, command: `eslint src` },
     inputs: [
       'default',
       '^packageJson',
@@ -598,7 +598,7 @@ function buildBundleSizeTarget(
 
   return {
     cache: true,
-    command: `${config.pmc.exec} monosize measure`,
+    command: `monosize measure`,
     options: { cwd: projectRoot },
     inputs: [
       `{workspaceRoot}/monosize.config.mjs`,
@@ -620,9 +620,9 @@ function buildBundleSizeTarget(
 
 function buildVerifyBundleIsolationTarget(
   projectRoot: string,
-  options: Required<WorkspacePluginOptions>,
-  context: CreateNodesContextV2,
-  config: TaskBuilderConfig,
+  _options: Required<WorkspacePluginOptions>,
+  _context: CreateNodesContextV2,
+  _config: TaskBuilderConfig,
 ): TargetConfiguration | null {
   if (!existsSync(join(projectRoot, 'bundle-isolation.config.json'))) {
     return null;
@@ -632,7 +632,7 @@ function buildVerifyBundleIsolationTarget(
     cache: true,
     // Must bundle built output - resolving to sources makes the verdict meaningless, and the tool errors on it.
     dependsOn: ['build', '^build'],
-    command: `${config.pmc.exec} verify-bundle-isolation`,
+    command: `verify-bundle-isolation`,
     options: { cwd: projectRoot },
     inputs: [
       'default',
@@ -665,19 +665,14 @@ function buildE2eTarget(
 
   if (hasCypress) {
     return {
-      command: `${config.pmc.exec} cypress run --component`,
+      command: `cypress run --component`,
       options: { cwd: projectRoot },
       configurations: {
         local: {
-          command: `${config.pmc.exec} cypress open --component`,
+          command: `cypress open --component`,
         },
       },
-      inputs: [
-        'default',
-        '{projectRoot}/cypress.config.ts',
-        '!{projectRoot}/**/?(*.)+cy.[jt]s?(x)?',
-        { externalDependencies: ['cypress', '@cypress/react'] },
-      ],
+      inputs: ['default', '{projectRoot}/cypress.config.ts', { externalDependencies: ['cypress', '@cypress/react'] }],
       metadata: {
         technologies: ['cypress'],
         help: {
@@ -695,21 +690,15 @@ function buildE2eTarget(
       env = { NODE_OPTIONS: '--no-experimental-strip-types' };
     }
     return {
-      command: `${config.pmc.exec} playwright test`,
+      command: `playwright test`,
       options: { cwd: projectRoot, env },
       configurations: {
         local: {
-          command: `${config.pmc.exec} playwright test --ui`,
+          command: `playwright test --ui`,
           options: { env },
         },
       },
-      inputs: [
-        'default',
-        '{projectRoot}/playwright.config.ts',
-        '!{projectRoot}/**/?(*.)+spec.[jt]s?(x)?',
-        '!{projectRoot}/**/?(*.)+spec-e2e.[jt]s?(x)?',
-        { externalDependencies: ['@playwright/test'] },
-      ],
+      inputs: ['default', '{projectRoot}/playwright.config.ts', { externalDependencies: ['@playwright/test'] }],
       metadata: {
         technologies: ['playwright'],
         help: {
@@ -738,7 +727,7 @@ function buildTestSsrTarget(
 
   return {
     cache: true,
-    command: `${config.pmc.exec} test-ssr "./src/**/*.stories.tsx"`,
+    command: `test-ssr "./src/**/*.stories.tsx"`,
     options: { cwd: projectRoot },
     metadata: {
       technologies: ['test-ssr'],
@@ -764,7 +753,7 @@ function buildStorybookTarget(
   }
 
   return {
-    command: `${config.pmc.exec} storybook dev`,
+    command: `storybook dev`,
     cache: true,
     inputs: [
       'production',
@@ -824,9 +813,10 @@ function buildReactIntegrationTesterProjectConfiguration(
     return {};
   }
 
-  // rit is provided by @fluentui/react-integration-tester which is a root devDependency,
-  // so `yarn run -T rit` resolves it correctly.
-  const ritBin = `${config.pmc.exec} rit`;
+  // rit is provided by @fluentui/react-integration-tester in root node_modules/.bin,
+  // which nx:run-commands adds to PATH via npm-run-path.
+  const ritBin = 'rit';
+  const ritHelpBin = `${config.pmc.exec} rit`;
 
   const targets: Record<string, TargetConfiguration> = {};
   const inputs = [
@@ -883,7 +873,7 @@ function buildReactIntegrationTesterProjectConfiguration(
           technologies: ['react-integration-tester'],
           description: `Run react integration tests against React ${reactVersion}`,
           help: {
-            command: `${ritBin} --help`,
+            command: `${ritHelpBin} --help`,
             example: {},
           },
         },
@@ -906,7 +896,7 @@ function buildReactIntegrationTesterProjectConfiguration(
             technologies: ['react-integration-tester'],
             description: `Run react integration tests against React ${reactVersion}`,
             help: {
-              command: `${ritBin} --help`,
+              command: `${ritHelpBin} --help`,
               example: {},
             },
           },
@@ -938,7 +928,7 @@ function buildReactIntegrationTesterProjectConfiguration(
             technologies: ['react-integration-tester'],
             description: `Run react integration tests against React ${reactVersion}`,
             help: {
-              command: `${ritBin} --help`,
+              command: `${ritHelpBin} --help`,
               example: {},
             },
           },
@@ -969,7 +959,7 @@ function buildReactIntegrationTesterProjectConfiguration(
       technologies: ['react-integration-tester'],
       description: `Run react integration tests against React ${reactVersions.join(', ')}`,
       help: {
-        command: `${ritBin} --help`,
+        command: `${ritHelpBin} --help`,
         example: {},
       },
     },
