@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: the expand icon of a disabled Combobox is GrayText with forced colors",
+  "packageName": "@fluentui/react-combobox",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

@@ -220,6 +220,9 @@ const useIconStyles = makeStyles({
   disabled: {
     color: tokens.colorNeutralForegroundDisabled,
     cursor: 'not-allowed',
+    '@media (forced-colors: active)': {
+      color: 'GrayText',
+    },
   },
 });
 

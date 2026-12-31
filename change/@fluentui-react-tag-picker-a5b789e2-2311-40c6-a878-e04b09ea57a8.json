@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: the expand icon of a disabled TagPicker is GrayText with forced colors",
+  "packageName": "@fluentui/react-tag-picker",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
