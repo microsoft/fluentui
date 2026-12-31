@@ -74,7 +74,6 @@
       "inputs": ["default", "{projectRoot}/cypress.config.ts"]
     },
     "lint": {
-      "executor": "nx:run-commands",
       "dependsOn": [
         {
           "target": "build",
@@ -82,10 +81,7 @@
         }
       ],
       "cache": true,
-      "inputs": ["default", "{workspaceRoot}/eslint.config.js"],
-      "options": {
-        "command": "eslint src"
-      }
+      "inputs": ["default", "{workspaceRoot}/eslint.config.js"]
     },
     "format": {
       "executor": "nx:run-commands",

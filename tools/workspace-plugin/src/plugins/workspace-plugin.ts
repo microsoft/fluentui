@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-shadow */
 
 import { basename, dirname, join, resolve } from 'node:path';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import {
   type CreateNodesContextV2,
   type CreateNodesResult,
@@ -521,43 +521,64 @@ function buildLintTarget(
   context: CreateNodesContextV2,
   config: TaskBuilderConfig,
 ): TargetConfiguration | null {
-  const hasEslintConfig =
-    existsSync(join(projectRoot, 'eslint.config.js')) ||
-    existsSync(join(projectRoot, 'eslint.config.cjs')) ||
-    existsSync(join(projectRoot, 'eslint.config.mjs'));
+  const eslintConfigFile = ['eslint.config.js', 'eslint.config.cjs', 'eslint.config.mjs']
+    .map(name => join(projectRoot, name))
+    .find(filePath => existsSync(filePath));
 
-  if (!hasEslintConfig) {
+  if (!eslintConfigFile) {
     return null;
+  }
+
+  const normalizedRoot = projectRoot.replace(/\\/g, '/');
+  const isBatchableV9Package =
+    config.tags.includes('vNext') &&
+    normalizedRoot.startsWith('packages/react-components/') &&
+    existsSync(join(projectRoot, 'src')) &&
+    !readFileSync(eslintConfigFile, 'utf8').includes('packageDir');
+
+  const inputs = [
+    'default',
+    '^packageJson',
+    '{projectRoot}/eslint.{js,cjs,mjs}',
+    '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
+    '{workspaceRoot}/packages/eslint-plugin/src/**/*.js',
+    '{workspaceRoot}/package.json',
+    '{workspaceRoot}/tools/workspace-plugin/src/plugins/workspace-manifest-index.js',
+    { runtime: 'node ./tools/workspace-plugin/src/plugins/workspace-manifest-index.js' },
+    { externalDependencies: ['eslint', 'eslint-plugin-import', 'minimatch'] },
+  ];
+
+  const metadata = {
+    description: 'Runs ESLint on project',
+    technologies: ['eslint'],
+    help: {
+      command: `${config.pmc.exec} eslint --help`,
+      example: {
+        options: {
+          'max-warnings': 0,
+        },
+      },
+    },
+  };
+
+  if (isBatchableV9Package) {
+    return {
+      executor: '@fluentui/workspace-plugin:lint',
+      cache: true,
+      options: { lintTargets: ['src'] },
+      inputs,
+      outputs: ['{options.outputFile}'],
+      metadata,
+    };
   }
 
   return {
     executor: 'nx:run-commands',
     cache: true,
     options: { cwd: projectRoot, command: `eslint src` },
-    inputs: [
-      'default',
-      '^packageJson',
-      '{projectRoot}/eslint.{js,cjs,mjs}',
-      '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
-      '{workspaceRoot}/packages/eslint-plugin/src/**/*.js',
-      '{workspaceRoot}/package.json',
-      '{workspaceRoot}/tools/workspace-plugin/src/plugins/workspace-manifest-index.js',
-      { runtime: 'node ./tools/workspace-plugin/src/plugins/workspace-manifest-index.js' },
-      { externalDependencies: ['eslint', 'eslint-plugin-import', 'minimatch'] },
-    ],
+    inputs,
     outputs: ['{options.outputFile}'],
-    metadata: {
-      description: 'Runs ESLint on project',
-      technologies: ['eslint'],
-      help: {
-        command: `${config.pmc.exec} eslint --help`,
-        example: {
-          options: {
-            'max-warnings': 0,
-          },
-        },
-      },
-    },
+    metadata,
   };
 }
 

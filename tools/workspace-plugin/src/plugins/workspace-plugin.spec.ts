@@ -182,6 +182,47 @@ describe(`workspace-plugin`, () => {
     },
   );
 
+  it('should use batched workspace-plugin:lint executor for validated vNext packages under packages/react-components', async () => {
+    await tempFs.createFiles({
+      'packages/react-components/react-foo/library/project.json': serializeJson({
+        projectType: 'library',
+        tags: ['vNext'],
+      }),
+      'packages/react-components/react-foo/library/package.json': serializeJson({}),
+      'packages/react-components/react-foo/library/eslint.config.cjs': 'module.exports = [];',
+      'packages/react-components/react-foo/library/src/index.ts': 'export const a = 1;',
+      'packages/react-components/react-bar/project.json': serializeJson({
+        projectType: 'library',
+        tags: ['vNext'],
+      }),
+      'packages/react-components/react-bar/package.json': serializeJson({}),
+      'packages/react-components/react-bar/eslint.config.js': "module.exports = [{ rules: { packageDir: ['.'] } }];",
+      'packages/react-components/react-bar/src/index.ts': 'export const b = 2;',
+    });
+
+    const validResults = await createNodesFunction(
+      ['packages/react-components/react-foo/library/project.json'],
+      options,
+      context,
+    );
+    const packageDirResults = await createNodesFunction(
+      ['packages/react-components/react-bar/project.json'],
+      options,
+      context,
+    );
+
+    expect(getTargets(validResults, 'packages/react-components/react-foo/library')?.lint).toMatchObject({
+      executor: '@fluentui/workspace-plugin:lint',
+      cache: true,
+      options: { lintTargets: ['src'] },
+    });
+    expect(getTargets(packageDirResults, 'packages/react-components/react-bar')?.lint).toMatchObject({
+      executor: 'nx:run-commands',
+      cache: true,
+      options: { cwd: 'packages/react-components/react-bar', command: 'eslint src' },
+    });
+  });
+
   it('should add lint,test task only if configuration exists', async () => {
     await tempFs.createFiles({
       'proj/project.json': serializeJson({}),
