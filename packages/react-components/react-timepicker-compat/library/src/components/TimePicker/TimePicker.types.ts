@@ -125,6 +125,8 @@ export type TimePickerProps = Omit<ComponentProps<Partial<ComboboxSlots>, 'input
 
     /**
      * Time increment, in minutes, of the options in the dropdown.
+     * Must be finite and at least 1. Fractional minutes are rounded down.
+     * Invalid increments produce no options.
      */
     increment?: number;
 

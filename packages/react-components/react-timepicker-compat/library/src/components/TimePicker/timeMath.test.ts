@@ -144,6 +144,38 @@ describe('Time Utilities', () => {
   });
 
   describe('getTimesBetween', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it.each([0, -1, 0.5, NaN, Infinity])('returns no options for an invalid increment of %s', increment => {
+      const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      const start = new Date(2023, 0, 1, 10);
+      const end = new Date(2023, 0, 1, 11);
+
+      expect(getTimesBetween(start, end, increment)).toEqual([]);
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('increment'));
+    });
+
+    it('rounds down a fractional increment of at least one minute', () => {
+      const start = new Date(2023, 0, 1, 10);
+      const end = new Date(2023, 0, 1, 10, 3);
+
+      expect(getTimesBetween(start, end, 1.5)).toEqual([
+        start,
+        new Date(2023, 0, 1, 10, 1),
+        new Date(2023, 0, 1, 10, 2),
+      ]);
+    });
+
+    it('returns no options only when the range would exceed the option limit', () => {
+      const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      const start = new Date(2023, 0, 1);
+
+      expect(getTimesBetween(start, new Date(2023, 0, 3), 1)).toHaveLength(48 * 60);
+      expect(error).not.toHaveBeenCalled();
+      expect(getTimesBetween(start, new Date(2023, 0, 3, 0, 1), 1)).toEqual([]);
+      expect(error).toHaveBeenCalledWith(expect.stringContaining('time range'));
+    });
+
     it('should return correct Date objects with 15-minute increment', () => {
       const start = new Date('January 1, 2023 10:00:00');
       const end = new Date('January 1, 2023 11:00:00');

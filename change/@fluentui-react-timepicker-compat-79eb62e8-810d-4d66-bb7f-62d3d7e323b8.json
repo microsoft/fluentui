@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "Validate the TimePicker increment and bound option generation.",
+  "packageName": "@fluentui/react-timepicker-compat",
+  "email": "martinhochel@microsoft.com"
+}
