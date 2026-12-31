@@ -1,9 +1,12 @@
 'use client';
 
 import * as React from 'react';
+import { createElement } from '@fluentui/react-jsx-runtime';
 import { createMotionComponent, motionTokens } from '@fluentui/react-motion';
 import type { AtomMotion, MotionComponentProps } from '@fluentui/react-motion';
 import { useFluent_unstable as useFluent } from '@fluentui/react-shared-contexts';
+import { useIsomorphicLayoutEffect, useMergedRefs } from '@fluentui/react-utilities';
+import type { ExtractSlotProps, Slot, SlotComponentType } from '@fluentui/react-utilities';
 import type { SpinnerMotionParams } from './Spinner.types';
 import { spinnerClassNames } from './useSpinnerStyles.styles';
 
@@ -23,13 +26,107 @@ const STATIC_REDUCED_MOTION = {
 
 type InternalSpinnerMotionParams = SpinnerMotionParams & {
   dir?: 'ltr' | 'rtl';
+  targetRevision?: number;
 };
 
-function findDirectChildByClass(element: Element, className: string): Element | undefined {
-  for (let i = 0; i < element.children.length; i++) {
-    const child = element.children[i];
-    if (child.classList.contains(className)) {
-      return child;
+type SpinnerTargetsContextValue = {
+  setSpinner: (node: HTMLSpanElement | null) => void;
+  setTail: (node: HTMLSpanElement | null) => void;
+};
+
+const SpinnerTargetsContext = React.createContext<SpinnerTargetsContextValue | undefined>(undefined);
+
+/**
+ * Maps a mounted `spinner` element to its resolved `spinnerTail` element so `SpinnerMotionBase`
+ * can locate wrapped or customized `spinnerTail` slots without passing non-primitive params.
+ */
+const spinnerTailElementMap = new WeakMap<Element, Element>();
+
+type SpanSlotComponent = SlotComponentType<ExtractSlotProps<NonNullable<Slot<'span'>>>>;
+
+type SpinnerSlotBridgeProps = {
+  spinner: SpanSlotComponent;
+  spinnerTail?: SpanSlotComponent;
+};
+
+/**
+ * Bridges a motion component's cloned ref onto the `spinner` slot's props (even when the slot
+ * uses a custom render function that `@fluentui/react-jsx-runtime` wraps in a Fragment) and
+ * registers the resolved `spinnerTail` element for `SpinnerMotion`.
+ * @internal
+ */
+export const SpinnerSlotBridge = React.forwardRef<HTMLSpanElement, SpinnerSlotBridgeProps>(
+  ({ spinner: SpinnerSlot, spinnerTail: SpinnerTailSlot }, ref) => {
+    const targetsContext = React.useContext(SpinnerTargetsContext);
+    const localSpinnerRef = React.useRef<HTMLSpanElement | null>(null);
+    const localTailRef = React.useRef<HTMLSpanElement | null>(null);
+
+    const setSpinnerRef = React.useCallback(
+      (node: HTMLSpanElement | null) => {
+        const prevSpinner = localSpinnerRef.current;
+        if (prevSpinner && prevSpinner !== node) {
+          spinnerTailElementMap.delete(prevSpinner);
+        }
+        localSpinnerRef.current = node;
+        if (node && localTailRef.current) {
+          spinnerTailElementMap.set(node, localTailRef.current);
+        }
+        targetsContext?.setSpinner(node);
+      },
+      [targetsContext],
+    );
+
+    const setTailRef = React.useCallback(
+      (node: HTMLSpanElement | null) => {
+        localTailRef.current = node;
+        if (localSpinnerRef.current) {
+          if (node) {
+            spinnerTailElementMap.set(localSpinnerRef.current, node);
+          } else {
+            spinnerTailElementMap.delete(localSpinnerRef.current);
+          }
+        }
+        targetsContext?.setTail(node);
+      },
+      [targetsContext],
+    );
+
+    const mergedSpinnerRef = useMergedRefs(
+      ref,
+      setSpinnerRef,
+      (SpinnerSlot as { ref?: React.Ref<HTMLSpanElement> }).ref,
+    );
+    const mergedTailRef = useMergedRefs(
+      setTailRef,
+      (SpinnerTailSlot as { ref?: React.Ref<HTMLSpanElement> } | undefined)?.ref,
+    );
+
+    // Clone the slot objects with merged refs so `@fluentui/react-jsx-runtime` passes the ref
+    // directly into custom slot render functions as well as intrinsic elements.
+    const MergedSpinnerSlot = { ...SpinnerSlot, ref: mergedSpinnerRef } as unknown as SpanSlotComponent;
+    const MergedSpinnerTailSlot = SpinnerTailSlot
+      ? ({ ...SpinnerTailSlot, ref: mergedTailRef } as unknown as SpanSlotComponent)
+      : undefined;
+
+    return MergedSpinnerTailSlot
+      ? createElement(MergedSpinnerSlot, null, createElement(MergedSpinnerTailSlot, null))
+      : createElement(MergedSpinnerSlot, null);
+  },
+);
+
+SpinnerSlotBridge.displayName = 'SpinnerSlotBridge';
+
+function findTailElement(element: Element): Element | undefined {
+  const queue: Element[] = Array.from(element.children);
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if (current.classList.contains(spinnerClassNames.spinnerTail)) {
+      return current;
+    }
+    if (!current.classList.contains(spinnerClassNames.spinner)) {
+      for (let i = 0; i < current.children.length; i++) {
+        queue.push(current.children[i]);
+      }
     }
   }
   return undefined;
@@ -62,7 +159,7 @@ const SpinnerMotionBase = createMotionComponent<InternalSpinnerMotionParams>(
       },
     ];
 
-    const tailElement = findDirectChildByClass(element, spinnerClassNames.spinnerTail);
+    const tailElement = spinnerTailElementMap.get(element) ?? findTailElement(element);
     if (tailElement) {
       // Apply easing per keyframe interval (0%->50% and 50%->100%) to match CSS animation-timing-function,
       // keeping the effect-level easing linear.
@@ -111,7 +208,54 @@ const SpinnerMotionBase = createMotionComponent<InternalSpinnerMotionParams>(
  */
 export const SpinnerMotion: React.FC<MotionComponentProps & SpinnerMotionParams> = props => {
   const { dir } = useFluent();
-  const { duration, easing } = props;
+  const elementsRef = React.useRef<{ spinner: HTMLSpanElement | null; tail: HTMLSpanElement | null }>({
+    spinner: null,
+    tail: null,
+  });
+  const targetsContext = React.useMemo<SpinnerTargetsContextValue>(
+    () => ({
+      setSpinner: node => {
+        elementsRef.current.spinner = node;
+      },
+      setTail: node => {
+        elementsRef.current.tail = node;
+      },
+    }),
+    [],
+  );
+  const [targetRevision, setTargetRevision] = React.useState(0);
+  const hasMountedRef = React.useRef(false);
+  const resolvedTargetsRef = React.useRef<{
+    tail: Element | null;
+    lead: Element | null;
+    trail: Element | null;
+  }>({ tail: null, lead: null, trail: null });
 
-  return <SpinnerMotionBase key={`${dir}-${duration ?? ''}-${easing ?? ''}`} dir={dir} {...props} />;
+  useIsomorphicLayoutEffect(() => {
+    const spinnerEl = elementsRef.current.spinner;
+    const tail = elementsRef.current.tail ?? (spinnerEl ? findTailElement(spinnerEl) ?? null : null);
+    const lead = tail ? findDirectArcChild(tail, 'lead') ?? null : null;
+    const trail = tail ? findDirectArcChild(tail, 'trail') ?? null : null;
+    const prev = resolvedTargetsRef.current;
+
+    if (prev.tail !== tail || prev.lead !== lead || prev.trail !== trail) {
+      resolvedTargetsRef.current = { tail, lead, trail };
+      if (hasMountedRef.current) {
+        setTargetRevision(rev => rev + 1);
+      }
+    }
+    hasMountedRef.current = true;
+  }, [props.children]);
+
+  useIsomorphicLayoutEffect(() => {
+    return () => {
+      hasMountedRef.current = false;
+    };
+  }, []);
+
+  return (
+    <SpinnerTargetsContext.Provider value={targetsContext}>
+      <SpinnerMotionBase dir={dir} targetRevision={targetRevision} {...props} />
+    </SpinnerTargetsContext.Provider>
+  );
 };

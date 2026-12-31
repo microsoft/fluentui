@@ -316,6 +316,135 @@ describe('Spinner', () => {
       expect(container.querySelectorAll('[data-fui-spinner-arc]')).toHaveLength(0);
       expect(animateCalls).toHaveLength(0);
     });
+
+    it('reconfigures dir, duration, and easing without remounting spinner DOM or losing imperative state', () => {
+      const imperativeRef = React.createRef<MotionImperativeRef>();
+      let childMountCount = 0;
+
+      const TrackedTailChild = () => {
+        React.useEffect(() => {
+          childMountCount++;
+        }, []);
+        return <span data-testid="tracked-tail" />;
+      };
+
+      const { container, rerender } = render(
+        <Provider_unstable value={{ dir: 'ltr' }}>
+          <Spinner
+            spinnerMotion={{ duration: 1500, easing: motionTokens.curveEasyEase, imperativeRef }}
+            spinnerTail={{ children: <TrackedTailChild /> }}
+          />
+        </Provider_unstable>,
+      );
+
+      const initialSpinnerEl = container.querySelector(`.${spinnerClassNames.spinner}`);
+      expect(childMountCount).toBe(1);
+      expect(animateCalls).toHaveLength(2);
+
+      imperativeRef.current?.setPlaybackRate(0.5);
+      imperativeRef.current?.setPlayState('paused');
+
+      rerender(
+        <Provider_unstable value={{ dir: 'rtl' }}>
+          <Spinner
+            spinnerMotion={{ duration: 3000, easing: motionTokens.curveEasyEaseMax, imperativeRef }}
+            spinnerTail={{ children: <TrackedTailChild /> }}
+          />
+        </Provider_unstable>,
+      );
+
+      expect(container.querySelector(`.${spinnerClassNames.spinner}`)).toBe(initialSpinnerEl);
+      expect(childMountCount).toBe(1);
+      // Previous 2 animations cancelled, 2 new animations started with RTL angles, 3000ms, and preserved imperative state
+      expect(animateCalls[0].animation.cancel).toHaveBeenCalledTimes(1);
+      expect(animateCalls[1].animation.cancel).toHaveBeenCalledTimes(1);
+      expect(animateCalls).toHaveLength(4);
+      expect(animateCalls[2].keyframes).toEqual([{ rotate: '0deg' }, { rotate: '-360deg' }]);
+      expect(animateCalls[2].options).toMatchObject({ duration: 3000 });
+      expect(animateCalls[2].animation.playbackRate).toBe(0.5);
+      expect(animateCalls[2].animation.pause).toHaveBeenCalledTimes(1);
+      expect(animateCalls[3].keyframes).toEqual([
+        { rotate: '135deg', easing: motionTokens.curveEasyEaseMax },
+        { rotate: '0deg', easing: motionTokens.curveEasyEaseMax },
+        { rotate: '-225deg' },
+      ]);
+      expect(animateCalls[3].animation.playbackRate).toBe(0.5);
+      expect(animateCalls[3].animation.pause).toHaveBeenCalledTimes(1);
+    });
+
+    it('animates all 4 elements with pass-through and wrapped spinner/spinnerTail slot render functions', () => {
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      const spinnerRef = React.createRef<HTMLSpanElement>();
+      const tailRef = React.createRef<HTMLSpanElement>();
+
+      const { container } = render(
+        <Spinner
+          spinner={{
+            ref: spinnerRef,
+            children: (Component: React.ElementType, props: React.ComponentPropsWithRef<'span'>) => (
+              <div data-testid="spinner-wrapper">
+                <Component {...props} />
+              </div>
+            ),
+          }}
+          spinnerTail={{
+            ref: tailRef,
+            children: (Component: React.ElementType, props: React.ComponentPropsWithRef<'span'>) => (
+              <div data-testid="tail-wrapper">
+                <Component {...props} />
+              </div>
+            ),
+          }}
+        />,
+      );
+
+      expect(consoleError).not.toHaveBeenCalled();
+      consoleError.mockRestore();
+
+      const leadArcEl = container.querySelector('[data-fui-spinner-arc="lead"]');
+      const trailArcEl = container.querySelector('[data-fui-spinner-arc="trail"]');
+
+      expect(spinnerRef.current).not.toBeNull();
+      expect(tailRef.current).not.toBeNull();
+      expect(leadArcEl).not.toBeNull();
+      expect(trailArcEl).not.toBeNull();
+
+      expect(animateCalls).toHaveLength(4);
+      expect(animateCalls.map(call => call.element)).toEqual([
+        spinnerRef.current,
+        tailRef.current,
+        leadArcEl,
+        trailArcEl,
+      ]);
+    });
+
+    it('rebinds animations when spinnerTail children dynamically switch between custom content and default arcs', () => {
+      const { container, rerender } = render(<Spinner spinnerTail={{ children: <svg data-testid="custom-tail" /> }} />);
+
+      expect(animateCalls).toHaveLength(2);
+      expect(container.querySelectorAll('[data-fui-spinner-arc]')).toHaveLength(0);
+
+      // Switch back to default arcs without remounting Spinner
+      rerender(<Spinner />);
+
+      const leadArcEl = container.querySelector('[data-fui-spinner-arc="lead"]');
+      const trailArcEl = container.querySelector('[data-fui-spinner-arc="trail"]');
+      expect(leadArcEl).not.toBeNull();
+      expect(trailArcEl).not.toBeNull();
+
+      // Previous 2 animations cancelled; 4 new animations bound including newly mounted arc spans
+      expect(animateCalls[0].animation.cancel).toHaveBeenCalledTimes(1);
+      expect(animateCalls[1].animation.cancel).toHaveBeenCalledTimes(1);
+      expect(animateCalls).toHaveLength(6);
+      expect(animateCalls.slice(2).map(call => call.element)).toContain(leadArcEl);
+      expect(animateCalls.slice(2).map(call => call.element)).toContain(trailArcEl);
+
+      // Switch back to custom content; arc animations are cancelled cleanly
+      rerender(<Spinner spinnerTail={{ children: <svg data-testid="custom-tail-2" /> }} />);
+      expect(animateCalls[4].animation.cancel).toHaveBeenCalledTimes(1);
+      expect(animateCalls[5].animation.cancel).toHaveBeenCalledTimes(1);
+      expect(animateCalls).toHaveLength(8);
+    });
   });
 });
 
