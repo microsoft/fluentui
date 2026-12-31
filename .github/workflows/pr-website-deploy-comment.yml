@@ -17,7 +17,7 @@ env:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    if: ${{ github.repository_owner == 'microsoft' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.repository_owner == 'microsoft' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository }}
     outputs:
       pr_number: ${{ steps.pr_number.outputs.result }}
       website_url: ${{ steps.website_url.outputs.id }}
@@ -51,7 +51,7 @@ jobs:
         with:
           script: |
             const run = require('./.github/scripts/validate-pr-number');
-            const result = await run({filePath:'results/pr.txt', github, context});
+            const result = await run({filePath:'results/pr.txt', github, context, requireSameRepo: true});
             return result;
           result-encoding: string
 
@@ -84,7 +84,7 @@ jobs:
   comment:
     runs-on: ubuntu-latest
     needs: deploy
-    if: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.repository_owner == 'microsoft' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository }}
     permissions:
       pull-requests: write
       statuses: write
