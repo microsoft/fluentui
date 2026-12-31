@@ -335,7 +335,7 @@ export const useToggleButtonStyles_unstable = (state: ToggleButtonState): Toggle
 
     // Checked styles
     checked && rootCheckedStyles.base,
-    checked && rootCheckedStyles.highContrast,
+    checked && !disabled && !disabledFocusable && rootCheckedStyles.highContrast,
     appearance && checked && rootCheckedStyles[appearance],
 
     // Opt-in accessible checked styles

@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: a disabled checked ToggleButton looks disabled with forced colors",
+  "packageName": "@fluentui/react-button",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

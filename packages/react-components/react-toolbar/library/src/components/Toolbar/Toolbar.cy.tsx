@@ -247,6 +247,34 @@ describe('Toolbar checked icon contrast', () => {
 
   afterEach(() => setForcedColors());
 
+  for (const appearance of ['secondary', 'primary', 'outline', 'subtle', 'transparent'] as const) {
+    it(`shows a disabled checked button with ${appearance} appearance as disabled with forced colors`, () => {
+      setForcedColors('light');
+      mount(
+        <>
+          <ToggleButton appearance={appearance} disabled aria-label="Unchecked" />
+          <ToggleButton appearance={appearance} checked disabled aria-label="Disabled" />
+          <ToggleButton appearance={appearance} checked disabledFocusable aria-label="Disabled focusable" />
+        </>,
+      );
+
+      cy.window().should(win => expect(win.matchMedia('(forced-colors: active)').matches).to.equal(true));
+      cy.get('[aria-label="Unchecked"]').then($unchecked => {
+        const getColors = ($button: JQuery) =>
+          ['color', 'background-color', 'border-top-color'].map(property => $button.css(property));
+        const colors = getColors($unchecked);
+
+        for (const label of ['Disabled', 'Disabled focusable']) {
+          const selector = `[aria-label="${label}"]`;
+          cy.get('body').realHover({ position: 'bottomRight' });
+          cy.get(selector).should($button => expect(getColors($button)).to.deep.equal(colors));
+          cy.get(selector).realHover();
+          cy.get(selector).should($button => expect(getColors($button)).to.deep.equal(colors));
+        }
+      });
+    });
+  }
+
   for (const colorScheme of ['light', 'dark'] as const) {
     for (const appearance of ['primary', 'subtle', 'transparent'] as const) {
       for (const [iconType, Icon] of [
