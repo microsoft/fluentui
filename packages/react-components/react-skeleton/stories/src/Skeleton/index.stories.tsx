@@ -7,6 +7,7 @@ import accessibilityMd from './SkeletonAccessibility.md';
 export { Default } from './SkeletonDefault.stories';
 export { Appearance } from './SkeletonAppearance.stories';
 export { Animation } from './SkeletonAnimation.stories';
+export { MotionCustom } from './SkeletonMotionCustom.stories';
 export { Row } from './SkeletonRow.stories';
 export { Size } from './SkeletonItemSize.stories';
 export { Shape } from './SkeletonItemShape.stories';
