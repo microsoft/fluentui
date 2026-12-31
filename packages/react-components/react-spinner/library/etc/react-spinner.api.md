@@ -9,6 +9,7 @@ import type { ComponentState } from '@fluentui/react-utilities';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
 import type { Label } from '@fluentui/react-label';
+import type { MotionSlotProps } from '@fluentui/react-motion';
 import * as React_2 from 'react';
 import type { Slot } from '@fluentui/react-utilities';
 import type { SlotClassNames } from '@fluentui/react-utilities';
@@ -20,19 +21,27 @@ export const renderSpinner_unstable: (state: SpinnerBaseState) => JSXElement;
 export const Spinner: ForwardRefComponent<SpinnerProps>;
 
 // @public
-export type SpinnerBaseProps = Omit<SpinnerProps, 'appearance' | 'size'>;
+export type SpinnerBaseProps = Omit<SpinnerProps, 'appearance' | 'size' | 'spinnerMotion'>;
 
 // @public
-export type SpinnerBaseState = Omit<SpinnerState, 'appearance' | 'size'>;
+export type SpinnerBaseState = ComponentState<Omit<SpinnerSlots, 'spinnerMotion'>> & Required<Pick<SpinnerProps, 'delay' | 'labelPosition'>> & {
+    shouldRenderSpinner: boolean;
+};
 
 // @public (undocumented)
-export const spinnerClassNames: SlotClassNames<SpinnerSlots>;
+export const spinnerClassNames: SlotClassNames<Omit<SpinnerSlots, 'spinnerMotion'>>;
 
 // @internal (undocumented)
 export const SpinnerContextProvider: React_2.Provider<SpinnerContextValue | undefined>;
 
 // @internal (undocumented)
 export type SpinnerContextValue = Pick<SpinnerProps, 'size'>;
+
+// @public
+export type SpinnerMotionParams = {
+    duration?: number;
+    easing?: string;
+};
 
 // @public
 export type SpinnerProps = Omit<ComponentProps<SpinnerSlots>, 'size'> & {
@@ -48,6 +57,7 @@ export type SpinnerSlots = {
     spinner?: Slot<'span'>;
     spinnerTail?: NonNullable<Slot<'span'>>;
     label?: Slot<typeof Label>;
+    spinnerMotion?: Slot<MotionSlotProps<SpinnerMotionParams>>;
 };
 
 // @public

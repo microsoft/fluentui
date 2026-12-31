@@ -10,18 +10,56 @@ import { DARK_MODE, getStoryVariant, HIGH_CONTRAST, RTL } from '../utilities';
 const usePauseWrapperClass = makeResetStyles({
   minWidth: '300px',
   padding: '10px',
-  [`& .${spinnerClassNames.spinner}, & .${spinnerClassNames.spinnerTail}`]: {
-    animationPlayState: 'paused !important',
-    animationDelay: 'var(--test-animation-delay, -1s) !important',
-    animationDuration: '1.5s !important',
-  },
 });
 
-const TestWrapperDecoratorPauseAnimation: Decorator = story => (
-  <div style={{ display: 'flex' }}>
-    <div className={mergeClasses('testWrapper', usePauseWrapperClass())}>{story()}</div>
-  </div>
-);
+function parseDelayToSeekMs(delayValue: string): number {
+  const trimmed = delayValue.trim();
+  if (!trimmed) {
+    return 1000;
+  }
+
+  const parsed = Number.parseFloat(trimmed);
+  if (Number.isNaN(parsed)) {
+    return 1000;
+  }
+
+  return trimmed.endsWith('ms') ? Math.abs(parsed) : Math.abs(parsed) * 1000;
+}
+
+const PauseAnimationWrapper: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
+  const wrapperClass = usePauseWrapperClass();
+  const wrapperRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) {
+      return;
+    }
+
+    const spinnerRoots = wrapper.querySelectorAll<HTMLElement>(`.${spinnerClassNames.root}`);
+    spinnerRoots.forEach(spinnerRoot => {
+      const delayValue = getComputedStyle(spinnerRoot).getPropertyValue('--test-animation-delay');
+      const seekMs = parseDelayToSeekMs(delayValue);
+
+      if (typeof spinnerRoot.getAnimations === 'function') {
+        spinnerRoot.getAnimations({ subtree: true }).forEach(animation => {
+          animation.pause();
+          animation.currentTime = seekMs;
+        });
+      }
+    });
+  });
+
+  return (
+    <div style={{ display: 'flex' }}>
+      <div ref={wrapperRef} className={mergeClasses('testWrapper', wrapperClass)}>
+        {children}
+      </div>
+    </div>
+  );
+};
+
+const TestWrapperDecoratorPauseAnimation: Decorator = story => <PauseAnimationWrapper>{story()}</PauseAnimationWrapper>;
 
 // Inverted Spinners are meant to be used over a dark background
 // or photo. This wrapper ensures a dark background so the Spinners

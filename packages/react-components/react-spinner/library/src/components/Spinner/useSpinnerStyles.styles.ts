@@ -6,7 +6,7 @@ import type { SlotClassNames } from '@fluentui/react-utilities';
 import { makeResetStyles, makeStyles, mergeClasses } from '@griffel/react';
 import type { SpinnerSlots, SpinnerState } from './Spinner.types';
 
-export const spinnerClassNames: SlotClassNames<SpinnerSlots> = {
+export const spinnerClassNames: SlotClassNames<Omit<SpinnerSlots, 'spinnerMotion'>> = {
   root: 'fui-Spinner',
   spinner: 'fui-Spinner__spinner',
   spinnerTail: 'fui-Spinner__spinnerTail',
@@ -55,23 +55,14 @@ const useSpinnerBaseClassName = makeResetStyles({
     forcedColorAdjust: 'none',
   },
 
-  animationDuration: '1.5s',
-  animationIterationCount: 'infinite',
-  animationTimingFunction: 'linear',
-  animationName: {
-    '0%': { transform: 'rotate(0deg)' },
-    '100%': { transform: 'rotate(360deg)' },
-  },
-
-  '@media screen and (prefers-reduced-motion: reduce)': {
-    animationDuration: '1.8s',
-  },
+  // Outer 360deg rotation animation is handled by SpinnerMotion in renderSpinner
 });
 
-// The spinner tail is rendered using two 135deg arc segments, behind a 105deg arc mask.
-// The segments are rotated out from behind the mask to expand the visible arc from
+// The spinner tail uses a 105deg arc mask with two 135deg arc segment child spans
+// (`[data-fui-spinner-arc="lead"]` and `[data-fui-spinner-arc="trail"]`).
+// The segments rotate out from behind the mask to expand the visible arc from
 // 30deg (min) to 255deg (max), and then back behind the mask again to shrink the arc.
-// The tail and spinner itself also have 360deg rotation animations for the spin.
+// All animations (outer rotation, tail rotation, and arc expand/collapse) are handled by SpinnerMotion.
 const useSpinnerTailBaseClassName = makeResetStyles({
   position: 'absolute',
   display: 'block',
@@ -79,43 +70,19 @@ const useSpinnerTailBaseClassName = makeResetStyles({
   height: '100%',
   maskImage: 'conic-gradient(transparent 105deg, white 105deg)',
 
-  '&::before, &::after': {
-    content: '""',
+  '& > [data-fui-spinner-arc]': {
     position: 'absolute',
     display: 'block',
     width: '100%',
     height: '100%',
-    animation: 'inherit',
     backgroundImage: 'conic-gradient(currentcolor 135deg, transparent 135deg)',
   },
 
-  animationDuration: '1.5s',
-  animationIterationCount: 'infinite',
-  animationTimingFunction: tokens.curveEasyEase,
-  animationName: {
-    '0%': { transform: 'rotate(-135deg)' },
-    '50%': { transform: 'rotate(0deg)' },
-    '100%': { transform: 'rotate(225deg)' },
-  },
-  '&::before': {
-    animationName: {
-      '0%': { transform: 'rotate(0deg)' },
-      '50%': { transform: 'rotate(105deg)' },
-      '100%': { transform: 'rotate(0deg)' },
-    },
-  },
-  '&::after': {
-    animationName: {
-      '0%': { transform: 'rotate(0deg)' },
-      '50%': { transform: 'rotate(225deg)' },
-      '100%': { transform: 'rotate(0deg)' },
-    },
-  },
   '@media screen and (prefers-reduced-motion: reduce)': {
-    animationIterationCount: '0',
+    // Show a static arc directly on the tail element and hide the pulsing arc segments
     backgroundImage: 'conic-gradient(transparent 120deg, currentcolor 360deg)',
-    '&::before, &::after': {
-      content: 'none',
+    '& > [data-fui-spinner-arc]': {
+      display: 'none',
     },
   },
 });
@@ -128,7 +95,7 @@ const useSpinnerStyles = makeStyles({
 
   rtlTail: {
     maskImage: 'conic-gradient(white 255deg, transparent 255deg)',
-    '&::before, &::after': {
+    '& > [data-fui-spinner-arc]': {
       backgroundImage: 'conic-gradient(transparent 225deg, currentcolor 225deg)',
     },
     '@media screen and (prefers-reduced-motion: reduce)': {
@@ -263,6 +230,7 @@ export const useSpinnerStyles_unstable = (state: SpinnerState): SpinnerState => 
       state.spinnerTail.className,
     );
   }
+
   if (state.label) {
     // eslint-disable-next-line react-hooks/immutability
     state.label.className = mergeClasses(

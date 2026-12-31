@@ -1,10 +1,12 @@
 'use client';
 
 import * as React from 'react';
+import { motionSlot } from '@fluentui/react-motion';
 import { useId, useTimeout, slot } from '@fluentui/react-utilities';
 import type { SpinnerBaseProps, SpinnerBaseState, SpinnerProps, SpinnerState } from './Spinner.types';
 import { Label } from '@fluentui/react-label';
 import { useSpinnerContext } from '../../contexts/SpinnerContext';
+import { SpinnerMotion } from './spinnerMotions';
 
 /**
  * Create the state required to render Spinner.
@@ -17,7 +19,7 @@ import { useSpinnerContext } from '../../contexts/SpinnerContext';
  */
 export const useSpinner_unstable = (props: SpinnerProps, ref: React.Ref<HTMLElement>): SpinnerState => {
   const { size: contextSize } = useSpinnerContext();
-  const { appearance = 'primary', size = contextSize ?? 'medium', ...baseProps } = props;
+  const { appearance = 'primary', size = contextSize ?? 'medium', spinnerMotion, ...baseProps } = props;
 
   const baseState = useSpinnerBase_unstable(baseProps, ref);
 
@@ -29,10 +31,27 @@ export const useSpinner_unstable = (props: SpinnerProps, ref: React.Ref<HTMLElem
       // eslint-disable-next-line @typescript-eslint/no-deprecated
       ...baseState.components,
       label: Label,
+      spinnerMotion: SpinnerMotion,
     },
     label: slot.optional(props.label, {
       defaultProps: baseState.label,
       elementType: Label,
+    }),
+    spinnerTail: slot.always(props.spinnerTail, {
+      defaultProps: {
+        ...baseState.spinnerTail,
+        children: (
+          <>
+            <span data-fui-spinner-arc="lead" />
+            <span data-fui-spinner-arc="trail" />
+          </>
+        ),
+      },
+      elementType: 'span',
+    }),
+    spinnerMotion: motionSlot(spinnerMotion, {
+      elementType: SpinnerMotion,
+      defaultProps: {},
     }),
   };
 };

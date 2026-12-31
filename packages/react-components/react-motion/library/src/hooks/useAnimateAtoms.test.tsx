@@ -482,6 +482,126 @@ describe('useAnimateAtoms', () => {
     });
   });
 
+  describe('infinite animations', () => {
+    it('cancels instead of calling native finish() on infinite animations and resolves onfinish without firing oncancel', async () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const animation = {
+        persist: jest.fn(),
+        finish: jest.fn(() => {
+          throw new DOMException('Cannot finish an animation with an infinite end time', 'InvalidStateError');
+        }),
+        cancel: jest.fn(() => {
+          animation.oncancel?.();
+        }),
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      };
+      const element = { animate: jest.fn().mockReturnValue(animation) } as unknown as HTMLElement;
+
+      const handle = result.current(
+        element,
+        { keyframes: DEFAULT_KEYFRAMES, duration: 1500, iterations: Infinity },
+        { isReducedMotion: false },
+      );
+
+      const onFinish = jest.fn();
+      const onCancel = jest.fn();
+      handle.setMotionEndCallbacks(onFinish, onCancel);
+
+      expect(() => handle.finish()).not.toThrow();
+      expect(animation.finish).not.toHaveBeenCalled();
+      expect(animation.cancel).toHaveBeenCalledTimes(1);
+
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 0);
+      });
+
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+
+    it('detects infinite animations via effect.getComputedTiming().endTime and handles mixed finite + infinite atoms', async () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const finiteAnimation = {
+        persist: jest.fn(),
+        finish: jest.fn(() => {
+          finiteAnimation.onfinish?.();
+        }),
+        cancel: jest.fn(),
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      };
+      const computedInfiniteAnimation = {
+        persist: jest.fn(),
+        effect: {
+          getComputedTiming: () => ({ endTime: Infinity }),
+        },
+        finish: jest.fn(() => {
+          throw new Error('Should not call finish on infinite animation');
+        }),
+        cancel: jest.fn(() => {
+          computedInfiniteAnimation.oncancel?.();
+        }),
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      };
+      const element = {
+        animate: jest.fn().mockReturnValueOnce(finiteAnimation).mockReturnValueOnce(computedInfiniteAnimation),
+      } as unknown as HTMLElement;
+
+      const handle = result.current(
+        element,
+        [
+          { keyframes: DEFAULT_KEYFRAMES, duration: 200 },
+          { keyframes: REDUCED_MOTION_KEYFRAMES, duration: 300 },
+        ],
+        { isReducedMotion: false },
+      );
+
+      const onFinish = jest.fn();
+      const onCancel = jest.fn();
+      handle.setMotionEndCallbacks(onFinish, onCancel);
+
+      expect(() => handle.finish()).not.toThrow();
+      expect(finiteAnimation.finish).toHaveBeenCalledTimes(1);
+      expect(computedInfiniteAnimation.finish).not.toHaveBeenCalled();
+      expect(computedInfiniteAnimation.cancel).toHaveBeenCalledTimes(1);
+
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 0);
+      });
+
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+
+    it('does not write no-persist inline styles onto the element for infinite animations', () => {
+      const originalAnimation = window.Animation;
+      try {
+        (window as unknown as { Animation?: unknown }).Animation = undefined;
+
+        const { result } = renderHook(() => useAnimateAtoms());
+        const style: Record<string, string> = {};
+        const element = {
+          animate: jest.fn().mockReturnValue({ cancel: jest.fn() }),
+          style,
+        } as unknown as HTMLElement;
+
+        result.current(
+          element,
+          { keyframes: DEFAULT_KEYFRAMES, duration: 1500, iterations: Infinity, fill: 'forwards' },
+          { isReducedMotion: false },
+        );
+
+        expect(style).toEqual({});
+      } finally {
+        (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
+      }
+    });
+  });
+
   describe('test environment', () => {
     beforeEach(() => {
       process.env.NODE_ENV = 'test';
@@ -594,6 +714,59 @@ describe('useAnimateAtoms', () => {
       expect(onCancel).not.toHaveBeenCalled();
 
       expect(() => handle.cancel()).not.toThrow();
+    });
+
+    it('makes default reduced motion finite (1 iteration) for infinite atoms without a reducedMotion override', () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+      const animateMock = jest.fn().mockReturnValue({ persist: jest.fn() });
+      const element = { animate: animateMock } as unknown as HTMLElement;
+
+      result.current(
+        element,
+        {
+          keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }],
+          duration: 1500,
+          iterations: Infinity,
+        },
+        { isReducedMotion: true },
+      );
+
+      expect(animateMock).toHaveBeenCalledWith(
+        [{ rotate: '0deg' }, { rotate: '360deg' }],
+        expect.objectContaining({
+          fill: 'forwards',
+          duration: 1,
+          iterations: 1,
+        }),
+      );
+    });
+
+    it('preserves iterations: Infinity when an infinite atom provides an explicit reducedMotion override', () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+      const animateMock = jest.fn().mockReturnValue({ persist: jest.fn() });
+      const element = { animate: animateMock } as unknown as HTMLElement;
+
+      result.current(
+        element,
+        {
+          keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }],
+          duration: 1500,
+          iterations: Infinity,
+          reducedMotion: {
+            duration: 1800,
+          },
+        },
+        { isReducedMotion: true },
+      );
+
+      expect(animateMock).toHaveBeenCalledWith(
+        [{ rotate: '0deg' }, { rotate: '360deg' }],
+        expect.objectContaining({
+          fill: 'forwards',
+          duration: 1800,
+          iterations: Infinity,
+        }),
+      );
     });
   });
 });

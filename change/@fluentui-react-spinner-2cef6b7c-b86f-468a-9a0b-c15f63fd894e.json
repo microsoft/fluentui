@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat: migrate Spinner from CSS animations to a single spinnerMotion slot using AtomMotion.target and SpinnerMotionParams",
+  "packageName": "@fluentui/react-spinner",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "patch"
+}

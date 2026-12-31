@@ -9,7 +9,7 @@ import type * as React_2 from 'react';
 import { renderSpinner_unstable as renderSpinner } from '@fluentui/react-spinner';
 import type { SpinnerBaseState } from '@fluentui/react-spinner';
 import { SpinnerBaseProps as SpinnerProps } from '@fluentui/react-spinner';
-import { SpinnerSlots } from '@fluentui/react-spinner';
+import type { SpinnerSlots as SpinnerSlots_2 } from '@fluentui/react-spinner';
 
 export { renderSpinner }
 
@@ -18,7 +18,8 @@ export const Spinner: ForwardRefComponent<SpinnerProps>;
 
 export { SpinnerProps }
 
-export { SpinnerSlots }
+// @public (undocumented)
+export type SpinnerSlots = Omit<SpinnerSlots_2, 'spinnerMotion'>;
 
 // @public
 export type SpinnerState = SpinnerBaseState & {

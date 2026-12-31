@@ -735,7 +735,7 @@ export {
   useSpinner_unstable,
   useSpinnerStyles_unstable,
 } from '@fluentui/react-spinner';
-export type { SpinnerProps, SpinnerSlots, SpinnerState } from '@fluentui/react-spinner';
+export type { SpinnerMotionParams, SpinnerProps, SpinnerSlots, SpinnerState } from '@fluentui/react-spinner';
 export {
   Switch,
   switchClassNames,
