@@ -1,10 +1,12 @@
 'use client';
 
 import * as React from 'react';
+import { motionSlot } from '@fluentui/react-motion';
 import { useId, useTimeout, slot } from '@fluentui/react-utilities';
 import type { SpinnerBaseProps, SpinnerBaseState, SpinnerProps, SpinnerState } from './Spinner.types';
 import { Label } from '@fluentui/react-label';
 import { useSpinnerContext } from '../../contexts/SpinnerContext';
+import { SpinnerRotation, SpinnerTailMotion, SpinnerLeadArcMotion, SpinnerTrailArcMotion } from './spinnerMotions';
 
 /**
  * Create the state required to render Spinner.
@@ -45,7 +47,19 @@ export const useSpinner_unstable = (props: SpinnerProps, ref: React.Ref<HTMLElem
  * @param ref - User provided ref to be passed to the Spinner component.
  */
 export const useSpinnerBase_unstable = (props: SpinnerBaseProps, ref: React.Ref<HTMLElement>): SpinnerBaseState => {
-  const { delay = 0, labelPosition = 'after', role = 'progressbar', label, spinner, spinnerTail, ...rest } = props;
+  const {
+    delay = 0,
+    labelPosition = 'after',
+    role = 'progressbar',
+    label,
+    spinner,
+    spinnerTail,
+    rotationMotion,
+    tailMotion,
+    leadArcMotion,
+    trailArcMotion,
+    ...rest
+  } = props;
   const baseId = useId('spinner');
 
   const nativeRoot = slot.always(
@@ -90,11 +104,37 @@ export const useSpinnerBase_unstable = (props: SpinnerBaseProps, ref: React.Ref<
     delay,
     labelPosition,
     shouldRenderSpinner: !delay || isShownAfterDelay,
-    components: { root: 'div', spinner: 'span', spinnerTail: 'span', label: 'label' },
+    components: {
+      root: 'div',
+      spinner: 'span',
+      spinnerTail: 'span',
+      label: Label,
+      // 4 motion slots comprise the full spinner animation, which can be customized or disabled via props
+      rotationMotion: SpinnerRotation,
+      tailMotion: SpinnerTailMotion,
+      leadArcMotion: SpinnerLeadArcMotion,
+      trailArcMotion: SpinnerTrailArcMotion,
+    },
     root: nativeRoot,
     spinner: spinnerShortHand,
     spinnerTail: slot.always(spinnerTail, { elementType: 'span' }),
     label: labelShorthand,
+    rotationMotion: motionSlot(rotationMotion, {
+      elementType: SpinnerRotation,
+      defaultProps: {},
+    }),
+    tailMotion: motionSlot(tailMotion, {
+      elementType: SpinnerTailMotion,
+      defaultProps: {},
+    }),
+    leadArcMotion: motionSlot(leadArcMotion, {
+      elementType: SpinnerLeadArcMotion,
+      defaultProps: {},
+    }),
+    trailArcMotion: motionSlot(trailArcMotion, {
+      elementType: SpinnerTrailArcMotion,
+      defaultProps: {},
+    }),
   };
   return state;
 };
