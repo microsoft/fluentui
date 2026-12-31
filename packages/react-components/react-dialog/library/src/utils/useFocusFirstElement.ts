@@ -29,9 +29,11 @@ export function useFocusFirstElement(
     if (dialog && wasOpenRef.current) {
       // A change of modalType must not take the focus away from an element inside the open dialog.
       // The surface itself has it when there was nothing else to focus.
-      const root = dialog.getRootNode() as Document | ShadowRoot;
-      // Content in a portal can be outside the shadow root of the dialog
-      const activeElement = root.activeElement ?? targetDocument?.activeElement ?? null;
+      // The dialog, or content of it in a portal, can be in a shadow root
+      let activeElement = targetDocument?.activeElement ?? null;
+      while (activeElement?.shadowRoot?.activeElement) {
+        activeElement = activeElement.shadowRoot.activeElement;
+      }
       if (activeElement !== dialog && elementContains(dialog, activeElement)) {
         return;
       }
