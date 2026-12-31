@@ -1,9 +1,11 @@
 // @ts-check
 /* eslint-disable @typescript-eslint/naming-convention -- Fixtures mirror GitHub API and webhook field names. */
 
+const assert = require('node:assert/strict');
 const { mkdtempSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
+const { after, afterEach, before, describe, it } = require('node:test');
 const { getOctokit } = require('@actions/github');
 const { Context } = require('@actions/github/lib/context');
 const validatePrNumber = require('./validate-pr-number');
@@ -62,7 +64,7 @@ describe('validate-pr-number', () => {
   const fixtures = [];
   const originalInfo = console.info;
 
-  beforeAll(() => {
+  before(() => {
     console.info = () => {};
   });
 
@@ -72,7 +74,7 @@ describe('validate-pr-number', () => {
     }
   });
 
-  afterAll(() => {
+  after(() => {
     console.info = originalInfo;
   });
 
@@ -86,24 +88,24 @@ describe('validate-pr-number', () => {
     const value = fixture();
     writeFileSync(value.filePath, ' \t42\r\n');
 
-    await expect(validatePrNumber(value.options)).resolves.toBe(42);
-    expect(value.calls).toHaveLength(1);
-    expect(value.calls[0].input).toMatch(/\/repos\/microsoft\/fluentui\/pulls\/42$/);
+    assert.equal(await validatePrNumber(value.options), 42);
+    assert.equal(value.calls.length, 1);
+    assert.match(value.calls[0].input, /\/repos\/microsoft\/fluentui\/pulls\/42$/);
   });
 
   it('accepts same-repository PRs in populated run associations', async () => {
     const value = fixture('microsoft/fluentui');
     value.workflowRun.pull_requests = [{ number: 7 }, { number: 42 }];
 
-    await expect(validatePrNumber(value.options)).resolves.toBe(42);
+    assert.equal(await validatePrNumber(value.options), 42);
   });
 
   it('accepts null PR associations and validates the selected PR source identity', async () => {
     const value = fixture();
     value.workflowRun.pull_requests = null;
 
-    await expect(validatePrNumber(value.options)).resolves.toBe(42);
-    expect(value.calls).toHaveLength(1);
+    assert.equal(await validatePrNumber(value.options), 42);
+    assert.equal(value.calls.length, 1);
   });
 
   it('does not require a unique PR for a shared source branch and SHA', async () => {
@@ -116,8 +118,8 @@ describe('validate-pr-number', () => {
       value.pr.base.ref = baseRef;
       writeFileSync(value.filePath, String(prNumber));
 
-      await expect(validatePrNumber(value.options)).resolves.toBe(prNumber);
-      expect(value.calls).toHaveLength(1);
+      assert.equal(await validatePrNumber(value.options), prNumber);
+      assert.equal(value.calls.length, 1);
     }
   });
 
@@ -126,42 +128,43 @@ describe('validate-pr-number', () => {
       const value = fixture();
       writeFileSync(value.filePath, text);
 
-      await expect(validatePrNumber(value.options)).rejects.toThrow('not a valid PR number');
-      expect(value.calls).toHaveLength(0);
+      await assert.rejects(validatePrNumber(value.options), /not a valid PR number/);
+      assert.equal(value.calls.length, 0);
     }
   });
 
   it('rejects mismatched destination repositories and populated associations before the API request', async () => {
     const wrongRepository = fixture();
     wrongRepository.workflowRun.repository.full_name = 'other/fluentui';
-    await expect(validatePrNumber(wrongRepository.options)).rejects.toThrow('run repository does not match');
-    expect(wrongRepository.calls).toHaveLength(0);
+    await assert.rejects(validatePrNumber(wrongRepository.options), /run repository does not match/);
+    assert.equal(wrongRepository.calls.length, 0);
 
     const wrongAssociation = fixture();
     wrongAssociation.workflowRun.pull_requests = [{ number: 7 }];
-    await expect(validatePrNumber(wrongAssociation.options)).rejects.toThrow('not associated with the workflow run');
-    expect(wrongAssociation.calls).toHaveLength(0);
+    await assert.rejects(validatePrNumber(wrongAssociation.options), /not associated with the workflow run/);
+    assert.equal(wrongAssociation.calls.length, 0);
   });
 
   it('rejects missing source metadata and an invalid event before the API request', async () => {
     for (const property of ['head_repository', 'head_branch', 'head_sha', 'pull_requests']) {
       const value = fixture();
       delete value.workflowRun[property];
-      await expect(validatePrNumber(value.options)).rejects.toThrow();
-      expect(value.calls).toHaveLength(0);
+      await assert.rejects(validatePrNumber(value.options));
+      assert.equal(value.calls.length, 0);
     }
 
     const invalidAssociations = fixture();
     invalidAssociations.workflowRun.pull_requests = 'not-an-array';
-    await expect(validatePrNumber(invalidAssociations.options)).rejects.toThrow(
-      'PR association metadata is missing or invalid',
+    await assert.rejects(
+      validatePrNumber(invalidAssociations.options),
+      /PR association metadata is missing or invalid/,
     );
-    expect(invalidAssociations.calls).toHaveLength(0);
+    assert.equal(invalidAssociations.calls.length, 0);
 
     const value = fixture();
     value.workflowRun.event = 'push';
-    await expect(validatePrNumber(value.options)).rejects.toThrow('pull_request workflow_run event');
-    expect(value.calls).toHaveLength(0);
+    await assert.rejects(validatePrNumber(value.options), /pull_request workflow_run event/);
+    assert.equal(value.calls.length, 0);
   });
 
   it('rejects base/head repository, source branch, and SHA mismatches', async () => {
@@ -176,20 +179,20 @@ describe('validate-pr-number', () => {
     for (const [mutate, error] of mutations) {
       const value = fixture();
       mutate(value.pr);
-      await expect(validatePrNumber(value.options)).rejects.toThrow(error);
+      await assert.rejects(validatePrNumber(value.options), error);
     }
   });
 
   it('surfaces missing artifacts and API failures', async () => {
     const missingFile = fixture();
     missingFile.options.filePath = join(missingFile.directory, 'missing.txt');
-    await expect(validatePrNumber(missingFile.options)).rejects.toThrow('ENOENT');
-    expect(missingFile.calls).toHaveLength(0);
+    await assert.rejects(validatePrNumber(missingFile.options), { code: 'ENOENT' });
+    assert.equal(missingFile.calls.length, 0);
 
     const apiFailure = fixture();
     apiFailure.options.github.rest.pulls.get = async () => {
       throw new Error('GitHub API unavailable');
     };
-    await expect(validatePrNumber(apiFailure.options)).rejects.toThrow('GitHub API unavailable');
+    await assert.rejects(validatePrNumber(apiFailure.options), /GitHub API unavailable/);
   });
 });
