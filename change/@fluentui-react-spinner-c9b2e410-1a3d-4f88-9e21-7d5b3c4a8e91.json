@@ -1,0 +1,6 @@
+{
+  "type": "none",
+  "comment": "CI A/B benchmark synthetic manifest edit (do not merge)",
+  "packageName": "@fluentui/react-spinner",
+  "email": "robertpenner@microsoft.com"
+}
