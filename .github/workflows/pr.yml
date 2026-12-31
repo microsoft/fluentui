@@ -110,7 +110,8 @@ jobs:
         run: |
           yarn nx affected -t react-compiler-analyzer--lint --nxBail
 
-  react-major-versions-integration:
+  react-major-versions-integration-matrix:
+    name: react-major-versions-integration (React ${{ matrix.react-version }})
     if: ${{ github.repository_owner == 'microsoft' }}
     runs-on: macos-15-xlarge
     strategy:
@@ -166,7 +167,32 @@ jobs:
         run: |
           FLUENT_JEST_WORKER=2 yarn nx affected -t test-rit--${{ matrix.react-version }}--type-check,test-rit--${{ matrix.react-version }}--test --exclude='react-19-tests-v9'
 
-  e2e:
+  react-major-versions-integration:
+    name: react-major-versions-integration
+    if: ${{ always() && github.repository_owner == 'microsoft' }}
+    needs: [react-major-versions-integration-matrix]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Verify React major versions integration matrix succeeded
+        env:
+          MATRIX_RESULT: ${{ needs.react-major-versions-integration-matrix.result }}
+        run: |
+          echo "react-major-versions-integration-matrix: ${MATRIX_RESULT}"
+          case "${MATRIX_RESULT}" in
+            success)
+              ;;
+            failure|cancelled)
+              echo "::error::react-major-versions-integration-matrix did not succeed (result: ${MATRIX_RESULT})"
+              exit 1
+              ;;
+            *)
+              echo "::error::react-major-versions-integration-matrix ended with unexpected result: ${MATRIX_RESULT}"
+              exit 1
+              ;;
+          esac
+
+  e2e-react:
     if: ${{ github.repository_owner == 'microsoft' }}
     # TODO: switch to macos once problematic tests are fixed
     # https://github.com/microsoft/fluentui/issues/33173
@@ -343,3 +369,38 @@ jobs:
       - name: Web Components E2E tests (shard ${{ matrix.shard }}/4)
         if: steps.affected.outputs.run == 'true'
         run: yarn nx run web-components:e2e -- --shard=${{ matrix.shard }}/4
+
+  e2e:
+    name: e2e
+    if: ${{ always() && github.repository_owner == 'microsoft' }}
+    needs: [e2e-react, e2e-web-components]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Verify E2E jobs succeeded
+        env:
+          E2E_REACT_RESULT: ${{ needs.e2e-react.result }}
+          E2E_WC_RESULT: ${{ needs.e2e-web-components.result }}
+        run: |
+          echo "e2e-react: ${E2E_REACT_RESULT}"
+          echo "e2e-web-components: ${E2E_WC_RESULT}"
+          failed=false
+          for pair in "e2e-react:${E2E_REACT_RESULT}" "e2e-web-components:${E2E_WC_RESULT}"; do
+            name="${pair%%:*}"
+            result="${pair#*:}"
+            case "${result}" in
+              success|skipped)
+                ;;
+              failure|cancelled)
+                echo "::error::${name} did not succeed (result: ${result})"
+                failed=true
+                ;;
+              *)
+                echo "::error::${name} ended with unexpected result: ${result}"
+                failed=true
+                ;;
+            esac
+          done
+          if [ "${failed}" = true ]; then
+            exit 1
+          fi
