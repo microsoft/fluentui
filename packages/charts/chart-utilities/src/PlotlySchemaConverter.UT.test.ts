@@ -969,9 +969,15 @@ describe('sanitizeJson and the object that it gets', () => {
     expect(input).toEqual({ data: [{ x: ['<18'] }] });
   });
 
+  test('returns the same array when nothing in it is escaped', () => {
+    const selectedLegends = ['Age'];
+
+    expect(sanitizeJson({ selectedLegends }).selectedLegends).toBe(selectedLegends);
+  });
+
   test('keeps typed arrays, Dates and class instances, and escapes the strings of instances in place', () => {
     class Title {
-      public font = { family: '<b>' };
+      public font = { families: ['<b>'] };
       #text = 'Age';
       public get text() {
         return this.#text;
@@ -981,6 +987,7 @@ describe('sanitizeJson and the object that it gets', () => {
     const date = Object.assign(new Date(0), { label: '<18' });
     const title = new Title();
     const { font } = title;
+    const { families } = font;
 
     const result = sanitizeJson({ values, date, title });
 
@@ -991,12 +998,14 @@ describe('sanitizeJson and the object that it gets', () => {
     expect(result.title).toBe(title);
     expect(title.text).toBe('Age');
     expect(title.font).toBe(font);
-    expect(font.family).toBe('&lt;b&gt;');
+    expect(font.families).toBe(families);
+    expect(families).toEqual(['&lt;b&gt;']);
   });
 
-  test('is used by mapFluentChart without writing into its input', () => {
-    const input = freeze({ data: [{ type: 'bar', x: ['<18'], y: [1] }] });
+  test('mapFluentChart escapes and decodes in the object that it gets', () => {
+    const input = { data: [{ type: 'bar', x: ['<18'], y: { dtype: 'i1', bdata: 'BQ==' } }] };
 
     expect(mapFluentChart(input).isValid).toBe(true);
+    expect(input).toEqual({ data: [{ type: 'bar', x: ['&lt;18'], y: [5] }] });
   });
 });

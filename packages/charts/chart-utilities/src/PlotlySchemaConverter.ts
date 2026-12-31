@@ -185,14 +185,21 @@ const sanitize = (value: any, depth: number, inPlace: boolean): any => {
   if (typeof value !== 'object' || value === null || isTypedArray(value)) {
     return value;
   }
+  if (Array.isArray(value)) {
+    const items = value.map(item => sanitize(item, depth + 1, inPlace));
+    // DeclarativeChart compares selectedLegends by reference, and a copy would make it render again.
+    if (items.every((item, index) => item === value[index])) {
+      return value;
+    }
+    return inPlace ? Object.assign(value, items) : items;
+  }
   // A class instance, like a Date, is escaped in place with all that it holds.
   // A copy would lose its private fields and internal state.
-  const isArray = Array.isArray(value);
   const prototype = Object.getPrototypeOf(value);
-  const write = inPlace || (!isArray && prototype !== null && Object.getPrototypeOf(prototype) !== null);
-  const sanitized = isArray
-    ? value.map(item => sanitize(item, depth + 1, write))
-    : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitize(item, depth + 1, write)]));
+  const write = inPlace || (prototype !== null && Object.getPrototypeOf(prototype) !== null);
+  const sanitized = Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, sanitize(item, depth + 1, write)]),
+  );
   return write ? Object.assign(value, sanitized) : sanitized;
 };
 
@@ -480,7 +487,8 @@ const getValidTraces = (dataArr: Data[], layout: Partial<Layout> | undefined) =>
 
 export const mapFluentChart = (input: any): OutputChartType => {
   try {
-    input = sanitizeJson(input);
+    // DeclarativeChart passes a copy of its own. What is decoded below stays in it and is not decoded again there.
+    Object.assign(input ?? {}, sanitizeJson(input));
   } catch (error) {
     return { isValid: false, errorMessage: `Invalid JSON: ${error}` };
   }
