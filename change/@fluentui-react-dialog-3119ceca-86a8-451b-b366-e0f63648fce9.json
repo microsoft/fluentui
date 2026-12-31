@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: keep the focus inside an open Dialog when its modalType changes",
+  "packageName": "@fluentui/react-dialog",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}

@@ -300,6 +300,39 @@ describe('Dialog', () => {
     cy.get(dialogTriggerCloseSelector).focus().wait(0).realType('{esc}');
     cy.get(dialogSurfaceSelector).should('exist');
   });
+  it('should move the focus from the surface into the dialog on a change of modalType', () => {
+    const Example = () => {
+      const [step, setStep] = React.useState<'idle' | 'saving' | 'saved'>('idle');
+      const save = () => {
+        setStep('saving');
+        setTimeout(() => setStep('saved'), 500);
+      };
+
+      return (
+        <Dialog defaultOpen modalType={step === 'saving' ? 'alert' : 'modal'}>
+          <DialogSurface>
+            <DialogBody>
+              <DialogContent>
+                {step === 'idle' && (
+                  <Button id="save-btn" onClick={save}>
+                    Save
+                  </Button>
+                )}
+                {step === 'saving' && 'Saving'}
+                {step === 'saved' && <Button id="done-btn">Close</Button>}
+              </DialogContent>
+            </DialogBody>
+          </DialogSurface>
+        </Dialog>
+      );
+    };
+    mount(<Example />);
+
+    cy.get('#save-btn').realClick();
+    cy.get(dialogSurfaceSelector).should('be.focused');
+    cy.get('#done-btn').should('be.focused');
+  });
+
   describe('modalType = modal', () => {
     it('should close with escape keydown', () => {
       mount(

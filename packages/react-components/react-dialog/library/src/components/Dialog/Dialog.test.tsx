@@ -1,5 +1,7 @@
 import * as React from 'react';
 import { fireEvent, render } from '@testing-library/react';
+import { Portal } from '@fluentui/react-portal';
+import userEvent from '@testing-library/user-event';
 import { Dialog } from './Dialog';
 import type { DialogProps } from './Dialog.types';
 import { isConformant } from '../../testing/isConformant';
@@ -24,6 +26,77 @@ describe('Dialog', () => {
       // Dialog does not have own styles
       'make-styles-overrides-win',
     ],
+  });
+
+  it('keeps the focus where it is when modalType changes while the dialog is open', () => {
+    const Example = () => {
+      const [value, setValue] = React.useState('');
+      return (
+        <Dialog defaultOpen modalType={value ? 'alert' : 'modal'}>
+          <DialogSurface>
+            <button>First</button>
+            <input aria-label="name" value={value} onChange={e => setValue(e.target.value)} />
+          </DialogSurface>
+        </Dialog>
+      );
+    };
+    const { getByLabelText } = render(<Example />);
+
+    userEvent.type(getByLabelText('name'), 'abc');
+
+    expect(getByLabelText('name')).toHaveFocus();
+    expect((getByLabelText('name') as HTMLInputElement).value).toBe('abc');
+  });
+
+  it.each(['dialog', 'portal'])(
+    'keeps the focus in a portal when modalType changes and only the %s is in a shadow root',
+    inShadowRoot => {
+      const host = document.body.appendChild(document.createElement('div'));
+      const mountNode = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+      const inputRef = React.createRef<HTMLInputElement>();
+      const Example = ({ modalType }: Pick<DialogProps, 'modalType'>) => (
+        <Dialog defaultOpen modalType={modalType}>
+          <DialogSurface mountNode={inShadowRoot === 'dialog' ? mountNode : undefined}>
+            <button>First</button>
+            <Portal mountNode={inShadowRoot === 'portal' ? mountNode : undefined}>
+              <input aria-label="name" ref={inputRef} />
+            </Portal>
+          </DialogSurface>
+        </Dialog>
+      );
+      const { rerender } = render(<Example modalType="modal" />);
+      const input = inputRef.current as HTMLInputElement;
+      input.focus();
+
+      rerender(<Example modalType="alert" />);
+
+      expect((input.getRootNode() as Document | ShadowRoot).activeElement).toBe(input);
+      host.remove();
+    },
+  );
+
+  // jsdom has no layout, so the dialog surface gets the focus instead of its first button
+  it('moves the focus into the dialog on each open, and on a change of modalType when it is outside', () => {
+    const Example = ({ open, modalType }: { open: boolean; modalType: DialogProps['modalType'] }) => (
+      <>
+        <button>Outside</button>
+        <Dialog open={open} modalType={modalType} unmountOnClose={false}>
+          <DialogSurface>
+            <button>Inside</button>
+          </DialogSurface>
+        </Dialog>
+      </>
+    );
+    const { getByText, getByRole, rerender } = render(<Example open modalType="non-modal" />);
+
+    getByText('Outside').focus();
+    rerender(<Example open modalType="modal" />);
+    expect(getByRole('dialog')).toHaveFocus();
+
+    rerender(<Example open={false} modalType="modal" />);
+    getByText('Inside').focus();
+    rerender(<Example open modalType="modal" />);
+    expect(getByRole('dialog')).toHaveFocus();
   });
 
   it('renders a default state', () => {
