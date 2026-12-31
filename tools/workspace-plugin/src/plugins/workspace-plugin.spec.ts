@@ -168,13 +168,16 @@ describe(`workspace-plugin`, () => {
 
       expect(lint?.inputs).toEqual([
         'default',
-        '^production',
+        '^packageJson',
         '{projectRoot}/eslint.{js,cjs,mjs}',
         '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
         '{workspaceRoot}/packages/eslint-plugin/src/**/*.js',
         '{workspaceRoot}/package.json',
+        '{workspaceRoot}/tools/workspace-plugin/src/plugins/workspace-manifest-index.js',
+        { runtime: 'node ./tools/workspace-plugin/src/plugins/workspace-manifest-index.js' },
         { externalDependencies: ['eslint', 'eslint-plugin-import', 'minimatch'] },
       ]);
+      expect(lint?.inputs).not.toContainEqual(expect.stringMatching(/^!?\{workspaceRoot\}\/.*\/package\.json$/));
       expect(lint?.dependsOn).toBeUndefined();
     },
   );
@@ -196,11 +199,15 @@ describe(`workspace-plugin`, () => {
         "executor": "nx:run-commands",
         "inputs": Array [
           "default",
-          "^production",
+          "^packageJson",
           "{projectRoot}/eslint.{js,cjs,mjs}",
           "{workspaceRoot}/eslint.config.{js,cjs,mjs}",
           "{workspaceRoot}/packages/eslint-plugin/src/**/*.js",
           "{workspaceRoot}/package.json",
+          "{workspaceRoot}/tools/workspace-plugin/src/plugins/workspace-manifest-index.js",
+          Object {
+            "runtime": "node ./tools/workspace-plugin/src/plugins/workspace-manifest-index.js",
+          },
           Object {
             "externalDependencies": Array [
               "eslint",

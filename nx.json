@@ -129,6 +129,7 @@
   "namedInputs": {
     "default": ["{projectRoot}/**/*", "sharedGlobals", "{workspaceRoot}/.github/workflows/pr.yml"],
     "sharedGlobals": [],
+    "packageJson": ["{projectRoot}/package.json"],
     "production": [
       "default",
       "!{projectRoot}/**/?(*.)+(spec|test).[jt]s?(x)?(.snap)",
