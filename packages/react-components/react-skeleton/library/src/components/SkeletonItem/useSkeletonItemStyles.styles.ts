@@ -17,6 +17,13 @@ const useStyles = makeStyles({
     position: 'relative',
     overflow: 'hidden',
 
+    '@media screen and (forced-colors: active)': {
+      outlineStyle: 'solid',
+      outlineWidth: '1px',
+      outlineColor: 'CanvasText',
+      outlineOffset: '-1px',
+    },
+
     '& > [data-fui-skeleton-overlay]': {
       display: 'block',
       position: 'absolute',
