@@ -241,5 +241,5 @@
       "@fluentui/workspace-plugin": ["tools/workspace-plugin/src/index.ts"]
     }
   },
-  "exclude": ["node_modules"]
+  "exclude": ["node_modules", "**/dist"]
 }

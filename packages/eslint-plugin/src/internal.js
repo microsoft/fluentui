@@ -28,6 +28,14 @@ const __internal = {
   plugins: shouldRegister ? { '@nx': nxPlugin } : {},
   // extend this object with your rule overrides
   overrides: {
+    packageImports: shouldRegister
+      ? {
+          files: ['**/src/**/*.{ts,tsx,js,jsx}'],
+          rules: {
+            '@nx/workspace-consistent-package-imports': 'error',
+          },
+        }
+      : {},
     react: shouldRegister
       ? {
           files: ['**/src/**/*.{ts,tsx}'],

@@ -6,5 +6,5 @@
     "types": ["jest", "node"]
   },
   "include": ["**/*.spec.ts", "**/*.spec.tsx", "**/*.test.ts", "**/*.test.tsx", "**/*.d.ts"],
-  "exclude": ["**/__fixtures__/**"]
+  "exclude": ["**/__fixtures__/**", "**/dist"]
 }

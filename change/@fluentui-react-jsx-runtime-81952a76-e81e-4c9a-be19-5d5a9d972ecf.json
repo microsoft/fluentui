@@ -1,0 +1,6 @@
+{
+  "type": "none",
+  "comment": "Keep the own-build prerequisite for JSX runtime tests that require generated entry points.",
+  "packageName": "@fluentui/react-jsx-runtime",
+  "email": "martinhochel@microsoft.com"
+}
