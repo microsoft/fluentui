@@ -54,9 +54,9 @@ const baseConfig = {
    *
    *  **CI:**
    *
-   * based on testing not spawning additional workers and rely on task orchestrator (NX) parallelization is fastest on our CI env atm ( 8 Core machine, 16GB RAM)
+   * defaults to 1 worker to rely on task orchestrator (NX) parallelization, unless overridden via FLUENT_JEST_WORKER
    */
-  maxWorkers: isCI() ? 1 : '50%',
+  maxWorkers: isCI() ? Number(process.env.FLUENT_JEST_WORKER) || 1 : '50%',
 };
 
 module.exports = {

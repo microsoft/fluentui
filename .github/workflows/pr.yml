@@ -24,8 +24,9 @@ env:
 jobs:
   main:
     if: ${{ github.repository_owner == 'microsoft' }}
-    runs-on: macos-15-xlarge
+    runs-on: macos-15-large
     env:
+      NX_PARALLEL: 10
       CYPRESS_INSTALL_BINARY: '0'
     permissions:
       contents: 'read'
@@ -118,13 +119,14 @@ jobs:
           yarn nx affected -t react-compiler-analyzer--lint --nxBail
 
   react-major-versions-integration-matrix:
-    name: react-major-versions-integration (React ${{ matrix.react-version }})
+    name: react-major-versions-integration (React ${{ matrix.react-version }}, shard ${{ matrix.shard }})
     if: ${{ github.repository_owner == 'microsoft' }}
     runs-on: macos-15-xlarge
     strategy:
       fail-fast: false
       matrix:
         react-version: ['17', '18']
+        shard: [0, 1]
     env:
       PUPPETEER_SKIP_DOWNLOAD: 'true'
 
@@ -148,28 +150,72 @@ jobs:
 
       - run: yarn install --immutable
 
+      - name: Determine affected RIT E2E projects (React ${{ matrix.react-version }}, shard ${{ matrix.shard }})
+        id: affected_e2e
+        env:
+          REACT_VERSION: ${{ matrix.react-version }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          raw_affected=$(NX_VERBOSE_LOGGING=false yarn nx show projects --affected -t "test-rit--${REACT_VERSION}--e2e" --verbose false)
+          shard_csv=$(printf '%s\n' "$raw_affected" | node -e '
+            const fs = require("node:fs");
+            const shard = Number(process.env.SHARD);
+            const totalShards = 2;
+            const exclude = new Set(["react-19-tests-v9", "react-charting", "react"]);
+            const heavy = ["react-headless-components-preview"];
+            const lines = fs
+              .readFileSync(0, "utf8")
+              .split(/\r?\n/)
+              .map(s => s.trim())
+              .filter(s => s && !exclude.has(s));
+            const unique = Array.from(new Set(lines)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+            const heavySet = new Set(heavy);
+            const ordered = [
+              ...heavy.filter(p => unique.includes(p)),
+              ...unique.filter(p => !heavySet.has(p)),
+            ];
+            const slice = ordered.filter((_, idx) => idx % totalShards === shard);
+            process.stdout.write(slice.join(","));
+          ')
+          if [ -n "$shard_csv" ]; then
+            echo "has_affected=true" >> "$GITHUB_OUTPUT"
+            echo "projects=$shard_csv" >> "$GITHUB_OUTPUT"
+            echo "Shard ${SHARD}/2 RIT React ${REACT_VERSION} E2E projects: $shard_csv"
+          else
+            echo "has_affected=false" >> "$GITHUB_OUTPUT"
+            echo "projects=" >> "$GITHUB_OUTPUT"
+            echo "No affected RIT React ${REACT_VERSION} E2E projects for shard ${SHARD}/2."
+          fi
+
       - name: Install RIT dependencies (React ${{ matrix.react-version }})
+        if: matrix.shard == 1 || steps.affected_e2e.outputs.has_affected == 'true'
         run: yarn rit --react ${{ matrix.react-version }} --install-deps
 
       - name: Verify Cypress install from RIT temp workspace (React ${{ matrix.react-version }})
+        if: steps.affected_e2e.outputs.has_affected == 'true'
         run: |
           "$GITHUB_WORKSPACE"/tmp/rit/react-${{ matrix.react-version }}/node_modules/.bin/cypress verify
 
-      - name: React Version Integration Tests (${{ matrix.react-version }}) - E2E
+      - name: React Version Integration Tests (${{ matrix.react-version }}, shard ${{ matrix.shard }}) - E2E
         id: e2e
+        if: steps.affected_e2e.outputs.has_affected == 'true'
+        env:
+          SHARD_PROJECTS: ${{ steps.affected_e2e.outputs.projects }}
         run: |
-          yarn nx affected -t test-rit--${{ matrix.react-version }}--e2e --exclude='react-19-tests-v9,react-charting,react'
+          yarn nx run-many -t test-rit--${{ matrix.react-version }}--e2e --projects="$SHARD_PROJECTS"
 
       - name: Upload E2E failure artifacts if exist
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always() && steps.e2e.outcome == 'failure'
         with:
-          name: cypress-screenshots-react-${{ matrix.react-version }}-test-rit
+          name: cypress-screenshots-react-${{ matrix.react-version }}-shard-${{ matrix.shard }}-test-rit
           path: |
             tmp/rit/**/cypress/screenshots/**/*.png
           retention-days: 1
 
       - name: React Version Integration Tests (${{ matrix.react-version }}) - Type-check & Test
+        if: matrix.shard == 1
         env:
           NODE_OPTIONS: --max-old-space-size=4096
         run: |
@@ -201,6 +247,7 @@ jobs:
           esac
 
   e2e-react:
+    name: e2e-react (shard ${{ matrix.shard }})
     if: ${{ github.repository_owner == 'microsoft' }}
     # TODO: switch to macos once problematic tests are fixed
     # https://github.com/microsoft/fluentui/issues/33173
@@ -210,6 +257,10 @@ jobs:
     permissions:
       contents: 'read'
       actions: 'read'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     env:
       PUPPETEER_SKIP_DOWNLOAD: 'true'
 
@@ -233,20 +284,46 @@ jobs:
 
       - run: yarn install --immutable
 
-      - name: Determine affected E2E projects (excluding web-components)
+      - name: Determine affected E2E projects (excluding web-components, shard ${{ matrix.shard }})
         id: affected
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
+          set -euo pipefail
           raw_affected=$(NX_VERBOSE_LOGGING=false yarn nx show projects --affected -t e2e --verbose false)
-          affected=$(printf '%s\n' "$raw_affected" | grep -vx 'web-components' || true)
-          if [ -n "$affected" ]; then
-            csv=$(printf '%s\n' "$affected" | paste -sd, -)
+          shard_csv=$(printf '%s\n' "$raw_affected" | node -e '
+            const fs = require("node:fs");
+            const shard = Number(process.env.SHARD);
+            const totalShards = 4;
+            const exclude = new Set(["web-components"]);
+            const heavy = [
+              "react-headless-components-preview",
+              "react-menu",
+              "react-table",
+              "react-combobox",
+            ];
+            const lines = fs
+              .readFileSync(0, "utf8")
+              .split(/\r?\n/)
+              .map(s => s.trim())
+              .filter(s => s && !exclude.has(s));
+            const unique = Array.from(new Set(lines)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+            const heavySet = new Set(heavy);
+            const ordered = [
+              ...heavy.filter(p => unique.includes(p)),
+              ...unique.filter(p => !heavySet.has(p)),
+            ];
+            const slice = ordered.filter((_, idx) => idx % totalShards === shard);
+            process.stdout.write(slice.join(","));
+          ')
+          if [ -n "$shard_csv" ]; then
             echo "has_affected=true" >> "$GITHUB_OUTPUT"
-            echo "projects=$csv" >> "$GITHUB_OUTPUT"
-            echo "Affected E2E projects: $csv"
+            echo "projects=$shard_csv" >> "$GITHUB_OUTPUT"
+            echo "Shard ${SHARD}/4 affected E2E projects: $shard_csv"
           else
             echo "has_affected=false" >> "$GITHUB_OUTPUT"
             echo "projects=" >> "$GITHUB_OUTPUT"
-            echo "No affected E2E projects (excluding web-components)."
+            echo "No affected E2E projects for shard ${SHARD}/4 (excluding web-components)."
           fi
 
       - name: Install Playwright Chromium dependencies
@@ -311,15 +388,17 @@ jobs:
             yarn nx run-many -t bundle,type-check --projects=public-docsite --parallel=4 --nxBail
           fi
 
-      - name: Cypress/Playwright E2E tests
+      - name: Cypress/Playwright E2E tests (shard ${{ matrix.shard }})
         if: steps.affected.outputs.has_affected == 'true'
-        run: yarn nx affected -t e2e --exclude=web-components --nxBail --parallel 1
+        env:
+          SHARD_PROJECTS: ${{ steps.affected.outputs.projects }}
+        run: yarn nx run-many -t e2e --projects="$SHARD_PROJECTS" --nxBail --parallel 1
 
       - name: Upload Cypress screenshots if exist
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: failure()
         with:
-          name: cypress-screenshots
+          name: cypress-screenshots-shard-${{ matrix.shard }}
           path: |
             apps/*/cypress/screenshots/**/*.png
             packages/**/cypress/screenshots/**/*.png
@@ -335,7 +414,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       CYPRESS_INSTALL_BINARY: '0'
       PUPPETEER_SKIP_DOWNLOAD: 'true'
@@ -366,7 +445,7 @@ jobs:
           raw_affected=$(NX_VERBOSE_LOGGING=false yarn nx show projects --affected -t e2e --verbose false)
           if printf '%s\n' "$raw_affected" | grep -qx 'web-components'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "web-components is affected; running E2E shard ${{ matrix.shard }}/4."
+            echo "web-components is affected; running E2E shard ${{ matrix.shard }}/8."
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
             echo "web-components is not affected; skipping Playwright install and E2E tests."
@@ -376,9 +455,9 @@ jobs:
         if: steps.affected.outputs.run == 'true'
         run: yarn playwright install --with-deps
 
-      - name: Web Components E2E tests (shard ${{ matrix.shard }}/4)
+      - name: Web Components E2E tests (shard ${{ matrix.shard }}/8)
         if: steps.affected.outputs.run == 'true'
-        run: yarn nx run web-components:e2e -- --shard=${{ matrix.shard }}/4
+        run: yarn nx run web-components:e2e -- --shard=${{ matrix.shard }}/8
 
   e2e:
     name: e2e

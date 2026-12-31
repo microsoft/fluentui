@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        partition: [0, 1]
+        partition: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -54,42 +54,50 @@ jobs:
         env:
           PARTITION: ${{ matrix.partition }}
         run: |
+          set -euo pipefail
           AFFECTED_PROJECTS=$(NX_VERBOSE_LOGGING=false yarn nx show projects --affected -t test-vr --verbose false)
           echo "Affected VRT projects:"
           echo "$AFFECTED_PROJECTS"
 
           HAS_REACT_COMPONENTS=false
-          if echo "$AFFECTED_PROJECTS" | grep -Fxq "vr-tests-react-components"; then
+          if grep -Fxq "vr-tests-react-components" <<< "$AFFECTED_PROJECTS"; then
             HAS_REACT_COMPONENTS=true
           fi
 
-          OTHER_PROJECTS=""
-          for proj in vr-tests vr-tests-web-components; do
-            if echo "$AFFECTED_PROJECTS" | grep -Fxq "$proj"; then
-              if [ -n "$OTHER_PROJECTS" ]; then
-                OTHER_PROJECTS="${OTHER_PROJECTS},${proj}"
-              else
-                OTHER_PROJECTS="${proj}"
-              fi
-            fi
-          done
+          HAS_WEB_COMPONENTS=false
+          if grep -Fxq "vr-tests-web-components" <<< "$AFFECTED_PROJECTS"; then
+            HAS_WEB_COMPONENTS=true
+          fi
 
-          # Shard 0 runs vr-tests-react-components partition 1/2 + storybook-fonts + other affected VRT projects.
-          # Shard 1 runs only vr-tests-react-components partition 2/2.
+          HAS_VR_TESTS=false
+          if grep -Fxq "vr-tests" <<< "$AFFECTED_PROJECTS"; then
+            HAS_VR_TESTS=true
+          fi
+
+          # Distribute affected VRT projects across 4 shards:
+          # - Shard 0: vr-tests-react-components partition 1/4 + storybook-fonts
+          # - Shard 1: vr-tests-react-components partition 2/4
+          # - Shard 2: vr-tests-react-components partition 3/4 + vr-tests-web-components
+          # - Shard 3: vr-tests-react-components partition 4/4 + vr-tests
           EXPECTED_PROJECTS=""
-          if [ "$PARTITION" = "0" ]; then
-            if [ "$HAS_REACT_COMPONENTS" = "true" ]; then
-              EXPECTED_PROJECTS="vr-tests-react-components"
-            fi
-            if [ -n "$OTHER_PROJECTS" ]; then
-              if [ -n "$EXPECTED_PROJECTS" ]; then
-                EXPECTED_PROJECTS="${EXPECTED_PROJECTS},${OTHER_PROJECTS}"
-              else
-                EXPECTED_PROJECTS="${OTHER_PROJECTS}"
-              fi
-            fi
-          elif [ "$HAS_REACT_COMPONENTS" = "true" ]; then
+          if [ "$HAS_REACT_COMPONENTS" = "true" ]; then
             EXPECTED_PROJECTS="vr-tests-react-components"
+          fi
+
+          if [ "$PARTITION" = "2" ] && [ "$HAS_WEB_COMPONENTS" = "true" ]; then
+            if [ -n "$EXPECTED_PROJECTS" ]; then
+              EXPECTED_PROJECTS="${EXPECTED_PROJECTS},vr-tests-web-components"
+            else
+              EXPECTED_PROJECTS="vr-tests-web-components"
+            fi
+          fi
+
+          if [ "$PARTITION" = "3" ] && [ "$HAS_VR_TESTS" = "true" ]; then
+            if [ -n "$EXPECTED_PROJECTS" ]; then
+              EXPECTED_PROJECTS="${EXPECTED_PROJECTS},vr-tests"
+            else
+              EXPECTED_PROJECTS="vr-tests"
+            fi
           fi
 
           SHOULD_RUN=false
@@ -98,7 +106,8 @@ jobs:
           fi
 
           echo "has_react_components=$HAS_REACT_COMPONENTS" >> "$GITHUB_OUTPUT"
-          echo "other_projects=$OTHER_PROJECTS" >> "$GITHUB_OUTPUT"
+          echo "has_web_components=$HAS_WEB_COMPONENTS" >> "$GITHUB_OUTPUT"
+          echo "has_vr_tests=$HAS_VR_TESTS" >> "$GITHUB_OUTPUT"
           echo "expected_projects=$EXPECTED_PROJECTS" >> "$GITHUB_OUTPUT"
           echo "should_run=$SHOULD_RUN" >> "$GITHUB_OUTPUT"
 
@@ -106,46 +115,47 @@ jobs:
         if: ${{ steps.affected.outputs.should_run == 'true' }}
         run: yarn playwright install --with-deps chromium
 
-      - name: Run VR tests (shard 0)
-        if: ${{ matrix.partition == 0 && steps.affected.outputs.should_run == 'true' }}
+      - name: Run VR tests (shard ${{ matrix.partition }})
+        if: ${{ steps.affected.outputs.should_run == 'true' }}
         env:
+          PARTITION: ${{ matrix.partition }}
           HAS_REACT_COMPONENTS: ${{ steps.affected.outputs.has_react_components }}
-          OTHER_PROJECTS: ${{ steps.affected.outputs.other_projects }}
+          HAS_WEB_COMPONENTS: ${{ steps.affected.outputs.has_web_components }}
+          HAS_VR_TESTS: ${{ steps.affected.outputs.has_vr_tests }}
         run: |
           set -euo pipefail
           # Storywright's partitionArray is 1-indexed (startingIndex = (partitionIndex - 1) * partitionSize).
+          STORYWRIGHT_PARTITION=$((PARTITION + 1))
+
           if [ "$HAS_REACT_COMPONENTS" = "true" ]; then
-            yarn nx run-many -t build-storybook build-storybook-fonts -p vr-tests-react-components --nxBail
+            if [ "$PARTITION" = "0" ]; then
+              yarn nx run-many -t build-storybook build-storybook-fonts -p vr-tests-react-components --nxBail
+            else
+              yarn nx run vr-tests-react-components:build-storybook
+            fi
             rm -rf apps/vr-tests-react-components/dist/screenshots
-            yarn workspace @fluentui/vr-tests-react-components test-vr:storybook --url dist/storybook --totalPartitions 2 --partitionIndex 1
-            MAIN_PNG_COUNT=$(find apps/vr-tests-react-components/dist/screenshots -maxdepth 1 -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
+            yarn workspace @fluentui/vr-tests-react-components test-vr:storybook --url dist/storybook --totalPartitions 4 --partitionIndex "$STORYWRIGHT_PARTITION"
+            MAIN_PNG_COUNT=$({ find apps/vr-tests-react-components/dist/screenshots -maxdepth 1 -name '*.png' 2>/dev/null || true; } | wc -l | tr -d ' ')
             if [ "${MAIN_PNG_COUNT:-0}" -eq 0 ]; then
-              echo "::error::vr-tests-react-components dist/storybook partition 1/2 produced 0 screenshots."
+              echo "::error::vr-tests-react-components dist/storybook partition ${STORYWRIGHT_PARTITION}/4 produced 0 screenshots."
               exit 1
             fi
-            yarn workspace @fluentui/vr-tests-react-components test-vr:storybook --url dist/storybook-fonts
-            TOTAL_PNG_COUNT=$(find apps/vr-tests-react-components/dist/screenshots -maxdepth 1 -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
-            if [ "${TOTAL_PNG_COUNT:-0}" -le "$MAIN_PNG_COUNT" ]; then
-              echo "::error::vr-tests-react-components dist/storybook-fonts produced 0 new screenshots (main=${MAIN_PNG_COUNT}, total=${TOTAL_PNG_COUNT})."
-              exit 1
+            if [ "$PARTITION" = "0" ]; then
+              yarn workspace @fluentui/vr-tests-react-components test-vr:storybook --url dist/storybook-fonts
+              TOTAL_PNG_COUNT=$({ find apps/vr-tests-react-components/dist/screenshots -maxdepth 1 -name '*.png' 2>/dev/null || true; } | wc -l | tr -d ' ')
+              if [ "${TOTAL_PNG_COUNT:-0}" -le "$MAIN_PNG_COUNT" ]; then
+                echo "::error::vr-tests-react-components dist/storybook-fonts produced 0 new screenshots (main=${MAIN_PNG_COUNT}, total=${TOTAL_PNG_COUNT})."
+                exit 1
+              fi
             fi
-          fi
-          if [ -n "$OTHER_PROJECTS" ]; then
-            yarn nx run-many -t test-vr -p "$OTHER_PROJECTS" --nxBail
           fi
 
-      - name: Run VR tests (shard 1)
-        if: ${{ matrix.partition == 1 && steps.affected.outputs.should_run == 'true' }}
-        run: |
-          set -euo pipefail
-          # Storywright's partitionArray is 1-indexed (startingIndex = (partitionIndex - 1) * partitionSize).
-          yarn nx run vr-tests-react-components:build-storybook
-          rm -rf apps/vr-tests-react-components/dist/screenshots
-          yarn workspace @fluentui/vr-tests-react-components test-vr:storybook --url dist/storybook --totalPartitions 2 --partitionIndex 2
-          PARTITION_PNG_COUNT=$(find apps/vr-tests-react-components/dist/screenshots -maxdepth 1 -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
-          if [ "${PARTITION_PNG_COUNT:-0}" -eq 0 ]; then
-            echo "::error::vr-tests-react-components dist/storybook partition 2/2 produced 0 screenshots."
-            exit 1
+          if [ "$PARTITION" = "2" ] && [ "$HAS_WEB_COMPONENTS" = "true" ]; then
+            yarn nx run-many -t test-vr -p vr-tests-web-components --nxBail
+          fi
+
+          if [ "$PARTITION" = "3" ] && [ "$HAS_VR_TESTS" = "true" ]; then
+            yarn nx run-many -t test-vr -p vr-tests --nxBail
           fi
 
       - name: Prepare VR screenshots for upload
@@ -153,7 +163,7 @@ jobs:
         id: screenshots_root
         env:
           PARTITION_INDEX: ${{ matrix.partition }}
-          TOTAL_PARTITIONS: '2'
+          TOTAL_PARTITIONS: '4'
           EXPECTED_PROJECTS: ${{ steps.affected.outputs.expected_projects }}
         with:
           script: |
@@ -211,7 +221,7 @@ jobs:
           path: ./shards
 
       - name: Merge VR screenshots and check for filename collisions
-        run: node .github/scripts/merge-vr-screenshots.js --shards-dir ./shards --output-dir ./screenshots --expected-shards 2 --require-manifest
+        run: node .github/scripts/merge-vr-screenshots.js --shards-dir ./shards --output-dir ./screenshots --expected-shards 4 --require-manifest
 
       - name: Upload VR screenshots
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
