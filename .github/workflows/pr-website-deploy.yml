@@ -28,6 +28,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          fetch-tags: false
           filter: blob:none
 
       - name: Derive appropriate SHAs for base and head for `nx affected` commands
@@ -45,15 +46,11 @@ jobs:
         run: node -e 'console.log(v8.getHeapStatistics().heap_size_limit / 1024 / 1024 + " MB");'
 
       - run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: '0'
 
-      - name: Install Playwright Browsers
-        run: yarn playwright install --with-deps chromium
-
-      - name: Bundle
-        run: yarn nx affected -t bundle --nxBail
-
-      - name: Build Storybooks
-        run: yarn nx affected -t build-storybook --nxBail
+      - name: Bundle and Build Storybooks
+        run: yarn nx affected -t bundle build-storybook --nxBail
 
       - name: Generate PR Deploy Site
         run: yarn nx run pr-deploy-site:generate:site

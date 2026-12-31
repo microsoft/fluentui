@@ -27,6 +27,7 @@ jobs:
     runs-on: macos-15-xlarge
     env:
       CYPRESS_INSTALL_BINARY: '0'
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
     permissions:
       contents: 'read'
       actions: 'read'
@@ -35,6 +36,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          fetch-tags: false
           filter: blob:none
 
       - name: Derive appropriate SHAs for base and head for `nx affected` commands
@@ -50,6 +52,8 @@ jobs:
       - run: echo number of CPUs "$(getconf _NPROCESSORS_ONLN)"
 
       - run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: '0'
 
       - name: Workspace lint
         run: |
@@ -99,6 +103,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          fetch-tags: false
           filter: blob:none
 
       - name: Derive appropriate SHAs for base and head for `nx affected` commands
@@ -112,6 +117,8 @@ jobs:
           node-version: '22'
 
       - run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: '0'
 
       - name: React Compiler analysis (affected)
         run: |
@@ -127,11 +134,13 @@ jobs:
         react-version: ['17', '18']
     env:
       PUPPETEER_SKIP_DOWNLOAD: 'true'
+      CYPRESS_CACHE_FOLDER: ~/.cache/Cypress
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          fetch-tags: false
           filter: blob:none
 
       - name: Derive appropriate SHAs for base and head for `nx affected` commands
@@ -147,8 +156,23 @@ jobs:
       - run: echo number of CPUs "$(getconf _NPROCESSORS_ONLN)"
 
       - run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: '0'
+
+      - name: Cache RIT dependencies and Cypress binary (React ${{ matrix.react-version }})
+        id: rit-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cache/Cypress
+            tmp/rit/react-${{ matrix.react-version }}/node_modules
+            tmp/rit/react-${{ matrix.react-version }}/package.json
+            tmp/rit/react-${{ matrix.react-version }}/yarn.lock
+            tmp/rit/react-${{ matrix.react-version }}/.yarnrc.yml
+          key: rit-deps-${{ runner.os }}-${{ runner.arch }}-node22-react${{ matrix.react-version }}-${{ hashFiles('tools/react-integration-tester/src/files/**') }}
 
       - name: Install RIT dependencies (React ${{ matrix.react-version }})
+        if: steps.rit-cache.outputs.cache-hit != 'true'
         run: yarn rit --react ${{ matrix.react-version }} --install-deps
 
       - name: Verify Cypress install from RIT temp workspace (React ${{ matrix.react-version }})
@@ -217,6 +241,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          fetch-tags: false
           filter: blob:none
 
       - name: Derive appropriate SHAs for base and head for `nx affected` commands
@@ -344,6 +369,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          fetch-tags: false
           filter: blob:none
 
       - name: Derive appropriate SHAs for base and head for `nx affected` commands
@@ -359,6 +385,8 @@ jobs:
       - run: echo number of CPUs "$(getconf _NPROCESSORS_ONLN)"
 
       - run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: '0'
 
       - name: Check if web-components E2E is affected
         id: affected
