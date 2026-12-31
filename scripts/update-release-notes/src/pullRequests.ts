@@ -25,8 +25,7 @@ export async function getPullRequest(entry: ChangelogEntry): Promise<IPullReques
     if (!pr) {
       // Backup approach: check recent PRs for a commit with a matching message and author
       // (the commit referenced in the change file might not directly exist in a PR if the PR was rebased)
-      console.log(`Could not find a PR matching ${commit}.`);
-      console.log(`Checking for a commit with a matching message recent PRs by ${authorEmail} instead...`);
+      console.log(`Checking recent PRs for a commit matching ${commit} by message and author...`);
       pr = await getMatchingRecentPullRequest(entry);
     }
     pullRequestCache.set(commit, pr);
@@ -67,17 +66,16 @@ async function getMatchingRecentPullRequest(entry: ChangelogEntry): Promise<IPul
     console.warn(`Error getting recent PRs by ${author}: ${ex}`);
   }
 
-  const commitDescription = `message "${message}" by ${authorEmail} (from ${commitHash})`;
   if (possiblePrs.length === 1) {
-    console.log(`Found PR #${possiblePrs[0].number} containing a commit with ${commitDescription}\n`);
+    console.log(`Found PR #${possiblePrs[0].number} containing a commit matching ${commitHash}\n`);
     return possiblePrs[0];
   } else if (possiblePrs.length > 1) {
     // This is an iffy way of finding the matching PR anyway, so if multiple PRs match, don't use any
-    console.warn(`Multiple PRs found containing a commit with ${commitDescription}:`);
-    console.warn(possiblePrs.map(pr => `  ${pr.url}`).join('\n'));
+    console.warn(`Multiple PRs found containing a commit matching ${commitHash}:`);
+    console.warn(possiblePrs.map(pr => `  #${pr.number}`).join('\n'));
     console.warn('Not using any of them to avoid showing incorrect data.\n');
   } else {
-    console.warn(`No PRs found for ${commitHash} (changelog message: "${entry.comment}")\n`);
+    console.warn(`No PRs found for ${commitHash}\n`);
   }
 }
 
