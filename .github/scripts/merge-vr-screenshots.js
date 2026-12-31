@@ -103,13 +103,17 @@ function readShard(shardName, shardPath, options) {
 
   if (!Number.isInteger(manifest.partitionIndex) || manifest.partitionIndex < 0) {
     throw new Error(
-      `Invalid or missing partitionIndex in shard "${shardName}" (${manifestPath}): ${JSON.stringify(manifest.partitionIndex)}`,
+      `Invalid or missing partitionIndex in shard "${shardName}" (${manifestPath}): ${JSON.stringify(
+        manifest.partitionIndex,
+      )}`,
     );
   }
 
   if (!Number.isInteger(manifest.totalPartitions) || manifest.totalPartitions < 1) {
     throw new Error(
-      `Invalid or missing totalPartitions in shard "${shardName}" (${manifestPath}): ${JSON.stringify(manifest.totalPartitions)}`,
+      `Invalid or missing totalPartitions in shard "${shardName}" (${manifestPath}): ${JSON.stringify(
+        manifest.totalPartitions,
+      )}`,
     );
   }
 
@@ -130,7 +134,9 @@ function readShard(shardName, shardPath, options) {
     manifest.expectedProjects.some((/** @type {unknown} */ p) => typeof p !== 'string' || p.length === 0)
   ) {
     throw new Error(
-      `Invalid or missing expectedProjects array in shard "${shardName}" (${manifestPath}): ${JSON.stringify(manifest.expectedProjects)}`,
+      `Invalid or missing expectedProjects array in shard "${shardName}" (${manifestPath}): ${JSON.stringify(
+        manifest.expectedProjects,
+      )}`,
     );
   }
 
@@ -228,7 +234,9 @@ function mergeVrScreenshots(options) {
 
   if (expectedShards !== undefined && shardNames.length !== expectedShards) {
     throw new Error(
-      `Expected ${expectedShards} screenshot shard directories under ${shardsDir}, found ${shardNames.length}: [${shardNames.join(', ')}]`,
+      `Expected ${expectedShards} screenshot shard directories under ${shardsDir}, found ${
+        shardNames.length
+      }: [${shardNames.join(', ')}]`,
     );
   }
 
@@ -251,7 +259,9 @@ function mergeVrScreenshots(options) {
     if (manifest) {
       if (seenPartitionIndices.has(manifest.partitionIndex)) {
         throw new Error(
-          `Duplicate shard partitionIndex ${manifest.partitionIndex} found in shards "${seenPartitionIndices.get(manifest.partitionIndex)}" and "${shardName}"`,
+          `Duplicate shard partitionIndex ${manifest.partitionIndex} found in shards "${seenPartitionIndices.get(
+            manifest.partitionIndex,
+          )}" and "${shardName}"`,
         );
       }
       seenPartitionIndices.set(manifest.partitionIndex, shardName);
@@ -283,7 +293,9 @@ function mergeVrScreenshots(options) {
     if (missingPartitionIndices.length > 0 || seenPartitionIndices.size !== expectedTotal) {
       const foundIndices = Array.from(seenPartitionIndices.keys()).sort((a, b) => a - b);
       throw new Error(
-        `Missing expected shard partitionIndex(es): [${missingPartitionIndices.join(', ')}] (expected 0..${expectedTotal - 1}, found [${foundIndices.join(', ')}])`,
+        `Missing expected shard partitionIndex(es): [${missingPartitionIndices.join(', ')}] (expected 0..${
+          expectedTotal - 1
+        }, found [${foundIndices.join(', ')}])`,
       );
     }
   }
@@ -340,7 +352,9 @@ function mergeVrScreenshots(options) {
     if (summaryPath) {
       appendFileSync(
         summaryPath,
-        `### VR Screenshot Merge Failed\n\nDetected **${collisions.length}** duplicate filename collision(s) across shards:\n\n${collisions
+        `### VR Screenshot Merge Failed\n\nDetected **${
+          collisions.length
+        }** duplicate filename collision(s) across shards:\n\n${collisions
           .slice(0, 20)
           .map(c => `- \`${c.project}/${c.file}\` (${c.firstShard}, ${c.secondShard})`)
           .join('\n')}\n`,

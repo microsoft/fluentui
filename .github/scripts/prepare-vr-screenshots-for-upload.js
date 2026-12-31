@@ -114,7 +114,9 @@ async function main(options) {
 
     if (emptyExpectedProjects.length > 0) {
       throw new Error(
-        `Shard ${partitionIndex}/${totalPartitions} produced 0 screenshots for scheduled expectedProjects: [${emptyExpectedProjects.join(', ')}]. Storywright may have exited 0 after a processor error.`,
+        `Shard ${partitionIndex}/${totalPartitions} produced 0 screenshots for scheduled expectedProjects: [${emptyExpectedProjects.join(
+          ', ',
+        )}]. Storywright may have exited 0 after a processor error.`,
       );
     }
   }
