@@ -1106,7 +1106,7 @@ describe('createMotionComponent', () => {
     expect(onMotionStart).toHaveBeenCalledTimes(3);
   });
 
-  it('restores no-persist inline styles when a looping motion retires a finite reduced-motion cycle', () => {
+  it('does not write no-persist inline styles for a looping motion reduced-motion cycle and preserves consumer styles across reconfiguration', () => {
     // @ts-expect-error mock
     delete global.Animation.prototype.persist;
 
@@ -1165,11 +1165,11 @@ describe('createMotionComponent', () => {
       </Provider_unstable>,
     );
 
-    // Finite reduced-motion variant wrote opacity inline
-    expect(div.style.opacity).toBe('0.2');
+    // Finite reduced-motion variant of a looping motion does not overwrite inline styles
+    expect(div.style.opacity).toBe('0.9');
     expect(div.style.color).toBe('red');
 
-    // Leaving reduced motion retires the reduced-motion cycle and restores previous inline opacity
+    // Leaving reduced motion cancels the reduced-motion animation without disturbing consumer inline styles
     act(() => {
       mediaMatches = false;
       mediaChangeListeners.forEach(cb => cb({ matches: false } as MediaQueryListEvent));
@@ -1178,7 +1178,7 @@ describe('createMotionComponent', () => {
     expect(div.style.opacity).toBe('0.9');
     expect(div.style.color).toBe('red');
 
-    // Skipping the normal rotation loop keeps the restored inline styles intact
+    // Skipping the normal rotation loop keeps consumer inline styles intact
     rerender(
       <Provider_unstable value={{ targetDocument, dir: 'ltr' }}>
         <MotionBehaviourProvider value="skip">

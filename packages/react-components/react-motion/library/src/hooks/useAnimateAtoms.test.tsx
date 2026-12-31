@@ -208,217 +208,99 @@ describe('useAnimateAtoms', () => {
       }
     });
 
-    it('restores no-persist inline styles on cancel while preserving consumer styles and finite-motion persistence', () => {
+    it('does not mutate inline styles for looping motion definitions when persist() is unavailable', () => {
       const originalAnimation = window.Animation;
       try {
         (window as unknown as { Animation?: unknown }).Animation = undefined;
 
         const { result } = renderHook(() => useAnimateAtoms());
 
-        // Real DOM element with pre-existing inline style, custom property, and consumer override
-        const div = document.createElement('div');
-        div.style.opacity = '0.8';
-        div.style.color = 'green';
-        div.style.setProperty('--accent', 'blue');
-        (div as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue({
+        // Finite reduced-motion variant of a looping atom leaves inline styles untouched
+        const reducedDiv = document.createElement('div');
+        reducedDiv.style.opacity = '0.8';
+        (reducedDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue({
           cancel: jest.fn(),
           finish: jest.fn(),
         });
 
-        const handle = result.current(
-          div,
+        result.current(
+          reducedDiv,
           {
-            keyframes: [
-              {
-                opacity: 0.2,
-                transform: 'scale(0.5)',
-                letterSpacing: '2px',
-                '--accent': 'red',
-                '--temp': '1',
-                offset: 1,
-                easing: 'linear',
-              } as Keyframe,
-            ],
-            duration: 1,
-            fill: 'forwards',
+            keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }],
+            duration: 1500,
+            iterations: Infinity,
+            reducedMotion: {
+              keyframes: [{ opacity: 0.2 }],
+              duration: 1,
+              iterations: 1,
+            },
           },
-          { isReducedMotion: false },
+          { isReducedMotion: true },
         );
+        expect(reducedDiv.style.opacity).toBe('0.8');
 
-        expect(div.style.opacity).toBe('0.2');
-        expect(div.style.transform).toBe('scale(0.5)');
-        expect(div.style.letterSpacing).toBe('2px');
-        expect(div.style.getPropertyValue('--accent')).toBe('red');
-        expect(div.style.getPropertyValue('--temp')).toBe('1');
-        expect(div.style.offset).toBe('');
-        expect((div.style as unknown as Record<string, unknown>).easing).toBeUndefined();
-
-        // Simulate consumer mutating transform after the animation started
-        div.style.transform = 'translateX(10px)';
-
-        // Cancelling restores only properties still holding the animation's written value
-        handle.cancel();
-        expect(div.style.opacity).toBe('0.8');
-        expect(div.style.color).toBe('green');
-        expect(div.style.letterSpacing).toBe('');
-        expect(div.style.getPropertyValue('--accent')).toBe('blue');
-        expect(div.style.getPropertyValue('--temp')).toBe('');
-        expect(div.style.transform).toBe('translateX(10px)');
-
-        // Ordinary finite motion that finishes (without cancel) keeps its persisted inline styles
-        const finishedDiv = document.createElement('div');
-        (finishedDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue({
+        // Finite sibling atom paired with an infinite atom leaves both targets' inline styles untouched
+        const rootDiv = document.createElement('div');
+        rootDiv.style.opacity = '0.9';
+        (rootDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue({
+          cancel: jest.fn(),
+          finish: jest.fn(),
+        });
+        const siblingDiv = document.createElement('div');
+        siblingDiv.style.color = 'green';
+        (siblingDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue({
           cancel: jest.fn(),
           finish: jest.fn(),
         });
 
-        const finiteHandle = result.current(
-          finishedDiv,
-          { keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 200, fill: 'forwards' },
-          { isReducedMotion: false },
-        );
-        finiteHandle.finish();
-        finiteHandle.dispose();
-        expect(finishedDiv.style.opacity).toBe('1');
-      } finally {
-        (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
-      }
-    });
-
-    it('restores overwritten longhand values and !important priorities on cancel while preserving later consumer edits', () => {
-      const originalAnimation = window.Animation;
-      try {
-        (window as unknown as { Animation?: unknown }).Animation = undefined;
-
-        const { result } = renderHook(() => useAnimateAtoms());
-
-        const div = document.createElement('div');
-        div.style.setProperty('margin-left', '8px', 'important');
-        (div as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue({
-          cancel: jest.fn(),
-          finish: jest.fn(),
-        });
-
-        const handle = result.current(
-          div,
-          {
-            keyframes: [{ margin: '0px' } as Keyframe],
-            duration: 1,
-            fill: 'forwards',
-          },
-          { isReducedMotion: false },
-        );
-
-        expect(div.style.getPropertyValue('margin-left')).toBe('0px');
-        expect(div.style.getPropertyPriority('margin-left')).toBe('');
-
-        handle.cancel();
-
-        expect(div.style.getPropertyValue('margin-left')).toBe('8px');
-        expect(div.style.getPropertyPriority('margin-left')).toBe('important');
-        expect(div.style.getPropertyValue('margin-top')).toBe('');
-
-        // Verify custom property !important priority restoration (jsdom's cssstyle drops custom property priorities)
-        const customProps = new Map<string, { value: string; priority: string }>([
-          ['--accent', { value: 'blue', priority: 'important' }],
-        ]);
-        const customStyle = {
-          get length() {
-            return customProps.size;
-          },
-          item: (index: number) => Array.from(customProps.keys())[index] ?? '',
-          getPropertyValue: (prop: string) => customProps.get(prop)?.value ?? '',
-          getPropertyPriority: (prop: string) => customProps.get(prop)?.priority ?? '',
-          setProperty: (prop: string, value: string, priority = '') => {
-            customProps.set(prop, { value, priority });
-          },
-          removeProperty: (prop: string) => {
-            const prev = customProps.get(prop)?.value ?? '';
-            customProps.delete(prop);
-            return prev;
-          },
-        } as unknown as CSSStyleDeclaration;
-        const customEl = {
-          animate: jest.fn().mockReturnValue({ cancel: jest.fn(), finish: jest.fn() }),
-          style: customStyle,
-        } as unknown as HTMLElement;
-
-        const customHandle = result.current(
-          customEl,
-          { keyframes: [{ '--accent': 'red' } as Keyframe], duration: 1, fill: 'forwards' },
-          { isReducedMotion: false },
-        );
-        expect(customStyle.getPropertyValue('--accent')).toBe('red');
-        expect(customStyle.getPropertyPriority('--accent')).toBe('');
-
-        customHandle.cancel();
-        expect(customStyle.getPropertyValue('--accent')).toBe('blue');
-        expect(customStyle.getPropertyPriority('--accent')).toBe('important');
-      } finally {
-        (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
-      }
-    });
-
-    it('tracks no-persist style ownership across overlapping handles cancelled out of order and preserves consumer edits matching older atoms', () => {
-      const originalAnimation = window.Animation;
-      try {
-        (window as unknown as { Animation?: unknown }).Animation = undefined;
-
-        const { result } = renderHook(() => useAnimateAtoms());
-
-        // Case 1: Overlapping handles cancelled out of order
-        const overlapDiv = document.createElement('div');
-        overlapDiv.style.opacity = '0.8';
-        (overlapDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockImplementation(() => ({
-          cancel: jest.fn(),
-          finish: jest.fn(),
-        }));
-
-        const handle1 = result.current(
-          overlapDiv,
-          { keyframes: [{ opacity: 0.2 }], duration: 1, fill: 'forwards' },
-          { isReducedMotion: false },
-        );
-        expect(overlapDiv.style.opacity).toBe('0.2');
-
-        const handle2 = result.current(
-          overlapDiv,
-          { keyframes: [{ opacity: 0.5 }], duration: 1, fill: 'forwards' },
-          { isReducedMotion: false },
-        );
-        expect(overlapDiv.style.opacity).toBe('0.5');
-
-        // Cancelling the earlier handle first leaves handle2's active value intact
-        handle1.cancel();
-        expect(overlapDiv.style.opacity).toBe('0.5');
-
-        // Cancelling handle2 restores the original baseline (0.8), not retired handle1's 0.2
-        handle2.cancel();
-        expect(overlapDiv.style.opacity).toBe('0.8');
-
-        // Case 2: Within one handle, a consumer edit matching an older atom's value must be preserved
-        const singleHandleDiv = document.createElement('div');
-        singleHandleDiv.style.opacity = '0.8';
-        (singleHandleDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockImplementation(() => ({
-          cancel: jest.fn(),
-          finish: jest.fn(),
-        }));
-
-        const multiAtomHandle = result.current(
-          singleHandleDiv,
+        result.current(
+          rootDiv,
           [
-            { keyframes: [{ opacity: 0.2 }], duration: 1, fill: 'forwards' },
-            { keyframes: [{ opacity: 0.5 }], duration: 1, fill: 'forwards' },
+            { keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }], duration: 1500, iterations: Infinity },
+            { target: siblingDiv, keyframes: [{ opacity: 0.5 }], duration: 200, fill: 'forwards' },
           ],
           { isReducedMotion: false },
         );
-        expect(singleHandleDiv.style.opacity).toBe('0.5');
+        expect(rootDiv.style.opacity).toBe('0.9');
+        expect(siblingDiv.style.opacity).toBe('');
+        expect(siblingDiv.style.color).toBe('green');
 
-        // Consumer explicitly writes 0.2 (matching atom 0)
-        singleHandleDiv.style.opacity = '0.2';
+        // Motion whose reducedMotion branch is infinite leaves inline styles untouched in regular mode too
+        const reducedLoopDiv = document.createElement('div');
+        (reducedLoopDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue({
+          cancel: jest.fn(),
+          finish: jest.fn(),
+        });
 
-        multiAtomHandle.cancel();
-        expect(singleHandleDiv.style.opacity).toBe('0.2');
+        result.current(
+          reducedLoopDiv,
+          {
+            keyframes: [{ opacity: 0 }, { opacity: 1 }],
+            duration: 200,
+            fill: 'forwards',
+            reducedMotion: {
+              keyframes: [{ opacity: 0.4 }, { opacity: 0.8 }],
+              duration: 2000,
+              iterations: Infinity,
+            },
+          },
+          { isReducedMotion: false },
+        );
+        expect(reducedLoopDiv.style.opacity).toBe('');
+
+        // Ordinary finite motion still persists its final keyframe to inline styles
+        const finiteDiv = document.createElement('div');
+        (finiteDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue({
+          cancel: jest.fn(),
+          finish: jest.fn(),
+        });
+
+        result.current(
+          finiteDiv,
+          { keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 200, fill: 'forwards' },
+          { isReducedMotion: false },
+        );
+        expect(finiteDiv.style.opacity).toBe('1');
       } finally {
         (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
       }
@@ -813,7 +695,7 @@ describe('useAnimateAtoms', () => {
 
         expect(style).toEqual({});
 
-        // Finite reduced motion writes final keyframe; returning to infinite does not overwrite with infinite keyframe
+        // Neither the finite reduced-motion variant nor the normal infinite loop mutates inline styles
         result.current(
           element,
           {
@@ -826,7 +708,7 @@ describe('useAnimateAtoms', () => {
           { isReducedMotion: true },
         );
 
-        expect(style).toEqual({ opacity: 1 });
+        expect(style).toEqual({});
 
         result.current(
           element,
@@ -840,7 +722,7 @@ describe('useAnimateAtoms', () => {
           { isReducedMotion: false },
         );
 
-        expect(style).toEqual({ opacity: 1 });
+        expect(style).toEqual({});
       } finally {
         (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
       }

@@ -7,9 +7,11 @@ describe('createMotionComponent', () => {
   const noop = () => {
     return;
   };
+  let originalPersist: (() => void) | undefined;
 
   beforeEach(() => {
     cy.window().then(win => {
+      originalPersist = win.Animation?.prototype.persist;
       const orig = win.matchMedia;
       Object.defineProperty(win, 'matchMedia', {
         configurable: true,
@@ -29,6 +31,14 @@ describe('createMotionComponent', () => {
           return orig.call(win, query);
         },
       });
+    });
+  });
+
+  afterEach(() => {
+    cy.window().then(win => {
+      if (win.Animation?.prototype && originalPersist && !win.Animation.prototype.persist) {
+        win.Animation.prototype.persist = originalPersist;
+      }
     });
   });
 
@@ -200,6 +210,87 @@ describe('createMotionComponent', () => {
       expect(animations[0].playState).to.equal('paused');
       expect(animations[0].playbackRate).to.equal(-1);
       expect(Number(animations[0].currentTime)).to.equal(1500);
+    });
+  });
+
+  it('holds reduced-motion fill and clears it on reconfiguration for a looping motion without Animation.prototype.persist', () => {
+    let mediaMatches = true;
+    const listeners = new Set<(event: MediaQueryListEvent) => void>();
+
+    cy.window().then(win => {
+      delete (win.Animation.prototype as { persist?: () => void }).persist;
+
+      const orig = win.matchMedia;
+      Object.defineProperty(win, 'matchMedia', {
+        configurable: true,
+        value: (query: string) => {
+          if (query.includes('prefers-reduced-motion')) {
+            return {
+              get matches() {
+                return mediaMatches;
+              },
+              media: query,
+              onchange: null,
+              addListener: noop,
+              removeListener: noop,
+              addEventListener: (_type: string, cb: (event: MediaQueryListEvent) => void) => {
+                listeners.add(cb);
+              },
+              removeEventListener: (_type: string, cb: (event: MediaQueryListEvent) => void) => {
+                listeners.delete(cb);
+              },
+              dispatchEvent: () => false,
+            };
+          }
+          return orig.call(win, query);
+        },
+      });
+    });
+
+    const LoopingMotion = createMotionComponent({
+      keyframes: [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }],
+      duration: 1500,
+      iterations: Infinity,
+      reducedMotion: {
+        keyframes: [{ opacity: 0.2 }],
+        duration: 1,
+        iterations: 1,
+      },
+    });
+
+    const TestComponent = () => (
+      <>
+        <button
+          id="disable-reduced-motion"
+          onClick={() => {
+            mediaMatches = false;
+            listeners.forEach(cb => cb({ matches: false } as MediaQueryListEvent));
+          }}
+        >
+          Disable Reduced Motion
+        </button>
+        <LoopingMotion>
+          <div id="target">LoopingNoPersist</div>
+        </LoopingMotion>
+      </>
+    );
+
+    mount(<TestComponent />);
+
+    // Native WAAPI fill holds the finished reduced-motion opacity without writing inline styles
+    cy.get('#target').should($el => {
+      const el = $el[0];
+      expect(el.style.opacity).to.equal('');
+      expect(Number(getComputedStyle(el).opacity)).to.be.closeTo(0.2, 0.01);
+    });
+
+    // Leaving reduced motion cancels the reduced-motion animation and clears its filled opacity
+    cy.get('#disable-reduced-motion').click();
+    cy.get('#target').should($el => {
+      const el = $el[0];
+      expect(el.style.opacity).to.equal('');
+      expect(Number(getComputedStyle(el).opacity)).to.be.closeTo(1, 0.01);
+      expect(el.getAnimations().length).to.be.greaterThan(0);
     });
   });
 });

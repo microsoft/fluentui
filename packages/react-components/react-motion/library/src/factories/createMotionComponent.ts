@@ -4,18 +4,13 @@ import type { JSXElement } from '@fluentui/react-utilities';
 import { useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import * as React from 'react';
 
-import { useAnimateAtoms } from '../hooks/useAnimateAtoms';
+import { hasInfiniteAtom, useAnimateAtoms } from '../hooks/useAnimateAtoms';
 import { useMotionImperativeRef } from '../hooks/useMotionImperativeRef';
 import type { MotionImperativeState } from '../hooks/useMotionImperativeRef';
 import { useIsReducedMotion } from '../hooks/useIsReducedMotion';
 import { useChildElement } from '../utils/useChildElement';
 import type { AtomMotion, AtomMotionFn, MotionParam, MotionImperativeRef } from '../types';
 import { useMotionBehaviourContext } from '../contexts/MotionBehaviourContext';
-
-function hasInfiniteAtom(atoms: AtomMotion | AtomMotion[]): boolean {
-  const list = Array.isArray(atoms) ? atoms : [atoms];
-  return list.some(atom => atom.iterations === Infinity || atom.reducedMotion?.iterations === Infinity);
-}
 
 /**
  * A private symbol to store the motion definition on the component for variants.
