@@ -6,6 +6,10 @@ exports[`SkeletonItem renders a default state 1`] = `
     class="fui-SkeletonItem"
   >
     Default SkeletonItem
+    <span
+      aria-hidden="true"
+      data-fui-skeleton-overlay=""
+    />
   </div>
 </div>
 `;

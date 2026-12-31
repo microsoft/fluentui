@@ -1,7 +1,12 @@
 import { act, renderHook } from '@testing-library/react-hooks';
 
 import type { AtomMotion } from '../types';
-import { DEFAULT_ANIMATION_OPTIONS, shouldPersistEndKeyframe, useAnimateAtoms } from './useAnimateAtoms';
+import {
+  DEFAULT_ANIMATION_OPTIONS,
+  hasInfiniteAtomInMode,
+  shouldPersistEndKeyframe,
+  useAnimateAtoms,
+} from './useAnimateAtoms';
 
 function createElementMock() {
   const animate = jest.fn().mockReturnValue({
@@ -203,6 +208,115 @@ describe('useAnimateAtoms', () => {
           { isReducedMotion: true },
         );
         expect(reducedNoneStyle).toEqual({});
+      } finally {
+        (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
+      }
+    });
+
+    it('does not mutate inline styles for looping motion definitions when persist() is unavailable', () => {
+      const originalAnimation = window.Animation;
+      try {
+        (window as unknown as { Animation?: unknown }).Animation = undefined;
+
+        const { result } = renderHook(() => useAnimateAtoms());
+
+        // Finite reduced-motion variant of a looping atom leaves inline styles untouched
+        const reducedDiv = document.createElement('div');
+        reducedDiv.style.opacity = '0.8';
+        (reducedDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue({
+          cancel: jest.fn(),
+          finish: jest.fn(),
+        });
+
+        result.current(
+          reducedDiv,
+          {
+            keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }],
+            duration: 1500,
+            iterations: Infinity,
+            reducedMotion: {
+              keyframes: [{ opacity: 0.2 }],
+              duration: 1,
+              iterations: 1,
+            },
+          },
+          { isReducedMotion: true },
+        );
+        expect(reducedDiv.style.opacity).toBe('0.8');
+
+        // Finite sibling atom paired with an infinite atom leaves both targets' inline styles untouched
+        const rootDiv = document.createElement('div');
+        rootDiv.style.opacity = '0.9';
+        (rootDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue({
+          cancel: jest.fn(),
+          finish: jest.fn(),
+        });
+        const siblingDiv = document.createElement('div');
+        siblingDiv.style.color = 'green';
+        (siblingDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue({
+          cancel: jest.fn(),
+          finish: jest.fn(),
+        });
+
+        result.current(
+          rootDiv,
+          [
+            { keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }], duration: 1500, iterations: Infinity },
+            { target: siblingDiv, keyframes: [{ opacity: 0.5 }], duration: 200, fill: 'forwards' },
+          ],
+          { isReducedMotion: false },
+        );
+        expect(rootDiv.style.opacity).toBe('0.9');
+        expect(siblingDiv.style.opacity).toBe('');
+        expect(siblingDiv.style.color).toBe('green');
+
+        // Motion whose reducedMotion branch is infinite leaves inline styles untouched in regular mode too
+        const reducedLoopDiv = document.createElement('div');
+        (reducedLoopDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue({
+          cancel: jest.fn(),
+          finish: jest.fn(),
+        });
+
+        result.current(
+          reducedLoopDiv,
+          {
+            keyframes: [{ opacity: 0 }, { opacity: 1 }],
+            duration: 200,
+            fill: 'forwards',
+            reducedMotion: {
+              keyframes: [{ opacity: 0.4 }, { opacity: 0.8 }],
+              duration: 2000,
+              iterations: Infinity,
+            },
+          },
+          { isReducedMotion: false },
+        );
+        expect(reducedLoopDiv.style.opacity).toBe('');
+
+        // Ordinary finite motion still persists its final keyframe to inline styles
+        const finiteDiv = document.createElement('div');
+        (finiteDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue({
+          cancel: jest.fn(),
+          finish: jest.fn(),
+        });
+
+        result.current(
+          finiteDiv,
+          { keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 200, fill: 'forwards' },
+          { isReducedMotion: false },
+        );
+        expect(finiteDiv.style.opacity).toBe('1');
+
+        // Finite motion still applies the final-keyframe fallback when animate() returns null/undefined
+        const nullAnimDiv = document.createElement('div');
+        (nullAnimDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue(null);
+
+        result.current(
+          nullAnimDiv,
+          { keyframes: [{ opacity: 1 }, { opacity: 0 }], duration: 200, fill: 'forwards' },
+          { isReducedMotion: false },
+        );
+        expect(nullAnimDiv.style.opacity).toBe('0');
       } finally {
         (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
       }
@@ -479,6 +593,410 @@ describe('useAnimateAtoms', () => {
       } finally {
         (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
       }
+    });
+  });
+
+  describe('infinite animations', () => {
+    it('cancels instead of calling native finish() on infinite animations and resolves onfinish without firing oncancel', async () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const animation = {
+        persist: jest.fn(),
+        finish: jest.fn(() => {
+          throw new DOMException('Cannot finish an animation with an infinite end time', 'InvalidStateError');
+        }),
+        cancel: jest.fn(() => {
+          animation.oncancel?.();
+        }),
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      };
+      const element = { animate: jest.fn().mockReturnValue(animation) } as unknown as HTMLElement;
+
+      const handle = result.current(
+        element,
+        { keyframes: DEFAULT_KEYFRAMES, duration: 1500, iterations: Infinity },
+        { isReducedMotion: false },
+      );
+
+      const onFinish = jest.fn();
+      const onCancel = jest.fn();
+      handle.setMotionEndCallbacks(onFinish, onCancel);
+
+      expect(() => handle.finish()).not.toThrow();
+      expect(animation.finish).not.toHaveBeenCalled();
+      expect(animation.cancel).toHaveBeenCalledTimes(1);
+
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 0);
+      });
+
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+
+    it('cancels an infinite animation again on a subsequent finish() after being resumed via play() or pause()', async () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const animation = {
+        persist: jest.fn(),
+        playState: 'running' as AnimationPlayState,
+        finish: jest.fn(),
+        play: jest.fn(() => {
+          animation.playState = 'running';
+        }),
+        pause: jest.fn(() => {
+          animation.playState = 'paused';
+        }),
+        cancel: jest.fn(() => {
+          animation.playState = 'idle';
+          animation.oncancel?.();
+        }),
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      };
+      const element = { animate: jest.fn().mockReturnValue(animation) } as unknown as HTMLElement;
+
+      const handle = result.current(
+        element,
+        { keyframes: DEFAULT_KEYFRAMES, duration: 1500, iterations: Infinity },
+        { isReducedMotion: false },
+      );
+
+      const onFinish = jest.fn();
+      const onCancel = jest.fn();
+      handle.setMotionEndCallbacks(onFinish, onCancel);
+
+      // Initial skip cancels once
+      handle.finish();
+      expect(animation.cancel).toHaveBeenCalledTimes(1);
+      // Repeated finish while still idle is a no-op
+      handle.finish();
+      expect(animation.cancel).toHaveBeenCalledTimes(1);
+
+      // Resuming via play() and skipping again cancels the resumed animation without firing oncancel
+      handle.play();
+      handle.finish();
+      expect(animation.cancel).toHaveBeenCalledTimes(2);
+
+      // Resuming via pause() and skipping again cancels it as well
+      handle.pause();
+      handle.finish();
+      expect(animation.cancel).toHaveBeenCalledTimes(3);
+
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 0);
+      });
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+
+    it('matches object-spread semantics in hasInfiniteAtomInMode when reducedMotion.iterations is explicitly undefined', () => {
+      const atom: AtomMotion = {
+        keyframes: DEFAULT_KEYFRAMES,
+        duration: 1500,
+        iterations: Infinity,
+        reducedMotion: {
+          iterations: undefined,
+          duration: 1,
+        },
+      };
+
+      expect(hasInfiniteAtomInMode(atom, false)).toBe(true);
+      expect(hasInfiniteAtomInMode(atom, true)).toBe(false);
+
+      const inheritingAtom: AtomMotion = {
+        keyframes: DEFAULT_KEYFRAMES,
+        duration: 1500,
+        iterations: Infinity,
+        reducedMotion: {
+          duration: 4000,
+        },
+      };
+
+      expect(hasInfiniteAtomInMode(inheritingAtom, true)).toBe(true);
+    });
+
+    it('detects infinite animations via effect.getComputedTiming().endTime and handles mixed finite + infinite atoms', async () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const finiteAnimation = {
+        persist: jest.fn(),
+        finish: jest.fn(() => {
+          finiteAnimation.onfinish?.();
+        }),
+        cancel: jest.fn(),
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      };
+      const computedInfiniteAnimation = {
+        persist: jest.fn(),
+        effect: {
+          getComputedTiming: () => ({ endTime: Infinity }),
+        },
+        finish: jest.fn(() => {
+          throw new Error('Should not call finish on infinite animation');
+        }),
+        cancel: jest.fn(() => {
+          computedInfiniteAnimation.oncancel?.();
+        }),
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      };
+      const element = {
+        animate: jest.fn().mockReturnValueOnce(finiteAnimation).mockReturnValueOnce(computedInfiniteAnimation),
+      } as unknown as HTMLElement;
+
+      const handle = result.current(
+        element,
+        [
+          { keyframes: DEFAULT_KEYFRAMES, duration: 200 },
+          { keyframes: REDUCED_MOTION_KEYFRAMES, duration: 300 },
+        ],
+        { isReducedMotion: false },
+      );
+
+      const onFinish = jest.fn();
+      const onCancel = jest.fn();
+      handle.setMotionEndCallbacks(onFinish, onCancel);
+
+      expect(() => handle.finish()).not.toThrow();
+      expect(finiteAnimation.finish).toHaveBeenCalledTimes(1);
+      expect(computedInfiniteAnimation.finish).not.toHaveBeenCalled();
+      expect(computedInfiniteAnimation.cancel).toHaveBeenCalledTimes(1);
+
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 0);
+      });
+
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+
+    it('does not write no-persist inline styles onto the element for infinite animations', () => {
+      const originalAnimation = window.Animation;
+      try {
+        (window as unknown as { Animation?: unknown }).Animation = undefined;
+
+        const { result } = renderHook(() => useAnimateAtoms());
+        const style: Record<string, string> = {};
+        const element = {
+          animate: jest.fn().mockReturnValue({ cancel: jest.fn() }),
+          style,
+        } as unknown as HTMLElement;
+
+        result.current(
+          element,
+          { keyframes: DEFAULT_KEYFRAMES, duration: 1500, iterations: Infinity, fill: 'forwards' },
+          { isReducedMotion: false },
+        );
+
+        expect(style).toEqual({});
+
+        // Neither the finite reduced-motion variant nor the normal infinite loop mutates inline styles
+        result.current(
+          element,
+          {
+            keyframes: DEFAULT_KEYFRAMES,
+            duration: 1500,
+            iterations: Infinity,
+            fill: 'forwards',
+            reducedMotion: { keyframes: REDUCED_MOTION_KEYFRAMES, duration: 1, iterations: 1 },
+          },
+          { isReducedMotion: true },
+        );
+
+        expect(style).toEqual({});
+
+        result.current(
+          element,
+          {
+            keyframes: DEFAULT_KEYFRAMES,
+            duration: 1500,
+            iterations: Infinity,
+            fill: 'forwards',
+            reducedMotion: { keyframes: REDUCED_MOTION_KEYFRAMES, duration: 1, iterations: 1 },
+          },
+          { isReducedMotion: false },
+        );
+
+        expect(style).toEqual({});
+      } finally {
+        (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
+      }
+    });
+
+    it('resolves finish() called before setMotionEndCallbacks() and ignores repeated finish() calls with queued cancel events', async () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const queuedCallbacks: Array<() => void> = [];
+      const animation = {
+        persist: jest.fn(),
+        finish: jest.fn(() => {
+          throw new Error('Should not call native finish on infinite animation');
+        }),
+        cancel: jest.fn(() => {
+          queuedCallbacks.push(() => animation.oncancel?.());
+        }),
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      };
+      const element = { animate: jest.fn().mockReturnValue(animation) } as unknown as HTMLElement;
+
+      const handle = result.current(
+        element,
+        { keyframes: DEFAULT_KEYFRAMES, duration: 1500, iterations: Infinity },
+        { isReducedMotion: false },
+      );
+
+      handle.finish();
+      handle.finish();
+      expect(animation.cancel).toHaveBeenCalledTimes(1);
+
+      const onFinish = jest.fn();
+      const onCancel = jest.fn();
+      handle.setMotionEndCallbacks(onFinish, onCancel);
+
+      while (queuedCallbacks.length > 0) {
+        queuedCallbacks.shift()?.();
+      }
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 0);
+      });
+
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+
+    it('handles playbackRate === 0 on finite animations during finish() without throwing InvalidStateError', async () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const finiteAnimation = {
+        persist: jest.fn(),
+        playbackRate: 0,
+        finish: jest.fn(() => {
+          if (finiteAnimation.playbackRate === 0) {
+            throw new DOMException('Cannot finish animation with zero playbackRate', 'InvalidStateError');
+          }
+          finiteAnimation.onfinish?.();
+        }),
+        cancel: jest.fn(),
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      };
+      const element = { animate: jest.fn().mockReturnValue(finiteAnimation) } as unknown as HTMLElement;
+
+      const handle = result.current(
+        element,
+        { keyframes: DEFAULT_KEYFRAMES, duration: 200 },
+        { isReducedMotion: false },
+      );
+
+      const onFinish = jest.fn();
+      const onCancel = jest.fn();
+      handle.setMotionEndCallbacks(onFinish, onCancel);
+
+      expect(() => handle.finish()).not.toThrow();
+      expect(finiteAnimation.playbackRate).toBe(1);
+      expect(finiteAnimation.finish).toHaveBeenCalledTimes(1);
+
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 0);
+      });
+
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+
+    it('does not invoke oncancel when onfinish throws', async () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const animation = {
+        persist: jest.fn(),
+        finish: jest.fn(() => {
+          animation.onfinish?.();
+        }),
+        cancel: jest.fn(),
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      };
+      const element = { animate: jest.fn().mockReturnValue(animation) } as unknown as HTMLElement;
+
+      const handle = result.current(
+        element,
+        { keyframes: DEFAULT_KEYFRAMES, duration: 200 },
+        { isReducedMotion: false },
+      );
+
+      const onFinish = jest.fn(() => {
+        throw new Error('consumer finish callback error');
+      });
+      const onCancel = jest.fn();
+
+      // Intercept the derived Promise from Promise.all(...).then(...) so Jest does not fail on the intentionally
+      // thrown consumer error while verifying that oncancel is never invoked as a fallback.
+      const originalAll = Promise.all.bind(Promise);
+      let chainedPromise: Promise<unknown> | undefined;
+      const allSpy = jest.spyOn(Promise, 'all').mockImplementation((iterable: Iterable<unknown>) => {
+        const p = originalAll(iterable);
+        const origThen = p.then.bind(p);
+        p.then = ((...args: Parameters<typeof p.then>) => {
+          chainedPromise = origThen(...args);
+          return chainedPromise;
+        }) as typeof p.then;
+        return p;
+      });
+
+      try {
+        handle.setMotionEndCallbacks(onFinish, onCancel);
+        handle.finish();
+
+        await expect(chainedPromise).rejects.toThrow('consumer finish callback error');
+      } finally {
+        allSpy.mockRestore();
+      }
+
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+
+    it('caps omitted reducedMotion on infinite atoms to duration 1 and iterations 1 while preserving explicit partial overrides and finite defaults', () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+      const animateMock = jest.fn().mockReturnValue({ persist: jest.fn(), cancel: jest.fn() });
+      const element = { animate: animateMock } as unknown as HTMLElement;
+
+      // Infinite atom omitting reducedMotion -> duration: 1, iterations: 1 (no 1 ms infinite strobe)
+      result.current(
+        element,
+        { keyframes: DEFAULT_KEYFRAMES, duration: 1500, iterations: Infinity },
+        { isReducedMotion: true },
+      );
+      expect(animateMock).toHaveBeenLastCalledWith(
+        DEFAULT_KEYFRAMES,
+        expect.objectContaining({ duration: 1, iterations: 1 }),
+      );
+
+      // Infinite atom with explicit partial reducedMotion -> preserves inherited iterations: Infinity
+      result.current(
+        element,
+        { keyframes: DEFAULT_KEYFRAMES, duration: 1500, iterations: Infinity, reducedMotion: { duration: 1800 } },
+        { isReducedMotion: true },
+      );
+      expect(animateMock).toHaveBeenLastCalledWith(
+        DEFAULT_KEYFRAMES,
+        expect.objectContaining({ duration: 1800, iterations: Infinity }),
+      );
+
+      // Finite multi-iteration atom omitting reducedMotion -> preserves existing finite iterations
+      result.current(
+        element,
+        { keyframes: DEFAULT_KEYFRAMES, duration: 500, iterations: 3 },
+        { isReducedMotion: true },
+      );
+      expect(animateMock).toHaveBeenLastCalledWith(
+        DEFAULT_KEYFRAMES,
+        expect.objectContaining({ duration: 1, iterations: 3 }),
+      );
     });
   });
 

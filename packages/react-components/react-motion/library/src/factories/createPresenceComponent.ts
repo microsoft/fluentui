@@ -7,6 +7,7 @@ import * as React from 'react';
 import { PresenceGroupChildContext } from '../contexts/PresenceGroupChildContext';
 import { useAnimateAtoms } from '../hooks/useAnimateAtoms';
 import { useMotionImperativeRef } from '../hooks/useMotionImperativeRef';
+import type { MotionImperativeState } from '../hooks/useMotionImperativeRef';
 import { useMountedState } from '../hooks/useMountedState';
 import { useIsReducedMotion } from '../hooks/useIsReducedMotion';
 import { useChildElement } from '../utils/useChildElement';
@@ -227,7 +228,9 @@ export function createPresenceComponent<
       const [mounted, setMounted] = useMountedState(visible, unmountOnExit);
       const [child, childRef] = useChildElement(children, mounted);
 
-      const handleRef = useMotionImperativeRef(imperativeRef);
+      const imperativeStateRef = React.useRef<MotionImperativeState>({});
+      const handleRef = useMotionImperativeRef(imperativeRef, imperativeStateRef, skipMotions);
+      const lastRunWasSkippedRef = React.useRef(skipMotions);
       const optionsRef = React.useRef<{ appear?: boolean; params: MotionParams; skipMotions: boolean }>({
         appear,
         params,
@@ -285,6 +288,7 @@ export function createPresenceComponent<
 
             handle.cancel();
             handleRef.current = undefined;
+            imperativeStateRef.current = {};
           }
 
           const presenceMotion = resolvedFn
@@ -299,6 +303,12 @@ export function createPresenceComponent<
 
             if (handle && handle.isRunning()) {
               handle.reverse();
+              if (
+                imperativeStateRef.current.playbackRate !== undefined &&
+                imperativeStateRef.current.playbackRate !== 0
+              ) {
+                imperativeStateRef.current.playbackRate = -imperativeStateRef.current.playbackRate;
+              }
 
               return cleanup;
             }
@@ -327,6 +337,7 @@ export function createPresenceComponent<
           }
 
           handleRef.current = handle;
+          lastRunWasSkippedRef.current = skipAnimationByConfig;
           handle.setMotionEndCallbacks(
             () => handleMotionFinish(direction),
             () => handleMotionCancel(direction),
@@ -351,6 +362,17 @@ export function createPresenceComponent<
           visible,
         ],
       );
+
+      useIsomorphicLayoutEffect(() => {
+        if (skipMotions) {
+          if (!lastRunWasSkippedRef.current) {
+            lastRunWasSkippedRef.current = true;
+            handleRef.current?.finish();
+          }
+        } else {
+          lastRunWasSkippedRef.current = false;
+        }
+      }, [handleRef, skipMotions]);
 
       React.useEffect(() => {
         // Heads up!

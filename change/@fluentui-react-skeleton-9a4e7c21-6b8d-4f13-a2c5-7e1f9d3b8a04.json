@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat: migrate SkeletonItem wave and pulse animations to @fluentui/react-motion with skeletonMotion slot and SkeletonItemMotionParams",
+  "packageName": "@fluentui/react-skeleton",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "patch"
+}

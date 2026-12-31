@@ -8,6 +8,7 @@ import type { ComponentProps } from '@fluentui/react-utilities';
 import type { ComponentState } from '@fluentui/react-utilities';
 import type { ForwardRefComponent } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
+import type { MotionSlotProps } from '@fluentui/react-motion';
 import * as React_2 from 'react';
 import type { Slot } from '@fluentui/react-utilities';
 import type { SlotClassNames } from '@fluentui/react-utilities';
@@ -54,13 +55,19 @@ export type SkeletonContextValues = {
 export const SkeletonItem: ForwardRefComponent<SkeletonItemProps>;
 
 // @public
-export type SkeletonItemBaseProps = Omit<SkeletonItemProps, 'animation' | 'appearance' | 'size' | 'shape'>;
+export type SkeletonItemBaseProps = Omit<SkeletonItemProps, 'animation' | 'appearance' | 'size' | 'shape' | 'skeletonMotion'>;
 
 // @public
-export type SkeletonItemBaseState = Omit<SkeletonItemState, 'animation' | 'appearance' | 'size' | 'shape'>;
+export type SkeletonItemBaseState = ComponentState<Omit<SkeletonItemSlots, 'skeletonMotion'>>;
 
 // @public (undocumented)
-export const skeletonItemClassNames: SlotClassNames<SkeletonItemSlots>;
+export const skeletonItemClassNames: SlotClassNames<Omit<SkeletonItemSlots, 'skeletonMotion'>>;
+
+// @public
+export type SkeletonItemMotionParams = {
+    duration?: number;
+    easing?: string;
+};
 
 // @public
 export type SkeletonItemProps = ComponentProps<SkeletonItemSlots> & Pick<SkeletonProps, 'size' | 'shape'> & {
@@ -71,6 +78,7 @@ export type SkeletonItemProps = ComponentProps<SkeletonItemSlots> & Pick<Skeleto
 // @public (undocumented)
 export type SkeletonItemSlots = {
     root: Slot<'div', 'span'>;
+    skeletonMotion?: Slot<MotionSlotProps<SkeletonItemMotionParams>>;
 };
 
 // @public

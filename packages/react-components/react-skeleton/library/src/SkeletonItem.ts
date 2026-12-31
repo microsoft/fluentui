@@ -1,6 +1,7 @@
 export type {
   SkeletonItemBaseProps,
   SkeletonItemBaseState,
+  SkeletonItemMotionParams,
   SkeletonItemProps,
   SkeletonItemSlots,
   SkeletonItemState,

@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix(react-motion): handle infinite animations, playback lifecycle, and dynamic prefers-reduced-motion changes",
+  "packageName": "@fluentui/react-motion",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "patch"
+}

@@ -5,26 +5,8 @@ import type { SkeletonItemSlots, SkeletonItemState } from './SkeletonItem.types'
 import type { SlotClassNames } from '@fluentui/react-utilities';
 import { tokens } from '@fluentui/react-theme';
 
-export const skeletonItemClassNames: SlotClassNames<SkeletonItemSlots> = {
+export const skeletonItemClassNames: SlotClassNames<Omit<SkeletonItemSlots, 'skeletonMotion'>> = {
   root: 'fui-SkeletonItem',
-};
-
-const skeletonWaveAnimation = {
-  to: {
-    transform: 'translate(100%)',
-  },
-};
-
-const skeletonPulseAnimation = {
-  '0%': {
-    opacity: '1',
-  },
-  '50%': {
-    opacity: '0.4',
-  },
-  '100%': {
-    opacity: '1',
-  },
 };
 
 /**
@@ -35,31 +17,30 @@ const useStyles = makeStyles({
     position: 'relative',
     overflow: 'hidden',
 
-    '::after': {
-      content: '""',
+    '@media screen and (forced-colors: active)': {
+      outlineStyle: 'solid',
+      outlineWidth: '1px',
+      outlineColor: 'CanvasText',
+      outlineOffset: '-1px',
+    },
+
+    '& > [data-fui-skeleton-overlay]': {
       display: 'block',
       position: 'absolute',
       inset: '0',
-      animationIterationCount: 'infinite',
-      animationDuration: '3s',
-      animationTimingFunction: 'ease-in-out',
-      '@media screen and (prefers-reduced-motion: reduce)': {
-        animationDuration: '0.01ms',
-        animationIterationCount: '1',
-      },
+      pointerEvents: 'none',
     },
   },
   wave: {
     backgroundColor: tokens.colorNeutralStencil1,
 
-    '::after': {
-      animationName: skeletonWaveAnimation,
+    '& > [data-fui-skeleton-overlay]': {
       backgroundImage: `linear-gradient(
         to right,
         ${tokens.colorNeutralStencil1} 0%,
         ${tokens.colorNeutralStencil2} 50%,
         ${tokens.colorNeutralStencil1} 100%)`,
-      transform: 'translate(-100%)',
+      transform: 'translateX(-100%)',
 
       '@media screen and (forced-colors: active)': {
         backgroundColor: 'WindowText',
@@ -67,16 +48,14 @@ const useStyles = makeStyles({
     },
   },
   pulse: {
-    '::after': {
-      animationName: skeletonPulseAnimation,
-      animationDuration: '1s',
+    '& > [data-fui-skeleton-overlay]': {
       backgroundColor: tokens.colorNeutralStencil1,
     },
   },
   translucent: {
     backgroundColor: tokens.colorNeutralStencil1Alpha,
 
-    '::after': {
+    '& > [data-fui-skeleton-overlay]': {
       backgroundImage: `linear-gradient(
       to right,
       transparent 0%,
@@ -85,10 +64,11 @@ const useStyles = makeStyles({
     },
   },
   translucentPulse: {
-    backgroundColor: 'none',
+    backgroundColor: 'transparent',
 
-    '::after': {
+    '& > [data-fui-skeleton-overlay]': {
       backgroundColor: tokens.colorNeutralStencil1Alpha,
+      backgroundImage: 'none',
     },
   },
   blockStyling: {
