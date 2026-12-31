@@ -6,6 +6,9 @@
   "sourceRoot": "packages/react-components/react-jsx-runtime/src",
   "tags": ["vNext", "platform:any"],
   "targets": {
+    "type-check": {
+      "dependsOn": ["build", "^build"]
+    },
     "build": {
       "options": {
         "assets": [

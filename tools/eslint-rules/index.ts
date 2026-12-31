@@ -11,6 +11,10 @@ import {
   rule as baseHookNoForbiddenRuntime,
 } from './rules/base-hook-no-forbidden-runtime';
 import { RULE_NAME as preferDirectReexportName, rule as preferDirectReexport } from './rules/prefer-direct-reexport';
+import {
+  RULE_NAME as consistentPackageImportsName,
+  rule as consistentPackageImports,
+} from './rules/consistent-package-imports';
 
 /**
  * Import your custom workspace rules at the top of this file.
@@ -38,6 +42,7 @@ module.exports = {
    * }
    */
   rules: {
+    [consistentPackageImportsName]: consistentPackageImports,
     [consistentCallbackTypeName]: consistentCallbackType,
     [baseHookSignatureName]: baseHookSignature,
     [styleHookSignatureName]: styleHookSignature,

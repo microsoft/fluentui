@@ -12,7 +12,7 @@ import {
   type OverflowItemProps,
   type OnOverflowChangeData,
   type OverflowImperativeRef,
-} from '@fluentui/react-overflow';
+} from './index';
 import { Portal } from '@fluentui/react-portal';
 import type { OverflowAxis } from '@fluentui/priority-overflow';
 import { useIsomorphicLayoutEffect, type DistributiveOmit } from '@fluentui/react-utilities';

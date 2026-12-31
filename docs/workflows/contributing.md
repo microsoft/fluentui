@@ -25,6 +25,19 @@ yarn nx affected -t test                  # Test affected projects
 yarn create-component                     # Interactive generator
 ```
 
+## Type-check Dependencies
+
+`type-check` builds package dependencies through Nx's `^build` prerequisite,
+but does not build the package itself by default. Import a package's own APIs
+from source relatively, including in its tests, rather than from its npm name
+or generated declarations.
+
+A project that genuinely checks its own build artifacts must declare
+`"dependsOn": ["build", "^build"]` on its own type-check target. For example,
+[react-jsx-runtime](../../packages/react-components/react-jsx-runtime/project.json)
+needs generated runtime entry points for the automatic imports emitted by
+its JSX tests.
+
 ## Git Worktrees
 
 Creating a worktree triggers the checkout hook with no previous HEAD. The hook

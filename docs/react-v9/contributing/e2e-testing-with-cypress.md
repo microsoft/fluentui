@@ -3,6 +3,7 @@
   - [Critical differences from Jest](#critical-differences-from-jest)
 - [Running tests](#running-tests)
 - [Writing tests](#writing-tests)
+  - [Imports](#imports)
   - [Structure](#structure)
   - [Asserting](#asserting)
   - [Interacting with elements](#interacting-with-elements)
@@ -45,6 +46,36 @@ To start Cypress for a particular package, `cd` to the package folder and run `y
 (Implementation details: The `e2e` command is defined under `bin` in `scripts/package.json` so that it's available to all packages. It runs a [wrapper script](https://github.com/microsoft/fluentui/blob/master/scripts/cypress.js) that provides helpful options and mimics config extension.)
 
 ## Writing tests
+
+### Imports
+
+The shared modern ESLint configuration enforces
+`@nx/workspace-consistent-package-imports` for package source and tests, including
+Cypress files:
+
+- Import the package under test relatively from its current source. Prefer its
+  public source entry point when exercising exported APIs; adjacent modules and
+  helpers are also allowed.
+- Import dependencies by package name, not by a relative path into another
+  package's source.
+- Type-only imports, re-exports, literal dynamic imports, and unshadowed
+  `require` calls follow the same policy.
+
+For example, within `global-context`:
+
+```ts
+import * as React from 'react';
+import { createContext } from './index';
+```
+
+Do not import `@fluentui/global-context` from its own tests. This can make
+type-checking consume missing or stale built declarations while Cypress's
+Webpack aliases consume current source.
+
+Shared workspace configuration resources remain allowed. Existing ESLint
+fixture exclusions remain in effect; `.nxignore` alone does not exclude files
+from ESLint. The rule uses registered workspace project roots, not arbitrary
+fixture manifests, to determine ownership.
 
 ### Structure
 

@@ -10,7 +10,7 @@ import { Option } from '../Option/index';
 import { isConformant } from '../../testing/isConformant';
 import { resetIdsForTests } from '@fluentui/react-utilities';
 import { comboboxClassNames } from './useComboboxStyles.styles';
-import type { ComboboxProps, ComboboxState } from '@fluentui/react-combobox';
+import type { ComboboxProps, ComboboxState } from '../../index';
 import { getTabsterAttribute } from 'tabster';
 
 describe('Combobox', () => {

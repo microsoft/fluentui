@@ -10,7 +10,8 @@
       "dependsOn": ["^build"]
     },
     "type-check": {
-      "command": "echo 'type-check is noop for v8 project which uses tsc for build'"
+      "command": "echo 'type-check is performed by the build dependency (tsc) for v8 project'",
+      "dependsOn": ["build"]
     }
   }
 }

@@ -1,11 +1,6 @@
 import 'cypress-real-events';
 import { mount as mountBase } from '@fluentui/scripts-cypress';
-import {
-  usePositioning,
-  useSafeZoneArea,
-  type PositioningProps,
-  type UseSafeZoneOptions,
-} from '@fluentui/react-positioning';
+import { usePositioning, useSafeZoneArea, type PositioningProps, type UseSafeZoneOptions } from '../../index';
 import { Portal } from '@fluentui/react-portal';
 import { FluentProvider } from '@fluentui/react-provider';
 import { teamsLightTheme } from '@fluentui/react-theme';

@@ -14,14 +14,14 @@ jest.mock('@fluentui/scripts-monorepo', () => ({
   ...jest.requireActual('@fluentui/scripts-monorepo'),
   getAllPackageInfo: jest.fn(),
 }));
-jest.mock('../../beachball/src/release-vNext.config', () => ({}));
+jest.mock('@fluentui/scripts-beachball/src/release-vNext.config', () => ({}));
 
 describe('checkReleaseSync', () => {
   const name = '@fluentui/global-context';
   const packagePath = 'packages/react-components/global-context';
   const options: CheckReleaseSyncOptions = {
     ref: 'HEAD',
-    config: require.resolve('../../beachball/src/release-vNext.config'),
+    config: require.resolve('@fluentui/scripts-beachball/src/release-vNext.config'),
     remote: 'origin',
     json: true,
     concurrency: 1,
@@ -43,7 +43,7 @@ describe('checkReleaseSync', () => {
     beachballTag = 'beta';
     distTags = { latest: localVersion, beta: localVersion };
     statusCode = 200;
-    releaseConfig = require('../../beachball/src/release-vNext.config');
+    releaseConfig = require('@fluentui/scripts-beachball/src/release-vNext.config');
     Object.assign(releaseConfig, {
       scope: [packagePath],
       tag: undefined,
