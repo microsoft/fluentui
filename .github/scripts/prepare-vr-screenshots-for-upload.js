@@ -33,7 +33,15 @@ function listRelativeFiles(dirPath, prefix = '') {
 
 /**
  *
- * @param {import('../../scripts/triage-bot/src/types.ts').GithubScriptsParams & {config:{projects:string[], shardIndex?: number}} } options
+ * @param {import('../../scripts/triage-bot/src/types.ts').GithubScriptsParams & {
+ *   config: {
+ *     projects: string[];
+ *     partitionIndex?: number;
+ *     totalPartitions?: number;
+ *     expectedProjects?: string[];
+ *     shardIndex?: number;
+ *   };
+ * }} options
  * @returns
  */
 async function main(options) {
@@ -43,7 +51,7 @@ async function main(options) {
 
   mkdirSync(rootDir, { recursive: true });
 
-  /** @type {Record<string, { count: number, files: string[] }>} */
+  /** @type {Record<string, { files: string[], count: number }>} */
   const shardProjects = {};
 
   /**
@@ -72,20 +80,43 @@ async function main(options) {
 
     console.info(`✅ ${screenshotsPath} contents copied to ${destinationFolder} (${files.length} files)`);
     acc[project] = { path: project };
-    shardProjects[project] = { count: files.length, files };
+    shardProjects[project] = { files, count: files.length };
     return acc;
   }, /** @type {{[project_name:string]: {path:string}}} */ ({}));
 
   writeFileSync(reportPath, JSON.stringify(report, null, 2));
 
-  if (options.config.shardIndex !== undefined) {
+  const partitionIndex = options.config.partitionIndex ?? options.config.shardIndex;
+  if (partitionIndex !== undefined) {
+    const totalPartitions = options.config.totalPartitions ?? 2;
+    const expectedProjects = Array.isArray(options.config.expectedProjects)
+      ? Array.from(new Set(options.config.expectedProjects.filter(Boolean))).sort((a, b) => a.localeCompare(b))
+      : [];
+
+    /** @type {string[]} */
+    const emptyExpectedProjects = [];
+    for (const expectedProject of expectedProjects) {
+      if (!shardProjects[expectedProject] || shardProjects[expectedProject].count === 0) {
+        shardProjects[expectedProject] = { files: [], count: 0 };
+        emptyExpectedProjects.push(expectedProject);
+      }
+    }
+
     const manifestPath = join(rootDir, 'shard-manifest.json');
     const manifest = {
-      shard: options.config.shardIndex,
+      partitionIndex,
+      totalPartitions,
+      expectedProjects,
       projects: shardProjects,
     };
     writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
     console.info(`✅ Wrote shard manifest to ${manifestPath}`);
+
+    if (emptyExpectedProjects.length > 0) {
+      throw new Error(
+        `Shard ${partitionIndex}/${totalPartitions} produced 0 screenshots for scheduled expectedProjects: [${emptyExpectedProjects.join(', ')}]. Storywright may have exited 0 after a processor error.`,
+      );
+    }
   }
 
   return rootDir;

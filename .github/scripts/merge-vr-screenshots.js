@@ -38,86 +38,176 @@ function listRelativeFiles(dirPath, prefix = '') {
 }
 
 /**
- * Load and validate project files for a single shard directory.
+ * @typedef {{
+ *   partitionIndex: number;
+ *   totalPartitions: number;
+ *   expectedProjects: string[];
+ *   projects: Record<string, { files: string[]; count: number }>;
+ * }} ShardManifest
+ */
+
+/**
+ * Load and validate project files (and manifest metadata) for a single shard directory.
  *
  * @param {string} shardName
  * @param {string} shardPath
- * @returns {Map<string, string[]>}
+ * @param {{ requireManifest: boolean; expectedShards?: number; summaryPath?: string }} options
+ * @returns {{
+ *   projects: Map<string, string[]>;
+ *   manifest?: ShardManifest;
+ * }}
  */
-function readShardProjects(shardName, shardPath) {
+function readShard(shardName, shardPath, options) {
   /** @type {Map<string, string[]>} */
   const projects = new Map();
   const manifestPath = join(shardPath, 'shard-manifest.json');
 
-  if (existsSync(manifestPath)) {
-    const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
-    if (!manifest || typeof manifest !== 'object' || !manifest.projects || typeof manifest.projects !== 'object') {
-      throw new Error(`Invalid shard-manifest.json in shard "${shardName}" (${manifestPath})`);
+  if (!existsSync(manifestPath)) {
+    if (options.requireManifest) {
+      throw new Error(`Missing required shard-manifest.json in shard "${shardName}" (${manifestPath})`);
     }
 
-    for (const [project, meta] of Object.entries(manifest.projects)) {
-      if (!meta || !Array.isArray(meta.files) || typeof meta.count !== 'number') {
-        throw new Error(`Invalid manifest entry for project "${project}" in shard "${shardName}"`);
-      }
-      if (meta.count !== meta.files.length) {
-        throw new Error(
-          `Manifest count mismatch for project "${project}" in shard "${shardName}": count=${meta.count}, files.length=${meta.files.length}`,
-        );
-      }
+    // Fallback for non-manifest local merges
+    const reportPath = join(shardPath, 'screenshots-report.json');
+    /** @type {string[]} */
+    let candidateProjects;
+    if (existsSync(reportPath)) {
+      const report = JSON.parse(readFileSync(reportPath, 'utf-8'));
+      candidateProjects = Object.keys(report).sort((a, b) => a.localeCompare(b));
+    } else {
+      candidateProjects = readdirSync(shardPath, { withFileTypes: true })
+        .filter(entry => entry.isDirectory())
+        .map(entry => entry.name)
+        .sort((a, b) => a.localeCompare(b));
+    }
 
+    for (const project of candidateProjects) {
       const projectDir = join(shardPath, project);
-      const actualFiles = existsSync(projectDir) ? listRelativeFiles(projectDir) : [];
-      const expectedFiles = [...meta.files].sort((a, b) => a.localeCompare(b));
-
-      if (actualFiles.length !== expectedFiles.length || actualFiles.some((file, idx) => file !== expectedFiles[idx])) {
-        throw new Error(
-          `Files on disk do not match shard-manifest.json for project "${project}" in shard "${shardName}": expected ${expectedFiles.length} files, found ${actualFiles.length}`,
-        );
+      if (!existsSync(projectDir)) {
+        continue;
       }
-
-      if (actualFiles.length > 0) {
-        projects.set(project, actualFiles);
+      const files = listRelativeFiles(projectDir);
+      if (files.length > 0) {
+        projects.set(project, files);
       }
     }
 
-    return projects;
+    return { projects };
   }
 
-  // Fallback when merging shard directories that do not contain shard-manifest.json
-  const reportPath = join(shardPath, 'screenshots-report.json');
-  /** @type {string[]} */
-  let candidateProjects;
-  if (existsSync(reportPath)) {
-    const report = JSON.parse(readFileSync(reportPath, 'utf-8'));
-    candidateProjects = Object.keys(report).sort((a, b) => a.localeCompare(b));
-  } else {
-    candidateProjects = readdirSync(shardPath, { withFileTypes: true })
-      .filter(entry => entry.isDirectory())
-      .map(entry => entry.name)
-      .sort((a, b) => a.localeCompare(b));
+  /** @type {any} */
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    throw new Error(`Invalid shard-manifest.json in shard "${shardName}" (${manifestPath})`);
   }
 
-  for (const project of candidateProjects) {
+  if (!Number.isInteger(manifest.partitionIndex) || manifest.partitionIndex < 0) {
+    throw new Error(
+      `Invalid or missing partitionIndex in shard "${shardName}" (${manifestPath}): ${JSON.stringify(manifest.partitionIndex)}`,
+    );
+  }
+
+  if (!Number.isInteger(manifest.totalPartitions) || manifest.totalPartitions < 1) {
+    throw new Error(
+      `Invalid or missing totalPartitions in shard "${shardName}" (${manifestPath}): ${JSON.stringify(manifest.totalPartitions)}`,
+    );
+  }
+
+  if (manifest.partitionIndex >= manifest.totalPartitions) {
+    throw new Error(
+      `Out-of-range partitionIndex=${manifest.partitionIndex} for totalPartitions=${manifest.totalPartitions} in shard "${shardName}"`,
+    );
+  }
+
+  if (options.expectedShards !== undefined && manifest.totalPartitions !== options.expectedShards) {
+    throw new Error(
+      `Shard "${shardName}" declares totalPartitions=${manifest.totalPartitions}, expected ${options.expectedShards}`,
+    );
+  }
+
+  if (
+    !Array.isArray(manifest.expectedProjects) ||
+    manifest.expectedProjects.some((/** @type {unknown} */ p) => typeof p !== 'string' || p.length === 0)
+  ) {
+    throw new Error(
+      `Invalid or missing expectedProjects array in shard "${shardName}" (${manifestPath}): ${JSON.stringify(manifest.expectedProjects)}`,
+    );
+  }
+
+  if (!manifest.projects || typeof manifest.projects !== 'object' || Array.isArray(manifest.projects)) {
+    throw new Error(`Invalid or missing projects object in shard "${shardName}" (${manifestPath})`);
+  }
+
+  for (const [project, meta] of Object.entries(manifest.projects)) {
+    if (!meta || typeof meta !== 'object' || !Array.isArray(meta.files) || typeof meta.count !== 'number') {
+      throw new Error(`Invalid manifest entry for project "${project}" in shard "${shardName}"`);
+    }
+    if (meta.count !== meta.files.length) {
+      throw new Error(
+        `Manifest count mismatch for project "${project}" in shard "${shardName}": count=${meta.count}, files.length=${meta.files.length}`,
+      );
+    }
+
     const projectDir = join(shardPath, project);
-    if (!existsSync(projectDir)) {
-      continue;
+    const actualFiles = existsSync(projectDir) ? listRelativeFiles(projectDir) : [];
+    const expectedFiles = [...meta.files].sort((a, b) => a.localeCompare(b));
+
+    if (actualFiles.length !== expectedFiles.length || actualFiles.some((file, idx) => file !== expectedFiles[idx])) {
+      throw new Error(
+        `Files on disk do not match shard-manifest.json for project "${project}" in shard "${shardName}": expected ${expectedFiles.length} files, found ${actualFiles.length}`,
+      );
     }
-    const files = listRelativeFiles(projectDir);
-    if (files.length > 0) {
-      projects.set(project, files);
+
+    if (actualFiles.length > 0) {
+      projects.set(project, actualFiles);
     }
   }
 
-  return projects;
+  // Blocking D2 check: every project scheduled in expectedProjects must produce > 0 screenshots.
+  // Empty output is allowed ONLY when expectedProjects is [] (intentionally skipped shard).
+  /** @type {string[]} */
+  const emptyExpectedProjects = [];
+  for (const expectedProject of manifest.expectedProjects) {
+    const meta = manifest.projects[expectedProject];
+    const actualFiles = projects.get(expectedProject) ?? [];
+    if (!meta || meta.count === 0 || actualFiles.length === 0) {
+      emptyExpectedProjects.push(expectedProject);
+    }
+  }
+
+  if (emptyExpectedProjects.length > 0) {
+    const errorMessage =
+      `Shard "${shardName}" (partitionIndex=${manifest.partitionIndex}/${manifest.totalPartitions}) ` +
+      `scheduled expectedProjects [${manifest.expectedProjects.join(', ')}] but produced 0 screenshots for: ` +
+      `[${emptyExpectedProjects.join(', ')}]. Storywright may have caught an error and exited 0.`;
+
+    if (options.summaryPath) {
+      appendFileSync(summaryPathSafe(options.summaryPath), `### VR Screenshot Merge Failed\n\n${errorMessage}\n`);
+    }
+
+    throw new Error(errorMessage);
+  }
+
+  return { projects, manifest };
 }
 
 /**
- * Merge sharded VR screenshots into a single output directory with strict collision checking.
+ * @param {string} p
+ * @returns {string}
+ */
+function summaryPathSafe(p) {
+  return p;
+}
+
+/**
+ * Merge sharded VR screenshots into a single output directory with strict shard identity,
+ * expected-project completeness, and filename collision checking.
  *
  * @param {{
  *   shardsDir: string;
  *   outputDir: string;
  *   expectedShards?: number;
+ *   requireManifest?: boolean;
  *   summaryPath?: string;
  * }} options
  */
@@ -125,6 +215,7 @@ function mergeVrScreenshots(options) {
   const shardsDir = resolve(options.shardsDir);
   const outputDir = resolve(options.outputDir);
   const { expectedShards, summaryPath } = options;
+  const requireManifest = options.requireManifest ?? (expectedShards !== undefined || process.env.CI === 'true');
 
   if (!existsSync(shardsDir)) {
     throw new Error(`Shards directory does not exist: ${shardsDir}`);
@@ -145,12 +236,55 @@ function mergeVrScreenshots(options) {
   const shardData = new Map();
   /** @type {Set<string>} */
   const allProjects = new Set();
+  /** @type {Map<number, string>} partitionIndex -> shardName */
+  const seenPartitionIndices = new Map();
+  /** @type {number | undefined} */
+  let declaredTotalPartitions;
 
   for (const shardName of shardNames) {
-    const projects = readShardProjects(shardName, join(shardsDir, shardName));
+    const { projects, manifest } = readShard(shardName, join(shardsDir, shardName), {
+      requireManifest,
+      expectedShards,
+      summaryPath,
+    });
+
+    if (manifest) {
+      if (seenPartitionIndices.has(manifest.partitionIndex)) {
+        throw new Error(
+          `Duplicate shard partitionIndex ${manifest.partitionIndex} found in shards "${seenPartitionIndices.get(manifest.partitionIndex)}" and "${shardName}"`,
+        );
+      }
+      seenPartitionIndices.set(manifest.partitionIndex, shardName);
+
+      if (declaredTotalPartitions === undefined) {
+        declaredTotalPartitions = manifest.totalPartitions;
+      } else if (manifest.totalPartitions !== declaredTotalPartitions) {
+        throw new Error(
+          `Inconsistent totalPartitions across shards: shard "${shardName}" has ${manifest.totalPartitions}, expected ${declaredTotalPartitions}`,
+        );
+      }
+    }
+
     shardData.set(shardName, projects);
     for (const project of projects.keys()) {
       allProjects.add(project);
+    }
+  }
+
+  if (seenPartitionIndices.size > 0) {
+    const expectedTotal = expectedShards ?? declaredTotalPartitions ?? seenPartitionIndices.size;
+    /** @type {number[]} */
+    const missingPartitionIndices = [];
+    for (let idx = 0; idx < expectedTotal; idx++) {
+      if (!seenPartitionIndices.has(idx)) {
+        missingPartitionIndices.push(idx);
+      }
+    }
+    if (missingPartitionIndices.length > 0 || seenPartitionIndices.size !== expectedTotal) {
+      const foundIndices = Array.from(seenPartitionIndices.keys()).sort((a, b) => a - b);
+      throw new Error(
+        `Missing expected shard partitionIndex(es): [${missingPartitionIndices.join(', ')}] (expected 0..${expectedTotal - 1}, found [${foundIndices.join(', ')}])`,
+      );
     }
   }
 
@@ -296,7 +430,7 @@ function mergeVrScreenshots(options) {
  * @param {string[]} argv
  */
 function parseArgs(argv) {
-  /** @type {{ shardsDir?: string, outputDir?: string, expectedShards?: number }} */
+  /** @type {{ shardsDir?: string, outputDir?: string, expectedShards?: number, requireManifest?: boolean }} */
   const parsed = {};
 
   for (let i = 0; i < argv.length; i++) {
@@ -311,6 +445,8 @@ function parseArgs(argv) {
         throw new Error(`Invalid --expected-shards value: ${argv[i]}`);
       }
       parsed.expectedShards = value;
+    } else if (arg === '--require-manifest') {
+      parsed.requireManifest = true;
     } else {
       throw new Error(`Unknown or incomplete argument: ${arg}`);
     }
@@ -318,11 +454,13 @@ function parseArgs(argv) {
 
   if (!parsed.shardsDir || !parsed.outputDir) {
     throw new Error(
-      'Usage: node merge-vr-screenshots.js --shards-dir <dir> --output-dir <dir> [--expected-shards <N>]',
+      'Usage: node merge-vr-screenshots.js --shards-dir <dir> --output-dir <dir> [--expected-shards <N>] [--require-manifest]',
     );
   }
 
-  return /** @type {{ shardsDir: string, outputDir: string, expectedShards?: number }} */ (parsed);
+  return /** @type {{ shardsDir: string, outputDir: string, expectedShards?: number, requireManifest?: boolean }} */ (
+    parsed
+  );
 }
 
 if (require.main === module) {

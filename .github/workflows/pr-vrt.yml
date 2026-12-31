@@ -75,17 +75,30 @@ jobs:
 
           # Shard 0 runs vr-tests-react-components partition 1/2 + storybook-fonts + other affected VRT projects.
           # Shard 1 runs only vr-tests-react-components partition 2/2.
-          SHOULD_RUN=false
+          EXPECTED_PROJECTS=""
           if [ "$PARTITION" = "0" ]; then
-            if [ "$HAS_REACT_COMPONENTS" = "true" ] || [ -n "$OTHER_PROJECTS" ]; then
-              SHOULD_RUN=true
+            if [ "$HAS_REACT_COMPONENTS" = "true" ]; then
+              EXPECTED_PROJECTS="vr-tests-react-components"
+            fi
+            if [ -n "$OTHER_PROJECTS" ]; then
+              if [ -n "$EXPECTED_PROJECTS" ]; then
+                EXPECTED_PROJECTS="${EXPECTED_PROJECTS},${OTHER_PROJECTS}"
+              else
+                EXPECTED_PROJECTS="${OTHER_PROJECTS}"
+              fi
             fi
           elif [ "$HAS_REACT_COMPONENTS" = "true" ]; then
+            EXPECTED_PROJECTS="vr-tests-react-components"
+          fi
+
+          SHOULD_RUN=false
+          if [ -n "$EXPECTED_PROJECTS" ]; then
             SHOULD_RUN=true
           fi
 
           echo "has_react_components=$HAS_REACT_COMPONENTS" >> "$GITHUB_OUTPUT"
           echo "other_projects=$OTHER_PROJECTS" >> "$GITHUB_OUTPUT"
+          echo "expected_projects=$EXPECTED_PROJECTS" >> "$GITHUB_OUTPUT"
           echo "should_run=$SHOULD_RUN" >> "$GITHUB_OUTPUT"
 
       - name: Install Playwright Chromium
@@ -121,13 +134,21 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         id: screenshots_root
         env:
-          SHARD_INDEX: ${{ matrix.partition }}
+          PARTITION_INDEX: ${{ matrix.partition }}
+          TOTAL_PARTITIONS: '2'
+          EXPECTED_PROJECTS: ${{ steps.affected.outputs.expected_projects }}
         with:
           script: |
             const run = require('./.github/scripts/prepare-vr-screenshots-for-upload');
+            const expectedProjects = (process.env.EXPECTED_PROJECTS || '')
+              .split(',')
+              .map(project => project.trim())
+              .filter(Boolean);
             const config = {
               projects: ['vr-tests-web-components', 'vr-tests-react-components', 'vr-tests'],
-              shardIndex: Number(process.env.SHARD_INDEX),
+              partitionIndex: Number(process.env.PARTITION_INDEX),
+              totalPartitions: Number(process.env.TOTAL_PARTITIONS),
+              expectedProjects,
             };
             const result = await run({github,context,core,config});
             return result;
@@ -141,12 +162,20 @@ jobs:
           path: ${{steps.screenshots_root.outputs.result}}
 
   merge_vrt_screenshots:
-    if: ${{ github.repository_owner == 'microsoft' }}
+    if: ${{ always() && github.repository_owner == 'microsoft' }}
     needs: [generate_vrt_screenshots]
     runs-on: ubuntu-latest
-    name: Merge screenshots
+    name: Generate screenshots
     timeout-minutes: 15
     steps:
+      - name: Fail if any screenshot shard did not succeed
+        if: ${{ needs.generate_vrt_screenshots.result != 'success' }}
+        env:
+          SHARDS_RESULT: ${{ needs.generate_vrt_screenshots.result }}
+        run: |
+          echo "::error::Cannot merge VR screenshots because generate_vrt_screenshots finished with result '${SHARDS_RESULT}'."
+          exit 1
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -164,7 +193,7 @@ jobs:
           path: ./shards
 
       - name: Merge VR screenshots and check for filename collisions
-        run: node .github/scripts/merge-vr-screenshots.js --shards-dir ./shards --output-dir ./screenshots --expected-shards 2
+        run: node .github/scripts/merge-vr-screenshots.js --shards-dir ./shards --output-dir ./screenshots --expected-shards 2 --require-manifest
 
       - name: Upload VR screenshots
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
