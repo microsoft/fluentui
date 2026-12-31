@@ -303,6 +303,12 @@ export function createPresenceComponent<
 
             if (handle && handle.isRunning()) {
               handle.reverse();
+              if (
+                imperativeStateRef.current.playbackRate !== undefined &&
+                imperativeStateRef.current.playbackRate !== 0
+              ) {
+                imperativeStateRef.current.playbackRate = -imperativeStateRef.current.playbackRate;
+              }
 
               return cleanup;
             }
