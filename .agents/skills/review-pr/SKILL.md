@@ -42,6 +42,25 @@ Determine the PR type from changed files and metadata:
 For **v8 packages** (`packages/react/`): skip V9 pattern checks — those are maintenance-only with different patterns.
 For **web-components** (`packages/web-components/`): skip React-specific checks.
 
+### Optional React v9 video evidence
+
+Reuse the classification above, then judge the effect of the diff, not its size.
+For React v9 only (not v8, charting or web components), recommend video when users
+can see or interact with changed layout, styling, focus, keyboard, pointer,
+scrolling or animation behavior. Skip docs, configuration, lint rules, types,
+tests and refactoring when behavior is unchanged. Stories may demonstrate changed
+behavior even when classified docs-only; inspect the effect, not just the file type.
+Explain the recording decision in one sentence; the person can override either way.
+
+For visible changes, offer a fresh, independent check with
+[`record-v9-pr`](../record-v9-pr/SKILL.md) in reviewer mode. Do not reuse the author's
+video or repeat their claims as your own findings. Keep the recording local unless
+the reviewer chooses to attach it and approves the exact video, text and destination.
+An ordinary review comment is not video publication approval.
+Missing, declined or unavailable video never blocks a PR or changes its score.
+Continue every existing check, scoring rule and output phase below unchanged;
+video does not replace `visual-test` or visual regression tests.
+
 ## Phase 3: Run Checks
 
 Run each check category. For each finding, assign a severity:
