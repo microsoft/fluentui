@@ -73,4 +73,35 @@ describe('useMotionImperativeRef', () => {
     expect(animationMock.pause).toHaveBeenCalledTimes(1);
     expect(setPlaybackRate).toHaveBeenCalledWith(0.25);
   });
+
+  it('applies a saved playbackRate before play() when resuming after skip without recreating the handle', () => {
+    const callOrder: string[] = [];
+    const animationMock = {
+      play: jest.fn(() => {
+        callOrder.push('play');
+      }),
+      pause: jest.fn(),
+    } as Partial<AnimationHandle> as AnimationHandle;
+
+    const setPlaybackRate = jest.fn((rate: number) => {
+      callOrder.push(`rate=${rate}`);
+    });
+    Object.defineProperty(animationMock, 'playbackRate', {
+      set: setPlaybackRate,
+    });
+
+    const imperativeRef = React.createRef<MotionImperativeRef>();
+    const stateRef = { current: {} as { playState?: 'running' | 'paused'; playbackRate?: number } };
+    let skipped = true;
+
+    const { result } = renderHook(() => useMotionImperativeRef(imperativeRef, stateRef, () => skipped));
+    result.current.current = animationMock;
+
+    imperativeRef.current?.setPlaybackRate(0.25);
+    expect(callOrder).toEqual([]);
+
+    skipped = false;
+    imperativeRef.current?.setPlayState('running');
+    expect(callOrder).toEqual(['rate=0.25', 'play']);
+  });
 });

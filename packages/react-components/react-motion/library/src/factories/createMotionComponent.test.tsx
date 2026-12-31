@@ -1032,4 +1032,226 @@ describe('createMotionComponent', () => {
     expect(onMotionFinish).toHaveBeenCalledTimes(1);
     expect(onMotionCancel).not.toHaveBeenCalled();
   });
+
+  it('does not restart a looping motion twice when targetDocument preference and replayKey change in the same commit', () => {
+    const LoopingAtom = createMotionComponent({
+      keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }],
+      duration: 1500,
+      iterations: Infinity,
+    });
+
+    const createTargetDocument = (matches: boolean) =>
+      ({
+        defaultView: {
+          matchMedia: jest.fn().mockReturnValue({
+            matches,
+            addEventListener: jest.fn(),
+            removeEventListener: jest.fn(),
+          }),
+        },
+      } as unknown as Document);
+
+    const docNormal = createTargetDocument(false);
+    const docReduced = createTargetDocument(true);
+    const docNormalAgain = createTargetDocument(false);
+
+    const onMotionStart = jest.fn();
+    const { animateMock, ElementMock } = createElementMock();
+
+    const { rerender } = render(
+      <Provider_unstable value={{ targetDocument: docNormal, dir: 'ltr' }}>
+        <LoopingAtom replayKey="a" onMotionStart={onMotionStart}>
+          <ElementMock />
+        </LoopingAtom>
+      </Provider_unstable>,
+    );
+
+    expect(animateMock).toHaveBeenCalledTimes(1);
+    expect(animateMock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ duration: 1500, iterations: Infinity }),
+    );
+    expect(onMotionStart).toHaveBeenCalledTimes(1);
+
+    // Same-commit targetDocument preference flip + replayKey change should replay once with the new preference
+    rerender(
+      <Provider_unstable value={{ targetDocument: docReduced, dir: 'ltr' }}>
+        <LoopingAtom replayKey="b" onMotionStart={onMotionStart}>
+          <ElementMock />
+        </LoopingAtom>
+      </Provider_unstable>,
+    );
+
+    expect(animateMock).toHaveBeenCalledTimes(2);
+    expect(animateMock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ duration: 1, iterations: 1 }),
+    );
+    expect(onMotionStart).toHaveBeenCalledTimes(2);
+
+    // Subsequent targetDocument preference flip without replayKey change still reconfigures once
+    rerender(
+      <Provider_unstable value={{ targetDocument: docNormalAgain, dir: 'ltr' }}>
+        <LoopingAtom replayKey="b" onMotionStart={onMotionStart}>
+          <ElementMock />
+        </LoopingAtom>
+      </Provider_unstable>,
+    );
+
+    expect(animateMock).toHaveBeenCalledTimes(3);
+    expect(animateMock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ duration: 1500, iterations: Infinity }),
+    );
+    expect(onMotionStart).toHaveBeenCalledTimes(3);
+  });
+
+  it('restores no-persist inline styles when a looping motion retires a finite reduced-motion cycle', () => {
+    // @ts-expect-error mock
+    delete global.Animation.prototype.persist;
+
+    let mediaMatches = true;
+    const mediaChangeListeners: Array<(e: MediaQueryListEvent) => void> = [];
+    const targetDocument = {
+      defaultView: {
+        matchMedia: jest.fn().mockImplementation(() => ({
+          matches: mediaMatches,
+          addEventListener: jest.fn((_event: string, cb: (e: MediaQueryListEvent) => void) => {
+            mediaChangeListeners.push(cb);
+          }),
+          removeEventListener: jest.fn(),
+        })),
+      },
+    } as unknown as Document;
+
+    const LoopingAtom = createMotionComponent({
+      keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }],
+      duration: 1500,
+      iterations: Infinity,
+      reducedMotion: {
+        keyframes: [{ opacity: 0.2 }],
+        duration: 1,
+        iterations: 1,
+      },
+    });
+
+    const animateMock = jest.fn().mockImplementation(() => ({
+      cancel: jest.fn(),
+      finish: jest.fn(),
+      pause: jest.fn(),
+      play: jest.fn(),
+      playbackRate: 1,
+      onfinish: null,
+      oncancel: null,
+    }));
+
+    const div = document.createElement('div');
+    div.style.color = 'red';
+    div.style.opacity = '0.9';
+    (div as unknown as { animate: typeof animateMock }).animate = animateMock;
+
+    const ElementMock = React.forwardRef<HTMLDivElement>((_props, ref) => {
+      React.useImperativeHandle(ref, () => div);
+      return <div>LoopStyleTarget</div>;
+    });
+
+    const { rerender } = render(
+      <Provider_unstable value={{ targetDocument, dir: 'ltr' }}>
+        <MotionBehaviourProvider value="default">
+          <LoopingAtom>
+            <ElementMock />
+          </LoopingAtom>
+        </MotionBehaviourProvider>
+      </Provider_unstable>,
+    );
+
+    // Finite reduced-motion variant wrote opacity inline
+    expect(div.style.opacity).toBe('0.2');
+    expect(div.style.color).toBe('red');
+
+    // Leaving reduced motion retires the reduced-motion cycle and restores previous inline opacity
+    act(() => {
+      mediaMatches = false;
+      mediaChangeListeners.forEach(cb => cb({ matches: false } as MediaQueryListEvent));
+    });
+
+    expect(div.style.opacity).toBe('0.9');
+    expect(div.style.color).toBe('red');
+
+    // Skipping the normal rotation loop keeps the restored inline styles intact
+    rerender(
+      <Provider_unstable value={{ targetDocument, dir: 'ltr' }}>
+        <MotionBehaviourProvider value="skip">
+          <LoopingAtom>
+            <ElementMock />
+          </LoopingAtom>
+        </MotionBehaviourProvider>
+      </Provider_unstable>,
+    );
+
+    expect(div.style.opacity).toBe('0.9');
+    expect(div.style.color).toBe('red');
+  });
+
+  it('applies a saved playbackRate before imperative play on a finite motion after leaving skip', () => {
+    const FiniteAtom = createMotionComponent(motion);
+    const imperativeRef = React.createRef<MotionImperativeRef>();
+
+    const callOrder: string[] = [];
+    let currentRate = 1;
+    const animationMock = {
+      persist: jest.fn(),
+      cancel: jest.fn(),
+      finish: jest.fn(),
+      pause: jest.fn(),
+      play: jest.fn(() => {
+        callOrder.push(`play@${currentRate}`);
+      }),
+      get playbackRate() {
+        return currentRate;
+      },
+      set playbackRate(rate: number) {
+        currentRate = rate;
+        callOrder.push(`rate=${rate}`);
+      },
+      onfinish: null,
+      oncancel: null,
+    };
+    const animateMock = jest.fn().mockReturnValue(animationMock);
+    const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+      React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+      return <div>FiniteTarget</div>;
+    });
+
+    const { rerender } = render(
+      <MotionBehaviourProvider value="skip">
+        <FiniteAtom imperativeRef={imperativeRef}>
+          <ElementMock />
+        </FiniteAtom>
+      </MotionBehaviourProvider>,
+    );
+
+    expect(animateMock).toHaveBeenCalledTimes(1);
+
+    // Request a new playbackRate while skipped
+    imperativeRef.current?.setPlaybackRate(0.25);
+    expect(currentRate).toBe(1);
+    expect(callOrder).toEqual([]);
+
+    // Leaving skip does not recreate or auto-restart the completed finite motion
+    rerender(
+      <MotionBehaviourProvider value="default">
+        <FiniteAtom imperativeRef={imperativeRef}>
+          <ElementMock />
+        </FiniteAtom>
+      </MotionBehaviourProvider>,
+    );
+
+    expect(animateMock).toHaveBeenCalledTimes(1);
+    expect(animationMock.play).not.toHaveBeenCalled();
+
+    // Explicit imperative play applies the saved playbackRate before playing
+    imperativeRef.current?.setPlayState('running');
+    expect(callOrder).toEqual(['rate=0.25', 'play@0.25']);
+  });
 });

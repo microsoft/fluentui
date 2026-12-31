@@ -37,7 +37,70 @@ type AnimationEntry = {
   isInfinite: boolean;
   resolveFinish?: () => void;
   settledBySkipFinish?: boolean;
+  restorePersistedStyles?: () => void;
 };
+
+const KEYFRAME_METADATA_KEYS = new Set(['offset', 'easing', 'composite']);
+
+function applyPersistedKeyframeStyles(style: CSSStyleDeclaration, keyframe: Keyframe): () => void {
+  const styleRecord = style as unknown as Record<string, string | number | undefined>;
+  const hasCssStyleApi =
+    typeof style.getPropertyValue === 'function' &&
+    typeof style.setProperty === 'function' &&
+    typeof style.removeProperty === 'function';
+
+  const saved: Array<{
+    key: string;
+    isCustomProperty: boolean;
+    prev: string | number | undefined;
+    written: string | number | undefined;
+  }> = [];
+
+  for (const key of Object.keys(keyframe)) {
+    if (KEYFRAME_METADATA_KEYS.has(key)) {
+      continue;
+    }
+
+    const value = keyframe[key];
+    if (value === undefined || value === null) {
+      continue;
+    }
+
+    const isCustomProperty = key.startsWith('--') && hasCssStyleApi;
+    const prev = isCustomProperty ? style.getPropertyValue(key) : styleRecord[key];
+
+    if (isCustomProperty) {
+      style.setProperty(key, String(value));
+    } else {
+      styleRecord[key] = value;
+    }
+
+    const written = isCustomProperty ? style.getPropertyValue(key) : styleRecord[key];
+    saved.push({ key, isCustomProperty, prev, written });
+  }
+
+  return () => {
+    for (let i = saved.length - 1; i >= 0; i--) {
+      const { key, isCustomProperty, prev, written } = saved[i];
+      const current = isCustomProperty ? style.getPropertyValue(key) : styleRecord[key];
+      if (current !== written) {
+        continue;
+      }
+
+      if (isCustomProperty) {
+        if (prev) {
+          style.setProperty(key, String(prev));
+        } else {
+          style.removeProperty(key);
+        }
+      } else if (prev === undefined) {
+        delete styleRecord[key];
+      } else {
+        styleRecord[key] = prev;
+      }
+    }
+  };
+}
 
 function isInfiniteAnimation(animation: Animation, params?: KeyframeEffectOptions): boolean {
   if (params?.iterations === Infinity) {
@@ -105,6 +168,13 @@ function createHandle(entries: AnimationEntry[]): AnimationHandle {
     },
 
     cancel: () => {
+      // Restore no-persist fallback inline styles in reverse order before cancelling so retiring
+      // a cycle (e.g. leaving a finite reduced-motion variant) removes stale inline properties.
+      for (let i = entries.length - 1; i >= 0; i--) {
+        entries[i].restorePersistedStyles?.();
+        entries[i].restorePersistedStyles = undefined;
+      }
+
       entries.forEach(({ animation }) => {
         animation.cancel();
       });
@@ -204,6 +274,7 @@ function useAnimateAtomsInSupportedEnvironment() {
             }
 
             const isInfinite = isInfiniteAnimation(animation, animationParams);
+            let restorePersistedStyles: (() => void) | undefined;
 
             if (SUPPORTS_PERSIST) {
               // Chromium browsers can return null when calling `element.animate()`.
@@ -214,10 +285,13 @@ function useAnimateAtomsInSupportedEnvironment() {
               }
             } else if (!isInfinite && 'style' in targetElement && shouldPersistEndKeyframe(animationParams.fill)) {
               const resultKeyframe = animationKeyframes[animationKeyframes.length - 1];
-              Object.assign((targetElement as HTMLElement | SVGElement).style ?? {}, resultKeyframe);
+              const targetStyle = (targetElement as HTMLElement | SVGElement).style;
+              if (targetStyle && resultKeyframe) {
+                restorePersistedStyles = applyPersistedKeyframeStyles(targetStyle, resultKeyframe);
+              }
             }
 
-            return { animation, isInfinite } as AnimationEntry;
+            return { animation, isInfinite, restorePersistedStyles } as AnimationEntry;
           } catch (e) {
             return null;
           }

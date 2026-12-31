@@ -28,6 +28,9 @@ export function useMotionImperativeRef(
       }
 
       if (state === 'running') {
+        if (stateRef?.current.playbackRate !== undefined && animationRef.current) {
+          animationRef.current.playbackRate = stateRef.current.playbackRate;
+        }
         animationRef.current?.play();
       }
 

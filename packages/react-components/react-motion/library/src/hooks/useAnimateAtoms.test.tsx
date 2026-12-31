@@ -207,6 +207,83 @@ describe('useAnimateAtoms', () => {
         (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
       }
     });
+
+    it('restores no-persist inline styles on cancel while preserving consumer styles and finite-motion persistence', () => {
+      const originalAnimation = window.Animation;
+      try {
+        (window as unknown as { Animation?: unknown }).Animation = undefined;
+
+        const { result } = renderHook(() => useAnimateAtoms());
+
+        // Real DOM element with pre-existing inline style, custom property, and consumer override
+        const div = document.createElement('div');
+        div.style.opacity = '0.8';
+        div.style.color = 'green';
+        div.style.setProperty('--accent', 'blue');
+        (div as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue({
+          cancel: jest.fn(),
+          finish: jest.fn(),
+        });
+
+        const handle = result.current(
+          div,
+          {
+            keyframes: [
+              {
+                opacity: 0.2,
+                transform: 'scale(0.5)',
+                letterSpacing: '2px',
+                '--accent': 'red',
+                '--temp': '1',
+                offset: 1,
+                easing: 'linear',
+              } as Keyframe,
+            ],
+            duration: 1,
+            fill: 'forwards',
+          },
+          { isReducedMotion: false },
+        );
+
+        expect(div.style.opacity).toBe('0.2');
+        expect(div.style.transform).toBe('scale(0.5)');
+        expect(div.style.letterSpacing).toBe('2px');
+        expect(div.style.getPropertyValue('--accent')).toBe('red');
+        expect(div.style.getPropertyValue('--temp')).toBe('1');
+        expect(div.style.offset).toBe('');
+        expect((div.style as unknown as Record<string, unknown>).easing).toBeUndefined();
+
+        // Simulate consumer mutating transform after the animation started
+        div.style.transform = 'translateX(10px)';
+
+        // Cancelling restores only properties still holding the animation's written value
+        handle.cancel();
+        expect(div.style.opacity).toBe('0.8');
+        expect(div.style.color).toBe('green');
+        expect(div.style.letterSpacing).toBe('');
+        expect(div.style.getPropertyValue('--accent')).toBe('blue');
+        expect(div.style.getPropertyValue('--temp')).toBe('');
+        expect(div.style.transform).toBe('translateX(10px)');
+
+        // Ordinary finite motion that finishes (without cancel) keeps its persisted inline styles
+        const finishedDiv = document.createElement('div');
+        (finishedDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue({
+          cancel: jest.fn(),
+          finish: jest.fn(),
+        });
+
+        const finiteHandle = result.current(
+          finishedDiv,
+          { keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 200, fill: 'forwards' },
+          { isReducedMotion: false },
+        );
+        finiteHandle.finish();
+        finiteHandle.dispose();
+        expect(finishedDiv.style.opacity).toBe('1');
+      } finally {
+        (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
+      }
+    });
   });
 
   describe('target', () => {

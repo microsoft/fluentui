@@ -113,9 +113,14 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
 
     const imperativeStateRef = React.useRef<MotionImperativeState>({});
     const skipMotions = useMotionBehaviourContext() === 'skip';
-    const optionsRef = React.useRef<{ skipMotions: boolean; params: MotionParams }>({
+    const optionsRef = React.useRef<{
+      skipMotions: boolean;
+      params: MotionParams;
+      replayKey: MotionComponentProps['replayKey'];
+    }>({
       skipMotions,
       params,
+      replayKey,
     });
     const isSkipped = React.useCallback(() => optionsRef.current.skipMotions, []);
     const handleRef = useMotionImperativeRef(imperativeRef, imperativeStateRef, isSkipped);
@@ -123,11 +128,26 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
     const isLoopingRef = React.useRef(false);
     const activeCycleIdRef = React.useRef(0);
     const lastRunWasSkippedRef = React.useRef(skipMotions);
+    const appliedReplayKeyRef = React.useRef<MotionComponentProps['replayKey']>(replayKey);
     const [reconfigureEpoch, setReconfigureEpoch] = React.useState(0);
+
+    useIsomorphicLayoutEffect(() => {
+      // Heads up!
+      // We store the params in a ref to avoid re-rendering the component when the params change.
+      // This runs before `useIsReducedMotion` so same-commit updates to `skipMotions` or `replayKey`
+      // are visible to the preference change callback.
+      optionsRef.current = { skipMotions, params, replayKey };
+    });
 
     const animateAtoms = useAnimateAtoms();
     const isReducedMotion = useIsReducedMotion(() => {
-      if (isLoopingRef.current && !optionsRef.current.skipMotions) {
+      // Skip scheduling an extra reconfigure commit when `replayKey` already changed in this commit;
+      // the playback effect will run in this same commit and read the updated `isReducedMotion()`.
+      if (
+        isLoopingRef.current &&
+        !optionsRef.current.skipMotions &&
+        Object.is(optionsRef.current.replayKey, appliedReplayKeyRef.current)
+      ) {
         setReconfigureEpoch(epoch => epoch + 1);
       }
     });
@@ -145,12 +165,8 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
     });
 
     useIsomorphicLayoutEffect(() => {
-      // Heads up!
-      // We store the params in a ref to avoid re-rendering the component when the params change.
-      optionsRef.current = { skipMotions, params };
-    });
+      appliedReplayKeyRef.current = replayKey;
 
-    useIsomorphicLayoutEffect(() => {
       const element = childRef.current;
 
       if (element) {
