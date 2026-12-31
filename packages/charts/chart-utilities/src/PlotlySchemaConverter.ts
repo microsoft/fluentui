@@ -174,25 +174,36 @@ export const isInvalidValue = (value: any): boolean => {
 };
 
 const MAX_DEPTH = 15;
-export const sanitizeJson = (jsonObject: any, depth: number = 0): any => {
+const sanitize = (value: any, depth: number, inPlace: boolean): any => {
+  if (typeof value === 'string') {
+    return value.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
   if (depth > MAX_DEPTH) {
     throw new Error('Maximum json depth exceeded');
   }
-
-  if (typeof jsonObject === 'object' && jsonObject !== null) {
-    for (const key in jsonObject) {
-      if (jsonObject.hasOwnProperty(key)) {
-        if (typeof jsonObject[key] === 'string') {
-          jsonObject[key] = jsonObject[key].replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        } else {
-          jsonObject[key] = sanitizeJson(jsonObject[key], depth + 1);
-        }
-      }
-    }
+  // Typed arrays hold no strings
+  if (typeof value !== 'object' || value === null || isTypedArray(value)) {
+    return value;
   }
-
-  return jsonObject;
+  if (Array.isArray(value)) {
+    const items = value.map(item => sanitize(item, depth + 1, inPlace));
+    // DeclarativeChart compares selectedLegends by reference, and a copy would make it render again.
+    if (items.every((item, index) => item === value[index])) {
+      return value;
+    }
+    return inPlace ? Object.assign(value, items) : items;
+  }
+  // A class instance, like a Date, is escaped in place with all that it holds.
+  // A copy would lose its private fields and internal state.
+  const prototype = Object.getPrototypeOf(value);
+  const write = inPlace || (prototype !== null && Object.getPrototypeOf(prototype) !== null);
+  const sanitized = Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, sanitize(item, depth + 1, write)]),
+  );
+  return write ? Object.assign(value, sanitized) : sanitized;
 };
+
+export const sanitizeJson = (jsonObject: any, depth: number = 0): any => sanitize(jsonObject, depth, false);
 
 export function isTypedArray(a: any): boolean {
   return ArrayBuffer.isView(a) && !(a instanceof DataView);
@@ -476,7 +487,8 @@ const getValidTraces = (dataArr: Data[], layout: Partial<Layout> | undefined) =>
 
 export const mapFluentChart = (input: any): OutputChartType => {
   try {
-    sanitizeJson(input);
+    // DeclarativeChart passes a copy of its own. What is decoded below stays in it and is not decoded again there.
+    Object.assign(input ?? {}, sanitizeJson(input));
   } catch (error) {
     return { isValid: false, errorMessage: `Invalid JSON: ${error}` };
   }

@@ -953,3 +953,59 @@ describe('mapFluentChart UTs', () => {
     expect(result.errorMessage).toContain('Unsupported');
   });
 });
+
+describe('sanitizeJson and the object that it gets', () => {
+  const freeze = <V>(value: V): V => {
+    Object.values(value as object)
+      .filter(item => typeof item === 'object' && item !== null)
+      .forEach(freeze);
+    return Object.freeze(value);
+  };
+
+  test('returns a sanitized copy and leaves a frozen input as it is', () => {
+    const input = freeze({ data: [{ x: ['<18'] }] });
+
+    expect(sanitizeJson(input)).toEqual({ data: [{ x: ['&lt;18'] }] });
+    expect(input).toEqual({ data: [{ x: ['<18'] }] });
+  });
+
+  test('returns the same array when nothing in it is escaped', () => {
+    const selectedLegends = ['Age'];
+
+    expect(sanitizeJson({ selectedLegends }).selectedLegends).toBe(selectedLegends);
+  });
+
+  test('keeps typed arrays, Dates and class instances, and escapes the strings of instances in place', () => {
+    class Title {
+      public font = { families: ['<b>'] };
+      #text = 'Age';
+      public get text() {
+        return this.#text;
+      }
+    }
+    const values = new Float64Array([1, 2]);
+    const date = Object.assign(new Date(0), { label: '<18' });
+    const title = new Title();
+    const { font } = title;
+    const { families } = font;
+
+    const result = sanitizeJson({ values, date, title });
+
+    expect(result.values).toBe(values);
+    expect(result.date).toBe(date);
+    expect(date.getTime()).toBe(0);
+    expect(date.label).toBe('&lt;18');
+    expect(result.title).toBe(title);
+    expect(title.text).toBe('Age');
+    expect(title.font).toBe(font);
+    expect(font.families).toBe(families);
+    expect(families).toEqual(['&lt;b&gt;']);
+  });
+
+  test('mapFluentChart escapes and decodes in the object that it gets', () => {
+    const input = { data: [{ type: 'bar', x: ['<18'], y: { dtype: 'i1', bdata: 'BQ==' } }] };
+
+    expect(mapFluentChart(input).isValid).toBe(true);
+    expect(input).toEqual({ data: [{ type: 'bar', x: ['&lt;18'], y: [5] }] });
+  });
+});

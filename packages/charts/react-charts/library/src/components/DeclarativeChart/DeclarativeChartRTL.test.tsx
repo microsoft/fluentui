@@ -436,3 +436,30 @@ describe('DeclarativeChart SSR colors', () => {
     expect(html).toContain('--rect-backgroundColor:rebeccapurple');
   });
 });
+
+describe('DeclarativeChart and the schema of the caller', () => {
+  const figure = () => ({
+    data: [{ type: 'bar', x: ['<18', '18-65', '>65'], y: [3, 9, 4] }],
+    layout: { title: 'Age > 0' },
+  });
+  const freeze = <V,>(value: V): V => {
+    if (typeof value === 'object' && value !== null) {
+      Object.values(value).forEach(freeze);
+      Object.freeze(value);
+    }
+    return value;
+  };
+
+  it('is not changed', () => {
+    const plotlySchema = figure();
+    render(<DeclarativeChart chartSchema={{ plotlySchema }} />);
+
+    expect(plotlySchema).toEqual(figure());
+  });
+
+  it('can be frozen', () => {
+    const chartSchema = freeze({ plotlySchema: figure() });
+
+    expect(() => render(<DeclarativeChart chartSchema={chartSchema} />)).not.toThrow();
+  });
+});
