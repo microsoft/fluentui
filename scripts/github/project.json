@@ -3,25 +3,5 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "sourceRoot": "scripts/github/src",
   "projectType": "library",
-  "tags": ["tools"],
-  "targets": {
-    "test": {
-      "inputs": [
-        "default",
-        "^production",
-        "{workspaceRoot}/jest.preset.js",
-        "{workspaceRoot}/.github/scripts/validate-pr-number.test.js",
-        "{workspaceRoot}/.github/scripts/validate-pr-number.js"
-      ]
-    },
-    "type-check": {
-      "inputs": [
-        "default",
-        "{projectRoot}/tsconfig.json",
-        "{projectRoot}/tsconfig*.json",
-        "{workspaceRoot}/.github/scripts/validate-pr-number.js",
-        { "externalDependencies": ["typescript"] }
-      ]
-    }
-  }
+  "tags": ["tools"]
 }

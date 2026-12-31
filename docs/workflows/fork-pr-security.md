@@ -44,16 +44,3 @@ Populated run associations must include that PR; empty or `null` associations
 are allowed when source identity matches. The fork head must match the run
 source, not the upstream repository. The validator also serves website
 deployment workflows.
-
-The validator has focused tests next to it in `.github/scripts`. Run them through
-the existing Nx/Jest setup (Jest's root is pointed at the GitHub scripts folder):
-
-```bash
-yarn nx run scripts-github:test --rootDir=../../.github/scripts --testPathPatterns=validate-pr-number.test.js --skipNxCache --passWithNoTests=false
-yarn nx run scripts-github:type-check --skipNxCache
-```
-
-The test/type-check inputs include these GitHub scripts.
-Maintainers should verify the external approval setting and authorize live
-workflow checks separately. Local tests do not attest artifact contents or
-verify Azure federation.
