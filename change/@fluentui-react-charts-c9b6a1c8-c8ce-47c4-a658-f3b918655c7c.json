@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: stop the endless render loop of a chart with parentRef and a legend",
+  "packageName": "@fluentui/react-charts",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
