@@ -1,5 +1,6 @@
 import { expect, test } from '../../test/playwright/index.js';
 import { tagName as ListboxTagName } from '../listbox/listbox.options.js';
+import type { DropdownOption } from '../option/option.js';
 import { tagName as OptionTagName } from '../option/option.options.js';
 import type { Dropdown } from './dropdown.js';
 import { tagName } from './dropdown.options.js';
@@ -754,5 +755,139 @@ test.describe('Dropdown', () => {
 
       await expect(combobox).toHaveAttribute('aria-activedescendant', 'o2');
     });
+  });
+
+  test('should show the selected option in the combobox input from the start', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate({
+      attributes: { type: 'combobox' },
+      innerHTML: /* html */ `
+        <${ListboxTagName}>
+          <${OptionTagName} value="apple">Apple</${OptionTagName}>
+          <${OptionTagName} value="banana" selected>Banana</${OptionTagName}>
+        </${ListboxTagName}>
+      `,
+    });
+
+    await expect(element.locator('input')).toHaveValue('Banana');
+    await expect(element).toHaveJSProperty('value', 'banana');
+  });
+
+  test('should show a selected option that is added later in the combobox input', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const input = element.locator('input');
+    const listbox = element.locator(ListboxTagName);
+
+    await fastPage.setTemplate({
+      attributes: { type: 'combobox' },
+      innerHTML: /* html */ `<${ListboxTagName}></${ListboxTagName}>`,
+    });
+
+    await expect(input).toHaveValue('');
+    await expect(element).toHaveJSProperty('value', null);
+
+    await listbox.evaluate((node, optionTagName) => {
+      node.insertAdjacentHTML('beforeend', `<${optionTagName} value="cherry" selected>Cherry</${optionTagName}>`);
+    }, OptionTagName);
+
+    await expect(input).toHaveValue('Cherry');
+  });
+
+  test('should show an option that a script selects in the combobox input', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const input = element.locator('input');
+    const options = element.locator(OptionTagName);
+
+    await fastPage.setTemplate({ attributes: { type: 'combobox' } });
+
+    await options.nth(1).evaluate((node: DropdownOption) => {
+      node.selected = true;
+    });
+
+    await expect(input).toHaveValue('Banana');
+  });
+
+  test('should keep typed text in the combobox input when a script selects an option', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const input = element.locator('input');
+    const options = element.locator(OptionTagName);
+
+    await fastPage.setTemplate({ attributes: { type: 'combobox' } });
+
+    await input.focus();
+    await input.pressSequentially('ap');
+
+    await options.nth(1).evaluate((node: DropdownOption) => {
+      node.selected = true;
+    });
+
+    // The default value follows the selection, the shown text belongs to the user
+    await expect(input).toHaveAttribute('value', 'Banana');
+    await expect(input).toHaveValue('ap');
+  });
+
+  test('should keep a picked option in the combobox input when a script selects another one', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const input = element.locator('input');
+    const options = element.locator(OptionTagName);
+
+    await fastPage.setTemplate({ attributes: { type: 'combobox' } });
+
+    await input.click();
+    await options.nth(0).click();
+    await expect(input).toHaveValue('Apple');
+
+    await options.nth(1).evaluate((node: DropdownOption) => {
+      node.selected = true;
+    });
+
+    // The default value follows the selection, the shown text belongs to the user
+    await expect(input).toHaveAttribute('value', /Banana/);
+    await expect(input).toHaveValue('Apple');
+  });
+
+  test('should not style typed text in a combobox as a placeholder', async ({ fastPage }) => {
+    const { element } = fastPage;
+    const input = element.locator('input');
+
+    await fastPage.setTemplate({ attributes: { type: 'combobox' } });
+    await input.focus();
+    await input.pressSequentially('ap');
+
+    await expect(input).toHaveValue('ap');
+    expect(await element.evaluate(node => node.matches(':state(placeholder-shown)'))).toBe(false);
+  });
+
+  test('should prefer the value attribute over the selected option in the combobox input', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate({
+      attributes: { type: 'combobox', value: 'Typed' },
+      innerHTML: /* html */ `
+        <${ListboxTagName}>
+          <${OptionTagName} value="banana" selected>Banana</${OptionTagName}>
+        </${ListboxTagName}>
+      `,
+    });
+
+    await expect(element.locator(OptionTagName)).toHaveJSProperty('selected', true);
+    await expect(element.locator('input')).toHaveValue('Typed');
+  });
+
+  test('should keep the input of a multiple combobox empty', async ({ fastPage }) => {
+    const { element } = fastPage;
+
+    await fastPage.setTemplate({
+      attributes: { type: 'combobox', multiple: true },
+      innerHTML: /* html */ `
+        <${ListboxTagName}>
+          <${OptionTagName} value="banana" selected>Banana</${OptionTagName}>
+        </${ListboxTagName}>
+      `,
+    });
+
+    await expect(element.locator(OptionTagName)).toHaveJSProperty('selected', true);
+    await expect(element.locator('input')).toHaveValue('');
   });
 });
