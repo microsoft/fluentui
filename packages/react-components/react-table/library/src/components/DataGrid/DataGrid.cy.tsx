@@ -1,6 +1,6 @@
 import * as React from 'react';
 import type { JSXElement } from '@fluentui/react-utilities';
-import type { TableColumnDefinition } from '@fluentui/react-table';
+import type { TableColumnDefinition } from '../../index';
 import {
   DataGrid,
   DataGridHeader,
@@ -9,7 +9,7 @@ import {
   DataGridCell,
   DataGridBody,
   DataGridHeaderCell,
-} from '@fluentui/react-table';
+} from '../../index';
 import { mount as mountBase } from '@fluentui/scripts-cypress';
 import { FluentProvider } from '@fluentui/react-provider';
 import { teamsLightTheme } from '@fluentui/react-theme';

@@ -10,8 +10,8 @@ import {
   TeachingPopoverSurface,
   TeachingPopoverBody,
   TeachingPopoverTitle,
-} from '@fluentui/react-teaching-popover';
-import type { TeachingPopoverProps } from '@fluentui/react-teaching-popover';
+} from '../../index';
+import type { TeachingPopoverProps } from '../../index';
 import type { JSXElement } from '@fluentui/react-utilities';
 
 const mount = (element: JSXElement) => {
