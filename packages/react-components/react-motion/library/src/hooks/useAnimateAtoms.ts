@@ -33,7 +33,8 @@ export function hasInfiniteAtomInMode(atoms: AtomMotion | AtomMotion[], isReduce
     }
 
     if (atom.reducedMotion) {
-      return (atom.reducedMotion.iterations ?? atom.iterations) === Infinity;
+      const effectiveIterations = 'iterations' in atom.reducedMotion ? atom.reducedMotion.iterations : atom.iterations;
+      return effectiveIterations === Infinity;
     }
 
     // Omitting `reducedMotion` on an infinite atom uses DEFAULT_INFINITE_REDUCED_MOTION_ATOM (iterations: 1).
@@ -67,6 +68,7 @@ type AnimationEntry = {
   isInfinite: boolean;
   resolveFinish?: () => void;
   settledBySkipFinish?: boolean;
+  resumedAfterSkip?: boolean;
 };
 
 function isInfiniteAnimation(animation: Animation, params?: KeyframeEffectOptions): boolean {
@@ -152,19 +154,33 @@ function createHandle(entries: AnimationEntry[]): AnimationHandle {
       });
     },
     pause: () => {
-      entries.forEach(({ animation }) => {
-        animation.pause();
+      entries.forEach(entry => {
+        if (entry.settledBySkipFinish) {
+          entry.resumedAfterSkip = true;
+        }
+        entry.animation.pause();
       });
     },
     play: () => {
-      entries.forEach(({ animation }) => {
-        animation.play();
+      entries.forEach(entry => {
+        if (entry.settledBySkipFinish) {
+          entry.resumedAfterSkip = true;
+        }
+        entry.animation.play();
       });
     },
     finish: () => {
       entries.forEach(entry => {
         if (entry.isInfinite || isInfiniteAnimation(entry.animation)) {
           if (entry.settledBySkipFinish) {
+            if (
+              entry.resumedAfterSkip ||
+              entry.animation.playState === 'running' ||
+              entry.animation.playState === 'paused'
+            ) {
+              entry.resumedAfterSkip = false;
+              entry.animation.cancel();
+            }
             return;
           }
 
@@ -174,6 +190,7 @@ function createHandle(entries: AnimationEntry[]): AnimationHandle {
           const resolveFinish = entry.resolveFinish;
           entry.resolveFinish = undefined;
           entry.settledBySkipFinish = true;
+          entry.resumedAfterSkip = false;
           resolveFinish?.();
           entry.animation.cancel();
           return;

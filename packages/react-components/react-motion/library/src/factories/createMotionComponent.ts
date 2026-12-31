@@ -124,6 +124,7 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
       normal: false,
       reduced: false,
     });
+    const appliedReducedMotionRef = React.useRef<boolean | undefined>(undefined);
     const activeCycleIdRef = React.useRef(0);
     const lastRunWasSkippedRef = React.useRef(skipMotions);
     const appliedReplayKeyRef = React.useRef<MotionComponentProps['replayKey']>(replayKey);
@@ -170,12 +171,14 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
       if (element) {
         const cycleId = ++activeCycleIdRef.current;
         const atoms = typeof value === 'function' ? value({ element, ...optionsRef.current.params }) : value;
+        const currentReducedMotion = isReducedMotion();
+        appliedReducedMotionRef.current = currentReducedMotion;
         loopingVariantsRef.current = {
           normal: hasInfiniteAtomInMode(atoms, false),
           reduced: hasInfiniteAtomInMode(atoms, true),
         };
 
-        const handle = animateAtoms(element, atoms, { isReducedMotion: isReducedMotion() });
+        const handle = animateAtoms(element, atoms, { isReducedMotion: currentReducedMotion });
         handleRef.current = handle;
 
         const isCurrentSkip = optionsRef.current.skipMotions;
@@ -234,10 +237,16 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
         }
       } else if (lastRunWasSkippedRef.current) {
         lastRunWasSkippedRef.current = false;
-        const isCurrentVariantInfinite = isReducedMotion()
+        const currentReducedMotion = isReducedMotion();
+        const hasAnyLoopingVariant = loopingVariantsRef.current.normal || loopingVariantsRef.current.reduced;
+        const isCurrentVariantInfinite = currentReducedMotion
           ? loopingVariantsRef.current.reduced
           : loopingVariantsRef.current.normal;
-        if (isCurrentVariantInfinite) {
+        const preferenceChangedWhileSkipped =
+          hasAnyLoopingVariant &&
+          appliedReducedMotionRef.current !== undefined &&
+          appliedReducedMotionRef.current !== currentReducedMotion;
+        if (isCurrentVariantInfinite || preferenceChangedWhileSkipped) {
           setReconfigureEpoch(epoch => epoch + 1);
         }
       }

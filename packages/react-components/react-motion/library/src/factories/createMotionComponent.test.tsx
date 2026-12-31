@@ -1458,4 +1458,97 @@ describe('createMotionComponent', () => {
 
     expect(animateMock).toHaveBeenCalledTimes(1);
   });
+
+  it('reconfigures to a changed finite reduced-motion variant when exiting skip after preference changed while skipped', () => {
+    let mediaMatches = false;
+    const mediaChangeListeners: Array<(e: MediaQueryListEvent) => void> = [];
+    const targetDocument = {
+      defaultView: {
+        matchMedia: jest.fn().mockImplementation(() => ({
+          matches: mediaMatches,
+          addEventListener: jest.fn((_event: string, cb: (e: MediaQueryListEvent) => void) => {
+            mediaChangeListeners.push(cb);
+          }),
+          removeEventListener: jest.fn(),
+        })),
+      },
+    } as unknown as Document;
+
+    const LoopingAtom = createMotionComponent({
+      keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }],
+      duration: 1500,
+      iterations: Infinity,
+      reducedMotion: {
+        keyframes: [{ opacity: 0.2 }],
+        duration: 1,
+        iterations: 1,
+      },
+    });
+
+    const animateMock = jest.fn().mockImplementation(() => ({
+      persist: jest.fn(),
+      cancel: jest.fn(),
+      finish: jest.fn(),
+      play: jest.fn(),
+      pause: jest.fn(),
+      playbackRate: 1,
+      onfinish: null,
+      oncancel: null,
+    }));
+    const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+      React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+      return <div>SkipPreferenceChangeTarget</div>;
+    });
+
+    const { rerender } = render(
+      <Provider_unstable value={{ targetDocument, dir: 'ltr' }}>
+        <MotionBehaviourProvider value="default">
+          <LoopingAtom>
+            <ElementMock />
+          </LoopingAtom>
+        </MotionBehaviourProvider>
+      </Provider_unstable>,
+    );
+
+    expect(animateMock).toHaveBeenCalledTimes(1);
+    expect(animateMock).toHaveBeenLastCalledWith(
+      [{ rotate: '0deg' }, { rotate: '360deg' }],
+      expect.objectContaining({ iterations: Infinity }),
+    );
+
+    // Enter skip
+    rerender(
+      <Provider_unstable value={{ targetDocument, dir: 'ltr' }}>
+        <MotionBehaviourProvider value="skip">
+          <LoopingAtom>
+            <ElementMock />
+          </LoopingAtom>
+        </MotionBehaviourProvider>
+      </Provider_unstable>,
+    );
+
+    // Preference switches to reduced motion (finite variant) while skipped
+    act(() => {
+      mediaMatches = true;
+      mediaChangeListeners.forEach(cb => cb({ matches: true } as MediaQueryListEvent));
+    });
+    expect(animateMock).toHaveBeenCalledTimes(1);
+
+    // Exiting skip applies the newly selected finite reduced-motion variant
+    rerender(
+      <Provider_unstable value={{ targetDocument, dir: 'ltr' }}>
+        <MotionBehaviourProvider value="default">
+          <LoopingAtom>
+            <ElementMock />
+          </LoopingAtom>
+        </MotionBehaviourProvider>
+      </Provider_unstable>,
+    );
+
+    expect(animateMock).toHaveBeenCalledTimes(2);
+    expect(animateMock).toHaveBeenLastCalledWith(
+      [{ opacity: 0.2 }],
+      expect.objectContaining({ duration: 1, iterations: 1 }),
+    );
+  });
 });

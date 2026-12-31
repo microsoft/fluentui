@@ -1,7 +1,12 @@
 import { act, renderHook } from '@testing-library/react-hooks';
 
 import type { AtomMotion } from '../types';
-import { DEFAULT_ANIMATION_OPTIONS, shouldPersistEndKeyframe, useAnimateAtoms } from './useAnimateAtoms';
+import {
+  DEFAULT_ANIMATION_OPTIONS,
+  hasInfiniteAtomInMode,
+  shouldPersistEndKeyframe,
+  useAnimateAtoms,
+} from './useAnimateAtoms';
 
 function createElementMock() {
   const animate = jest.fn().mockReturnValue({
@@ -628,6 +633,88 @@ describe('useAnimateAtoms', () => {
 
       expect(onFinish).toHaveBeenCalledTimes(1);
       expect(onCancel).not.toHaveBeenCalled();
+    });
+
+    it('cancels an infinite animation again on a subsequent finish() after being resumed via play() or pause()', async () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+
+      const animation = {
+        persist: jest.fn(),
+        playState: 'running' as AnimationPlayState,
+        finish: jest.fn(),
+        play: jest.fn(() => {
+          animation.playState = 'running';
+        }),
+        pause: jest.fn(() => {
+          animation.playState = 'paused';
+        }),
+        cancel: jest.fn(() => {
+          animation.playState = 'idle';
+          animation.oncancel?.();
+        }),
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      };
+      const element = { animate: jest.fn().mockReturnValue(animation) } as unknown as HTMLElement;
+
+      const handle = result.current(
+        element,
+        { keyframes: DEFAULT_KEYFRAMES, duration: 1500, iterations: Infinity },
+        { isReducedMotion: false },
+      );
+
+      const onFinish = jest.fn();
+      const onCancel = jest.fn();
+      handle.setMotionEndCallbacks(onFinish, onCancel);
+
+      // Initial skip cancels once
+      handle.finish();
+      expect(animation.cancel).toHaveBeenCalledTimes(1);
+      // Repeated finish while still idle is a no-op
+      handle.finish();
+      expect(animation.cancel).toHaveBeenCalledTimes(1);
+
+      // Resuming via play() and skipping again cancels the resumed animation without firing oncancel
+      handle.play();
+      handle.finish();
+      expect(animation.cancel).toHaveBeenCalledTimes(2);
+
+      // Resuming via pause() and skipping again cancels it as well
+      handle.pause();
+      handle.finish();
+      expect(animation.cancel).toHaveBeenCalledTimes(3);
+
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 0);
+      });
+      expect(onFinish).toHaveBeenCalledTimes(1);
+      expect(onCancel).not.toHaveBeenCalled();
+    });
+
+    it('matches object-spread semantics in hasInfiniteAtomInMode when reducedMotion.iterations is explicitly undefined', () => {
+      const atom: AtomMotion = {
+        keyframes: DEFAULT_KEYFRAMES,
+        duration: 1500,
+        iterations: Infinity,
+        reducedMotion: {
+          iterations: undefined,
+          duration: 1,
+        },
+      };
+
+      expect(hasInfiniteAtomInMode(atom, false)).toBe(true);
+      expect(hasInfiniteAtomInMode(atom, true)).toBe(false);
+
+      const inheritingAtom: AtomMotion = {
+        keyframes: DEFAULT_KEYFRAMES,
+        duration: 1500,
+        iterations: Infinity,
+        reducedMotion: {
+          duration: 4000,
+        },
+      };
+
+      expect(hasInfiniteAtomInMode(inheritingAtom, true)).toBe(true);
     });
 
     it('detects infinite animations via effect.getComputedTiming().endTime and handles mixed finite + infinite atoms', async () => {
