@@ -717,3 +717,33 @@ describe('TagPicker', () => {
     cy.get('[data-testid="tag-picker-list"]').should('not.exist');
   });
 });
+
+describe('TagPicker with forced colors', () => {
+  const setForcedColors = (value?: 'active') =>
+    cy.then(() =>
+      Cypress.automation('remote:debugger:protocol', {
+        command: 'Emulation.setEmulatedMedia',
+        params: { features: value ? [{ name: 'forced-colors', value }] : [] },
+      }),
+    );
+
+  afterEach(() => setForcedColors());
+
+  it('shows the expand icon in the color of the border when disabled', () => {
+    setForcedColors('active');
+    mount(
+      <TagPicker disabled>
+        <TagPickerControl>
+          <TagPickerInput aria-label="Select Employees" />
+        </TagPickerControl>
+        <TagPickerList>
+          <TagPickerOption value="John Doe">John Doe</TagPickerOption>
+        </TagPickerList>
+      </TagPicker>,
+    );
+
+    cy.get(`.${tagPickerControlClassNames.root}`).then($root => {
+      cy.get(`.${tagPickerControlClassNames.expandIcon}`).should('have.css', 'color', $root.css('border-top-color'));
+    });
+  });
+});

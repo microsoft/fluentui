@@ -281,3 +281,24 @@ describe('Combobox tab selection', () => {
     cy.get('#combobox').should('have.attr', 'aria-expanded', 'false');
   });
 });
+
+describe('Combobox with forced colors', () => {
+  const setForcedColors = (value?: 'active') =>
+    cy.then(() =>
+      Cypress.automation('remote:debugger:protocol', {
+        command: 'Emulation.setEmulatedMedia',
+        params: { features: value ? [{ name: 'forced-colors', value }] : [] },
+      }),
+    );
+
+  afterEach(() => setForcedColors());
+
+  it('shows the expand icon in the color of the border when disabled', () => {
+    setForcedColors('active');
+    mount(<ComboboxComponent disabled />);
+
+    cy.get('.fui-Combobox').then($root => {
+      cy.get('.fui-Combobox__expandIcon').should('have.css', 'color', $root.css('border-top-color'));
+    });
+  });
+});
