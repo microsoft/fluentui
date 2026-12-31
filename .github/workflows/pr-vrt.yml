@@ -115,8 +115,19 @@ jobs:
           # Storywright's partitionArray is 1-indexed (startingIndex = (partitionIndex - 1) * partitionSize).
           if [ "$HAS_REACT_COMPONENTS" = "true" ]; then
             yarn nx run-many -t build-storybook build-storybook-fonts -p vr-tests-react-components --nxBail
+            rm -rf apps/vr-tests-react-components/dist/screenshots
             yarn workspace @fluentui/vr-tests-react-components test-vr:storybook --url dist/storybook --totalPartitions 2 --partitionIndex 1
+            MAIN_PNG_COUNT=$(find apps/vr-tests-react-components/dist/screenshots -maxdepth 1 -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
+            if [ "${MAIN_PNG_COUNT:-0}" -eq 0 ]; then
+              echo "::error::vr-tests-react-components dist/storybook partition 1/2 produced 0 screenshots."
+              exit 1
+            fi
             yarn workspace @fluentui/vr-tests-react-components test-vr:storybook --url dist/storybook-fonts
+            TOTAL_PNG_COUNT=$(find apps/vr-tests-react-components/dist/screenshots -maxdepth 1 -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
+            if [ "${TOTAL_PNG_COUNT:-0}" -le "$MAIN_PNG_COUNT" ]; then
+              echo "::error::vr-tests-react-components dist/storybook-fonts produced 0 new screenshots (main=${MAIN_PNG_COUNT}, total=${TOTAL_PNG_COUNT})."
+              exit 1
+            fi
           fi
           if [ -n "$OTHER_PROJECTS" ]; then
             yarn nx run-many -t test-vr -p "$OTHER_PROJECTS" --nxBail
@@ -128,7 +139,13 @@ jobs:
           set -euo pipefail
           # Storywright's partitionArray is 1-indexed (startingIndex = (partitionIndex - 1) * partitionSize).
           yarn nx run vr-tests-react-components:build-storybook
+          rm -rf apps/vr-tests-react-components/dist/screenshots
           yarn workspace @fluentui/vr-tests-react-components test-vr:storybook --url dist/storybook --totalPartitions 2 --partitionIndex 2
+          PARTITION_PNG_COUNT=$(find apps/vr-tests-react-components/dist/screenshots -maxdepth 1 -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
+          if [ "${PARTITION_PNG_COUNT:-0}" -eq 0 ]; then
+            echo "::error::vr-tests-react-components dist/storybook partition 2/2 produced 0 screenshots."
+            exit 1
+          fi
 
       - name: Prepare VR screenshots for upload
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
