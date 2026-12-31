@@ -1,7 +1,8 @@
+import { Provider_unstable } from '@fluentui/react-shared-contexts';
 import { render, act } from '@testing-library/react';
 import * as React from 'react';
 
-import type { AtomMotion } from '../types';
+import type { AtomMotion, MotionImperativeRef } from '../types';
 import { createMotionComponent } from './createMotionComponent';
 import { MotionBehaviourProvider } from '../contexts/MotionBehaviourContext';
 
@@ -161,16 +162,15 @@ describe('createMotionComponent', () => {
     expect(cancelMock).not.toHaveBeenCalled();
     expect(playMock).not.toHaveBeenCalled();
 
-    // Changed replayKey — imperatively cancel + replay on the existing handle
+    // Changed replayKey — cancels the previous animation and creates a fresh handle on the same DOM element
     rerender(
       <TestAtom replayKey="b">
         <ElementMock />
       </TestAtom>,
     );
-    // element.animate() is NOT called again — no new Animation objects created
-    expect(animateMock).toHaveBeenCalledTimes(1);
+    expect(animateMock).toHaveBeenCalledTimes(2);
     expect(cancelMock).toHaveBeenCalledTimes(1);
-    expect(playMock).toHaveBeenCalledTimes(1);
+    expect(playMock).not.toHaveBeenCalled();
   });
 
   it('does not remount the child element when replayKey changes', () => {
@@ -306,5 +306,730 @@ describe('createMotionComponent', () => {
     // play() is the reliable cross-version replay signal and must stay untouched on initial mount.
     expect(animateMock).toHaveBeenCalled();
     expect(playMock).not.toHaveBeenCalled();
+  });
+
+  it('safely skips infinite motions inside MotionBehaviourProvider value="skip" without throwing', async () => {
+    const LoopingAtom = createMotionComponent({
+      keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }],
+      duration: 1500,
+      iterations: Infinity,
+    });
+
+    const onMotionStart = jest.fn();
+    const onMotionFinish = jest.fn();
+    const onMotionCancel = jest.fn();
+
+    const animation = {
+      persist: jest.fn(),
+      play: jest.fn(),
+      pause: jest.fn(),
+      finish: jest.fn(() => {
+        throw new Error('InvalidStateError: cannot finish infinite animation');
+      }),
+      cancel: jest.fn(() => {
+        animation.oncancel?.();
+      }),
+      onfinish: null as null | (() => void),
+      oncancel: null as null | (() => void),
+    };
+    const animateMock = jest.fn().mockReturnValue(animation);
+    const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+      React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+      return <div>LoopingElement</div>;
+    });
+
+    render(
+      <LoopingAtom onMotionStart={onMotionStart} onMotionFinish={onMotionFinish} onMotionCancel={onMotionCancel}>
+        <ElementMock />
+      </LoopingAtom>,
+      { wrapper: ({ children }) => <MotionBehaviourProvider value="skip">{children}</MotionBehaviourProvider> },
+    );
+
+    await act(async () => {
+      await new Promise<void>(process.nextTick);
+    });
+
+    expect(animation.finish).not.toHaveBeenCalled();
+    expect(animation.cancel).toHaveBeenCalledTimes(1);
+    expect(onMotionStart).toHaveBeenCalledTimes(1);
+    expect(onMotionFinish).toHaveBeenCalledTimes(1);
+    expect(onMotionCancel).not.toHaveBeenCalled();
+  });
+
+  it('reconfigures looping motions when prefers-reduced-motion changes dynamically and preserves imperative state', async () => {
+    let mediaChangeListener: ((event: MediaQueryListEvent) => void) | undefined;
+    const targetDocument = {
+      defaultView: {
+        matchMedia: () =>
+          ({
+            matches: false,
+            addEventListener: (_type: string, cb: (event: MediaQueryListEvent) => void) => {
+              mediaChangeListener = cb;
+            },
+            removeEventListener: jest.fn(),
+          } as unknown as MediaQueryList),
+      },
+    } as unknown as Document;
+
+    const LoopingAtom = createMotionComponent({
+      keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }],
+      duration: 1500,
+      iterations: Infinity,
+      reducedMotion: {
+        duration: 1800,
+        iterations: Infinity,
+      },
+    });
+
+    const createdAnimations: Array<{
+      persist: jest.Mock;
+      cancel: jest.Mock;
+      pause: jest.Mock;
+      play: jest.Mock;
+      playbackRate: number;
+      onfinish: null | (() => void);
+      oncancel: null | (() => void);
+    }> = [];
+    const animateMock = jest.fn().mockImplementation(() => {
+      const anim = {
+        persist: jest.fn(),
+        cancel: jest.fn(() => {
+          anim.oncancel?.();
+        }),
+        pause: jest.fn(),
+        play: jest.fn(),
+        playbackRate: 1,
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      };
+      createdAnimations.push(anim);
+      return anim;
+    });
+    const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+      React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+      return <div>LoopingElement</div>;
+    });
+
+    const imperativeRef = React.createRef<MotionImperativeRef>();
+    const onMotionCancel = jest.fn();
+
+    render(
+      <Provider_unstable value={{ targetDocument, dir: 'ltr' }}>
+        <LoopingAtom imperativeRef={imperativeRef} onMotionCancel={onMotionCancel}>
+          <ElementMock />
+        </LoopingAtom>
+      </Provider_unstable>,
+    );
+
+    expect(animateMock).toHaveBeenCalledTimes(1);
+    expect(animateMock).toHaveBeenLastCalledWith(
+      [{ rotate: '0deg' }, { rotate: '360deg' }],
+      expect.objectContaining({ duration: 1500, iterations: Infinity }),
+    );
+
+    imperativeRef.current?.setPlaybackRate(0.5);
+    imperativeRef.current?.setPlayState('paused');
+    expect(createdAnimations[0].playbackRate).toBe(0.5);
+    expect(createdAnimations[0].pause).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      mediaChangeListener?.({ matches: true } as MediaQueryListEvent);
+    });
+
+    await act(async () => {
+      await new Promise<void>(process.nextTick);
+    });
+
+    expect(createdAnimations[0].cancel).toHaveBeenCalledTimes(1);
+    expect(animateMock).toHaveBeenCalledTimes(2);
+    expect(animateMock).toHaveBeenLastCalledWith(
+      [{ rotate: '0deg' }, { rotate: '360deg' }],
+      expect.objectContaining({ duration: 1800, iterations: Infinity }),
+    );
+    expect(createdAnimations[1].playbackRate).toBe(0.5);
+    expect(createdAnimations[1].pause).toHaveBeenCalledTimes(1);
+    expect(onMotionCancel).not.toHaveBeenCalled();
+
+    act(() => {
+      mediaChangeListener?.({ matches: false } as MediaQueryListEvent);
+    });
+
+    expect(animateMock).toHaveBeenCalledTimes(3);
+    expect(animateMock).toHaveBeenLastCalledWith(
+      [{ rotate: '0deg' }, { rotate: '360deg' }],
+      expect.objectContaining({ duration: 1500, iterations: Infinity }),
+    );
+  });
+
+  it('does not restart finite motions when prefers-reduced-motion changes after mount', () => {
+    let mediaChangeListener: ((event: MediaQueryListEvent) => void) | undefined;
+    const targetDocument = {
+      defaultView: {
+        matchMedia: () =>
+          ({
+            matches: false,
+            addEventListener: (_type: string, cb: (event: MediaQueryListEvent) => void) => {
+              mediaChangeListener = cb;
+            },
+            removeEventListener: jest.fn(),
+          } as unknown as MediaQueryList),
+      },
+    } as unknown as Document;
+
+    const FiniteAtom = createMotionComponent(motion);
+    const { animateMock, ElementMock } = createElementMock();
+
+    render(
+      <Provider_unstable value={{ targetDocument, dir: 'ltr' }}>
+        <FiniteAtom>
+          <ElementMock />
+        </FiniteAtom>
+      </Provider_unstable>,
+    );
+
+    expect(animateMock).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      mediaChangeListener?.({ matches: true } as MediaQueryListEvent);
+    });
+
+    expect(animateMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not let queued native cancellation from an earlier cycle cancel a replayed infinite or mixed motion', async () => {
+    const MixedAtom = createMotionComponent([
+      { keyframes: [{ opacity: 0 }, { opacity: 1 }], duration: 200 },
+      { keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }], duration: 1500, iterations: Infinity },
+    ]);
+
+    const queuedCallbacks: Array<() => void> = [];
+    const createdAnimations: Array<{
+      persist: jest.Mock;
+      cancel: jest.Mock;
+      finish: jest.Mock;
+      pause: jest.Mock;
+      play: jest.Mock;
+      playbackRate: number;
+      onfinish: null | (() => void);
+      oncancel: null | (() => void);
+    }> = [];
+
+    const animateMock = jest.fn().mockImplementation(() => {
+      const anim = {
+        persist: jest.fn(),
+        playbackRate: 1,
+        pause: jest.fn(),
+        play: jest.fn(),
+        finish: jest.fn(() => {
+          queuedCallbacks.push(() => anim.onfinish?.());
+        }),
+        cancel: jest.fn(() => {
+          // Mirror real WAAPI: cancel() queues the cancel event asynchronously
+          queuedCallbacks.push(() => anim.oncancel?.());
+        }),
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      };
+      createdAnimations.push(anim);
+      return anim;
+    });
+    const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+      React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+      return <div>MixedElement</div>;
+    });
+
+    const onMotionStart = jest.fn();
+    const onMotionFinish = jest.fn();
+    const onMotionCancel = jest.fn();
+
+    const { rerender, unmount } = render(
+      <MixedAtom
+        replayKey="a"
+        onMotionStart={onMotionStart}
+        onMotionFinish={onMotionFinish}
+        onMotionCancel={onMotionCancel}
+      >
+        <ElementMock />
+      </MixedAtom>,
+    );
+
+    expect(createdAnimations).toHaveLength(2);
+    expect(onMotionStart).toHaveBeenCalledTimes(1);
+
+    // Replay while cycle 1 is still active
+    rerender(
+      <MixedAtom
+        replayKey="b"
+        onMotionStart={onMotionStart}
+        onMotionFinish={onMotionFinish}
+        onMotionCancel={onMotionCancel}
+      >
+        <ElementMock />
+      </MixedAtom>,
+    );
+
+    expect(createdAnimations).toHaveLength(4);
+    expect(onMotionStart).toHaveBeenCalledTimes(2);
+
+    // Flush queued cancel events from cycle 1
+    await act(async () => {
+      while (queuedCallbacks.length > 0) {
+        queuedCallbacks.shift()?.();
+      }
+      await new Promise<void>(process.nextTick);
+    });
+
+    // Queued cancellations from cycle 1 must not leak into cycle 2
+    expect(onMotionCancel).not.toHaveBeenCalled();
+
+    // Unmounting while cycle 2 is active still delivers cancellation
+    unmount();
+    await act(async () => {
+      while (queuedCallbacks.length > 0) {
+        queuedCallbacks.shift()?.();
+      }
+      await new Promise<void>(process.nextTick);
+    });
+
+    expect(onMotionCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('handles default -> skip -> default transitions and imperative precedence cleanly for looping and finite motions', async () => {
+    const LoopingAtom = createMotionComponent({
+      keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }],
+      duration: 1500,
+      iterations: Infinity,
+    });
+    const FiniteAtom = createMotionComponent({
+      keyframes: [{ opacity: 0 }, { opacity: 1 }],
+      duration: 300,
+    });
+
+    const createAsyncMock = () => {
+      const created: Array<{
+        persist: jest.Mock;
+        cancel: jest.Mock;
+        finish: jest.Mock;
+        pause: jest.Mock;
+        play: jest.Mock;
+        playbackRate: number;
+        onfinish: null | (() => void);
+        oncancel: null | (() => void);
+      }> = [];
+      const animateMock = jest.fn().mockImplementation(() => {
+        const anim = {
+          persist: jest.fn(),
+          playbackRate: 1,
+          pause: jest.fn(),
+          play: jest.fn(),
+          finish: jest.fn(() => {
+            queueMicrotask(() => anim.onfinish?.());
+          }),
+          cancel: jest.fn(() => {
+            queueMicrotask(() => anim.oncancel?.());
+          }),
+          onfinish: null as null | (() => void),
+          oncancel: null as null | (() => void),
+        };
+        created.push(anim);
+        return anim;
+      });
+      const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+        React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+        return <div>AsyncElement</div>;
+      });
+      return { created, animateMock, ElementMock };
+    };
+
+    const loopMock = createAsyncMock();
+    const finiteMock = createAsyncMock();
+    const loopRef = React.createRef<MotionImperativeRef>();
+    const loopFinish = jest.fn();
+    const loopCancel = jest.fn();
+
+    const { rerender } = render(
+      <MotionBehaviourProvider value="default">
+        <LoopingAtom imperativeRef={loopRef} onMotionFinish={loopFinish} onMotionCancel={loopCancel}>
+          <loopMock.ElementMock />
+        </LoopingAtom>
+        <FiniteAtom>
+          <finiteMock.ElementMock />
+        </FiniteAtom>
+      </MotionBehaviourProvider>,
+    );
+
+    expect(loopMock.created).toHaveLength(1);
+    expect(finiteMock.created).toHaveLength(1);
+
+    // Transition default -> skip: running loop is skipped without recreating, finite animation finishes
+    rerender(
+      <MotionBehaviourProvider value="skip">
+        <LoopingAtom imperativeRef={loopRef} onMotionFinish={loopFinish} onMotionCancel={loopCancel}>
+          <loopMock.ElementMock />
+        </LoopingAtom>
+        <FiniteAtom>
+          <finiteMock.ElementMock />
+        </FiniteAtom>
+      </MotionBehaviourProvider>,
+    );
+
+    await act(async () => {
+      await new Promise<void>(process.nextTick);
+    });
+
+    expect(loopMock.created).toHaveLength(1);
+    expect(loopMock.created[0].cancel).toHaveBeenCalledTimes(1);
+    expect(loopFinish).toHaveBeenCalledTimes(1);
+    expect(loopCancel).not.toHaveBeenCalled();
+    expect(finiteMock.created[0].finish).toHaveBeenCalledTimes(1);
+
+    // Imperative play/pause/rate during skip must not restart the skipped handle,
+    // but must save requested rate/playState for when skip ends
+    loopRef.current?.setPlayState('running');
+    loopRef.current?.setPlaybackRate(0.5);
+    expect(loopMock.created[0].play).not.toHaveBeenCalled();
+    expect(loopMock.created[0].playbackRate).toBe(1);
+
+    // Transition skip -> default: looping motion resumes with saved rate; completed finite motion does NOT restart
+    rerender(
+      <MotionBehaviourProvider value="default">
+        <LoopingAtom imperativeRef={loopRef} onMotionFinish={loopFinish} onMotionCancel={loopCancel}>
+          <loopMock.ElementMock />
+        </LoopingAtom>
+        <FiniteAtom>
+          <finiteMock.ElementMock />
+        </FiniteAtom>
+      </MotionBehaviourProvider>,
+    );
+
+    expect(loopMock.created).toHaveLength(2);
+    expect(loopMock.created[1].playbackRate).toBe(0.5);
+    expect(loopMock.created[1].pause).not.toHaveBeenCalled();
+    expect(finiteMock.created).toHaveLength(1);
+  });
+
+  it('preserves paused imperative state across replayKey and subsequent prefers-reduced-motion restarts, and deduplicates simultaneous updates', async () => {
+    let mediaChangeListener: ((event: MediaQueryListEvent) => void) | undefined;
+    const targetDocument = {
+      defaultView: {
+        matchMedia: () =>
+          ({
+            matches: false,
+            addEventListener: (_type: string, cb: (event: MediaQueryListEvent) => void) => {
+              mediaChangeListener = cb;
+            },
+            removeEventListener: jest.fn(),
+          } as unknown as MediaQueryList),
+      },
+    } as unknown as Document;
+
+    const LoopingAtom = createMotionComponent({
+      keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }],
+      duration: 1500,
+      iterations: Infinity,
+      reducedMotion: {
+        duration: 1800,
+        iterations: Infinity,
+      },
+    });
+
+    const created: Array<{
+      persist: jest.Mock;
+      cancel: jest.Mock;
+      pause: jest.Mock;
+      play: jest.Mock;
+      playbackRate: number;
+      onfinish: null | (() => void);
+      oncancel: null | (() => void);
+    }> = [];
+    const animateMock = jest.fn().mockImplementation(() => {
+      const anim = {
+        persist: jest.fn(),
+        playbackRate: 1,
+        pause: jest.fn(),
+        play: jest.fn(),
+        cancel: jest.fn(() => {
+          queueMicrotask(() => anim.oncancel?.());
+        }),
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      };
+      created.push(anim);
+      return anim;
+    });
+    const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+      React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+      return <div>PausedLoop</div>;
+    });
+
+    const imperativeRef = React.createRef<MotionImperativeRef>();
+    const onMotionStart = jest.fn();
+    const onMotionCancel = jest.fn();
+
+    const { rerender } = render(
+      <Provider_unstable value={{ targetDocument, dir: 'ltr' }}>
+        <LoopingAtom
+          imperativeRef={imperativeRef}
+          replayKey="a"
+          onMotionStart={onMotionStart}
+          onMotionCancel={onMotionCancel}
+        >
+          <ElementMock />
+        </LoopingAtom>
+      </Provider_unstable>,
+    );
+
+    imperativeRef.current?.setPlayState('paused');
+    expect(created[0].pause).toHaveBeenCalledTimes(1);
+
+    // Replay while paused: restarts at time 0 and remains paused
+    rerender(
+      <Provider_unstable value={{ targetDocument, dir: 'ltr' }}>
+        <LoopingAtom
+          imperativeRef={imperativeRef}
+          replayKey="b"
+          onMotionStart={onMotionStart}
+          onMotionCancel={onMotionCancel}
+        >
+          <ElementMock />
+        </LoopingAtom>
+      </Provider_unstable>,
+    );
+
+    expect(created).toHaveLength(2);
+    expect(created[1].pause).toHaveBeenCalledTimes(1);
+
+    // Simultaneous preference change + replayKey change in one commit produces a single restart, still paused
+    act(() => {
+      mediaChangeListener?.({ matches: true } as MediaQueryListEvent);
+      rerender(
+        <Provider_unstable value={{ targetDocument, dir: 'ltr' }}>
+          <LoopingAtom
+            imperativeRef={imperativeRef}
+            replayKey="c"
+            onMotionStart={onMotionStart}
+            onMotionCancel={onMotionCancel}
+          >
+            <ElementMock />
+          </LoopingAtom>
+        </Provider_unstable>,
+      );
+    });
+
+    await act(async () => {
+      await new Promise<void>(process.nextTick);
+    });
+
+    expect(created).toHaveLength(3);
+    expect(onMotionStart).toHaveBeenCalledTimes(3);
+    expect(created[2].pause).toHaveBeenCalledTimes(1);
+    expect(onMotionCancel).not.toHaveBeenCalled();
+  });
+
+  it('does not recreate animations when prefers-reduced-motion changes while skip is active', async () => {
+    let mediaChangeListener: ((event: MediaQueryListEvent) => void) | undefined;
+    const targetDocument = {
+      defaultView: {
+        matchMedia: () =>
+          ({
+            matches: false,
+            addEventListener: (_type: string, cb: (event: MediaQueryListEvent) => void) => {
+              mediaChangeListener = cb;
+            },
+            removeEventListener: jest.fn(),
+          } as unknown as MediaQueryList),
+      },
+    } as unknown as Document;
+
+    const LoopingAtom = createMotionComponent({
+      keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }],
+      duration: 1500,
+      iterations: Infinity,
+      reducedMotion: { duration: 1, iterations: 1 },
+    });
+
+    const animateMock = jest.fn().mockImplementation(() => {
+      const anim = {
+        persist: jest.fn(),
+        finish: jest.fn(() => queueMicrotask(() => anim.onfinish?.())),
+        cancel: jest.fn(() => queueMicrotask(() => anim.oncancel?.())),
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      };
+      return anim;
+    });
+    const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+      React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+      return <div>SkippedLoop</div>;
+    });
+
+    const onMotionStart = jest.fn();
+    const onMotionFinish = jest.fn();
+
+    render(
+      <Provider_unstable value={{ targetDocument, dir: 'ltr' }}>
+        <MotionBehaviourProvider value="skip">
+          <LoopingAtom onMotionStart={onMotionStart} onMotionFinish={onMotionFinish}>
+            <ElementMock />
+          </LoopingAtom>
+        </MotionBehaviourProvider>
+      </Provider_unstable>,
+    );
+
+    await act(async () => {
+      await new Promise<void>(process.nextTick);
+    });
+
+    expect(animateMock).toHaveBeenCalledTimes(1);
+    expect(onMotionStart).toHaveBeenCalledTimes(1);
+    expect(onMotionFinish).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      mediaChangeListener?.({ matches: true } as MediaQueryListEvent);
+    });
+
+    await act(async () => {
+      await new Promise<void>(process.nextTick);
+    });
+
+    expect(animateMock).toHaveBeenCalledTimes(1);
+    expect(onMotionStart).toHaveBeenCalledTimes(1);
+    expect(onMotionFinish).toHaveBeenCalledTimes(1);
+  });
+
+  it('reconfigures both regular-only Infinity and reduced-only Infinity motions when toggling prefers-reduced-motion both ways', () => {
+    const mediaChangeListeners: Array<(event: MediaQueryListEvent) => void> = [];
+    const targetDocument = {
+      defaultView: {
+        matchMedia: () =>
+          ({
+            matches: true,
+            addEventListener: (_type: string, cb: (event: MediaQueryListEvent) => void) => {
+              mediaChangeListeners.push(cb);
+            },
+            removeEventListener: jest.fn(),
+          } as unknown as MediaQueryList),
+      },
+    } as unknown as Document;
+
+    const RegularInfiniteAtom = createMotionComponent({
+      keyframes: [{ opacity: 0.4 }, { opacity: 1 }],
+      duration: 1000,
+      iterations: Infinity,
+      reducedMotion: { duration: 1, iterations: 1 },
+    });
+    const ReducedInfiniteAtom = createMotionComponent({
+      keyframes: [{ opacity: 0 }, { opacity: 1 }],
+      duration: 300,
+      iterations: 1,
+      reducedMotion: { duration: 2000, iterations: Infinity },
+    });
+
+    const regularAnimate = jest.fn().mockImplementation(() => ({ persist: jest.fn(), cancel: jest.fn() }));
+    const reducedAnimate = jest.fn().mockImplementation(() => ({ persist: jest.fn(), cancel: jest.fn() }));
+
+    const RegularEl = React.forwardRef<{ animate: typeof regularAnimate }>((_p, ref) => {
+      React.useImperativeHandle(ref, () => ({ animate: regularAnimate }));
+      return <div />;
+    });
+    const ReducedEl = React.forwardRef<{ animate: typeof reducedAnimate }>((_p, ref) => {
+      React.useImperativeHandle(ref, () => ({ animate: reducedAnimate }));
+      return <div />;
+    });
+
+    // Mount with prefers-reduced-motion: true
+    render(
+      <Provider_unstable value={{ targetDocument, dir: 'ltr' }}>
+        <RegularInfiniteAtom>
+          <RegularEl />
+        </RegularInfiniteAtom>
+        <ReducedInfiniteAtom>
+          <ReducedEl />
+        </ReducedInfiniteAtom>
+      </Provider_unstable>,
+    );
+
+    expect(regularAnimate).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ duration: 1, iterations: 1 }),
+    );
+    expect(reducedAnimate).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ duration: 2000, iterations: Infinity }),
+    );
+
+    // Toggle reduced motion off
+    act(() => {
+      mediaChangeListeners.forEach(cb => cb({ matches: false } as MediaQueryListEvent));
+    });
+
+    expect(regularAnimate).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ duration: 1000, iterations: Infinity }),
+    );
+    expect(reducedAnimate).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ duration: 300, iterations: 1 }),
+    );
+
+    // Toggle reduced motion back on
+    act(() => {
+      mediaChangeListeners.forEach(cb => cb({ matches: true } as MediaQueryListEvent));
+    });
+
+    expect(regularAnimate).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ duration: 1, iterations: 1 }),
+    );
+    expect(reducedAnimate).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ duration: 2000, iterations: Infinity }),
+    );
+  });
+
+  it('safely handles skipped infinite motion in StrictMode', async () => {
+    const LoopingAtom = createMotionComponent({
+      keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }],
+      duration: 1500,
+      iterations: Infinity,
+    });
+
+    const onMotionFinish = jest.fn();
+    const onMotionCancel = jest.fn();
+    const animateMock = jest.fn().mockImplementation(() => {
+      const anim = {
+        persist: jest.fn(),
+        finish: jest.fn(() => {
+          throw new Error('InvalidStateError');
+        }),
+        cancel: jest.fn(() => {
+          queueMicrotask(() => anim.oncancel?.());
+        }),
+        onfinish: null as null | (() => void),
+        oncancel: null as null | (() => void),
+      };
+      return anim;
+    });
+    const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+      React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+      return <div>StrictLoop</div>;
+    });
+
+    render(
+      <React.StrictMode>
+        <MotionBehaviourProvider value="skip">
+          <LoopingAtom onMotionFinish={onMotionFinish} onMotionCancel={onMotionCancel}>
+            <ElementMock />
+          </LoopingAtom>
+        </MotionBehaviourProvider>
+      </React.StrictMode>,
+    );
+
+    await act(async () => {
+      await new Promise<void>(process.nextTick);
+    });
+
+    expect(onMotionFinish).toHaveBeenCalledTimes(1);
+    expect(onMotionCancel).not.toHaveBeenCalled();
   });
 });

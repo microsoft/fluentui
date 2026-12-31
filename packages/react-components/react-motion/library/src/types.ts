@@ -10,7 +10,8 @@ export type AtomMotion = AtomCore & {
   /**
    * Allows to specify a reduced motion version of the animation. If provided, the settings will be used when the
    * user has enabled the reduced motion setting in the operating system (i.e `prefers-reduced-motion` media query is
-   * active). If not provided, the duration of the animation will be overridden to be 1ms.
+   * active). If not provided, the duration of the animation will be overridden to be 1ms (and `iterations` will be
+   * overridden to `1` for infinite animations).
    *
    * Note, if `keyframes` are provided, they will be used instead of the regular `keyframes`.
    */

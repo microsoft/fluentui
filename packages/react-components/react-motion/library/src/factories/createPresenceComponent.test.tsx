@@ -155,6 +155,66 @@ describe('createPresenceComponent', () => {
         expect(onMotionStart).toHaveBeenCalledTimes(1);
         expect(onMotionFinish).toHaveBeenCalledTimes(1);
       });
+
+      it('safely handles skipped exit with unmountOnExit when an atom is infinite', async () => {
+        const onMotionFinish = jest.fn();
+        const onMotionCancel = jest.fn();
+
+        const InfinitePresence = createPresenceComponent({
+          enter: { keyframes: enterKeyframes, duration: 500, iterations: Infinity },
+          exit: { keyframes: exitKeyframes, duration: 500, iterations: Infinity },
+        });
+
+        const animateMock = jest.fn().mockImplementation(() => {
+          const anim = {
+            persist: jest.fn(),
+            finish: jest.fn(() => {
+              throw new Error('InvalidStateError');
+            }),
+            cancel: jest.fn(() => {
+              queueMicrotask(() => anim.oncancel?.());
+            }),
+            onfinish: null as null | (() => void),
+            oncancel: null as null | (() => void),
+          };
+          return anim;
+        });
+        const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+          React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+          return <div>InfinitePresenceElement</div>;
+        });
+
+        // Initial mount with appear={false} calls finish() without callbacks and does not throw
+        const { queryByText, rerender } = render(
+          <InfinitePresence visible unmountOnExit onMotionFinish={onMotionFinish} onMotionCancel={onMotionCancel}>
+            <ElementMock />
+          </InfinitePresence>,
+          { wrapper: ({ children }) => <MotionBehaviourProvider value="skip">{children}</MotionBehaviourProvider> },
+        );
+
+        expect(queryByText('InfinitePresenceElement')).toBeTruthy();
+        expect(onMotionFinish).not.toHaveBeenCalled();
+
+        // Exit under skip finishes cleanly and unmounts
+        rerender(
+          <InfinitePresence
+            visible={false}
+            unmountOnExit
+            onMotionFinish={onMotionFinish}
+            onMotionCancel={onMotionCancel}
+          >
+            <ElementMock />
+          </InfinitePresence>,
+        );
+
+        await act(async () => {
+          await new Promise<void>(process.nextTick);
+        });
+
+        expect(queryByText('InfinitePresenceElement')).toBeNull();
+        expect(onMotionFinish).toHaveBeenCalledWith(null, { direction: 'exit' });
+        expect(onMotionCancel).not.toHaveBeenCalled();
+      });
     });
   });
 

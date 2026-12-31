@@ -1,0 +1,146 @@
+import * as React from 'react';
+import { mount } from '@fluentui/scripts-cypress';
+import { createMotionComponent } from './createMotionComponent';
+import { MotionBehaviourProvider } from '../contexts/MotionBehaviourContext';
+
+describe('createMotionComponent', () => {
+  const noop = () => {
+    return;
+  };
+
+  beforeEach(() => {
+    cy.window().then(win => {
+      const orig = win.matchMedia;
+      Object.defineProperty(win, 'matchMedia', {
+        configurable: true,
+        value: (query: string) => {
+          if (query.includes('prefers-reduced-motion')) {
+            return {
+              matches: false,
+              media: query,
+              onchange: null,
+              addListener: noop,
+              removeListener: noop,
+              addEventListener: noop,
+              removeEventListener: noop,
+              dispatchEvent: () => false,
+            };
+          }
+          return orig.call(win, query);
+        },
+      });
+    });
+  });
+
+  it('does not cancel the new playback cycle when replaying an infinite motion via replayKey', () => {
+    const LoopingMotion = createMotionComponent({
+      keyframes: [{ opacity: 0.2 }, { opacity: 1 }],
+      duration: 2000,
+      iterations: Infinity,
+    });
+
+    const TestComponent = () => {
+      const [replayKey, setReplayKey] = React.useState(0);
+      const [starts, setStarts] = React.useState(0);
+      const [cancels, setCancels] = React.useState(0);
+
+      return (
+        <>
+          <button id="replay" onClick={() => setReplayKey(k => k + 1)}>
+            Replay
+          </button>
+          <LoopingMotion
+            replayKey={replayKey}
+            onMotionStart={() => setStarts(s => s + 1)}
+            onMotionCancel={() => setCancels(c => c + 1)}
+          >
+            <div id="target">Looping</div>
+          </LoopingMotion>
+          <div id="starts">{starts}</div>
+          <div id="cancels">{cancels}</div>
+        </>
+      );
+    };
+
+    mount(<TestComponent />);
+    cy.get('#starts')
+      .invoke('text')
+      .then(initialText => {
+        const initialStarts = Number(initialText);
+        expect(initialStarts).to.be.greaterThan(0);
+
+        cy.window().then(
+          win =>
+            new Cypress.Promise<void>(resolve => {
+              win.requestAnimationFrame(() => win.requestAnimationFrame(() => resolve()));
+            }),
+        );
+
+        cy.get('#replay').click();
+        cy.get('#starts').should('have.text', String(initialStarts + 1));
+
+        // Allow queued native WAAPI cancel events to flush
+        cy.window().then(
+          win =>
+            new Cypress.Promise<void>(resolve => {
+              win.requestAnimationFrame(() => win.requestAnimationFrame(() => resolve()));
+            }),
+        );
+
+        cy.get('#cancels').should('have.text', '0');
+        cy.get('#target').should($el => {
+          expect($el[0].getAnimations().length).to.be.greaterThan(0);
+        });
+      });
+  });
+
+  it('safely skips and resumes an infinite motion when MotionBehaviourProvider toggles between default and skip', () => {
+    const LoopingMotion = createMotionComponent({
+      keyframes: [{ opacity: 0.2 }, { opacity: 1 }],
+      duration: 2000,
+      iterations: Infinity,
+    });
+
+    const TestComponent = () => {
+      const [skip, setSkip] = React.useState(false);
+      const [finishes, setFinishes] = React.useState(0);
+      const [cancels, setCancels] = React.useState(0);
+
+      return (
+        <>
+          <button id="toggle-skip" onClick={() => setSkip(s => !s)}>
+            Toggle Skip
+          </button>
+          <MotionBehaviourProvider value={skip ? 'skip' : 'default'}>
+            <LoopingMotion onMotionFinish={() => setFinishes(f => f + 1)} onMotionCancel={() => setCancels(c => c + 1)}>
+              <div id="target">Looping</div>
+            </LoopingMotion>
+          </MotionBehaviourProvider>
+          <div id="finishes">{finishes}</div>
+          <div id="cancels">{cancels}</div>
+        </>
+      );
+    };
+
+    mount(<TestComponent />);
+
+    cy.get('#target').should($el => {
+      expect($el[0].getAnimations().length).to.be.greaterThan(0);
+    });
+
+    // Switch to skip: cancels infinite animation cleanly, fires onMotionFinish, no onMotionCancel
+    cy.get('#toggle-skip').click();
+    cy.get('#finishes').should('have.text', '1');
+    cy.get('#cancels').should('have.text', '0');
+    cy.get('#target').should($el => {
+      expect($el[0].getAnimations().length).to.equal(0);
+    });
+
+    // Switch back to default: infinite animation resumes
+    cy.get('#toggle-skip').click();
+    cy.get('#target').should($el => {
+      expect($el[0].getAnimations().length).to.be.greaterThan(0);
+    });
+    cy.get('#cancels').should('have.text', '0');
+  });
+});

@@ -41,4 +41,36 @@ describe('useMotionImperativeRef', () => {
     imperativeRef.current?.setPlaybackRate(0.5);
     expect(setPlaybackRate).toHaveBeenCalledWith(0.5);
   });
+
+  it('records requested state in stateRef and suppresses handle mutations while skipped', () => {
+    const animationMock = {
+      play: jest.fn(),
+      pause: jest.fn(),
+    } as Partial<AnimationHandle> as AnimationHandle;
+
+    const setPlaybackRate = jest.fn();
+    Object.defineProperty(animationMock, 'playbackRate', {
+      set: setPlaybackRate,
+    });
+
+    const imperativeRef = React.createRef<MotionImperativeRef>();
+    const stateRef = { current: {} as { playState?: 'running' | 'paused'; playbackRate?: number } };
+    let skipped = true;
+
+    const { result } = renderHook(() => useMotionImperativeRef(imperativeRef, stateRef, () => skipped));
+    result.current.current = animationMock;
+
+    imperativeRef.current?.setPlayState('running');
+    imperativeRef.current?.setPlaybackRate(0.5);
+    expect(stateRef.current).toEqual({ playState: 'running', playbackRate: 0.5 });
+    expect(animationMock.play).not.toHaveBeenCalled();
+    expect(setPlaybackRate).not.toHaveBeenCalled();
+
+    skipped = false;
+    imperativeRef.current?.setPlayState('paused');
+    imperativeRef.current?.setPlaybackRate(0.25);
+    expect(stateRef.current).toEqual({ playState: 'paused', playbackRate: 0.25 });
+    expect(animationMock.pause).toHaveBeenCalledTimes(1);
+    expect(setPlaybackRate).toHaveBeenCalledWith(0.25);
+  });
 });
