@@ -17,6 +17,64 @@ const workersConfig = { maxWorkers: process.env.FLUENT_JEST_WORKER || '50%' };
 exports.workersConfig = workersConfig;
 
 /**
+ * Parses a Jest `maxWorkers` env var value (`"2"` -> `2`, `"50%"` -> `"50%"`).
+ * Returns `undefined` when unset or invalid so callers safely fall back to defaults.
+ *
+ * @param {string | undefined} raw
+ * @returns {number | string | undefined}
+ */
+function parseMaxWorkersValue(raw) {
+  if (!raw) {
+    return undefined;
+  }
+  const trimmed = raw.trim();
+  if (/^[1-9]\d*$/.test(trimmed)) {
+    return Number.parseInt(trimmed, 10);
+  }
+  if (/^(?:[1-9]\d?|100)%$/.test(trimmed)) {
+    return trimmed;
+  }
+  return undefined;
+}
+
+/**
+ * Resolves Jest `maxWorkers` for v9 packages without colliding with v8's `FLUENT_JEST_WORKER`.
+ *
+ * Precedence:
+ * 1. Package-specific `envVar` (e.g. `FLUENT_JEST_HEADLESS_MAX_WORKERS`)
+ * 2. `FLUENT_JEST_V9_MAX_WORKERS`
+ * 3. `defaultCi` in CI environments, or `defaultLocal` locally
+ *
+ * @param {{
+ *   defaultCi?: number | string;
+ *   defaultLocal?: number | string;
+ *   envVar?: string;
+ *   env?: NodeJS.ProcessEnv;
+ * }} [options]
+ * @returns {number | string}
+ */
+function resolveMaxWorkers(options = {}) {
+  const { defaultCi = 1, defaultLocal = '50%', envVar, env = process.env } = options;
+
+  if (envVar) {
+    const scoped = parseMaxWorkersValue(env[envVar]);
+    if (scoped !== undefined) {
+      return scoped;
+    }
+  }
+
+  const globalV9 = parseMaxWorkersValue(env.FLUENT_JEST_V9_MAX_WORKERS);
+  if (globalV9 !== undefined) {
+    return globalV9;
+  }
+
+  return isCI(env) ? defaultCi : defaultLocal;
+}
+
+exports.parseMaxWorkersValue = parseMaxWorkersValue;
+exports.resolveMaxWorkers = resolveMaxWorkers;
+
+/**
  * Determines whether the CI-only host-realm conformance cache should be enabled.
  *
  * Enabled by default in CI environments on immutable checkouts; disabled locally

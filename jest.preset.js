@@ -3,7 +3,7 @@
 const path = require('path');
 const { pathsToModuleNameMapper } = require('ts-jest');
 
-const { isCI, shouldUseConformanceCache } = require('./scripts/jest/src/shared');
+const { resolveMaxWorkers, shouldUseConformanceCache } = require('./scripts/jest/src/shared');
 const tsConfig = require('./tsconfig.base.json');
 
 const tsPathAliases = pathsToModuleNameMapper(tsConfig.compilerOptions.paths, {
@@ -57,9 +57,10 @@ const baseConfig = {
    *
    *  **CI:**
    *
-   * based on testing not spawning additional workers and rely on task orchestrator (NX) parallelization is fastest on our CI env atm ( 8 Core machine, 16GB RAM)
+   * Rely on Nx task-level parallelization by default (`1` worker per v9 Jest task) to avoid
+   * oversubscribing 4-core runners, while supporting explicit overrides via `FLUENT_JEST_V9_MAX_WORKERS`.
    */
-  maxWorkers: isCI() ? 1 : '50%',
+  maxWorkers: resolveMaxWorkers({ defaultCi: 1, defaultLocal: '50%' }),
 };
 
 module.exports = {
