@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { getProjects, workspaceRoot } from '@nx/devkit';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { getProjects, type ProjectConfiguration, workspaceRoot } from '@nx/devkit';
 import { AST_NODE_TYPES, ESLintUtils, type TSESLint, type TSESTree } from '@typescript-eslint/utils';
 import { FsTree } from 'nx/src/generators/tree';
 
@@ -9,14 +9,18 @@ export const RULE_NAME = 'consistent-package-imports';
 interface PackageOwner {
   root: string;
   name: string;
+  outputRoots: string[];
 }
 
 interface WorkspaceResolver {
+  workspaceRoot: string;
+  isWorkspacePath(specifier: string): boolean;
+  canonicalPath(filename: string): string;
   ownerOfFile(filename: string): PackageOwner | null;
   stats: Readonly<{ discoveries: number; manifestReads: number; directoryLookups: number }>;
 }
 
-type MessageIds = 'selfImport' | 'crossProjectImport';
+type MessageIds = 'selfImport' | 'crossProjectImport' | 'nodeModulesImport';
 type Options = [];
 
 function isWithin(root: string, path: string) {
@@ -41,14 +45,111 @@ function configurationError(message: string, cause?: unknown) {
   return new Error(`[${RULE_NAME}] ${message}${cause instanceof Error ? ` ${cause.message}` : ''}`, { cause });
 }
 
+function configuredOutputPath(value: string, workspaceRoot: string, projectRoot: string): string | null {
+  let outputPath = value.replaceAll('{workspaceRoot}', workspaceRoot).replaceAll('{projectRoot}', projectRoot);
+  if (/[{}]/.test(outputPath)) {
+    return null;
+  }
+
+  const wildcardIndex = outputPath.search(/[*?]/);
+  if (wildcardIndex !== -1) {
+    outputPath = dirname(outputPath.slice(0, wildcardIndex));
+  } else if (extname(outputPath)) {
+    outputPath = dirname(outputPath);
+  }
+  return isAbsolute(outputPath) ? resolve(outputPath) : resolve(workspaceRoot, outputPath);
+}
+
+function getProjectOutputRoots(workspaceRoot: string, projectRoot: string, project: ProjectConfiguration): string[] {
+  const outputRoots = new Set([
+    join(projectRoot, 'dist'),
+    join(projectRoot, 'lib'),
+    join(projectRoot, 'lib-commonjs'),
+    join(projectRoot, 'lib-amd'),
+  ]);
+  const buildTarget = project.targets?.build;
+  for (const output of buildTarget?.outputs ?? []) {
+    const outputRoot = configuredOutputPath(output, workspaceRoot, projectRoot);
+    if (outputRoot) {
+      outputRoots.add(outputRoot);
+    }
+  }
+
+  const options = buildTarget?.options;
+  if (!options) {
+    return [...outputRoots];
+  }
+
+  const outputPathRoot = typeof options.outputPathRoot === 'string' ? options.outputPathRoot : '{projectRoot}';
+  for (const outputPath of [
+    options.outputPath,
+    ...(Array.isArray(options.moduleOutput)
+      ? options.moduleOutput.map((moduleOutput: { outputPath?: string }) => moduleOutput.outputPath)
+      : []),
+  ]) {
+    if (typeof outputPath !== 'string') {
+      continue;
+    }
+    const configuredRoot = options.outputPath ? outputPath : join(outputPathRoot, outputPath);
+    const outputRoot = configuredOutputPath(configuredRoot, workspaceRoot, projectRoot);
+    if (outputRoot) {
+      outputRoots.add(outputRoot);
+    }
+  }
+
+  if (Array.isArray(options.assets)) {
+    const assetOutputRoot = typeof options.outputPath === 'string' ? options.outputPath : outputPathRoot;
+    for (const asset of options.assets) {
+      if (asset && typeof asset === 'object' && 'output' in asset && typeof asset.output === 'string') {
+        const outputRoot = configuredOutputPath(join(assetOutputRoot, asset.output), workspaceRoot, projectRoot);
+        if (outputRoot) {
+          outputRoots.add(outputRoot);
+        }
+      }
+    }
+  }
+
+  return [...outputRoots];
+}
+
 /** A lazy, process-local snapshot. Create a fresh resolver after workspace metadata changes. */
 export function createWorkspaceResolver(root: string): WorkspaceResolver {
-  const normalizedRoot = resolve(root);
+  const normalizedRoot = realpathSync(root);
   const directories = new Map<string, string | null>();
   const owners = new Map<string, PackageOwner | Error>();
+  const outputRoots = new Map<string, string[]>();
+  const pathPrefixes = new Set(['node_modules']);
+  const canonicalPaths = new Map<string, string>();
   const stats = { discoveries: 0, manifestReads: 0, directoryLookups: 0 };
   let discovered = false;
   let discoveryError: Error | undefined;
+
+  function canonicalizePath(filename: string): string {
+    const absolutePath = resolve(filename);
+    const cachedPath = canonicalPaths.get(absolutePath);
+    if (cachedPath) {
+      return cachedPath;
+    }
+
+    const suffix: string[] = [];
+    let current = absolutePath;
+    let cachedPrefix: string | undefined;
+    while (!cachedPrefix && !existsSync(current)) {
+      const parent = dirname(current);
+      if (parent === current) {
+        break;
+      }
+      suffix.push(basename(current));
+      current = parent;
+      cachedPrefix = canonicalPaths.get(current);
+    }
+
+    const realPrefix = cachedPrefix ?? realpathSync(current);
+    canonicalPaths.set(current, realPrefix);
+    const canonicalPath = resolve(realPrefix, ...suffix.reverse());
+    canonicalPaths.set(absolutePath, canonicalPath);
+    return canonicalPath;
+  }
 
   function discover() {
     if (discovered) {
@@ -74,6 +175,8 @@ export function createWorkspaceResolver(root: string): WorkspaceResolver {
         // The workspace itself owns shared resources, not another package's API.
         if (projectRoot !== normalizedRoot) {
           directories.set(projectRoot, projectRoot);
+          outputRoots.set(projectRoot, getProjectOutputRoots(normalizedRoot, projectRoot, project));
+          pathPrefixes.add(relative(normalizedRoot, projectRoot).split(sep)[0]);
         }
       }
     } catch (cause) {
@@ -102,9 +205,14 @@ export function createWorkspaceResolver(root: string): WorkspaceResolver {
     return projectRoot;
   }
 
+  function isWorkspacePath(specifier: string): boolean {
+    const firstPathSegment = specifier.replace(/\\/g, '/').split('/')[0];
+    return pathPrefixes.has(firstPathSegment);
+  }
+
   function ownerOfFile(filename: string): PackageOwner | null {
     discover();
-    const normalizedFilename = resolve(filename);
+    const normalizedFilename = canonicalizePath(filename);
     const projectRoot = projectRootOf(
       directories.get(normalizedFilename) === normalizedFilename ? normalizedFilename : dirname(normalizedFilename),
     );
@@ -121,7 +229,11 @@ export function createWorkspaceResolver(root: string): WorkspaceResolver {
         if (!manifest || typeof manifest !== 'object' || !('name' in manifest) || !isPackageName(manifest.name)) {
           throw configurationError(`Expected a valid npm package name in "${manifestPath}".`);
         }
-        owner = { root: projectRoot, name: manifest.name };
+        owner = {
+          root: projectRoot,
+          name: manifest.name,
+          outputRoots: outputRoots.get(projectRoot) ?? [],
+        };
       } catch (cause) {
         owner = configurationError(`Cannot read package ownership metadata at "${manifestPath}".`, cause);
       }
@@ -133,7 +245,7 @@ export function createWorkspaceResolver(root: string): WorkspaceResolver {
     return owner;
   }
 
-  return { ownerOfFile, stats };
+  return { workspaceRoot: normalizedRoot, isWorkspacePath, canonicalPath: canonicalizePath, ownerOfFile, stats };
 }
 
 const workspaceResolvers = new Map<string, WorkspaceResolver>();
@@ -167,7 +279,11 @@ function isUnshadowedRequire(node: TSESTree.Identifier, sourceCode: TSESLint.Sou
   let scope: TSESLint.Scope.Scope | null = sourceCode.getScope(node);
   while (scope) {
     const variable = scope.set.get('require');
-    if (variable?.isValueVariable) {
+    if (variable) {
+      if ('isValueVariable' in variable && !variable.isValueVariable) {
+        scope = scope.upper;
+        continue;
+      }
       return variable.defs.length === 0;
     }
     scope = scope.upper;
@@ -189,6 +305,7 @@ export function createRule(getResolver: () => WorkspaceResolver): TSESLint.RuleM
         selfImport: 'Import this package ("{{packageName}}") using a relative source path, not "{{specifier}}".',
         crossProjectImport:
           'Import package "{{packageName}}" using its npm package name, not the cross-project path "{{specifier}}".',
+        nodeModulesImport: 'Import dependencies by package name, not through a node_modules path ("{{specifier}}").',
       },
     },
     defaultOptions: [],
@@ -213,11 +330,31 @@ export function createRule(getResolver: () => WorkspaceResolver): TSESLint.RuleM
           context.report({ node, messageId: 'selfImport', data: { packageName, specifier } });
           return;
         }
-        if (!/^\.\.?([/\\]|$)/.test(specifier) && !isAbsolute(specifier)) {
+        const isRelativePath = /^\.\.?([/\\]|$)/.test(specifier);
+        const isAbsolutePath = isAbsolute(specifier);
+        const isWorkspacePath = resolver.isWorkspacePath(specifier);
+        const isNodeModulesPath =
+          (isRelativePath || isAbsolutePath || isWorkspacePath) && specifier.split(/[\\/]/).includes('node_modules');
+        if (!isRelativePath && !isAbsolutePath && !isWorkspacePath) {
           return;
         }
-        const target = resolver.ownerOfFile(resolve(dirname(filename), specifier));
-        if (target?.root === packageRoot && isAbsolute(specifier)) {
+        const targetPath =
+          isWorkspacePath && !isRelativePath && !isAbsolutePath
+            ? resolve(resolver.workspaceRoot, specifier)
+            : resolve(dirname(filename), specifier);
+        const canonicalTargetPath = resolver.canonicalPath(targetPath);
+        const target = resolver.ownerOfFile(canonicalTargetPath);
+        if (isNodeModulesPath && !target) {
+          context.report({ node, messageId: 'nodeModulesImport', data: { specifier } });
+          return;
+        }
+        if (
+          target?.root === packageRoot &&
+          (!isRelativePath ||
+            isAbsolutePath ||
+            isNodeModulesPath ||
+            target.outputRoots.some(outputRoot => isWithin(outputRoot, canonicalTargetPath)))
+        ) {
           context.report({ node, messageId: 'selfImport', data: { packageName, specifier } });
         } else if (target && target.root !== packageRoot) {
           context.report({

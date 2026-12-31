@@ -41,9 +41,15 @@ npx nx g @fluentui/workspace-plugin:eslint-rule
 
 `@nx/workspace-consistent-package-imports` takes no options. Within a package,
 use relative source paths instead of its own npm name (including subpaths and
-type-only imports). Paths into another configured project must use that
-project's npm package name. Other bare imports, local helpers/fixtures, and
-shared workspace-root resources such as `prettier.config.js` remain allowed.
+type-only imports). Same-project relative paths may target package resources
+outside `sourceRoot`, but configured build outputs are not valid import targets.
+Paths into another configured project must use that project's npm package name.
+Repository-root paths and paths through workspace symlinks (including
+`node_modules`) are resolved to their configured project and rejected when they
+bypass the package import; explicit paths into `node_modules` are always
+rejected in favor of the dependency's package name. Other bare imports, local
+helpers/fixtures, and shared workspace-root resources such as `prettier.config.js`
+remain allowed.
 
 The rule checks literal imports, re-exports, dynamic imports, unshadowed
 `require`, TypeScript import-equals and import types. Expression-free template
