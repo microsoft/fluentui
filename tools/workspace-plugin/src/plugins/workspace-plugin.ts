@@ -550,6 +550,8 @@ function buildLintTarget(
       '{projectRoot}/eslint.{js,cjs,mjs}',
       '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
       '{workspaceRoot}/packages/eslint-plugin/src/**/*.js',
+      '{workspaceRoot}/tools/eslint-rules/**/*.ts',
+      '!{workspaceRoot}/tools/eslint-rules/**/*.spec.ts',
       '{workspaceRoot}/package.json',
       ...workspaceManifestInputs,
       { externalDependencies: ['eslint', 'eslint-plugin-import', 'minimatch'] },
