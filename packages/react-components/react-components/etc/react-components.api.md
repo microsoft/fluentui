@@ -1110,6 +1110,7 @@ import { SkeletonContextProvider } from '@fluentui/react-skeleton';
 import { SkeletonContextValue } from '@fluentui/react-skeleton';
 import { SkeletonItem } from '@fluentui/react-skeleton';
 import { skeletonItemClassNames } from '@fluentui/react-skeleton';
+import { SkeletonItemMotionParams } from '@fluentui/react-skeleton';
 import { SkeletonItemProps } from '@fluentui/react-skeleton';
 import { SkeletonItemSlots } from '@fluentui/react-skeleton';
 import { SkeletonItemState } from '@fluentui/react-skeleton';
@@ -4259,6 +4260,8 @@ export { SkeletonContextValue }
 export { SkeletonItem }
 
 export { skeletonItemClassNames }
+
+export { SkeletonItemMotionParams }
 
 export { SkeletonItemProps }
 

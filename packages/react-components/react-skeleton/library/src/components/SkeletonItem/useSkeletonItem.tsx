@@ -1,6 +1,7 @@
 'use client';
 
 import type * as React from 'react';
+import { motionSlot } from '@fluentui/react-motion';
 import { slot } from '@fluentui/react-utilities';
 import { useSkeletonContext } from '../../contexts/SkeletonContext';
 import type {
@@ -9,6 +10,7 @@ import type {
   SkeletonItemProps,
   SkeletonItemState,
 } from './SkeletonItem.types';
+import { SkeletonPulseMotion, SkeletonWaveMotion } from './skeletonItemMotions';
 
 /**
  * Create the state required to render SkeletonItem.
@@ -31,10 +33,12 @@ export const useSkeletonItem_unstable = (props: SkeletonItemProps, ref: React.Re
     appearance = contextAppearance ?? 'opaque',
     size = contextSize ?? 16,
     shape = contextShape ?? 'rectangle',
+    skeletonMotion,
     ...baseProps
   } = props;
 
   const baseState = useSkeletonItemBase_unstable(baseProps, ref as React.Ref<HTMLDivElement>);
+  const defaultMotionComponent = animation === 'pulse' ? SkeletonPulseMotion : SkeletonWaveMotion;
 
   return {
     ...baseState,
@@ -42,6 +46,15 @@ export const useSkeletonItem_unstable = (props: SkeletonItemProps, ref: React.Re
     appearance,
     size,
     shape,
+    components: {
+      // eslint-disable-next-line @typescript-eslint/no-deprecated
+      ...baseState.components,
+      skeletonMotion: defaultMotionComponent,
+    },
+    skeletonMotion: motionSlot(skeletonMotion, {
+      elementType: defaultMotionComponent,
+      defaultProps: {},
+    }),
   };
 };
 

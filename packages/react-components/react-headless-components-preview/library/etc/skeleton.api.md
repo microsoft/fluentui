@@ -11,7 +11,7 @@ import { renderSkeletonItem_unstable as renderSkeletonItem } from '@fluentui/rea
 import { SkeletonContextValue } from '@fluentui/react-skeleton';
 import { SkeletonContextValues } from '@fluentui/react-skeleton';
 import { SkeletonItemBaseProps as SkeletonItemProps } from '@fluentui/react-skeleton';
-import { SkeletonItemSlots } from '@fluentui/react-skeleton';
+import type { SkeletonItemSlots as SkeletonItemSlots_2 } from '@fluentui/react-skeleton';
 import { SkeletonItemBaseState as SkeletonItemState } from '@fluentui/react-skeleton';
 import { SkeletonBaseProps as SkeletonProps } from '@fluentui/react-skeleton';
 import { SkeletonSlots } from '@fluentui/react-skeleton';
@@ -36,7 +36,8 @@ export const SkeletonItem: ForwardRefComponent<SkeletonItemProps & RefAttributes
 
 export { SkeletonItemProps }
 
-export { SkeletonItemSlots }
+// @public (undocumented)
+export type SkeletonItemSlots = Omit<SkeletonItemSlots_2, 'skeletonMotion'>;
 
 export { SkeletonItemState }
 

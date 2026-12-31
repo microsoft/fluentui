@@ -1,5 +1,7 @@
+import type { SkeletonItemSlots as FluentSkeletonItemSlots } from '@fluentui/react-skeleton';
+
+export type SkeletonItemSlots = Omit<FluentSkeletonItemSlots, 'skeletonMotion'>;
 export type {
-  SkeletonItemSlots,
   SkeletonItemBaseProps as SkeletonItemProps,
   SkeletonItemBaseState as SkeletonItemState,
 } from '@fluentui/react-skeleton';

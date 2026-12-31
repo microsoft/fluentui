@@ -25,6 +25,7 @@ export {
 } from './SkeletonItem';
 export type {
   SkeletonItemBaseProps,
+  SkeletonItemMotionParams,
   SkeletonItemProps,
   SkeletonItemSlots,
   SkeletonItemBaseState,

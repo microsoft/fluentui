@@ -11,5 +11,16 @@ import type { SkeletonItemBaseState, SkeletonItemSlots } from './SkeletonItem.ty
 export const renderSkeletonItem_unstable = (state: SkeletonItemBaseState): JSXElement => {
   assertSlots<SkeletonItemSlots>(state);
 
-  return <state.root />;
+  if (!state.skeletonMotion) {
+    return <state.root />;
+  }
+
+  return (
+    <state.root>
+      {state.root.children}
+      <state.skeletonMotion>
+        <span aria-hidden="true" data-fui-skeleton-overlay="" />
+      </state.skeletonMotion>
+    </state.root>
+  );
 };

@@ -44,6 +44,7 @@
     "@fluentui/react-list": "*",
     "@fluentui/react-menu": "*",
     "@fluentui/react-message-bar": "*",
+    "@fluentui/react-motion": "*",
     "@fluentui/react-nav": "*",
     "@fluentui/react-persona": "*",
     "@fluentui/react-popover": "*",

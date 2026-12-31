@@ -697,6 +697,7 @@ export type {
   SkeletonProps,
   SkeletonSlots,
   SkeletonState,
+  SkeletonItemMotionParams,
   SkeletonItemProps,
   SkeletonItemSlots,
   SkeletonItemState,
