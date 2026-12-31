@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { fireEvent, render } from '@testing-library/react';
+import { Portal } from '@fluentui/react-portal';
 import userEvent from '@testing-library/user-event';
 import { Dialog } from './Dialog';
 import type { DialogProps } from './Dialog.types';
@@ -45,6 +46,29 @@ describe('Dialog', () => {
 
     expect(getByLabelText('name')).toHaveFocus();
     expect((getByLabelText('name') as HTMLInputElement).value).toBe('abc');
+  });
+
+  it('keeps the focus in a portal outside the shadow root of the dialog when modalType changes', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const mountNode = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
+    const Example = ({ modalType }: Pick<DialogProps, 'modalType'>) => (
+      <Dialog defaultOpen modalType={modalType}>
+        <DialogSurface mountNode={mountNode}>
+          <button>First</button>
+          <Portal>
+            <input aria-label="name" />
+          </Portal>
+        </DialogSurface>
+      </Dialog>
+    );
+    const { getByLabelText, rerender } = render(<Example modalType="modal" />);
+    const input = getByLabelText('name');
+    input.focus();
+
+    rerender(<Example modalType="alert" />);
+
+    expect(input).toHaveFocus();
+    host.remove();
   });
 
   // jsdom has no layout, so the dialog surface gets the focus instead of its first button
