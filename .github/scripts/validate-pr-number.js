@@ -25,9 +25,14 @@ async function main(options) {
  */
 function validatePrNumber(filePath) {
   const content = readFileSync(filePath, 'utf-8').trim();
+
+  if (!/^[1-9][0-9]*$/.test(content)) {
+    throw new Error('The ID in pr.txt is not a valid PR number.');
+  }
+
   const prNumber = Number(content);
 
-  if (isNaN(prNumber) || !Number.isInteger(prNumber)) {
+  if (!Number.isSafeInteger(prNumber)) {
     throw new Error('The ID in pr.txt is not a valid PR number.');
   }
 
@@ -59,6 +64,13 @@ async function validatePrIdentity({ prNumber, github, context }) {
   if (pr.head.sha !== expectedSha) {
     throw new Error(
       `❌ PR #${prNumber} head SHA (${pr.head.sha}) does not match workflow run head SHA (${expectedSha}).`,
+    );
+  }
+
+  const expectedRepo = `${owner}/${repo}`;
+  if (pr.base?.repo?.full_name !== expectedRepo || pr.head?.repo?.full_name !== expectedRepo) {
+    throw new Error(
+      `❌ PR #${prNumber} repository (${pr.head?.repo?.full_name}) does not match trusted repository (${expectedRepo}).`,
     );
   }
 
