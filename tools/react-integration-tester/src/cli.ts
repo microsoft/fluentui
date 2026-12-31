@@ -45,10 +45,12 @@ async function executeSelectedCommands(
 ) {
   const commands = project.commands;
   const filter = args.run as CommandName[];
-  const entries = Object.entries(commands).filter(([name]) => (filter as string[]).includes(name));
-  if (!entries.length) {
-    return;
+  const missing = filter.filter(name => !commands[name]);
+  if (missing.length) {
+    throw new Error(`The prepared project has no command for: ${missing.join(', ')}`);
   }
+
+  const entries = Object.entries(commands).filter(([name]) => (filter as string[]).includes(name));
   logger.log('About to run the following commands sequentially:');
   logger.log('Project path:', project.projectPath);
   for (const [name, cmd] of entries) {

@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { act, render, renderHook, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
+import { renderHook } from '@testing-library/react-hooks';
 import { Field } from '@fluentui/react-field';
 import { Provider_unstable as Provider } from '@fluentui/react-shared-contexts';
 import { resetIdsForTests } from '@fluentui/react-utilities';

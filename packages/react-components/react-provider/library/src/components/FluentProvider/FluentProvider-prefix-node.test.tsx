@@ -18,6 +18,9 @@ function expectSafeStyleRule(html: string): void {
 }
 
 describe('FluentProvider prefix SSR', () => {
+  // React 17 doesn't have identifierPrefix
+  const itWithIdentifierPrefix = parseInt(React.version, 10) >= 18 ? it : it.skip;
+
   it('escapes an IdPrefixProvider value in the theme style selector', () => {
     const html = renderToStaticMarkup(
       <IdPrefixProvider value={hostilePrefix}>
@@ -28,7 +31,7 @@ describe('FluentProvider prefix SSR', () => {
     expectSafeStyleRule(html);
   });
 
-  it('escapes React identifierPrefix in the theme style selector', () => {
+  itWithIdentifierPrefix('escapes React identifierPrefix in the theme style selector', () => {
     const html = renderToString(<FluentProvider theme={{ colorBrandBackground: 'red' }} />, {
       identifierPrefix: hostilePrefix,
     });

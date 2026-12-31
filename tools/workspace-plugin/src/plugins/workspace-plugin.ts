@@ -1015,7 +1015,7 @@ function buildReactIntegrationTesterProjectConfiguration(
 
     if (ritConfigPathLocal) {
       try {
-        type RITConfig = { react: Record<string, { runConfig?: Record<string, { configPath: string }> }> };
+        type RITConfig = { react: Record<string, { runConfig?: Record<string, { configPath?: string }> }> };
         const loaded = require(ritConfigPathLocal);
         const rit: RITConfig = loaded?.default ?? loaded;
 
@@ -1024,17 +1024,16 @@ function buildReactIntegrationTesterProjectConfiguration(
           const runConfig = entry?.runConfig;
 
           const hasFromRit = (targetName: string): boolean | null => {
-            const cfg = runConfig?.[targetName];
-            // indicate 'not declared' so caller can fall back
-            if (!cfg) {
+            const configPath = runConfig?.[targetName]?.configPath;
+            // indicate 'not declared' so caller can fall back, an override can have only a command
+            if (!configPath) {
               return null;
             }
-            const configPath = cfg.configPath;
-            return typeof configPath === 'string' && existsSync(join(projectRootPath, configPath));
+            return existsSync(join(projectRootPath, configPath));
           };
 
-          // For targets declared in rit config, use that result. For targets not
-          // declared, fall back to default presence-based checks.
+          // For targets with a config path in the rit config, use that result. For the
+          // others, fall back to default presence-based checks.
           return {
             hasTypeCheck: hasFromRit('type-check') ?? defaults.hasTypeCheck,
             hasE2E: hasFromRit('e2e') ?? defaults.hasE2E,
