@@ -50,19 +50,19 @@ const useRootExpandedStyles = makeStyles({
 const useIconExpandedStyles = makeStyles({
   // Appearance variations
   outline: {
-    color: tokens.colorNeutralForeground1Selected,
+    /* The icon inherits the color of the root. */
   },
   primary: {
     /* The primary styles are exactly the same as the base styles. */
   },
   secondary: {
-    color: tokens.colorNeutralForeground1Selected,
+    /* The icon inherits the color of the root. */
   },
   subtle: {
     color: tokens.colorNeutralForeground2BrandSelected,
   },
   transparent: {
-    color: tokens.colorNeutralForeground2BrandSelected,
+    /* The icon inherits the color of the root. */
   },
   highContrast: {
     // High contrast styles
@@ -122,7 +122,8 @@ export const useMenuButtonStyles_unstable = (state: MenuButtonState): MenuButton
     // eslint-disable-next-line react-hooks/immutability
     state.icon.className = mergeClasses(
       menuButtonClassNames.icon,
-      state.root['aria-expanded'] && iconExpandedStyles[state.appearance] && iconExpandedStyles.highContrast,
+      state.root['aria-expanded'] && iconExpandedStyles[state.appearance],
+      state.root['aria-expanded'] && iconExpandedStyles.highContrast,
       state.icon.className,
     );
   }
