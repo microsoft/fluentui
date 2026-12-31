@@ -1,6 +1,7 @@
-import type { SpinnerBaseState } from '@fluentui/react-spinner';
+import type { SpinnerBaseState, SpinnerSlots as FluentSpinnerSlots } from '@fluentui/react-spinner';
 
-export type { SpinnerSlots, SpinnerBaseProps as SpinnerProps } from '@fluentui/react-spinner';
+export type SpinnerSlots = Omit<FluentSpinnerSlots, 'spinnerMotion'>;
+export type { SpinnerBaseProps as SpinnerProps } from '@fluentui/react-spinner';
 
 /**
  * Spinner component state

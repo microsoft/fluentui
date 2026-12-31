@@ -1,5 +1,23 @@
+import type { MotionSlotProps } from '@fluentui/react-motion';
 import type { ComponentProps, ComponentState, Slot } from '@fluentui/react-utilities';
 import type { Label } from '@fluentui/react-label';
+
+/**
+ * Direct customization parameters accepted by Spinner's `spinnerMotion` slot.
+ */
+export type SpinnerMotionParams = {
+  /**
+   * Duration of one spinner rotation and pulse cycle, in milliseconds.
+   * @default 1500
+   */
+  duration?: number;
+
+  /**
+   * Easing curve for the pulsing tail and arc segments.
+   * @default motionTokens.curveEasyEase
+   */
+  easing?: string;
+};
 
 export type SpinnerSlots = {
   /**
@@ -22,6 +40,13 @@ export type SpinnerSlots = {
    * An optional label for the Spinner.
    */
   label?: Slot<typeof Label>;
+
+  /**
+   * Motion slot for the Spinner's animations (outer rotation, tail rotation, and pulsing arc segments).
+   * Pass direct params (such as `{ duration: 3000 }`), an `imperativeRef`, a custom motion render function,
+   * or `null` to disable motion.
+   */
+  spinnerMotion?: Slot<MotionSlotProps<SpinnerMotionParams>>;
 };
 
 /**
@@ -54,9 +79,9 @@ export type SpinnerProps = Omit<ComponentProps<SpinnerSlots>, 'size'> & {
 };
 
 /**
- * Spinner base props, excluding design-related props like appearance and size.
+ * Spinner base props, excluding design-related props like appearance, size, and spinnerMotion.
  */
-export type SpinnerBaseProps = Omit<SpinnerProps, 'appearance' | 'size'>;
+export type SpinnerBaseProps = Omit<SpinnerProps, 'appearance' | 'size' | 'spinnerMotion'>;
 
 /**
  * State used in rendering Spinner
@@ -70,6 +95,12 @@ export type SpinnerState = ComponentState<SpinnerSlots> &
   };
 
 /**
- * Spinner base state, excluding design-related state like appearance and size.
+ * Spinner base state, excluding design-related state like appearance, size, and spinnerMotion.
  */
-export type SpinnerBaseState = Omit<SpinnerState, 'appearance' | 'size'>;
+export type SpinnerBaseState = ComponentState<Omit<SpinnerSlots, 'spinnerMotion'>> &
+  Required<Pick<SpinnerProps, 'delay' | 'labelPosition'>> & {
+    /**
+     * Should the spinner be rendered in the DOM
+     */
+    shouldRenderSpinner: boolean;
+  };

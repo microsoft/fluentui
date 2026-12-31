@@ -1143,6 +1143,7 @@ import { SpinButtonSpinState } from '@fluentui/react-spinbutton';
 import { SpinButtonState } from '@fluentui/react-spinbutton';
 import { Spinner } from '@fluentui/react-spinner';
 import { spinnerClassNames } from '@fluentui/react-spinner';
+import { SpinnerMotionParams } from '@fluentui/react-spinner';
 import { SpinnerProps } from '@fluentui/react-spinner';
 import { SpinnerSlots } from '@fluentui/react-spinner';
 import { SpinnerState } from '@fluentui/react-spinner';
@@ -4325,6 +4326,8 @@ export { SpinButtonState }
 export { Spinner }
 
 export { spinnerClassNames }
+
+export { SpinnerMotionParams }
 
 export { SpinnerProps }
 

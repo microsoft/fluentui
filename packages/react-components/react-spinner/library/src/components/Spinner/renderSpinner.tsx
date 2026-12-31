@@ -11,14 +11,19 @@ import type { SpinnerBaseState, SpinnerSlots } from './Spinner.types';
 export const renderSpinner_unstable = (state: SpinnerBaseState): JSXElement => {
   assertSlots<SpinnerSlots>(state);
   const { labelPosition, shouldRenderSpinner } = state;
+
+  const spinnerElement = state.spinner ? (
+    <state.spinner>{state.spinnerTail && <state.spinnerTail />}</state.spinner>
+  ) : null;
+
   return (
     <state.root>
       {state.label && shouldRenderSpinner && (labelPosition === 'above' || labelPosition === 'before') && (
         <state.label />
       )}
-      {state.spinner && shouldRenderSpinner && (
-        <state.spinner>{state.spinnerTail && <state.spinnerTail />}</state.spinner>
-      )}
+      {spinnerElement &&
+        shouldRenderSpinner &&
+        (state.spinnerMotion ? <state.spinnerMotion>{spinnerElement}</state.spinnerMotion> : spinnerElement)}
       {state.label && shouldRenderSpinner && (labelPosition === 'below' || labelPosition === 'after') && (
         <state.label />
       )}

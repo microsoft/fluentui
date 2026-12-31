@@ -1,0 +1,7 @@
+{
+  "type": "minor",
+  "comment": "feat: re-export SpinnerMotionParams from @fluentui/react-spinner",
+  "packageName": "@fluentui/react-components",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "patch"
+}

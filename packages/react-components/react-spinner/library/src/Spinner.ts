@@ -1,6 +1,7 @@
 export type {
   SpinnerBaseProps,
   SpinnerBaseState,
+  SpinnerMotionParams,
   SpinnerProps,
   SpinnerSlots,
   SpinnerState,

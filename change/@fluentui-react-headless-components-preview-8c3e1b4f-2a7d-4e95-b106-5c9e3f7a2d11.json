@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: omit spinnerMotion from headless SpinnerSlots",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "patch"
+}
