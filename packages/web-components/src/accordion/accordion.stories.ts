@@ -49,3 +49,36 @@ export const SingleMode: Story = {
     expandmode: AccordionExpandMode.single,
   },
 };
+
+export const Nested: Story = {
+  render: renderComponent(html`
+    <fluent-accordion>
+      <fluent-accordion-item>
+        <span slot="heading">Accordion Header 1</span>
+        Accordion Panel 1
+        <fluent-accordion>
+          <fluent-accordion-item>
+            <span slot="heading">Nested Header 1</span>
+            Nested Panel 1
+          </fluent-accordion-item>
+          <fluent-accordion-item>
+            <span slot="heading">Nested Header 2</span>
+            Nested Panel 2
+          </fluent-accordion-item>
+          <fluent-accordion-item>
+            <span slot="heading">Nested Header 3</span>
+            Nested Panel 3
+          </fluent-accordion-item>
+        </fluent-accordion>
+      </fluent-accordion-item>
+      <fluent-accordion-item>
+        <span slot="heading">Accordion Header 2</span>
+        Accordion Panel 2
+      </fluent-accordion-item>
+      <fluent-accordion-item>
+        <span slot="heading">Accordion Header 3</span>
+        Accordion Panel 3
+      </fluent-accordion-item>
+    </fluent-accordion>
+  `),
+};

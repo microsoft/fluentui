@@ -191,6 +191,11 @@ export class Accordion extends FASTElement {
   private expandedChangedHandler: EventListener = (evt: Event): void => {
     const item = evt.target as HTMLElement;
 
+    // A click on an item of a nested accordion bubbles through this accordion's item too.
+    if (evt.composedPath().find(node => node instanceof Accordion) !== this) {
+      return;
+    }
+
     if (isAccordionItem(item)) {
       if (!this.isSingleExpandMode()) {
         item.expanded = !item.expanded;
