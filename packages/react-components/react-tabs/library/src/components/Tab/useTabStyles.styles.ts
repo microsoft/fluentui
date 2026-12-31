@@ -466,6 +466,11 @@ const useActiveIndicatorStyles = makeStyles({
     '::after': {
       backgroundColor: tokens.colorNeutralForegroundDisabled,
     },
+    '@media (forced-colors: active)': {
+      '::after': {
+        backgroundColor: 'GrayText',
+      },
+    },
   },
   smallHorizontal: {
     '::after': {

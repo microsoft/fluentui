@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: the indicator of a selected disabled Tab is visible with forced colors",
+  "packageName": "@fluentui/react-tabs",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
