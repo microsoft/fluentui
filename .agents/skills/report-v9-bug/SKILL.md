@@ -121,7 +121,7 @@ Do not reuse numbers from another report or infer failure because commands succe
 State the latter two neutrally in the draft; do not manufacture a failure or close an issue.
 No video is better than a video falsely presented as evidence.
 
-Record only the minimal public example, normally 10-30 seconds, with a readable viewport.
+Record only the minimal public example in a video no longer than 30 seconds, with a readable viewport.
 Show the starting state, input and moment of failure. Include a visible pointer or an
 emulated-finger dot following the actual input coordinates, and an on-screen key indicator
 for every key pressed (including modifiers). If no keys are used, say so. Indicators
