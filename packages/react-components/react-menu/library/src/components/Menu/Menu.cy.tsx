@@ -454,8 +454,16 @@ describe('Menu', () => {
         <input type="text" />
       </>,
     );
-    cy.get(menuTriggerSelector).click().get(menuSelector).should('exist').get('input').realClick();
+    cy.get(menuTriggerSelector)
+      .click()
+      .get(menuSelector)
+      .should('be.visible')
+      .get(menuItemSelector)
+      .should('be.focused')
+      .get('input')
+      .realClick();
 
+    cy.get(menuSelector).should('not.exist');
     cy.get('input').should('be.focused');
   });
 
