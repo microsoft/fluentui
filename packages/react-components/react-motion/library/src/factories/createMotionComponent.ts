@@ -117,8 +117,7 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
       params,
       replayKey,
     });
-    const isSkipped = React.useCallback(() => skipMotions, [skipMotions]);
-    const handleRef = useMotionImperativeRef(imperativeRef, imperativeStateRef, isSkipped);
+    const handleRef = useMotionImperativeRef(imperativeRef, imperativeStateRef, skipMotions);
 
     const loopingVariantsRef = React.useRef<{ normal: boolean; reduced: boolean }>({
       normal: false,

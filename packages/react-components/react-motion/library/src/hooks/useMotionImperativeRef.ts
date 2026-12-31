@@ -1,5 +1,6 @@
 'use client';
 
+import { useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import * as React from 'react';
 import type { AnimationHandle, MotionImperativeRef } from '../types';
 
@@ -12,10 +13,17 @@ export function useMotionImperativeRef(
   imperativeRef: React.Ref<MotionImperativeRef | undefined> | undefined,
   // eslint-disable-next-line @typescript-eslint/no-deprecated
   stateRef?: React.MutableRefObject<MotionImperativeState>,
-  isSkipped?: () => boolean,
+  isSkipped = false,
   // eslint-disable-next-line @typescript-eslint/no-deprecated
 ): React.MutableRefObject<AnimationHandle | undefined> {
   const animationRef = React.useRef<AnimationHandle | undefined>(undefined);
+  const isSkippedRef = React.useRef(isSkipped);
+
+  // Sync before useImperativeHandle so callback refs and cached API handles
+  // both observe the committed render's skip state.
+  useIsomorphicLayoutEffect(() => {
+    isSkippedRef.current = isSkipped;
+  }, [isSkipped]);
 
   React.useImperativeHandle(imperativeRef, () => ({
     setPlayState: state => {
@@ -23,7 +31,7 @@ export function useMotionImperativeRef(
         stateRef.current.playState = state;
       }
 
-      if (isSkipped?.()) {
+      if (isSkippedRef.current) {
         return;
       }
 
@@ -43,7 +51,7 @@ export function useMotionImperativeRef(
         stateRef.current.playbackRate = rate;
       }
 
-      if (isSkipped?.()) {
+      if (isSkippedRef.current) {
         return;
       }
 

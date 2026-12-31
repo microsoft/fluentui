@@ -55,9 +55,11 @@ describe('useMotionImperativeRef', () => {
 
     const imperativeRef = React.createRef<MotionImperativeRef>();
     const stateRef = { current: {} as { playState?: 'running' | 'paused'; playbackRate?: number } };
-    let skipped = true;
 
-    const { result } = renderHook(() => useMotionImperativeRef(imperativeRef, stateRef, () => skipped));
+    const { result, rerender } = renderHook(
+      ({ skipped }: { skipped: boolean }) => useMotionImperativeRef(imperativeRef, stateRef, skipped),
+      { initialProps: { skipped: true } },
+    );
     result.current.current = animationMock;
 
     imperativeRef.current?.setPlayState('running');
@@ -66,12 +68,48 @@ describe('useMotionImperativeRef', () => {
     expect(animationMock.play).not.toHaveBeenCalled();
     expect(setPlaybackRate).not.toHaveBeenCalled();
 
-    skipped = false;
+    rerender({ skipped: false });
     imperativeRef.current?.setPlayState('paused');
     imperativeRef.current?.setPlaybackRate(0.25);
     expect(stateRef.current).toEqual({ playState: 'paused', playbackRate: 0.25 });
     expect(animationMock.pause).toHaveBeenCalledTimes(1);
     expect(setPlaybackRate).toHaveBeenCalledWith(0.25);
+  });
+
+  it('applies updated skip state even through a previously cached imperative handle', () => {
+    const animationMock = {
+      play: jest.fn(),
+      pause: jest.fn(),
+    } as Partial<AnimationHandle> as AnimationHandle;
+
+    const setPlaybackRate = jest.fn();
+    Object.defineProperty(animationMock, 'playbackRate', {
+      set: setPlaybackRate,
+    });
+
+    const imperativeRef = React.createRef<MotionImperativeRef>();
+    const stateRef = { current: {} as { playState?: 'running' | 'paused'; playbackRate?: number } };
+
+    const { result, rerender } = renderHook(
+      ({ skipped }: { skipped: boolean }) => useMotionImperativeRef(imperativeRef, stateRef, skipped),
+      { initialProps: { skipped: false } },
+    );
+    result.current.current = animationMock;
+
+    const cachedApi = imperativeRef.current;
+    expect(cachedApi).toBeDefined();
+
+    rerender({ skipped: true });
+    cachedApi?.setPlayState('running');
+    cachedApi?.setPlaybackRate(0.5);
+    expect(animationMock.play).not.toHaveBeenCalled();
+    expect(setPlaybackRate).not.toHaveBeenCalled();
+    expect(stateRef.current).toEqual({ playState: 'running', playbackRate: 0.5 });
+
+    rerender({ skipped: false });
+    cachedApi?.setPlayState('running');
+    expect(setPlaybackRate).toHaveBeenCalledWith(0.5);
+    expect(animationMock.play).toHaveBeenCalledTimes(1);
   });
 
   it('applies a saved playbackRate before play() when resuming after skip without recreating the handle', () => {
@@ -92,15 +130,17 @@ describe('useMotionImperativeRef', () => {
 
     const imperativeRef = React.createRef<MotionImperativeRef>();
     const stateRef = { current: {} as { playState?: 'running' | 'paused'; playbackRate?: number } };
-    let skipped = true;
 
-    const { result } = renderHook(() => useMotionImperativeRef(imperativeRef, stateRef, () => skipped));
+    const { result, rerender } = renderHook(
+      ({ skipped }: { skipped: boolean }) => useMotionImperativeRef(imperativeRef, stateRef, skipped),
+      { initialProps: { skipped: true } },
+    );
     result.current.current = animationMock;
 
     imperativeRef.current?.setPlaybackRate(0.25);
     expect(callOrder).toEqual([]);
 
-    skipped = false;
+    rerender({ skipped: false });
     imperativeRef.current?.setPlayState('running');
     expect(callOrder).toEqual(['rate=0.25', 'play']);
   });
