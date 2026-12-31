@@ -12,9 +12,162 @@ import { useChildElement } from '../utils/useChildElement';
 import type { AtomMotion, AtomMotionFn, MotionParam, MotionImperativeRef, AnimationHandle } from '../types';
 import { useMotionBehaviourContext } from '../contexts/MotionBehaviourContext';
 
-function hasInfiniteAtom(atoms: AtomMotion | AtomMotion[]): boolean {
-  const list = Array.isArray(atoms) ? atoms : [atoms];
-  return list.some(atom => atom.iterations === Infinity || atom.reducedMotion?.iterations === Infinity);
+function isLoopingAtom(atom: AtomMotion): boolean {
+  return atom.iterations === Infinity || atom.reducedMotion?.iterations === Infinity;
+}
+
+function areParamsEqual<T extends Record<string, MotionParam>>(a: T, b: T): boolean {
+  const aKeys = Object.keys(a);
+  const bKeys = Object.keys(b);
+  if (aKeys.length !== bKeys.length) {
+    return false;
+  }
+
+  for (const key of aKeys) {
+    if (a[key] !== b[key]) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+type LoopingCompositeHandle = AnimationHandle & {
+  rewireLooping: (nextLooping: AnimationHandle | undefined) => void;
+};
+
+/**
+ * Wraps optional finite atoms and dynamically replaceable looping atoms behind a single
+ * AnimationHandle so looping atoms can be reconfigured (on reduced-motion or param changes)
+ * without cancelling or restarting sibling finite atoms.
+ */
+function createLoopingCompositeHandle(
+  finiteHandle: AnimationHandle | undefined,
+  getLoopingHandle: () => AnimationHandle | undefined,
+): LoopingCompositeHandle {
+  const getHandles = (): AnimationHandle[] => {
+    const handles: AnimationHandle[] = [];
+    if (finiteHandle) {
+      handles.push(finiteHandle);
+    }
+    const looping = getLoopingHandle();
+    if (looping) {
+      handles.push(looping);
+    }
+    return handles;
+  };
+
+  let endCallbacks: { onfinish: () => void; oncancel: () => void } | undefined;
+  let finiteDone = !finiteHandle;
+  let loopingDone = !getLoopingHandle();
+  let ended = false;
+
+  const notifyFinishIfDone = () => {
+    if (!ended && finiteDone && loopingDone) {
+      ended = true;
+      endCallbacks?.onfinish();
+    }
+  };
+
+  const notifyCancel = () => {
+    if (!ended) {
+      ended = true;
+      endCallbacks?.oncancel();
+    }
+  };
+
+  const wireLoopingCallbacks = (looping: AnimationHandle | undefined) => {
+    if (!endCallbacks) {
+      loopingDone = !looping;
+      return;
+    }
+
+    if (!looping) {
+      loopingDone = true;
+      notifyFinishIfDone();
+      return;
+    }
+
+    ended = false;
+    loopingDone = false;
+    looping.setMotionEndCallbacks(
+      () => {
+        if (getLoopingHandle() === looping) {
+          loopingDone = true;
+          notifyFinishIfDone();
+        }
+      },
+      () => {
+        if (getLoopingHandle() === looping) {
+          notifyCancel();
+        }
+      },
+    );
+  };
+
+  return {
+    set playbackRate(rate: number) {
+      getHandles().forEach(handle => {
+        handle.playbackRate = rate;
+      });
+    },
+    setMotionEndCallbacks(onfinish: () => void, oncancel: () => void) {
+      endCallbacks = { onfinish, oncancel };
+      ended = false;
+      finiteDone = !finiteHandle;
+      loopingDone = !getLoopingHandle();
+
+      if (finiteHandle) {
+        finiteHandle.setMotionEndCallbacks(
+          () => {
+            finiteDone = true;
+            notifyFinishIfDone();
+          },
+          () => {
+            notifyCancel();
+          },
+        );
+      }
+
+      wireLoopingCallbacks(getLoopingHandle());
+    },
+    rewireLooping(nextLooping: AnimationHandle | undefined) {
+      wireLoopingCallbacks(nextLooping);
+    },
+    isRunning() {
+      return getHandles().some(handle => handle.isRunning());
+    },
+    dispose() {
+      getHandles().forEach(handle => {
+        handle.dispose();
+      });
+    },
+    cancel() {
+      getHandles().forEach(handle => {
+        handle.cancel();
+      });
+    },
+    pause() {
+      getHandles().forEach(handle => {
+        handle.pause();
+      });
+    },
+    play() {
+      getHandles().forEach(handle => {
+        handle.play();
+      });
+    },
+    finish() {
+      getHandles().forEach(handle => {
+        handle.finish();
+      });
+    },
+    reverse() {
+      getHandles().forEach(handle => {
+        handle.reverse();
+      });
+    },
+  };
 }
 
 /**
@@ -115,7 +268,10 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
     const handleRef = useMotionImperativeRef(imperativeRef, imperativeStateRef);
     const isInitialRender = React.useRef(true);
     const isLoopingRef = React.useRef(false);
+    const loopingHandleRef = React.useRef<AnimationHandle | undefined>(undefined);
+    const compositeHandleRef = React.useRef<LoopingCompositeHandle | undefined>(undefined);
     const [reducedMotionEpoch, setReducedMotionEpoch] = React.useState(0);
+    const lastReducedMotionEpochRef = React.useRef(0);
     const skipMotions = useMotionBehaviourContext() === 'skip';
     const optionsRef = React.useRef<{ skipMotions: boolean; params: MotionParams }>({
       skipMotions,
@@ -141,6 +297,17 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
       onMotionCancelProp?.(null);
     });
 
+    const applyImperativeState = React.useCallback((handle: AnimationHandle) => {
+      if (!optionsRef.current.skipMotions) {
+        if (imperativeStateRef.current.playbackRate !== undefined) {
+          handle.playbackRate = imperativeStateRef.current.playbackRate;
+        }
+        if (imperativeStateRef.current.playState === 'paused') {
+          handle.pause();
+        }
+      }
+    }, []);
+
     // Stable callback (all deps are refs or useEventCallback) that activates a handle for a new playback cycle.
     //
     // TODO: consider moving the cancel+play+rewire sequence into a handle.replay() method on AnimationHandle,
@@ -160,10 +327,55 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
       [handleRef, onMotionStart, onMotionFinish, onMotionCancel],
     );
 
+    const reconfigureLooping = React.useCallback(() => {
+      const element = childRef.current;
+      const compositeHandle = compositeHandleRef.current;
+      if (!element || !compositeHandle) {
+        return;
+      }
+
+      const prevLooping = loopingHandleRef.current;
+      loopingHandleRef.current = undefined;
+      prevLooping?.cancel();
+
+      const atoms = typeof value === 'function' ? value({ element, ...optionsRef.current.params }) : value;
+      const atomList = Array.isArray(atoms) ? atoms : [atoms];
+      const nextLoopingAtoms = atomList.filter(isLoopingAtom);
+
+      if (nextLoopingAtoms.length === 0) {
+        compositeHandle.rewireLooping(undefined);
+        return;
+      }
+
+      const nextLooping = animateAtoms(element, nextLoopingAtoms, { isReducedMotion: isReducedMotion() });
+      loopingHandleRef.current = nextLooping;
+      compositeHandle.rewireLooping(nextLooping);
+
+      if (optionsRef.current.skipMotions) {
+        nextLooping.finish();
+      } else {
+        applyImperativeState(nextLooping);
+      }
+    }, [animateAtoms, applyImperativeState, childRef, isReducedMotion]);
+
     useIsomorphicLayoutEffect(() => {
       // Heads up!
-      // We store the params in a ref to avoid re-rendering the component when the params change.
+      // We store the params in a ref to avoid restarting finite animations when params change.
+      // Looping atoms reconfigure in place when reduced motion or params change, preserving DOM and imperative state.
+      const prevParams = optionsRef.current.params;
       optionsRef.current = { skipMotions, params };
+
+      if (isInitialRender.current || !isLoopingRef.current) {
+        lastReducedMotionEpochRef.current = reducedMotionEpoch;
+        return;
+      }
+
+      const reducedMotionChanged = lastReducedMotionEpochRef.current !== reducedMotionEpoch;
+      lastReducedMotionEpochRef.current = reducedMotionEpoch;
+
+      if (reducedMotionChanged || !areParamsEqual(prevParams, params)) {
+        reconfigureLooping();
+      }
     });
 
     useIsomorphicLayoutEffect(() => {
@@ -171,26 +383,47 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
 
       if (element) {
         const atoms = typeof value === 'function' ? value({ element, ...optionsRef.current.params }) : value;
-        isLoopingRef.current = hasInfiniteAtom(atoms);
+        const atomList = Array.isArray(atoms) ? atoms : [atoms];
+        const finiteAtoms = atomList.filter(atom => !isLoopingAtom(atom));
+        const loopingAtoms = atomList.filter(isLoopingAtom);
+        const reduced = isReducedMotion();
 
-        const handle = animateAtoms(element, atoms, { isReducedMotion: isReducedMotion() });
-        handleRef.current = handle;
-        activateAnimationHandle(handle);
+        if (loopingAtoms.length === 0) {
+          isLoopingRef.current = false;
+          loopingHandleRef.current = undefined;
+          compositeHandleRef.current = undefined;
 
-        if (!optionsRef.current.skipMotions) {
-          if (imperativeStateRef.current.playbackRate !== undefined) {
-            handle.playbackRate = imperativeStateRef.current.playbackRate;
-          }
-          if (imperativeStateRef.current.playState === 'paused') {
-            handle.pause();
-          }
+          const handle = animateAtoms(element, atoms, { isReducedMotion: reduced });
+          handleRef.current = handle;
+          activateAnimationHandle(handle);
+          applyImperativeState(handle);
+
+          return () => {
+            handle.cancel();
+          };
         }
 
+        isLoopingRef.current = true;
+        const finiteHandle =
+          finiteAtoms.length > 0 ? animateAtoms(element, finiteAtoms, { isReducedMotion: reduced }) : undefined;
+        const loopingHandle = animateAtoms(element, loopingAtoms, { isReducedMotion: reduced });
+        loopingHandleRef.current = loopingHandle;
+
+        const compositeHandle = createLoopingCompositeHandle(finiteHandle, () => loopingHandleRef.current);
+        compositeHandleRef.current = compositeHandle;
+        handleRef.current = compositeHandle;
+        activateAnimationHandle(compositeHandle);
+        applyImperativeState(compositeHandle);
+
         return () => {
-          handle.cancel();
+          const activeLooping = loopingHandleRef.current;
+          loopingHandleRef.current = undefined;
+          compositeHandleRef.current = undefined;
+          finiteHandle?.cancel();
+          activeLooping?.cancel();
         };
       }
-    }, [animateAtoms, childRef, handleRef, isReducedMotion, activateAnimationHandle, reducedMotionEpoch]);
+    }, [animateAtoms, applyImperativeState, childRef, handleRef, isReducedMotion, activateAnimationHandle]);
 
     // Skips initial mount; on replayKey changes, reuses existing Animation objects via cancel+play
     // rather than recreating them, preserving DOM continuity.
@@ -201,6 +434,7 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
 
       const handle = handleRef.current;
       if (handle) {
+        imperativeStateRef.current.playState = 'running';
         handle.cancel();
         handle.play();
         activateAnimationHandle(handle);

@@ -715,5 +715,58 @@ describe('useAnimateAtoms', () => {
 
       expect(() => handle.cancel()).not.toThrow();
     });
+
+    it('makes default reduced motion finite (1 iteration) for infinite atoms without a reducedMotion override', () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+      const animateMock = jest.fn().mockReturnValue({ persist: jest.fn() });
+      const element = { animate: animateMock } as unknown as HTMLElement;
+
+      result.current(
+        element,
+        {
+          keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }],
+          duration: 1500,
+          iterations: Infinity,
+        },
+        { isReducedMotion: true },
+      );
+
+      expect(animateMock).toHaveBeenCalledWith(
+        [{ rotate: '0deg' }, { rotate: '360deg' }],
+        expect.objectContaining({
+          fill: 'forwards',
+          duration: 1,
+          iterations: 1,
+        }),
+      );
+    });
+
+    it('preserves iterations: Infinity when an infinite atom provides an explicit reducedMotion override', () => {
+      const { result } = renderHook(() => useAnimateAtoms());
+      const animateMock = jest.fn().mockReturnValue({ persist: jest.fn() });
+      const element = { animate: animateMock } as unknown as HTMLElement;
+
+      result.current(
+        element,
+        {
+          keyframes: [{ rotate: '0deg' }, { rotate: '360deg' }],
+          duration: 1500,
+          iterations: Infinity,
+          reducedMotion: {
+            duration: 1800,
+          },
+        },
+        { isReducedMotion: true },
+      );
+
+      expect(animateMock).toHaveBeenCalledWith(
+        [{ rotate: '0deg' }, { rotate: '360deg' }],
+        expect.objectContaining({
+          fill: 'forwards',
+          duration: 1800,
+          iterations: Infinity,
+        }),
+      );
+    });
   });
 });

@@ -160,10 +160,17 @@ function useAnimateAtomsInSupportedEnvironment() {
       const entries = atoms
         .map(motion => {
           // Grab the custom reduced motion definition if it exists, or fall back to the default reduced motion.
-          const { keyframes: motionKeyframes, reducedMotion = DEFAULT_REDUCED_MOTION_ATOM, target, ...params } = motion;
+          // Infinite atoms without an explicit reducedMotion override become finite (1 iteration) so default
+          // reduced motion stops the loop instead of spinning at 1 ms per cycle.
+          const { keyframes: motionKeyframes, reducedMotion, target, ...params } = motion;
           const targetElement = target ?? element;
+          const defaultReducedMotion: NonNullable<AtomMotion['reducedMotion']> =
+            params.iterations === Infinity
+              ? { ...DEFAULT_REDUCED_MOTION_ATOM, iterations: 1 }
+              : DEFAULT_REDUCED_MOTION_ATOM;
           // Grab the reduced motion keyframes if they exist, or fall back to the regular keyframes.
-          const { keyframes: reducedMotionKeyframes = motionKeyframes, ...reducedMotionParams } = reducedMotion;
+          const { keyframes: reducedMotionKeyframes = motionKeyframes, ...reducedMotionParams } =
+            reducedMotion ?? defaultReducedMotion;
 
           const animationKeyframes: Keyframe[] = isReducedMotion ? reducedMotionKeyframes : motionKeyframes;
           const animationParams: KeyframeEffectOptions = {
@@ -217,13 +224,15 @@ function useAnimateAtomsInSupportedEnvironment() {
  */
 function useAnimateAtomsInTestEnvironment() {
   const [count, setCount] = React.useState(0);
-  const callbackRef = React.useRef<() => void>(undefined);
+  const callbacksRef = React.useRef<Array<() => void>>([]);
 
   const realAnimateAtoms = useAnimateAtomsInSupportedEnvironment();
 
   React.useEffect(() => {
     if (count > 0) {
-      callbackRef.current?.();
+      const callbacks = callbacksRef.current;
+      callbacksRef.current = [];
+      callbacks.forEach(cb => cb());
     }
   }, [count]);
 
@@ -247,7 +256,7 @@ function useAnimateAtomsInTestEnvironment() {
 
       return {
         setMotionEndCallbacks(onfinish: () => void) {
-          callbackRef.current = onfinish;
+          callbacksRef.current.push(onfinish);
           setCount(v => v + 1);
         },
 
