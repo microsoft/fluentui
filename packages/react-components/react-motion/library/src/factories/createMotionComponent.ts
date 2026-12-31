@@ -4,7 +4,7 @@ import type { JSXElement } from '@fluentui/react-utilities';
 import { useEventCallback, useIsomorphicLayoutEffect } from '@fluentui/react-utilities';
 import * as React from 'react';
 
-import { hasInfiniteAtom, useAnimateAtoms } from '../hooks/useAnimateAtoms';
+import { hasInfiniteAtomInMode, useAnimateAtoms } from '../hooks/useAnimateAtoms';
 import { useMotionImperativeRef } from '../hooks/useMotionImperativeRef';
 import type { MotionImperativeState } from '../hooks/useMotionImperativeRef';
 import { useIsReducedMotion } from '../hooks/useIsReducedMotion';
@@ -120,7 +120,10 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
     const isSkipped = React.useCallback(() => skipMotions, [skipMotions]);
     const handleRef = useMotionImperativeRef(imperativeRef, imperativeStateRef, isSkipped);
 
-    const isLoopingRef = React.useRef(false);
+    const loopingVariantsRef = React.useRef<{ normal: boolean; reduced: boolean }>({
+      normal: false,
+      reduced: false,
+    });
     const activeCycleIdRef = React.useRef(0);
     const lastRunWasSkippedRef = React.useRef(skipMotions);
     const appliedReplayKeyRef = React.useRef<MotionComponentProps['replayKey']>(replayKey);
@@ -139,7 +142,7 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
       // Skip scheduling an extra reconfigure commit when `replayKey` already changed in this commit;
       // the playback effect will run in this same commit and read the updated `isReducedMotion()`.
       if (
-        isLoopingRef.current &&
+        (loopingVariantsRef.current.normal || loopingVariantsRef.current.reduced) &&
         !optionsRef.current.skipMotions &&
         Object.is(optionsRef.current.replayKey, appliedReplayKeyRef.current)
       ) {
@@ -167,7 +170,10 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
       if (element) {
         const cycleId = ++activeCycleIdRef.current;
         const atoms = typeof value === 'function' ? value({ element, ...optionsRef.current.params }) : value;
-        isLoopingRef.current = hasInfiniteAtom(atoms);
+        loopingVariantsRef.current = {
+          normal: hasInfiniteAtomInMode(atoms, false),
+          reduced: hasInfiniteAtomInMode(atoms, true),
+        };
 
         const handle = animateAtoms(element, atoms, { isReducedMotion: isReducedMotion() });
         handleRef.current = handle;
@@ -228,11 +234,14 @@ export function createMotionComponent<MotionParams extends Record<string, Motion
         }
       } else if (lastRunWasSkippedRef.current) {
         lastRunWasSkippedRef.current = false;
-        if (isLoopingRef.current) {
+        const isCurrentVariantInfinite = isReducedMotion()
+          ? loopingVariantsRef.current.reduced
+          : loopingVariantsRef.current.normal;
+        if (isCurrentVariantInfinite) {
           setReconfigureEpoch(epoch => epoch + 1);
         }
       }
-    }, [handleRef, skipMotions]);
+    }, [handleRef, isReducedMotion, skipMotions]);
 
     return child;
   };

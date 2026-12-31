@@ -260,7 +260,7 @@ describe('createPresenceComponent', () => {
         expect(play).not.toHaveBeenCalled();
         expect(currentRate).toBe(1);
 
-        // Once skip is removed, imperative controls work again
+        // Once skip is removed, the saved playbackRate from while skipped is applied on play()
         rerender(
           <MotionBehaviourProvider value="default">
             <InfinitePresence visible appear imperativeRef={imperativeRef}>
@@ -269,10 +269,72 @@ describe('createPresenceComponent', () => {
           </MotionBehaviourProvider>,
         );
 
-        imperativeRef.current?.setPlaybackRate(0.5);
         imperativeRef.current?.setPlayState('running');
         expect(currentRate).toBe(0.5);
         expect(play).toHaveBeenCalledTimes(1);
+      });
+
+      it('finishes an active presence exit animation when MotionBehaviourProvider switches from default to skip', async () => {
+        const onMotionFinish = jest.fn();
+        const TestPresence = createPresenceComponent(motion);
+        let onFinishCb: (() => void) | null = null;
+        const finish = jest.fn(() => {
+          onFinishCb?.();
+        });
+        const animateMock = jest.fn().mockImplementation(() => ({
+          cancel: jest.fn(),
+          persist: jest.fn(),
+          finish,
+          pause: jest.fn(),
+          play: jest.fn(),
+          set onfinish(fn: (() => void) | null) {
+            onFinishCb = fn;
+          },
+          get onfinish() {
+            return onFinishCb;
+          },
+          oncancel: null,
+        }));
+        const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+          React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+          return <div>ActivePresenceExit</div>;
+        });
+
+        const { queryByText, rerender } = render(
+          <MotionBehaviourProvider value="default">
+            <TestPresence visible unmountOnExit onMotionFinish={onMotionFinish}>
+              <ElementMock />
+            </TestPresence>
+          </MotionBehaviourProvider>,
+        );
+
+        // Start exit animation under default behaviour (remains mounted while exit is running)
+        rerender(
+          <MotionBehaviourProvider value="default">
+            <TestPresence visible={false} unmountOnExit onMotionFinish={onMotionFinish}>
+              <ElementMock />
+            </TestPresence>
+          </MotionBehaviourProvider>,
+        );
+
+        expect(queryByText('ActivePresenceExit')).toBeTruthy();
+        expect(onMotionFinish).not.toHaveBeenCalled();
+
+        // Switching provider to skip finishes the in-flight exit animation and unmounts cleanly
+        await act(async () => {
+          rerender(
+            <MotionBehaviourProvider value="skip">
+              <TestPresence visible={false} unmountOnExit onMotionFinish={onMotionFinish}>
+                <ElementMock />
+              </TestPresence>
+            </MotionBehaviourProvider>,
+          );
+          await new Promise<void>(process.nextTick);
+        });
+
+        expect(finish).toHaveBeenCalled();
+        expect(onMotionFinish).toHaveBeenCalledWith(null, { direction: 'exit' });
+        expect(queryByText('ActivePresenceExit')).toBeNull();
       });
     });
   });

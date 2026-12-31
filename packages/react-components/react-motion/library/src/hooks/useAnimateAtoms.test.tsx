@@ -301,6 +301,17 @@ describe('useAnimateAtoms', () => {
           { isReducedMotion: false },
         );
         expect(finiteDiv.style.opacity).toBe('1');
+
+        // Finite motion still applies the final-keyframe fallback when animate() returns null/undefined
+        const nullAnimDiv = document.createElement('div');
+        (nullAnimDiv as unknown as { animate: jest.Mock }).animate = jest.fn().mockReturnValue(null);
+
+        result.current(
+          nullAnimDiv,
+          { keyframes: [{ opacity: 1 }, { opacity: 0 }], duration: 200, fill: 'forwards' },
+          { isReducedMotion: false },
+        );
+        expect(nullAnimDiv.style.opacity).toBe('0');
       } finally {
         (window as unknown as { Animation?: unknown }).Animation = originalAnimation;
       }

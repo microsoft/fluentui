@@ -1404,4 +1404,58 @@ describe('createMotionComponent', () => {
     expect(created[2].playbackRate).toBe(-1);
     expect(created[2].pause).toHaveBeenCalledTimes(1);
   });
+
+  it('does not restart a finite active variant on skip -> default even when the inactive variant is infinite', () => {
+    const MixedVariantAtom = createMotionComponent({
+      keyframes: [{ opacity: 0 }, { opacity: 1 }],
+      duration: 200,
+      reducedMotion: {
+        keyframes: [{ opacity: 0.4 }, { opacity: 0.8 }],
+        duration: 2000,
+        iterations: Infinity,
+      },
+    });
+
+    const animateMock = jest.fn().mockImplementation(() => ({
+      persist: jest.fn(),
+      cancel: jest.fn(),
+      finish: jest.fn(),
+      play: jest.fn(),
+      pause: jest.fn(),
+      playbackRate: 1,
+      onfinish: null,
+      oncancel: null,
+    }));
+    const ElementMock = React.forwardRef<{ animate: typeof animateMock }>((_props, ref) => {
+      React.useImperativeHandle(ref, () => ({ animate: animateMock }));
+      return <div>MixedVariantTarget</div>;
+    });
+
+    const { rerender } = render(
+      <MotionBehaviourProvider value="default">
+        <MixedVariantAtom>
+          <ElementMock />
+        </MixedVariantAtom>
+      </MotionBehaviourProvider>,
+    );
+    expect(animateMock).toHaveBeenCalledTimes(1);
+
+    // Toggle default -> skip -> default while in normal (finite) mode: should NOT restart
+    rerender(
+      <MotionBehaviourProvider value="skip">
+        <MixedVariantAtom>
+          <ElementMock />
+        </MixedVariantAtom>
+      </MotionBehaviourProvider>,
+    );
+    rerender(
+      <MotionBehaviourProvider value="default">
+        <MixedVariantAtom>
+          <ElementMock />
+        </MixedVariantAtom>
+      </MotionBehaviourProvider>,
+    );
+
+    expect(animateMock).toHaveBeenCalledTimes(1);
+  });
 });

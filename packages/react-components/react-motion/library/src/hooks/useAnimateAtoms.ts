@@ -21,13 +21,33 @@ export function shouldPersistEndKeyframe(fill?: FillMode): boolean {
 }
 
 /**
+ * Returns whether a motion definition includes any infinite atom in the given reduced-motion mode.
+ *
+ * @internal
+ */
+export function hasInfiniteAtomInMode(atoms: AtomMotion | AtomMotion[], isReducedMotion: boolean): boolean {
+  const list = Array.isArray(atoms) ? atoms : [atoms];
+  return list.some(atom => {
+    if (!isReducedMotion) {
+      return atom.iterations === Infinity;
+    }
+
+    if (atom.reducedMotion) {
+      return (atom.reducedMotion.iterations ?? atom.iterations) === Infinity;
+    }
+
+    // Omitting `reducedMotion` on an infinite atom uses DEFAULT_INFINITE_REDUCED_MOTION_ATOM (iterations: 1).
+    return false;
+  });
+}
+
+/**
  * Returns whether a motion definition includes any infinite atom on either its regular or reduced-motion branch.
  *
  * @internal
  */
 export function hasInfiniteAtom(atoms: AtomMotion | AtomMotion[]): boolean {
-  const list = Array.isArray(atoms) ? atoms : [atoms];
-  return list.some(atom => atom.iterations === Infinity || atom.reducedMotion?.iterations === Infinity);
+  return hasInfiniteAtomInMode(atoms, false) || hasInfiniteAtomInMode(atoms, true);
 }
 
 // A motion atom's default reduced motion is a simple 1 ms duration.
@@ -222,17 +242,15 @@ function useAnimateAtomsInSupportedEnvironment() {
             // Firefox can throw an error when calling `element.animate()`.
             // See: https://github.com/microsoft/fluentui/issues/33902
             const animation = targetElement.animate(animationKeyframes, animationParams);
-            if (!animation) {
-              return null;
-            }
-
-            const isInfinite = isInfiniteAnimation(animation, animationParams);
+            const isInfinite = animation
+              ? isInfiniteAnimation(animation, animationParams)
+              : animationParams.iterations === Infinity;
 
             if (SUPPORTS_PERSIST) {
               // Chromium browsers can return null when calling `element.animate()`.
               // Custom target shims may also return an Animation-like object without `persist()`.
               // See: https://github.com/microsoft/fluentui/issues/33902
-              if (typeof animation.persist === 'function') {
+              if (typeof animation?.persist === 'function') {
                 animation.persist();
               }
             } else if (
@@ -246,6 +264,10 @@ function useAnimateAtomsInSupportedEnvironment() {
               // clears it on reconfiguration, avoiding stale inline styles without CSS ownership tracking.
               const resultKeyframe = animationKeyframes[animationKeyframes.length - 1];
               Object.assign((targetElement as HTMLElement | SVGElement).style ?? {}, resultKeyframe);
+            }
+
+            if (!animation) {
+              return null;
             }
 
             return { animation, isInfinite } as AnimationEntry;
