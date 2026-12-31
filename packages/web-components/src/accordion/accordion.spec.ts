@@ -414,18 +414,40 @@ test.describe('Accordion', () => {
     await expect(element.first()).toHaveAttribute('data-clicks', '1');
   });
 
-  test('should expand an item that is passed on through a slot', async ({ fastPage, page }) => {
+  test('should expand an item that is passed on through a slot (CSR)', async ({ fastPage, page, innerHTML }) => {
+    const item = page.locator(AccordionItemTagName).first();
+
+    await fastPage.setTemplate('');
+
+    await page.evaluate(
+      ([tagName, innerHTML]) => {
+        const host = document.createElement('div');
+        host.attachShadow({ mode: 'open' }).innerHTML = `<${tagName}><slot></slot></${tagName}>`;
+
+        host.innerHTML = innerHTML;
+        document.body.appendChild(host);
+      },
+      [tagName, innerHTML],
+    );
+
+    await item.locator('button[part="button"]').click();
+
+    await expect(item).toHaveJSProperty('expanded', true);
+  });
+
+  test('should expand an item that is passed on through a slot (SSR)', async ({ fastPage, page, innerHTML, ssr }) => {
+    test.skip(!ssr, 'SSR only');
+
     const item = page.locator(AccordionItemTagName).first();
 
     await fastPage.setTemplate(/* html */ `
       <div id="host">
-        <${AccordionItemTagName}><span slot="heading">First</span>First content</${AccordionItemTagName}>
+        <template shadowrootmode="open">
+          <${tagName}><slot></slot></${tagName}>
+        </template>
+        ${innerHTML}
       </div>
     `);
-
-    await page.locator('#host').evaluate((node, accordion) => {
-      node.attachShadow({ mode: 'open' }).innerHTML = `<${accordion}><slot></slot></${accordion}>`;
-    }, tagName);
 
     await item.locator('button[part="button"]').click();
 
