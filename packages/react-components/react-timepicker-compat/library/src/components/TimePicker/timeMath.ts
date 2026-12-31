@@ -86,7 +86,7 @@ export function getDateEndAnchor(dateAnchor: Date, startHour: number, endHour: n
  *
  * @param dateStartAnchor - The starting Date anchor.
  * @param dateEndAnchor - The ending Date anchor.
- * @param increment - The minute increment between each Date in the resulting array.
+ * @param increment - A finite increment of at least one minute. Fractional minutes are rounded down.
  * @returns - An array of Date objects.
  *
  * @example
@@ -95,18 +95,31 @@ export function getDateEndAnchor(dateAnchor: Date, startHour: number, endHour: n
  * getTimesBetween(start, end, 15);      // Returns array with Dates [10:00, 10:15, 10:30, 10:45]
  */
 export function getTimesBetween(dateStartAnchor: Date, dateEndAnchor: Date, increment: number): Date[] {
-  if (increment <= 0) {
-    // eslint-disable-next-line no-console
-    console.error('Increment value should be a positive number.');
+  if (!Number.isFinite(increment) || increment < 1) {
+    if (process.env.NODE_ENV !== 'production') {
+      // eslint-disable-next-line no-console
+      console.error('TimePicker: increment must be a finite number of at least one minute.');
+    }
     return [];
   }
 
+  const minuteStep = Math.floor(increment);
+  // Allow a full local day, including clock rollbacks, while bounding option generation.
+  const maxOptions = 48 * 60;
   const result: Date[] = [];
 
   const startDate = new Date(dateStartAnchor);
-  while (startDate < dateEndAnchor) {
+  while (startDate < dateEndAnchor && result.length < maxOptions) {
     result.push(new Date(startDate));
-    startDate.setMinutes(startDate.getMinutes() + increment);
+    startDate.setMinutes(startDate.getMinutes() + minuteStep);
+  }
+
+  if (startDate < dateEndAnchor) {
+    if (process.env.NODE_ENV !== 'production') {
+      // eslint-disable-next-line no-console
+      console.error(`TimePicker: the time range exceeds the limit of ${maxOptions} options.`);
+    }
+    return [];
   }
 
   return result;
