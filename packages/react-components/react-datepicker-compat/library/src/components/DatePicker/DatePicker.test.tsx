@@ -121,7 +121,8 @@ describe('DatePicker', () => {
     ['2026-03-15', new Date(2026, 2, 15, 12, 0)],
     ['2026-03-15T09:30', new Date(2026, 2, 15, 9, 30)],
     ['3/15/2026', new Date(2026, 2, 15)],
-  ])('reads the typed text %s as local time', (text, expected) => {
+    ['1970-01-01T00:00Z', new Date(0)],
+  ])('reads the typed text %s', (text, expected) => {
     const onSelectDate = jest.fn();
     const ui = <DatePicker allowTextInput onSelectDate={onSelectDate} />;
     const result = render(ui);

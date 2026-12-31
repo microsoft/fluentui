@@ -101,7 +101,7 @@ const defaultParseDateFromString = (dateStr: string) => {
   // With a time it is read as local time.
   const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(dateStr);
   const date = Date.parse(isDateOnly ? `${dateStr}T12:00` : dateStr);
-  return date ? new Date(date) : null;
+  return isNaN(date) ? null : new Date(date);
 };
 
 /**
