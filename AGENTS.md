@@ -102,6 +102,7 @@ state.root.className = mergeClasses(
 | `package-info`       | `/package-info pkg`                | Quick lookup: path, deps, owner, tests, structure                         |
 | `visual-test`        | `/visual-test Name`                | Visually verify a component via Storybook + playwright-cli                |
 | `review-pr`          | `/review-pr #123`                  | Review a PR with confidence scoring and category checks                   |
+| `record-v9-pr`       | `/record-v9-pr #123`               | Prepare optional, checked v9 PR video; publish only after approval        |
 | `triage-issues`      | `/triage-issues`                   | Walk the Needs-Triage queue and recommend labels/assignee                 |
 | `dependabot-rollup`  | `/dependabot-rollup`               | Dry-run and optionally roll up at most 11 Dependabot patch/minor PRs      |
 | `assign-prs`         | `/assign-prs`                      | Assign reviewers to the team review queues by area and current load       |
