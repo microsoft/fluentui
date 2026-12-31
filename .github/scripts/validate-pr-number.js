@@ -6,14 +6,14 @@ module.exports = main;
 
 /**
  *
- * @param {Pick<import('../../scripts/triage-bot/src/types.ts').GithubScriptsParams,'github'|'context'> & {filePath:string}} options
+ * @param {Pick<import('../../scripts/triage-bot/src/types.ts').GithubScriptsParams,'github'|'context'> & {filePath:string; requireSameRepo?:boolean}} options
  * @returns {Promise<number>}
  */
 async function main(options) {
-  const { filePath, github, context } = options;
+  const { filePath, github, context, requireSameRepo = false } = options;
   const prNumber = validatePrNumber(filePath);
 
-  await validatePrIdentity({ prNumber, github, context });
+  await validatePrIdentity({ prNumber, github, context, requireSameRepo });
 
   return prNumber;
 }
@@ -48,9 +48,9 @@ function validatePrNumber(filePath) {
  * It uses `context.payload.workflow_run.repository` (not `context.repo`) because in a `workflow_run`
  * context we need to reference the repository that originated the triggering workflow run.
  *
- * @param {{prNumber: number} & Pick<import('../../scripts/triage-bot/src/types.ts').GithubScriptsParams,'github'|'context'>} options
+ * @param {{prNumber: number; requireSameRepo?: boolean} & Pick<import('../../scripts/triage-bot/src/types.ts').GithubScriptsParams,'github'|'context'>} options
  */
-async function validatePrIdentity({ prNumber, github, context }) {
+async function validatePrIdentity({ prNumber, github, context, requireSameRepo = false }) {
   const owner = context.payload.workflow_run.repository.owner.login;
   const repo = context.payload.workflow_run.repository.name;
   const expectedSha = context.payload.workflow_run.head_sha;
@@ -68,9 +68,15 @@ async function validatePrIdentity({ prNumber, github, context }) {
   }
 
   const expectedRepo = `${owner}/${repo}`;
-  if (pr.base?.repo?.full_name !== expectedRepo || pr.head?.repo?.full_name !== expectedRepo) {
+  if (pr.base?.repo?.full_name !== expectedRepo) {
     throw new Error(
-      `❌ PR #${prNumber} repository (${pr.head?.repo?.full_name}) does not match trusted repository (${expectedRepo}).`,
+      `❌ PR #${prNumber} base repository (${pr.base?.repo?.full_name}) does not match trusted repository (${expectedRepo}).`,
+    );
+  }
+
+  if (requireSameRepo && pr.head?.repo?.full_name !== expectedRepo) {
+    throw new Error(
+      `❌ PR #${prNumber} head repository (${pr.head?.repo?.full_name}) does not match trusted repository (${expectedRepo}).`,
     );
   }
 

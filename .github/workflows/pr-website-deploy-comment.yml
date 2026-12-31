@@ -51,7 +51,7 @@ jobs:
         with:
           script: |
             const run = require('./.github/scripts/validate-pr-number');
-            const result = await run({filePath:'results/pr.txt', github, context});
+            const result = await run({filePath:'results/pr.txt', github, context, requireSameRepo: true});
             return result;
           result-encoding: string
 
