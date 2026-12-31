@@ -1,6 +1,6 @@
 'use client';
 
-import { elementContains, setVirtualParent } from '@fluentui/react-utilities';
+import { elementContains, getParent, setVirtualParent } from '@fluentui/react-utilities';
 import * as React from 'react';
 
 import { toMountNodeProps } from '../../utils/toMountNodeProps';
@@ -86,6 +86,23 @@ export const usePortal_unstable = (props: PortalProps): PortalState => {
       return () => {
         setVirtualParent(mountNode, undefined);
       };
+    }
+
+    if (process.env.NODE_ENV !== 'production' && virtualParent) {
+      let node: Node | null = virtualParent;
+      while (node && !mountNode.contains(node)) {
+        node = getParent(node, { skipVirtual: true });
+      }
+
+      if (!node) {
+        // eslint-disable-next-line no-console
+        console.warn(/** #__DE-INDENT__ */ `
+          @fluentui/react-portal [usePortal]:
+          A "mountNode" contains the component that uses it, through another portal.
+          To avoid a loop, one of the portals is not linked to its parent. The parent can then treat that portal as outside, and close.
+          Omit "mountNode", use an empty element that does not wrap the component, or pass the element to "PortalMountNodeProvider" instead.
+        `);
+      }
     }
   }, [virtualParentRootRef, mountNode]);
 
