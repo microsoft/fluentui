@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: do not freeze the page when a nested portal is mounted in an element around the first one",
+  "packageName": "@fluentui/react-portal",
+  "email": "171317405+jakesalvesen@users.noreply.github.com"
+}
