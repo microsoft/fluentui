@@ -169,6 +169,8 @@ describe(`workspace-plugin`, () => {
       '{projectRoot}/eslint.{js,cjs,mjs}',
       '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
       '{workspaceRoot}/packages/eslint-plugin/src/**/*.js',
+      '{workspaceRoot}/tools/eslint-rules/**/*.ts',
+      '!{workspaceRoot}/tools/eslint-rules/**/*.spec.ts',
       '{workspaceRoot}/package.json',
       '{workspaceRoot}/packages/*/package.json',
       '!{workspaceRoot}/packages/excluded/package.json',
@@ -197,6 +199,8 @@ describe(`workspace-plugin`, () => {
           "{projectRoot}/eslint.{js,cjs,mjs}",
           "{workspaceRoot}/eslint.config.{js,cjs,mjs}",
           "{workspaceRoot}/packages/eslint-plugin/src/**/*.js",
+          "{workspaceRoot}/tools/eslint-rules/**/*.ts",
+          "!{workspaceRoot}/tools/eslint-rules/**/*.spec.ts",
           "{workspaceRoot}/package.json",
           Object {
             "externalDependencies": Array [
