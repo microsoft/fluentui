@@ -1,6 +1,6 @@
 {
   "type": "patch",
-  "comment": "fix: sanitizeJson returns a copy and does not write into the object that it gets, so plotlyInput of onSchemaChange is no longer the object of the app",
+  "comment": "fix: sanitizeJson copies plain objects and arrays and does not write into them, so plotlyInput of onSchemaChange is no longer the object of the app",
   "packageName": "@fluentui/chart-utilities",
   "email": "171317405+jakesalvesen@users.noreply.github.com"
 }

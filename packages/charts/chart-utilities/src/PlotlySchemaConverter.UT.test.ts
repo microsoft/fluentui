@@ -969,19 +969,29 @@ describe('sanitizeJson and the object that it gets', () => {
     expect(input).toEqual({ data: [{ x: ['<18'] }] });
   });
 
-  test('keeps Dates, typed arrays and prototypes, and escapes the strings of class instances', () => {
+  test('keeps typed arrays, Dates and class instances, and escapes the strings of instances in place', () => {
     class Title {
-      public text = '<b>';
+      public font = { family: '<b>' };
+      #text = 'Age';
+      public get text() {
+        return this.#text;
+      }
     }
-    const date = new Date(0);
     const values = new Float64Array([1, 2]);
+    const date = Object.assign(new Date(0), { label: '<18' });
+    const title = new Title();
+    const { font } = title;
 
-    const result = sanitizeJson({ date, values, title: new Title() });
+    const result = sanitizeJson({ values, date, title });
 
-    expect(result.date).toBe(date);
     expect(result.values).toBe(values);
-    expect(result.title).toBeInstanceOf(Title);
-    expect(result.title.text).toBe('&lt;b&gt;');
+    expect(result.date).toBe(date);
+    expect(date.getTime()).toBe(0);
+    expect(date.label).toBe('&lt;18');
+    expect(result.title).toBe(title);
+    expect(title.text).toBe('Age');
+    expect(title.font).toBe(font);
+    expect(font.family).toBe('&lt;b&gt;');
   });
 
   test('is used by mapFluentChart without writing into its input', () => {

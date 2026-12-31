@@ -174,28 +174,29 @@ export const isInvalidValue = (value: any): boolean => {
 };
 
 const MAX_DEPTH = 15;
-export const sanitizeJson = (jsonObject: any, depth: number = 0): any => {
-  if (typeof jsonObject === 'string') {
-    return jsonObject.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const sanitize = (value: any, depth: number, inPlace: boolean): any => {
+  if (typeof value === 'string') {
+    return value.replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
   if (depth > MAX_DEPTH) {
     throw new Error('Maximum json depth exceeded');
   }
-  if (Array.isArray(jsonObject)) {
-    return jsonObject.map(item => sanitizeJson(item, depth + 1));
+  // Typed arrays hold no strings
+  if (typeof value !== 'object' || value === null || isTypedArray(value)) {
+    return value;
   }
-  // Typed arrays hold no strings. An object without own keys, like a Date, has nothing to escape.
-  if (
-    typeof jsonObject !== 'object' ||
-    jsonObject === null ||
-    isTypedArray(jsonObject) ||
-    !Object.keys(jsonObject).length
-  ) {
-    return jsonObject;
-  }
-  const entries = Object.entries(jsonObject).map(([key, value]) => [key, sanitizeJson(value, depth + 1)]);
-  return Object.setPrototypeOf(Object.fromEntries(entries), Object.getPrototypeOf(jsonObject));
+  // A class instance, like a Date, is escaped in place with all that it holds.
+  // A copy would lose its private fields and internal state.
+  const isArray = Array.isArray(value);
+  const prototype = Object.getPrototypeOf(value);
+  const write = inPlace || (!isArray && prototype !== null && Object.getPrototypeOf(prototype) !== null);
+  const sanitized = isArray
+    ? value.map(item => sanitize(item, depth + 1, write))
+    : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitize(item, depth + 1, write)]));
+  return write ? Object.assign(value, sanitized) : sanitized;
 };
+
+export const sanitizeJson = (jsonObject: any, depth: number = 0): any => sanitize(jsonObject, depth, false);
 
 export function isTypedArray(a: any): boolean {
   return ArrayBuffer.isView(a) && !(a instanceof DataView);
