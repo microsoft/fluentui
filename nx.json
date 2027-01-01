@@ -20,7 +20,6 @@
       "inputs": [
         "production",
         "^production",
-        "{workspaceRoot}/tsconfig.base*.json",
         "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json",
         { "env": "FLUENT_PROD_BUILD" }
       ],
@@ -40,7 +39,12 @@
     },
     "@fluentui/workspace-plugin:build": {
       "dependsOn": ["^build"],
-      "inputs": ["production", "^production", "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json"],
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/tsconfig.base.json",
+        "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json"
+      ],
       "cache": true,
       "syncGenerators": [
         "@fluentui/workspace-plugin:export-maps-sync",
@@ -105,6 +109,7 @@
     },
     "lint": {
       "dependsOn": [
+        "^build",
         {
           "target": "build",
           "projects": "eslint-plugin-react-components"
@@ -113,6 +118,7 @@
       "cache": true,
       "inputs": [
         "default",
+        "^production",
         "^packageJson",
         "{projectRoot}/eslint.config.{js,cjs,mjs}",
         "{workspaceRoot}/eslint.config.{js,cjs,mjs}",
@@ -177,7 +183,7 @@
     "@nx/js:swc": {
       "cache": true,
       "dependsOn": ["^build"],
-      "inputs": ["production", "^production"]
+      "inputs": ["production", "^production", "{workspaceRoot}/tsconfig.base.json"]
     }
   },
   "namedInputs": {
