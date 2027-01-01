@@ -203,7 +203,7 @@ function buildWorkspaceProjectConfiguration(
   targets.format = buildFormatTarget({}, context, config);
   targets['type-check'] = buildTypeCheckTarget({}, context, config, projectRoot);
 
-  const lintTarget = buildLintTarget(projectRoot, options, context, config);
+  const lintTarget = buildLintTarget(projectRoot, config);
   if (lintTarget) {
     targets.lint = lintTarget;
   }
@@ -578,12 +578,7 @@ function buildAttwTarget(projectRoot: string, config: TaskBuilderConfig): Target
   };
 }
 
-function buildLintTarget(
-  projectRoot: string,
-  options: Required<WorkspacePluginOptions>,
-  context: CreateNodesContextV2,
-  config: TaskBuilderConfig,
-): TargetConfiguration | null {
+function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): TargetConfiguration | null {
   const hasEslintConfig =
     existsSync(join(projectRoot, 'eslint.config.js')) ||
     existsSync(join(projectRoot, 'eslint.config.cjs')) ||
@@ -603,8 +598,6 @@ function buildLintTarget(
       '{projectRoot}/eslint.config.{js,cjs,mjs}',
       '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
       '{workspaceRoot}/packages/eslint-plugin/src/**/*.js',
-      '{workspaceRoot}/packages/react-components/react-components/package.json',
-      '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
       '{workspaceRoot}/package.json',
       '{workspaceRoot}/tools/workspace-plugin/src/plugins/workspace-manifest-index.js',
       { runtime: 'node ./tools/workspace-plugin/src/plugins/workspace-manifest-index.js' },
