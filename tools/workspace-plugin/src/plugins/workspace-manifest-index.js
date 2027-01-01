@@ -30,6 +30,117 @@ function extractWorkspacePatterns(rootPkg) {
 }
 
 /**
+ * @param {string} a
+ * @param {string} b
+ * @returns {number}
+ */
+function compareCodeUnit(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * Compile a single path-segment pattern supporting `*` and `?` wildcards.
+ * Fails loudly on unsupported glob syntax (`{...}`, `[...]`, extglobs) so
+ * workspace discovery never silently approximates a pattern.
+ *
+ * @param {string} segment
+ * @returns {RegExp}
+ */
+function compileSegmentMatcher(segment) {
+  if (/[{}[\]()]/.test(segment)) {
+    throw new Error(`Unsupported glob syntax in workspace pattern segment: "${segment}"`);
+  }
+  const escaped = segment
+    .replace(/[.+^$|\\]/g, '\\$&')
+    .replace(/\*/g, '[^/]*')
+    .replace(/\?/g, '[^/]');
+  return new RegExp(`^${escaped}$`);
+}
+
+const SKIPPED_DIRS = new Set(['node_modules', '.git']);
+
+/**
+ * Resolve workspace directory patterns relative to `workspaceRoot` using bounded
+ * `fs.readdirSync` traversal (avoiding experimental `fs.globSync` warnings on Node <22.17).
+ *
+ * @param {string} workspaceRoot
+ * @param {string} pattern
+ * @param {Set<string>} out
+ */
+function collectMatchingManifests(workspaceRoot, pattern, out) {
+  const segments = pattern.split('/').filter(seg => seg.length > 0 && seg !== '.');
+
+  /**
+   * @param {string} absDir
+   * @param {string} relDir
+   * @param {number} idx
+   */
+  function walk(absDir, relDir, idx) {
+    if (idx === segments.length) {
+      const manifestAbs = path.join(absDir, 'package.json');
+      const stat = fs.statSync(manifestAbs, { throwIfNoEntry: false });
+      if (stat && stat.isFile()) {
+        out.add(relDir ? `${relDir}/package.json` : 'package.json');
+      }
+      return;
+    }
+
+    const segment = segments[idx];
+
+    if (segment === '**') {
+      // Zero directories matched by `**`
+      walk(absDir, relDir, idx + 1);
+      let subEntries;
+      try {
+        subEntries = fs.readdirSync(absDir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const entry of subEntries) {
+        if (!entry.isDirectory() || SKIPPED_DIRS.has(entry.name)) {
+          continue;
+        }
+        const nextRel = relDir ? `${relDir}/${entry.name}` : entry.name;
+        walk(path.join(absDir, entry.name), nextRel, idx);
+      }
+      return;
+    }
+
+    if (!segment.includes('*') && !segment.includes('?')) {
+      if (/[{}[\]()]/.test(segment)) {
+        throw new Error(`Unsupported glob syntax in workspace pattern segment: "${segment}"`);
+      }
+      const nextAbs = path.join(absDir, segment);
+      const stat = fs.statSync(nextAbs, { throwIfNoEntry: false });
+      if (stat && stat.isDirectory()) {
+        const nextRel = relDir ? `${relDir}/${segment}` : segment;
+        walk(nextAbs, nextRel, idx + 1);
+      }
+      return;
+    }
+
+    const matcher = compileSegmentMatcher(segment);
+    let entries;
+    try {
+      entries = fs.readdirSync(absDir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory() || SKIPPED_DIRS.has(entry.name)) {
+        continue;
+      }
+      if (matcher.test(entry.name)) {
+        const nextRel = relDir ? `${relDir}/${entry.name}` : entry.name;
+        walk(path.join(absDir, entry.name), nextRel, idx + 1);
+      }
+    }
+  }
+
+  walk(workspaceRoot, '', 0);
+}
+
+/**
  * Returns a deterministic newline-delimited index of `<relativeDir>:<packageName>`
  * for all named workspace packages matched by the root `package.json#workspaces` field.
  *
@@ -67,34 +178,39 @@ function getWorkspaceManifestIndex(workspaceRoot = process.cwd()) {
     return '';
   }
 
-  const includedGlobs = included.map(pattern => (pattern ? `${pattern}/package.json` : 'package.json'));
-  const excludedGlobs = excluded.map(pattern => (pattern ? `${pattern}/package.json` : 'package.json'));
+  /** @type {Set<string>} */
+  const excludedManifests = new Set();
+  for (const pattern of excluded) {
+    collectMatchingManifests(workspaceRoot, pattern, excludedManifests);
+  }
 
-  const excludedManifests = new Set(
-    excludedGlobs.length > 0 ? fs.globSync(excludedGlobs, { cwd: workspaceRoot }).map(toPosixPath) : [],
-  );
-  const includedManifests = new Set(fs.globSync(includedGlobs, { cwd: workspaceRoot }).map(toPosixPath));
+  /** @type {Set<string>} */
+  const includedManifests = new Set();
+  for (const pattern of included) {
+    collectMatchingManifests(workspaceRoot, pattern, includedManifests);
+  }
 
   /** @type {string[]} */
   const entries = [];
 
   for (const relativeManifest of includedManifests) {
-    if (excludedManifests.has(relativeManifest)) {
+    const normalizedManifest = toPosixPath(relativeManifest);
+    if (excludedManifests.has(normalizedManifest)) {
       continue;
     }
-    const fullPath = path.join(workspaceRoot, relativeManifest);
+    const fullPath = path.join(workspaceRoot, normalizedManifest);
     const stat = fs.statSync(fullPath, { throwIfNoEntry: false });
     if (!stat || !stat.isFile()) {
       continue;
     }
     const pkg = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
     if (typeof pkg.name === 'string' && pkg.name.length > 0) {
-      const relativeDir = path.posix.dirname(relativeManifest);
+      const relativeDir = path.posix.dirname(normalizedManifest);
       entries.push(`${relativeDir}:${pkg.name}`);
     }
   }
 
-  entries.sort();
+  entries.sort(compareCodeUnit);
   return entries.join('\n');
 }
 

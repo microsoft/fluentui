@@ -39,6 +39,52 @@ export interface EslintCommandResult {
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.cjs', '.mjs']);
 const DEFAULT_MAX_BATCH_SIZE = 5;
 const MAX_SAFE_BATCH_CONCURRENCY = 3;
+const KNOWN_EXECUTOR_KEYS = new Set([
+  'lintTargets',
+  'fix',
+  'quiet',
+  'maxWarnings',
+  'max-warnings',
+  'outputFile',
+  'output-file',
+  'format',
+  'maxBatchSize',
+  'batchConcurrency',
+  '__unparsed__',
+]);
+
+function toKebabCase(flag: string): string {
+  return flag.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+}
+
+export function getExtraEslintArgs(options: LintExecutorSchema): string[] {
+  const args: string[] = [];
+  for (const [key, value] of Object.entries(options)) {
+    if (KNOWN_EXECUTOR_KEYS.has(key) || value === undefined) {
+      continue;
+    }
+    const flagName = key.startsWith('-') ? key.replace(/^-+/, '') : toKebabCase(key);
+    if (!flagName) {
+      continue;
+    }
+    if (typeof value === 'boolean') {
+      args.push(value ? `--${flagName}` : `--no-${flagName}`);
+    } else if (Array.isArray(value)) {
+      for (const item of value) {
+        if (item !== undefined) {
+          args.push(`--${flagName}`, String(item));
+        }
+      }
+    } else {
+      args.push(`--${flagName}`, String(value));
+    }
+  }
+  return args;
+}
+
+export function hasExtraEslintOptions(options: LintExecutorSchema): boolean {
+  return getExtraEslintArgs(options).length > 0;
+}
 
 export function resolveEslintBin(workspaceRoot: string): string {
   // Invoke eslint's JS entry point directly via `process.execPath` so Windows Node 22+
@@ -107,6 +153,9 @@ export function canBatchTask(workspaceRoot: string, projectRoot: string, options
   if (Array.isArray(options.__unparsed__) && options.__unparsed__.length > 0) {
     return false;
   }
+  if (hasExtraEslintOptions(options)) {
+    return false;
+  }
   if (hasCwdSensitivePackageDir(workspaceRoot, projectRoot)) {
     return false;
   }
@@ -134,6 +183,7 @@ export function buildStandaloneEslintArgs(options: LintExecutorSchema): string[]
   if (typeof options.format === 'string' && options.format.length > 0) {
     args.push('--format', options.format);
   }
+  args.push(...getExtraEslintArgs(options));
   if (Array.isArray(options.__unparsed__) && options.__unparsed__.length > 0) {
     args.push(...options.__unparsed__);
   }
@@ -187,15 +237,16 @@ export function resolveBatchConcurrency(override?: number): number {
   const envConcurrency = process.env.FLUENT_ESLINT_BATCH_CONCURRENCY
     ? Number.parseInt(process.env.FLUENT_ESLINT_BATCH_CONCURRENCY, 10)
     : NaN;
+  // Cap simultaneous batched ESLint processes across all configuration paths to avoid
+  // memory pressure on 16 GiB CI runners.
   if (Number.isFinite(envConcurrency) && envConcurrency > 0) {
-    return Math.max(1, Math.floor(envConcurrency));
+    return Math.min(Math.max(1, Math.floor(envConcurrency)), MAX_SAFE_BATCH_CONCURRENCY);
   }
   if (typeof override === 'number' && Number.isFinite(override) && override > 0) {
-    return Math.max(1, Math.floor(override));
+    return Math.min(Math.max(1, Math.floor(override)), MAX_SAFE_BATCH_CONCURRENCY);
   }
   const nxParallel = process.env.NX_PARALLEL ? Number.parseInt(process.env.NX_PARALLEL, 10) : 3;
   const boundedParallel = Number.isFinite(nxParallel) && nxParallel > 0 ? nxParallel : 3;
-  // Cap simultaneous batched ESLint processes to avoid memory pressure on 16 GiB CI runners.
   return Math.min(boundedParallel, MAX_SAFE_BATCH_CONCURRENCY);
 }
 
@@ -325,14 +376,15 @@ export function evaluateTaskEslintResults(
 
   const maxWarnings = getMaxWarnings(task.options);
   const exceededMaxWarnings = maxWarnings !== undefined && maxWarnings >= 0 && warningCount > maxWarnings;
-  const totalProblems = errorCount + warningCount;
+  const reportedWarnings = task.options.quiet && !exceededMaxWarnings ? 0 : warningCount;
+  const totalProblems = errorCount + reportedWarnings;
 
   if (totalProblems > 0) {
     lines.push('');
     lines.push(
       `✖ ${totalProblems} ${totalProblems === 1 ? 'problem' : 'problems'} (${errorCount} ${
         errorCount === 1 ? 'error' : 'errors'
-      }, ${warningCount} ${warningCount === 1 ? 'warning' : 'warnings'})`,
+      }, ${reportedWarnings} ${reportedWarnings === 1 ? 'warning' : 'warnings'})`,
     );
   }
   if (exceededMaxWarnings) {

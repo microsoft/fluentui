@@ -82,8 +82,9 @@ function selectShardProjects(projects, options) {
     if (follower === anchor || !uniqueSet.has(follower) || !uniqueSet.has(anchor) || activeFollowers.has(follower)) {
       continue;
     }
-    // Avoid chains/cycles: only attach to an anchor that is not itself a follower.
-    if (activeFollowers.has(anchor)) {
+    // Avoid chains/cycles: only attach to an anchor that is not itself a follower,
+    // and never turn an existing anchor into a follower (which would orphan its followers).
+    if (activeFollowers.has(anchor) || followersByAnchor.has(follower)) {
       continue;
     }
     activeFollowers.add(follower);

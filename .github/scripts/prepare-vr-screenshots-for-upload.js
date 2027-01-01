@@ -7,7 +7,26 @@ const { createProjectGraphAsync } = require('@nx/devkit');
 module.exports = main;
 
 /**
- * Recursively collect sorted POSIX-relative file paths under `dirPath`.
+ * Deterministic code-unit string comparator (locale-independent).
+ *
+ * @param {string} a
+ * @param {string} b
+ * @returns {number}
+ */
+function compareCodeUnit(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * @param {string[]} files
+ * @returns {boolean}
+ */
+function hasPngFiles(files) {
+  return files.some(file => /\.png$/i.test(file));
+}
+
+/**
+ * Recursively collect globally sorted POSIX-relative file paths under `dirPath`.
  *
  * @param {string} dirPath
  * @param {string} [prefix]
@@ -16,7 +35,7 @@ module.exports = main;
 function listRelativeFiles(dirPath, prefix = '') {
   /** @type {string[]} */
   const files = [];
-  const entries = readdirSync(dirPath, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+  const entries = readdirSync(dirPath, { withFileTypes: true }).sort((a, b) => compareCodeUnit(a.name, b.name));
 
   for (const entry of entries) {
     const relPath = prefix ? posix.join(prefix, entry.name) : entry.name;
@@ -28,7 +47,7 @@ function listRelativeFiles(dirPath, prefix = '') {
     }
   }
 
-  return files;
+  return prefix ? files : files.sort(compareCodeUnit);
 }
 
 /**
@@ -66,7 +85,7 @@ async function main(options) {
     }
 
     const files = listRelativeFiles(screenshotsPath);
-    if (files.length === 0) {
+    if (!hasPngFiles(files)) {
       return acc;
     }
 
@@ -90,13 +109,14 @@ async function main(options) {
   if (partitionIndex !== undefined) {
     const totalPartitions = options.config.totalPartitions ?? 2;
     const expectedProjects = Array.isArray(options.config.expectedProjects)
-      ? Array.from(new Set(options.config.expectedProjects.filter(Boolean))).sort((a, b) => a.localeCompare(b))
+      ? Array.from(new Set(options.config.expectedProjects.filter(Boolean))).sort(compareCodeUnit)
       : [];
 
     /** @type {string[]} */
     const emptyExpectedProjects = [];
     for (const expectedProject of expectedProjects) {
-      if (!shardProjects[expectedProject] || shardProjects[expectedProject].count === 0) {
+      const entry = shardProjects[expectedProject];
+      if (!entry || !hasPngFiles(entry.files)) {
         shardProjects[expectedProject] = { files: [], count: 0 };
         emptyExpectedProjects.push(expectedProject);
       }
