@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
@@ -327,6 +327,21 @@ describe('merge-vr-screenshots', () => {
     );
     expect(() =>
       mergeVrScreenshots({ shardsDir, outputDir: join(shardsDir, 'nested-out'), expectedShards: 1 }),
+    ).toThrow(/must not equal or overlap/);
+
+    const symlinkParent = join(tempRoot, 'alias-root');
+    symlinkSync(tempRoot, symlinkParent, 'dir');
+    const symlinkShards = join(tempRoot, 'alias-shards');
+    symlinkSync(shardsDir, symlinkShards, 'dir');
+
+    expect(() => mergeVrScreenshots({ shardsDir, outputDir: symlinkShards, expectedShards: 1 })).toThrow(
+      /must not equal or overlap/,
+    );
+    expect(() =>
+      mergeVrScreenshots({ shardsDir, outputDir: join(symlinkParent, 'shards'), expectedShards: 1 }),
+    ).toThrow(/must not equal or overlap/);
+    expect(() =>
+      mergeVrScreenshots({ shardsDir, outputDir: join(symlinkShards, 'nested-out'), expectedShards: 1 }),
     ).toThrow(/must not equal or overlap/);
     expect(existsSync(sourcePng)).toBe(true);
   });
