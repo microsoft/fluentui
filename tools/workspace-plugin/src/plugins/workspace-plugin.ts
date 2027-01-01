@@ -246,7 +246,7 @@ function buildWorkspaceProjectConfiguration(
 
     // library
 
-    targets['generate-api'] = buildGenerateApiTarget(projectRoot, config);
+    targets['generate-api'] = buildGenerateApiTarget(projectRoot, context.workspaceRoot, config);
 
     const {
       exportSubpaths: userExportSubpaths,
@@ -362,7 +362,9 @@ function buildWorkspaceProjectConfiguration(
           externalDependencies: ['@swc/core', '@microsoft/api-extractor', 'typescript', 'babel-plugin-react-compiler'],
         },
       ],
-      outputs: [...targets['generate-api'].outputs!],
+      outputs: targets['generate-api'].outputs!.some(output => output.endsWith('.d.cts'))
+        ? [...targets['generate-api'].outputs!]
+        : [...targets['generate-api'].outputs!, '{projectRoot}/dist/**/*.d.cts'],
       metadata: {
         technologies: ['swc', 'typescript', 'api-extractor'],
         help: {
@@ -581,10 +583,35 @@ function resolveAssetInputGlobs(assets: BuildExecutorSchema['assets']): string[]
   return [...inputs];
 }
 
-function buildGenerateApiTarget(projectRoot: string, config: TaskBuilderConfig): TargetConfiguration {
+function buildGenerateApiTarget(
+  projectRoot: string,
+  workspaceRoot: string,
+  config: TaskBuilderConfig,
+): TargetConfiguration {
   const { hasExportSubpaths, assets, hasAssets } = resolveGenerateApiOptions(config);
   const isEsmPackage = config.packageJSON.type === 'module';
   const hasBroadDistOutputs = hasExportSubpaths || hasAssets;
+
+  const baseOutputs = hasBroadDistOutputs
+    ? [
+        '{projectRoot}/dist/**/*.d.ts',
+        ...(isEsmPackage ? ['{projectRoot}/dist/**/*.d.cts'] : []),
+        '{projectRoot}/etc/*.api.md',
+      ]
+    : [
+        `{projectRoot}/dist/index.d.ts`,
+        ...(isEsmPackage ? ['{projectRoot}/dist/index.d.cts'] : []),
+        `{projectRoot}/etc/${config.projectJSON.name}.api.md`,
+      ];
+
+  const assetOutputs = resolveAssetOutputGlobs(assets, undefined, projectRoot, workspaceRoot, baseOutputs).filter(
+    output =>
+      !(
+        hasBroadDistOutputs &&
+        output.startsWith('{projectRoot}/dist/') &&
+        (output.endsWith('.d.ts') || (isEsmPackage && output.endsWith('.d.cts')))
+      ),
+  );
 
   return {
     cache: true,
@@ -601,19 +628,9 @@ function buildGenerateApiTarget(projectRoot: string, config: TaskBuilderConfig):
       '{workspaceRoot}/scripts/api-extractor/api-extractor.*.json',
       { externalDependencies: ['@microsoft/api-extractor', 'typescript'] },
     ],
-    // When exportSubpaths or declaration assets are enabled, use broad globs for outputs
-    // — the executor resolves exact paths at runtime.
-    outputs: hasBroadDistOutputs
-      ? [
-          '{projectRoot}/dist/**/*.d.ts',
-          ...(isEsmPackage ? ['{projectRoot}/dist/**/*.d.cts'] : []),
-          '{projectRoot}/etc/*.api.md',
-        ]
-      : [
-          `{projectRoot}/dist/index.d.ts`,
-          ...(isEsmPackage ? ['{projectRoot}/dist/index.d.cts'] : []),
-          `{projectRoot}/etc/${config.projectJSON.name}.api.md`,
-        ],
+    // When exportSubpaths or declaration assets are enabled, use broad globs for dist outputs
+    // and include any declaration asset destinations resolved outside dist.
+    outputs: [...baseOutputs, ...assetOutputs],
     metadata: {
       technologies: ['typescript', 'api-extractor'],
       help: {

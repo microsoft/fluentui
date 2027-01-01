@@ -886,6 +886,7 @@ describe(`workspace-plugin`, () => {
                       "outputs": Array [
                         "{projectRoot}/dist/index.d.ts",
                         "{projectRoot}/etc/proj.api.md",
+                        "{projectRoot}/dist/**/*.d.cts",
                       ],
                     },
                     "build-js": Object {
@@ -1269,7 +1270,11 @@ describe(`workspace-plugin`, () => {
         const buildTarget = targets?.build;
         expect(buildTarget?.options?.generateApi).toEqual({ exportSubpaths: true });
         expect(buildTarget?.options?.compileJs).toBe(false);
-        expect(buildTarget?.outputs).toEqual(['{projectRoot}/dist/**/*.d.ts', '{projectRoot}/etc/*.api.md']);
+        expect(buildTarget?.outputs).toEqual([
+          '{projectRoot}/dist/**/*.d.ts',
+          '{projectRoot}/etc/*.api.md',
+          '{projectRoot}/dist/**/*.d.cts',
+        ]);
       });
 
       it('should include *.d.cts outputs for "type": "module" packages and forward declaration assets to build', async () => {
@@ -1360,10 +1365,14 @@ describe(`workspace-plugin`, () => {
         ]);
         expect(buildTarget?.executor).toBe('@fluentui/workspace-plugin:build');
         expect(buildTarget?.options?.compileJs).toBe(false);
-        expect(buildTarget?.outputs).toEqual(['{projectRoot}/dist/index.d.ts', '{projectRoot}/etc/proj.api.md']);
+        expect(buildTarget?.outputs).toEqual([
+          '{projectRoot}/dist/index.d.ts',
+          '{projectRoot}/etc/proj.api.md',
+          '{projectRoot}/dist/**/*.d.cts',
+        ]);
       });
 
-      it('should resolve workspace-relative generate-api asset inputs against workspaceRoot', async () => {
+      it('should resolve workspace-relative generate-api asset inputs and non-dist asset outputs', async () => {
         await tempFs.createFiles({
           'proj/project.json': serializeJson({
             root: 'proj',
@@ -1377,6 +1386,7 @@ describe(`workspace-plugin`, () => {
                     'shared/declarations/extra.d.ts',
                     { input: 'shared/templates', output: 'dist', glob: '*.d.ts' },
                     { input: '{projectRoot}/src/types', output: 'dist', glob: '*.d.ts' },
+                    { input: '{projectRoot}/src/unstable', output: 'unstable', glob: '*.d.ts' },
                   ],
                 },
               },
@@ -1386,18 +1396,37 @@ describe(`workspace-plugin`, () => {
             name: '@proj/proj',
             private: true,
           } satisfies Partial<PackageJson>),
+          'shared/declarations/extra.d.ts': 'export type Extra = string;',
+          'shared/templates/sub.d.ts': 'export type Sub = string;',
+          'proj/src/types/local.d.ts': 'export type Local = string;',
+          'proj/src/unstable/index.d.ts': 'export type Unstable = string;',
         });
 
         const results = await createNodesFunction(['proj/project.json'], options, context);
-        const generateApiTarget = getTargets(results)?.['generate-api'];
+        const targets = getTargets(results);
+        const generateApiTarget = targets?.['generate-api'];
 
         expect(generateApiTarget?.inputs).toEqual(
           expect.arrayContaining([
             '{workspaceRoot}/shared/declarations/extra.d.ts',
             '{workspaceRoot}/shared/templates/*.d.ts',
             '{projectRoot}/src/types/*.d.ts',
+            '{projectRoot}/src/unstable/*.d.ts',
           ]),
         );
+        expect(generateApiTarget?.outputs).toEqual([
+          '{projectRoot}/dist/**/*.d.ts',
+          '{projectRoot}/etc/*.api.md',
+          '{projectRoot}/extra.d.ts',
+          '{projectRoot}/unstable/index.d.ts',
+        ]);
+        expect(targets?.build?.outputs).toEqual([
+          '{projectRoot}/dist/**/*.d.ts',
+          '{projectRoot}/etc/*.api.md',
+          '{projectRoot}/extra.d.ts',
+          '{projectRoot}/unstable/index.d.ts',
+          '{projectRoot}/dist/**/*.d.cts',
+        ]);
       });
 
       it('should resolve configured asset destination files in build-js outputs without duplicating base outputs', async () => {
@@ -1458,7 +1487,11 @@ describe(`workspace-plugin`, () => {
           '{projectRoot}/manifest.json',
           '{projectRoot}/star.svg',
         ]);
-        expect(buildTarget?.outputs).toEqual(['{projectRoot}/dist/index.d.ts', '{projectRoot}/etc/proj.api.md']);
+        expect(buildTarget?.outputs).toEqual([
+          '{projectRoot}/dist/index.d.ts',
+          '{projectRoot}/etc/proj.api.md',
+          '{projectRoot}/dist/**/*.d.cts',
+        ]);
       });
 
       it('should include ^production and test files in cypress and playwright e2e inputs', async () => {
