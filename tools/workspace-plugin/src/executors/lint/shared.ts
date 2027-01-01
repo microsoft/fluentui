@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
 import { type LintExecutorSchema } from './schema';
@@ -293,8 +293,9 @@ export function buildStandaloneEslintArgs(options: LintExecutorSchema): string[]
   }
   const outputFile = getOutputFile(options);
   if (outputFile) {
-    // Keep relative outputFile project-relative (matching ESLint's `cwd: projectRoot` and
-    // Nx `outputs: ['{projectRoot}/{options.outputFile}']`) so multi-project runs never clobber a shared root file.
+    // Pass outputFile through verbatim so project-relative paths stay under `cwd: projectRoot`
+    // (matched by `{projectRoot}/{options.outputFile}`) and absolute paths stay intact
+    // (matched by `{options.outputFile}`).
     args.push('--output-file', outputFile);
   }
   if (typeof options.format === 'string' && options.format.length > 0) {
@@ -425,17 +426,31 @@ export function partitionBatchTasks(
   return buckets.map(b => b.tasks).filter(chunk => chunk.length > 0);
 }
 
-export function bucketEslintResultsByTask(
+function tryRealpath(targetPath: string): string {
+  try {
+    return realpathSync(targetPath);
+  } catch {
+    return resolve(targetPath);
+  }
+}
+
+export function partitionEslintResultsByTask(
   workspaceRoot: string,
   tasks: BatchTaskDescriptor[],
   eslintResults: EslintFileResult[],
-): Map<string, EslintFileResult[]> {
+): { byTask: Map<string, EslintFileResult[]>; unassigned: EslintFileResult[] } {
   const byTask = new Map<string, EslintFileResult[]>();
+  const unassigned: EslintFileResult[] = [];
   const taskMatchers = tasks.map(task => {
     byTask.set(task.taskId, []);
     const absProjectRoot = resolve(workspaceRoot, task.projectRoot);
-    const prefixes = getLintTargets(task.options).map(target => resolve(absProjectRoot, target));
-    return { taskId: task.taskId, absProjectRoot, prefixes };
+    const prefixSet = new Set<string>();
+    for (const target of getLintTargets(task.options)) {
+      const lexicalPrefix = resolve(absProjectRoot, target);
+      prefixSet.add(lexicalPrefix);
+      prefixSet.add(tryRealpath(lexicalPrefix));
+    }
+    return { taskId: task.taskId, absProjectRoot, prefixes: Array.from(prefixSet) };
   });
 
   // Match deepest project root first in case one project root ever nests inside another,
@@ -445,20 +460,35 @@ export function bucketEslintResultsByTask(
 
   for (const result of eslintResults) {
     const absFile = resolve(result.filePath);
+    const canonicalFile = tryRealpath(absFile);
+    const candidateFiles = canonicalFile === absFile ? [absFile] : [absFile, canonicalFile];
     let matchedRootLength: number | null = null;
     for (const matcher of taskMatchers) {
       if (matchedRootLength !== null && matcher.absProjectRoot.length < matchedRootLength) {
         break;
       }
-      const matched = matcher.prefixes.some(prefix => absFile === prefix || absFile.startsWith(prefix + sep));
+      const matched = matcher.prefixes.some(prefix =>
+        candidateFiles.some(file => file === prefix || file.startsWith(prefix + sep)),
+      );
       if (matched) {
         byTask.get(matcher.taskId)!.push(result);
         matchedRootLength = matcher.absProjectRoot.length;
       }
     }
+    if (matchedRootLength === null) {
+      unassigned.push(result);
+    }
   }
 
-  return byTask;
+  return { byTask, unassigned };
+}
+
+export function bucketEslintResultsByTask(
+  workspaceRoot: string,
+  tasks: BatchTaskDescriptor[],
+  eslintResults: EslintFileResult[],
+): Map<string, EslintFileResult[]> {
+  return partitionEslintResultsByTask(workspaceRoot, tasks, eslintResults).byTask;
 }
 
 export function evaluateTaskEslintResults(
@@ -469,6 +499,7 @@ export function evaluateTaskEslintResults(
   let errorCount = 0;
   let warningCount = 0;
   const projectAbsRoot = resolve(workspaceRoot, task.projectRoot);
+  const canonicalProjectRoot = tryRealpath(projectAbsRoot);
   const lines: string[] = [];
 
   for (const fileResult of fileResults) {
@@ -487,7 +518,12 @@ export function evaluateTaskEslintResults(
     }
 
     lines.push('');
-    lines.push(relative(projectAbsRoot, fileResult.filePath) || fileResult.filePath);
+    const resolvedFilePath = resolve(fileResult.filePath);
+    const displayBase =
+      resolvedFilePath.startsWith(projectAbsRoot + sep) || resolvedFilePath === projectAbsRoot
+        ? projectAbsRoot
+        : canonicalProjectRoot;
+    lines.push(relative(displayBase, resolvedFilePath) || fileResult.filePath);
 
     for (const msg of visibleMessages) {
       const loc = `${msg.line ?? 0}:${msg.column ?? 0}`.padEnd(8);
