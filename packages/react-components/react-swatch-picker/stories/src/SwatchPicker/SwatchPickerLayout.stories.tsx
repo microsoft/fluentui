@@ -70,7 +70,11 @@ export const SwatchPickerLayout = (): JSXElement => {
 SwatchPickerLayout.parameters = {
   docs: {
     description: {
-      story: 'The `layout` prop places items in a `row` or a `grid`.',
+      story: [
+        'The `layout` prop places items in a `row` or a `grid`.',
+        'By default, `renderSwatchPickerGrid` forwards only known swatch props from each item.',
+        'Map grid items from trusted data, and use `renderSwatch` to pass any other props to a swatch.',
+      ].join(' '),
     },
   },
 };
