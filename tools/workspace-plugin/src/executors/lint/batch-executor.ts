@@ -29,7 +29,7 @@ async function runStandaloneTask(
 ): Promise<BatchExecutorTaskResult> {
   const startTime = Date.now();
   const projectCwd = join(workspaceRoot, task.projectRoot);
-  const args = buildStandaloneEslintArgs(task.options);
+  const args = buildStandaloneEslintArgs(task.options, workspaceRoot);
 
   try {
     const res = await spawnEslintProcess(eslintBin, args, projectCwd, 'capture');

@@ -11,7 +11,7 @@ const runExecutor: PromiseExecutor<LintExecutorSchema> = async (options, context
   const project = context.projectsConfigurations!.projects[context.projectName!];
   const projectCwd = join(context.root, project.root);
   const eslintBin = resolveEslintBin(context.root);
-  const args = buildStandaloneEslintArgs(options);
+  const args = buildStandaloneEslintArgs(options, context.root);
 
   const result = await spawnEslintProcess(eslintBin, args, projectCwd, 'inherit');
 

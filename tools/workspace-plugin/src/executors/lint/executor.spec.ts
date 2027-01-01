@@ -492,4 +492,83 @@ describe('Lint Batch Executor', () => {
       'src',
     ]);
   });
+
+  it('filters already-parsed Nx CLI flags from __unparsed__ and treats _ as positional targets', () => {
+    const projRoot = 'packages/react-components/pkg-a/library';
+
+    // Known executor and ESLint flags echoed into __unparsed__ by Nx still allow batching and are never duplicated.
+    const batchableOpts = {
+      quiet: true,
+      maxWarnings: 0,
+      maxBatchSize: 3,
+      batchConcurrency: 2,
+      __unparsed__: ['--quiet', '--max-warnings=0', '--maxBatchSize=3', '--batch-concurrency', '2'],
+    };
+    expect(canBatchTask(root, projRoot, batchableOpts)).toBe(true);
+    expect(buildStandaloneEslintArgs(batchableOpts, root)).toEqual(['--quiet', '--max-warnings', '0', 'src']);
+
+    // Extra named flags echoed into __unparsed__ are forwarded once.
+    const extraOpts = {
+      rule: 'no-console:error',
+      __unparsed__: ['--rule', 'no-console:error'],
+    };
+    expect(canBatchTask(root, projRoot, extraOpts)).toBe(false);
+    expect(buildStandaloneEslintArgs(extraOpts, root)).toEqual(['--rule', 'no-console:error', 'src']);
+
+    // Positional targets in `_` disable batching and replace default lint targets instead of emitting `--_`.
+    const positionalOpts = {
+      _: ['src/Button.tsx'],
+      __unparsed__: ['src/Button.tsx'],
+    };
+    expect(canBatchTask(root, projRoot, positionalOpts)).toBe(false);
+    expect(buildStandaloneEslintArgs(positionalOpts, root)).toEqual(['src/Button.tsx']);
+
+    // Relative outputFile resolves against workspaceRoot to match Nx `{options.outputFile}` caching; absolute paths stay intact.
+    expect(buildStandaloneEslintArgs({ outputFile: 'reports/lint.json' }, root)).toEqual([
+      '--output-file',
+      join(root, 'reports/lint.json'),
+      'src',
+    ]);
+    const absReport = join(root, 'abs', 'lint.json');
+    expect(buildStandaloneEslintArgs({ outputFile: absReport }, root)).toEqual(['--output-file', absReport, 'src']);
+  });
+
+  it('counts fatal parsing errors once (matching ESLint errorCount) and preserves split UTF-8 stdout chunks', async () => {
+    const task: BatchTaskDescriptor = {
+      taskId: 'pkg-a:lint',
+      projectName: 'pkg-a',
+      projectRoot: 'packages/react-components/pkg-a/library',
+      options: {},
+      fileCount: 1,
+    };
+    const evaluated = evaluateTaskEslintResults(root, task, [
+      {
+        filePath: join(root, 'packages/react-components/pkg-a/library/src/index.ts'),
+        messages: [{ ruleId: null, severity: 2, fatal: true, message: 'Parsing error', line: 1, column: 1 }],
+        errorCount: 1,
+        fatalErrorCount: 1,
+        warningCount: 0,
+      },
+    ]);
+    expect(evaluated.success).toBe(false);
+    expect(evaluated.terminalOutput).toContain('✖ 1 problem (1 error, 0 warnings)');
+
+    // Write a 3-byte UTF-8 character ("€" = 0xE2 0x82 0xAC) split across two separate pipe writes.
+    const actualShared = jest.requireActual('./shared') as typeof import('./shared');
+    const stubScript = join(root, 'node_modules', 'eslint', 'bin', 'utf8-split.js');
+    mkdirSync(join(root, 'node_modules', 'eslint', 'bin'), { recursive: true });
+    writeFileSync(
+      stubScript,
+      [
+        'const buf = Buffer.from("café-€-path", "utf8");',
+        'const splitAt = buf.indexOf(0xe2) + 1;',
+        'process.stdout.write(buf.subarray(0, splitAt), () => {',
+        '  setTimeout(() => process.stdout.write(buf.subarray(splitAt)), 10);',
+        '});',
+      ].join('\n'),
+    );
+    const res = await actualShared.spawnEslintProcess(stubScript, [], root, 'capture');
+    expect(res.exitCode).toBe(0);
+    expect(res.stdout).toBe('café-€-path');
+  });
 });

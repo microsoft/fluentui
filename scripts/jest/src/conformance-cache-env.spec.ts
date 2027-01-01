@@ -196,6 +196,17 @@ describe('conformance-cache-env', () => {
   });
 
   describe('ConformanceCacheJsdomEnvironment', () => {
+    let originalArgv: string[];
+
+    beforeEach(() => {
+      originalArgv = process.argv;
+      process.argv = ['node', 'jest'];
+    });
+
+    afterEach(() => {
+      process.argv = originalArgv;
+    });
+
     function createEnvironment(globalConfig: { watch?: boolean; watchAll?: boolean }) {
       return new ConformanceCacheJsdomEnvironment(
         {
