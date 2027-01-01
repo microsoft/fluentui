@@ -183,6 +183,33 @@ describe(`workspace-plugin`, () => {
     },
   );
 
+  it('should include react-components umbrella files in lint inputs only for vNext stories projects', async () => {
+    await tempFs.createFiles({
+      'stories-proj/project.json': serializeJson({ tags: ['vNext', 'type:stories'] }),
+      'stories-proj/package.json': serializeJson({}),
+      'stories-proj/eslint.config.js': 'module.exports = {}',
+      'lib-proj/project.json': serializeJson({ tags: ['vNext'] }),
+      'lib-proj/package.json': serializeJson({}),
+      'lib-proj/eslint.config.js': 'module.exports = {}',
+    });
+
+    const storiesResults = await createNodesFunction(['stories-proj/project.json'], options, context);
+    const libResults = await createNodesFunction(['lib-proj/project.json'], options, context);
+
+    expect(getTargets(storiesResults, 'stories-proj')?.lint?.inputs).toEqual(
+      expect.arrayContaining([
+        '{workspaceRoot}/packages/react-components/react-components/package.json',
+        '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
+      ]),
+    );
+    expect(getTargets(libResults, 'lib-proj')?.lint?.inputs).not.toContain(
+      '{workspaceRoot}/packages/react-components/react-components/package.json',
+    );
+    expect(getTargets(libResults, 'lib-proj')?.lint?.inputs).not.toContain(
+      '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
+    );
+  });
+
   it('should add lint,test task only if configuration exists', async () => {
     await tempFs.createFiles({
       'proj/project.json': serializeJson({}),
@@ -242,6 +269,9 @@ describe(`workspace-plugin`, () => {
     `);
 
     expect(targets?.lint?.dependsOn).toBeUndefined();
+    expect(targets?.lint?.inputs).not.toContain(
+      '{workspaceRoot}/packages/react-components/react-components/package.json',
+    );
 
     expect(targets?.test).toMatchInlineSnapshot(`
       Object {
