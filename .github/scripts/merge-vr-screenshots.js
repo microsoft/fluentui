@@ -13,7 +13,26 @@ const {
 const { dirname, join, posix, resolve } = require('node:path');
 
 /**
- * Recursively collect sorted POSIX-relative file paths under `dirPath`.
+ * Deterministic code-unit string comparator (locale-independent).
+ *
+ * @param {string} a
+ * @param {string} b
+ * @returns {number}
+ */
+function compareCodeUnit(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * @param {string[]} files
+ * @returns {boolean}
+ */
+function hasPngFiles(files) {
+  return files.some(file => /\.png$/i.test(file));
+}
+
+/**
+ * Recursively collect globally sorted POSIX-relative file paths under `dirPath`.
  *
  * @param {string} dirPath
  * @param {string} [prefix]
@@ -22,7 +41,7 @@ const { dirname, join, posix, resolve } = require('node:path');
 function listRelativeFiles(dirPath, prefix = '') {
   /** @type {string[]} */
   const files = [];
-  const entries = readdirSync(dirPath, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+  const entries = readdirSync(dirPath, { withFileTypes: true }).sort((a, b) => compareCodeUnit(a.name, b.name));
 
   for (const entry of entries) {
     const relPath = prefix ? posix.join(prefix, entry.name) : entry.name;
@@ -34,7 +53,7 @@ function listRelativeFiles(dirPath, prefix = '') {
     }
   }
 
-  return files;
+  return prefix ? files : files.sort(compareCodeUnit);
 }
 
 /**
@@ -156,7 +175,7 @@ function readShard(shardName, shardPath, options) {
 
     const projectDir = join(shardPath, project);
     const actualFiles = existsSync(projectDir) ? listRelativeFiles(projectDir) : [];
-    const expectedFiles = [...meta.files].sort((a, b) => a.localeCompare(b));
+    const expectedFiles = [...meta.files].sort(compareCodeUnit);
 
     if (actualFiles.length !== expectedFiles.length || actualFiles.some((file, idx) => file !== expectedFiles[idx])) {
       throw new Error(
@@ -164,19 +183,19 @@ function readShard(shardName, shardPath, options) {
       );
     }
 
-    if (actualFiles.length > 0) {
+    if (hasPngFiles(actualFiles)) {
       projects.set(project, actualFiles);
     }
   }
 
-  // Blocking D2 check: every project scheduled in expectedProjects must produce > 0 screenshots.
+  // Blocking D2 check: every project scheduled in expectedProjects must produce >= 1 PNG screenshot.
   // Empty output is allowed ONLY when expectedProjects is [] (intentionally skipped shard).
   /** @type {string[]} */
   const emptyExpectedProjects = [];
   for (const expectedProject of manifest.expectedProjects) {
     const meta = manifest.projects[expectedProject];
     const actualFiles = projects.get(expectedProject) ?? [];
-    if (!meta || meta.count === 0 || actualFiles.length === 0) {
+    if (!meta || meta.count === 0 || !hasPngFiles(actualFiles)) {
       emptyExpectedProjects.push(expectedProject);
     }
   }
