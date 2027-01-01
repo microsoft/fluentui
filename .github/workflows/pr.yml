@@ -110,67 +110,16 @@ jobs:
         run: |
           yarn nx affected -t react-compiler-analyzer--lint --nxBail
 
-  react-major-versions-integration:
+  react-major-versions-integration-matrix:
+    name: react-major-versions-integration (React ${{ matrix.react-version }})
     if: ${{ github.repository_owner == 'microsoft' }}
     runs-on: macos-15-xlarge
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-
-      - name: Derive appropriate SHAs for base and head for `nx affected` commands
-        uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
-        with:
-          main-branch-name: 'master'
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          cache: 'yarn'
-          node-version: '22'
-
-      - run: echo number of CPUs "$(getconf _NPROCESSORS_ONLN)"
-
-      - run: |
-          yarn install --immutable
-      - run: |
-          yarn rit --react 17 --install-deps
-          yarn rit --react 18 --install-deps
-
-      - name: Verify Cypress installs from RIT temp workspaces (React 17 -> v13, React 18 -> v14)
-        run: |
-          "$GITHUB_WORKSPACE"/tmp/rit/react-17/node_modules/.bin/cypress verify
-          "$GITHUB_WORKSPACE"/tmp/rit/react-18/node_modules/.bin/cypress verify
-
-      - name: React Versions Integration Tests (17,18) - E2E
-        id: e2e
-        run: |
-          yarn nx affected -t test-rit--17--e2e,test-rit--18--e2e --exclude='react-19-tests-v9,react-charting,react'
-
-      - name: Upload E2E failure artifacts if exist
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: always() && steps.e2e.outcome == 'failure'
-        with:
-          name: cypress-screenshots-react-test-rit
-          path: |
-            tmp/rit/**/cypress/screenshots/**/*.png
-          retention-days: 1
-
-      - name: React Versions Integration Tests (17,18) - Type-check & Test
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
-        run: |
-          FLUENT_JEST_WORKER=2 yarn nx affected -t test-rit--17--type-check,test-rit--18--type-check,test-rit--17--test,test-rit--18--test --exclude='react-19-tests-v9'
-
-  e2e:
-    if: ${{ github.repository_owner == 'microsoft' }}
-    # TODO: switch to macos once problematic tests are fixed
-    # https://github.com/microsoft/fluentui/issues/33173
-    # https://github.com/microsoft/fluentui/issues/33172
-    # Pinned: Playwright 1.56 can't install browsers on ubuntu-latest (26.04). Unpin with the upgrade in #37154.
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: 'read'
-      actions: 'read'
+    strategy:
+      fail-fast: false
+      matrix:
+        react-version: ['17', '18']
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -191,14 +140,171 @@ jobs:
 
       - run: yarn install --immutable
 
-      - name: Install Playwright dependencies
-        run: yarn playwright install --with-deps
+      - name: Install RIT dependencies (React ${{ matrix.react-version }})
+        run: yarn rit --react ${{ matrix.react-version }} --install-deps
+
+      - name: Verify Cypress install from RIT temp workspace (React ${{ matrix.react-version }})
+        run: |
+          "$GITHUB_WORKSPACE"/tmp/rit/react-${{ matrix.react-version }}/node_modules/.bin/cypress verify
+
+      - name: React Version Integration Tests (${{ matrix.react-version }}) - E2E
+        id: e2e
+        run: |
+          yarn nx affected -t test-rit--${{ matrix.react-version }}--e2e --exclude='react-19-tests-v9,react-charting,react'
+
+      - name: Upload E2E failure artifacts if exist
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always() && steps.e2e.outcome == 'failure'
+        with:
+          name: cypress-screenshots-react-${{ matrix.react-version }}-test-rit
+          path: |
+            tmp/rit/**/cypress/screenshots/**/*.png
+          retention-days: 1
+
+      - name: React Version Integration Tests (${{ matrix.react-version }}) - Type-check & Test
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: |
+          FLUENT_JEST_WORKER=2 yarn nx affected -t test-rit--${{ matrix.react-version }}--type-check,test-rit--${{ matrix.react-version }}--test --exclude='react-19-tests-v9'
+
+  react-major-versions-integration:
+    name: react-major-versions-integration
+    if: ${{ always() && github.repository_owner == 'microsoft' }}
+    needs: [react-major-versions-integration-matrix]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Verify React major versions integration matrix succeeded
+        env:
+          MATRIX_RESULT: ${{ needs.react-major-versions-integration-matrix.result }}
+        run: |
+          echo "react-major-versions-integration-matrix: ${MATRIX_RESULT}"
+          case "${MATRIX_RESULT}" in
+            success)
+              ;;
+            failure|cancelled)
+              echo "::error::react-major-versions-integration-matrix did not succeed (result: ${MATRIX_RESULT})"
+              exit 1
+              ;;
+            *)
+              echo "::error::react-major-versions-integration-matrix ended with unexpected result: ${MATRIX_RESULT}"
+              exit 1
+              ;;
+          esac
+
+  e2e-react:
+    if: ${{ github.repository_owner == 'microsoft' }}
+    # TODO: switch to macos once problematic tests are fixed
+    # https://github.com/microsoft/fluentui/issues/33173
+    # https://github.com/microsoft/fluentui/issues/33172
+    # Pinned: Playwright 1.56 can't install browsers on ubuntu-latest (26.04). Unpin with the upgrade in #37154.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: 'read'
+      actions: 'read'
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Derive appropriate SHAs for base and head for `nx affected` commands
+        uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+        with:
+          main-branch-name: 'master'
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          cache: 'yarn'
+          node-version: '22'
+
+      - run: echo number of CPUs "$(getconf _NPROCESSORS_ONLN)"
+
+      - run: yarn install --immutable
+
+      - name: Determine affected E2E projects (excluding web-components)
+        id: affected
+        run: |
+          raw_affected=$(NX_VERBOSE_LOGGING=false yarn nx show projects --affected -t e2e --verbose false)
+          affected=$(printf '%s\n' "$raw_affected" | grep -vx 'web-components' || true)
+          if [ -n "$affected" ]; then
+            csv=$(printf '%s\n' "$affected" | paste -sd, -)
+            echo "has_affected=true" >> "$GITHUB_OUTPUT"
+            echo "projects=$csv" >> "$GITHUB_OUTPUT"
+            echo "Affected E2E projects: $csv"
+          else
+            echo "has_affected=false" >> "$GITHUB_OUTPUT"
+            echo "projects=" >> "$GITHUB_OUTPUT"
+            echo "No affected E2E projects (excluding web-components)."
+          fi
+
+      - name: Install Playwright Chromium dependencies
+        if: steps.affected.outputs.has_affected == 'true'
+        run: yarn playwright install --with-deps chromium
 
       - name: Verify Cypress install
+        if: steps.affected.outputs.has_affected == 'true'
         run: yarn cypress verify
 
+      - name: Pre-build E2E prerequisite targets in parallel
+        if: steps.affected.outputs.has_affected == 'true'
+        env:
+          AFFECTED_PROJECTS: ${{ steps.affected.outputs.projects }}
+        run: |
+          IFS=',' read -ra affected_list <<< "$AFFECTED_PROJECTS"
+          build_projects=()
+          needs_cypress=false
+          has_vr_tests=false
+          has_chart_wc=false
+          has_public_docsite=false
+
+          for proj in "${affected_list[@]}"; do
+            case "$proj" in
+              # react-storybook-addon-playground:build also pulls in ^build and build-playground
+              tokens|react-storybook-addon-playground)
+                build_projects+=("$proj")
+                ;;
+              vr-tests-react-components)
+                has_vr_tests=true
+                ;;
+              chart-web-components)
+                has_chart_wc=true
+                ;;
+              public-docsite)
+                has_public_docsite=true
+                ;;
+              *)
+                needs_cypress=true
+                ;;
+            esac
+          done
+
+          if [ "$needs_cypress" = true ]; then
+            build_projects=("scripts-cypress" "${build_projects[@]}")
+          fi
+
+          if [ ${#build_projects[@]} -gt 0 ]; then
+            build_csv=$(IFS=','; echo "${build_projects[*]}")
+            yarn nx run-many -t build --projects="$build_csv" --parallel=4 --nxBail
+          fi
+
+          if [ "$has_vr_tests" = true ]; then
+            yarn nx run-many -t build-storybook-icons-svg,build-storybook-fonts --projects=vr-tests-react-components --parallel=4 --nxBail
+          fi
+
+          if [ "$has_chart_wc" = true ]; then
+            yarn nx run chart-web-components:build-storybook --parallel=4
+          fi
+
+          if [ "$has_public_docsite" = true ]; then
+            yarn nx run-many -t bundle,type-check --projects=public-docsite --parallel=4 --nxBail
+          fi
+
       - name: Cypress/Playwright E2E tests
-        run: yarn nx affected -t e2e --nxBail --parallel 1
+        if: steps.affected.outputs.has_affected == 'true'
+        run: yarn nx affected -t e2e --exclude=web-components --nxBail --parallel 1
 
       - name: Upload Cypress screenshots if exist
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -210,3 +316,91 @@ jobs:
             packages/**/cypress/screenshots/**/*.png
             apps/vr-tests-react-components/dist/e2e-results/**
           retention-days: 1
+
+  e2e-web-components:
+    if: ${{ github.repository_owner == 'microsoft' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: 'read'
+      actions: 'read'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      CYPRESS_INSTALL_BINARY: '0'
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Derive appropriate SHAs for base and head for `nx affected` commands
+        uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+        with:
+          main-branch-name: 'master'
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          cache: 'yarn'
+          node-version: '22'
+
+      - run: echo number of CPUs "$(getconf _NPROCESSORS_ONLN)"
+
+      - run: yarn install --immutable
+
+      - name: Check if web-components E2E is affected
+        id: affected
+        run: |
+          raw_affected=$(NX_VERBOSE_LOGGING=false yarn nx show projects --affected -t e2e --verbose false)
+          if printf '%s\n' "$raw_affected" | grep -qx 'web-components'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "web-components is affected; running E2E shard ${{ matrix.shard }}/4."
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "web-components is not affected; skipping Playwright install and E2E tests."
+          fi
+
+      - name: Install Playwright dependencies
+        if: steps.affected.outputs.run == 'true'
+        run: yarn playwright install --with-deps
+
+      - name: Web Components E2E tests (shard ${{ matrix.shard }}/4)
+        if: steps.affected.outputs.run == 'true'
+        run: yarn nx run web-components:e2e -- --shard=${{ matrix.shard }}/4
+
+  e2e:
+    name: e2e
+    if: ${{ always() && github.repository_owner == 'microsoft' }}
+    needs: [e2e-react, e2e-web-components]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Verify E2E jobs succeeded
+        env:
+          E2E_REACT_RESULT: ${{ needs.e2e-react.result }}
+          E2E_WC_RESULT: ${{ needs.e2e-web-components.result }}
+        run: |
+          echo "e2e-react: ${E2E_REACT_RESULT}"
+          echo "e2e-web-components: ${E2E_WC_RESULT}"
+          failed=false
+          for pair in "e2e-react:${E2E_REACT_RESULT}" "e2e-web-components:${E2E_WC_RESULT}"; do
+            name="${pair%%:*}"
+            result="${pair#*:}"
+            case "${result}" in
+              success|skipped)
+                ;;
+              failure|cancelled)
+                echo "::error::${name} did not succeed (result: ${result})"
+                failed=true
+                ;;
+              *)
+                echo "::error::${name} ended with unexpected result: ${result}"
+                failed=true
+                ;;
+            esac
+          done
+          if [ "${failed}" = true ]; then
+            exit 1
+          fi

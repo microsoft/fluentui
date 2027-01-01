@@ -40,8 +40,9 @@
     },
     "build-playground": {
       "executor": "nx:run-commands",
+      "cache": true,
       "dependsOn": ["^build"],
-      "inputs": ["default", "^production"],
+      "inputs": ["production", "^production", "{workspaceRoot}/tsconfig.base.all.json"],
       "outputs": ["{projectRoot}/dist/playground"],
       "options": {
         "cwd": "{projectRoot}",
