@@ -39,9 +39,16 @@ export interface EslintCommandResult {
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.cjs', '.mjs']);
 const DEFAULT_MAX_BATCH_SIZE = 5;
 const MAX_SAFE_BATCH_CONCURRENCY = 3;
-const KNOWN_EXECUTOR_KEYS = new Set([
+const EXECUTOR_ONLY_KEYS = new Set([
   'lintTargets',
   'lint-targets',
+  'maxBatchSize',
+  'max-batch-size',
+  'batchConcurrency',
+  'batch-concurrency',
+]);
+const KNOWN_EXECUTOR_KEYS = new Set([
+  ...EXECUTOR_ONLY_KEYS,
   'fix',
   'quiet',
   'maxWarnings',
@@ -49,10 +56,6 @@ const KNOWN_EXECUTOR_KEYS = new Set([
   'outputFile',
   'output-file',
   'format',
-  'maxBatchSize',
-  'max-batch-size',
-  'batchConcurrency',
-  'batch-concurrency',
   '_',
   '__unparsed__',
 ]);
@@ -78,10 +81,8 @@ export function getUnparsedExtraArgs(options: LintExecutorSchema): string[] {
   const handledFlags = new Set<string>();
   const booleanFlags = new Set<string>(KNOWN_BOOLEAN_FLAGS);
 
-  for (const key of KNOWN_EXECUTOR_KEYS) {
-    if (key !== '_' && key !== '__unparsed__') {
-      handledFlags.add(toKebabCase(key));
-    }
+  for (const key of EXECUTOR_ONLY_KEYS) {
+    handledFlags.add(toKebabCase(key));
   }
   for (const [key, value] of Object.entries(options)) {
     if (key === '_' || key === '__unparsed__' || value === undefined) {
@@ -277,7 +278,7 @@ export function canBatchTask(workspaceRoot: string, projectRoot: string, options
   return targets.every(target => existsSync(join(workspaceRoot, projectRoot, target)));
 }
 
-export function buildStandaloneEslintArgs(options: LintExecutorSchema, workspaceRoot?: string): string[] {
+export function buildStandaloneEslintArgs(options: LintExecutorSchema): string[] {
   const args: string[] = [];
 
   if (options.fix) {
@@ -292,9 +293,9 @@ export function buildStandaloneEslintArgs(options: LintExecutorSchema, workspace
   }
   const outputFile = getOutputFile(options);
   if (outputFile) {
-    // Resolve relative outputFile against workspaceRoot so ESLint writes to the same path
-    // that Nx caches via `outputs: ['{options.outputFile}']`, while preserving absolute paths.
-    args.push('--output-file', workspaceRoot ? resolve(workspaceRoot, outputFile) : outputFile);
+    // Keep relative outputFile project-relative (matching ESLint's `cwd: projectRoot` and
+    // Nx `outputs: ['{projectRoot}/{options.outputFile}']`) so multi-project runs never clobber a shared root file.
+    args.push('--output-file', outputFile);
   }
   if (typeof options.format === 'string' && options.format.length > 0) {
     args.push('--format', options.format);

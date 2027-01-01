@@ -595,6 +595,7 @@ function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): Target
   }
 
   const normalizedRoot = projectRoot.replace(/\\/g, '/');
+  const isV9StoriesProject = config.tags.includes('vNext') && config.tags.includes('type:stories');
   const isBatchableV9Package =
     config.tags.includes('vNext') &&
     normalizedRoot.startsWith('packages/react-components/') &&
@@ -608,6 +609,12 @@ function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): Target
     '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
     '{workspaceRoot}/packages/eslint-plugin/src/**/*.js',
     '{workspaceRoot}/package.json',
+    ...(isV9StoriesProject
+      ? [
+          '{workspaceRoot}/packages/react-components/react-components/package.json',
+          '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
+        ]
+      : []),
     '{workspaceRoot}/tools/workspace-plugin/src/plugins/workspace-manifest-index.js',
     { runtime: 'node ./tools/workspace-plugin/src/plugins/workspace-manifest-index.js' },
     { externalDependencies: ['eslint', 'eslint-plugin-import', 'minimatch'] },
@@ -636,7 +643,7 @@ function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): Target
         '{workspaceRoot}/tools/workspace-plugin/src/executors/lint/**',
         '{workspaceRoot}/tools/workspace-plugin/executors.json',
       ],
-      outputs: ['{options.outputFile}'],
+      outputs: ['{projectRoot}/{options.outputFile}'],
       metadata,
     };
   }
@@ -646,7 +653,7 @@ function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): Target
     cache: true,
     options: { cwd: projectRoot, command: `eslint src` },
     inputs,
-    outputs: ['{options.outputFile}'],
+    outputs: ['{projectRoot}/{options.outputFile}'],
     metadata,
   };
 }
