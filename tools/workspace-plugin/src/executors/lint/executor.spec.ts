@@ -7,9 +7,11 @@ import { batchLint } from './batch-executor';
 import {
   type BatchTaskDescriptor,
   bucketEslintResultsByTask,
+  buildStandaloneEslintArgs,
   canBatchTask,
   evaluateTaskEslintResults,
   partitionBatchTasks,
+  resolveBatchConcurrency,
   resolveEslintBin,
   shouldPassV10ConfigLookupFlag,
   spawnEslintProcess,
@@ -283,5 +285,320 @@ describe('Lint Batch Executor', () => {
     expect(bucketed.get('a:lint')).toHaveLength(0);
     expect(bucketed.get('a-extra:lint')).toHaveLength(1);
     expect(evaluateTaskEslintResults(root, tasks[1], bucketed.get('a-extra:lint')!).success).toBe(true);
+  });
+
+  it('omits --quiet in batched ESLint when any task enforces maxWarnings so warnings are still counted', async () => {
+    const fileA = join(root, 'packages/react-components/pkg-a/library/src/index.ts');
+    const fileB = join(root, 'packages/react-components/pkg-b/library/src/index.ts');
+
+    mockedSpawn.mockResolvedValueOnce({
+      exitCode: 0,
+      stdout: JSON.stringify([
+        { filePath: fileA, messages: [], errorCount: 0, warningCount: 0 },
+        {
+          filePath: fileB,
+          messages: [{ ruleId: 'prefer-const', severity: 1, message: 'Use const.', line: 1, column: 7 }],
+          errorCount: 0,
+          warningCount: 1,
+        },
+      ]),
+      stderr: '',
+    });
+
+    const taskGraph: TaskGraph = {
+      roots: ['pkg-a:lint', 'pkg-b:lint'],
+      dependencies: { 'pkg-a:lint': [], 'pkg-b:lint': [] },
+      continuousDependencies: {},
+      tasks: {
+        'pkg-a:lint': {
+          id: 'pkg-a:lint',
+          target: { project: 'pkg-a', target: 'lint' },
+          overrides: {},
+          outputs: [],
+          parallelism: true,
+        },
+        'pkg-b:lint': {
+          id: 'pkg-b:lint',
+          target: { project: 'pkg-b', target: 'lint' },
+          overrides: {},
+          outputs: [],
+          parallelism: true,
+        },
+      },
+    };
+    const context: ExecutorContext = {
+      root,
+      cwd: root,
+      isVerbose: false,
+      nxJsonConfiguration: {},
+      projectGraph: { nodes: {}, dependencies: {} },
+      projectsConfigurations: {
+        version: 2,
+        projects: {
+          'pkg-a': { root: 'packages/react-components/pkg-a/library' },
+          'pkg-b': { root: 'packages/react-components/pkg-b/library' },
+        },
+      },
+    };
+
+    const results: Record<string, boolean> = {};
+    for await (const item of batchLint(
+      taskGraph,
+      {
+        'pkg-a:lint': { quiet: true },
+        'pkg-b:lint': { quiet: true, maxWarnings: 0 },
+      },
+      { maxBatchSize: 5, batchConcurrency: 1 },
+      context,
+    )) {
+      results[item.task] = item.result.success;
+    }
+
+    expect(mockedSpawn).toHaveBeenCalledTimes(1);
+    expect(mockedSpawn.mock.calls[0][1]).not.toContain('--quiet');
+    expect(results['pkg-a:lint']).toBe(true);
+    expect(results['pkg-b:lint']).toBe(false);
+  });
+
+  it('falls back to isolated standalone execution when batched spawn rejects', async () => {
+    mockedSpawn
+      .mockRejectedValueOnce(new Error('spawn E2BIG'))
+      .mockResolvedValueOnce({ exitCode: 0, stdout: '', stderr: '' })
+      .mockResolvedValueOnce({ exitCode: 0, stdout: '', stderr: '' });
+
+    const taskGraph: TaskGraph = {
+      roots: ['pkg-a:lint', 'pkg-b:lint'],
+      dependencies: { 'pkg-a:lint': [], 'pkg-b:lint': [] },
+      continuousDependencies: {},
+      tasks: {
+        'pkg-a:lint': {
+          id: 'pkg-a:lint',
+          target: { project: 'pkg-a', target: 'lint' },
+          overrides: {},
+          outputs: [],
+          parallelism: true,
+        },
+        'pkg-b:lint': {
+          id: 'pkg-b:lint',
+          target: { project: 'pkg-b', target: 'lint' },
+          overrides: {},
+          outputs: [],
+          parallelism: true,
+        },
+      },
+    };
+    const context: ExecutorContext = {
+      root,
+      cwd: root,
+      isVerbose: false,
+      nxJsonConfiguration: {},
+      projectGraph: { nodes: {}, dependencies: {} },
+      projectsConfigurations: {
+        version: 2,
+        projects: {
+          'pkg-a': { root: 'packages/react-components/pkg-a/library' },
+          'pkg-b': { root: 'packages/react-components/pkg-b/library' },
+        },
+      },
+    };
+
+    const results: Record<string, boolean> = {};
+    for await (const item of batchLint(taskGraph, { 'pkg-a:lint': {}, 'pkg-b:lint': {} }, {}, context)) {
+      results[item.task] = item.result.success;
+    }
+
+    expect(mockedSpawn).toHaveBeenCalledTimes(3);
+    expect(results['pkg-a:lint']).toBe(true);
+    expect(results['pkg-b:lint']).toBe(true);
+  });
+
+  it('reads per-task maxBatchSize from inputs and clamps batchConcurrency overrides and env vars', async () => {
+    const prevEnv = process.env.FLUENT_ESLINT_BATCH_CONCURRENCY;
+    try {
+      process.env.FLUENT_ESLINT_BATCH_CONCURRENCY = '12';
+      expect(resolveBatchConcurrency()).toBe(3);
+      delete process.env.FLUENT_ESLINT_BATCH_CONCURRENCY;
+      expect(resolveBatchConcurrency(8)).toBe(3);
+      expect(resolveBatchConcurrency(2)).toBe(2);
+    } finally {
+      if (prevEnv === undefined) {
+        delete process.env.FLUENT_ESLINT_BATCH_CONCURRENCY;
+      } else {
+        process.env.FLUENT_ESLINT_BATCH_CONCURRENCY = prevEnv;
+      }
+    }
+
+    // Per-task maxBatchSize: 1 forces standalone execution per task even without overrides.
+    mockedSpawn
+      .mockResolvedValueOnce({ exitCode: 0, stdout: '', stderr: '' })
+      .mockResolvedValueOnce({ exitCode: 0, stdout: '', stderr: '' });
+
+    const taskGraph: TaskGraph = {
+      roots: ['pkg-a:lint', 'pkg-b:lint'],
+      dependencies: { 'pkg-a:lint': [], 'pkg-b:lint': [] },
+      continuousDependencies: {},
+      tasks: {
+        'pkg-a:lint': {
+          id: 'pkg-a:lint',
+          target: { project: 'pkg-a', target: 'lint' },
+          overrides: {},
+          outputs: [],
+          parallelism: true,
+        },
+        'pkg-b:lint': {
+          id: 'pkg-b:lint',
+          target: { project: 'pkg-b', target: 'lint' },
+          overrides: {},
+          outputs: [],
+          parallelism: true,
+        },
+      },
+    };
+    const context: ExecutorContext = {
+      root,
+      cwd: root,
+      isVerbose: false,
+      nxJsonConfiguration: {},
+      projectGraph: { nodes: {}, dependencies: {} },
+      projectsConfigurations: {
+        version: 2,
+        projects: {
+          'pkg-a': { root: 'packages/react-components/pkg-a/library' },
+          'pkg-b': { root: 'packages/react-components/pkg-b/library' },
+        },
+      },
+    };
+
+    for await (const _ of batchLint(
+      taskGraph,
+      { 'pkg-a:lint': { maxBatchSize: 1 }, 'pkg-b:lint': { maxBatchSize: 1 } },
+      {},
+      context,
+    )) {
+      // drain
+    }
+    expect(mockedSpawn).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects batching and forwards extra named ESLint CLI flags in standalone mode', () => {
+    const projRoot = 'packages/react-components/pkg-a/library';
+    const opts = { cache: true, inlineConfig: false, rule: 'no-console: error' };
+    expect(canBatchTask(root, projRoot, opts)).toBe(false);
+    expect(buildStandaloneEslintArgs(opts)).toEqual([
+      '--cache',
+      '--no-inline-config',
+      '--rule',
+      'no-console: error',
+      'src',
+    ]);
+  });
+
+  it('filters already-parsed Nx CLI flags from __unparsed__ and treats _ as positional targets', () => {
+    const projRoot = 'packages/react-components/pkg-a/library';
+
+    // Known executor and ESLint flags echoed into __unparsed__ by Nx still allow batching and are never duplicated.
+    const batchableOpts = {
+      quiet: true,
+      maxWarnings: 0,
+      maxBatchSize: 3,
+      batchConcurrency: 2,
+      __unparsed__: ['--quiet', '--max-warnings=0', '--maxBatchSize=3', '--batch-concurrency', '2'],
+    };
+    expect(canBatchTask(root, projRoot, batchableOpts)).toBe(true);
+    expect(buildStandaloneEslintArgs(batchableOpts, root)).toEqual(['--quiet', '--max-warnings', '0', 'src']);
+
+    // Extra named flags echoed into __unparsed__ are forwarded once.
+    const extraOpts = {
+      rule: 'no-console:error',
+      __unparsed__: ['--rule', 'no-console:error'],
+    };
+    expect(canBatchTask(root, projRoot, extraOpts)).toBe(false);
+    expect(buildStandaloneEslintArgs(extraOpts, root)).toEqual(['--rule', 'no-console:error', 'src']);
+
+    // Positional targets in `_` disable batching and replace default lint targets instead of emitting `--_`.
+    const positionalOpts = {
+      _: ['src/Button.tsx'],
+      __unparsed__: ['src/Button.tsx'],
+    };
+    expect(canBatchTask(root, projRoot, positionalOpts)).toBe(false);
+    expect(buildStandaloneEslintArgs(positionalOpts, root)).toEqual(['src/Button.tsx']);
+
+    // Relative outputFile resolves against workspaceRoot to match Nx `{options.outputFile}` caching; absolute paths stay intact.
+    expect(buildStandaloneEslintArgs({ outputFile: 'reports/lint.json' }, root)).toEqual([
+      '--output-file',
+      join(root, 'reports/lint.json'),
+      'src',
+    ]);
+    const absReport = join(root, 'abs', 'lint.json');
+    expect(buildStandaloneEslintArgs({ outputFile: absReport }, root)).toEqual(['--output-file', absReport, 'src']);
+  });
+
+  it('counts fatal parsing errors once (matching ESLint errorCount) and preserves split UTF-8 stdout chunks', async () => {
+    const task: BatchTaskDescriptor = {
+      taskId: 'pkg-a:lint',
+      projectName: 'pkg-a',
+      projectRoot: 'packages/react-components/pkg-a/library',
+      options: {},
+      fileCount: 1,
+    };
+    const evaluated = evaluateTaskEslintResults(root, task, [
+      {
+        filePath: join(root, 'packages/react-components/pkg-a/library/src/index.ts'),
+        messages: [{ ruleId: null, severity: 2, fatal: true, message: 'Parsing error', line: 1, column: 1 }],
+        errorCount: 1,
+        fatalErrorCount: 1,
+        warningCount: 0,
+      },
+    ]);
+    expect(evaluated.success).toBe(false);
+    expect(evaluated.terminalOutput).toContain('✖ 1 problem (1 error, 0 warnings)');
+
+    // Write a 3-byte UTF-8 character ("€" = 0xE2 0x82 0xAC) split across two separate pipe writes.
+    const actualShared = jest.requireActual('./shared') as typeof import('./shared');
+    const stubScript = join(root, 'node_modules', 'eslint', 'bin', 'utf8-split.js');
+    mkdirSync(join(root, 'node_modules', 'eslint', 'bin'), { recursive: true });
+    writeFileSync(
+      stubScript,
+      [
+        'const buf = Buffer.from("café-€-path", "utf8");',
+        'const splitAt = buf.indexOf(0xe2) + 1;',
+        'process.stdout.write(buf.subarray(0, splitAt), () => {',
+        '  setTimeout(() => process.stdout.write(buf.subarray(splitAt)), 10);',
+        '});',
+      ].join('\n'),
+    );
+    const res = await actualShared.spawnEslintProcess(stubScript, [], root, 'capture');
+    expect(res.exitCode).toBe(0);
+    expect(res.stdout).toBe('café-€-path');
+  });
+
+  it('delivers diagnostics to all tasks sharing the same project root and target paths', () => {
+    const lintTask: BatchTaskDescriptor = {
+      taskId: 'pkg-a:lint',
+      projectName: 'pkg-a',
+      projectRoot: 'packages/react-components/pkg-a/library',
+      options: { maxWarnings: -1 },
+      fileCount: 1,
+    };
+    const strictTask: BatchTaskDescriptor = {
+      taskId: 'pkg-a:lint-strict',
+      projectName: 'pkg-a',
+      projectRoot: 'packages/react-components/pkg-a/library',
+      options: { maxWarnings: 0 },
+      fileCount: 1,
+    };
+    const warningFile = {
+      filePath: join(root, 'packages/react-components/pkg-a/library/src/index.ts'),
+      messages: [{ ruleId: 'no-console', severity: 1 as const, message: 'Unexpected console', line: 1, column: 1 }],
+      errorCount: 0,
+      fatalErrorCount: 0,
+      warningCount: 1,
+    };
+
+    const bucketed = bucketEslintResultsByTask(root, [lintTask, strictTask], [warningFile]);
+    expect(bucketed.get('pkg-a:lint')).toEqual([warningFile]);
+    expect(bucketed.get('pkg-a:lint-strict')).toEqual([warningFile]);
+    expect(evaluateTaskEslintResults(root, lintTask, bucketed.get('pkg-a:lint')!).success).toBe(true);
+    expect(evaluateTaskEslintResults(root, strictTask, bucketed.get('pkg-a:lint-strict')!).success).toBe(false);
   });
 });

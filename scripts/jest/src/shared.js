@@ -75,6 +75,25 @@ exports.parseMaxWorkersValue = parseMaxWorkersValue;
 exports.resolveMaxWorkers = resolveMaxWorkers;
 
 /**
+ * Returns true when Jest CLI argv enables watch mode, including equals-form flags
+ * like `--watch=true` and `--watchAll=true`.
+ *
+ * @param {string[]} [argv]
+ * @returns {boolean}
+ */
+function isWatchModeArgv(argv = process.argv) {
+  return argv.some(arg => {
+    if (arg === '--watch' || arg === '--watchAll') {
+      return true;
+    }
+    if (arg.startsWith('--watch=') || arg.startsWith('--watchAll=')) {
+      const value = arg.slice(arg.indexOf('=') + 1).toLowerCase();
+      return value !== 'false' && value !== '0';
+    }
+    return false;
+  });
+}
+/**
  * Determines whether the CI-only host-realm conformance cache should be enabled.
  *
  * Enabled by default in CI environments on immutable checkouts; disabled locally
@@ -89,7 +108,7 @@ function shouldUseConformanceCache(env = process.env, argv = process.argv) {
     return false;
   }
 
-  if (argv.includes('--watch') || argv.includes('--watchAll')) {
+  if (isWatchModeArgv(argv)) {
     return false;
   }
 
@@ -100,6 +119,7 @@ function shouldUseConformanceCache(env = process.env, argv = process.argv) {
   return isCI(env);
 }
 
+exports.isWatchModeArgv = isWatchModeArgv;
 exports.shouldUseConformanceCache = shouldUseConformanceCache;
 exports.isCI = isCI;
 

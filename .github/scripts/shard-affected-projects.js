@@ -87,8 +87,9 @@ function selectShardProjects(projects, options) {
     if (follower === anchor || !uniqueSet.has(follower) || !uniqueSet.has(anchor) || activeFollowers.has(follower)) {
       continue;
     }
-    // Avoid chains/cycles: only attach to an anchor that is not itself a follower.
-    if (activeFollowers.has(anchor)) {
+    // Avoid chains/cycles: only attach to an anchor that is not itself a follower,
+    // and never turn an existing anchor into a follower (which would orphan its followers).
+    if (activeFollowers.has(anchor) || followersByAnchor.has(follower)) {
       continue;
     }
     activeFollowers.add(follower);
@@ -102,12 +103,8 @@ function selectShardProjects(projects, options) {
   const activeSoloSet = new Set(activeSolos);
   const nonSoloIndependent = independent.filter(p => !activeSoloSet.has(p));
 
-  const dedicatedCount =
-    total > 1
-      ? nonSoloIndependent.length > 0
-        ? Math.min(activeSolos.length, total - 1)
-        : Math.min(activeSolos.length, total)
-      : 0;
+  const hasOverflow = nonSoloIndependent.length > 0 || activeSolos.length > total;
+  const dedicatedCount = total > 1 ? Math.min(activeSolos.length, hasOverflow ? total - 1 : total) : 0;
 
   if (shard < dedicatedCount) {
     const project = activeSolos[shard];
@@ -116,14 +113,11 @@ function selectShardProjects(projects, options) {
   }
 
   const overflowSolos = activeSolos.slice(dedicatedCount);
-  const overflowSoloSet = new Set(overflowSolos);
   const uniqueHeavy = Array.from(new Set(heavy));
   const heavySet = new Set(uniqueHeavy);
   const ordered = [
     ...overflowSolos,
-    ...uniqueHeavy.filter(
-      p => uniqueSet.has(p) && !activeFollowers.has(p) && !activeSoloSet.has(p) && !overflowSoloSet.has(p),
-    ),
+    ...uniqueHeavy.filter(p => uniqueSet.has(p) && !activeFollowers.has(p) && !activeSoloSet.has(p)),
     ...nonSoloIndependent.filter(p => !heavySet.has(p)),
   ];
 
@@ -200,17 +194,15 @@ function parseArgs(argv) {
     );
   }
 
-  /** @type {{
-   *   shard: number;
-   *   total: number;
-   *   exclude: string[];
-   *   includeOnly: string[];
-   *   heavy: string[];
-   *   solo: string[];
-   *   coLocate: Array<{ follower: string; anchor: string }>;
-   * }} */
-  const result = parsed;
-  return result;
+  return {
+    shard: parsed.shard,
+    total: parsed.total,
+    exclude: parsed.exclude,
+    includeOnly: parsed.includeOnly,
+    heavy: parsed.heavy,
+    solo: parsed.solo,
+    coLocate: parsed.coLocate,
+  };
 }
 
 if (require.main === module) {

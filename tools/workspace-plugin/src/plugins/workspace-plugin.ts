@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-shadow */
 
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import {
   type CreateNodesContextV2,
@@ -17,6 +17,7 @@ import { type RunCommandsOptions } from 'nx/src/executors/run-commands/run-comma
 import { type Config as JestConfig } from '@jest/types';
 
 import { type PackageJson } from '../types';
+import { assetGlobsToFiles } from '../executors/build/lib/assets';
 import { type BuildExecutorSchema } from '../executors/build/schema';
 
 import { assertProjectExists, projectConfigGlob } from './shared';
@@ -202,7 +203,7 @@ function buildWorkspaceProjectConfiguration(
   targets.format = buildFormatTarget({}, context, config);
   targets['type-check'] = buildTypeCheckTarget({}, context, config, projectRoot);
 
-  const lintTarget = buildLintTarget(projectRoot, options, context, config);
+  const lintTarget = buildLintTarget(projectRoot, config);
   if (lintTarget) {
     targets.lint = lintTarget;
   }
@@ -273,6 +274,20 @@ function buildWorkspaceProjectConfiguration(
 
     const isReactProject = Boolean(config.packageJSON.peerDependencies?.react);
 
+    const jsBaseOutputs = [
+      `{projectRoot}/lib`,
+      `{projectRoot}/lib-commonjs`,
+      config.tags.includes('ships-amd') ? `{projectRoot}/lib-amd` : null,
+    ].filter(Boolean) as string[];
+
+    const jsAssetOutputs = resolveAssetOutputGlobs(
+      jsAssets,
+      buildOptions?.outputPathRoot,
+      projectRoot,
+      context.workspaceRoot,
+      jsBaseOutputs,
+    );
+
     targets['build-js'] = {
       cache: true,
       dependsOn: ['^build-js'],
@@ -294,17 +309,24 @@ function buildWorkspaceProjectConfiguration(
         '{projectRoot}/.swcrc',
         '{projectRoot}/tsconfig.json',
         '{projectRoot}/tsconfig.lib.json',
-        '{projectRoot}/src/**/*.tsx?',
+        '{projectRoot}/src/**/*.{ts,tsx}',
+        '{workspaceRoot}/.babelrc-v9.json',
+        '{workspaceRoot}/scripts/babel/src/preset-v9.js',
+        '{workspaceRoot}/tsconfig.base.json',
+        '{workspaceRoot}/tools/workspace-plugin/src/executors/build/**',
         {
-          externalDependencies: ['@swc/core', 'babel-plugin-react-compiler'],
+          externalDependencies: [
+            '@swc/core',
+            '@babel/core',
+            '@babel/preset-typescript',
+            '@griffel/babel-preset',
+            'babel-plugin-module-resolver',
+            'babel-plugin-react-compiler',
+            'swc-plugin-de-indent-template-literal',
+          ],
         },
       ],
-      outputs: [
-        `{projectRoot}/lib`,
-        `{projectRoot}/lib-commonjs`,
-        config.tags.includes('ships-amd') ? `{projectRoot}/lib-amd` : null,
-        ...resolveAssetOutputGlobs(jsAssets),
-      ].filter(Boolean) as string[],
+      outputs: [...jsBaseOutputs, ...jsAssetOutputs],
       metadata: {
         description: 'Transpile project JavaScript without running TypeScript declaration emit or API Extractor',
         technologies: ['swc'],
@@ -468,6 +490,56 @@ function buildReactCompilerAnalyzerTargets(
   return { targets, metadata };
 }
 
+function expandAssetPathTokens(value: string, projectRoot: string): string {
+  return value.replace(/\{projectRoot\}/g, projectRoot).replace(/\{workspaceRoot\}\/?/g, '');
+}
+
+function resolveAssetOutputGlobs(
+  assets: BuildExecutorSchema['assets'] | undefined,
+  outputPathRoot: string | undefined,
+  projectRoot: string,
+  workspaceRoot: string,
+  existingOutputs: string[],
+): string[] {
+  if (!assets?.length) {
+    return [];
+  }
+
+  const resolvedOutDir = expandAssetPathTokens(outputPathRoot ?? '{projectRoot}', projectRoot);
+  const expandedAssets = assets.map(asset => {
+    if (typeof asset === 'string') {
+      return expandAssetPathTokens(asset, projectRoot);
+    }
+
+    return {
+      ...asset,
+      input: expandAssetPathTokens(asset.input, projectRoot),
+      output: expandAssetPathTokens(asset.output, projectRoot),
+    };
+  });
+
+  const absoluteProjectRoot = join(workspaceRoot, projectRoot);
+  const seen = new Set(existingOutputs);
+  const resolved: string[] = [];
+
+  for (const file of assetGlobsToFiles(expandedAssets, workspaceRoot, resolvedOutDir)) {
+    const relativeToProject = relative(absoluteProjectRoot, file.output).replace(/\\/g, '/');
+    const outputPath =
+      relativeToProject && !relativeToProject.startsWith('..') && !isAbsolute(relativeToProject)
+        ? `{projectRoot}/${relativeToProject}`
+        : `{workspaceRoot}/${relative(workspaceRoot, file.output).replace(/\\/g, '/')}`;
+
+    const alreadyCovered =
+      seen.has(outputPath) || existingOutputs.some(existing => outputPath.startsWith(`${existing}/`));
+    if (!alreadyCovered) {
+      seen.add(outputPath);
+      resolved.push(outputPath);
+    }
+  }
+
+  return resolved;
+}
+
 function resolveGenerateApiOptions(config: TaskBuilderConfig): {
   exportSubpaths: boolean | { apiReport?: boolean };
   hasExportSubpaths: boolean;
@@ -482,31 +554,6 @@ function resolveGenerateApiOptions(config: TaskBuilderConfig): {
   return { exportSubpaths, hasExportSubpaths, assets, hasAssets };
 }
 
-function resolveAssetOutputGlobs(assets: BuildExecutorSchema['assets']): string[] {
-  if (!assets?.length) {
-    return [];
-  }
-
-  const outputs = new Set<string>();
-  for (const asset of assets) {
-    if (typeof asset === 'string') {
-      outputs.add(`{projectRoot}/${basename(asset)}`);
-      continue;
-    }
-
-    const normalizedOut = asset.output.replace(/^\.\/+/, '').replace(/^\/+|\/+$/g, '');
-    if (normalizedOut === 'dist') {
-      // Keep dist asset outputs file-scoped (e.g. `{projectRoot}/dist/styles.css`)
-      // so `build-js` never overlaps with `generate-api` or `bundle-size` under `dist/`.
-      outputs.add(`{projectRoot}/dist/${asset.glob}`);
-    } else if (normalizedOut) {
-      outputs.add(`{projectRoot}/${normalizedOut}`);
-    }
-  }
-
-  return [...outputs];
-}
-
 function resolveAssetInputGlobs(assets: BuildExecutorSchema['assets']): string[] {
   if (!assets?.length) {
     return [];
@@ -515,14 +562,19 @@ function resolveAssetInputGlobs(assets: BuildExecutorSchema['assets']): string[]
   const inputs = new Set<string>();
   for (const asset of assets) {
     if (typeof asset === 'string') {
-      inputs.add(asset.startsWith('{projectRoot}') ? asset : `{projectRoot}/${asset.replace(/^\/+/, '')}`);
+      inputs.add(
+        asset.startsWith('{projectRoot}') || asset.startsWith('{workspaceRoot}')
+          ? asset
+          : `{workspaceRoot}/${asset.replace(/^\/+/, '')}`,
+      );
       continue;
     }
 
     const normalizedIn = asset.input.replace(/\/+$/, '');
-    const prefixedIn = normalizedIn.startsWith('{projectRoot}')
-      ? normalizedIn
-      : `{projectRoot}/${normalizedIn.replace(/^\/+/, '')}`;
+    const prefixedIn =
+      normalizedIn.startsWith('{projectRoot}') || normalizedIn.startsWith('{workspaceRoot}')
+        ? normalizedIn
+        : `{workspaceRoot}/${normalizedIn.replace(/^\/+/, '')}`;
     inputs.add(`${prefixedIn}/${asset.glob}`);
   }
 
@@ -543,7 +595,7 @@ function buildGenerateApiTarget(projectRoot: string, config: TaskBuilderConfig):
       '{projectRoot}/config/api-extractor.json',
       '{projectRoot}/tsconfig.json',
       '{projectRoot}/tsconfig.lib.json',
-      '{projectRoot}/src/**/*.tsx?',
+      '{projectRoot}/src/**/*.{ts,tsx}',
       ...resolveAssetInputGlobs(assets),
       // trigger affected or cache invalidation on generate-api target if scripts-api-extractor changed
       '{workspaceRoot}/scripts/api-extractor/api-extractor.*.json',
@@ -641,12 +693,7 @@ function buildAttwTarget(projectRoot: string, config: TaskBuilderConfig): Target
   };
 }
 
-function buildLintTarget(
-  projectRoot: string,
-  options: Required<WorkspacePluginOptions>,
-  context: CreateNodesContextV2,
-  config: TaskBuilderConfig,
-): TargetConfiguration | null {
+function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): TargetConfiguration | null {
   const eslintConfigFile = ['eslint.config.js', 'eslint.config.cjs', 'eslint.config.mjs']
     .map(name => join(projectRoot, name))
     .find(filePath => existsSync(filePath));
@@ -665,7 +712,7 @@ function buildLintTarget(
   const inputs = [
     'default',
     '^packageJson',
-    '{projectRoot}/eslint.{js,cjs,mjs}',
+    '{projectRoot}/eslint.config.{js,cjs,mjs}',
     '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
     '{workspaceRoot}/packages/eslint-plugin/src/**/*.js',
     '{workspaceRoot}/package.json',
@@ -692,7 +739,11 @@ function buildLintTarget(
       executor: '@fluentui/workspace-plugin:lint',
       cache: true,
       options: { lintTargets: ['src'] },
-      inputs,
+      inputs: [
+        ...inputs,
+        '{workspaceRoot}/tools/workspace-plugin/src/executors/lint/**',
+        '{workspaceRoot}/tools/workspace-plugin/executors.json',
+      ],
       outputs: ['{options.outputFile}'],
       metadata,
     };
@@ -753,7 +804,7 @@ function buildBundleSizeTarget(
       `{projectRoot}/monosize.config.mjs`,
       `{projectRoot}/package.json`,
       `{projectRoot}/bundle-size`,
-      `{projectRoot}/src/**/*.tsx?`,
+      `{projectRoot}/src/**/*.{ts,tsx}`,
       { externalDependencies: ['monosize', 'monosize-bundler-webpack'] },
     ],
     outputs: ['{projectRoot}/dist/bundle-size'],
@@ -886,7 +937,7 @@ function buildTestSsrTarget(
 
   return {
     cache: true,
-    dependsOn: ['^build'],
+    dependsOn: ['^build-js'],
     inputs: ['default', '^production'],
     command: `test-ssr "./src/**/*.stories.tsx"`,
     options: { cwd: projectRoot },

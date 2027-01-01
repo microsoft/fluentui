@@ -44,6 +44,16 @@
     "batchConcurrency": {
       "type": "number",
       "description": "Maximum number of batched ESLint child processes to run concurrently."
+    },
+    "__unparsed__": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "$default": {
+        "$source": "unparsed"
+      },
+      "description": "Additional unparsed CLI arguments forwarded to ESLint."
     }
   },
   "required": []

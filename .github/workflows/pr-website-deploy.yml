@@ -66,8 +66,11 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: yarn playwright install chromium
 
-      - name: Bundle and Build Storybooks
-        run: yarn nx affected -t bundle build-storybook --nxBail
+      - name: Bundle
+        run: yarn nx affected -t bundle --nxBail
+
+      - name: Build Storybooks
+        run: yarn nx affected -t build-storybook --nxBail
 
       - name: Generate PR Deploy Site
         run: yarn nx run pr-deploy-site:generate:site

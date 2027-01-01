@@ -14,6 +14,15 @@
           "projects": ["babel-preset-storybook-full-source"],
           "target": "build"
         }
+      ],
+      "inputs": [
+        "default",
+        "^production",
+        "{workspaceRoot}/.storybook/**",
+        {
+          "input": "production",
+          "projects": ["babel-preset-storybook-full-source", "react-storybook-addon-export-to-sandbox"]
+        }
       ]
     }
   }

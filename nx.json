@@ -23,7 +23,8 @@
         "{projectRoot}/lib",
         "{projectRoot}/lib-commonjs",
         "{projectRoot}/lib-amd",
-        "{projectRoot}/etc"
+        "{projectRoot}/etc",
+        "{projectRoot}/src/**/*.scss.ts"
       ],
       "cache": true,
       "syncGenerators": [
@@ -32,7 +33,7 @@
       ]
     },
     "@fluentui/workspace-plugin:build": {
-      "dependsOn": ["build-js", "^build"],
+      "dependsOn": [{ "target": "build-js", "params": "forward" }, "^build"],
       "inputs": ["production", "^production", "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json"],
       "cache": true,
       "syncGenerators": [
@@ -42,7 +43,11 @@
     },
     "@fluentui/workspace-plugin:build-js": {
       "dependsOn": ["^build-js"],
-      "cache": true
+      "cache": true,
+      "syncGenerators": [
+        "@fluentui/workspace-plugin:export-maps-sync",
+        "@fluentui/workspace-plugin:bundle-size-fixtures-sync"
+      ]
     },
     "build-storybook": {
       "dependsOn": [],
@@ -84,7 +89,7 @@
       "cache": true
     },
     "test-ssr": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build-js"],
       "inputs": ["default", "^production"],
       "cache": true
     },
@@ -103,8 +108,7 @@
           "projects": "scripts-cypress"
         }
       ],
-      "cache": true,
-      "inputs": ["default", "^production", "{projectRoot}/cypress.config.ts"]
+      "cache": true
     },
     "lint": {
       "dependsOn": [
@@ -114,7 +118,30 @@
         }
       ],
       "cache": true,
-      "inputs": ["default", "{workspaceRoot}/eslint.config.js"]
+      "inputs": [
+        "default",
+        "^packageJson",
+        "{projectRoot}/eslint.config.{js,cjs,mjs}",
+        "{workspaceRoot}/eslint.config.{js,cjs,mjs}",
+        "{workspaceRoot}/packages/eslint-plugin/src/**/*.js",
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/tools/workspace-plugin/src/plugins/workspace-manifest-index.js",
+        {
+          "runtime": "node ./tools/workspace-plugin/src/plugins/workspace-manifest-index.js"
+        },
+        {
+          "externalDependencies": ["eslint", "eslint-plugin-import", "minimatch"]
+        }
+      ]
+    },
+    "@fluentui/workspace-plugin:lint": {
+      "dependsOn": [
+        {
+          "target": "build",
+          "projects": "eslint-plugin-react-components"
+        }
+      ],
+      "cache": true
     },
     "format": {
       "executor": "nx:run-commands",
@@ -167,7 +194,7 @@
     }
   },
   "namedInputs": {
-    "default": ["{projectRoot}/**/*", "sharedGlobals"],
+    "default": ["{projectRoot}/**/*", "sharedGlobals", "{workspaceRoot}/.github/workflows/pr.yml"],
     "sharedGlobals": [],
     "packageJson": ["{projectRoot}/package.json"],
     "production": [

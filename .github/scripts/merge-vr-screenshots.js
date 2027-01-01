@@ -10,10 +10,29 @@ const {
   rmSync,
   writeFileSync,
 } = require('node:fs');
-const { dirname, join, posix, resolve } = require('node:path');
+const { dirname, isAbsolute, join, posix, relative, resolve } = require('node:path');
 
 /**
- * Recursively collect sorted POSIX-relative file paths under `dirPath`.
+ * Deterministic code-unit string comparator (locale-independent).
+ *
+ * @param {string} a
+ * @param {string} b
+ * @returns {number}
+ */
+function compareCodeUnit(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * @param {string[]} files
+ * @returns {boolean}
+ */
+function hasPngFiles(files) {
+  return files.some(file => /\.png$/i.test(file));
+}
+
+/**
+ * Recursively collect globally sorted POSIX-relative file paths under `dirPath`.
  *
  * @param {string} dirPath
  * @param {string} [prefix]
@@ -22,7 +41,7 @@ const { dirname, join, posix, resolve } = require('node:path');
 function listRelativeFiles(dirPath, prefix = '') {
   /** @type {string[]} */
   const files = [];
-  const entries = readdirSync(dirPath, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+  const entries = readdirSync(dirPath, { withFileTypes: true }).sort((a, b) => compareCodeUnit(a.name, b.name));
 
   for (const entry of entries) {
     const relPath = prefix ? posix.join(prefix, entry.name) : entry.name;
@@ -34,7 +53,74 @@ function listRelativeFiles(dirPath, prefix = '') {
     }
   }
 
-  return files;
+  return prefix ? files : files.sort(compareCodeUnit);
+}
+
+/**
+ * @param {string} baseDir
+ * @param {string} targetPath
+ * @returns {boolean}
+ */
+function isStrictlyInside(baseDir, targetPath) {
+  const rel = relative(resolve(baseDir), resolve(targetPath));
+  return (
+    rel.length > 0 && !isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${posix.sep}`) && !rel.startsWith('..\\')
+  );
+}
+
+/**
+ * Validate that a project name is a single, non-traversal path segment.
+ *
+ * @param {unknown} project
+ * @param {string} context
+ * @returns {string}
+ */
+function assertSafeProjectName(project, context) {
+  if (
+    typeof project !== 'string' ||
+    project.length === 0 ||
+    project === '.' ||
+    project === '..' ||
+    /[/\\\0]/.test(project)
+  ) {
+    throw new Error(`Unsafe project name ${JSON.stringify(project)} in ${context}`);
+  }
+  return project;
+}
+
+/**
+ * Validate that a manifest relative file path uses safe POSIX path segments without traversal.
+ *
+ * @param {unknown} relFile
+ * @param {string} context
+ * @returns {string}
+ */
+function assertSafeRelativeFilePath(relFile, context) {
+  if (typeof relFile !== 'string' || relFile.length === 0 || relFile.startsWith('/') || /[\\\0]/.test(relFile)) {
+    throw new Error(`Unsafe relative file path ${JSON.stringify(relFile)} in ${context}`);
+  }
+  const segments = relFile.split('/');
+  if (segments.some(seg => seg.length === 0 || seg === '.' || seg === '..')) {
+    throw new Error(`Unsafe relative file path ${JSON.stringify(relFile)} in ${context}`);
+  }
+  return relFile;
+}
+
+/**
+ * Resolve a path under `baseDir` and assert strict containment.
+ *
+ * @param {string} baseDir
+ * @param {string[]} segments
+ * @param {string} context
+ * @returns {string}
+ */
+function resolveContainedPath(baseDir, segments, context) {
+  const resolvedBase = resolve(baseDir);
+  const resolvedTarget = resolve(resolvedBase, ...segments);
+  if (!isStrictlyInside(resolvedBase, resolvedTarget)) {
+    throw new Error(`Resolved path "${resolvedTarget}" escapes base directory "${resolvedBase}" (${context})`);
+  }
+  return resolvedTarget;
 }
 
 /**
@@ -73,6 +159,9 @@ function readShard(shardName, shardPath, options) {
     let candidateProjects;
     if (existsSync(reportPath)) {
       const report = JSON.parse(readFileSync(reportPath, 'utf-8'));
+      if (!report || typeof report !== 'object' || Array.isArray(report)) {
+        throw new Error(`Invalid screenshots-report.json in shard "${shardName}" (${reportPath})`);
+      }
       candidateProjects = Object.keys(report).sort((a, b) => a.localeCompare(b));
     } else {
       candidateProjects = readdirSync(shardPath, { withFileTypes: true })
@@ -82,7 +171,8 @@ function readShard(shardName, shardPath, options) {
     }
 
     for (const project of candidateProjects) {
-      const projectDir = join(shardPath, project);
+      assertSafeProjectName(project, `shard "${shardName}"`);
+      const projectDir = resolveContainedPath(shardPath, [project], `shard "${shardName}" project "${project}"`);
       if (!existsSync(projectDir)) {
         continue;
       }
@@ -139,12 +229,16 @@ function readShard(shardName, shardPath, options) {
       )}`,
     );
   }
+  for (const expectedProject of manifest.expectedProjects) {
+    assertSafeProjectName(expectedProject, `shard "${shardName}" expectedProjects`);
+  }
 
   if (!manifest.projects || typeof manifest.projects !== 'object' || Array.isArray(manifest.projects)) {
     throw new Error(`Invalid or missing projects object in shard "${shardName}" (${manifestPath})`);
   }
 
   for (const [project, meta] of Object.entries(manifest.projects)) {
+    assertSafeProjectName(project, `shard "${shardName}" manifest.projects`);
     if (!meta || typeof meta !== 'object' || !Array.isArray(meta.files) || typeof meta.count !== 'number') {
       throw new Error(`Invalid manifest entry for project "${project}" in shard "${shardName}"`);
     }
@@ -153,10 +247,13 @@ function readShard(shardName, shardPath, options) {
         `Manifest count mismatch for project "${project}" in shard "${shardName}": count=${meta.count}, files.length=${meta.files.length}`,
       );
     }
+    for (const relFile of meta.files) {
+      assertSafeRelativeFilePath(relFile, `shard "${shardName}" project "${project}"`);
+    }
 
-    const projectDir = join(shardPath, project);
+    const projectDir = resolveContainedPath(shardPath, [project], `shard "${shardName}" project "${project}"`);
     const actualFiles = existsSync(projectDir) ? listRelativeFiles(projectDir) : [];
-    const expectedFiles = [...meta.files].sort((a, b) => a.localeCompare(b));
+    const expectedFiles = [...meta.files].sort(compareCodeUnit);
 
     if (actualFiles.length !== expectedFiles.length || actualFiles.some((file, idx) => file !== expectedFiles[idx])) {
       throw new Error(
@@ -164,19 +261,19 @@ function readShard(shardName, shardPath, options) {
       );
     }
 
-    if (actualFiles.length > 0) {
+    if (hasPngFiles(actualFiles)) {
       projects.set(project, actualFiles);
     }
   }
 
-  // Blocking D2 check: every project scheduled in expectedProjects must produce > 0 screenshots.
+  // Blocking D2 check: every project scheduled in expectedProjects must produce >= 1 PNG screenshot.
   // Empty output is allowed ONLY when expectedProjects is [] (intentionally skipped shard).
   /** @type {string[]} */
   const emptyExpectedProjects = [];
   for (const expectedProject of manifest.expectedProjects) {
     const meta = manifest.projects[expectedProject];
     const actualFiles = projects.get(expectedProject) ?? [];
-    if (!meta || meta.count === 0 || actualFiles.length === 0) {
+    if (!meta || meta.count === 0 || !hasPngFiles(actualFiles)) {
       emptyExpectedProjects.push(expectedProject);
     }
   }
@@ -206,6 +303,18 @@ function summaryPathSafe(p) {
 }
 
 /**
+ * @param {string} baseDir
+ * @param {string} targetDir
+ * @returns {boolean}
+ */
+function isSameOrInside(baseDir, targetDir) {
+  const rel = relative(baseDir, targetDir);
+  return (
+    rel === '' || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${posix.sep}`) && !rel.startsWith('..\\'))
+  );
+}
+
+/**
  * Merge sharded VR screenshots into a single output directory with strict shard identity,
  * expected-project completeness, and filename collision checking.
  *
@@ -222,6 +331,10 @@ function mergeVrScreenshots(options) {
   const outputDir = resolve(options.outputDir);
   const { expectedShards, summaryPath } = options;
   const requireManifest = options.requireManifest ?? (expectedShards !== undefined || process.env.CI === 'true');
+
+  if (isSameOrInside(outputDir, shardsDir) || isSameOrInside(shardsDir, outputDir)) {
+    throw new Error(`Output directory (${outputDir}) must not equal or overlap shards directory (${shardsDir})`);
+  }
 
   if (!existsSync(shardsDir)) {
     throw new Error(`Shards directory does not exist: ${shardsDir}`);
@@ -374,15 +487,26 @@ function mergeVrScreenshots(options) {
   let totalFiles = 0;
 
   for (const project of sortedProjects) {
-    const projectOutputDir = join(outputDir, project);
+    assertSafeProjectName(project, 'merged project list');
+    const projectOutputDir = resolveContainedPath(outputDir, [project], `output project "${project}"`);
     mkdirSync(projectOutputDir, { recursive: true });
     let projectTotal = 0;
 
     for (const shardName of shardNames) {
       const files = shardData.get(shardName)?.get(project) ?? [];
+      if (files.length === 0) {
+        continue;
+      }
+      const shardProjectDir = resolveContainedPath(
+        join(shardsDir, shardName),
+        [project],
+        `shard "${shardName}" project "${project}"`,
+      );
       for (const relFile of files) {
-        const srcPath = join(shardsDir, shardName, project, ...relFile.split('/'));
-        const dstPath = join(projectOutputDir, ...relFile.split('/'));
+        assertSafeRelativeFilePath(relFile, `shard "${shardName}" project "${project}"`);
+        const segments = relFile.split('/');
+        const srcPath = resolveContainedPath(shardProjectDir, segments, `source file "${relFile}"`);
+        const dstPath = resolveContainedPath(projectOutputDir, segments, `destination file "${relFile}"`);
         mkdirSync(dirname(dstPath), { recursive: true });
         copyFileSync(srcPath, dstPath);
         projectTotal++;

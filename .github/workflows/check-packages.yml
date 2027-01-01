@@ -29,6 +29,8 @@ jobs:
         if: steps.changed-files-specific.outputs.any_changed == 'true'
         env:
           YARN_ENABLE_SCRIPTS: '0'
+          CYPRESS_INSTALL_BINARY: '0'
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
 
       - name: Check package duplicates
         if: steps.changed-files-specific.outputs.any_changed == 'true'

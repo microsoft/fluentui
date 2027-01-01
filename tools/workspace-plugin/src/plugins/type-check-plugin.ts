@@ -15,6 +15,7 @@ const ROOT_STORYBOOK_REF_RE = /\.\.\/\.storybook\/(main|preview)\b/;
 const STORYBOOK_CONFIG_FILES = ['main.js', 'main.cjs', 'main.ts', 'preview.js', 'preview.cjs', 'preview.ts'];
 const BABEL_PRESET_STORYBOOK_PROJECT = 'babel-preset-storybook-full-source';
 const BABEL_PRESET_STORYBOOK_ROOT = 'packages/react-components/babel-preset-storybook-full-source';
+const ROOT_STORYBOOK_TYPE_INPUT_PROJECTS = [BABEL_PRESET_STORYBOOK_PROJECT, 'react-storybook-addon-export-to-sandbox'];
 
 interface TypeCheckPluginOptions {
   targetName?: string;
@@ -115,7 +116,15 @@ export function buildTypeCheckTarget(
       '^production',
       '{projectRoot}/tsconfig.json',
       '{projectRoot}/tsconfig*.json',
-      ...(hasRootStorybook ? ['{workspaceRoot}/.storybook/**'] : []),
+      ...(hasRootStorybook
+        ? [
+            '{workspaceRoot}/.storybook/**',
+            {
+              input: 'production',
+              projects: ROOT_STORYBOOK_TYPE_INPUT_PROJECTS,
+            },
+          ]
+        : []),
       { externalDependencies: ['typescript'] },
     ],
     metadata: {

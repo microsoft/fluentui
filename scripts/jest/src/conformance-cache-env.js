@@ -6,7 +6,7 @@ const path = require('node:path');
 
 const JSDOMEnvironment = require('jest-environment-jsdom').default;
 
-const { shouldUseConformanceCache } = require('./shared');
+const { isWatchModeArgv, shouldUseConformanceCache } = require('./shared');
 
 const CONFORMANCE_TS_CACHE_GLOBAL = '__FLUENT_CONFORMANCE_TS_CACHE__';
 const DEFAULT_MAX_CACHED_PROGRAMS = 2;
@@ -247,7 +247,13 @@ class ConformanceCacheJsdomEnvironment extends JSDOMEnvironment {
    */
   constructor(config, context) {
     super(config, context);
-    this.global[CONFORMANCE_TS_CACHE_GLOBAL] = workerCache;
+    const globalConfig = config && config.globalConfig;
+    const isWatch = Boolean(globalConfig && (globalConfig.watch || globalConfig.watchAll)) || isWatchModeArgv();
+    if (!isWatch) {
+      this.global[CONFORMANCE_TS_CACHE_GLOBAL] = workerCache;
+    } else {
+      workerCache.clear();
+    }
   }
 
   async teardown() {
