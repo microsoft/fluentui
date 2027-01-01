@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: skip the redundant ancestor walk when listing visible items of a headless tree",
+  "packageName": "@fluentui/react-tree",
+  "email": "pierluigicarlino50@gmail.com",
+  "dependentChangeType": "patch"
+}
