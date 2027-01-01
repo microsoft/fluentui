@@ -344,7 +344,8 @@ jobs:
             --shard "$SHARD" \
             --total 4 \
             --exclude react-19-tests-v9,react-charting,react \
-            --heavy react-headless-components-preview,react-table,react-menu,react-combobox)
+            --solo react-headless-components-preview \
+            --heavy react-examples,react-menu,react-combobox,react-table,rit-tests-v8)
 
           raw_test=$(NX_VERBOSE_LOGGING=false yarn nx show projects --affected \
             -t "test-rit--${REACT_VERSION}--type-check" -t "test-rit--${REACT_VERSION}--test" \
@@ -353,7 +354,7 @@ jobs:
             --shard "$SHARD" \
             --total 4 \
             --exclude react-19-tests-v9 \
-            --heavy react-headless-components-preview,react-components,react-table,react-menu)
+            --heavy react-combobox,react-headless-components-preview,react-components,react-table,react-menu)
 
           has_e2e=false
           if [ -n "$e2e_csv" ]; then
@@ -449,7 +450,7 @@ jobs:
           esac
 
   e2e-apps:
-    name: e2e-apps (Playwright)
+    name: e2e-apps (${{ matrix.label }})
     if: ${{ github.repository_owner == 'microsoft' }}
     runs-on: ubuntu-24.04
     container:
@@ -461,6 +462,16 @@ jobs:
     permissions:
       contents: 'read'
       actions: 'read'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: docsite
+            include_only: public-docsite
+          - label: playground-tokens
+            include_only: react-storybook-addon-playground,tokens
+          - label: storybooks
+            include_only: vr-tests-react-components,chart-web-components
     env:
       CYPRESS_INSTALL_BINARY: '0'
       PUPPETEER_SKIP_DOWNLOAD: 'true'
@@ -513,23 +524,25 @@ jobs:
         env:
           YARN_ENABLE_SCRIPTS: '0'
 
-      - name: Determine affected Playwright app E2E projects
+      - name: Determine affected Playwright app E2E projects (${{ matrix.label }})
         id: affected
+        env:
+          INCLUDE_ONLY: ${{ matrix.include_only }}
         run: |
           set -euo pipefail
           raw_affected=$(NX_VERBOSE_LOGGING=false yarn nx show projects --affected -t e2e --verbose false)
           apps_csv=$(printf '%s\n' "$raw_affected" | node .github/scripts/shard-affected-projects.js \
             --shard 0 \
             --total 1 \
-            --include-only public-docsite,vr-tests-react-components,chart-web-components,tokens,react-storybook-addon-playground)
+            --include-only "$INCLUDE_ONLY")
           if [ -n "$apps_csv" ]; then
             echo "has_affected=true" >> "$GITHUB_OUTPUT"
             echo "projects=$apps_csv" >> "$GITHUB_OUTPUT"
-            echo "Affected Playwright app E2E projects: $apps_csv"
+            echo "Affected Playwright app E2E projects (${{ matrix.label }}): $apps_csv"
           else
             echo "has_affected=false" >> "$GITHUB_OUTPUT"
             echo "projects=" >> "$GITHUB_OUTPUT"
-            echo "No affected Playwright app E2E projects."
+            echo "No affected Playwright app E2E projects (${{ matrix.label }})."
           fi
 
       - name: Pre-build Playwright app E2E prerequisite targets in parallel
@@ -590,7 +603,7 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: failure()
         with:
-          name: playwright-e2e-apps-results
+          name: playwright-e2e-apps-results-${{ matrix.label }}
           path: |
             apps/vr-tests-react-components/dist/e2e-results/**
           retention-days: 1
@@ -646,7 +659,7 @@ jobs:
             --shard "$SHARD" \
             --total 4 \
             --exclude web-components,public-docsite,vr-tests-react-components,chart-web-components,tokens,react-storybook-addon-playground \
-            --heavy react-headless-components-preview,react-menu,react-table,react-combobox,react-examples \
+            --heavy react-headless-components-preview,react-examples,react-menu,react-table,react-combobox \
             --co-locate react:react-examples)
           if [ -n "$shard_csv" ]; then
             echo "has_affected=true" >> "$GITHUB_OUTPUT"
@@ -717,21 +730,37 @@ jobs:
     strategy:
       fail-fast: false
       # Covers all 6 Playwright projects defined in packages/web-components/playwright.config.ts
-      # with 2x sharding on WebKit CSR/SSR so slow browser suites balance evenly.
+      # with per-browser sharding (combined with fullyParallel: true in playwright.config.ts)
+      # so Firefox, WebKit, and Chromium CSR/SSR suites balance evenly.
       matrix:
         include:
-          - label: chromium-csr
+          - label: chromium-csr-1/2
             project: chromium-csr
-            shard: ''
+            shard: '1/2'
+          - label: chromium-csr-2/2
+            project: chromium-csr
+            shard: '2/2'
           - label: chromium-ssr
             project: chromium-ssr
             shard: ''
-          - label: firefox-csr
+          - label: firefox-csr-1/4
             project: firefox-csr
-            shard: ''
-          - label: firefox-ssr
+            shard: '1/4'
+          - label: firefox-csr-2/4
+            project: firefox-csr
+            shard: '2/4'
+          - label: firefox-csr-3/4
+            project: firefox-csr
+            shard: '3/4'
+          - label: firefox-csr-4/4
+            project: firefox-csr
+            shard: '4/4'
+          - label: firefox-ssr-1/2
             project: firefox-ssr
-            shard: ''
+            shard: '1/2'
+          - label: firefox-ssr-2/2
+            project: firefox-ssr
+            shard: '2/2'
           - label: webkit-csr-1/2
             project: webkit-csr
             shard: '1/2'

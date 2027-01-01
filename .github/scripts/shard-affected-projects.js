@@ -37,9 +37,13 @@ function parseCoLocate(raw) {
 /**
  * Deterministically partition project names into `total` disjoint shards.
  *
- * Heavy projects are assigned first in round-robin order so slow packages do not
- * bunch onto a single shard. Optional `coLocate` pairs (`follower:anchor`) keep
- * a follower on the same shard as its anchor whenever both are present.
+ * Optional `solo` projects (up to `total - 1` when other projects exist) each
+ * receive a dedicated shard (`0..dedicatedCount-1`) so an extreme outlier does
+ * not share a shard with additional packages. Remaining projects are assigned
+ * heavy-first in snake order (`0..N-1`, `N-1..0`, ...) so secondary heavy
+ * packages land on the lightest heavy shards rather than wrapping onto shard 0.
+ * Optional `coLocate` pairs (`follower:anchor`) keep a follower on the same
+ * shard as its anchor whenever both are present.
  *
  * @param {string[]} projects
  * @param {{
@@ -48,12 +52,13 @@ function parseCoLocate(raw) {
  *   exclude?: string[];
  *   includeOnly?: string[];
  *   heavy?: string[];
+ *   solo?: string[];
  *   coLocate?: Array<{ follower: string; anchor: string }>;
  * }} options
  * @returns {string[]}
  */
 function selectShardProjects(projects, options) {
-  const { shard, total, exclude = [], includeOnly = [], heavy = [], coLocate = [] } = options;
+  const { shard, total, exclude = [], includeOnly = [], heavy = [], solo = [], coLocate = [] } = options;
 
   if (!Number.isInteger(total) || total < 1) {
     throw new Error(`Invalid --total value: ${total}`);
@@ -93,17 +98,45 @@ function selectShardProjects(projects, options) {
   }
 
   const independent = unique.filter(p => !activeFollowers.has(p));
+  const activeSolos = Array.from(new Set(solo)).filter(p => uniqueSet.has(p) && !activeFollowers.has(p));
+  const activeSoloSet = new Set(activeSolos);
+  const nonSoloIndependent = independent.filter(p => !activeSoloSet.has(p));
+
+  const dedicatedCount =
+    total > 1
+      ? nonSoloIndependent.length > 0
+        ? Math.min(activeSolos.length, total - 1)
+        : Math.min(activeSolos.length, total)
+      : 0;
+
+  if (shard < dedicatedCount) {
+    const project = activeSolos[shard];
+    const attached = followersByAnchor.get(project);
+    return attached ? [project, ...attached] : [project];
+  }
+
+  const overflowSolos = activeSolos.slice(dedicatedCount);
+  const overflowSoloSet = new Set(overflowSolos);
   const uniqueHeavy = Array.from(new Set(heavy));
   const heavySet = new Set(uniqueHeavy);
   const ordered = [
-    ...uniqueHeavy.filter(p => uniqueSet.has(p) && !activeFollowers.has(p)),
-    ...independent.filter(p => !heavySet.has(p)),
+    ...overflowSolos,
+    ...uniqueHeavy.filter(
+      p => uniqueSet.has(p) && !activeFollowers.has(p) && !activeSoloSet.has(p) && !overflowSoloSet.has(p),
+    ),
+    ...nonSoloIndependent.filter(p => !heavySet.has(p)),
   ];
+
+  const remainingTotal = total - dedicatedCount;
+  const remainingShard = shard - dedicatedCount;
 
   /** @type {string[]} */
   const selected = [];
   for (let idx = 0; idx < ordered.length; idx++) {
-    if (idx % total !== shard) {
+    const pass = Math.floor(idx / remainingTotal);
+    const pos = idx % remainingTotal;
+    const targetShard = pass % 2 === 0 ? pos : remainingTotal - 1 - pos;
+    if (targetShard !== remainingShard) {
       continue;
     }
     const project = ordered[idx];
@@ -129,12 +162,14 @@ function parseArgs(argv) {
    *   exclude: string[];
    *   includeOnly: string[];
    *   heavy: string[];
+   *   solo: string[];
    *   coLocate: Array<{ follower: string; anchor: string }>;
    * }} */
   const parsed = {
     exclude: [],
     includeOnly: [],
     heavy: [],
+    solo: [],
     coLocate: [],
   };
 
@@ -150,6 +185,8 @@ function parseArgs(argv) {
       parsed.includeOnly.push(...parseCsv(argv[++i]));
     } else if (arg === '--heavy' && argv[i + 1] !== undefined) {
       parsed.heavy.push(...parseCsv(argv[++i]));
+    } else if (arg === '--solo' && argv[i + 1] !== undefined) {
+      parsed.solo.push(...parseCsv(argv[++i]));
     } else if (arg === '--co-locate' && argv[i + 1] !== undefined) {
       parsed.coLocate.push(...parseCoLocate(argv[++i]));
     } else {
@@ -159,7 +196,7 @@ function parseArgs(argv) {
 
   if (parsed.shard === undefined || parsed.total === undefined) {
     throw new Error(
-      'Usage: node shard-affected-projects.js --shard <0..N-1> --total <N> [--exclude <csv>] [--include-only <csv>] [--heavy <csv>] [--co-locate <follower:anchor,...>]',
+      'Usage: node shard-affected-projects.js --shard <0..N-1> --total <N> [--exclude <csv>] [--include-only <csv>] [--heavy <csv>] [--solo <csv>] [--co-locate <follower:anchor,...>]',
     );
   }
 
@@ -169,6 +206,7 @@ function parseArgs(argv) {
    *   exclude: string[];
    *   includeOnly: string[];
    *   heavy: string[];
+   *   solo: string[];
    *   coLocate: Array<{ follower: string; anchor: string }>;
    * }} */
   const result = parsed;

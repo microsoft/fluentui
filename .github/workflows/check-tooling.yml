@@ -10,9 +10,11 @@ on:
 env:
   __FORCE_API_MD_UPDATE__: true
   __FORCE_SNAPSHOT_UPDATE__: true
+  NX_PARALLEL: 4
   NX_VERBOSE_LOGGING: true
   CYPRESS_INSTALL_BINARY: '0'
   PUPPETEER_SKIP_DOWNLOAD: 'true'
+  YARN_ENABLE_SCRIPTS: '0'
 
 jobs:
   check-tools:
