@@ -6,6 +6,14 @@
   "tags": ["vNext", "v8", "platform:web"],
   "implicitDependencies": [],
   "targets": {
+    "build": {
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/tsconfig.base.all.json",
+        "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json"
+      ]
+    },
     "test": {
       "dependsOn": [
         {
