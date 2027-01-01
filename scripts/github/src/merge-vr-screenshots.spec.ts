@@ -331,6 +331,77 @@ describe('merge-vr-screenshots', () => {
     expect(existsSync(sourcePng)).toBe(true);
   });
 
+  it('rejects traversal and separator project names in shard manifests and report fallbacks before copying', () => {
+    const escapedTarget = join(tempRoot, 'pwned');
+    const shardDir = join(shardsDir, 'shard-0');
+    mkdirSync(shardDir, { recursive: true });
+
+    // Manifest with ".." pointing to parent of outputDir
+    writeFileSync(join(shardsDir, 'escape.png'), 'png-escape');
+    writeFileSync(
+      join(shardDir, 'shard-manifest.json'),
+      JSON.stringify({
+        partitionIndex: 0,
+        totalPartitions: 1,
+        expectedProjects: ['..'],
+        projects: {
+          '..': { files: ['escape.png'], count: 1 },
+        },
+      }),
+    );
+
+    expect(() =>
+      mergeVrScreenshots({
+        shardsDir,
+        outputDir,
+        expectedShards: 1,
+        requireManifest: true,
+      }),
+    ).toThrow(/Unsafe project name "\.\."/);
+    expect(existsSync(join(tempRoot, 'escape.png'))).toBe(false);
+
+    // Manifest with "../pwned" targeting sibling of outputDir
+    writeFileSync(
+      join(shardDir, 'shard-manifest.json'),
+      JSON.stringify({
+        partitionIndex: 0,
+        totalPartitions: 1,
+        expectedProjects: ['../pwned'],
+        projects: {
+          '../pwned': { files: ['Button.png'], count: 1 },
+        },
+      }),
+    );
+
+    expect(() =>
+      mergeVrScreenshots({
+        shardsDir,
+        outputDir,
+        expectedShards: 1,
+        requireManifest: true,
+      }),
+    ).toThrow(/Unsafe project name "\.\.\/pwned"/);
+    expect(existsSync(escapedTarget)).toBe(false);
+
+    // Non-manifest screenshots-report.json fallback with traversal project name
+    rmSync(join(shardDir, 'shard-manifest.json'));
+    writeFileSync(
+      join(shardDir, 'screenshots-report.json'),
+      JSON.stringify({
+        '../pwned': { path: '../pwned' },
+      }),
+    );
+
+    expect(() =>
+      mergeVrScreenshots({
+        shardsDir,
+        outputDir,
+        requireManifest: false,
+      }),
+    ).toThrow(/Unsafe project name "\.\.\/pwned"/);
+    expect(existsSync(escapedTarget)).toBe(false);
+  });
+
   it('parses CLI arguments and rejects invalid invocations', () => {
     expect(
       parseArgs(['--shards-dir', '/tmp/s', '--output-dir', '/tmp/o', '--expected-shards', '4', '--require-manifest']),
