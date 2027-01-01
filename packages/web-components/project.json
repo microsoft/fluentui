@@ -10,7 +10,8 @@
         "{projectRoot}/dist",
         "{projectRoot}/custom-elements.json",
         "{projectRoot}/public/fluent-tokens.css",
-        "{projectRoot}/docs/web-components.api.md"
+        "{projectRoot}/docs/web-components.api.md",
+        "{projectRoot}/src/theme/design-tokens.ts"
       ]
     },
     "e2e": {
