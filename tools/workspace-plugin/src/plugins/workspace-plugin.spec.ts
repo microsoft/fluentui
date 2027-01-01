@@ -154,27 +154,59 @@ describe(`workspace-plugin`, () => {
   it.each([
     ['array', ['packages/*', '!packages/excluded']],
     ['object', { packages: ['packages/*', '!packages/excluded'] }],
-  ])('should hash workspace manifests from %s patterns without component builds', async (_format, workspaces) => {
-    await tempFs.createFiles({
-      'package.json': serializeJson({ workspaces }),
-      'proj/project.json': serializeJson({}),
-      'proj/package.json': serializeJson({}),
-      'proj/eslint.config.js': 'module.exports = {}',
-    });
-    const results = await createNodesFunction(['proj/project.json'], options, context);
-    const lint = getTargets(results)?.lint;
+  ])(
+    'should use project-scoped lint inputs without workspace-wide manifest globs from %s patterns',
+    async (_format, workspaces) => {
+      await tempFs.createFiles({
+        'package.json': serializeJson({ workspaces }),
+        'proj/project.json': serializeJson({}),
+        'proj/package.json': serializeJson({}),
+        'proj/eslint.config.js': 'module.exports = {}',
+      });
+      const results = await createNodesFunction(['proj/project.json'], options, context);
+      const lint = getTargets(results)?.lint;
 
-    expect(lint?.inputs).toEqual([
-      'default',
-      '{projectRoot}/eslint.{js,cjs,mjs}',
-      '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
-      '{workspaceRoot}/packages/eslint-plugin/src/**/*.js',
-      '{workspaceRoot}/package.json',
-      '{workspaceRoot}/packages/*/package.json',
-      '!{workspaceRoot}/packages/excluded/package.json',
-      { externalDependencies: ['eslint', 'eslint-plugin-import', 'minimatch'] },
-    ]);
-    expect(lint?.dependsOn).toBeUndefined();
+      expect(lint?.inputs).toEqual([
+        'default',
+        '^packageJson',
+        '{projectRoot}/eslint.config.{js,cjs,mjs}',
+        '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
+        '{workspaceRoot}/packages/eslint-plugin/src/**/*.js',
+        '{workspaceRoot}/package.json',
+        '{workspaceRoot}/tools/workspace-plugin/src/plugins/workspace-manifest-index.js',
+        { runtime: 'node ./tools/workspace-plugin/src/plugins/workspace-manifest-index.js' },
+        { externalDependencies: ['eslint', 'eslint-plugin-import', 'minimatch'] },
+      ]);
+      expect(lint?.inputs).not.toContainEqual(expect.stringMatching(/^!?\{workspaceRoot\}\/.*\*.*\/package\.json$/));
+      expect(lint?.dependsOn).toBeUndefined();
+    },
+  );
+
+  it('should include react-components umbrella files in lint inputs only for vNext stories projects', async () => {
+    await tempFs.createFiles({
+      'stories-proj/project.json': serializeJson({ tags: ['vNext', 'type:stories'] }),
+      'stories-proj/package.json': serializeJson({}),
+      'stories-proj/eslint.config.js': 'module.exports = {}',
+      'lib-proj/project.json': serializeJson({ tags: ['vNext'] }),
+      'lib-proj/package.json': serializeJson({}),
+      'lib-proj/eslint.config.js': 'module.exports = {}',
+    });
+
+    const storiesResults = await createNodesFunction(['stories-proj/project.json'], options, context);
+    const libResults = await createNodesFunction(['lib-proj/project.json'], options, context);
+
+    expect(getTargets(storiesResults, 'stories-proj')?.lint?.inputs).toEqual(
+      expect.arrayContaining([
+        '{workspaceRoot}/packages/react-components/react-components/package.json',
+        '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
+      ]),
+    );
+    expect(getTargets(libResults, 'lib-proj')?.lint?.inputs).not.toContain(
+      '{workspaceRoot}/packages/react-components/react-components/package.json',
+    );
+    expect(getTargets(libResults, 'lib-proj')?.lint?.inputs).not.toContain(
+      '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
+    );
   });
 
   it('should add lint,test task only if configuration exists', async () => {
@@ -194,10 +226,15 @@ describe(`workspace-plugin`, () => {
         "executor": "nx:run-commands",
         "inputs": Array [
           "default",
-          "{projectRoot}/eslint.{js,cjs,mjs}",
+          "^packageJson",
+          "{projectRoot}/eslint.config.{js,cjs,mjs}",
           "{workspaceRoot}/eslint.config.{js,cjs,mjs}",
           "{workspaceRoot}/packages/eslint-plugin/src/**/*.js",
           "{workspaceRoot}/package.json",
+          "{workspaceRoot}/tools/workspace-plugin/src/plugins/workspace-manifest-index.js",
+          Object {
+            "runtime": "node ./tools/workspace-plugin/src/plugins/workspace-manifest-index.js",
+          },
           Object {
             "externalDependencies": Array [
               "eslint",
@@ -231,6 +268,9 @@ describe(`workspace-plugin`, () => {
     `);
 
     expect(targets?.lint?.dependsOn).toBeUndefined();
+    expect(targets?.lint?.inputs).not.toContain(
+      '{workspaceRoot}/packages/react-components/react-components/package.json',
+    );
 
     expect(targets?.test).toMatchInlineSnapshot(`
       Object {

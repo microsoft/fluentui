@@ -202,7 +202,7 @@ function buildWorkspaceProjectConfiguration(
   targets.format = buildFormatTarget({}, context, config);
   targets['type-check'] = buildTypeCheckTarget({}, context, config);
 
-  const lintTarget = buildLintTarget(projectRoot, options, context, config);
+  const lintTarget = buildLintTarget(projectRoot, config);
   if (lintTarget) {
     targets.lint = lintTarget;
   }
@@ -515,12 +515,7 @@ function buildAttwTarget(projectRoot: string, config: TaskBuilderConfig): Target
   };
 }
 
-function buildLintTarget(
-  projectRoot: string,
-  options: Required<WorkspacePluginOptions>,
-  context: CreateNodesContextV2,
-  config: TaskBuilderConfig,
-): TargetConfiguration | null {
+function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): TargetConfiguration | null {
   const hasEslintConfig =
     existsSync(join(projectRoot, 'eslint.config.js')) ||
     existsSync(join(projectRoot, 'eslint.config.cjs')) ||
@@ -530,16 +525,7 @@ function buildLintTarget(
     return null;
   }
 
-  const rootManifest = join(context.workspaceRoot, 'package.json');
-  const { workspaces } = existsSync(rootManifest)
-    ? readJsonFile<{ workspaces?: string[] | { packages: string[] } }>(rootManifest)
-    : {};
-  const workspacePatterns = Array.isArray(workspaces) ? workspaces : workspaces?.packages ?? [];
-  const workspaceManifestInputs = workspacePatterns.map(pattern =>
-    pattern.startsWith('!')
-      ? `!{workspaceRoot}/${pattern.slice(1)}/package.json`
-      : `{workspaceRoot}/${pattern}/package.json`,
-  );
+  const isV9StoriesProject = config.tags.includes('vNext') && config.tags.includes('type:stories');
 
   return {
     executor: 'nx:run-commands',
@@ -547,11 +533,19 @@ function buildLintTarget(
     options: { cwd: projectRoot, command: `${config.pmc.exec} eslint src` },
     inputs: [
       'default',
-      '{projectRoot}/eslint.{js,cjs,mjs}',
+      '^packageJson',
+      '{projectRoot}/eslint.config.{js,cjs,mjs}',
       '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
       '{workspaceRoot}/packages/eslint-plugin/src/**/*.js',
       '{workspaceRoot}/package.json',
-      ...workspaceManifestInputs,
+      ...(isV9StoriesProject
+        ? [
+            '{workspaceRoot}/packages/react-components/react-components/package.json',
+            '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
+          ]
+        : []),
+      '{workspaceRoot}/tools/workspace-plugin/src/plugins/workspace-manifest-index.js',
+      { runtime: 'node ./tools/workspace-plugin/src/plugins/workspace-manifest-index.js' },
       { externalDependencies: ['eslint', 'eslint-plugin-import', 'minimatch'] },
     ],
     outputs: ['{options.outputFile}'],
