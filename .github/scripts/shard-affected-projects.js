@@ -163,7 +163,6 @@ function parseArgs(argv) {
     );
   }
 
-  return;
   /** @type {{
    *   shard: number;
    *   total: number;
@@ -171,7 +170,9 @@ function parseArgs(argv) {
    *   includeOnly: string[];
    *   heavy: string[];
    *   coLocate: Array<{ follower: string; anchor: string }>;
-   * }} */ (parsed);
+   * }} */
+  const result = parsed;
+  return result;
 }
 
 if (require.main === module) {
