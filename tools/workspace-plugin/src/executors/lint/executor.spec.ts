@@ -505,7 +505,16 @@ describe('Lint Batch Executor', () => {
       __unparsed__: ['--quiet', '--max-warnings=0', '--maxBatchSize=3', '--batch-concurrency', '2'],
     };
     expect(canBatchTask(root, projRoot, batchableOpts)).toBe(true);
-    expect(buildStandaloneEslintArgs(batchableOpts, root)).toEqual(['--quiet', '--max-warnings', '0', 'src']);
+    expect(buildStandaloneEslintArgs(batchableOpts)).toEqual(['--quiet', '--max-warnings', '0', 'src']);
+
+    // Unparsed-only ESLint flags (not echoed as parsed option keys) disable batching and are preserved.
+    const unparsedOnlyMaxWarnings = { __unparsed__: ['--max-warnings', '0'] };
+    expect(canBatchTask(root, projRoot, unparsedOnlyMaxWarnings)).toBe(false);
+    expect(buildStandaloneEslintArgs(unparsedOnlyMaxWarnings)).toEqual(['--max-warnings', '0', 'src']);
+
+    const unparsedOnlyFix = { __unparsed__: ['--fix'] };
+    expect(canBatchTask(root, projRoot, unparsedOnlyFix)).toBe(false);
+    expect(buildStandaloneEslintArgs(unparsedOnlyFix)).toEqual(['--fix', 'src']);
 
     // Extra named flags echoed into __unparsed__ are forwarded once.
     const extraOpts = {
@@ -513,7 +522,7 @@ describe('Lint Batch Executor', () => {
       __unparsed__: ['--rule', 'no-console:error'],
     };
     expect(canBatchTask(root, projRoot, extraOpts)).toBe(false);
-    expect(buildStandaloneEslintArgs(extraOpts, root)).toEqual(['--rule', 'no-console:error', 'src']);
+    expect(buildStandaloneEslintArgs(extraOpts)).toEqual(['--rule', 'no-console:error', 'src']);
 
     // Positional targets in `_` disable batching and replace default lint targets instead of emitting `--_`.
     const positionalOpts = {
@@ -521,16 +530,16 @@ describe('Lint Batch Executor', () => {
       __unparsed__: ['src/Button.tsx'],
     };
     expect(canBatchTask(root, projRoot, positionalOpts)).toBe(false);
-    expect(buildStandaloneEslintArgs(positionalOpts, root)).toEqual(['src/Button.tsx']);
+    expect(buildStandaloneEslintArgs(positionalOpts)).toEqual(['src/Button.tsx']);
 
-    // Relative outputFile resolves against workspaceRoot to match Nx `{options.outputFile}` caching; absolute paths stay intact.
-    expect(buildStandaloneEslintArgs({ outputFile: 'reports/lint.json' }, root)).toEqual([
+    // Relative outputFile stays project-relative (matching cwd: projectRoot and `{projectRoot}/{options.outputFile}`); absolute paths stay intact.
+    expect(buildStandaloneEslintArgs({ outputFile: 'reports/lint.json' })).toEqual([
       '--output-file',
-      join(root, 'reports/lint.json'),
+      'reports/lint.json',
       'src',
     ]);
     const absReport = join(root, 'abs', 'lint.json');
-    expect(buildStandaloneEslintArgs({ outputFile: absReport }, root)).toEqual(['--output-file', absReport, 'src']);
+    expect(buildStandaloneEslintArgs({ outputFile: absReport })).toEqual(['--output-file', absReport, 'src']);
   });
 
   it('counts fatal parsing errors once (matching ESLint errorCount) and preserves split UTF-8 stdout chunks', async () => {

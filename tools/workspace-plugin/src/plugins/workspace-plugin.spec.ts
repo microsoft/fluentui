@@ -219,13 +219,42 @@ describe(`workspace-plugin`, () => {
         '{workspaceRoot}/tools/workspace-plugin/src/executors/lint/**',
         '{workspaceRoot}/tools/workspace-plugin/executors.json',
       ]),
+      outputs: ['{projectRoot}/{options.outputFile}'],
       options: { lintTargets: ['src'] },
     });
     expect(getTargets(packageDirResults, 'packages/react-components/react-bar')?.lint).toMatchObject({
       executor: 'nx:run-commands',
       cache: true,
+      outputs: ['{projectRoot}/{options.outputFile}'],
       options: { cwd: 'packages/react-components/react-bar', command: 'eslint src' },
     });
+  });
+
+  it('should include react-components umbrella files in lint inputs only for vNext stories projects', async () => {
+    await tempFs.createFiles({
+      'stories-proj/project.json': serializeJson({ tags: ['vNext', 'type:stories'] }),
+      'stories-proj/package.json': serializeJson({}),
+      'stories-proj/eslint.config.js': 'module.exports = {}',
+      'lib-proj/project.json': serializeJson({ tags: ['vNext'] }),
+      'lib-proj/package.json': serializeJson({}),
+      'lib-proj/eslint.config.js': 'module.exports = {}',
+    });
+
+    const storiesResults = await createNodesFunction(['stories-proj/project.json'], options, context);
+    const libResults = await createNodesFunction(['lib-proj/project.json'], options, context);
+
+    expect(getTargets(storiesResults, 'stories-proj')?.lint?.inputs).toEqual(
+      expect.arrayContaining([
+        '{workspaceRoot}/packages/react-components/react-components/package.json',
+        '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
+      ]),
+    );
+    expect(getTargets(libResults, 'lib-proj')?.lint?.inputs).not.toContain(
+      '{workspaceRoot}/packages/react-components/react-components/package.json',
+    );
+    expect(getTargets(libResults, 'lib-proj')?.lint?.inputs).not.toContain(
+      '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
+    );
   });
 
   it('should add lint,test task only if configuration exists', async () => {
@@ -281,12 +310,15 @@ describe(`workspace-plugin`, () => {
           "cwd": "proj",
         },
         "outputs": Array [
-          "{options.outputFile}",
+          "{projectRoot}/{options.outputFile}",
         ],
       }
     `);
 
     expect(targets?.lint?.dependsOn).toBeUndefined();
+    expect(targets?.lint?.inputs).not.toContain(
+      '{workspaceRoot}/packages/react-components/react-components/package.json',
+    );
 
     expect(targets?.test).toMatchInlineSnapshot(`
       Object {

@@ -26,9 +26,15 @@
         "production",
         "^production",
         "!{projectRoot}/src/**/*.scss.ts",
-        "{workspaceRoot}/tsconfig.base.v8.json"
+        "{workspaceRoot}/tsconfig.base.v8.json",
+        { "env": "FLUENT_PROD_BUILD" }
       ],
-      "outputs": ["{projectRoot}/lib", "{projectRoot}/lib-commonjs", "{projectRoot}/src/**/*.scss.ts"]
+      "outputs": [
+        "{projectRoot}/lib",
+        "{projectRoot}/lib-commonjs",
+        "{projectRoot}/lib-amd",
+        "{projectRoot}/src/**/*.scss.ts"
+      ]
     },
     "bundle": {
       "dependsOn": ["prebundle"],
