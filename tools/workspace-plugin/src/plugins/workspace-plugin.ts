@@ -246,7 +246,7 @@ function buildWorkspaceProjectConfiguration(
 
     // library
 
-    targets['generate-api'] = buildGenerateApiTarget(projectRoot, config);
+    targets['generate-api'] = buildGenerateApiTarget(projectRoot, context, config);
 
     const { value: userExportSubpaths, enabled: userEnabledExportSubpaths } = resolveExportSubpathsOption(config);
     const buildOptions = config.projectJSON.targets?.build?.options as Partial<BuildExecutorSchema> | undefined;
@@ -485,8 +485,35 @@ function resolveExportSubpathsOption(config: TaskBuilderConfig): {
   return { value, enabled };
 }
 
-function buildGenerateApiTarget(projectRoot: string, config: TaskBuilderConfig): TargetConfiguration {
+function resolveRootTsconfigInput(projectRoot: string, workspaceRoot: string): string {
+  const absProjectRoot = join(workspaceRoot, projectRoot);
+  for (const fileName of ['tsconfig.lib.json', 'tsconfig.json']) {
+    const tsconfigPath = join(absProjectRoot, fileName);
+    if (!existsSync(tsconfigPath)) {
+      continue;
+    }
+    try {
+      const parsed = readJsonFile<{ extends?: string }>(tsconfigPath);
+      const extended = typeof parsed.extends === 'string' ? parsed.extends : '';
+      const match = extended.match(/(?:^|[/\\])(tsconfig\.base[^/\\]*\.json)$/);
+      if (match) {
+        return `{workspaceRoot}/${match[1]}`;
+      }
+    } catch {
+      // Fall through to default root tsconfig input.
+    }
+  }
+
+  return '{workspaceRoot}/tsconfig.base.json';
+}
+
+function buildGenerateApiTarget(
+  projectRoot: string,
+  context: CreateNodesContextV2,
+  config: TaskBuilderConfig,
+): TargetConfiguration {
   const { enabled: hasExportSubpaths } = resolveExportSubpathsOption(config);
+  const rootTsconfigInput = resolveRootTsconfigInput(projectRoot, context.workspaceRoot);
 
   return {
     cache: true,
@@ -497,6 +524,7 @@ function buildGenerateApiTarget(projectRoot: string, config: TaskBuilderConfig):
       '{projectRoot}/tsconfig.json',
       '{projectRoot}/tsconfig.lib.json',
       '{projectRoot}/src/**/*.{ts,tsx}',
+      rootTsconfigInput,
       // trigger affected or cache invalidation on generate-api target if scripts-api-extractor changed
       '{workspaceRoot}/scripts/api-extractor/api-extractor.*.json',
       { externalDependencies: ['@microsoft/api-extractor', 'typescript'] },
