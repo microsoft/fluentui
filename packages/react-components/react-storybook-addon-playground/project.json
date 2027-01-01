@@ -44,7 +44,7 @@
     "build-playground": {
       "executor": "nx:run-commands",
       "cache": true,
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build-js"],
       "inputs": ["production", "^production", "{workspaceRoot}/tsconfig.base.all.json"],
       "outputs": ["{projectRoot}/dist/playground"],
       "options": {
