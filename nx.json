@@ -7,13 +7,31 @@
   "targetDefaults": {
     "bundle-size": {
       "dependsOn": ["build"],
+      "outputs": ["{projectRoot}/dist/bundle-size"],
       "cache": true
     },
     "bundle": {
       "cache": true,
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "outputs": ["{projectRoot}/dist", "{projectRoot}/lib", "{projectRoot}/lib-commonjs"]
     },
     "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["production", "^production", "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json"],
+      "outputs": [
+        "{projectRoot}/dist",
+        "{projectRoot}/lib",
+        "{projectRoot}/lib-commonjs",
+        "{projectRoot}/lib-amd",
+        "{projectRoot}/etc"
+      ],
+      "cache": true,
+      "syncGenerators": [
+        "@fluentui/workspace-plugin:export-maps-sync",
+        "@fluentui/workspace-plugin:bundle-size-fixtures-sync"
+      ]
+    },
+    "@fluentui/workspace-plugin:build": {
       "dependsOn": ["^build"],
       "inputs": ["production", "^production", "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json"],
       "cache": true,
@@ -25,7 +43,7 @@
     "build-storybook": {
       "dependsOn": [],
       "outputs": ["{projectRoot}/dist/storybook"],
-      "inputs": ["default", "{workspaceRoot}/.storybook/**", "{projectRoot}/.storybook/**"],
+      "inputs": ["default", "^production", "{workspaceRoot}/.storybook/**", "{projectRoot}/.storybook/**"],
       "cache": true
     },
     "generate-api": {
@@ -34,6 +52,9 @@
     },
     "type-check": {
       "dependsOn": ["build", "^build"],
+      "cache": true
+    },
+    "@fluentui/workspace-plugin:type-check": {
       "cache": true
     },
     "prepare": {
@@ -53,6 +74,8 @@
       "cache": true
     },
     "test-ssr": {
+      "dependsOn": ["^build"],
+      "inputs": ["default", "^production"],
       "cache": true
     },
     "test-vr": {
@@ -70,8 +93,7 @@
           "projects": "scripts-cypress"
         }
       ],
-      "cache": true,
-      "inputs": ["default", "{projectRoot}/cypress.config.ts"]
+      "cache": true
     },
     "lint": {
       "executor": "nx:run-commands",
