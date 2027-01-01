@@ -100,7 +100,15 @@ describe(`type-check-plugin`, () => {
       '^build',
       { projects: ['babel-preset-storybook-full-source'], target: 'build' },
     ]);
-    expect(typeCheck?.inputs).toContain('{workspaceRoot}/.storybook/**');
+    expect(typeCheck?.inputs).toEqual(
+      expect.arrayContaining([
+        '{workspaceRoot}/.storybook/**',
+        {
+          input: 'production',
+          projects: ['babel-preset-storybook-full-source', 'react-storybook-addon-export-to-sandbox'],
+        },
+      ]),
+    );
   });
 
   it('should not depend on babel-preset-storybook-full-source:build for standalone .storybook configs', async () => {
@@ -114,6 +122,10 @@ describe(`type-check-plugin`, () => {
 
     expect(typeCheck?.dependsOn).toEqual(['build', '^build']);
     expect(typeCheck?.inputs).not.toContain('{workspaceRoot}/.storybook/**');
+    expect(typeCheck?.inputs).not.toContainEqual({
+      input: 'production',
+      projects: ['babel-preset-storybook-full-source', 'react-storybook-addon-export-to-sandbox'],
+    });
   });
 
   it('should not add a self-dependency on babel-preset-storybook-full-source', async () => {

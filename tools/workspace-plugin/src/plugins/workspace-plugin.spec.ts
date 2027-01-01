@@ -1092,7 +1092,7 @@ describe(`workspace-plugin`, () => {
         ]);
       });
 
-      it('should include configured asset output directories in build outputs without duplicating base outputs', async () => {
+      it('should resolve configured asset destination files in build outputs without duplicating base outputs', async () => {
         await tempFs.createFiles({
           'proj/project.json': serializeJson({
             root: 'proj',
@@ -1103,10 +1103,19 @@ describe(`workspace-plugin`, () => {
               build: {
                 options: {
                   assets: [
-                    { input: './unstable/src', output: './unstable/', glob: '**/*' },
-                    { input: './src/jsx', output: 'jsx-runtime', glob: '*' },
-                    { input: './src/assets', output: 'dist/assets', glob: '*' },
-                    './src/manifest.json',
+                    {
+                      input: '{projectRoot}/src/unstable',
+                      output: './unstable/',
+                      glob: '*.json__tmpl__',
+                      substitutions: { __tmpl__: '' },
+                    },
+                    { input: '{projectRoot}/src/jsx', output: 'jsx-runtime', glob: '*' },
+                    { input: '{projectRoot}/src/assets', output: 'dist/assets', glob: '*' },
+                    { input: '{projectRoot}/src/root-dot', output: '.', glob: '*.txt' },
+                    { input: '{projectRoot}/src/root-empty', output: '', glob: '*.txt' },
+                    { input: '{projectRoot}/src/root-slash', output: './', glob: '*.txt' },
+                    '{projectRoot}/src/manifest.json',
+                    '{projectRoot}/src/icons/**/*',
                   ],
                 },
               },
@@ -1116,6 +1125,14 @@ describe(`workspace-plugin`, () => {
             name: '@proj/proj',
             private: true,
           } satisfies Partial<PackageJson>),
+          'proj/src/unstable/package.json__tmpl__': '{}',
+          'proj/src/jsx/package.json': '{}',
+          'proj/src/assets/logo.svg': '<svg />',
+          'proj/src/root-dot/notice.txt': 'dot',
+          'proj/src/root-empty/license.txt': 'empty',
+          'proj/src/root-slash/readme.txt': 'slash',
+          'proj/src/manifest.json': '{}',
+          'proj/src/icons/nested/star.svg': '<svg />',
         });
         const results = await createNodesFunction(['proj/project.json'], options, context);
         const buildTarget = getTargets(results)?.build;
@@ -1125,9 +1142,13 @@ describe(`workspace-plugin`, () => {
           '{projectRoot}/lib-commonjs',
           '{projectRoot}/dist',
           '{projectRoot}/etc/proj.api.md',
-          '{projectRoot}/unstable',
-          '{projectRoot}/jsx-runtime',
+          '{projectRoot}/unstable/package.json',
+          '{projectRoot}/jsx-runtime/package.json',
+          '{projectRoot}/notice.txt',
+          '{projectRoot}/license.txt',
+          '{projectRoot}/readme.txt',
           '{projectRoot}/manifest.json',
+          '{projectRoot}/star.svg',
         ]);
       });
 

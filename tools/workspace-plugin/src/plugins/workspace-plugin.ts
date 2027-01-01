@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-shadow */
 
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import {
   type CreateNodesContextV2,
@@ -17,6 +17,7 @@ import { type RunCommandsOptions } from 'nx/src/executors/run-commands/run-comma
 import { type Config as JestConfig } from '@jest/types';
 
 import { type PackageJson } from '../types';
+import { assetGlobsToFiles } from '../executors/build/lib/assets';
 import { type BuildExecutorSchema } from '../executors/build/schema';
 
 import { assertProjectExists, projectConfigGlob } from './shared';
@@ -261,7 +262,13 @@ function buildWorkspaceProjectConfiguration(
       ...targets['generate-api'].outputs!.filter(outputPath => !outputPath.startsWith('{projectRoot}/dist')),
     ].filter(Boolean) as string[];
 
-    const assetOutputs = resolveAssetOutputGlobs(buildOptions?.assets, baseOutputs);
+    const assetOutputs = resolveAssetOutputGlobs(
+      buildOptions?.assets,
+      buildOptions?.outputPathRoot,
+      projectRoot,
+      context.workspaceRoot,
+      baseOutputs,
+    );
 
     targets.build = {
       cache: true,
@@ -419,25 +426,45 @@ function buildReactCompilerAnalyzerTargets(
   return { targets, metadata };
 }
 
+function expandAssetPathTokens(value: string, projectRoot: string): string {
+  return value.replace(/\{projectRoot\}/g, projectRoot).replace(/\{workspaceRoot\}\/?/g, '');
+}
+
 function resolveAssetOutputGlobs(
   assets: BuildExecutorSchema['assets'] | undefined,
+  outputPathRoot: string | undefined,
+  projectRoot: string,
+  workspaceRoot: string,
   existingOutputs: string[],
 ): string[] {
   if (!assets?.length) {
     return [];
   }
 
+  const resolvedOutDir = expandAssetPathTokens(outputPathRoot ?? '{projectRoot}', projectRoot);
+  const expandedAssets = assets.map(asset => {
+    if (typeof asset === 'string') {
+      return expandAssetPathTokens(asset, projectRoot);
+    }
+
+    return {
+      ...asset,
+      input: expandAssetPathTokens(asset.input, projectRoot),
+      output: expandAssetPathTokens(asset.output, projectRoot),
+    };
+  });
+
+  const absoluteProjectRoot = join(workspaceRoot, projectRoot);
   const seen = new Set(existingOutputs);
   const resolved: string[] = [];
 
-  for (const asset of assets) {
-    const rawOutput = typeof asset === 'string' ? basename(asset) : asset.output;
-    const normalized = rawOutput.replace(/^\.\/+/, '').replace(/\/+$/, '');
-    if (!normalized) {
-      continue;
-    }
+  for (const file of assetGlobsToFiles(expandedAssets, workspaceRoot, resolvedOutDir)) {
+    const relativeToProject = relative(absoluteProjectRoot, file.output).replace(/\\/g, '/');
+    const outputPath =
+      relativeToProject && !relativeToProject.startsWith('..') && !isAbsolute(relativeToProject)
+        ? `{projectRoot}/${relativeToProject}`
+        : `{workspaceRoot}/${relative(workspaceRoot, file.output).replace(/\\/g, '/')}`;
 
-    const outputPath = `{projectRoot}/${normalized}`;
     const alreadyCovered =
       seen.has(outputPath) || existingOutputs.some(existing => outputPath.startsWith(`${existing}/`));
     if (!alreadyCovered) {
