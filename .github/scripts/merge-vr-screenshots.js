@@ -108,7 +108,31 @@ function assertSafeRelativeFilePath(relFile, context) {
 }
 
 /**
- * Resolve a path under `baseDir` and assert strict containment.
+ * Resolve symlinks for `targetPath` (or its nearest existing ancestor if it does not yet exist)
+ * so containment and overlap checks catch symlink aliases before any read or destructive operation.
+ *
+ * @param {string} targetPath
+ * @returns {string}
+ */
+function canonicalizePath(targetPath) {
+  let current = resolve(targetPath);
+  /** @type {string[]} */
+  const suffix = [];
+  while (!existsSync(current)) {
+    const parent = dirname(current);
+    if (parent === current) {
+      break;
+    }
+    suffix.unshift(basename(current));
+    current = parent;
+  }
+  const canonicalBase = existsSync(current) ? realpathSync(current) : current;
+  return suffix.length > 0 ? join(canonicalBase, ...suffix) : canonicalBase;
+}
+
+/**
+ * Resolve a path under `baseDir` and assert strict containment both lexically and after
+ * resolving symlinks.
  *
  * @param {string} baseDir
  * @param {string[]} segments
@@ -120,6 +144,11 @@ function resolveContainedPath(baseDir, segments, context) {
   const resolvedTarget = resolve(resolvedBase, ...segments);
   if (!isStrictlyInside(resolvedBase, resolvedTarget)) {
     throw new Error(`Resolved path "${resolvedTarget}" escapes base directory "${resolvedBase}" (${context})`);
+  }
+  const canonicalBase = canonicalizePath(resolvedBase);
+  const canonicalTarget = canonicalizePath(resolvedTarget);
+  if (!isStrictlyInside(canonicalBase, canonicalTarget)) {
+    throw new Error(`Canonical path "${canonicalTarget}" escapes base directory "${canonicalBase}" (${context})`);
   }
   return resolvedTarget;
 }
@@ -304,29 +333,6 @@ function summaryPathSafe(p) {
 }
 
 /**
- * Resolve symlinks for `targetPath` (or its nearest existing ancestor if it does not yet exist)
- * so overlap checks catch symlink aliases before any destructive directory operation.
- *
- * @param {string} targetPath
- * @returns {string}
- */
-function canonicalizePath(targetPath) {
-  let current = resolve(targetPath);
-  /** @type {string[]} */
-  const suffix = [];
-  while (!existsSync(current)) {
-    const parent = dirname(current);
-    if (parent === current) {
-      break;
-    }
-    suffix.unshift(basename(current));
-    current = parent;
-  }
-  const canonicalBase = existsSync(current) ? realpathSync(current) : current;
-  return suffix.length > 0 ? join(canonicalBase, ...suffix) : canonicalBase;
-}
-
-/**
  * @param {string} baseDir
  * @param {string} targetDir
  * @returns {boolean}
@@ -394,7 +400,8 @@ function mergeVrScreenshots(options) {
   let declaredTotalPartitions;
 
   for (const shardName of shardNames) {
-    const { projects, manifest } = readShard(shardName, join(shardsDir, shardName), {
+    const shardPath = resolveContainedPath(shardsDir, [shardName], `shard "${shardName}"`);
+    const { projects, manifest } = readShard(shardName, shardPath, {
       requireManifest,
       expectedShards,
       summaryPath,
@@ -506,6 +513,27 @@ function mergeVrScreenshots(options) {
     }
 
     throw new Error(errorMessage);
+  }
+
+  // Re-verify every source project directory does not canonically overlap outputDir before deleting outputDir.
+  for (const shardName of shardNames) {
+    const projects = shardData.get(shardName);
+    if (!projects) {
+      continue;
+    }
+    const shardPath = resolveContainedPath(shardsDir, [shardName], `shard "${shardName}"`);
+    for (const project of projects.keys()) {
+      const shardProjectDir = resolveContainedPath(shardPath, [project], `shard "${shardName}" project "${project}"`);
+      const canonicalProjectDir = canonicalizePath(shardProjectDir);
+      if (
+        isSameOrInside(canonicalOutputDir, canonicalProjectDir) ||
+        isSameOrInside(canonicalProjectDir, canonicalOutputDir)
+      ) {
+        throw new Error(
+          `Output directory (${outputDir}) must not equal or overlap source project directory (${shardProjectDir})`,
+        );
+      }
+    }
   }
 
   rmSync(outputDir, { recursive: true, force: true });

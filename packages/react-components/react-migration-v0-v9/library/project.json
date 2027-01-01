@@ -4,5 +4,15 @@
   "projectType": "library",
   "sourceRoot": "packages/react-components/react-migration-v0-v9/library/src",
   "tags": ["vNext", "react-northstar", "platform:web"],
-  "implicitDependencies": []
+  "implicitDependencies": [],
+  "targets": {
+    "build": {
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/tsconfig.base.all.json",
+        "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json"
+      ]
+    }
+  }
 }
