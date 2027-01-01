@@ -23,7 +23,8 @@
         "{projectRoot}/lib",
         "{projectRoot}/lib-commonjs",
         "{projectRoot}/lib-amd",
-        "{projectRoot}/etc"
+        "{projectRoot}/etc",
+        "{projectRoot}/src/**/*.scss.ts"
       ],
       "cache": true,
       "syncGenerators": [
