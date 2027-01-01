@@ -1,5 +1,5 @@
 import { type ExecutorContext, type TaskGraph } from '@nx/devkit';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -609,5 +609,177 @@ describe('Lint Batch Executor', () => {
     expect(bucketed.get('pkg-a:lint-strict')).toEqual([warningFile]);
     expect(evaluateTaskEslintResults(root, lintTask, bucketed.get('pkg-a:lint')!).success).toBe(true);
     expect(evaluateTaskEslintResults(root, strictTask, bucketed.get('pkg-a:lint-strict')!).success).toBe(false);
+  });
+
+  it('attributes lint failures under a symlinked workspace root using canonical file paths', async () => {
+    const symlinkRoot = `${root}-link`;
+    symlinkSync(root, symlinkRoot, 'dir');
+    try {
+      const canonicalRoot = realpathSync(root);
+      const failingCanonicalFile = join(canonicalRoot, 'packages/react-components/pkg-b/library/src/index.ts');
+      mockedSpawn.mockResolvedValueOnce({
+        exitCode: 1,
+        stdout: JSON.stringify([
+          {
+            filePath: join(canonicalRoot, 'packages/react-components/pkg-a/library/src/index.ts'),
+            messages: [],
+            errorCount: 0,
+            warningCount: 0,
+          },
+          {
+            filePath: failingCanonicalFile,
+            messages: [{ ruleId: 'no-undef', severity: 2, message: 'boom', line: 1, column: 1 }],
+            errorCount: 1,
+            warningCount: 0,
+          },
+        ]),
+        stderr: '',
+      });
+
+      const taskGraph: TaskGraph = {
+        roots: ['pkg-a:lint', 'pkg-b:lint'],
+        dependencies: { 'pkg-a:lint': [], 'pkg-b:lint': [] },
+        continuousDependencies: {},
+        tasks: {
+          'pkg-a:lint': {
+            id: 'pkg-a:lint',
+            target: { project: 'pkg-a', target: 'lint' },
+            overrides: {},
+            outputs: [],
+            parallelism: true,
+          },
+          'pkg-b:lint': {
+            id: 'pkg-b:lint',
+            target: { project: 'pkg-b', target: 'lint' },
+            overrides: {},
+            outputs: [],
+            parallelism: true,
+          },
+        },
+      };
+      const context: ExecutorContext = {
+        root: symlinkRoot,
+        cwd: symlinkRoot,
+        isVerbose: false,
+        nxJsonConfiguration: {},
+        projectGraph: { nodes: {}, dependencies: {} },
+        projectsConfigurations: {
+          version: 2,
+          projects: {
+            'pkg-a': { root: 'packages/react-components/pkg-a/library' },
+            'pkg-b': { root: 'packages/react-components/pkg-b/library' },
+          },
+        },
+      };
+
+      const results: Record<string, { success: boolean; terminalOutput: string }> = {};
+      for await (const item of batchLint(
+        taskGraph,
+        { 'pkg-a:lint': {}, 'pkg-b:lint': {} },
+        { maxBatchSize: 5, batchConcurrency: 1 },
+        context,
+      )) {
+        results[item.task] = {
+          success: item.result.success,
+          terminalOutput: item.result.terminalOutput,
+        };
+      }
+
+      expect(mockedSpawn).toHaveBeenCalledTimes(1);
+      expect(results['pkg-a:lint'].success).toBe(true);
+      expect(results['pkg-b:lint'].success).toBe(false);
+      expect(results['pkg-b:lint'].terminalOutput).toContain('src/index.ts');
+      expect(results['pkg-b:lint'].terminalOutput).toContain('boom');
+    } finally {
+      rmSync(symlinkRoot, { force: true });
+    }
+  });
+
+  it('re-runs the chunk standalone when a result is unassigned or exit code 1 yields no failing task', async () => {
+    const taskGraph: TaskGraph = {
+      roots: ['pkg-a:lint', 'pkg-b:lint'],
+      dependencies: { 'pkg-a:lint': [], 'pkg-b:lint': [] },
+      continuousDependencies: {},
+      tasks: {
+        'pkg-a:lint': {
+          id: 'pkg-a:lint',
+          target: { project: 'pkg-a', target: 'lint' },
+          overrides: {},
+          outputs: [],
+          parallelism: true,
+        },
+        'pkg-b:lint': {
+          id: 'pkg-b:lint',
+          target: { project: 'pkg-b', target: 'lint' },
+          overrides: {},
+          outputs: [],
+          parallelism: true,
+        },
+      },
+    };
+    const context: ExecutorContext = {
+      root,
+      cwd: root,
+      isVerbose: false,
+      nxJsonConfiguration: {},
+      projectGraph: { nodes: {}, dependencies: {} },
+      projectsConfigurations: {
+        version: 2,
+        projects: {
+          'pkg-a': { root: 'packages/react-components/pkg-a/library' },
+          'pkg-b': { root: 'packages/react-components/pkg-b/library' },
+        },
+      },
+    };
+
+    // Case 1: unassigned file result triggers standalone re-run of the chunk.
+    mockedSpawn
+      .mockResolvedValueOnce({
+        exitCode: 1,
+        stdout: JSON.stringify([
+          {
+            filePath: '/unrelated/outside/src/index.ts',
+            messages: [{ ruleId: 'no-undef', severity: 2, message: 'unmatched error', line: 1, column: 1 }],
+            errorCount: 1,
+            warningCount: 0,
+          },
+        ]),
+        stderr: '',
+      })
+      .mockResolvedValueOnce({ exitCode: 0, stdout: '', stderr: '' })
+      .mockResolvedValueOnce({ exitCode: 1, stdout: 'standalone pkg-b failure', stderr: '' });
+
+    const case1: Record<string, boolean> = {};
+    for await (const item of batchLint(
+      taskGraph,
+      { 'pkg-a:lint': {}, 'pkg-b:lint': {} },
+      { maxBatchSize: 5, batchConcurrency: 1 },
+      context,
+    )) {
+      case1[item.task] = item.result.success;
+    }
+    expect(mockedSpawn).toHaveBeenCalledTimes(3);
+    expect(case1['pkg-a:lint']).toBe(true);
+    expect(case1['pkg-b:lint']).toBe(false);
+
+    // Case 2: exitCode === 1 with empty/clean bucketed results still triggers standalone fallback.
+    mockedSpawn.mockReset();
+    mockedSpawn
+      .mockResolvedValueOnce({ exitCode: 1, stdout: '[]', stderr: '' })
+      .mockResolvedValueOnce({ exitCode: 0, stdout: '', stderr: '' })
+      .mockResolvedValueOnce({ exitCode: 1, stdout: 'standalone failure', stderr: '' });
+
+    const case2: Record<string, boolean> = {};
+    for await (const item of batchLint(
+      taskGraph,
+      { 'pkg-a:lint': {}, 'pkg-b:lint': {} },
+      { maxBatchSize: 5, batchConcurrency: 1 },
+      context,
+    )) {
+      case2[item.task] = item.result.success;
+    }
+    expect(mockedSpawn).toHaveBeenCalledTimes(3);
+    expect(case2['pkg-a:lint']).toBe(true);
+    expect(case2['pkg-b:lint']).toBe(false);
   });
 });
