@@ -41,6 +41,7 @@ const DEFAULT_MAX_BATCH_SIZE = 5;
 const MAX_SAFE_BATCH_CONCURRENCY = 3;
 const KNOWN_EXECUTOR_KEYS = new Set([
   'lintTargets',
+  'lint-targets',
   'fix',
   'quiet',
   'maxWarnings',
@@ -49,12 +50,121 @@ const KNOWN_EXECUTOR_KEYS = new Set([
   'output-file',
   'format',
   'maxBatchSize',
+  'max-batch-size',
   'batchConcurrency',
+  'batch-concurrency',
+  '_',
   '__unparsed__',
 ]);
 
+const KNOWN_BOOLEAN_FLAGS = new Set(['fix', 'quiet']);
+
 function toKebabCase(flag: string): string {
   return flag.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+}
+
+export function getPositionalLintTargets(options: LintExecutorSchema): string[] {
+  if (!Array.isArray(options._)) {
+    return [];
+  }
+  return options._.map(item => String(item).trim()).filter(Boolean);
+}
+
+export function getUnparsedExtraArgs(options: LintExecutorSchema): string[] {
+  if (!Array.isArray(options.__unparsed__) || options.__unparsed__.length === 0) {
+    return [];
+  }
+
+  const handledFlags = new Set<string>();
+  const booleanFlags = new Set<string>(KNOWN_BOOLEAN_FLAGS);
+
+  for (const key of KNOWN_EXECUTOR_KEYS) {
+    if (key !== '_' && key !== '__unparsed__') {
+      handledFlags.add(toKebabCase(key));
+    }
+  }
+  for (const [key, value] of Object.entries(options)) {
+    if (key === '_' || key === '__unparsed__' || value === undefined) {
+      continue;
+    }
+    const normalized = toKebabCase(key.replace(/^-+/, ''));
+    if (!normalized) {
+      continue;
+    }
+    handledFlags.add(normalized);
+    if (typeof value === 'boolean') {
+      booleanFlags.add(normalized);
+    }
+  }
+
+  const positionalSet = new Set(getPositionalLintTargets(options));
+  const unparsed = options.__unparsed__;
+  const result: string[] = [];
+
+  for (let i = 0; i < unparsed.length; i++) {
+    const token = unparsed[i];
+    if (token === '--') {
+      result.push(...unparsed.slice(i + 1));
+      break;
+    }
+
+    if (token.startsWith('--') && token.length > 2) {
+      const rawFlag = token.slice(2);
+      const eqIdx = rawFlag.indexOf('=');
+      const flagKey = eqIdx === -1 ? rawFlag : rawFlag.slice(0, eqIdx);
+      const normalized = toKebabCase(flagKey);
+      const strippedNo = normalized.startsWith('no-') ? normalized.slice(3) : null;
+      const matchedKey = handledFlags.has(normalized)
+        ? normalized
+        : strippedNo && handledFlags.has(strippedNo)
+        ? strippedNo
+        : null;
+
+      if (matchedKey) {
+        if (eqIdx === -1 && i + 1 < unparsed.length) {
+          const next = unparsed[i + 1];
+          if (booleanFlags.has(matchedKey)) {
+            if (next === 'true' || next === 'false') {
+              i++;
+            }
+          } else if (!next.startsWith('-') || /^-\d/.test(next)) {
+            i++;
+          }
+        }
+        continue;
+      }
+      result.push(token);
+      continue;
+    }
+
+    if (token.startsWith('-') && token.length >= 2) {
+      const rawFlag = token.slice(1);
+      const eqIdx = rawFlag.indexOf('=');
+      const flagKey = eqIdx === -1 ? rawFlag : rawFlag.slice(0, eqIdx);
+      if (handledFlags.has(flagKey)) {
+        if (eqIdx === -1 && i + 1 < unparsed.length) {
+          const next = unparsed[i + 1];
+          if (booleanFlags.has(flagKey)) {
+            if (next === 'true' || next === 'false') {
+              i++;
+            }
+          } else if (!next.startsWith('-') || /^-\d/.test(next)) {
+            i++;
+          }
+        }
+        continue;
+      }
+      result.push(token);
+      continue;
+    }
+
+    if (positionalSet.has(token)) {
+      continue;
+    }
+    result.push(token);
+  }
+
+  return result;
 }
 
 export function getExtraEslintArgs(options: LintExecutorSchema): string[] {
@@ -67,16 +177,17 @@ export function getExtraEslintArgs(options: LintExecutorSchema): string[] {
     if (!flagName) {
       continue;
     }
+    const prefix = flagName.length === 1 ? '-' : '--';
     if (typeof value === 'boolean') {
-      args.push(value ? `--${flagName}` : `--no-${flagName}`);
+      args.push(value ? `${prefix}${flagName}` : `--no-${flagName}`);
     } else if (Array.isArray(value)) {
       for (const item of value) {
         if (item !== undefined) {
-          args.push(`--${flagName}`, String(item));
+          args.push(`${prefix}${flagName}`, String(item));
         }
       }
     } else {
-      args.push(`--${flagName}`, String(value));
+      args.push(`${prefix}${flagName}`, String(value));
     }
   }
   return args;
@@ -150,7 +261,10 @@ export function canBatchTask(workspaceRoot: string, projectRoot: string, options
   if (typeof options.format === 'string' && options.format.length > 0) {
     return false;
   }
-  if (Array.isArray(options.__unparsed__) && options.__unparsed__.length > 0) {
+  if (getPositionalLintTargets(options).length > 0) {
+    return false;
+  }
+  if (getUnparsedExtraArgs(options).length > 0) {
     return false;
   }
   if (hasExtraEslintOptions(options)) {
@@ -163,7 +277,7 @@ export function canBatchTask(workspaceRoot: string, projectRoot: string, options
   return targets.every(target => existsSync(join(workspaceRoot, projectRoot, target)));
 }
 
-export function buildStandaloneEslintArgs(options: LintExecutorSchema): string[] {
+export function buildStandaloneEslintArgs(options: LintExecutorSchema, workspaceRoot?: string): string[] {
   const args: string[] = [];
 
   if (options.fix) {
@@ -178,17 +292,18 @@ export function buildStandaloneEslintArgs(options: LintExecutorSchema): string[]
   }
   const outputFile = getOutputFile(options);
   if (outputFile) {
-    args.push('--output-file', outputFile);
+    // Resolve relative outputFile against workspaceRoot so ESLint writes to the same path
+    // that Nx caches via `outputs: ['{options.outputFile}']`, while preserving absolute paths.
+    args.push('--output-file', workspaceRoot ? resolve(workspaceRoot, outputFile) : outputFile);
   }
   if (typeof options.format === 'string' && options.format.length > 0) {
     args.push('--format', options.format);
   }
   args.push(...getExtraEslintArgs(options));
-  if (Array.isArray(options.__unparsed__) && options.__unparsed__.length > 0) {
-    args.push(...options.__unparsed__);
-  }
+  args.push(...getUnparsedExtraArgs(options));
 
-  args.push(...getLintTargets(options));
+  const positionalTargets = getPositionalLintTargets(options);
+  args.push(...(positionalTargets.length > 0 ? positionalTargets : getLintTargets(options)));
   return args;
 }
 
@@ -350,7 +465,8 @@ export function evaluateTaskEslintResults(
   const lines: string[] = [];
 
   for (const fileResult of fileResults) {
-    const fileErrors = (fileResult.errorCount ?? 0) + (fileResult.fatalErrorCount ?? 0);
+    // ESLint's `errorCount` already includes `fatalErrorCount`; do not double-count fatal errors.
+    const fileErrors = fileResult.errorCount ?? 0;
     const fileWarnings = fileResult.warningCount ?? 0;
     errorCount += fileErrors;
     warningCount += fileWarnings;
@@ -413,11 +529,13 @@ export function spawnEslintProcess(
     let stderr = '';
 
     if (stdioMode === 'capture') {
-      child.stdout?.on('data', (chunk: Buffer) => {
-        stdout += chunk.toString('utf8');
+      child.stdout?.setEncoding('utf8');
+      child.stderr?.setEncoding('utf8');
+      child.stdout?.on('data', (chunk: string) => {
+        stdout += chunk;
       });
-      child.stderr?.on('data', (chunk: Buffer) => {
-        stderr += chunk.toString('utf8');
+      child.stderr?.on('data', (chunk: string) => {
+        stderr += chunk;
       });
     }
 
