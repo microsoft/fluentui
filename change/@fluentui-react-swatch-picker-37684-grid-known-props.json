@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: forward only known swatch props from renderSwatchPickerGrid items",
+  "packageName": "@fluentui/react-swatch-picker",
+  "email": "153568199+ahmeddshaban@users.noreply.github.com",
+  "dependentChangeType": "patch"
+}

@@ -178,6 +178,8 @@ import { renderSwatchPickerGrid } from '@fluentui/react-swatch-picker';
 </SwatchPicker>
 ```
 
+The default `renderSwatch` forwards only known swatch props from each item: `value`, `color`, `src`, `aria-label`, `disabled`, `icon`, `disabledIcon`, `shape`, `size`, `borderColor`, `className` and `style`. Map grid items from trusted data, and use `renderSwatch` to pass any other props to a swatch.
+
 | Slots | Values | Default | Description                  |
 | ----- | ------ | ------- | ---------------------------- |
 | root  | `div`  | `div`   | The root of the SwatchPicker |
