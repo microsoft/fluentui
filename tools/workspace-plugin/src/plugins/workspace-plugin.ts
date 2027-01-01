@@ -587,7 +587,7 @@ function buildGenerateApiTarget(projectRoot: string, config: TaskBuilderConfig):
       '{projectRoot}/config/api-extractor.json',
       '{projectRoot}/tsconfig.json',
       '{projectRoot}/tsconfig.lib.json',
-      '{projectRoot}/src/**/*.tsx?',
+      '{projectRoot}/src/**/*.{ts,tsx}',
       ...resolveAssetInputGlobs(assets),
       // trigger affected or cache invalidation on generate-api target if scripts-api-extractor changed
       '{workspaceRoot}/scripts/api-extractor/api-extractor.*.json',
@@ -796,7 +796,7 @@ function buildBundleSizeTarget(
       `{projectRoot}/monosize.config.mjs`,
       `{projectRoot}/package.json`,
       `{projectRoot}/bundle-size`,
-      `{projectRoot}/src/**/*.tsx?`,
+      `{projectRoot}/src/**/*.{ts,tsx}`,
       { externalDependencies: ['monosize', 'monosize-bundler-webpack'] },
     ],
     outputs: ['{projectRoot}/dist/bundle-size'],
