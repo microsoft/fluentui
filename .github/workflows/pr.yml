@@ -182,6 +182,7 @@ jobs:
       - run: yarn install --immutable
         env:
           YARN_ENABLE_SCRIPTS: '0'
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
 
       - name: Determine affected main projects (shard ${{ matrix.shard }})
         id: affected
@@ -209,7 +210,9 @@ jobs:
       - name: Get Puppeteer version
         if: steps.affected.outputs.has_affected == 'true'
         id: puppeteer-version
-        run: echo "version=$(node -p \"require('./node_modules/puppeteer/package.json').version\")" >> "$GITHUB_OUTPUT"
+        run: |
+          version=$(node -p "require('./node_modules/puppeteer/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Cache Puppeteer Chrome
         if: steps.affected.outputs.has_affected == 'true'
@@ -638,6 +641,7 @@ jobs:
       - run: yarn install --immutable
         env:
           YARN_ENABLE_SCRIPTS: '0'
+          CYPRESS_INSTALL_BINARY: '0'
 
       - name: Determine affected Cypress E2E projects (shard ${{ matrix.shard }})
         id: affected
