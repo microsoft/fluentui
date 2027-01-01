@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: look up the sorted column once per sort instead of on every comparison",
+  "packageName": "@fluentui/react-table",
+  "email": "pierluigicarlino50@gmail.com",
+  "dependentChangeType": "patch"
+}

@@ -80,13 +80,15 @@ export function useTableSortState<TItem>(
 
   const sort = React.useCallback(
     <TRowState extends TableRowData<TItem>>(rows: TRowState[]) => {
+      // Look up the column once, not on every comparison.
+      const sortColumnDef = columns.find(column => column.columnId === sortColumn);
+      const mod = sortDirection === 'ascending' ? 1 : -1;
+
       return rows.slice().sort((a, b) => {
-        const sortColumnDef = columns.find(column => column.columnId === sortColumn);
         if (!sortColumnDef?.compare) {
           return 0;
         }
 
-        const mod = sortDirection === 'ascending' ? 1 : -1;
         return sortColumnDef.compare(a.item, b.item) * mod;
       });
     },
