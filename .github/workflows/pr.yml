@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NX_PARALLEL: 4 # ubuntu-24.04 / ubuntu-24.04-arm = 4-core CPU / 16 GB of RAM
+  NX_PARALLEL: 5 # ubuntu-latest = 4-core CPU / 16 GB of RAM | macos-15-xlarge (arm) = 5-core CPU / 14 GB of RAM
   NX_PREFER_TS_NODE: true
   NX_VERBOSE_LOGGING: true
 
@@ -25,7 +25,71 @@ jobs:
   main-hygiene:
     name: main (hygiene)
     if: ${{ github.repository_owner == 'microsoft' }}
-    runs-on: ubuntu-24.04-arm
+    runs-on: macos-15-xlarge
+    env:
+      CYPRESS_INSTALL_BINARY: '0'
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+    permissions:
+      contents: 'read'
+      actions: 'read'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          fetch-tags: false
+          filter: blob:none
+
+      - name: Derive appropriate SHAs for base and head for `nx affected` commands
+        uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+        with:
+          main-branch-name: 'master'
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          cache: 'yarn'
+          node-version: '22'
+
+      - run: echo number of CPUs "$(getconf _NPROCESSORS_ONLN)"
+
+      - run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: '0'
+
+      - name: Workspace lint
+        run: |
+          yarn nx run workspace-plugin:check-graph
+          yarn nx sync:check
+          yarn nx g @fluentui/workspace-plugin:tsconfig-base-all --verify
+          yarn nx g @fluentui/workspace-plugin:normalize-package-dependencies --verify
+          yarn nx g @fluentui/workspace-plugin:verify-peer-dependencies --tag=vNext
+
+      - name: Type-check just.config.ts files
+        run: |
+          # following packages need to be build in advance:
+          # @fluentui/api-docs is used within apps/public-docsite-resources/just.config.ts,
+          #
+          # NOTE: we are running this via nx in order to get cache hits later on
+          yarn nx run-many -t build -p api-docs
+          yarn tsc -p ./tsconfig.just-scripts-configs.json
+
+      - name: 'check packages: installed dependencies versions'
+        run: |
+          yarn check:installed-dependencies-versions
+
+      - name: check formatting
+        run: |
+          yarn nx format:check --base origin/master
+
+      - name: 'Check for unstaged changes'
+        run: |
+          git status --porcelain
+          git diff-index --quiet HEAD -- || exit 1
+
+  main-integration:
+    name: main (test-integration)
+    if: ${{ github.repository_owner == 'microsoft' }}
+    runs-on: macos-15-xlarge
     env:
       CYPRESS_INSTALL_BINARY: '0'
     permissions:
@@ -70,70 +134,6 @@ jobs:
         if: steps.puppeteer-cache.outputs.cache-hit != 'true'
         run: node ./node_modules/puppeteer/install.mjs
 
-      - name: Workspace lint
-        run: |
-          yarn nx run workspace-plugin:check-graph
-          yarn nx sync:check
-          yarn nx g @fluentui/workspace-plugin:tsconfig-base-all --verify
-          yarn nx g @fluentui/workspace-plugin:normalize-package-dependencies --verify
-          yarn nx g @fluentui/workspace-plugin:verify-peer-dependencies --tag=vNext
-
-      - name: Type-check just.config.ts files
-        run: |
-          # following packages need to be build in advance:
-          # @fluentui/api-docs is used within apps/public-docsite-resources/just.config.ts,
-          #
-          # NOTE: we are running this via nx in order to get cache hits later on
-          yarn nx run-many -t build -p api-docs
-          yarn tsc -p ./tsconfig.just-scripts-configs.json
-
-      - name: 'check packages: installed dependencies versions'
-        run: |
-          yarn check:installed-dependencies-versions
-
-      - name: check formatting
-        run: |
-          yarn nx format:check --base origin/master
-
-      - name: 'Check for unstaged changes'
-        run: |
-          git status --porcelain
-          git diff-index --quiet HEAD -- || exit 1
-
-  main-integration:
-    name: main (test-integration)
-    if: ${{ github.repository_owner == 'microsoft' }}
-    runs-on: ubuntu-24.04-arm
-    env:
-      CYPRESS_INSTALL_BINARY: '0'
-      PUPPETEER_SKIP_DOWNLOAD: 'true'
-    permissions:
-      contents: 'read'
-      actions: 'read'
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-          fetch-tags: false
-          filter: blob:none
-
-      - name: Derive appropriate SHAs for base and head for `nx affected` commands
-        uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
-        with:
-          main-branch-name: 'master'
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          cache: 'yarn'
-          node-version: '22'
-
-      - run: echo number of CPUs "$(getconf _NPROCESSORS_ONLN)"
-
-      - run: yarn install --immutable
-        env:
-          YARN_ENABLE_SCRIPTS: '0'
-
       - name: Integration tests (affected)
         run: |
           yarn nx affected -t test-integration --nxBail
@@ -146,14 +146,13 @@ jobs:
   main-matrix:
     name: main (shard ${{ matrix.shard }})
     if: ${{ github.repository_owner == 'microsoft' }}
-    runs-on: ubuntu-24.04-arm
+    runs-on: macos-15-xlarge
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5]
     env:
       CYPRESS_INSTALL_BINARY: '0'
-      PUPPETEER_SKIP_DOWNLOAD: 'true'
     permissions:
       contents: 'read'
       actions: 'read'
@@ -192,17 +191,34 @@ jobs:
             --verbose false)
           shard_csv=$(printf '%s\n' "$raw_affected" | node .github/scripts/shard-affected-projects.js \
             --shard "$SHARD" \
-            --total 4 \
+            --total 6 \
             --heavy react-components,react-headless-components-preview,react,react-charting,react-table,react-menu,react-combobox,web-components)
           if [ -n "$shard_csv" ]; then
             echo "has_affected=true" >> "$GITHUB_OUTPUT"
             echo "projects=$shard_csv" >> "$GITHUB_OUTPUT"
-            echo "Shard ${SHARD}/4 main projects: $shard_csv"
+            echo "Shard ${SHARD}/6 main projects: $shard_csv"
           else
             echo "has_affected=false" >> "$GITHUB_OUTPUT"
             echo "projects=" >> "$GITHUB_OUTPUT"
-            echo "No affected main projects for shard ${SHARD}/4."
+            echo "No affected main projects for shard ${SHARD}/6."
           fi
+
+      - name: Get Puppeteer version
+        if: steps.affected.outputs.has_affected == 'true'
+        id: puppeteer-version
+        run: echo "version=$(node -p \"require('./node_modules/puppeteer/package.json').version\")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Puppeteer Chrome
+        if: steps.affected.outputs.has_affected == 'true'
+        id: puppeteer-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/puppeteer
+          key: puppeteer-chrome-${{ runner.os }}-${{ runner.arch }}-${{ steps.puppeteer-version.outputs.version }}
+
+      - name: Install Puppeteer Chrome
+        if: steps.affected.outputs.has_affected == 'true' && steps.puppeteer-cache.outputs.cache-hit != 'true'
+        run: node ./node_modules/puppeteer/install.mjs
 
       - name: build, test, lint, test-ssr (shard ${{ matrix.shard }})
         if: steps.affected.outputs.has_affected == 'true'
@@ -247,7 +263,7 @@ jobs:
 
   react-compiler-analyzer:
     if: ${{ github.repository_owner == 'microsoft' }}
-    runs-on: ubuntu-24.04-arm
+    runs-on: macos-15-xlarge
     env:
       CYPRESS_INSTALL_BINARY: '0'
       PUPPETEER_SKIP_DOWNLOAD: 'true'
@@ -283,12 +299,12 @@ jobs:
   react-major-versions-integration-matrix:
     name: react-major-versions-integration (React ${{ matrix.react-version }}, shard ${{ matrix.shard }})
     if: ${{ github.repository_owner == 'microsoft' }}
-    runs-on: ubuntu-24.04-arm
+    runs-on: macos-15-xlarge
     strategy:
       fail-fast: false
       matrix:
         react-version: ['17', '18']
-        shard: [0, 1]
+        shard: [0, 1, 2, 3]
     env:
       PUPPETEER_SKIP_DOWNLOAD: 'true'
       CYPRESS_CACHE_FOLDER: ~/.cache/Cypress
@@ -326,7 +342,7 @@ jobs:
           raw_e2e=$(NX_VERBOSE_LOGGING=false yarn nx show projects --affected -t "test-rit--${REACT_VERSION}--e2e" --verbose false)
           e2e_csv=$(printf '%s\n' "$raw_e2e" | node .github/scripts/shard-affected-projects.js \
             --shard "$SHARD" \
-            --total 2 \
+            --total 4 \
             --exclude react-19-tests-v9,react-charting,react \
             --heavy react-headless-components-preview,react-table,react-menu,react-combobox)
 
@@ -335,24 +351,24 @@ jobs:
             --verbose false)
           test_csv=$(printf '%s\n' "$raw_test" | node .github/scripts/shard-affected-projects.js \
             --shard "$SHARD" \
-            --total 2 \
+            --total 4 \
             --exclude react-19-tests-v9 \
             --heavy react-headless-components-preview,react-components,react-table,react-menu)
 
           has_e2e=false
           if [ -n "$e2e_csv" ]; then
             has_e2e=true
-            echo "Shard ${SHARD}/2 RIT React ${REACT_VERSION} E2E projects: $e2e_csv"
+            echo "Shard ${SHARD}/4 RIT React ${REACT_VERSION} E2E projects: $e2e_csv"
           else
-            echo "No affected RIT React ${REACT_VERSION} E2E projects for shard ${SHARD}/2."
+            echo "No affected RIT React ${REACT_VERSION} E2E projects for shard ${SHARD}/4."
           fi
 
           has_test=false
           if [ -n "$test_csv" ]; then
             has_test=true
-            echo "Shard ${SHARD}/2 RIT React ${REACT_VERSION} type-check/test projects: $test_csv"
+            echo "Shard ${SHARD}/4 RIT React ${REACT_VERSION} type-check/test projects: $test_csv"
           else
-            echo "No affected RIT React ${REACT_VERSION} type-check/test projects for shard ${SHARD}/2."
+            echo "No affected RIT React ${REACT_VERSION} type-check/test projects for shard ${SHARD}/4."
           fi
 
           echo "has_e2e=$has_e2e" >> "$GITHUB_OUTPUT"
@@ -586,6 +602,8 @@ jobs:
       - run: echo number of CPUs "$(getconf _NPROCESSORS_ONLN)"
 
       - run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: '0'
 
       - name: Determine affected Cypress E2E projects (shard ${{ matrix.shard }})
         id: affected
@@ -609,6 +627,23 @@ jobs:
             echo "projects=" >> "$GITHUB_OUTPUT"
             echo "No affected Cypress E2E projects for shard ${SHARD}/4."
           fi
+
+      - name: Get Cypress version
+        if: steps.affected.outputs.has_affected == 'true'
+        id: cypress-version
+        run: echo "version=$(node -p \"require('./node_modules/cypress/package.json').version\")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Cypress binary
+        if: steps.affected.outputs.has_affected == 'true'
+        id: cypress-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/Cypress
+          key: cypress-binary-${{ runner.os }}-${{ runner.arch }}-${{ steps.cypress-version.outputs.version }}
+
+      - name: Install Cypress binary
+        if: steps.affected.outputs.has_affected == 'true' && steps.cypress-cache.outputs.cache-hit != 'true'
+        run: yarn run -T cypress install
 
       - name: Verify Cypress install
         if: steps.affected.outputs.has_affected == 'true'
