@@ -57,6 +57,73 @@ function listRelativeFiles(dirPath, prefix = '') {
 }
 
 /**
+ * @param {string} baseDir
+ * @param {string} targetPath
+ * @returns {boolean}
+ */
+function isStrictlyInside(baseDir, targetPath) {
+  const rel = relative(resolve(baseDir), resolve(targetPath));
+  return (
+    rel.length > 0 && !isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${posix.sep}`) && !rel.startsWith('..\\')
+  );
+}
+
+/**
+ * Validate that a project name is a single, non-traversal path segment.
+ *
+ * @param {unknown} project
+ * @param {string} context
+ * @returns {string}
+ */
+function assertSafeProjectName(project, context) {
+  if (
+    typeof project !== 'string' ||
+    project.length === 0 ||
+    project === '.' ||
+    project === '..' ||
+    /[/\\\0]/.test(project)
+  ) {
+    throw new Error(`Unsafe project name ${JSON.stringify(project)} in ${context}`);
+  }
+  return project;
+}
+
+/**
+ * Validate that a manifest relative file path uses safe POSIX path segments without traversal.
+ *
+ * @param {unknown} relFile
+ * @param {string} context
+ * @returns {string}
+ */
+function assertSafeRelativeFilePath(relFile, context) {
+  if (typeof relFile !== 'string' || relFile.length === 0 || relFile.startsWith('/') || /[\\\0]/.test(relFile)) {
+    throw new Error(`Unsafe relative file path ${JSON.stringify(relFile)} in ${context}`);
+  }
+  const segments = relFile.split('/');
+  if (segments.some(seg => seg.length === 0 || seg === '.' || seg === '..')) {
+    throw new Error(`Unsafe relative file path ${JSON.stringify(relFile)} in ${context}`);
+  }
+  return relFile;
+}
+
+/**
+ * Resolve a path under `baseDir` and assert strict containment.
+ *
+ * @param {string} baseDir
+ * @param {string[]} segments
+ * @param {string} context
+ * @returns {string}
+ */
+function resolveContainedPath(baseDir, segments, context) {
+  const resolvedBase = resolve(baseDir);
+  const resolvedTarget = resolve(resolvedBase, ...segments);
+  if (!isStrictlyInside(resolvedBase, resolvedTarget)) {
+    throw new Error(`Resolved path "${resolvedTarget}" escapes base directory "${resolvedBase}" (${context})`);
+  }
+  return resolvedTarget;
+}
+
+/**
  * @typedef {{
  *   partitionIndex: number;
  *   totalPartitions: number;
@@ -92,6 +159,9 @@ function readShard(shardName, shardPath, options) {
     let candidateProjects;
     if (existsSync(reportPath)) {
       const report = JSON.parse(readFileSync(reportPath, 'utf-8'));
+      if (!report || typeof report !== 'object' || Array.isArray(report)) {
+        throw new Error(`Invalid screenshots-report.json in shard "${shardName}" (${reportPath})`);
+      }
       candidateProjects = Object.keys(report).sort((a, b) => a.localeCompare(b));
     } else {
       candidateProjects = readdirSync(shardPath, { withFileTypes: true })
@@ -101,7 +171,8 @@ function readShard(shardName, shardPath, options) {
     }
 
     for (const project of candidateProjects) {
-      const projectDir = join(shardPath, project);
+      assertSafeProjectName(project, `shard "${shardName}"`);
+      const projectDir = resolveContainedPath(shardPath, [project], `shard "${shardName}" project "${project}"`);
       if (!existsSync(projectDir)) {
         continue;
       }
@@ -158,12 +229,16 @@ function readShard(shardName, shardPath, options) {
       )}`,
     );
   }
+  for (const expectedProject of manifest.expectedProjects) {
+    assertSafeProjectName(expectedProject, `shard "${shardName}" expectedProjects`);
+  }
 
   if (!manifest.projects || typeof manifest.projects !== 'object' || Array.isArray(manifest.projects)) {
     throw new Error(`Invalid or missing projects object in shard "${shardName}" (${manifestPath})`);
   }
 
   for (const [project, meta] of Object.entries(manifest.projects)) {
+    assertSafeProjectName(project, `shard "${shardName}" manifest.projects`);
     if (!meta || typeof meta !== 'object' || !Array.isArray(meta.files) || typeof meta.count !== 'number') {
       throw new Error(`Invalid manifest entry for project "${project}" in shard "${shardName}"`);
     }
@@ -172,8 +247,11 @@ function readShard(shardName, shardPath, options) {
         `Manifest count mismatch for project "${project}" in shard "${shardName}": count=${meta.count}, files.length=${meta.files.length}`,
       );
     }
+    for (const relFile of meta.files) {
+      assertSafeRelativeFilePath(relFile, `shard "${shardName}" project "${project}"`);
+    }
 
-    const projectDir = join(shardPath, project);
+    const projectDir = resolveContainedPath(shardPath, [project], `shard "${shardName}" project "${project}"`);
     const actualFiles = existsSync(projectDir) ? listRelativeFiles(projectDir) : [];
     const expectedFiles = [...meta.files].sort(compareCodeUnit);
 
@@ -409,15 +487,26 @@ function mergeVrScreenshots(options) {
   let totalFiles = 0;
 
   for (const project of sortedProjects) {
-    const projectOutputDir = join(outputDir, project);
+    assertSafeProjectName(project, 'merged project list');
+    const projectOutputDir = resolveContainedPath(outputDir, [project], `output project "${project}"`);
     mkdirSync(projectOutputDir, { recursive: true });
     let projectTotal = 0;
 
     for (const shardName of shardNames) {
       const files = shardData.get(shardName)?.get(project) ?? [];
+      if (files.length === 0) {
+        continue;
+      }
+      const shardProjectDir = resolveContainedPath(
+        join(shardsDir, shardName),
+        [project],
+        `shard "${shardName}" project "${project}"`,
+      );
       for (const relFile of files) {
-        const srcPath = join(shardsDir, shardName, project, ...relFile.split('/'));
-        const dstPath = join(projectOutputDir, ...relFile.split('/'));
+        assertSafeRelativeFilePath(relFile, `shard "${shardName}" project "${project}"`);
+        const segments = relFile.split('/');
+        const srcPath = resolveContainedPath(shardProjectDir, segments, `source file "${relFile}"`);
+        const dstPath = resolveContainedPath(projectOutputDir, segments, `destination file "${relFile}"`);
         mkdirSync(dirname(dstPath), { recursive: true });
         copyFileSync(srcPath, dstPath);
         projectTotal++;
