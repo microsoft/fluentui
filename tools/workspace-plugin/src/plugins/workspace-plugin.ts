@@ -525,6 +525,8 @@ function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): Target
     return null;
   }
 
+  const isV9StoriesProject = config.tags.includes('vNext') && config.tags.includes('type:stories');
+
   return {
     executor: 'nx:run-commands',
     cache: true,
@@ -536,6 +538,12 @@ function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): Target
       '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
       '{workspaceRoot}/packages/eslint-plugin/src/**/*.js',
       '{workspaceRoot}/package.json',
+      ...(isV9StoriesProject
+        ? [
+            '{workspaceRoot}/packages/react-components/react-components/package.json',
+            '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
+          ]
+        : []),
       '{workspaceRoot}/tools/workspace-plugin/src/plugins/workspace-manifest-index.js',
       { runtime: 'node ./tools/workspace-plugin/src/plugins/workspace-manifest-index.js' },
       { externalDependencies: ['eslint', 'eslint-plugin-import', 'minimatch'] },
