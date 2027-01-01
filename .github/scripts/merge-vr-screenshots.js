@@ -10,7 +10,7 @@ const {
   rmSync,
   writeFileSync,
 } = require('node:fs');
-const { dirname, join, posix, resolve } = require('node:path');
+const { dirname, isAbsolute, join, posix, relative, resolve } = require('node:path');
 
 /**
  * Deterministic code-unit string comparator (locale-independent).
@@ -225,6 +225,18 @@ function summaryPathSafe(p) {
 }
 
 /**
+ * @param {string} baseDir
+ * @param {string} targetDir
+ * @returns {boolean}
+ */
+function isSameOrInside(baseDir, targetDir) {
+  const rel = relative(baseDir, targetDir);
+  return (
+    rel === '' || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${posix.sep}`) && !rel.startsWith('..\\'))
+  );
+}
+
+/**
  * Merge sharded VR screenshots into a single output directory with strict shard identity,
  * expected-project completeness, and filename collision checking.
  *
@@ -241,6 +253,10 @@ function mergeVrScreenshots(options) {
   const outputDir = resolve(options.outputDir);
   const { expectedShards, summaryPath } = options;
   const requireManifest = options.requireManifest ?? (expectedShards !== undefined || process.env.CI === 'true');
+
+  if (isSameOrInside(outputDir, shardsDir) || isSameOrInside(shardsDir, outputDir)) {
+    throw new Error(`Output directory (${outputDir}) must not equal or overlap shards directory (${shardsDir})`);
+  }
 
   if (!existsSync(shardsDir)) {
     throw new Error(`Shards directory does not exist: ${shardsDir}`);
