@@ -14,14 +14,13 @@ Experimental releases allow developers to publish feature branches to NPM for te
 
 To ensure security and consistency, experimental releases must be triggered from branches following the `experimental/<feature-name>` pattern.
 
-Use the **[Create Experimental Branch](https://github.com/microsoft/fluentui/actions/workflows/create-experimental-branch.yml)** GitHub Action:
+Use the **Create Experimental Branch** Azure DevOps pipeline ([YAML definition](../../azure-pipelines.create-experimental-branch.yml)):
 
-- Go to the "Actions" tab in GitHub.
-- Select the "Create Experimental Branch" workflow.
-- Click "Run workflow".
-- Enter the `feature-name` (must be in `dash-case`).
+- Select the pipeline in the Office/ISS Azure DevOps project.
+- Click "Run pipeline" and select the `master` branch.
+- Enter `featureName` in `dash-case`, without the `experimental/` prefix.
 
-This will create a new branch from the current `master` tip.
+This creates a new branch from the current `master` tip using the `office-ogx-auth-helper` GitHub App. The pipeline only runs from `master` and fails if the experimental branch already exists.
 
 #### 2. Trigger the Release Pipeline
 
