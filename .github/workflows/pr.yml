@@ -454,6 +454,9 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.65.0-noble
+    defaults:
+      run:
+        shell: bash
     permissions:
       contents: 'read'
       actions: 'read'
@@ -472,6 +475,26 @@ jobs:
         uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
         with:
           main-branch-name: 'master'
+
+      - name: Ensure NX_BASE and NX_HEAD are populated inside container
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NX_BASE:-}" ] || [ -z "${NX_HEAD:-}" ]; then
+            head_sha=$(git rev-parse HEAD)
+            if [ -n "${PR_BASE_SHA:-}" ]; then
+              base_sha=$(git merge-base "$PR_BASE_SHA" "$head_sha" 2>/dev/null || echo "$PR_BASE_SHA")
+            elif [ -n "${PUSH_BEFORE_SHA:-}" ] && [ "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+              base_sha="$PUSH_BEFORE_SHA"
+            else
+              base_sha=$(git merge-base origin/master "$head_sha" 2>/dev/null || git rev-parse HEAD~1)
+            fi
+            echo "Fallback NX_BASE=$base_sha NX_HEAD=$head_sha"
+            echo "NX_BASE=$base_sha" >> "$GITHUB_ENV"
+            echo "NX_HEAD=$head_sha" >> "$GITHUB_ENV"
+          fi
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -631,7 +654,9 @@ jobs:
       - name: Get Cypress version
         if: steps.affected.outputs.has_affected == 'true'
         id: cypress-version
-        run: echo "version=$(node -p \"require('./node_modules/cypress/package.json').version\")" >> "$GITHUB_OUTPUT"
+        run: |
+          version=$(node -p "require('./node_modules/cypress/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Cache Cypress binary
         if: steps.affected.outputs.has_affected == 'true'
@@ -675,6 +700,9 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.65.0-noble
+    defaults:
+      run:
+        shell: bash
     permissions:
       contents: 'read'
       actions: 'read'
@@ -723,6 +751,26 @@ jobs:
         uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
         with:
           main-branch-name: 'master'
+
+      - name: Ensure NX_BASE and NX_HEAD are populated inside container
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NX_BASE:-}" ] || [ -z "${NX_HEAD:-}" ]; then
+            head_sha=$(git rev-parse HEAD)
+            if [ -n "${PR_BASE_SHA:-}" ]; then
+              base_sha=$(git merge-base "$PR_BASE_SHA" "$head_sha" 2>/dev/null || echo "$PR_BASE_SHA")
+            elif [ -n "${PUSH_BEFORE_SHA:-}" ] && [ "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+              base_sha="$PUSH_BEFORE_SHA"
+            else
+              base_sha=$(git merge-base origin/master "$head_sha" 2>/dev/null || git rev-parse HEAD~1)
+            fi
+            echo "Fallback NX_BASE=$base_sha NX_HEAD=$head_sha"
+            echo "NX_BASE=$base_sha" >> "$GITHUB_ENV"
+            echo "NX_HEAD=$head_sha" >> "$GITHUB_ENV"
+          fi
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:

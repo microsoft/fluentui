@@ -6,6 +6,16 @@
   "tags": ["vNext", "platform:any", "tools"],
   "implicitDependencies": [],
   "targets": {
+    "type-check": {
+      "dependsOn": [
+        "build",
+        "^build",
+        {
+          "projects": ["babel-preset-storybook-full-source"],
+          "target": "build"
+        }
+      ]
+    },
     "build": {
       "dependsOn": [
         {
