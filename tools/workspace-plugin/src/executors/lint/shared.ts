@@ -437,16 +437,22 @@ export function bucketEslintResultsByTask(
     return { taskId: task.taskId, absProjectRoot, prefixes };
   });
 
-  // Match deepest prefix first in case one project root ever nests inside another.
+  // Match deepest project root first in case one project root ever nests inside another,
+  // while delivering results to all matching tasks that share that deepest project root
+  // (for example, `proj:lint` and `proj:lint-strict` targeting the same paths).
   taskMatchers.sort((a, b) => b.absProjectRoot.length - a.absProjectRoot.length);
 
   for (const result of eslintResults) {
     const absFile = resolve(result.filePath);
+    let matchedRootLength: number | null = null;
     for (const matcher of taskMatchers) {
+      if (matchedRootLength !== null && matcher.absProjectRoot.length < matchedRootLength) {
+        break;
+      }
       const matched = matcher.prefixes.some(prefix => absFile === prefix || absFile.startsWith(prefix + sep));
       if (matched) {
         byTask.get(matcher.taskId)!.push(result);
-        break;
+        matchedRootLength = matcher.absProjectRoot.length;
       }
     }
   }

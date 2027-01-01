@@ -86,9 +86,14 @@ async function runBatchedChunk(
     args.push('--quiet');
   }
 
+  const seenTargets = new Set<string>();
   for (const task of chunk) {
     for (const target of getLintTargets(task.options)) {
-      args.push(join(task.projectRoot, target));
+      const targetPath = join(task.projectRoot, target);
+      if (!seenTargets.has(targetPath)) {
+        seenTargets.add(targetPath);
+        args.push(targetPath);
+      }
     }
   }
 

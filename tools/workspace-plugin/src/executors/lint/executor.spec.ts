@@ -571,4 +571,34 @@ describe('Lint Batch Executor', () => {
     expect(res.exitCode).toBe(0);
     expect(res.stdout).toBe('café-€-path');
   });
+
+  it('delivers diagnostics to all tasks sharing the same project root and target paths', () => {
+    const lintTask: BatchTaskDescriptor = {
+      taskId: 'pkg-a:lint',
+      projectName: 'pkg-a',
+      projectRoot: 'packages/react-components/pkg-a/library',
+      options: { maxWarnings: -1 },
+      fileCount: 1,
+    };
+    const strictTask: BatchTaskDescriptor = {
+      taskId: 'pkg-a:lint-strict',
+      projectName: 'pkg-a',
+      projectRoot: 'packages/react-components/pkg-a/library',
+      options: { maxWarnings: 0 },
+      fileCount: 1,
+    };
+    const warningFile = {
+      filePath: join(root, 'packages/react-components/pkg-a/library/src/index.ts'),
+      messages: [{ ruleId: 'no-console', severity: 1 as const, message: 'Unexpected console', line: 1, column: 1 }],
+      errorCount: 0,
+      fatalErrorCount: 0,
+      warningCount: 1,
+    };
+
+    const bucketed = bucketEslintResultsByTask(root, [lintTask, strictTask], [warningFile]);
+    expect(bucketed.get('pkg-a:lint')).toEqual([warningFile]);
+    expect(bucketed.get('pkg-a:lint-strict')).toEqual([warningFile]);
+    expect(evaluateTaskEslintResults(root, lintTask, bucketed.get('pkg-a:lint')!).success).toBe(true);
+    expect(evaluateTaskEslintResults(root, strictTask, bucketed.get('pkg-a:lint-strict')!).success).toBe(false);
+  });
 });
