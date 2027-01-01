@@ -110,6 +110,7 @@
     "lint": {
       "executor": "nx:run-commands",
       "dependsOn": [
+        "^build",
         {
           "target": "build",
           "projects": "eslint-plugin-react-components"
@@ -118,6 +119,7 @@
       "cache": true,
       "inputs": [
         "default",
+        "^production",
         "^packageJson",
         "{projectRoot}/eslint.config.{js,cjs,mjs}",
         "{workspaceRoot}/eslint.config.{js,cjs,mjs}",

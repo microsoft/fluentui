@@ -624,6 +624,7 @@ function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): Target
     options: { cwd: projectRoot, command: `eslint src` },
     inputs: [
       'default',
+      '^production',
       '^packageJson',
       '{projectRoot}/eslint.config.{js,cjs,mjs}',
       '{workspaceRoot}/eslint.config.{js,cjs,mjs}',

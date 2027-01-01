@@ -169,6 +169,7 @@ describe(`workspace-plugin`, () => {
 
       expect(lint?.inputs).toEqual([
         'default',
+        '^production',
         '^packageJson',
         '{projectRoot}/eslint.config.{js,cjs,mjs}',
         '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
@@ -227,6 +228,7 @@ describe(`workspace-plugin`, () => {
         "executor": "nx:run-commands",
         "inputs": Array [
           "default",
+          "^production",
           "^packageJson",
           "{projectRoot}/eslint.config.{js,cjs,mjs}",
           "{workspaceRoot}/eslint.config.{js,cjs,mjs}",
