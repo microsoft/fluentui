@@ -21,7 +21,7 @@
       "dependsOn": ["^build-js", "build-playground"]
     },
     "build": {
-      "dependsOn": ["^build", "build-playground"],
+      "dependsOn": ["build-js", "^build", "build-playground"],
       "options": {
         "assets": [
           {

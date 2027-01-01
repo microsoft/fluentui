@@ -667,4 +667,31 @@ describe('Build Executor', () => {
       }
     }, 60000);
   });
+
+  describe(`#compileJs: false`, () => {
+    it('skips cleanOutput, JS compilation, and asset copy while emitting declarations without touching lib', async () => {
+      jest.spyOn(logger, 'log').mockImplementation(() => {
+        return;
+      });
+      jest.spyOn(logger, 'verbose').mockImplementation(() => {
+        return;
+      });
+
+      const libDir = join(workspaceRoot, 'libs/proj/lib');
+      const sentinelJs = join(libDir, 'sentinel.js');
+      require('node:fs').mkdirSync(libDir, { recursive: true });
+      writeFileSync(sentinelJs, 'export const sentinel = true;\n', 'utf-8');
+      rmMock.mockClear();
+
+      try {
+        const output = await executor({ ...options, compileJs: false }, context);
+        expect(output.success).toBe(true);
+        expect(rmMock).not.toHaveBeenCalled();
+        expect(readFileSync(sentinelJs, 'utf-8')).toBe('export const sentinel = true;\n');
+        expect(existsSync(join(workspaceRoot, 'libs/proj/dist/index.d.ts'))).toBe(true);
+      } finally {
+        await rm(sentinelJs, { force: true });
+      }
+    }, 60000);
+  });
 });

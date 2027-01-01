@@ -28,6 +28,11 @@
         "required": ["module", "outputPath"]
       }
     },
+    "compileJs": {
+      "type": "boolean",
+      "description": "Transpile JS modules (SWC/Griffel/React Compiler) and copy static JS assets. Set to false when a separate build-js dependency owns JS compilation so build only emits declarations and API reports.",
+      "default": true
+    },
     "generateApi": {
       "oneOf": [
         { "type": "boolean" },

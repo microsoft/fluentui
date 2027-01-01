@@ -276,13 +276,14 @@ function buildWorkspaceProjectConfiguration(
     targets['build-js'] = {
       cache: true,
       dependsOn: ['^build-js'],
-      executor: '@fluentui/workspace-plugin:build',
+      executor: '@fluentui/workspace-plugin:build-js',
       options: {
         sourceRoot: 'src',
         outputPathRoot: `{projectRoot}`,
         moduleOutput,
         enableGriffelRawStyles: buildOptions?.enableGriffelRawStyles ?? true,
         ...(buildOptions?.reactCompiler !== undefined ? { reactCompiler: buildOptions.reactCompiler } : null),
+        ...(buildOptions?.__esmFirst !== undefined ? { __esmFirst: buildOptions.__esmFirst } : null),
         ...(jsAssets?.length ? { assets: jsAssets } : null),
         generateApi: false,
       } satisfies BuildExecutorSchema,
@@ -322,6 +323,7 @@ function buildWorkspaceProjectConfiguration(
         outputPathRoot: `{projectRoot}`,
         moduleOutput,
         enableGriffelRawStyles: true,
+        compileJs: false,
         ...(generateApiBuildOption ? { generateApi: generateApiBuildOption } : null),
         // NOTE: assets should be set per project needs
         // assets: [],
@@ -338,14 +340,7 @@ function buildWorkspaceProjectConfiguration(
           externalDependencies: ['@swc/core', '@microsoft/api-extractor', 'typescript', 'babel-plugin-react-compiler'],
         },
       ],
-      outputs: [
-        `{projectRoot}/lib`,
-        `{projectRoot}/lib-commonjs`,
-        config.tags.includes('ships-amd') ? `{projectRoot}/lib-amd` : null,
-        `{projectRoot}/dist`,
-        // only spread etc/ outputs from generate-api (dist/ is already covered by {projectRoot}/dist above)
-        ...targets['generate-api'].outputs!.filter(outputPath => !outputPath.startsWith('{projectRoot}/dist')),
-      ].filter(Boolean) as string[],
+      outputs: [...targets['generate-api'].outputs!],
       metadata: {
         technologies: ['swc', 'typescript', 'api-extractor'],
         help: {

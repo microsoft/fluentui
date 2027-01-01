@@ -31,6 +31,11 @@ export interface BuildExecutorSchema {
     outputPath: string;
   }[];
   /**
+   * Transpile JS modules (SWC/Griffel/React Compiler) and copy static JS assets.
+   * Set to false when a separate build-js dependency owns JS compilation so build only emits declarations and API reports.
+   */
+  compileJs?: boolean;
+  /**
    * Generate rolluped 'd.ts' bundle including 'api.md' that provides project public API
    */
   generateApi?:

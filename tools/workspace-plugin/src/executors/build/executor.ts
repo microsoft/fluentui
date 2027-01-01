@@ -19,10 +19,10 @@ const runExecutor: PromiseExecutor<BuildExecutorSchema> = async (schema, context
   const assetFiles = assetGlobsToFiles(options.assets ?? [], context.root, options.outputPathRoot);
 
   const success = await runSerially(
-    () => cleanOutput(options, assetFiles),
+    () => (options.compileJs ? cleanOutput(options, assetFiles) : Promise.resolve(true)),
     () =>
       runInParallel(
-        () => runBuild(options, context),
+        () => (options.compileJs ? runBuild(options, context) : Promise.resolve(true)),
         async () => {
           if (!options.generateApi) {
             return true;
@@ -34,7 +34,7 @@ const runExecutor: PromiseExecutor<BuildExecutorSchema> = async (schema, context
           return res.success;
         },
       ),
-    () => copyAssets(assetFiles),
+    () => (options.compileJs ? copyAssets(assetFiles) : Promise.resolve(true)),
     () => (options.generateApi ? copyCjsTypes(options) : Promise.resolve(true)),
   );
 

@@ -22,6 +22,19 @@
         "@fluentui/workspace-plugin:bundle-size-fixtures-sync"
       ]
     },
+    "@fluentui/workspace-plugin:build": {
+      "dependsOn": ["build-js", "^build"],
+      "inputs": ["production", "^production", "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json"],
+      "cache": true,
+      "syncGenerators": [
+        "@fluentui/workspace-plugin:export-maps-sync",
+        "@fluentui/workspace-plugin:bundle-size-fixtures-sync"
+      ]
+    },
+    "@fluentui/workspace-plugin:build-js": {
+      "dependsOn": ["^build-js"],
+      "cache": true
+    },
     "build-storybook": {
       "dependsOn": [],
       "outputs": ["{projectRoot}/dist/storybook"],

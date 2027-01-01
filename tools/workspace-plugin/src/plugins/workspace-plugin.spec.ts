@@ -828,6 +828,7 @@ describe(`workspace-plugin`, () => {
                         ],
                       },
                       "options": Object {
+                        "compileJs": false,
                         "enableGriffelRawStyles": true,
                         "moduleOutput": Array [
                           Object {
@@ -843,9 +844,7 @@ describe(`workspace-plugin`, () => {
                         "sourceRoot": "src",
                       },
                       "outputs": Array [
-                        "{projectRoot}/lib",
-                        "{projectRoot}/lib-commonjs",
-                        "{projectRoot}/dist",
+                        "{projectRoot}/dist/index.d.ts",
                         "{projectRoot}/etc/proj.api.md",
                       ],
                     },
@@ -854,7 +853,7 @@ describe(`workspace-plugin`, () => {
                       "dependsOn": Array [
                         "^build-js",
                       ],
-                      "executor": "@fluentui/workspace-plugin:build",
+                      "executor": "@fluentui/workspace-plugin:build-js",
                       "inputs": Array [
                         "production",
                         "^production",
@@ -1206,12 +1205,8 @@ describe(`workspace-plugin`, () => {
 
         const buildTarget = targets?.build;
         expect(buildTarget?.options?.generateApi).toEqual({ exportSubpaths: true });
-        expect(buildTarget?.outputs).toEqual([
-          '{projectRoot}/lib',
-          '{projectRoot}/lib-commonjs',
-          '{projectRoot}/dist',
-          '{projectRoot}/etc/*.api.md',
-        ]);
+        expect(buildTarget?.options?.compileJs).toBe(false);
+        expect(buildTarget?.outputs).toEqual(['{projectRoot}/dist/**/*.d.ts', '{projectRoot}/etc/*.api.md']);
       });
 
       it('should include *.d.cts outputs for "type": "module" packages and forward declaration assets to build', async () => {
@@ -1284,9 +1279,11 @@ describe(`workspace-plugin`, () => {
         });
 
         const results = await createNodesFunction(['proj/project.json'], options, context);
-        const buildJsTarget = getTargets(results)?.['build-js'];
+        const targets = getTargets(results);
+        const buildJsTarget = targets?.['build-js'];
+        const buildTarget = targets?.build;
 
-        expect(buildJsTarget?.executor).toBe('@fluentui/workspace-plugin:build');
+        expect(buildJsTarget?.executor).toBe('@fluentui/workspace-plugin:build-js');
         expect(buildJsTarget?.dependsOn).toEqual(['^build-js']);
         expect(buildJsTarget?.options?.generateApi).toBe(false);
         expect(buildJsTarget?.inputs).not.toContain('{projectRoot}/config/api-extractor.json');
@@ -1296,6 +1293,9 @@ describe(`workspace-plugin`, () => {
           '{projectRoot}/unstable',
           '{projectRoot}/dist/styles.css',
         ]);
+        expect(buildTarget?.executor).toBe('@fluentui/workspace-plugin:build');
+        expect(buildTarget?.options?.compileJs).toBe(false);
+        expect(buildTarget?.outputs).toEqual(['{projectRoot}/dist/index.d.ts', '{projectRoot}/etc/proj.api.md']);
       });
     });
 

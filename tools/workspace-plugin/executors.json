@@ -5,6 +5,11 @@
       "schema": "./src/executors/build/schema.json",
       "description": "build executor"
     },
+    "build-js": {
+      "implementation": "./src/executors/build/executor",
+      "schema": "./src/executors/build/schema.json",
+      "description": "build-js executor - transpile JS/Griffel without declaration emit or API Extractor"
+    },
     "type-check": {
       "implementation": "./src/executors/type-check/executor",
       "schema": "./src/executors/type-check/schema.json",
