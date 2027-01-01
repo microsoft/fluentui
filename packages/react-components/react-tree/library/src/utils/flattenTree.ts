@@ -10,10 +10,11 @@ export type FlattenedTreeItem<Props extends TreeItemProps> = HeadlessFlatTreeIte
 
 function flattenTreeRecursive<Props extends TreeItemProps>(
   items: FlattenTreeItem<Props>[],
+  result: FlattenedTreeItem<Props>[],
   parent?: HeadlessFlatTreeItemProps & Props,
   level = 1,
 ): FlattenedTreeItem<Props>[] {
-  return items.reduce<FlattenedTreeItem<Props>[]>((acc, { subtree, ...item }, index) => {
+  items.forEach(({ subtree, ...item }, index) => {
     const flatTreeItem = {
       'aria-level': level,
       'aria-posinset': index + 1,
@@ -21,12 +22,12 @@ function flattenTreeRecursive<Props extends TreeItemProps>(
       parentValue: parent?.value,
       ...item,
     } as FlattenedTreeItem<Props>;
-    acc.push(flatTreeItem);
+    result.push(flatTreeItem);
     if (subtree !== undefined) {
-      acc.push(...flattenTreeRecursive<Props>(subtree, flatTreeItem, level + 1));
+      flattenTreeRecursive<Props>(subtree, result, flatTreeItem, level + 1);
     }
-    return acc;
-  }, []);
+  });
+  return result;
 }
 
 /**
@@ -72,4 +73,4 @@ function flattenTreeRecursive<Props extends TreeItemProps>(
 // eslint-disable-next-line @typescript-eslint/naming-convention
 export const flattenTree_unstable = <Props extends TreeItemProps>(
   items: FlattenTreeItem<Props>[],
-): FlattenedTreeItem<Props>[] => flattenTreeRecursive(items);
+): FlattenedTreeItem<Props>[] => flattenTreeRecursive(items, []);

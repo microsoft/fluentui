@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: flattenTree_unstable no longer overflows the call stack on large subtrees or copies each subtree once per level",
+  "packageName": "@fluentui/react-tree",
+  "email": "pierluigicarlino50@gmail.com",
+  "dependentChangeType": "patch"
+}
