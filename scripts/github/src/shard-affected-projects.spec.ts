@@ -33,15 +33,59 @@ describe('shard-affected-projects', () => {
     expect(shards.flat().sort()).toEqual(['a', 'c', 'd']);
   });
 
-  it('spreads heavy projects round-robin across shards', () => {
-    const projects = ['h1', 'h2', 'h3', 'p1', 'p2', 'p3'];
+  it('spreads heavy projects in snake order across shards', () => {
+    const projects = ['h1', 'h2', 'h3', 'h4', 'p1', 'p2'];
     const shards = collectAllShards(projects, 3, {
-      heavy: ['h1', 'h2', 'h3'],
+      heavy: ['h1', 'h2', 'h3', 'h4'],
     });
 
-    expect(shards[0]).toContain('h1');
-    expect(shards[1]).toContain('h2');
-    expect(shards[2]).toContain('h3');
+    // Pass 0 (0..2): h1 -> 0, h2 -> 1, h3 -> 2
+    // Pass 1 (2..0): h4 -> 2, p1 -> 1, p2 -> 0
+    expect(shards[0]).toEqual(['h1', 'p2']);
+    expect(shards[1]).toEqual(['h2', 'p1']);
+    expect(shards[2]).toEqual(['h3', 'h4']);
+  });
+
+  it('gives solo projects dedicated shards and keeps co-located followers attached', () => {
+    const projects = ['outlier', 'follower', 'h1', 'h2', 'h3', 'a', 'b'];
+    const shards = collectAllShards(projects, 4, {
+      solo: ['outlier'],
+      heavy: ['h1', 'h2', 'h3'],
+      coLocate: [{ follower: 'follower', anchor: 'outlier' }],
+    });
+
+    expect(shards[0]).toEqual(['outlier', 'follower']);
+    expect(shards[1]).toContain('h1');
+    expect(shards[2]).toContain('h2');
+    expect(shards[3]).toContain('h3');
+    expect(shards.flat().sort()).toEqual([...projects].sort());
+  });
+
+  it('never drops projects when solo count exceeds total shards or equals total', () => {
+    // More solos than shards with no non-solo projects
+    const onlySolosOverflow = collectAllShards(['s1', 's2', 's3'], 2, {
+      solo: ['s1', 's2', 's3'],
+    });
+    expect(onlySolosOverflow[0]).toEqual(['s1']);
+    expect(onlySolosOverflow[1]).toEqual(['s2', 's3']);
+    expect(onlySolosOverflow.flat().sort()).toEqual(['s1', 's2', 's3']);
+
+    // Solos equal to shards with no non-solo projects
+    const onlySolosExact = collectAllShards(['s1', 's2'], 2, {
+      solo: ['s1', 's2'],
+    });
+    expect(onlySolosExact).toEqual([['s1'], ['s2']]);
+
+    // Solos equal to shards WITH non-solo projects
+    const solosWithRest = collectAllShards(['s1', 's2', 'a', 'b'], 2, {
+      solo: ['s1', 's2'],
+    });
+    expect(solosWithRest[0]).toEqual(['s1']);
+    expect(solosWithRest[1]).toEqual(['s2', 'a', 'b']);
+
+    // Single shard keeps everything
+    const singleShard = collectAllShards(['s1', 'a'], 1, { solo: ['s1'] });
+    expect(singleShard).toEqual([['s1', 'a']]);
   });
 
   it('co-locates follower with anchor when both are present', () => {
@@ -116,6 +160,8 @@ describe('shard-affected-projects', () => {
         'c,d',
         '--heavy',
         'c',
+        '--solo',
+        's1',
         '--co-locate',
         'd:c',
       ]),
@@ -125,6 +171,7 @@ describe('shard-affected-projects', () => {
       exclude: ['a', 'b'],
       includeOnly: ['c', 'd'],
       heavy: ['c'],
+      solo: ['s1'],
       coLocate: [{ follower: 'd', anchor: 'c' }],
     });
 
