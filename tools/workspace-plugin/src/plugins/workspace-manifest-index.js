@@ -90,13 +90,13 @@ function collectMatchingManifests(workspaceRoot, pattern, out) {
     if (segment === '**') {
       // Zero directories matched by `**`
       walk(absDir, relDir, idx + 1);
-      let entries;
+      let subEntries;
       try {
-        entries = fs.readdirSync(absDir, { withFileTypes: true });
+        subEntries = fs.readdirSync(absDir, { withFileTypes: true });
       } catch {
         return;
       }
-      for (const entry of entries) {
+      for (const entry of subEntries) {
         if (!entry.isDirectory() || SKIPPED_DIRS.has(entry.name)) {
           continue;
         }
