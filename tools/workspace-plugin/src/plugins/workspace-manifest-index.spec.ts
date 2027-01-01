@@ -84,4 +84,47 @@ describe('workspace-manifest-index', () => {
     tempFs.removeFileSync('packages/beta/package.json');
     expect(runIndex(tempFs.tempDir)).toBe(initial);
   });
+
+  it('should expand brace-expanded workspace patterns including exclusions', async () => {
+    await tempFs.createFiles({
+      'package.json': serializeJson({
+        workspaces: ['packages/{consumer,dependency}/library', '!packages/{dependency}/library'],
+      }),
+      'packages/consumer/library/package.json': serializeJson({ name: '@fixture/consumer' }),
+      'packages/dependency/library/package.json': serializeJson({ name: '@fixture/dependency' }),
+      'packages/other/library/package.json': serializeJson({ name: '@fixture/other' }),
+    });
+
+    expect(runIndex(tempFs.tempDir)).toBe('packages/consumer/library:@fixture/consumer\n');
+  });
+
+  it('should invalidate when react-components dependencies or unstable exports change', async () => {
+    await tempFs.createFiles({
+      'package.json': serializeJson({ workspaces: ['packages/react-components/*'] }),
+      'packages/react-components/react-components/package.json': serializeJson({
+        name: '@fluentui/react-components',
+        dependencies: { '@fluentui/react-button': '^9.0.0' },
+      }),
+      'packages/react-components/react-components/src/unstable/index.ts': "export * from '@fluentui/react-beta';\n",
+    });
+
+    const initial = runIndex(tempFs.tempDir);
+
+    tempFs.writeFile(
+      'packages/react-components/react-components/package.json',
+      serializeJson({
+        name: '@fluentui/react-components',
+        dependencies: { '@fluentui/react-button': '^9.0.0', '@fluentui/react-badge': '^9.0.0' },
+      }),
+    );
+    const afterDepsChange = runIndex(tempFs.tempDir);
+    expect(afterDepsChange).not.toBe(initial);
+
+    tempFs.writeFile(
+      'packages/react-components/react-components/src/unstable/index.ts',
+      "export * from '@fluentui/react-beta';\nexport * from '@fluentui/react-gamma';\n",
+    );
+    const afterUnstableChange = runIndex(tempFs.tempDir);
+    expect(afterUnstableChange).not.toBe(afterDepsChange);
+  });
 });
