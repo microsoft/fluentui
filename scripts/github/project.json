@@ -10,7 +10,8 @@
         "^production",
         "{workspaceRoot}/jest.preset.js",
         "{workspaceRoot}/.github/workflows/create-experimental-branch.yml",
-        "{workspaceRoot}/.github/scripts/shard-affected-projects.js"
+        "{workspaceRoot}/.github/scripts/shard-affected-projects.js",
+        "{workspaceRoot}/.github/scripts/merge-vr-screenshots.js"
       ]
     }
   },

@@ -7,10 +7,11 @@ const {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } = require('node:fs');
-const { dirname, isAbsolute, join, posix, relative, resolve } = require('node:path');
+const { basename, dirname, isAbsolute, join, posix, relative, resolve } = require('node:path');
 
 /**
  * Deterministic code-unit string comparator (locale-independent).
@@ -303,6 +304,29 @@ function summaryPathSafe(p) {
 }
 
 /**
+ * Resolve symlinks for `targetPath` (or its nearest existing ancestor if it does not yet exist)
+ * so overlap checks catch symlink aliases before any destructive directory operation.
+ *
+ * @param {string} targetPath
+ * @returns {string}
+ */
+function canonicalizePath(targetPath) {
+  let current = resolve(targetPath);
+  /** @type {string[]} */
+  const suffix = [];
+  while (!existsSync(current)) {
+    const parent = dirname(current);
+    if (parent === current) {
+      break;
+    }
+    suffix.unshift(basename(current));
+    current = parent;
+  }
+  const canonicalBase = existsSync(current) ? realpathSync(current) : current;
+  return suffix.length > 0 ? join(canonicalBase, ...suffix) : canonicalBase;
+}
+
+/**
  * @param {string} baseDir
  * @param {string} targetDir
  * @returns {boolean}
@@ -329,10 +353,17 @@ function isSameOrInside(baseDir, targetDir) {
 function mergeVrScreenshots(options) {
   const shardsDir = resolve(options.shardsDir);
   const outputDir = resolve(options.outputDir);
+  const canonicalShardsDir = canonicalizePath(shardsDir);
+  const canonicalOutputDir = canonicalizePath(outputDir);
   const { expectedShards, summaryPath } = options;
   const requireManifest = options.requireManifest ?? (expectedShards !== undefined || process.env.CI === 'true');
 
-  if (isSameOrInside(outputDir, shardsDir) || isSameOrInside(shardsDir, outputDir)) {
+  if (
+    isSameOrInside(outputDir, shardsDir) ||
+    isSameOrInside(shardsDir, outputDir) ||
+    isSameOrInside(canonicalOutputDir, canonicalShardsDir) ||
+    isSameOrInside(canonicalShardsDir, canonicalOutputDir)
+  ) {
     throw new Error(`Output directory (${outputDir}) must not equal or overlap shards directory (${shardsDir})`);
   }
 
