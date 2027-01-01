@@ -22,9 +22,11 @@ index fd229e1..2f72392 100644
            if (t || e?.aborted)
              return;
 @@ -960,15 +962,19 @@ async function ar(e) {
-           s.length > 0 && (await Promise.all(s.map((a) => a.finished)), await i());
+-          s.length > 0 && (await Promise.all(s.map((a) => a.finished)), await i());
++          s.length > 0 && (await Promise.allSettled(s.map((a) => a.finished)), await i());
          }, "checkAnimationsFinished");
-         i().then(r);
+-        i().then(r);
++        i().then(r, r);
 -      }, 100);
 -    }),
 -    // If animations don't finish within the timeout, continue without waiting
@@ -74,9 +76,11 @@ index 794920d..b4c6bc5 100644
            if (t || e?.aborted)
              return;
 @@ -945,15 +947,19 @@ async function _t(e) {
-           s.length > 0 && (await Promise.all(s.map((a) => a.finished)), await i());
+-          s.length > 0 && (await Promise.all(s.map((a) => a.finished)), await i());
++          s.length > 0 && (await Promise.allSettled(s.map((a) => a.finished)), await i());
          }, "checkAnimationsFinished");
-         i().then(r);
+-        i().then(r);
++        i().then(r, r);
 -      }, 100);
 -    }),
 -    // If animations don't finish within the timeout, continue without waiting
@@ -126,9 +130,11 @@ index f8e49c5..a17e730 100644
            if (e || r?.aborted)
              return;
 @@ -3312,15 +3314,19 @@ async function he(r) {
-           i.length > 0 && (await Promise.all(i.map((a) => a.finished)), await n());
+-          i.length > 0 && (await Promise.all(i.map((a) => a.finished)), await n());
++          i.length > 0 && (await Promise.allSettled(i.map((a) => a.finished)), await n());
          }, "checkAnimationsFinished");
-         n().then(t);
+-        n().then(t);
++        n().then(t, t);
 -      }, 100);
 -    }),
 -    // If animations don't finish within the timeout, continue without waiting
@@ -178,9 +184,11 @@ index 75f0cf6..c4cd7c9 100644
            if (e || r?.aborted)
              return;
 @@ -3287,15 +3289,19 @@ async function be(r) {
-           i.length > 0 && (await Promise.all(i.map((a) => a.finished)), await s());
+-          i.length > 0 && (await Promise.all(i.map((a) => a.finished)), await s());
++          i.length > 0 && (await Promise.allSettled(i.map((a) => a.finished)), await s());
          }, "checkAnimationsFinished");
-         s().then(t);
+-        s().then(t);
++        s().then(t, t);
 -      }, 100);
 -    }),
 -    // If animations don't finish within the timeout, continue without waiting
@@ -230,9 +238,11 @@ index a04bca7..9e63ca1 100644
            if (t || e?.aborted)
              return;
 @@ -41286,15 +41288,19 @@ async function Jn(e) {
-           s.length > 0 && (await Promise.all(s.map((a) => a.finished)), await i());
+-          s.length > 0 && (await Promise.all(s.map((a) => a.finished)), await i());
++          s.length > 0 && (await Promise.allSettled(s.map((a) => a.finished)), await i());
          }, "checkAnimationsFinished");
-         i().then(r);
+-        i().then(r);
++        i().then(r, r);
 -      }, 100);
 -    }),
 -    // If animations don't finish within the timeout, continue without waiting

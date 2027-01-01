@@ -30188,7 +30188,7 @@ __metadata:
 
 "storybook@patch:storybook@npm%3A9.1.21#~/.yarn/patches/storybook-npm-9.1.21-wait-for-animations-clear-timeout.patch":
   version: 9.1.21
-  resolution: "storybook@patch:storybook@npm%3A9.1.21#~/.yarn/patches/storybook-npm-9.1.21-wait-for-animations-clear-timeout.patch::version=9.1.21&hash=a528d5"
+  resolution: "storybook@patch:storybook@npm%3A9.1.21#~/.yarn/patches/storybook-npm-9.1.21-wait-for-animations-clear-timeout.patch::version=9.1.21&hash=31c34d"
   dependencies:
     "@storybook/global": "npm:^5.0.0"
     "@testing-library/jest-dom": "npm:^6.6.3"
@@ -30209,7 +30209,7 @@ __metadata:
       optional: true
   bin:
     storybook: ./bin/index.cjs
-  checksum: 10c0/05cfee98e8bf39983eddf39e7b9139181e3131570464609045a4ca600edac12f84455da39a3149fc14d9a556cc5b6bf1e1397820883da2e975704c60d75f9ca0
+  checksum: 10c0/6e8635a3c903de77531cd54d0837be65270adb729b378ff0d0bebbef09d3e1d4db005261870dbc4e853cc6201ca5e61dbda2fcbc0db84907f9fc005d7a2dbfbb
   languageName: node
   linkType: hard
 
