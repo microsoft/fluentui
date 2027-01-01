@@ -4,5 +4,17 @@
   "projectType": "application",
   "implicitDependencies": [],
   "sourceRoot": "apps/ssr-tests-v9/src",
-  "tags": ["vNext", "platform:node"]
+  "tags": ["vNext", "platform:node"],
+  "targets": {
+    "type-check": {
+      "dependsOn": [
+        "build",
+        "^build",
+        {
+          "projects": ["babel-preset-storybook-full-source"],
+          "target": "build"
+        }
+      ]
+    }
+  }
 }
