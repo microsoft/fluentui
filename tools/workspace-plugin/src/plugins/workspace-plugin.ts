@@ -247,9 +247,72 @@ function buildWorkspaceProjectConfiguration(
 
     targets['generate-api'] = buildGenerateApiTarget(projectRoot, config);
 
-    const { value: userExportSubpaths, enabled: userEnabledExportSubpaths } = resolveExportSubpathsOption(config);
+    const {
+      exportSubpaths: userExportSubpaths,
+      hasExportSubpaths: userEnabledExportSubpaths,
+      assets: userGenerateApiAssets,
+      hasAssets: userHasGenerateApiAssets,
+    } = resolveGenerateApiOptions(config);
+
+    const buildOptions = config.projectJSON.targets?.build?.options as Partial<BuildExecutorSchema> | undefined;
+    const jsAssets = buildOptions?.assets;
+
+    const moduleOutput = [
+      { module: 'es6', outputPath: 'lib' },
+      { module: 'commonjs', outputPath: 'lib-commonjs' },
+      config.tags.includes('ships-amd') ? { module: 'amd', outputPath: 'lib-amd' } : null,
+    ].filter(Boolean) as BuildExecutorSchema['moduleOutput'];
+
+    const generateApiBuildOption =
+      userEnabledExportSubpaths || userHasGenerateApiAssets
+        ? {
+            ...(userEnabledExportSubpaths ? { exportSubpaths: userExportSubpaths } : null),
+            ...(userHasGenerateApiAssets ? { assets: userGenerateApiAssets } : null),
+          }
+        : null;
 
     const isReactProject = Boolean(config.packageJSON.peerDependencies?.react);
+
+    targets['build-js'] = {
+      cache: true,
+      dependsOn: ['^build-js'],
+      executor: '@fluentui/workspace-plugin:build',
+      options: {
+        sourceRoot: 'src',
+        outputPathRoot: `{projectRoot}`,
+        moduleOutput,
+        enableGriffelRawStyles: buildOptions?.enableGriffelRawStyles ?? true,
+        ...(buildOptions?.reactCompiler !== undefined ? { reactCompiler: buildOptions.reactCompiler } : null),
+        ...(jsAssets?.length ? { assets: jsAssets } : null),
+        generateApi: false,
+      } satisfies BuildExecutorSchema,
+      inputs: [
+        'production',
+        '^production',
+        '{projectRoot}/package.json',
+        '{projectRoot}/.swcrc',
+        '{projectRoot}/tsconfig.json',
+        '{projectRoot}/tsconfig.lib.json',
+        '{projectRoot}/src/**/*.tsx?',
+        {
+          externalDependencies: ['@swc/core', 'babel-plugin-react-compiler'],
+        },
+      ],
+      outputs: [
+        `{projectRoot}/lib`,
+        `{projectRoot}/lib-commonjs`,
+        config.tags.includes('ships-amd') ? `{projectRoot}/lib-amd` : null,
+        ...resolveAssetOutputGlobs(jsAssets),
+      ].filter(Boolean) as string[],
+      metadata: {
+        description: 'Transpile project JavaScript without running TypeScript declaration emit or API Extractor',
+        technologies: ['swc'],
+        help: {
+          command: `${config.pmc.exec} nx run ${config.projectJSON.name}:build-js --help`,
+          example: {},
+        },
+      },
+    };
 
     targets.build = {
       cache: true,
@@ -257,13 +320,9 @@ function buildWorkspaceProjectConfiguration(
       options: {
         sourceRoot: 'src',
         outputPathRoot: `{projectRoot}`,
-        moduleOutput: [
-          { module: 'es6', outputPath: 'lib' },
-          { module: 'commonjs', outputPath: 'lib-commonjs' },
-          config.tags.includes('ships-amd') ? { module: 'amd', outputPath: 'lib-amd' } : null,
-        ].filter(Boolean) as BuildExecutorSchema['moduleOutput'],
+        moduleOutput,
         enableGriffelRawStyles: true,
-        ...(userEnabledExportSubpaths ? { generateApi: { exportSubpaths: userExportSubpaths } } : null),
+        ...(generateApiBuildOption ? { generateApi: generateApiBuildOption } : null),
         // NOTE: assets should be set per project needs
         // assets: [],
       } satisfies BuildExecutorSchema,
@@ -274,7 +333,7 @@ function buildWorkspaceProjectConfiguration(
       inputs: [
         '{projectRoot}/package.json',
         '{projectRoot}/.swcrc',
-        ...targets['generate-api'].inputs!,
+        ...targets['generate-api'].inputs!.filter(input => input !== '{projectRoot}/package.json'),
         {
           externalDependencies: ['@swc/core', '@microsoft/api-extractor', 'typescript', 'babel-plugin-react-compiler'],
         },
@@ -414,35 +473,99 @@ function buildReactCompilerAnalyzerTargets(
   return { targets, metadata };
 }
 
-function resolveExportSubpathsOption(config: TaskBuilderConfig): {
-  value: boolean | { apiReport?: boolean };
-  enabled: boolean;
+function resolveGenerateApiOptions(config: TaskBuilderConfig): {
+  exportSubpaths: boolean | { apiReport?: boolean };
+  hasExportSubpaths: boolean;
+  assets: BuildExecutorSchema['assets'];
+  hasAssets: boolean;
 } {
-  const value = config.projectJSON.targets?.['generate-api']?.options?.exportSubpaths;
-  const enabled = value === true || (typeof value === 'object' && value !== null);
-  return { value, enabled };
+  const generateApiOptions = config.projectJSON.targets?.['generate-api']?.options;
+  const exportSubpaths = generateApiOptions?.exportSubpaths;
+  const hasExportSubpaths = exportSubpaths === true || (typeof exportSubpaths === 'object' && exportSubpaths !== null);
+  const assets = generateApiOptions?.assets as BuildExecutorSchema['assets'] | undefined;
+  const hasAssets = Array.isArray(assets) && assets.length > 0;
+  return { exportSubpaths, hasExportSubpaths, assets, hasAssets };
+}
+
+function resolveAssetOutputGlobs(assets: BuildExecutorSchema['assets']): string[] {
+  if (!assets?.length) {
+    return [];
+  }
+
+  const outputs = new Set<string>();
+  for (const asset of assets) {
+    if (typeof asset === 'string') {
+      outputs.add(`{projectRoot}/${basename(asset)}`);
+      continue;
+    }
+
+    const normalizedOut = asset.output.replace(/^\/+|\/+$/g, '');
+    if (normalizedOut === 'dist') {
+      // Keep dist asset outputs file-scoped (e.g. `{projectRoot}/dist/styles.css`)
+      // so `build-js` never overlaps with `generate-api` or `bundle-size` under `dist/`.
+      outputs.add(`{projectRoot}/dist/${asset.glob}`);
+    } else if (normalizedOut) {
+      outputs.add(`{projectRoot}/${normalizedOut}`);
+    }
+  }
+
+  return [...outputs];
+}
+
+function resolveAssetInputGlobs(assets: BuildExecutorSchema['assets']): string[] {
+  if (!assets?.length) {
+    return [];
+  }
+
+  const inputs = new Set<string>();
+  for (const asset of assets) {
+    if (typeof asset === 'string') {
+      inputs.add(asset.startsWith('{projectRoot}') ? asset : `{projectRoot}/${asset.replace(/^\/+/, '')}`);
+      continue;
+    }
+
+    const normalizedIn = asset.input.replace(/\/+$/, '');
+    const prefixedIn = normalizedIn.startsWith('{projectRoot}')
+      ? normalizedIn
+      : `{projectRoot}/${normalizedIn.replace(/^\/+/, '')}`;
+    inputs.add(`${prefixedIn}/${asset.glob}`);
+  }
+
+  return [...inputs];
 }
 
 function buildGenerateApiTarget(projectRoot: string, config: TaskBuilderConfig): TargetConfiguration {
-  const { enabled: hasExportSubpaths } = resolveExportSubpathsOption(config);
+  const { hasExportSubpaths, assets, hasAssets } = resolveGenerateApiOptions(config);
+  const isEsmPackage = config.packageJSON.type === 'module';
+  const hasBroadDistOutputs = hasExportSubpaths || hasAssets;
 
   return {
     cache: true,
     executor: '@fluentui/workspace-plugin:generate-api',
     inputs: [
+      ...(hasBroadDistOutputs || isEsmPackage ? ['{projectRoot}/package.json'] : []),
       '{projectRoot}/config/api-extractor.json',
       '{projectRoot}/tsconfig.json',
       '{projectRoot}/tsconfig.lib.json',
       '{projectRoot}/src/**/*.tsx?',
+      ...resolveAssetInputGlobs(assets),
       // trigger affected or cache invalidation on generate-api target if scripts-api-extractor changed
       '{workspaceRoot}/scripts/api-extractor/api-extractor.*.json',
       { externalDependencies: ['@microsoft/api-extractor', 'typescript'] },
     ],
-    // When exportSubpaths is enabled, use broad globs for outputs
+    // When exportSubpaths or declaration assets are enabled, use broad globs for outputs
     // — the executor resolves exact paths at runtime.
-    outputs: hasExportSubpaths
-      ? ['{projectRoot}/dist/**/*.d.ts', '{projectRoot}/etc/*.api.md']
-      : [`{projectRoot}/dist/index.d.ts`, `{projectRoot}/etc/${config.projectJSON.name}.api.md`],
+    outputs: hasBroadDistOutputs
+      ? [
+          '{projectRoot}/dist/**/*.d.ts',
+          ...(isEsmPackage ? ['{projectRoot}/dist/**/*.d.cts'] : []),
+          '{projectRoot}/etc/*.api.md',
+        ]
+      : [
+          `{projectRoot}/dist/index.d.ts`,
+          ...(isEsmPackage ? ['{projectRoot}/dist/index.d.cts'] : []),
+          `{projectRoot}/etc/${config.projectJSON.name}.api.md`,
+        ],
     metadata: {
       technologies: ['typescript', 'api-extractor'],
       help: {
@@ -659,7 +782,7 @@ function buildVerifyBundleIsolationTarget(
   return {
     cache: true,
     // Must bundle built output - resolving to sources makes the verdict meaningless, and the tool errors on it.
-    dependsOn: ['build', '^build'],
+    dependsOn: ['build-js', '^build-js'],
     command: `verify-bundle-isolation`,
     options: { cwd: projectRoot },
     inputs: [

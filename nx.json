@@ -6,7 +6,7 @@
   },
   "targetDefaults": {
     "bundle-size": {
-      "dependsOn": ["build"],
+      "dependsOn": ["build-js"],
       "cache": true
     },
     "bundle": {
@@ -168,6 +168,9 @@
     "enabled": false
   },
   "plugins": [
+    {
+      "plugin": "./tools/workspace-plugin/src/plugins/build-js-alias-plugin.ts"
+    },
     {
       "plugin": "./tools/workspace-plugin/src/plugins/workspace-plugin.ts",
       "options": {

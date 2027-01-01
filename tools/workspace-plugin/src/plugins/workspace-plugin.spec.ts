@@ -376,7 +376,7 @@ describe(`workspace-plugin`, () => {
     expect(getTargetsNames(noConfig, 'no-config')).not.toContain('verify-bundle-isolation');
     expect(getTargets(withConfig, 'with-config')?.['verify-bundle-isolation']).toEqual({
       cache: true,
-      dependsOn: ['build', '^build'],
+      dependsOn: ['build-js', '^build-js'],
       command: 'verify-bundle-isolation',
       options: { cwd: 'with-config' },
       inputs: [
@@ -764,6 +764,7 @@ describe(`workspace-plugin`, () => {
         'format',
         'type-check',
         'generate-api',
+        'build-js',
         'build',
         'storybook',
         'start',
@@ -846,6 +847,58 @@ describe(`workspace-plugin`, () => {
                         "{projectRoot}/lib-commonjs",
                         "{projectRoot}/dist",
                         "{projectRoot}/etc/proj.api.md",
+                      ],
+                    },
+                    "build-js": Object {
+                      "cache": true,
+                      "dependsOn": Array [
+                        "^build-js",
+                      ],
+                      "executor": "@fluentui/workspace-plugin:build",
+                      "inputs": Array [
+                        "production",
+                        "^production",
+                        "{projectRoot}/package.json",
+                        "{projectRoot}/.swcrc",
+                        "{projectRoot}/tsconfig.json",
+                        "{projectRoot}/tsconfig.lib.json",
+                        "{projectRoot}/src/**/*.tsx?",
+                        Object {
+                          "externalDependencies": Array [
+                            "@swc/core",
+                            "babel-plugin-react-compiler",
+                          ],
+                        },
+                      ],
+                      "metadata": Object {
+                        "description": "Transpile project JavaScript without running TypeScript declaration emit or API Extractor",
+                        "help": Object {
+                          "command": "yarn run -T nx run proj:build-js --help",
+                          "example": Object {},
+                        },
+                        "technologies": Array [
+                          "swc",
+                        ],
+                      },
+                      "options": Object {
+                        "enableGriffelRawStyles": true,
+                        "generateApi": false,
+                        "moduleOutput": Array [
+                          Object {
+                            "module": "es6",
+                            "outputPath": "lib",
+                          },
+                          Object {
+                            "module": "commonjs",
+                            "outputPath": "lib-commonjs",
+                          },
+                        ],
+                        "outputPathRoot": "{projectRoot}",
+                        "sourceRoot": "src",
+                      },
+                      "outputs": Array [
+                        "{projectRoot}/lib",
+                        "{projectRoot}/lib-commonjs",
                       ],
                     },
                     "clean": Object {
@@ -1158,6 +1211,90 @@ describe(`workspace-plugin`, () => {
           '{projectRoot}/lib-commonjs',
           '{projectRoot}/dist',
           '{projectRoot}/etc/*.api.md',
+        ]);
+      });
+
+      it('should include *.d.cts outputs for "type": "module" packages and forward declaration assets to build', async () => {
+        const declarationAssets = [
+          {
+            input: '{projectRoot}/src/unstable',
+            output: 'dist',
+            glob: '*.d.ts__tmpl__',
+            substitutions: { __tmpl__: '' },
+          },
+        ];
+        await tempFs.createFiles({
+          'proj/project.json': serializeJson({
+            root: 'proj',
+            name: 'proj',
+            projectType: 'library',
+            tags: ['vNext'],
+            targets: {
+              'generate-api': {
+                options: {
+                  assets: declarationAssets,
+                },
+              },
+            },
+          } satisfies ProjectConfiguration),
+          'proj/package.json': serializeJson({
+            name: '@proj/proj',
+            type: 'module',
+            private: true,
+          } satisfies Partial<PackageJson>),
+        });
+        const results = await createNodesFunction(['proj/project.json'], options, context);
+        const targets = getTargets(results);
+
+        expect(targets?.['generate-api']?.inputs).toEqual(
+          expect.arrayContaining(['{projectRoot}/package.json', '{projectRoot}/src/unstable/*.d.ts__tmpl__']),
+        );
+        expect(targets?.['generate-api']?.outputs).toEqual([
+          '{projectRoot}/dist/**/*.d.ts',
+          '{projectRoot}/dist/**/*.d.cts',
+          '{projectRoot}/etc/*.api.md',
+        ]);
+        expect(targets?.build?.options?.generateApi).toEqual({ assets: declarationAssets });
+      });
+    });
+
+    describe('build-js target', () => {
+      it('should create a JS-only build-js target without api-extractor inputs or dist declaration outputs', async () => {
+        await tempFs.createFiles({
+          'proj/project.json': serializeJson({
+            root: 'proj',
+            name: 'proj',
+            projectType: 'library',
+            tags: ['vNext'],
+            targets: {
+              build: {
+                options: {
+                  assets: [
+                    { input: '{projectRoot}/src/unstable', output: 'unstable', glob: '*.json__tmpl__' },
+                    { input: '{projectRoot}/src', output: 'dist', glob: 'styles.css' },
+                  ],
+                },
+              },
+            },
+          } satisfies ProjectConfiguration),
+          'proj/package.json': serializeJson({
+            name: '@proj/proj',
+            private: true,
+          } satisfies Partial<PackageJson>),
+        });
+
+        const results = await createNodesFunction(['proj/project.json'], options, context);
+        const buildJsTarget = getTargets(results)?.['build-js'];
+
+        expect(buildJsTarget?.executor).toBe('@fluentui/workspace-plugin:build');
+        expect(buildJsTarget?.dependsOn).toEqual(['^build-js']);
+        expect(buildJsTarget?.options?.generateApi).toBe(false);
+        expect(buildJsTarget?.inputs).not.toContain('{projectRoot}/config/api-extractor.json');
+        expect(buildJsTarget?.outputs).toEqual([
+          '{projectRoot}/lib',
+          '{projectRoot}/lib-commonjs',
+          '{projectRoot}/unstable',
+          '{projectRoot}/dist/styles.css',
         ]);
       });
     });

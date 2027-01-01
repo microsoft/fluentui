@@ -17,6 +17,9 @@
         "exportSubpaths": true
       }
     },
+    "build-js": {
+      "dependsOn": ["^build-js", "build-playground"]
+    },
     "build": {
       "dependsOn": ["^build", "build-playground"],
       "options": {
