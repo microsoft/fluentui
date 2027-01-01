@@ -283,7 +283,9 @@ function* recursiveVisibleItems<Props extends HeadlessTreeItemProps>(
       continue;
     }
 
-    if (isItemVisible(child, openItems, virtualTreeItems)) {
+    // This generator only recurses into open, visible items, so a child of the current parent is visible. The walk up
+    // the ancestors is needed only when another item with the same value replaced the child under another parent.
+    if (child.parentValue === parentValue || isItemVisible(child, openItems, virtualTreeItems)) {
       yield child;
 
       // Process children only as long as their parents are open.
