@@ -454,6 +454,7 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.65.0-noble
+      options: --ipc=host
     defaults:
       run:
         shell: bash
@@ -581,6 +582,7 @@ jobs:
       - name: Playwright app E2E tests
         if: steps.affected.outputs.has_affected == 'true'
         env:
+          HOME: /root
           AFFECTED_PROJECTS: ${{ steps.affected.outputs.projects }}
         run: yarn nx run-many -t e2e --projects="$AFFECTED_PROJECTS" --nxBail --parallel 1
 
@@ -705,6 +707,7 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.65.0-noble
+      options: --ipc=host
     defaults:
       run:
         shell: bash
@@ -808,6 +811,7 @@ jobs:
       - name: Web Components E2E tests (${{ matrix.label }})
         if: steps.affected.outputs.run == 'true'
         env:
+          HOME: /root
           PW_PROJECT: ${{ matrix.project }}
           PW_SHARD: ${{ matrix.shard }}
         run: |
