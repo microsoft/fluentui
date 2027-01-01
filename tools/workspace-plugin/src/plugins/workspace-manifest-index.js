@@ -1,4 +1,5 @@
 // @ts-check
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -39,8 +40,65 @@ function compareCodeUnit(a, b) {
 }
 
 /**
+ * Expand comma-separated brace expressions such as `packages/{a,b}/library`
+ * (including nested braces) into concrete patterns.
+ *
+ * @param {string} pattern
+ * @returns {string[]}
+ */
+function expandBracePatterns(pattern) {
+  const openIdx = pattern.indexOf('{');
+  if (openIdx === -1) {
+    if (pattern.includes('}')) {
+      throw new Error(`Unmatched closing brace in workspace pattern: "${pattern}"`);
+    }
+    return [pattern];
+  }
+
+  let depth = 0;
+  let closeIdx = -1;
+  /** @type {string[]} */
+  const alternatives = [];
+  let currentStart = openIdx + 1;
+
+  for (let i = openIdx; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (ch === '{') {
+      depth++;
+    } else if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        alternatives.push(pattern.slice(currentStart, i));
+        closeIdx = i;
+        break;
+      }
+    } else if (ch === ',' && depth === 1) {
+      alternatives.push(pattern.slice(currentStart, i));
+      currentStart = i + 1;
+    }
+  }
+
+  if (closeIdx === -1) {
+    throw new Error(`Unmatched opening brace in workspace pattern: "${pattern}"`);
+  }
+
+  const prefix = pattern.slice(0, openIdx);
+  const suffix = pattern.slice(closeIdx + 1);
+  /** @type {string[]} */
+  const expanded = [];
+
+  for (const alt of alternatives) {
+    for (const candidate of expandBracePatterns(`${prefix}${alt}${suffix}`)) {
+      expanded.push(candidate);
+    }
+  }
+
+  return expanded;
+}
+
+/**
  * Compile a single path-segment pattern supporting `*` and `?` wildcards.
- * Fails loudly on unsupported glob syntax (`{...}`, `[...]`, extglobs) so
+ * Fails loudly on unsupported glob syntax (`[...]`, extglobs) so
  * workspace discovery never silently approximates a pattern.
  *
  * @param {string} segment
@@ -180,14 +238,18 @@ function getWorkspaceManifestIndex(workspaceRoot = process.cwd()) {
 
   /** @type {Set<string>} */
   const excludedManifests = new Set();
-  for (const pattern of excluded) {
-    collectMatchingManifests(workspaceRoot, pattern, excludedManifests);
+  for (const rawPattern of excluded) {
+    for (const pattern of expandBracePatterns(rawPattern)) {
+      collectMatchingManifests(workspaceRoot, pattern, excludedManifests);
+    }
   }
 
   /** @type {Set<string>} */
   const includedManifests = new Set();
-  for (const pattern of included) {
-    collectMatchingManifests(workspaceRoot, pattern, includedManifests);
+  for (const rawPattern of included) {
+    for (const pattern of expandBracePatterns(rawPattern)) {
+      collectMatchingManifests(workspaceRoot, pattern, includedManifests);
+    }
   }
 
   /** @type {string[]} */
@@ -211,6 +273,28 @@ function getWorkspaceManifestIndex(workspaceRoot = process.cwd()) {
   }
 
   entries.sort(compareCodeUnit);
+
+  // Hash shared React ESLint story-import metadata here instead of listing those files
+  // as `{workspaceRoot}` fileset inputs on every lint target (which would mark unrelated
+  // projects such as web-components affected across all targets when react-components changes).
+  const reactComponentsPkgPath = path.join(workspaceRoot, 'packages/react-components/react-components/package.json');
+  const reactComponentsPkgStat = fs.statSync(reactComponentsPkgPath, { throwIfNoEntry: false });
+  if (reactComponentsPkgStat && reactComponentsPkgStat.isFile()) {
+    const reactComponentsPkg = JSON.parse(fs.readFileSync(reactComponentsPkgPath, 'utf8'));
+    const depKeys = Object.keys(reactComponentsPkg.dependencies || {}).sort(compareCodeUnit);
+    entries.push(`react-components-deps:${depKeys.join(',')}`);
+  }
+
+  const unstableExportsPath = path.join(
+    workspaceRoot,
+    'packages/react-components/react-components/src/unstable/index.ts',
+  );
+  const unstableExportsStat = fs.statSync(unstableExportsPath, { throwIfNoEntry: false });
+  if (unstableExportsStat && unstableExportsStat.isFile()) {
+    const digest = crypto.createHash('sha256').update(fs.readFileSync(unstableExportsPath)).digest('hex');
+    entries.push(`react-components-unstable:${digest}`);
+  }
+
   return entries.join('\n');
 }
 
