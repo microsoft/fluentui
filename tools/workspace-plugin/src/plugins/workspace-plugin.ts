@@ -200,7 +200,7 @@ function buildWorkspaceProjectConfiguration(
 
   targets.clean = buildCleanTarget({}, context, config);
   targets.format = buildFormatTarget({}, context, config);
-  targets['type-check'] = buildTypeCheckTarget({}, context, config);
+  targets['type-check'] = buildTypeCheckTarget({}, context, config, projectRoot);
 
   const lintTarget = buildLintTarget(projectRoot, options, context, config);
   if (lintTarget) {
@@ -494,7 +494,7 @@ function resolveAssetOutputGlobs(assets: BuildExecutorSchema['assets']): string[
       continue;
     }
 
-    const normalizedOut = asset.output.replace(/^\/+|\/+$/g, '');
+    const normalizedOut = asset.output.replace(/^\.\/+/, '').replace(/^\/+|\/+$/g, '');
     if (normalizedOut === 'dist') {
       // Keep dist asset outputs file-scoped (e.g. `{projectRoot}/dist/styles.css`)
       // so `build-js` never overlaps with `generate-api` or `bundle-size` under `dist/`.
@@ -538,6 +538,7 @@ function buildGenerateApiTarget(projectRoot: string, config: TaskBuilderConfig):
     cache: true,
     executor: '@fluentui/workspace-plugin:generate-api',
     inputs: [
+      '^production',
       ...(hasBroadDistOutputs || isEsmPackage ? ['{projectRoot}/package.json'] : []),
       '{projectRoot}/config/api-extractor.json',
       '{projectRoot}/tsconfig.json',
@@ -632,7 +633,7 @@ function buildAttwTarget(projectRoot: string, config: TaskBuilderConfig): Target
       cwd: projectRoot,
       command: `attw --pack --profile node16`,
     },
-    inputs: ['default', { externalDependencies: ['@arethetypeswrong/cli'] }],
+    inputs: ['default', '^production', { externalDependencies: ['@arethetypeswrong/cli'] }],
     metadata: {
       description: 'Validate package types & export map with @arethetypeswrong/cli',
       technologies: ['typescript'],
@@ -747,8 +748,10 @@ function buildBundleSizeTarget(
     command: `monosize measure`,
     options: { cwd: projectRoot },
     inputs: [
+      '^production',
       `{workspaceRoot}/monosize.config.mjs`,
       `{projectRoot}/monosize.config.mjs`,
+      `{projectRoot}/package.json`,
       `{projectRoot}/bundle-size`,
       `{projectRoot}/src/**/*.tsx?`,
       { externalDependencies: ['monosize', 'monosize-bundler-webpack'] },
@@ -818,7 +821,12 @@ function buildE2eTarget(
           command: `cypress open --component`,
         },
       },
-      inputs: ['default', '{projectRoot}/cypress.config.ts', { externalDependencies: ['cypress', '@cypress/react'] }],
+      inputs: [
+        'default',
+        '^production',
+        '{projectRoot}/cypress.config.ts',
+        { externalDependencies: ['cypress', '@cypress/react'] },
+      ],
       metadata: {
         technologies: ['cypress'],
         help: {
@@ -844,7 +852,12 @@ function buildE2eTarget(
           options: { env },
         },
       },
-      inputs: ['default', '{projectRoot}/playwright.config.ts', { externalDependencies: ['@playwright/test'] }],
+      inputs: [
+        'default',
+        '^production',
+        '{projectRoot}/playwright.config.ts',
+        { externalDependencies: ['@playwright/test'] },
+      ],
       metadata: {
         technologies: ['playwright'],
         help: {
@@ -873,6 +886,8 @@ function buildTestSsrTarget(
 
   return {
     cache: true,
+    dependsOn: ['^build'],
+    inputs: ['default', '^production'],
     command: `test-ssr "./src/**/*.stories.tsx"`,
     options: { cwd: projectRoot },
     metadata: {

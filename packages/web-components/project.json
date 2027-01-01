@@ -5,6 +5,9 @@
   "implicitDependencies": [],
   "tags": ["platform:web", "web-components"],
   "targets": {
+    "build": {
+      "outputs": ["{projectRoot}/dist", "{projectRoot}/custom-elements.json"]
+    },
     "e2e": {
       "dependsOn": ["build"]
     }

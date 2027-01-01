@@ -54,9 +54,14 @@ describe(`type-check-plugin`, () => {
                 "targets": Object {
                   "type-check": Object {
                     "cache": true,
+                    "dependsOn": Array [
+                      "build",
+                      "^build",
+                    ],
                     "executor": "@fluentui/workspace-plugin:type-check",
                     "inputs": Array [
                       "default",
+                      "^production",
                       "{projectRoot}/tsconfig.json",
                       "{projectRoot}/tsconfig*.json",
                       Object {
@@ -79,5 +84,55 @@ describe(`type-check-plugin`, () => {
         ],
       ]
     `);
+  });
+
+  it('should depend on babel-preset-storybook-full-source:build when .storybook references root config', async () => {
+    await tempFs.createFiles({
+      'proj/tsconfig.json': '{}',
+      'proj/.storybook/tsconfig.json': '{}',
+      'proj/.storybook/main.js': "const rootMain = require('../../../.storybook/main');\nmodule.exports = rootMain;",
+    });
+    const results = await createNodesFunction(['proj/tsconfig.json'], { targetName: 'type-check' }, context);
+    const typeCheck = results[0][1].projects?.proj?.targets?.['type-check'];
+
+    expect(typeCheck?.dependsOn).toEqual([
+      'build',
+      '^build',
+      { projects: ['babel-preset-storybook-full-source'], target: 'build' },
+    ]);
+    expect(typeCheck?.inputs).toContain('{workspaceRoot}/.storybook/**');
+  });
+
+  it('should not depend on babel-preset-storybook-full-source:build for standalone .storybook configs', async () => {
+    await tempFs.createFiles({
+      'proj/tsconfig.json': '{}',
+      'proj/.storybook/tsconfig.json': '{}',
+      'proj/.storybook/main.cjs': 'module.exports = { stories: [] };',
+    });
+    const results = await createNodesFunction(['proj/tsconfig.json'], { targetName: 'type-check' }, context);
+    const typeCheck = results[0][1].projects?.proj?.targets?.['type-check'];
+
+    expect(typeCheck?.dependsOn).toEqual(['build', '^build']);
+    expect(typeCheck?.inputs).not.toContain('{workspaceRoot}/.storybook/**');
+  });
+
+  it('should not add a self-dependency on babel-preset-storybook-full-source', async () => {
+    await tempFs.createFiles({
+      'packages/react-components/babel-preset-storybook-full-source/project.json': '{}',
+      'packages/react-components/babel-preset-storybook-full-source/package.json': '{}',
+      'packages/react-components/babel-preset-storybook-full-source/tsconfig.json': '{}',
+      'packages/react-components/babel-preset-storybook-full-source/.storybook/tsconfig.json': '{}',
+      'packages/react-components/babel-preset-storybook-full-source/.storybook/main.js':
+        "module.exports = require('../../../.storybook/main');",
+    });
+    const results = await createNodesFunction(
+      ['packages/react-components/babel-preset-storybook-full-source/tsconfig.json'],
+      { targetName: 'type-check' },
+      context,
+    );
+    const typeCheck =
+      results[0][1].projects?.['packages/react-components/babel-preset-storybook-full-source']?.targets?.['type-check'];
+
+    expect(typeCheck?.dependsOn).toEqual(['build', '^build']);
   });
 });
