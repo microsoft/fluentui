@@ -6,7 +6,6 @@ import { type LintExecutorSchema } from './schema';
 import {
   type BatchTaskDescriptor,
   type EslintFileResult,
-  bucketEslintResultsByTask,
   buildStandaloneEslintArgs,
   canBatchTask,
   countLintableFiles,
@@ -15,6 +14,7 @@ import {
   getLintTargets,
   getMaxWarnings,
   partitionBatchTasks,
+  partitionEslintResultsByTask,
   resolveBatchConcurrency,
   resolveEslintBin,
   resolveMaxBatchSize,
@@ -128,9 +128,9 @@ async function runBatchedChunk(
     return isolatedResults;
   }
 
-  const bucketed = bucketEslintResultsByTask(workspaceRoot, chunk, parsed);
+  const { byTask: bucketed, unassigned } = partitionEslintResultsByTask(workspaceRoot, chunk, parsed);
 
-  return chunk.map(task => {
+  const evaluatedResults: BatchExecutorTaskResult[] = chunk.map(task => {
     const fileResults = bucketed.get(task.taskId) ?? [];
     const evaluated = evaluateTaskEslintResults(workspaceRoot, task, fileResults);
     return {
@@ -143,6 +143,19 @@ async function runBatchedChunk(
       },
     };
   });
+
+  // Fail-safe result-attribution guard: if any ESLint file result could not be assigned to a task
+  // in this chunk, or ESLint exited 1 without any task failing, re-run the chunk standalone so lint
+  // failures can never be silently dropped or cached as successful.
+  if (unassigned.length > 0 || (res!.exitCode === 1 && evaluatedResults.every(item => item.result.success))) {
+    const isolatedResults: BatchExecutorTaskResult[] = [];
+    for (const task of chunk) {
+      isolatedResults.push(await runStandaloneTask(workspaceRoot, eslintBin, task));
+    }
+    return isolatedResults;
+  }
+
+  return evaluatedResults;
 }
 
 export async function* batchLint(
