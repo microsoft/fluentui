@@ -28,7 +28,6 @@ jobs:
     runs-on: ubuntu-24.04-arm
     env:
       CYPRESS_INSTALL_BINARY: '0'
-      PUPPETEER_SKIP_DOWNLOAD: 'true'
     permissions:
       contents: 'read'
       actions: 'read'
@@ -55,6 +54,21 @@ jobs:
       - run: yarn install --immutable
         env:
           YARN_ENABLE_SCRIPTS: '0'
+
+      - name: Get Puppeteer version
+        id: puppeteer-version
+        run: echo "version=$(node -p \"require('./node_modules/puppeteer/package.json').version\")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Puppeteer Chrome
+        id: puppeteer-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/puppeteer
+          key: puppeteer-chrome-${{ runner.os }}-${{ runner.arch }}-${{ steps.puppeteer-version.outputs.version }}
+
+      - name: Install Puppeteer Chrome
+        if: steps.puppeteer-cache.outputs.cache-hit != 'true'
+        run: node ./node_modules/puppeteer/install.mjs
 
       - name: Workspace lint
         run: |
