@@ -1,0 +1,153 @@
+{
+  "root": ".",
+  "source": "choreographyFillKernels.ts",
+  "regenScript": "cd packages/react-components/react-motion-components-preview/library/formal/choreography && lsc regen --backend=dafny --time-limit=25 --extra-flags=--cores=2 choreographyFillKernels.ts",
+  "domain": "structural",
+  "verifiedCount": 63,
+  "functions": {
+    "effectiveFillKernel": {
+      "parameters": [],
+      "ensures": []
+    },
+    "withoutBackwardKernel": {
+      "parameters": [],
+      "ensures": []
+    },
+    "rowPrecedesKernel": {
+      "parameters": [],
+      "ensures": []
+    },
+    "insertSortedRowKernel": {
+      "parameters": [],
+      "requires": ["(0 <= idx)", "(idx <= |sorted|)"],
+      "ensures": []
+    },
+    "stableOrderFromKernel": {
+      "parameters": [],
+      "requires": ["(0 <= idx)", "(idx <= |rows|)"],
+      "ensures": []
+    },
+    "stableOrderKernel": {
+      "parameters": [],
+      "ensures": []
+    },
+    "hasEarlierSeenKernel": {
+      "parameters": [],
+      "requires": ["(0 <= idx)", "(idx <= |seen|)"],
+      "ensures": []
+    },
+    "partitionPropertiesFromKernel": {
+      "parameters": [],
+      "requires": ["(0 <= idx)", "(idx <= |properties|)"],
+      "ensures": []
+    },
+    "partitionPropertiesKernel": {
+      "parameters": [],
+      "ensures": []
+    },
+    "buildSeenEntriesKernel": {
+      "parameters": [],
+      "requires": ["(0 <= idx)", "(idx <= |properties|)"],
+      "ensures": []
+    },
+    "normalizeRowKernel": {
+      "parameters": [],
+      "ensures": []
+    },
+    "normalizeFromKernel": {
+      "parameters": [],
+      "requires": ["(0 <= idx)", "(idx <= |rows|)"],
+      "ensures": []
+    },
+    "normalizeTimelineFillKernel": {
+      "parameters": [],
+      "ensures": []
+    }
+  },
+  "generatedHelpers": ["NormalizeSliceIndex", "SafeSlice"],
+  "specFunctions": [
+    "IsSortedRows",
+    "IsStartMonotone",
+    "HasEarlierSeenSpec",
+    "RowContributionsFrom",
+    "RowContributions",
+    "RowsContributions",
+    "SeenMatchesPrefix"
+  ],
+  "proofLemmas": [
+    "RowContributionsConcat",
+    "RowContributionsCountsFrom",
+    "RowContributionsCounts",
+    "RowsContributionsAppend",
+    "RowsContributionsPair",
+    "RowsContributionsSingle",
+    "SafeSliceSuffix",
+    "RowPrecedesTotalAndTransitive",
+    "InsertSortedRowSpec",
+    "StableOrderFromSpec",
+    "PartitionPropertiesFromSpec",
+    "BuildSeenEntriesSpec",
+    "NormalizeRowSpec",
+    "SeenMatchesPrefixStep",
+    "NormalizeFromSpec",
+    "HasEarlierSeenTargetIsolation",
+    "PartitionPropertiesTargetIsolationFrom"
+  ],
+  "laws": [
+    "EffectiveFillContract",
+    "WithoutBackwardTableAndIdempotence",
+    "StableOrderPermutationAndSorted",
+    "HasEarlierSeenEquiv",
+    "PartitionPropertiesDisjointCoverAndIsolated",
+    "NormalizeRowMixedSplitAndBoundary",
+    "MixedAtomSplitsRepeatedAndFresh",
+    "EqualStartNotStripped",
+    "NormalizeTimelineFillConservationOrderAndNoConflict",
+    "OutOfOrderEmissionNormalizedChronologically"
+  ],
+  "witnesses": {
+    "HasEarlierSeenEquiv": "WitnessHasEarlierSeenEquiv",
+    "PartitionPropertiesDisjointCoverAndIsolated": "WitnessPartitionPropertiesDisjointCoverAndIsolated",
+    "MixedAtomSplitsRepeatedAndFresh": "WitnessMixedAtomSplitsRepeatedAndFresh",
+    "EqualStartNotStripped": "WitnessEqualStartNotStripped"
+  },
+  "defects": [
+    {
+      "name": "rewriting explicit auto fill to forwards violates WAAPI keyframe auto semantics",
+      "before": "  if (fill === 'both') {\n    return 'forwards';\n  }",
+      "after": "  if (fill === 'both' || fill === 'auto') {\n    return 'forwards';\n  }",
+      "expectFailing": ["WithoutBackwardTableAndIdempotence", "NormalizeRowMixedSplitAndBoundary"]
+    },
+    {
+      "name": "stripping the entire mixed atom instead of splitting repeated vs fresh properties",
+      "before": "  return [\n    {\n      ordinal: row.ordinal,\n      effectTargetId: row.effectTargetId,\n      signedStart: row.signedStart,\n      fill: strippedFill,\n      properties: part.repeated,\n    },\n    {\n      ordinal: row.ordinal,\n      effectTargetId: row.effectTargetId,\n      signedStart: row.signedStart,\n      fill: row.fill,\n      properties: part.fresh,\n    },\n  ];",
+      "after": "  return [\n    {\n      ordinal: row.ordinal,\n      effectTargetId: row.effectTargetId,\n      signedStart: row.signedStart,\n      fill: strippedFill,\n      properties: row.properties,\n    },\n  ];",
+      "expectFailing": ["MixedAtomSplitsRepeatedAndFresh"]
+    },
+    {
+      "name": "ignoring effectTargetId conflates distinct elements or pseudo-elements",
+      "before": "  if (entry.effectTargetId === effectTargetId && entry.propertyId === propertyId && entry.start < currentStart) {",
+      "after": "  if (entry.propertyId === propertyId && entry.start < currentStart) {",
+      "expectFailing": ["HasEarlierSeenEquiv"]
+    },
+    {
+      "name": "stripping equal-start atoms removes backwards fill when no earlier step exists",
+      "before": "  if (entry.effectTargetId === effectTargetId && entry.propertyId === propertyId && entry.start < currentStart) {",
+      "after": "  if (entry.effectTargetId === effectTargetId && entry.propertyId === propertyId && entry.start <= currentStart) {",
+      "expectFailing": ["EqualStartNotStripped"]
+    },
+    {
+      "name": "normalizing in raw emission order instead of chronological order reverses WAAPI composite priority",
+      "before": "  const ordered = stableOrderKernel(rows);\n  return normalizeFromKernel(ordered, 0, []);",
+      "after": "  return normalizeFromKernel(rows, 0, []);",
+      "expectFailing": [
+        "NormalizeTimelineFillConservationOrderAndNoConflict",
+        "OutOfOrderEmissionNormalizedChronologically"
+      ]
+    }
+  ],
+  "refactor": {
+    "before": "  const entry = seen[idx];\n  if (entry.effectTargetId === effectTargetId && entry.propertyId === propertyId && entry.start < currentStart) {",
+    "after": "  const item = seen[idx];\n  if (item.effectTargetId === effectTargetId && item.propertyId === propertyId && item.start < currentStart) {"
+  }
+}

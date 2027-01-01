@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-deprecated */
 import type { PresenceComponentProps, PresenceDirection } from '@fluentui/react-motion';
 import type * as React from 'react';
 
@@ -18,6 +19,9 @@ export type StaggerDelayMode = 'timing' | 'delayProp';
 
 /**
  * Props for the Stagger component that manages staggered entrance and exit animations.
+ *
+ * @deprecated Prefer POJO choreography builders (`stagger`, `layer`) with `createStaggerComponent`,
+ * `createStaggerPresenceComponent`, `createChoreographyComponent`, or `createChoreographyPresenceComponent`.
  */
 export interface StaggerProps {
   /** React elements to animate. Elements are cloned with animation props. */

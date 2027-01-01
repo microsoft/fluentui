@@ -1,5 +1,6 @@
 'use client';
 
+/* eslint-disable @typescript-eslint/no-deprecated */
 import * as React from 'react';
 import { useAnimationFrame, useEventCallback } from '@fluentui/react-utilities';
 import type { StaggerProps } from './stagger-types';
