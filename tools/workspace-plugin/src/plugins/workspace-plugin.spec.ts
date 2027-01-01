@@ -339,7 +339,7 @@ describe(`workspace-plugin`, () => {
           "{projectRoot}/monosize.config.mjs",
           "{projectRoot}/package.json",
           "{projectRoot}/bundle-size",
-          "{projectRoot}/src/**/*.tsx?",
+          "{projectRoot}/src/**/*.{ts,tsx}",
           Object {
             "externalDependencies": Array [
               "monosize",
@@ -807,7 +807,7 @@ describe(`workspace-plugin`, () => {
                         "{projectRoot}/config/api-extractor.json",
                         "{projectRoot}/tsconfig.json",
                         "{projectRoot}/tsconfig.lib.json",
-                        "{projectRoot}/src/**/*.tsx?",
+                        "{projectRoot}/src/**/*.{ts,tsx}",
                         "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json",
                         Object {
                           "externalDependencies": Array [
@@ -869,7 +869,7 @@ describe(`workspace-plugin`, () => {
                         "{projectRoot}/.swcrc",
                         "{projectRoot}/tsconfig.json",
                         "{projectRoot}/tsconfig.lib.json",
-                        "{projectRoot}/src/**/*.tsx?",
+                        "{projectRoot}/src/**/*.{ts,tsx}",
                         "{workspaceRoot}/.babelrc-v9.json",
                         "{workspaceRoot}/scripts/babel/src/preset-v9.js",
                         "{workspaceRoot}/tsconfig.base.json",
@@ -878,8 +878,11 @@ describe(`workspace-plugin`, () => {
                           "externalDependencies": Array [
                             "@swc/core",
                             "@babel/core",
+                            "@babel/preset-typescript",
                             "@griffel/babel-preset",
+                            "babel-plugin-module-resolver",
                             "babel-plugin-react-compiler",
+                            "swc-plugin-de-indent-template-literal",
                           ],
                         },
                       ],
@@ -951,7 +954,7 @@ describe(`workspace-plugin`, () => {
                         "{projectRoot}/config/api-extractor.json",
                         "{projectRoot}/tsconfig.json",
                         "{projectRoot}/tsconfig.lib.json",
-                        "{projectRoot}/src/**/*.tsx?",
+                        "{projectRoot}/src/**/*.{ts,tsx}",
                         "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json",
                         Object {
                           "externalDependencies": Array [
@@ -1201,7 +1204,7 @@ describe(`workspace-plugin`, () => {
           '{projectRoot}/config/api-extractor.json',
           '{projectRoot}/tsconfig.json',
           '{projectRoot}/tsconfig.lib.json',
-          '{projectRoot}/src/**/*.tsx?',
+          '{projectRoot}/src/**/*.{ts,tsx}',
           '{workspaceRoot}/scripts/api-extractor/api-extractor.*.json',
           { externalDependencies: ['@microsoft/api-extractor', 'typescript'] },
         ]);

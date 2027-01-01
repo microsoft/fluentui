@@ -33,7 +33,7 @@
       ]
     },
     "@fluentui/workspace-plugin:build": {
-      "dependsOn": ["build-js", "^build"],
+      "dependsOn": [{ "target": "build-js", "params": "forward" }, "^build"],
       "inputs": ["production", "^production", "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json"],
       "cache": true,
       "syncGenerators": [
@@ -43,7 +43,11 @@
     },
     "@fluentui/workspace-plugin:build-js": {
       "dependsOn": ["^build-js"],
-      "cache": true
+      "cache": true,
+      "syncGenerators": [
+        "@fluentui/workspace-plugin:export-maps-sync",
+        "@fluentui/workspace-plugin:bundle-size-fixtures-sync"
+      ]
     },
     "build-storybook": {
       "dependsOn": [],

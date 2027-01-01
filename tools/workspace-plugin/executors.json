@@ -6,8 +6,8 @@
       "description": "build executor"
     },
     "build-js": {
-      "implementation": "./src/executors/build/executor",
-      "schema": "./src/executors/build/schema.json",
+      "implementation": "./src/executors/build/build-js-executor",
+      "schema": "./src/executors/build/build-js-schema.json",
       "description": "build-js executor - transpile JS/Griffel without declaration emit or API Extractor"
     },
     "type-check": {
