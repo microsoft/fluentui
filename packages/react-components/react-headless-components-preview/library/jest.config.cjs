@@ -33,8 +33,10 @@ module.exports = {
   coverageDirectory: './coverage',
   setupFilesAfterEnv: ['./config/tests.cjs'],
   // 127 test suites make this package a dominant single-package CI straggler at maxWorkers=1.
-  // 2 workers keeps total runnable workers within 4-core runner capacity under Nx parallelism 3
-  // (2 + 1 + 1 <= 4) while cutting CI test wall time roughly in half.
+  // 2 workers keeps incremental worker overhead to at most +1 while sibling tasks run under
+  // NX_PARALLEL (and uses 2 of the runner's 5 cores on macos-15-xlarge once it becomes the
+  // sole tail straggler), cutting CI test wall time roughly in half. Override with
+  // FLUENT_JEST_HEADLESS_MAX_WORKERS when tuning runner concurrency.
   maxWorkers: resolveMaxWorkers({
     defaultCi: 2,
     defaultLocal: '50%',
