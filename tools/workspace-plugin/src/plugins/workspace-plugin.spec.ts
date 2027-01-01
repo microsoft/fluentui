@@ -172,8 +172,6 @@ describe(`workspace-plugin`, () => {
         '{projectRoot}/eslint.config.{js,cjs,mjs}',
         '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
         '{workspaceRoot}/packages/eslint-plugin/src/**/*.js',
-        '{workspaceRoot}/packages/react-components/react-components/package.json',
-        '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
         '{workspaceRoot}/package.json',
         '{workspaceRoot}/tools/workspace-plugin/src/plugins/workspace-manifest-index.js',
         { runtime: 'node ./tools/workspace-plugin/src/plugins/workspace-manifest-index.js' },
@@ -205,8 +203,6 @@ describe(`workspace-plugin`, () => {
           "{projectRoot}/eslint.config.{js,cjs,mjs}",
           "{workspaceRoot}/eslint.config.{js,cjs,mjs}",
           "{workspaceRoot}/packages/eslint-plugin/src/**/*.js",
-          "{workspaceRoot}/packages/react-components/react-components/package.json",
-          "{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts",
           "{workspaceRoot}/package.json",
           "{workspaceRoot}/tools/workspace-plugin/src/plugins/workspace-manifest-index.js",
           Object {
