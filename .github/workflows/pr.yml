@@ -471,6 +471,11 @@ jobs:
           fetch-tags: false
           filter: blob:none
 
+      - name: Trust workspace directory inside container
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config --system --add safe.directory "$GITHUB_WORKSPACE" 2>/dev/null || true
+
       - name: Derive appropriate SHAs for base and head for `nx affected` commands
         uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
         with:
@@ -746,6 +751,11 @@ jobs:
           fetch-depth: 0
           fetch-tags: false
           filter: blob:none
+
+      - name: Trust workspace directory inside container
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config --system --add safe.directory "$GITHUB_WORKSPACE" 2>/dev/null || true
 
       - name: Derive appropriate SHAs for base and head for `nx affected` commands
         uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
