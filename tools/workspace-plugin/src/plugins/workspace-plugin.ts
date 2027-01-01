@@ -312,7 +312,7 @@ function buildWorkspaceProjectConfiguration(
         '{projectRoot}/src/**/*.{ts,tsx}',
         '{workspaceRoot}/.babelrc-v9.json',
         '{workspaceRoot}/scripts/babel/src/preset-v9.js',
-        '{workspaceRoot}/tsconfig.base.json',
+        resolveRootTsconfigInput(projectRoot, context.workspaceRoot),
         '{workspaceRoot}/tools/workspace-plugin/src/executors/build/**',
         {
           externalDependencies: [
@@ -583,6 +583,28 @@ function resolveAssetInputGlobs(assets: BuildExecutorSchema['assets']): string[]
   return [...inputs];
 }
 
+function resolveRootTsconfigInput(projectRoot: string, workspaceRoot: string): string {
+  const absProjectRoot = join(workspaceRoot, projectRoot);
+  for (const fileName of ['tsconfig.lib.json', 'tsconfig.json']) {
+    const tsconfigPath = join(absProjectRoot, fileName);
+    if (!existsSync(tsconfigPath)) {
+      continue;
+    }
+    try {
+      const parsed = readJsonFile<{ extends?: string }>(tsconfigPath);
+      const extended = typeof parsed.extends === 'string' ? parsed.extends : '';
+      const match = extended.match(/(?:^|[/\\])(tsconfig\.base[^/\\]*\.json)$/);
+      if (match) {
+        return `{workspaceRoot}/${match[1]}`;
+      }
+    } catch {
+      // Fall through to default root tsconfig input.
+    }
+  }
+
+  return '{workspaceRoot}/tsconfig.base.json';
+}
+
 function buildGenerateApiTarget(
   projectRoot: string,
   workspaceRoot: string,
@@ -591,6 +613,7 @@ function buildGenerateApiTarget(
   const { hasExportSubpaths, assets, hasAssets } = resolveGenerateApiOptions(config);
   const isEsmPackage = config.packageJSON.type === 'module';
   const hasBroadDistOutputs = hasExportSubpaths || hasAssets;
+  const rootTsconfigInput = resolveRootTsconfigInput(projectRoot, workspaceRoot);
 
   const baseOutputs = hasBroadDistOutputs
     ? [
@@ -624,6 +647,7 @@ function buildGenerateApiTarget(
       '{projectRoot}/tsconfig.lib.json',
       '{projectRoot}/src/**/*.{ts,tsx}',
       ...resolveAssetInputGlobs(assets),
+      rootTsconfigInput,
       // trigger affected or cache invalidation on generate-api target if scripts-api-extractor changed
       '{workspaceRoot}/scripts/api-extractor/api-extractor.*.json',
       { externalDependencies: ['@microsoft/api-extractor', 'typescript'] },
@@ -758,6 +782,8 @@ function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): Target
     },
   };
 
+  const lintOutputs = ['{options.outputFile}', '{projectRoot}/{options.outputFile}'];
+
   if (isBatchableV9Package) {
     return {
       executor: '@fluentui/workspace-plugin:lint',
@@ -768,7 +794,7 @@ function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): Target
         '{workspaceRoot}/tools/workspace-plugin/src/executors/lint/**',
         '{workspaceRoot}/tools/workspace-plugin/executors.json',
       ],
-      outputs: ['{projectRoot}/{options.outputFile}'],
+      outputs: lintOutputs,
       metadata,
     };
   }
@@ -777,8 +803,8 @@ function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): Target
     executor: 'nx:run-commands',
     cache: true,
     options: { cwd: projectRoot, command: `eslint src` },
-    inputs,
-    outputs: ['{projectRoot}/{options.outputFile}'],
+    inputs: [inputs[0], '^production', ...inputs.slice(1)],
+    outputs: lintOutputs,
     metadata,
   };
 }
