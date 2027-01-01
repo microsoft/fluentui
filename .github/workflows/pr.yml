@@ -118,10 +118,13 @@ jobs:
       - run: yarn install --immutable
         env:
           YARN_ENABLE_SCRIPTS: '0'
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
 
       - name: Get Puppeteer version
         id: puppeteer-version
-        run: echo "version=$(node -p \"require('./node_modules/puppeteer/package.json').version\")" >> "$GITHUB_OUTPUT"
+        run: |
+          version=$(node -p "require('./node_modules/puppeteer/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Cache Puppeteer Chrome
         id: puppeteer-cache
@@ -331,6 +334,7 @@ jobs:
       - run: yarn install --immutable
         env:
           YARN_ENABLE_SCRIPTS: '0'
+          CYPRESS_INSTALL_BINARY: '0'
 
       - name: Determine affected RIT projects (React ${{ matrix.react-version }}, shard ${{ matrix.shard }})
         id: affected_rit

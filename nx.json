@@ -7,13 +7,31 @@
   "targetDefaults": {
     "bundle-size": {
       "dependsOn": ["build"],
+      "outputs": ["{projectRoot}/dist/bundle-size"],
       "cache": true
     },
     "bundle": {
       "cache": true,
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "outputs": ["{projectRoot}/dist", "{projectRoot}/lib", "{projectRoot}/lib-commonjs"]
     },
     "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["production", "^production", "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json"],
+      "outputs": [
+        "{projectRoot}/dist",
+        "{projectRoot}/lib",
+        "{projectRoot}/lib-commonjs",
+        "{projectRoot}/lib-amd",
+        "{projectRoot}/etc"
+      ],
+      "cache": true,
+      "syncGenerators": [
+        "@fluentui/workspace-plugin:export-maps-sync",
+        "@fluentui/workspace-plugin:bundle-size-fixtures-sync"
+      ]
+    },
+    "@fluentui/workspace-plugin:build": {
       "dependsOn": ["^build"],
       "inputs": ["production", "^production", "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json"],
       "cache": true,
@@ -25,7 +43,7 @@
     "build-storybook": {
       "dependsOn": [],
       "outputs": ["{projectRoot}/dist/storybook"],
-      "inputs": ["default", "{workspaceRoot}/.storybook/**", "{projectRoot}/.storybook/**"],
+      "inputs": ["default", "^production", "{workspaceRoot}/.storybook/**", "{projectRoot}/.storybook/**"],
       "cache": true
     },
     "generate-api": {
@@ -34,6 +52,9 @@
     },
     "type-check": {
       "dependsOn": ["build", "^build"],
+      "cache": true
+    },
+    "@fluentui/workspace-plugin:type-check": {
       "cache": true
     },
     "prepare": {
@@ -53,6 +74,8 @@
       "cache": true
     },
     "test-ssr": {
+      "dependsOn": ["^build"],
+      "inputs": ["default", "^production"],
       "cache": true
     },
     "test-vr": {
@@ -70,8 +93,7 @@
           "projects": "scripts-cypress"
         }
       ],
-      "cache": true,
-      "inputs": ["default", "{projectRoot}/cypress.config.ts"]
+      "cache": true
     },
     "lint": {
       "executor": "nx:run-commands",
@@ -82,7 +104,23 @@
         }
       ],
       "cache": true,
-      "inputs": ["default", "{workspaceRoot}/eslint.config.js"],
+      "inputs": [
+        "default",
+        "^packageJson",
+        "{projectRoot}/eslint.config.{js,cjs,mjs}",
+        "{workspaceRoot}/eslint.config.{js,cjs,mjs}",
+        "{workspaceRoot}/packages/eslint-plugin/src/**/*.js",
+        "{workspaceRoot}/packages/react-components/react-components/package.json",
+        "{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts",
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/tools/workspace-plugin/src/plugins/workspace-manifest-index.js",
+        {
+          "runtime": "node ./tools/workspace-plugin/src/plugins/workspace-manifest-index.js"
+        },
+        {
+          "externalDependencies": ["eslint", "eslint-plugin-import", "minimatch"]
+        }
+      ],
       "options": {
         "command": "eslint src"
       }
@@ -132,7 +170,7 @@
     }
   },
   "namedInputs": {
-    "default": ["{projectRoot}/**/*", "sharedGlobals"],
+    "default": ["{projectRoot}/**/*", "sharedGlobals", "{workspaceRoot}/.github/workflows/pr.yml"],
     "sharedGlobals": [],
     "packageJson": ["{projectRoot}/package.json"],
     "production": [

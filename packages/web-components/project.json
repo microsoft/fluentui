@@ -5,6 +5,14 @@
   "implicitDependencies": [],
   "tags": ["platform:web", "web-components"],
   "targets": {
+    "build": {
+      "outputs": [
+        "{projectRoot}/dist",
+        "{projectRoot}/custom-elements.json",
+        "{projectRoot}/public/fluent-tokens.css",
+        "{projectRoot}/docs/web-components.api.md"
+      ]
+    },
     "e2e": {
       "dependsOn": ["build"]
     }

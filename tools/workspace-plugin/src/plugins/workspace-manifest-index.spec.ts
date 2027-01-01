@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { serializeJson } from '@nx/devkit';
 
@@ -7,7 +7,10 @@ import { TempFs } from './testing-utils/index';
 const scriptPath = resolve(__dirname, 'workspace-manifest-index.js');
 
 function runIndex(cwd: string): string {
-  return execFileSync(process.execPath, [scriptPath], { cwd, encoding: 'utf8' });
+  const result = spawnSync(process.execPath, [scriptPath], { cwd, encoding: 'utf8' });
+  expect(result.status).toBe(0);
+  expect(result.stderr).toBe('');
+  return result.stdout;
 }
 
 describe('workspace-manifest-index', () => {

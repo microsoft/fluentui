@@ -7,7 +7,7 @@
   "targets": {
     "build": {
       "executor": "@fluentui/workspace-plugin:build",
-      "outputs": ["{projectRoot}/lib", "{projectRoot}/lib-commonjs"],
+      "outputs": ["{projectRoot}/lib", "{projectRoot}/lib-commonjs", "{projectRoot}/dist"],
       "options": {
         "sourceRoot": "src",
         "outputPathRoot": "{projectRoot}",

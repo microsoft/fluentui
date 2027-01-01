@@ -6,6 +6,18 @@
   "sourceRoot": "packages/react-examples/src",
   "tags": ["v8"],
   "targets": {
-    "type-check": { "command": "echo 'type-check is noop for v8 project which uses tsc for build'" }
+    "build": {
+      "outputs": [
+        "{projectRoot}/dist",
+        "{projectRoot}/lib",
+        "{projectRoot}/lib-commonjs",
+        "{projectRoot}/lib-amd",
+        "{projectRoot}/etc",
+        "{projectRoot}/src/**/*.scss.ts"
+      ]
+    },
+    "type-check": { "command": "echo 'type-check is noop for v8 project which uses tsc for build'" },
+    "test-rit--17--type-check": { "dependsOn": ["build", "test-rit--17--prepare"] },
+    "test-rit--18--type-check": { "dependsOn": ["build", "test-rit--18--prepare"] }
   }
 }
