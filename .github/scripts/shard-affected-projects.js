@@ -164,16 +164,14 @@ function parseArgs(argv) {
     );
   }
 
-  /** @type {{
-   *   shard: number;
-   *   total: number;
-   *   exclude: string[];
-   *   includeOnly: string[];
-   *   heavy: string[];
-   *   coLocate: Array<{ follower: string; anchor: string }>;
-   * }} */
-  const result = parsed;
-  return result;
+  return {
+    shard: parsed.shard,
+    total: parsed.total,
+    exclude: parsed.exclude,
+    includeOnly: parsed.includeOnly,
+    heavy: parsed.heavy,
+    coLocate: parsed.coLocate,
+  };
 }
 
 if (require.main === module) {
