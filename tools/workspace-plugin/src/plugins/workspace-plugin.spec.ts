@@ -169,6 +169,7 @@ describe(`workspace-plugin`, () => {
 
       expect(lint?.inputs).toEqual([
         'default',
+        '^production',
         '^packageJson',
         '{projectRoot}/eslint.config.{js,cjs,mjs}',
         '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
@@ -227,6 +228,7 @@ describe(`workspace-plugin`, () => {
         "executor": "nx:run-commands",
         "inputs": Array [
           "default",
+          "^production",
           "^packageJson",
           "{projectRoot}/eslint.config.{js,cjs,mjs}",
           "{workspaceRoot}/eslint.config.{js,cjs,mjs}",
@@ -786,6 +788,7 @@ describe(`workspace-plugin`, () => {
                         "{projectRoot}/tsconfig.json",
                         "{projectRoot}/tsconfig.lib.json",
                         "{projectRoot}/src/**/*.{ts,tsx}",
+                        "{workspaceRoot}/tsconfig.base.json",
                         "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json",
                         Object {
                           "externalDependencies": Array [
@@ -873,6 +876,7 @@ describe(`workspace-plugin`, () => {
                         "{projectRoot}/tsconfig.json",
                         "{projectRoot}/tsconfig.lib.json",
                         "{projectRoot}/src/**/*.{ts,tsx}",
+                        "{workspaceRoot}/tsconfig.base.json",
                         "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json",
                         Object {
                           "externalDependencies": Array [
@@ -1121,10 +1125,21 @@ describe(`workspace-plugin`, () => {
           '{projectRoot}/tsconfig.json',
           '{projectRoot}/tsconfig.lib.json',
           '{projectRoot}/src/**/*.{ts,tsx}',
+          '{workspaceRoot}/tsconfig.base.json',
           '{workspaceRoot}/scripts/api-extractor/api-extractor.*.json',
           { externalDependencies: ['@microsoft/api-extractor', 'typescript'] },
         ]);
         expect(target?.outputs).toEqual(['{projectRoot}/dist/index.d.ts', '{projectRoot}/etc/proj.api.md']);
+      });
+
+      it('should track the specific extended root tsconfig.base*.json file for generate-api', async () => {
+        const target = await setupAndGetGenerateApiTarget({
+          'proj/tsconfig.json': serializeJson({ extends: '../tsconfig.base.all.json' }),
+          'proj/tsconfig.lib.json': serializeJson({ extends: './tsconfig.json' }),
+        });
+
+        expect(target?.inputs).toContain('{workspaceRoot}/tsconfig.base.all.json');
+        expect(target?.inputs).not.toContain('{workspaceRoot}/tsconfig.base.json');
       });
 
       it('should add glob outputs when user configures exportSubpaths on generate-api target', async () => {

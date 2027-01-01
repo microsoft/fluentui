@@ -417,6 +417,67 @@ describe('merge-vr-screenshots', () => {
     expect(existsSync(escapedTarget)).toBe(false);
   });
 
+  it('rejects project-directory symlinks escaping the shard or aliasing outputDir without deleting outputDir', () => {
+    const outsideDir = join(tempRoot, 'outside');
+    const shardDir = join(shardsDir, 'shard-0');
+    mkdirSync(shardDir, { recursive: true });
+    mkdirSync(outsideDir, { recursive: true });
+    mkdirSync(outputDir, { recursive: true });
+
+    // Case 1: project directory is a symlink pointing outside the shard (even with requireManifest: true)
+    writeFileSync(join(outsideDir, 'private.png'), 'secret-data');
+    symlinkSync(outsideDir, join(shardDir, 'vr-tests'));
+    writeFileSync(
+      join(shardDir, 'shard-manifest.json'),
+      JSON.stringify({
+        partitionIndex: 0,
+        totalPartitions: 1,
+        expectedProjects: ['vr-tests'],
+        projects: {
+          'vr-tests': { files: ['private.png'], count: 1 },
+        },
+      }),
+    );
+
+    expect(() =>
+      mergeVrScreenshots({
+        shardsDir,
+        outputDir,
+        expectedShards: 1,
+        requireManifest: true,
+      }),
+    ).toThrow(/Canonical path .* escapes base directory/);
+    expect(existsSync(join(outputDir, 'vr-tests', 'private.png'))).toBe(false);
+
+    // Case 2: project directory is a symlink aliasing outputDir — must reject BEFORE rmSync(outputDir)
+    rmSync(join(shardDir, 'vr-tests'));
+    const existingOutputFile = join(outputDir, 'keep.png');
+    writeFileSync(existingOutputFile, 'do-not-delete');
+    symlinkSync(outputDir, join(shardDir, 'vr-tests'));
+    writeFileSync(
+      join(shardDir, 'shard-manifest.json'),
+      JSON.stringify({
+        partitionIndex: 0,
+        totalPartitions: 1,
+        expectedProjects: ['vr-tests'],
+        projects: {
+          'vr-tests': { files: ['keep.png'], count: 1 },
+        },
+      }),
+    );
+
+    expect(() =>
+      mergeVrScreenshots({
+        shardsDir,
+        outputDir,
+        expectedShards: 1,
+        requireManifest: true,
+      }),
+    ).toThrow(/Canonical path .* escapes base directory|must not equal or overlap/);
+    expect(existsSync(existingOutputFile)).toBe(true);
+    expect(readFileSync(existingOutputFile, 'utf-8')).toBe('do-not-delete');
+  });
+
   it('parses CLI arguments and rejects invalid invocations', () => {
     expect(
       parseArgs(['--shards-dir', '/tmp/s', '--output-dir', '/tmp/o', '--expected-shards', '4', '--require-manifest']),

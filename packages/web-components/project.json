@@ -6,6 +6,13 @@
   "tags": ["platform:web", "web-components"],
   "targets": {
     "build": {
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/tsconfig.base.wc.json",
+        "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json",
+        { "env": "FLUENT_PROD_BUILD" }
+      ],
       "outputs": [
         "{projectRoot}/dist",
         "{projectRoot}/custom-elements.json",
