@@ -10,6 +10,7 @@ import {
   canBatchTask,
   evaluateTaskEslintResults,
   partitionBatchTasks,
+  resolveEslintBin,
   shouldPassV10ConfigLookupFlag,
   spawnEslintProcess,
 } from './shared';
@@ -41,6 +42,20 @@ describe('Lint Batch Executor', () => {
 
   afterEach(() => {
     rmSync(root, { recursive: true, force: true });
+  });
+
+  it('resolves eslint JS entrypoint instead of platform .cmd shims and executes it via process.execPath', async () => {
+    const binPath = resolveEslintBin(root);
+    expect(binPath).toBe(join(root, 'node_modules', 'eslint', 'bin', 'eslint.js'));
+
+    const actualShared = jest.requireActual('./shared') as typeof import('./shared');
+    const stubScript = join(root, 'node_modules', 'eslint', 'bin', 'eslint.js');
+    mkdirSync(join(root, 'node_modules', 'eslint', 'bin'), { recursive: true });
+    writeFileSync(stubScript, 'process.stdout.write(JSON.stringify(process.argv.slice(2)));\n');
+
+    const res = await actualShared.spawnEslintProcess(binPath, ['--version'], root, 'capture');
+    expect(res.exitCode).toBe(0);
+    expect(res.stdout).toBe('["--version"]');
   });
 
   it('passes v10_config_lookup_from_file only on ESLint 9 (or unknown) and omits it on ESLint 10+', () => {

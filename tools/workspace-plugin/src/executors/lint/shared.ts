@@ -41,8 +41,9 @@ const DEFAULT_MAX_BATCH_SIZE = 5;
 const MAX_SAFE_BATCH_CONCURRENCY = 3;
 
 export function resolveEslintBin(workspaceRoot: string): string {
-  const binName = process.platform === 'win32' ? 'eslint.cmd' : 'eslint';
-  return join(workspaceRoot, 'node_modules', '.bin', binName);
+  // Invoke eslint's JS entry point directly via `process.execPath` so Windows Node 22+
+  // never attempts to spawn a `.cmd` shim without a shell (which throws EINVAL).
+  return join(workspaceRoot, 'node_modules', 'eslint', 'bin', 'eslint.js');
 }
 
 export function getEslintMajorVersion(workspaceRoot: string): number | null {
@@ -350,7 +351,7 @@ export function spawnEslintProcess(
   stdioMode: 'inherit' | 'capture',
 ): Promise<EslintCommandResult> {
   return new Promise((resolvePromise, rejectPromise) => {
-    const child = spawn(eslintBin, args, {
+    const child = spawn(process.execPath, [eslintBin, ...args], {
       cwd,
       stdio: stdioMode === 'inherit' ? 'inherit' : ['ignore', 'pipe', 'pipe'],
       env: process.env,
