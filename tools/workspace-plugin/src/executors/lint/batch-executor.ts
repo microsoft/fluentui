@@ -13,6 +13,7 @@ import {
   evaluateTaskEslintResults,
   getEslintMajorVersion,
   getLintTargets,
+  getMaxWarnings,
   partitionBatchTasks,
   resolveBatchConcurrency,
   resolveEslintBin,
@@ -75,8 +76,13 @@ async function runBatchedChunk(
   }
   args.push('--format', 'json');
 
-  // If every task in the chunk requests --quiet, forward it so ESLint suppresses warnings early.
-  if (chunk.every(t => Boolean(t.options.quiet))) {
+  // Only forward --quiet when every task requests it AND none enforce maxWarnings:
+  // ESLint 9 strips warning entries under --quiet, which would make maxWarnings checks pass falsely.
+  const anyMaxWarnings = chunk.some(t => {
+    const maxWarnings = getMaxWarnings(t.options);
+    return maxWarnings !== undefined && maxWarnings >= 0;
+  });
+  if (chunk.every(t => Boolean(t.options.quiet)) && !anyMaxWarnings) {
     args.push('--quiet');
   }
 
@@ -86,11 +92,16 @@ async function runBatchedChunk(
     }
   }
 
-  const res = await spawnEslintProcess(eslintBin, args, workspaceRoot, 'capture');
+  let res: Awaited<ReturnType<typeof spawnEslintProcess>> | null = null;
+  try {
+    res = await spawnEslintProcess(eslintBin, args, workspaceRoot, 'capture');
+  } catch {
+    res = null;
+  }
   const endTime = Date.now();
 
   let parsed: EslintFileResult[] | null = null;
-  if (res.exitCode === 0 || res.exitCode === 1) {
+  if (res && (res.exitCode === 0 || res.exitCode === 1)) {
     try {
       const candidate: unknown = JSON.parse(res.stdout);
       if (Array.isArray(candidate)) {
@@ -141,8 +152,28 @@ export async function* batchLint(
   const passV10Flag = shouldPassV10ConfigLookupFlag(eslintMajor);
   const projects = context.projectsConfigurations?.projects ?? {};
 
-  const maxBatchSize = resolveMaxBatchSize(overrides?.maxBatchSize);
-  const concurrency = resolveBatchConcurrency(overrides?.batchConcurrency);
+  const taskValues = Object.values(inputs ?? {});
+  const configuredMaxBatchSize =
+    overrides?.maxBatchSize ??
+    taskValues.reduce<number | undefined>((min, opt) => {
+      const val = opt?.maxBatchSize;
+      if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+        return min === undefined ? val : Math.min(min, val);
+      }
+      return min;
+    }, undefined);
+  const configuredConcurrency =
+    overrides?.batchConcurrency ??
+    taskValues.reduce<number | undefined>((min, opt) => {
+      const val = opt?.batchConcurrency;
+      if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+        return min === undefined ? val : Math.min(min, val);
+      }
+      return min;
+    }, undefined);
+
+  const maxBatchSize = resolveMaxBatchSize(configuredMaxBatchSize);
+  const concurrency = resolveBatchConcurrency(configuredConcurrency);
 
   const standaloneTasks: BatchTaskDescriptor[] = [];
   const batchableTasks: BatchTaskDescriptor[] = [];

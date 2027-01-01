@@ -217,6 +217,10 @@ describe(`workspace-plugin`, () => {
     expect(getTargets(validResults, 'packages/react-components/react-foo/library')?.lint).toMatchObject({
       executor: '@fluentui/workspace-plugin:lint',
       cache: true,
+      inputs: expect.arrayContaining([
+        '{workspaceRoot}/tools/workspace-plugin/src/executors/lint/**',
+        '{workspaceRoot}/tools/workspace-plugin/executors.json',
+      ]),
       options: { lintTargets: ['src'] },
     });
     expect(getTargets(packageDirResults, 'packages/react-components/react-bar')?.lint).toMatchObject({
