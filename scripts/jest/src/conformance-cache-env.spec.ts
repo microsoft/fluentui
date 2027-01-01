@@ -59,9 +59,16 @@ describe('conformance-cache-env', () => {
       expect(shouldUseConformanceCache({ CI: 'false' }, ['node', 'jest'])).toBe(false);
       expect(shouldUseConformanceCache({ CI: 'true' }, ['node', 'jest', '--watch'])).toBe(false);
       expect(shouldUseConformanceCache({ CI: 'true' }, ['node', 'jest', '--watchAll'])).toBe(false);
+      expect(shouldUseConformanceCache({ CI: 'true' }, ['node', 'jest', '--watch=true'])).toBe(false);
+      expect(shouldUseConformanceCache({ CI: 'true' }, ['node', 'jest', '--watchAll=true'])).toBe(false);
       expect(shouldUseConformanceCache({ FLUENT_JEST_CONFORMANCE_CACHE: '1' }, ['node', 'jest', '--watch'])).toBe(
         false,
       );
+      expect(shouldUseConformanceCache({ FLUENT_JEST_CONFORMANCE_CACHE: '1' }, ['node', 'jest', '--watch=true'])).toBe(
+        false,
+      );
+      expect(shouldUseConformanceCache({ CI: 'true' }, ['node', 'jest', '--watch=false'])).toBe(true);
+      expect(shouldUseConformanceCache({ CI: 'true' }, ['node', 'jest', '--watchAll=false'])).toBe(true);
     });
 
     it('respects FLUENT_JEST_CONFORMANCE_CACHE explicit opt-in and opt-out', () => {
@@ -185,6 +192,50 @@ describe('conformance-cache-env', () => {
       expect(() => cache.createTsProgram(orphanPath)).toThrow(
         `Component file "${orphanPath}" does not appear to be referenced from the project index file`,
       );
+    });
+  });
+
+  describe('ConformanceCacheJsdomEnvironment', () => {
+    function createEnvironment(globalConfig: { watch?: boolean; watchAll?: boolean }) {
+      return new ConformanceCacheJsdomEnvironment(
+        {
+          globalConfig,
+          projectConfig: {
+            testEnvironmentOptions: {},
+            globals: {},
+          },
+        },
+        {
+          console,
+          docblockPragmas: {},
+          testPath: __filename,
+        },
+      );
+    }
+
+    it('installs the host-realm cache when watch and watchAll are false', async () => {
+      const env = createEnvironment({ watch: false, watchAll: false });
+      try {
+        expect(env.global[ConformanceCacheJsdomEnvironment.CONFORMANCE_TS_CACHE_GLOBAL]).toBeDefined();
+      } finally {
+        await env.teardown();
+      }
+    });
+
+    it('omits the host-realm cache when Jest globalConfig enables watch or watchAll', async () => {
+      const watchEnv = createEnvironment({ watch: true, watchAll: false });
+      try {
+        expect(watchEnv.global[ConformanceCacheJsdomEnvironment.CONFORMANCE_TS_CACHE_GLOBAL]).toBeUndefined();
+      } finally {
+        await watchEnv.teardown();
+      }
+
+      const watchAllEnv = createEnvironment({ watch: false, watchAll: true });
+      try {
+        expect(watchAllEnv.global[ConformanceCacheJsdomEnvironment.CONFORMANCE_TS_CACHE_GLOBAL]).toBeUndefined();
+      } finally {
+        await watchAllEnv.teardown();
+      }
     });
   });
 });
