@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-shadow */
 
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import {
   type CreateNodesContextV2,
@@ -17,9 +17,10 @@ import { type RunCommandsOptions } from 'nx/src/executors/run-commands/run-comma
 import { type Config as JestConfig } from '@jest/types';
 
 import { type PackageJson } from '../types';
+import { assetGlobsToFiles } from '../executors/build/lib/assets';
 import { type BuildExecutorSchema } from '../executors/build/schema';
 
-import { assertProjectExists, projectConfigGlob } from './shared';
+import { assertProjectExists, projectConfigGlob, resolveRootTsconfigInput } from './shared';
 import { buildCleanTarget } from './clean-plugin';
 import { buildFormatTarget } from './format-plugin';
 import { buildTypeCheckTarget } from './type-check-plugin';
@@ -200,7 +201,7 @@ function buildWorkspaceProjectConfiguration(
 
   targets.clean = buildCleanTarget({}, context, config);
   targets.format = buildFormatTarget({}, context, config);
-  targets['type-check'] = buildTypeCheckTarget({}, context, config);
+  targets['type-check'] = buildTypeCheckTarget({}, context, config, projectRoot);
 
   const lintTarget = buildLintTarget(projectRoot, options, context, config);
   if (lintTarget) {
@@ -245,11 +246,29 @@ function buildWorkspaceProjectConfiguration(
 
     // library
 
-    targets['generate-api'] = buildGenerateApiTarget(projectRoot, config);
+    targets['generate-api'] = buildGenerateApiTarget(projectRoot, context, config);
 
     const { value: userExportSubpaths, enabled: userEnabledExportSubpaths } = resolveExportSubpathsOption(config);
+    const buildOptions = config.projectJSON.targets?.build?.options as Partial<BuildExecutorSchema> | undefined;
 
     const isReactProject = Boolean(config.packageJSON.peerDependencies?.react);
+
+    const baseOutputs = [
+      `{projectRoot}/lib`,
+      `{projectRoot}/lib-commonjs`,
+      config.tags.includes('ships-amd') ? `{projectRoot}/lib-amd` : null,
+      `{projectRoot}/dist`,
+      // only spread etc/ outputs from generate-api (dist/ is already covered by {projectRoot}/dist above)
+      ...targets['generate-api'].outputs!.filter(outputPath => !outputPath.startsWith('{projectRoot}/dist')),
+    ].filter(Boolean) as string[];
+
+    const assetOutputs = resolveAssetOutputGlobs(
+      buildOptions?.assets,
+      buildOptions?.outputPathRoot,
+      projectRoot,
+      context.workspaceRoot,
+      baseOutputs,
+    );
 
     targets.build = {
       cache: true,
@@ -279,14 +298,7 @@ function buildWorkspaceProjectConfiguration(
           externalDependencies: ['@swc/core', '@microsoft/api-extractor', 'typescript', 'babel-plugin-react-compiler'],
         },
       ],
-      outputs: [
-        `{projectRoot}/lib`,
-        `{projectRoot}/lib-commonjs`,
-        config.tags.includes('ships-amd') ? `{projectRoot}/lib-amd` : null,
-        `{projectRoot}/dist`,
-        // only spread etc/ outputs from generate-api (dist/ is already covered by {projectRoot}/dist above)
-        ...targets['generate-api'].outputs!.filter(outputPath => !outputPath.startsWith('{projectRoot}/dist')),
-      ].filter(Boolean) as string[],
+      outputs: [...baseOutputs, ...assetOutputs],
       metadata: {
         technologies: ['swc', 'typescript', 'api-extractor'],
         help: {
@@ -414,6 +426,56 @@ function buildReactCompilerAnalyzerTargets(
   return { targets, metadata };
 }
 
+function expandAssetPathTokens(value: string, projectRoot: string): string {
+  return value.replace(/\{projectRoot\}/g, projectRoot).replace(/\{workspaceRoot\}\/?/g, '');
+}
+
+function resolveAssetOutputGlobs(
+  assets: BuildExecutorSchema['assets'] | undefined,
+  outputPathRoot: string | undefined,
+  projectRoot: string,
+  workspaceRoot: string,
+  existingOutputs: string[],
+): string[] {
+  if (!assets?.length) {
+    return [];
+  }
+
+  const resolvedOutDir = expandAssetPathTokens(outputPathRoot ?? '{projectRoot}', projectRoot);
+  const expandedAssets = assets.map(asset => {
+    if (typeof asset === 'string') {
+      return expandAssetPathTokens(asset, projectRoot);
+    }
+
+    return {
+      ...asset,
+      input: expandAssetPathTokens(asset.input, projectRoot),
+      output: expandAssetPathTokens(asset.output, projectRoot),
+    };
+  });
+
+  const absoluteProjectRoot = join(workspaceRoot, projectRoot);
+  const seen = new Set(existingOutputs);
+  const resolved: string[] = [];
+
+  for (const file of assetGlobsToFiles(expandedAssets, workspaceRoot, resolvedOutDir)) {
+    const relativeToProject = relative(absoluteProjectRoot, file.output).replace(/\\/g, '/');
+    const outputPath =
+      relativeToProject && !relativeToProject.startsWith('..') && !isAbsolute(relativeToProject)
+        ? `{projectRoot}/${relativeToProject}`
+        : `{workspaceRoot}/${relative(workspaceRoot, file.output).replace(/\\/g, '/')}`;
+
+    const alreadyCovered =
+      seen.has(outputPath) || existingOutputs.some(existing => outputPath.startsWith(`${existing}/`));
+    if (!alreadyCovered) {
+      seen.add(outputPath);
+      resolved.push(outputPath);
+    }
+  }
+
+  return resolved;
+}
+
 function resolveExportSubpathsOption(config: TaskBuilderConfig): {
   value: boolean | { apiReport?: boolean };
   enabled: boolean;
@@ -423,17 +485,24 @@ function resolveExportSubpathsOption(config: TaskBuilderConfig): {
   return { value, enabled };
 }
 
-function buildGenerateApiTarget(projectRoot: string, config: TaskBuilderConfig): TargetConfiguration {
+function buildGenerateApiTarget(
+  projectRoot: string,
+  context: CreateNodesContextV2,
+  config: TaskBuilderConfig,
+): TargetConfiguration {
   const { enabled: hasExportSubpaths } = resolveExportSubpathsOption(config);
+  const rootTsconfigInput = resolveRootTsconfigInput(projectRoot, context.workspaceRoot);
 
   return {
     cache: true,
     executor: '@fluentui/workspace-plugin:generate-api',
     inputs: [
+      '^production',
       '{projectRoot}/config/api-extractor.json',
       '{projectRoot}/tsconfig.json',
       '{projectRoot}/tsconfig.lib.json',
-      '{projectRoot}/src/**/*.tsx?',
+      '{projectRoot}/src/**/*.{ts,tsx}',
+      rootTsconfigInput,
       // trigger affected or cache invalidation on generate-api target if scripts-api-extractor changed
       '{workspaceRoot}/scripts/api-extractor/api-extractor.*.json',
       { externalDependencies: ['@microsoft/api-extractor', 'typescript'] },
@@ -507,7 +576,7 @@ function buildAttwTarget(projectRoot: string, config: TaskBuilderConfig): Target
       cwd: projectRoot,
       command: `${config.pmc.exec} attw --pack --profile node16`,
     },
-    inputs: ['default', { externalDependencies: ['@arethetypeswrong/cli'] }],
+    inputs: ['default', '^production', { externalDependencies: ['@arethetypeswrong/cli'] }],
     metadata: {
       description: 'Validate package types & export map with @arethetypeswrong/cli',
       technologies: ['typescript'],
@@ -610,10 +679,12 @@ function buildBundleSizeTarget(
     command: `${config.pmc.exec} monosize measure`,
     options: { cwd: projectRoot },
     inputs: [
+      '^production',
       `{workspaceRoot}/monosize.config.mjs`,
       `{projectRoot}/monosize.config.mjs`,
+      `{projectRoot}/package.json`,
       `{projectRoot}/bundle-size`,
-      `{projectRoot}/src/**/*.tsx?`,
+      `{projectRoot}/src/**/*.{ts,tsx}`,
       { externalDependencies: ['monosize', 'monosize-bundler-webpack'] },
     ],
     outputs: ['{projectRoot}/dist/bundle-size'],
@@ -683,8 +754,8 @@ function buildE2eTarget(
       },
       inputs: [
         'default',
+        '^production',
         '{projectRoot}/cypress.config.ts',
-        '!{projectRoot}/**/?(*.)+cy.[jt]s?(x)?',
         { externalDependencies: ['cypress', '@cypress/react'] },
       ],
       metadata: {
@@ -714,9 +785,8 @@ function buildE2eTarget(
       },
       inputs: [
         'default',
+        '^production',
         '{projectRoot}/playwright.config.ts',
-        '!{projectRoot}/**/?(*.)+spec.[jt]s?(x)?',
-        '!{projectRoot}/**/?(*.)+spec-e2e.[jt]s?(x)?',
         { externalDependencies: ['@playwright/test'] },
       ],
       metadata: {
@@ -747,6 +817,8 @@ function buildTestSsrTarget(
 
   return {
     cache: true,
+    dependsOn: ['^build'],
+    inputs: ['default', '^production'],
     command: `${config.pmc.exec} test-ssr "./src/**/*.stories.tsx"`,
     options: { cwd: projectRoot },
     metadata: {

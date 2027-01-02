@@ -143,6 +143,7 @@ describe(`workspace-plugin`, () => {
     expect(getTargets(withExports, 'with-exports')?.attw).toMatchObject({
       executor: 'nx:run-commands',
       dependsOn: ['build'],
+      inputs: ['default', '^production', { externalDependencies: ['@arethetypeswrong/cli'] }],
       options: { cwd: 'with-exports', command: expect.stringContaining('attw --pack --profile node16') },
     });
     expect(getTargetsNames(noExports, 'no-exports')).not.toContain('attw');
@@ -276,10 +277,12 @@ describe(`workspace-plugin`, () => {
         "cache": true,
         "command": "yarn run -T monosize measure",
         "inputs": Array [
+          "^production",
           "{workspaceRoot}/monosize.config.mjs",
           "{projectRoot}/monosize.config.mjs",
+          "{projectRoot}/package.json",
           "{projectRoot}/bundle-size",
-          "{projectRoot}/src/**/*.tsx?",
+          "{projectRoot}/src/**/*.{ts,tsx}",
           Object {
             "externalDependencies": Array [
               "monosize",
@@ -710,10 +713,12 @@ describe(`workspace-plugin`, () => {
                       "inputs": Array [
                         "{projectRoot}/package.json",
                         "{projectRoot}/.swcrc",
+                        "^production",
                         "{projectRoot}/config/api-extractor.json",
                         "{projectRoot}/tsconfig.json",
                         "{projectRoot}/tsconfig.lib.json",
-                        "{projectRoot}/src/**/*.tsx?",
+                        "{projectRoot}/src/**/*.{ts,tsx}",
+                        "{workspaceRoot}/tsconfig.base.json",
                         "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json",
                         Object {
                           "externalDependencies": Array [
@@ -796,10 +801,12 @@ describe(`workspace-plugin`, () => {
                       "cache": true,
                       "executor": "@fluentui/workspace-plugin:generate-api",
                       "inputs": Array [
+                        "^production",
                         "{projectRoot}/config/api-extractor.json",
                         "{projectRoot}/tsconfig.json",
                         "{projectRoot}/tsconfig.lib.json",
-                        "{projectRoot}/src/**/*.tsx?",
+                        "{projectRoot}/src/**/*.{ts,tsx}",
+                        "{workspaceRoot}/tsconfig.base.json",
                         "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json",
                         Object {
                           "externalDependencies": Array [
@@ -887,11 +894,17 @@ describe(`workspace-plugin`, () => {
                     },
                     "type-check": Object {
                       "cache": true,
+                      "dependsOn": Array [
+                        "build",
+                        "^build",
+                      ],
                       "executor": "@fluentui/workspace-plugin:type-check",
                       "inputs": Array [
                         "default",
+                        "^production",
                         "{projectRoot}/tsconfig.json",
                         "{projectRoot}/tsconfig*.json",
+                        "{workspaceRoot}/tsconfig.base.json",
                         Object {
                           "externalDependencies": Array [
                             "typescript",
@@ -991,6 +1004,13 @@ describe(`workspace-plugin`, () => {
         Object {
           "cache": true,
           "command": "yarn run -T test-ssr \\"./src/**/*.stories.tsx\\"",
+          "dependsOn": Array [
+            "^build",
+          ],
+          "inputs": Array [
+            "default",
+            "^production",
+          ],
           "metadata": Object {
             "help": Object {
               "command": "yarn run -T test-ssr --help",
@@ -1031,14 +1051,26 @@ describe(`workspace-plugin`, () => {
         const target = await setupAndGetGenerateApiTarget();
 
         expect(target?.inputs).toEqual([
+          '^production',
           '{projectRoot}/config/api-extractor.json',
           '{projectRoot}/tsconfig.json',
           '{projectRoot}/tsconfig.lib.json',
-          '{projectRoot}/src/**/*.tsx?',
+          '{projectRoot}/src/**/*.{ts,tsx}',
+          '{workspaceRoot}/tsconfig.base.json',
           '{workspaceRoot}/scripts/api-extractor/api-extractor.*.json',
           { externalDependencies: ['@microsoft/api-extractor', 'typescript'] },
         ]);
         expect(target?.outputs).toEqual(['{projectRoot}/dist/index.d.ts', '{projectRoot}/etc/proj.api.md']);
+      });
+
+      it('should track the specific extended root tsconfig.base*.json file for generate-api', async () => {
+        const target = await setupAndGetGenerateApiTarget({
+          'proj/tsconfig.json': serializeJson({ extends: '../tsconfig.base.all.json' }),
+          'proj/tsconfig.lib.json': serializeJson({ extends: './tsconfig.json' }),
+        });
+
+        expect(target?.inputs).toContain('{workspaceRoot}/tsconfig.base.all.json');
+        expect(target?.inputs).not.toContain('{workspaceRoot}/tsconfig.base.json');
       });
 
       it('should add glob outputs when user configures exportSubpaths on generate-api target', async () => {
@@ -1071,6 +1103,111 @@ describe(`workspace-plugin`, () => {
           '{projectRoot}/lib-commonjs',
           '{projectRoot}/dist',
           '{projectRoot}/etc/*.api.md',
+        ]);
+      });
+
+      it('should resolve configured asset destination files in build outputs without duplicating base outputs', async () => {
+        await tempFs.createFiles({
+          'proj/project.json': serializeJson({
+            root: 'proj',
+            name: 'proj',
+            projectType: 'library',
+            tags: ['vNext'],
+            targets: {
+              build: {
+                options: {
+                  assets: [
+                    {
+                      input: '{projectRoot}/src/unstable',
+                      output: './unstable/',
+                      glob: '*.json__tmpl__',
+                      substitutions: { __tmpl__: '' },
+                    },
+                    { input: '{projectRoot}/src/jsx', output: 'jsx-runtime', glob: '*' },
+                    { input: '{projectRoot}/src/assets', output: 'dist/assets', glob: '*' },
+                    { input: '{projectRoot}/src/root-dot', output: '.', glob: '*.txt' },
+                    { input: '{projectRoot}/src/root-empty', output: '', glob: '*.txt' },
+                    { input: '{projectRoot}/src/root-slash', output: './', glob: '*.txt' },
+                    '{projectRoot}/src/manifest.json',
+                    '{projectRoot}/src/icons/**/*',
+                  ],
+                },
+              },
+            },
+          } satisfies ProjectConfiguration),
+          'proj/package.json': serializeJson({
+            name: '@proj/proj',
+            private: true,
+          } satisfies Partial<PackageJson>),
+          'proj/src/unstable/package.json__tmpl__': '{}',
+          'proj/src/jsx/package.json': '{}',
+          'proj/src/assets/logo.svg': '<svg />',
+          'proj/src/root-dot/notice.txt': 'dot',
+          'proj/src/root-empty/license.txt': 'empty',
+          'proj/src/root-slash/readme.txt': 'slash',
+          'proj/src/manifest.json': '{}',
+          'proj/src/icons/nested/star.svg': '<svg />',
+        });
+        const results = await createNodesFunction(['proj/project.json'], options, context);
+        const buildTarget = getTargets(results)?.build;
+
+        expect(buildTarget?.outputs).toEqual([
+          '{projectRoot}/lib',
+          '{projectRoot}/lib-commonjs',
+          '{projectRoot}/dist',
+          '{projectRoot}/etc/proj.api.md',
+          '{projectRoot}/unstable/package.json',
+          '{projectRoot}/jsx-runtime/package.json',
+          '{projectRoot}/notice.txt',
+          '{projectRoot}/license.txt',
+          '{projectRoot}/readme.txt',
+          '{projectRoot}/manifest.json',
+          '{projectRoot}/star.svg',
+        ]);
+      });
+
+      it('should include ^production and test files in cypress and playwright e2e inputs', async () => {
+        await tempFs.createFiles({
+          'cy-proj/project.json': serializeJson({
+            root: 'cy-proj',
+            name: 'cy-proj',
+            projectType: 'library',
+            tags: ['vNext'],
+          } satisfies ProjectConfiguration),
+          'cy-proj/package.json': serializeJson({
+            name: '@proj/cy-proj',
+            private: true,
+          } satisfies Partial<PackageJson>),
+          'cy-proj/cypress.config.ts': 'export default {};',
+          'cy-proj/tsconfig.cy.json': '{}',
+          'pw-proj/project.json': serializeJson({
+            root: 'pw-proj',
+            name: 'pw-proj',
+            projectType: 'library',
+            tags: ['vNext'],
+          } satisfies ProjectConfiguration),
+          'pw-proj/package.json': serializeJson({
+            name: '@proj/pw-proj',
+            private: true,
+          } satisfies Partial<PackageJson>),
+          'pw-proj/playwright.config.ts': 'export default {};',
+          'pw-proj/tsconfig.e2e.json': '{}',
+        });
+
+        const cyResults = await createNodesFunction(['cy-proj/project.json'], options, context);
+        const pwResults = await createNodesFunction(['pw-proj/project.json'], options, context);
+
+        expect(getTargets(cyResults, 'cy-proj')?.e2e?.inputs).toEqual([
+          'default',
+          '^production',
+          '{projectRoot}/cypress.config.ts',
+          { externalDependencies: ['cypress', '@cypress/react'] },
+        ]);
+        expect(getTargets(pwResults, 'pw-proj')?.e2e?.inputs).toEqual([
+          'default',
+          '^production',
+          '{projectRoot}/playwright.config.ts',
+          { externalDependencies: ['@playwright/test'] },
         ]);
       });
     });
