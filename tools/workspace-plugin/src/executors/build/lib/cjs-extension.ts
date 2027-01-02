@@ -81,7 +81,9 @@ export function cjsRenameTransforms(
  *
  * No-op for packages that are not `"type": "module"`.
  */
-export async function copyCjsTypes(options: NormalizedOptions): Promise<boolean> {
+export async function copyCjsTypes(
+  options: Pick<NormalizedOptions, 'absoluteProjectRoot' | 'isEsmPackage'>,
+): Promise<boolean> {
   if (!options.isEsmPackage) {
     return true;
   }

@@ -17,8 +17,11 @@
         "exportSubpaths": true
       }
     },
+    "build-js": {
+      "dependsOn": ["^build-js", "build-playground"]
+    },
     "build": {
-      "dependsOn": ["^build", "build-playground"],
+      "dependsOn": ["build-js", "^build", "build-playground"],
       "options": {
         "assets": [
           {
@@ -40,8 +43,9 @@
     },
     "build-playground": {
       "executor": "nx:run-commands",
-      "dependsOn": ["^build"],
-      "inputs": ["default", "^production"],
+      "cache": true,
+      "dependsOn": ["^build-js"],
+      "inputs": ["production", "^production", "{workspaceRoot}/tsconfig.base.all.json"],
       "outputs": ["{projectRoot}/dist/playground"],
       "options": {
         "cwd": "{projectRoot}",

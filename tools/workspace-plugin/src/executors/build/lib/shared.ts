@@ -43,6 +43,7 @@ export async function processAsyncQueue(value: Promise<unknown>[]): Promise<bool
 export interface NormalizedOptions extends ReturnType<typeof normalizeOptions> {}
 export function normalizeOptions(schema: BuildExecutorSchema, context: ExecutorContext) {
   const defaults = {
+    compileJs: true,
     generateApi: true,
     clean: true,
   };

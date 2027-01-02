@@ -1,0 +1,6 @@
+{
+  "type": "none",
+  "comment": "Declare storybook:build dependency for react build-storybook target",
+  "packageName": "@fluentui/react",
+  "email": "robertpenner@microsoft.com"
+}

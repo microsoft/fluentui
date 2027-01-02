@@ -10,6 +10,8 @@
         "default",
         "^production",
         "{workspaceRoot}/jest.preset.js",
+        "{workspaceRoot}/scripts/jest/src/shared.js",
+        "{workspaceRoot}/scripts/jest/src/conformance-cache-env.js",
         "{workspaceRoot}/azure-pipelines.release*.yml",
         "{workspaceRoot}/**/package.json",
         "{workspaceRoot}/**/project.json",

@@ -1,0 +1,7 @@
+{
+  "type": "none",
+  "comment": "chore: move jsx-runtime .d.ts template assets to generate-api so build-js remains JS-only",
+  "packageName": "@fluentui/react-jsx-runtime",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "none"
+}

@@ -3,5 +3,10 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "library",
   "tags": ["v8"],
-  "implicitDependencies": []
+  "implicitDependencies": [],
+  "targets": {
+    "build": {
+      "outputs": ["{projectRoot}/esm", "{projectRoot}/lib", "{projectRoot}/lib-commonjs"]
+    }
+  }
 }
