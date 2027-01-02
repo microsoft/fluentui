@@ -123,12 +123,28 @@ jobs:
         if: (matrix.projects || steps.affected.outputs.projects) && steps.playwright-cache.outputs.cache-hit != 'true'
         run: yarn playwright install --with-deps chromium
 
+      - name: Start Nx cache
+        if: (matrix.projects || steps.affected.outputs.projects) && github.event_name == 'pull_request' && ((vars.FLUENT_NX_CACHE_READ_URL != '' && vars.FLUENT_NX_CACHE_PUBLIC_KEY != '') || vars.FLUENT_NX_CACHE_TELEMETRY == 'true')
+        uses: ./.github/actions/nx-cache
+        continue-on-error: true
+        with:
+          action: start
+          mode: read-only
+          read-url: ${{ vars.FLUENT_NX_CACHE_READ_URL }}
+          public-key: ${{ vars.FLUENT_NX_CACHE_PUBLIC_KEY }}
+          job-label: Generate screenshots (shard ${{ matrix.partition }})
+          telemetry-enabled: ${{ vars.FLUENT_NX_CACHE_TELEMETRY == 'true' && 'true' || 'false' }}
+
       - name: Run VR tests (shard ${{ matrix.partition }})
         if: matrix.projects || steps.affected.outputs.projects
         env:
           PARTITION: ${{ matrix.partition }}
         run: |
           set -euo pipefail
+          if [ -n "${FLUENT_NX_CACHE_HEALTH_URL:-}" ] && ! curl -sf --max-time 2 "$FLUENT_NX_CACHE_HEALTH_URL" >/dev/null 2>&1; then
+            echo "::warning::Nx cache loopback unhealthy; falling back to local execution"
+            export NX_SKIP_REMOTE_CACHE=true
+          fi
           # Storywright's partitionArray is 1-indexed (startingIndex = (partitionIndex - 1) * partitionSize).
           case "$PARTITION" in
             0|1|2|3)
@@ -161,6 +177,14 @@ jobs:
               yarn nx run-many -t test-vr -p vr-tests-web-components --nxBail
               ;;
           esac
+
+      - name: Stop Nx cache
+        if: always() && (matrix.projects || steps.affected.outputs.projects) && github.event_name == 'pull_request' && ((vars.FLUENT_NX_CACHE_READ_URL != '' && vars.FLUENT_NX_CACHE_PUBLIC_KEY != '') || vars.FLUENT_NX_CACHE_TELEMETRY == 'true')
+        uses: ./.github/actions/nx-cache
+        continue-on-error: true
+        with:
+          action: stop
+          job-label: Generate screenshots (shard ${{ matrix.partition }})
 
       - name: Prepare VR screenshots for upload
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0

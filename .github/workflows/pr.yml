@@ -113,6 +113,16 @@ jobs:
         env:
           YARN_ENABLE_SCRIPTS: '0'
 
+      - name: Start Nx telemetry
+        if: github.event_name == 'pull_request' && vars.FLUENT_NX_CACHE_TELEMETRY == 'true'
+        uses: ./.github/actions/nx-cache
+        continue-on-error: true
+        with:
+          action: start
+          mode: telemetry-only
+          job-label: main (hygiene)
+          telemetry-enabled: 'true'
+
       - name: Workspace lint
         run: |
           yarn nx run workspace-plugin:check-graph
@@ -137,6 +147,14 @@ jobs:
       - name: check formatting
         run: |
           yarn nx format:check --base origin/master
+
+      - name: Stop Nx telemetry
+        if: always() && github.event_name == 'pull_request' && vars.FLUENT_NX_CACHE_TELEMETRY == 'true'
+        uses: ./.github/actions/nx-cache
+        continue-on-error: true
+        with:
+          action: stop
+          job-label: main (hygiene)
 
       - name: 'Check for unstaged changes'
         run: |
@@ -199,12 +217,28 @@ jobs:
         if: steps.puppeteer-cache.outputs.cache-hit != 'true'
         run: node ./node_modules/puppeteer/install.mjs
 
+      - name: Start Nx cache
+        if: github.event_name == 'pull_request' && ((vars.FLUENT_NX_CACHE_READ_URL != '' && vars.FLUENT_NX_CACHE_PUBLIC_KEY != '') || vars.FLUENT_NX_CACHE_TELEMETRY == 'true')
+        uses: ./.github/actions/nx-cache
+        continue-on-error: true
+        with:
+          action: start
+          mode: read-only
+          read-url: ${{ vars.FLUENT_NX_CACHE_READ_URL }}
+          public-key: ${{ vars.FLUENT_NX_CACHE_PUBLIC_KEY }}
+          job-label: main (test-integration)
+          telemetry-enabled: ${{ vars.FLUENT_NX_CACHE_TELEMETRY == 'true' && 'true' || 'false' }}
+
       - name: Integration tests (affected)
         env:
           MODE: ${{ needs.plan.outputs.mode }}
           FORCE_ALL: ${{ needs.plan.outputs.force_all }}
           PROJECTS: ${{ matrix.projects }}
         run: |
+          if [ -n "${FLUENT_NX_CACHE_HEALTH_URL:-}" ] && ! curl -sf --max-time 2 "$FLUENT_NX_CACHE_HEALTH_URL" >/dev/null 2>&1; then
+            echo "::warning::Nx cache loopback unhealthy; falling back to local execution"
+            export NX_SKIP_REMOTE_CACHE=true
+          fi
           if [[ "$MODE" == legacy && "$FORCE_ALL" == false ]]; then
             yarn nx affected -t test-integration --nxBail
           elif [[ "$MODE" == legacy && "$FORCE_ALL" == true ]]; then
@@ -212,6 +246,14 @@ jobs:
           else
             yarn nx run-many -t test-integration --projects="${PROJECTS:?Missing integration projects}" --nxBail
           fi
+
+      - name: Stop Nx cache
+        if: always() && github.event_name == 'pull_request' && ((vars.FLUENT_NX_CACHE_READ_URL != '' && vars.FLUENT_NX_CACHE_PUBLIC_KEY != '') || vars.FLUENT_NX_CACHE_TELEMETRY == 'true')
+        uses: ./.github/actions/nx-cache
+        continue-on-error: true
+        with:
+          action: stop
+          job-label: main (test-integration)
 
       - name: 'Check for unstaged changes'
         run: |
@@ -284,12 +326,36 @@ jobs:
         if: (matrix.projects || steps.affected.outputs.projects) && steps.puppeteer-cache.outputs.cache-hit != 'true'
         run: node ./node_modules/puppeteer/install.mjs
 
+      - name: Start Nx cache
+        if: (matrix.projects || steps.affected.outputs.projects) && github.event_name == 'pull_request' && ((vars.FLUENT_NX_CACHE_READ_URL != '' && vars.FLUENT_NX_CACHE_PUBLIC_KEY != '') || vars.FLUENT_NX_CACHE_TELEMETRY == 'true')
+        uses: ./.github/actions/nx-cache
+        continue-on-error: true
+        with:
+          action: start
+          mode: read-only
+          read-url: ${{ vars.FLUENT_NX_CACHE_READ_URL }}
+          public-key: ${{ vars.FLUENT_NX_CACHE_PUBLIC_KEY }}
+          job-label: main (shard ${{ matrix.shard }})
+          telemetry-enabled: ${{ vars.FLUENT_NX_CACHE_TELEMETRY == 'true' && 'true' || 'false' }}
+
       - name: build, test, lint, test-ssr (shard ${{ matrix.shard }})
         if: matrix.projects || steps.affected.outputs.projects
         env:
           SHARD_PROJECTS: ${{ matrix.projects || steps.affected.outputs.projects }}
         run: |
+          if [ -n "${FLUENT_NX_CACHE_HEALTH_URL:-}" ] && ! curl -sf --max-time 2 "$FLUENT_NX_CACHE_HEALTH_URL" >/dev/null 2>&1; then
+            echo "::warning::Nx cache loopback unhealthy; falling back to local execution"
+            export NX_SKIP_REMOTE_CACHE=true
+          fi
           FLUENT_JEST_WORKER=2 yarn nx run-many -t build test lint type-check test-ssr verify-packaging verify-bundle-isolation attw --projects="$SHARD_PROJECTS" --nxBail
+
+      - name: Stop Nx cache
+        if: always() && (matrix.projects || steps.affected.outputs.projects) && github.event_name == 'pull_request' && ((vars.FLUENT_NX_CACHE_READ_URL != '' && vars.FLUENT_NX_CACHE_PUBLIC_KEY != '') || vars.FLUENT_NX_CACHE_TELEMETRY == 'true')
+        uses: ./.github/actions/nx-cache
+        continue-on-error: true
+        with:
+          action: stop
+          job-label: main (shard ${{ matrix.shard }})
 
       - name: 'Check for unstaged changes'
         run: |
@@ -430,12 +496,28 @@ jobs:
         run: |
           "$GITHUB_WORKSPACE"/tmp/rit/react-${{ matrix.react-version }}/node_modules/.bin/cypress verify
 
+      - name: Start Nx cache
+        if: (matrix.e2e_projects || matrix.test_projects || steps.affected_rit.outputs.e2e_projects || steps.affected_rit.outputs.test_projects) && github.event_name == 'pull_request' && ((vars.FLUENT_NX_CACHE_READ_URL != '' && vars.FLUENT_NX_CACHE_PUBLIC_KEY != '') || vars.FLUENT_NX_CACHE_TELEMETRY == 'true')
+        uses: ./.github/actions/nx-cache
+        continue-on-error: true
+        with:
+          action: start
+          mode: read-only
+          read-url: ${{ vars.FLUENT_NX_CACHE_READ_URL }}
+          public-key: ${{ vars.FLUENT_NX_CACHE_PUBLIC_KEY }}
+          job-label: react-major-versions-integration (React ${{ matrix.react-version }}, shard ${{ matrix.shard }})
+          telemetry-enabled: ${{ vars.FLUENT_NX_CACHE_TELEMETRY == 'true' && 'true' || 'false' }}
+
       - name: React Version Integration Tests (${{ matrix.react-version }}, shard ${{ matrix.shard }}) - E2E
         id: e2e
         if: matrix.e2e_projects || steps.affected_rit.outputs.e2e_projects
         env:
           SHARD_PROJECTS: ${{ matrix.e2e_projects || steps.affected_rit.outputs.e2e_projects }}
         run: |
+          if [ -n "${FLUENT_NX_CACHE_HEALTH_URL:-}" ] && ! curl -sf --max-time 2 "$FLUENT_NX_CACHE_HEALTH_URL" >/dev/null 2>&1; then
+            echo "::warning::Nx cache loopback unhealthy; falling back to local execution"
+            export NX_SKIP_REMOTE_CACHE=true
+          fi
           yarn nx run-many -t test-rit--${{ matrix.react-version }}--e2e --projects="$SHARD_PROJECTS" --parallel=2
 
       - name: Upload E2E failure artifacts if exist
@@ -453,7 +535,19 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=4096
           SHARD_PROJECTS: ${{ matrix.test_projects || steps.affected_rit.outputs.test_projects }}
         run: |
+          if [ -n "${FLUENT_NX_CACHE_HEALTH_URL:-}" ] && ! curl -sf --max-time 2 "$FLUENT_NX_CACHE_HEALTH_URL" >/dev/null 2>&1; then
+            echo "::warning::Nx cache loopback unhealthy; falling back to local execution"
+            export NX_SKIP_REMOTE_CACHE=true
+          fi
           FLUENT_JEST_WORKER=2 yarn nx run-many -t test-rit--${{ matrix.react-version }}--type-check,test-rit--${{ matrix.react-version }}--test --projects="$SHARD_PROJECTS"
+
+      - name: Stop Nx cache
+        if: always() && (matrix.e2e_projects || matrix.test_projects || steps.affected_rit.outputs.e2e_projects || steps.affected_rit.outputs.test_projects) && github.event_name == 'pull_request' && ((vars.FLUENT_NX_CACHE_READ_URL != '' && vars.FLUENT_NX_CACHE_PUBLIC_KEY != '') || vars.FLUENT_NX_CACHE_TELEMETRY == 'true')
+        uses: ./.github/actions/nx-cache
+        continue-on-error: true
+        with:
+          action: stop
+          job-label: react-major-versions-integration (React ${{ matrix.react-version }}, shard ${{ matrix.shard }})
 
   react-major-versions-integration:
     name: react-major-versions-integration
@@ -558,12 +652,28 @@ jobs:
           FORCE_ALL: ${{ needs.plan.outputs.force_all }}
         run: node .github/scripts/plan-affected-projects.js --worker=apps
 
+      - name: Start Nx cache
+        if: (matrix.projects || steps.affected.outputs.projects) && github.event_name == 'pull_request' && ((vars.FLUENT_NX_CACHE_READ_URL != '' && vars.FLUENT_NX_CACHE_PUBLIC_KEY != '') || vars.FLUENT_NX_CACHE_TELEMETRY == 'true')
+        uses: ./.github/actions/nx-cache
+        continue-on-error: true
+        with:
+          action: start
+          mode: read-only
+          read-url: ${{ vars.FLUENT_NX_CACHE_READ_URL }}
+          public-key: ${{ vars.FLUENT_NX_CACHE_PUBLIC_KEY }}
+          job-label: e2e-apps (${{ matrix.label }})
+          telemetry-enabled: ${{ vars.FLUENT_NX_CACHE_TELEMETRY == 'true' && 'true' || 'false' }}
+
       - name: Pre-build Playwright app E2E prerequisite targets in parallel
         if: matrix.projects || steps.affected.outputs.projects
         env:
           AFFECTED_PROJECTS: ${{ matrix.projects || steps.affected.outputs.projects }}
         run: |
           set -euo pipefail
+          if [ -n "${FLUENT_NX_CACHE_HEALTH_URL:-}" ] && ! curl -sf --max-time 2 "$FLUENT_NX_CACHE_HEALTH_URL" >/dev/null 2>&1; then
+            echo "::warning::Nx cache loopback unhealthy; falling back to local execution"
+            export NX_SKIP_REMOTE_CACHE=true
+          fi
           IFS=',' read -ra affected_list <<< "$AFFECTED_PROJECTS"
           build_projects=()
           has_vr_tests=false
@@ -610,7 +720,20 @@ jobs:
         env:
           HOME: /root
           AFFECTED_PROJECTS: ${{ matrix.projects || steps.affected.outputs.projects }}
-        run: yarn nx run-many -t e2e --projects="$AFFECTED_PROJECTS" --nxBail --parallel 1
+        run: |
+          if [ -n "${FLUENT_NX_CACHE_HEALTH_URL:-}" ] && ! curl -sf --max-time 2 "$FLUENT_NX_CACHE_HEALTH_URL" >/dev/null 2>&1; then
+            echo "::warning::Nx cache loopback unhealthy; falling back to local execution"
+            export NX_SKIP_REMOTE_CACHE=true
+          fi
+          yarn nx run-many -t e2e --projects="$AFFECTED_PROJECTS" --nxBail --parallel 1
+
+      - name: Stop Nx cache
+        if: always() && (matrix.projects || steps.affected.outputs.projects) && github.event_name == 'pull_request' && ((vars.FLUENT_NX_CACHE_READ_URL != '' && vars.FLUENT_NX_CACHE_PUBLIC_KEY != '') || vars.FLUENT_NX_CACHE_TELEMETRY == 'true')
+        uses: ./.github/actions/nx-cache
+        continue-on-error: true
+        with:
+          action: stop
+          job-label: e2e-apps (${{ matrix.label }})
 
       - name: Upload Playwright app E2E artifacts if exist
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -694,6 +817,16 @@ jobs:
         if: matrix.projects || steps.affected.outputs.projects
         run: yarn cypress verify
 
+      - name: Start Nx telemetry
+        if: (matrix.projects || steps.affected.outputs.projects) && github.event_name == 'pull_request' && vars.FLUENT_NX_CACHE_TELEMETRY == 'true'
+        uses: ./.github/actions/nx-cache
+        continue-on-error: true
+        with:
+          action: start
+          mode: telemetry-only
+          job-label: e2e-react (shard ${{ matrix.shard }})
+          telemetry-enabled: 'true'
+
       - name: Pre-build Cypress prerequisite targets in parallel
         if: matrix.projects || steps.affected.outputs.projects
         run: yarn nx run scripts-cypress:build --parallel=4
@@ -703,6 +836,14 @@ jobs:
         env:
           SHARD_PROJECTS: ${{ matrix.projects || steps.affected.outputs.projects }}
         run: yarn nx run-many -t e2e --projects="$SHARD_PROJECTS" --nxBail --parallel 1
+
+      - name: Stop Nx telemetry
+        if: always() && (matrix.projects || steps.affected.outputs.projects) && github.event_name == 'pull_request' && vars.FLUENT_NX_CACHE_TELEMETRY == 'true'
+        uses: ./.github/actions/nx-cache
+        continue-on-error: true
+        with:
+          action: stop
+          job-label: e2e-react (shard ${{ matrix.shard }})
 
       - name: Upload Cypress screenshots if exist
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -793,6 +934,16 @@ jobs:
           FORCE_ALL: ${{ needs.plan.outputs.force_all }}
         run: node .github/scripts/plan-affected-projects.js --worker=wc
 
+      - name: Start Nx telemetry
+        if: (matrix.projects || steps.affected.outputs.projects) && github.event_name == 'pull_request' && vars.FLUENT_NX_CACHE_TELEMETRY == 'true'
+        uses: ./.github/actions/nx-cache
+        continue-on-error: true
+        with:
+          action: start
+          mode: telemetry-only
+          job-label: e2e-web-components (${{ matrix.label }})
+          telemetry-enabled: 'true'
+
       - name: Web Components E2E tests (${{ matrix.label }})
         if: matrix.projects || steps.affected.outputs.projects
         env:
@@ -806,6 +957,14 @@ jobs:
             args+=(--shard="$PW_SHARD")
           fi
           yarn nx run web-components:e2e -- "${args[@]}"
+
+      - name: Stop Nx telemetry
+        if: always() && (matrix.projects || steps.affected.outputs.projects) && github.event_name == 'pull_request' && vars.FLUENT_NX_CACHE_TELEMETRY == 'true'
+        uses: ./.github/actions/nx-cache
+        continue-on-error: true
+        with:
+          action: stop
+          job-label: e2e-web-components (${{ matrix.label }})
 
   e2e:
     name: e2e
