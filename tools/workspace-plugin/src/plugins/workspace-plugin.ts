@@ -638,6 +638,7 @@ function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): Target
 
   const inputs = [
     'default',
+    '^production',
     '^packageJson',
     '{projectRoot}/eslint.config.{js,cjs,mjs}',
     '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
@@ -688,7 +689,7 @@ function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): Target
     executor: 'nx:run-commands',
     cache: true,
     options: { cwd: projectRoot, command: `eslint src` },
-    inputs: [inputs[0], '^production', ...inputs.slice(1)],
+    inputs,
     outputs: lintOutputs,
     metadata,
   };

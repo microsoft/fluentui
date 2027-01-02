@@ -218,13 +218,13 @@ describe(`workspace-plugin`, () => {
       executor: '@fluentui/workspace-plugin:lint',
       cache: true,
       inputs: expect.arrayContaining([
+        '^production',
         '{workspaceRoot}/tools/workspace-plugin/src/executors/lint/**',
         '{workspaceRoot}/tools/workspace-plugin/executors.json',
       ]),
       outputs: ['{options.outputFile}', '{projectRoot}/{options.outputFile}'],
       options: { lintTargets: ['src'] },
     });
-    expect(batchedLint?.inputs).not.toContain('^production');
 
     const fallbackLint = getTargets(packageDirResults, 'packages/react-components/react-bar')?.lint;
     expect(fallbackLint).toMatchObject({
