@@ -25,8 +25,9 @@ jobs:
   main-hygiene:
     name: main (hygiene)
     if: ${{ github.repository_owner == 'microsoft' }}
-    runs-on: macos-15-xlarge
+    runs-on: ubuntu-latest
     env:
+      NX_PARALLEL: 4
       CYPRESS_INSTALL_BINARY: '0'
       PUPPETEER_SKIP_DOWNLOAD: 'true'
     permissions:
@@ -269,8 +270,9 @@ jobs:
 
   react-compiler-analyzer:
     if: ${{ github.repository_owner == 'microsoft' }}
-    runs-on: macos-15-xlarge
+    runs-on: ubuntu-latest
     env:
+      NX_PARALLEL: 4
       CYPRESS_INSTALL_BINARY: '0'
       PUPPETEER_SKIP_DOWNLOAD: 'true'
     permissions:
