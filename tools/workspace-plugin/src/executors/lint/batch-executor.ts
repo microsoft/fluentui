@@ -12,7 +12,6 @@ import {
   evaluateTaskEslintResults,
   getEslintMajorVersion,
   getLintTargets,
-  getMaxWarnings,
   partitionBatchTasks,
   partitionEslintResultsByTask,
   resolveBatchConcurrency,
@@ -75,16 +74,6 @@ async function runBatchedChunk(
     args.push('--flag', 'v10_config_lookup_from_file');
   }
   args.push('--format', 'json');
-
-  // Only forward --quiet when every task requests it AND none enforce maxWarnings:
-  // ESLint 9 strips warning entries under --quiet, which would make maxWarnings checks pass falsely.
-  const anyMaxWarnings = chunk.some(t => {
-    const maxWarnings = getMaxWarnings(t.options);
-    return maxWarnings !== undefined && maxWarnings >= 0;
-  });
-  if (chunk.every(t => Boolean(t.options.quiet)) && !anyMaxWarnings) {
-    args.push('--quiet');
-  }
 
   const seenTargets = new Set<string>();
   for (const task of chunk) {

@@ -156,10 +156,23 @@ function createNodesInternal(
     taskBuilderConfig,
   );
 
+  const isV9StoriesProject =
+    taskBuilderConfig.tags.includes('vNext') && taskBuilderConfig.tags.includes('type:stories');
+
   return {
     projects: {
       [projectRoot]: {
         targets: { ...workspaceConfig.targets, ...ritConfig.targets },
+        ...(isV9StoriesProject
+          ? {
+              namedInputs: {
+                lintExtra: [
+                  '{workspaceRoot}/packages/react-components/react-components/package.json',
+                  '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
+                ],
+              },
+            }
+          : null),
         metadata: {
           ...workspaceConfig.metadata,
           ...ritConfig.metadata,
@@ -288,6 +301,12 @@ function buildWorkspaceProjectConfiguration(
       jsBaseOutputs,
     );
 
+    const rootTsconfigInput = resolveRootTsconfigInput(projectRoot, context.workspaceRoot);
+    const buildJsTsconfigInputs =
+      rootTsconfigInput === '{workspaceRoot}/tsconfig.base.json'
+        ? ['{workspaceRoot}/tsconfig.base.json']
+        : ['{workspaceRoot}/tsconfig.base.json', rootTsconfigInput];
+
     targets['build-js'] = {
       cache: true,
       dependsOn: ['^build-js'],
@@ -310,9 +329,10 @@ function buildWorkspaceProjectConfiguration(
         '{projectRoot}/tsconfig.json',
         '{projectRoot}/tsconfig.lib.json',
         '{projectRoot}/src/**/*.{ts,tsx}',
+        ...resolveAssetInputGlobs(jsAssets),
         '{workspaceRoot}/.babelrc-v9.json',
         '{workspaceRoot}/scripts/babel/src/preset-v9.js',
-        resolveRootTsconfigInput(projectRoot, context.workspaceRoot),
+        ...buildJsTsconfigInputs,
         '{workspaceRoot}/tools/workspace-plugin/src/executors/build/**',
         {
           externalDependencies: [
@@ -753,6 +773,7 @@ function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): Target
 
   const inputs = [
     'default',
+    '^production',
     '^packageJson',
     '{projectRoot}/eslint.config.{js,cjs,mjs}',
     '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
@@ -803,7 +824,7 @@ function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): Target
     executor: 'nx:run-commands',
     cache: true,
     options: { cwd: projectRoot, command: `eslint src` },
-    inputs: [inputs[0], '^production', ...inputs.slice(1)],
+    inputs,
     outputs: lintOutputs,
     metadata,
   };
@@ -850,6 +871,7 @@ function buildBundleSizeTarget(
     options: { cwd: projectRoot },
     inputs: [
       '^production',
+      { dependentTasksOutputFiles: '**/*', transitive: true },
       `{workspaceRoot}/monosize.config.mjs`,
       `{projectRoot}/monosize.config.mjs`,
       `{projectRoot}/package.json`,
@@ -887,6 +909,7 @@ function buildVerifyBundleIsolationTarget(
     inputs: [
       'default',
       '^default',
+      { dependentTasksOutputFiles: '**/*', transitive: true },
       // Also what makes `nx affected` select consumers when the checker itself changes.
       '{workspaceRoot}/tools/verify-bundle-isolation/**',
       { externalDependencies: ['ajv', 'webpack'] },

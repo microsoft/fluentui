@@ -218,13 +218,13 @@ describe(`workspace-plugin`, () => {
       executor: '@fluentui/workspace-plugin:lint',
       cache: true,
       inputs: expect.arrayContaining([
+        '^production',
         '{workspaceRoot}/tools/workspace-plugin/src/executors/lint/**',
         '{workspaceRoot}/tools/workspace-plugin/executors.json',
       ]),
       outputs: ['{options.outputFile}', '{projectRoot}/{options.outputFile}'],
       options: { lintTargets: ['src'] },
     });
-    expect(batchedLint?.inputs).not.toContain('^production');
 
     const fallbackLint = getTargets(packageDirResults, 'packages/react-components/react-bar')?.lint;
     expect(fallbackLint).toMatchObject({
@@ -255,6 +255,13 @@ describe(`workspace-plugin`, () => {
         '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
       ]),
     );
+    expect(storiesResults[0][1].projects?.['stories-proj']?.namedInputs).toEqual({
+      lintExtra: [
+        '{workspaceRoot}/packages/react-components/react-components/package.json',
+        '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
+      ],
+    });
+    expect(libResults[0][1].projects?.['lib-proj']?.namedInputs).toBeUndefined();
     expect(getTargets(libResults, 'lib-proj')?.lint?.inputs).not.toContain(
       '{workspaceRoot}/packages/react-components/react-components/package.json',
     );
@@ -375,6 +382,10 @@ describe(`workspace-plugin`, () => {
         "command": "monosize measure",
         "inputs": Array [
           "^production",
+          Object {
+            "dependentTasksOutputFiles": "**/*",
+            "transitive": true,
+          },
           "{workspaceRoot}/monosize.config.mjs",
           "{projectRoot}/monosize.config.mjs",
           "{projectRoot}/package.json",
@@ -429,6 +440,7 @@ describe(`workspace-plugin`, () => {
       inputs: [
         'default',
         '^default',
+        { dependentTasksOutputFiles: '**/*', transitive: true },
         '{workspaceRoot}/tools/verify-bundle-isolation/**',
         { externalDependencies: ['ajv', 'webpack'] },
       ],
@@ -1378,6 +1390,9 @@ describe(`workspace-plugin`, () => {
         expect(buildJsTarget?.dependsOn).toEqual(['^build-js']);
         expect(buildJsTarget?.options?.generateApi).toBe(false);
         expect(buildJsTarget?.inputs).not.toContain('{projectRoot}/config/api-extractor.json');
+        expect(buildJsTarget?.inputs).toEqual(
+          expect.arrayContaining(['{projectRoot}/src/unstable/*.json__tmpl__', '{projectRoot}/src/styles.css']),
+        );
         expect(buildJsTarget?.outputs).toEqual([
           '{projectRoot}/lib',
           '{projectRoot}/lib-commonjs',
@@ -1391,6 +1406,41 @@ describe(`workspace-plugin`, () => {
           '{projectRoot}/etc/proj.api.md',
           '{projectRoot}/dist/**/*.d.cts',
         ]);
+      });
+
+      it('should track both tsconfig.base.json and an extended root tsconfig.base*.json plus workspace asset inputs in build-js', async () => {
+        await tempFs.createFiles({
+          'proj/project.json': serializeJson({
+            root: 'proj',
+            name: 'proj',
+            projectType: 'library',
+            tags: ['vNext'],
+            targets: {
+              build: {
+                options: {
+                  assets: [{ input: 'shared/assets', output: 'assets', glob: '*.svg' }],
+                },
+              },
+            },
+          } satisfies ProjectConfiguration),
+          'proj/package.json': serializeJson({
+            name: '@proj/proj',
+            private: true,
+          } satisfies Partial<PackageJson>),
+          'proj/tsconfig.lib.json': serializeJson({ extends: '../../../tsconfig.base.all.json' }),
+          'shared/assets/icon.svg': '<svg />',
+        });
+
+        const results = await createNodesFunction(['proj/project.json'], options, context);
+        const buildJsInputs = getTargets(results)?.['build-js']?.inputs;
+
+        expect(buildJsInputs).toEqual(
+          expect.arrayContaining([
+            '{workspaceRoot}/shared/assets/*.svg',
+            '{workspaceRoot}/tsconfig.base.json',
+            '{workspaceRoot}/tsconfig.base.all.json',
+          ]),
+        );
       });
 
       it('should resolve workspace-relative generate-api asset inputs and non-dist asset outputs', async () => {

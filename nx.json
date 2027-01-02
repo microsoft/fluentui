@@ -105,8 +105,7 @@
     },
     "test-vr": {
       "dependsOn": ["build-storybook"],
-      "outputs": ["{projectRoot}/dist/screenshots"],
-      "cache": true
+      "cache": false
     },
     "test-perf": {
       "dependsOn": [],
@@ -134,6 +133,7 @@
         "default",
         "^production",
         "^packageJson",
+        "lintExtra",
         "{projectRoot}/eslint.config.{js,cjs,mjs}",
         "{workspaceRoot}/eslint.config.{js,cjs,mjs}",
         "{workspaceRoot}/packages/eslint-plugin/src/**/*.js",
@@ -210,6 +210,7 @@
     "default": ["{projectRoot}/**/*", "sharedGlobals", "{workspaceRoot}/.github/workflows/pr.yml"],
     "sharedGlobals": [],
     "packageJson": ["{projectRoot}/package.json"],
+    "lintExtra": [],
     "production": [
       "default",
       "!{projectRoot}/**/?(*.)+(spec|test).[jt]s?(x)?(.snap)",
