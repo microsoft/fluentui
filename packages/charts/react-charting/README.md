@@ -1,6 +1,6 @@
 # @fluentui/react-charting
 
-[![npm version](https://badge.fury.io/js/@fluentui%2Freact-charting.svg)](https://badge.fury.io/js/@fluentui%2Freact-charting) [![Build Status](https://img.shields.io/azure-devops/build/uifabric/fabricpublic/164/master?style=flat-square)](https://dev.azure.com/uifabric/fabricpublic/_build?definitionId=164)
+[![npm version](https://badge.fury.io/js/@fluentui%2Freact-charting.svg)](https://badge.fury.io/js/@fluentui%2Freact-charting) [![CI](https://github.com/microsoft/fluentui/actions/workflows/pr.yml/badge.svg?branch=master)](https://github.com/microsoft/fluentui/actions/workflows/pr.yml)
 
 **Overview**
 
