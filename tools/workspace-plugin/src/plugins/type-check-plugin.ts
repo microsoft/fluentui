@@ -9,7 +9,7 @@ import {
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { type TaskBuilderConfig, assertProjectExists } from './shared';
+import { type TaskBuilderConfig, assertProjectExists, resolveRootTsconfigInput } from './shared';
 
 const ROOT_STORYBOOK_REF_RE = /\.\.\/\.storybook\/(main|preview)\b/;
 const STORYBOOK_CONFIG_FILES = ['main.js', 'main.cjs', 'main.ts', 'preview.js', 'preview.cjs', 'preview.ts'];
@@ -99,6 +99,9 @@ export function buildTypeCheckTarget(
   projectRoot?: string,
 ) {
   const hasRootStorybook = Boolean(projectRoot && usesRootStorybookConfig(context.workspaceRoot, projectRoot));
+  const rootTsconfigInput = projectRoot
+    ? resolveRootTsconfigInput(projectRoot, context.workspaceRoot)
+    : '{workspaceRoot}/tsconfig.base.json';
 
   const targetConfig: TargetConfiguration = {
     executor: '@fluentui/workspace-plugin:type-check',
@@ -116,6 +119,7 @@ export function buildTypeCheckTarget(
       '^production',
       '{projectRoot}/tsconfig.json',
       '{projectRoot}/tsconfig*.json',
+      rootTsconfigInput,
       ...(hasRootStorybook
         ? [
             '{workspaceRoot}/.storybook/**',
