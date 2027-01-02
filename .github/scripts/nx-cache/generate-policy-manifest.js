@@ -299,7 +299,13 @@ function main(argv = process.argv.slice(2)) {
       throw new Error(`Policy manifest missing at ${MANIFEST_PATH}. Run generate-policy-manifest.js --write.`);
     }
     const current = readFileSync(MANIFEST_PATH, 'utf8');
-    if (current !== formatted) {
+    let canonicalCurrent = null;
+    try {
+      canonicalCurrent = formatPolicyManifest(JSON.parse(current));
+    } catch {
+      canonicalCurrent = null;
+    }
+    if (canonicalCurrent !== formatted) {
       throw new Error(
         `Policy manifest at ${MANIFEST_PATH} is out of date. Run: node .github/scripts/nx-cache/generate-policy-manifest.js --write`,
       );

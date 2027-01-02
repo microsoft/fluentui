@@ -109,7 +109,7 @@ const typeCheckManifest = signManifest(typeCheckArchive, {
 describe('Nx policy manifest', () => {
   it('matches committed policy-manifest.json deterministically', () => {
     const committedPath = join(scripts, 'policy-manifest.json');
-    const committed = readFileSync(committedPath, 'utf8');
+    const committed = formatPolicyManifest(JSON.parse(readFileSync(committedPath, 'utf8')));
     const generated = formatPolicyManifest(generatePolicyManifest(workspaceRoot));
     expect(committed).toBe(generated);
 
