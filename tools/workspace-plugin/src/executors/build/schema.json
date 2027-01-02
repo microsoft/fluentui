@@ -28,6 +28,11 @@
         "required": ["module", "outputPath"]
       }
     },
+    "compileJs": {
+      "type": "boolean",
+      "description": "Transpile JS modules (SWC/Griffel/React Compiler) and copy static JS assets. Set to false when a separate build-js dependency owns JS compilation so build only emits declarations and API reports.",
+      "default": true
+    },
     "generateApi": {
       "oneOf": [
         { "type": "boolean" },
@@ -49,6 +54,32 @@
                 }
               ],
               "description": "Whether to read non-root export map entries from package.json and run api-extractor for each resolved sub-path."
+            },
+            "assets": {
+              "type": "array",
+              "description": "List of static declaration assets to copy after API extraction.",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "glob": { "type": "string", "description": "The pattern to match." },
+                      "input": { "type": "string", "description": "The input directory path in which to apply 'glob'" },
+                      "output": { "type": "string", "description": "Output path relative to project root" },
+                      "substitutions": {
+                        "type": "object",
+                        "description": "Key-value pairs to replace in the output path",
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": ["glob", "input", "output"]
+                  },
+                  { "type": "string" }
+                ]
+              }
             }
           },
           "additionalProperties": false

@@ -587,6 +587,50 @@ describe('prepare-initial-release generator', () => {
         expect(installPackagesTaskSpy).toHaveBeenCalled();
       });
 
+      it(`should skip react-components:generate-api when skipGenerateApi is true`, async () => {
+        const sideEffects = await generator(tree, {
+          project: projectName,
+          phase: 'stable',
+          skipGenerateApi: true,
+        });
+
+        expect(utils.project.pkgJson()).toEqual({
+          name: '@proj/react-one',
+          version: '9.0.0-alpha.0',
+        });
+        expect(utils.project.projectJson()).toEqual(
+          expect.objectContaining({
+            name: 'react-one',
+            sourceRoot: 'packages/react-one/src',
+          }),
+        );
+        expect(tree.exists('packages/react-one-preview')).toEqual(false);
+        expect(utils.project.global.tsBase().compilerOptions.paths).toEqual(
+          expect.objectContaining({
+            '@proj/react-one': ['packages/react-one/src/index.ts'],
+          }),
+        );
+        expect(utils.suite.pkgJson().dependencies).toEqual(
+          expect.objectContaining({ '@proj/react-one': '9.0.0-alpha.0' }),
+        );
+        expect(tree.read('packages/react-components/react-components/src/index.ts', 'utf-8')).toEqual(
+          expect.stringContaining(stripIndents`
+            export { One, Two } from '@proj/react-one';
+            export type { OneType, TwoType } from '@proj/react-one';
+        `),
+        );
+
+        sideEffects();
+
+        const execCalls = getExecSpyCalls(execSyncSpy);
+
+        expect(execCalls.map(call => call.cmd)).toEqual([
+          `yarn change --message "feat: release stable" --type minor --package @proj/react-one`,
+          `yarn change --message "feat: add @proj/react-one to suite" --type minor --package @proj/react-components`,
+        ]);
+        expect(installPackagesTaskSpy).toHaveBeenCalled();
+      });
+
       it(`should update also other packages besides known ones if preview was used there`, async () => {
         // eslint-disable-next-line @typescript-eslint/no-shadow
         const utils = createProject(tree, 'react-another-app', {

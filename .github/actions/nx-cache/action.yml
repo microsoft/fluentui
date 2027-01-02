@@ -1,0 +1,466 @@
+name: Nx loopback cache
+description: Start a verified Nx loopback cache or telemetry session, or stop it and summarize the run.
+inputs:
+  action:
+    description: Lifecycle operation to run (start or stop).
+    required: false
+    default: 'start'
+  mode:
+    description: Cache mode (read-only, record, or telemetry-only).
+    required: false
+    default: 'read-only'
+  read-url:
+    description: Optional base HTTPS URL for verified remote cache reads (without platform suffix).
+    required: false
+    default: ''
+  public-key:
+    description: Optional trusted Ed25519 public key (PEM or base64) for verifying remote manifests.
+    required: false
+    default: ''
+  platform:
+    description: Target OS-arch cache partition (defaults to runner.os-runner.arch).
+    required: false
+    default: ''
+  job-label:
+    description: Optional job heading label for the metrics step summary.
+    required: false
+    default: ''
+  telemetry-enabled:
+    description: Whether telemetry-only fallback is enabled when remote cache hydration is unavailable ('true' or 'false').
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Validate nx-cache action input
+      if: inputs.action != 'start' && inputs.action != 'stop'
+      shell: bash
+      env:
+        INPUT_ACTION: ${{ inputs.action }}
+      run: |
+        echo "::error::Invalid nx-cache action '$INPUT_ACTION' (expected 'start' or 'stop')."
+        exit 1
+
+    - name: Start Nx loopback cache or telemetry
+      if: inputs.action == 'start'
+      shell: bash
+      env:
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_READ_URL: ${{ inputs.read-url }}
+        INPUT_PUBLIC_KEY: ${{ inputs.public-key }}
+        INPUT_PLATFORM: ${{ inputs.platform || format('{0}-{1}', runner.os, runner.arch) }}
+        INPUT_JOB_LABEL: ${{ inputs.job-label }}
+        INPUT_TELEMETRY_ENABLED: ${{ inputs.telemetry-enabled }}
+      run: |
+        set -euo pipefail
+
+        MODE="${INPUT_MODE:-read-only}"
+        PLATFORM="${INPUT_PLATFORM:-}"
+        JOB_LABEL="${INPUT_JOB_LABEL:-}"
+        TELEMETRY_ENABLED="${INPUT_TELEMETRY_ENABLED:-false}"
+        SERVER_SCRIPT="$GITHUB_ACTION_PATH/../../scripts/nx-cache/server.js"
+
+        make_cache_dir() {
+          local base=""
+          local dir=""
+          if [ -n "${RUNNER_TEMP:-}" ] && [ -d "$RUNNER_TEMP" ] && [ -w "$RUNNER_TEMP" ]; then
+            base="${RUNNER_TEMP%/}"
+          elif [ -n "${TMPDIR:-}" ] && [ -d "$TMPDIR" ] && [ -w "$TMPDIR" ]; then
+            base="${TMPDIR%/}"
+          else
+            base="/tmp"
+          fi
+          dir=$(mktemp -d "$base/fluent-nx-cache.XXXXXX" 2>/dev/null) || {
+            if [ "$base" != "/tmp" ]; then
+              dir=$(mktemp -d "/tmp/fluent-nx-cache.XXXXXX")
+            else
+              return 1
+            fi
+          }
+          chmod 700 "$dir"
+          printf '%s\n' "$dir"
+        }
+
+        validate_platform() {
+          node -e '
+            const platform = process.env.INPUT_PLATFORM || "";
+            if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(platform) || platform.includes("..")) {
+              process.exit(1);
+            }
+          '
+        }
+
+        normalize_read_url() {
+          node -e '
+            const raw = process.env.INPUT_READ_URL || "";
+            const platform = process.env.INPUT_PLATFORM || "";
+            if (!raw || /[\s\x00-\x1f\x7f]/.test(raw)) {
+              process.stderr.write("read-url must not be empty or contain whitespace or control characters");
+              process.exit(1);
+            }
+            let parsed;
+            try {
+              parsed = new URL(raw);
+            } catch {
+              process.stderr.write("read-url is not a valid URL");
+              process.exit(1);
+            }
+            const authorityMatch = raw.match(/^https:\/\/([^/?#]*)/i);
+            if (
+              parsed.protocol !== "https:" ||
+              !parsed.hostname ||
+              parsed.username ||
+              parsed.password ||
+              (authorityMatch && authorityMatch[1].includes("@")) ||
+              parsed.search ||
+              parsed.hash
+            ) {
+              process.stderr.write("read-url must be a credential-free https:// URL without query or fragment");
+              process.exit(1);
+            }
+            const base = parsed.href.replace(/\/+$/, "");
+            const suffix = "/" + platform;
+            const effective = base.endsWith(suffix) ? base : base + suffix;
+            process.stdout.write(effective);
+          '
+        }
+
+        validate_public_key() {
+          local validate_script="$GITHUB_ACTION_PATH/../../scripts/nx-cache/validate.js"
+          node -e '
+            const { parsePublicKey } = require(process.argv[1]);
+            const raw = process.env.INPUT_PUBLIC_KEY || "";
+            const key = parsePublicKey(raw);
+            process.stdout.write(key.export({ type: "spki", format: "pem" }).toString());
+          ' "$validate_script"
+        }
+
+        parse_port_file() {
+          node -e '
+            const fs = require("node:fs");
+            const raw = fs.readFileSync(process.argv[1], "utf8").trim();
+            if (!raw) process.exit(1);
+            let port;
+            if (/^\d+$/.test(raw)) {
+              port = Number(raw);
+            } else {
+              const obj = JSON.parse(raw);
+              if (typeof obj.port === "number" || /^\d+$/.test(String(obj.port ?? ""))) {
+                port = Number(obj.port);
+              } else if (typeof obj.url === "string") {
+                port = Number(new URL(obj.url).port);
+              }
+            }
+            if (!Number.isInteger(port) || port < 1 || port > 65535) process.exit(1);
+            process.stdout.write(String(port));
+          ' "$1" 2>/dev/null
+        }
+
+        check_health() {
+          local health_url="$1"
+          if command -v curl >/dev/null 2>&1; then
+            curl -sf --noproxy '*' --max-time 1 "$health_url" >/dev/null 2>&1
+          else
+            node -e '
+              fetch(process.argv[1], { signal: AbortSignal.timeout(1000) })
+                .then(res => process.exit(res.ok ? 0 : 1))
+                .catch(() => process.exit(1));
+            ' "$health_url" >/dev/null 2>&1
+          fi
+        }
+
+        enable_telemetry_only() {
+          local dir="${1:-}"
+          if [ -z "$dir" ]; then
+            dir=$(make_cache_dir)
+          fi
+          local telemetry_file="$dir/tasks.jsonl"
+          touch "$telemetry_file"
+          {
+            echo "FLUENT_NX_CACHE_DIR=$dir"
+            echo "FLUENT_NX_TELEMETRY_FILE=$telemetry_file"
+            echo "FLUENT_NX_CACHE_MODE=telemetry-only"
+            echo "FLUENT_NX_CACHE_STOPPED="
+            if [ -n "$JOB_LABEL" ]; then
+              echo "FLUENT_NX_CACHE_JOB_LABEL=$JOB_LABEL"
+            fi
+          } >> "$GITHUB_ENV"
+          echo "Nx cache running in telemetry-only mode (dir: $dir)."
+        }
+
+        stop_failed_server() {
+          local pid="$1"
+          if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+            kill -TERM "$pid" 2>/dev/null || true
+            for _ in $(seq 1 20); do
+              if ! kill -0 "$pid" 2>/dev/null; then
+                break
+              fi
+              sleep 0.1
+            done
+            if kill -0 "$pid" 2>/dev/null; then
+              kill -KILL "$pid" 2>/dev/null || true
+            fi
+          fi
+        }
+
+        if [ "$MODE" = "telemetry-only" ]; then
+          enable_telemetry_only
+          exit 0
+        fi
+
+        if [ "$MODE" != "read-only" ] && [ "$MODE" != "record" ]; then
+          echo "::warning::Unsupported nx-cache mode '$MODE'; cache disabled."
+          exit 0
+        fi
+
+        if ! validate_platform; then
+          if [ "$MODE" = "record" ]; then
+            echo "::error::Invalid nx-cache platform '$PLATFORM'."
+            exit 1
+          fi
+          echo "::warning::Invalid nx-cache platform '$PLATFORM'; disabling remote cache hydration."
+          if [ "$TELEMETRY_ENABLED" = "true" ]; then
+            enable_telemetry_only
+          fi
+          exit 0
+        fi
+
+        EFFECTIVE_READ_URL=""
+        VALIDATED_PUBLIC_KEY=""
+        HAS_READ_URL="false"
+        HAS_PUBLIC_KEY="false"
+        [ -n "${INPUT_READ_URL:-}" ] && HAS_READ_URL="true"
+        [ -n "${INPUT_PUBLIC_KEY:-}" ] && HAS_PUBLIC_KEY="true"
+
+        if [ "$MODE" = "read-only" ]; then
+          if [ "$HAS_READ_URL" != "true" ] || [ "$HAS_PUBLIC_KEY" != "true" ]; then
+            if [ "$HAS_READ_URL" = "true" ] || [ "$HAS_PUBLIC_KEY" = "true" ]; then
+              echo "::warning::Nx cache read-only mode requires both read-url and public-key; skipping loopback server."
+            fi
+            if [ "$TELEMETRY_ENABLED" = "true" ]; then
+              enable_telemetry_only
+            else
+              echo "Nx cache disabled (read-url/public-key not configured and telemetry disabled)."
+            fi
+            exit 0
+          fi
+
+          if ! EFFECTIVE_READ_URL=$(normalize_read_url 2>/dev/null) || ! VALIDATED_PUBLIC_KEY=$(validate_public_key 2>/dev/null); then
+            echo "::warning::Invalid nx-cache read-url or public-key; disabling remote cache hydration."
+            if [ "$TELEMETRY_ENABLED" = "true" ]; then
+              enable_telemetry_only
+            fi
+            exit 0
+          fi
+        else
+          # record mode works without read-url/public-key; enable read-through only when both are present and valid.
+          if [ "$HAS_READ_URL" = "true" ] && [ "$HAS_PUBLIC_KEY" = "true" ]; then
+            if ! EFFECTIVE_READ_URL=$(normalize_read_url 2>/dev/null) || ! VALIDATED_PUBLIC_KEY=$(validate_public_key 2>/dev/null); then
+              echo "::warning::Invalid nx-cache read-url or public-key in record mode; proceeding without read-through."
+              EFFECTIVE_READ_URL=""
+              VALIDATED_PUBLIC_KEY=""
+            fi
+          elif [ "$HAS_READ_URL" = "true" ] || [ "$HAS_PUBLIC_KEY" = "true" ]; then
+            echo "::warning::Partial read-through configuration in record mode (both read-url and public-key are required); proceeding without read-through."
+          fi
+        fi
+
+        dir=$(make_cache_dir)
+        port_file="$dir/port"
+        stats_file="$dir/stats.json"
+        telemetry_file="$dir/tasks.jsonl"
+        server_log="$dir/server.log"
+        touch "$telemetry_file"
+
+        server_args=(
+          "--mode=$MODE"
+          "--platform=$PLATFORM"
+          "--port-file=$port_file"
+          "--stats-file=$stats_file"
+        )
+
+        record_dir=""
+        if [ "$MODE" = "record" ]; then
+          record_dir="$dir/records"
+          mkdir -m 700 -p "$record_dir"
+          server_args+=("--record-dir=$record_dir")
+        fi
+
+        if [ -n "$EFFECTIVE_READ_URL" ] && [ -n "$VALIDATED_PUBLIC_KEY" ]; then
+          server_args+=("--read-url=$EFFECTIVE_READ_URL" "--public-key-env=FLUENT_NX_CACHE_PUBLIC_KEY")
+        fi
+
+        FLUENT_NX_CACHE_URL="" FLUENT_NX_CACHE_PUBLIC_KEY="$VALIDATED_PUBLIC_KEY" \
+          node "$SERVER_SCRIPT" "${server_args[@]}" </dev/null >"$server_log" 2>&1 &
+        pid=$!
+        disown "$pid" 2>/dev/null || true
+
+        ready="false"
+        port=""
+        health_url=""
+        for _ in $(seq 1 100); do
+          if ! kill -0 "$pid" 2>/dev/null; then
+            break
+          fi
+          if [ -z "$port" ] && [ -s "$port_file" ]; then
+            port=$(parse_port_file "$port_file" || true)
+          fi
+          if [ -n "$port" ]; then
+            health_url="http://127.0.0.1:$port/health"
+            if check_health "$health_url"; then
+              ready="true"
+              break
+            fi
+          fi
+          sleep 0.1
+        done
+
+        if [ "$ready" != "true" ]; then
+          stop_failed_server "$pid"
+          if [ -s "$server_log" ]; then
+            echo "Nx cache server log (tail):"
+            tail -n 20 "$server_log" || true
+          fi
+          if [ "$MODE" = "record" ]; then
+            echo "::error::Nx cache loopback server failed to become ready in record mode."
+            exit 1
+          fi
+          echo "::warning::Nx cache loopback server failed to become ready within 10s; falling back to local execution."
+          if [ "$TELEMETRY_ENABLED" = "true" ]; then
+            enable_telemetry_only "$dir"
+          fi
+          exit 0
+        fi
+
+        {
+          echo "NX_SELF_HOSTED_REMOTE_CACHE_SERVER=http://127.0.0.1:$port"
+          echo "NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN=loopback"
+          echo "FLUENT_NX_CACHE_HEALTH_URL=$health_url"
+          echo "FLUENT_NX_CACHE_DIR=$dir"
+          echo "FLUENT_NX_CACHE_PID=$pid"
+          echo "FLUENT_NX_CACHE_STATS_FILE=$stats_file"
+          echo "FLUENT_NX_CACHE_MODE=$MODE"
+          echo "FLUENT_NX_TELEMETRY_FILE=$telemetry_file"
+          echo "FLUENT_NX_CACHE_STOPPED="
+          if [ -n "$record_dir" ]; then
+            echo "FLUENT_NX_CACHE_RECORD_DIR=$record_dir"
+          fi
+          if [ -n "$JOB_LABEL" ]; then
+            echo "FLUENT_NX_CACHE_JOB_LABEL=$JOB_LABEL"
+          fi
+        } >> "$GITHUB_ENV"
+
+        echo "Nx cache loopback ready in $MODE mode on 127.0.0.1:$port (platform: $PLATFORM)."
+
+    - name: Stop Nx loopback cache and summarize metrics
+      if: inputs.action == 'stop'
+      shell: bash
+      env:
+        INPUT_JOB_LABEL: ${{ inputs.job-label }}
+      run: |
+        set -euo pipefail
+
+        if [ "${FLUENT_NX_CACHE_STOPPED:-}" = "true" ]; then
+          if [ -n "${GITHUB_ENV:-}" ]; then
+            {
+              echo "NX_SELF_HOSTED_REMOTE_CACHE_SERVER="
+              echo "NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN="
+              echo "FLUENT_NX_CACHE_HEALTH_URL="
+              echo "FLUENT_NX_CACHE_PID="
+              echo "FLUENT_NX_TELEMETRY_FILE="
+            } >> "$GITHUB_ENV"
+          fi
+          exit 0
+        fi
+
+        PID="${FLUENT_NX_CACHE_PID:-}"
+        DIR="${FLUENT_NX_CACHE_DIR:-}"
+        STATS_FILE="${FLUENT_NX_CACHE_STATS_FILE:-}"
+        TELEMETRY_FILE="${FLUENT_NX_TELEMETRY_FILE:-}"
+        CACHE_MODE="${FLUENT_NX_CACHE_MODE:-}"
+        JOB_LABEL="${INPUT_JOB_LABEL:-${FLUENT_NX_CACHE_JOB_LABEL:-}}"
+        METRICS_SCRIPT="$GITHUB_ACTION_PATH/../../scripts/nx-cache/metrics.js"
+
+        if [ -z "$STATS_FILE" ] && [ -n "$DIR" ] && [ -f "$DIR/stats.json" ]; then
+          STATS_FILE="$DIR/stats.json"
+        fi
+        if [ -z "$TELEMETRY_FILE" ] && [ -n "$DIR" ] && [ -f "$DIR/tasks.jsonl" ]; then
+          TELEMETRY_FILE="$DIR/tasks.jsonl"
+        fi
+
+        case "$PID" in
+          ''|*[!0-9]*) PID="" ;;
+        esac
+
+        if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
+          kill -TERM "$PID" 2>/dev/null || true
+          for _ in $(seq 1 50); do
+            if ! kill -0 "$PID" 2>/dev/null; then
+              break
+            fi
+            sleep 0.1
+          done
+          if kill -0 "$PID" 2>/dev/null; then
+            echo "::warning::Nx cache server (pid $PID) did not exit after SIGTERM; sending SIGKILL."
+            kill -KILL "$PID" 2>/dev/null || true
+            for _ in $(seq 1 10); do
+              if ! kill -0 "$PID" 2>/dev/null; then
+                break
+              fi
+              sleep 0.1
+            done
+          fi
+        fi
+
+        if [ -n "$TELEMETRY_FILE" ] && [ -f "$TELEMETRY_FILE" ] && [ -f "$METRICS_SCRIPT" ]; then
+          metrics_args=("--telemetry-file=$TELEMETRY_FILE")
+          if [ -n "$STATS_FILE" ] && [ -s "$STATS_FILE" ]; then
+            metrics_args+=("--stats-file=$STATS_FILE")
+          fi
+          if [ -n "$JOB_LABEL" ]; then
+            metrics_args+=("--job-label=$JOB_LABEL")
+          fi
+          if [ -n "$CACHE_MODE" ]; then
+            metrics_args+=("--mode=$CACHE_MODE")
+          fi
+
+          summary_before=0
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f "$GITHUB_STEP_SUMMARY" ]; then
+            summary_before=$(wc -c < "$GITHUB_STEP_SUMMARY" | tr -d ' ')
+          fi
+
+          metrics_out=""
+          metrics_out=$(node "$METRICS_SCRIPT" "${metrics_args[@]}" 2>&1) || true
+          if [ -n "$metrics_out" ]; then
+            printf '%s\n' "$metrics_out"
+          fi
+
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            summary_after=0
+            if [ -f "$GITHUB_STEP_SUMMARY" ]; then
+              summary_after=$(wc -c < "$GITHUB_STEP_SUMMARY" | tr -d ' ')
+            fi
+            if [ "$summary_after" -eq "$summary_before" ] && [ -n "$metrics_out" ]; then
+              case "$metrics_out" in
+                '##'*)
+                  printf '%s\n' "$metrics_out" >> "$GITHUB_STEP_SUMMARY" || true
+                  ;;
+              esac
+            fi
+          fi
+        fi
+
+        # Clear active proxy and telemetry env vars so subsequent steps cannot hit a stopped server.
+        # Keep FLUENT_NX_CACHE_DIR and FLUENT_NX_CACHE_RECORD_DIR (and files on disk) for record artifact upload.
+        if [ -n "${GITHUB_ENV:-}" ]; then
+          {
+            echo "NX_SELF_HOSTED_REMOTE_CACHE_SERVER="
+            echo "NX_SELF_HOSTED_REMOTE_CACHE_ACCESS_TOKEN="
+            echo "FLUENT_NX_CACHE_HEALTH_URL="
+            echo "FLUENT_NX_CACHE_PID="
+            echo "FLUENT_NX_TELEMETRY_FILE="
+            echo "FLUENT_NX_CACHE_STOPPED=true"
+          } >> "$GITHUB_ENV"
+        fi

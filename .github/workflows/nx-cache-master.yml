@@ -1,0 +1,408 @@
+name: Publish verified Nx cache
+on:
+  push:
+    branches: [master]
+  schedule:
+    # Nightly full sweep of eligible master cache targets
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      sweep_mode:
+        description: Project selection mode (full or affected)
+        required: false
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - affected
+      targets:
+        description: Comma-separated eligible Nx targets to record
+        required: false
+        default: 'build-js'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    name: Record cache candidates (${{ matrix.platform }})
+    if: >-
+      (
+        (github.event_name == 'push' || github.event_name == 'schedule') &&
+        github.repository_owner == 'microsoft' &&
+        vars.FLUENT_NX_CACHE_ENABLE_PUBLISH == 'true' &&
+        vars.FLUENT_NX_CACHE_WRITE_URL != ''
+      ) || (
+        github.event_name == 'workflow_dispatch' &&
+        vars.FLUENT_NX_CACHE_WRITE_URL != ''
+      )
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15-xlarge
+            platform: macOS-ARM64
+          - os: ubuntu-24.04
+            platform: Linux-X64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      CYPRESS_INSTALL_BINARY: '0'
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+      NX_DAEMON: 'false'
+      NX_PREFER_TS_NODE: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: '0'
+          CYPRESS_INSTALL_BINARY: '0'
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Start Nx cache recorder
+        uses: ./.github/actions/nx-cache
+        with:
+          action: start
+          mode: record
+          read-url: ${{ vars.FLUENT_NX_CACHE_READ_URL }}
+          public-key: ${{ vars.FLUENT_NX_CACHE_PUBLIC_KEY }}
+          platform: ${{ matrix.platform }}
+          job-label: record (${{ matrix.platform }})
+          telemetry-enabled: 'true'
+
+      - name: Select eligible projects for recording
+        id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          SWEEP_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.sweep_mode || (github.event_name == 'schedule' && 'full' || 'affected') }}
+          TARGETS_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.targets || 'build-js' }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          node - <<'EOF'
+          const { execFileSync } = require('node:child_process');
+          const { appendFileSync, writeFileSync } = require('node:fs');
+          const { join } = require('node:path');
+          const { loadPolicyManifest } = require('./.github/scripts/nx-cache/validate');
+
+          const manifest = loadPolicyManifest();
+          const platform = process.env.PLATFORM || '';
+          const eventName = process.env.EVENT_NAME || '';
+          const beforeSha = (process.env.BEFORE_SHA || '').trim();
+          const headSha = (process.env.HEAD_SHA || 'HEAD').trim();
+          const requestedSweep = (process.env.SWEEP_MODE || 'affected').trim();
+
+          const requestedTargets = [...new Set(
+            (process.env.TARGETS_INPUT || 'build-js')
+              .split(/[,\s]+/)
+              .map(t => t.trim())
+              .filter(Boolean),
+          )];
+          if (requestedTargets.length === 0) {
+            requestedTargets.push('build-js');
+          }
+
+          const eligibleByTarget = new Map();
+          for (const taskId of Object.keys(manifest.tasks)) {
+            const sep = taskId.lastIndexOf(':');
+            if (sep <= 0) continue;
+            const project = taskId.slice(0, sep);
+            const target = taskId.slice(sep + 1);
+            if (!eligibleByTarget.has(target)) {
+              eligibleByTarget.set(target, new Set());
+            }
+            eligibleByTarget.get(target).add(project);
+          }
+
+          for (const target of requestedTargets) {
+            if (!/^[A-Za-z0-9:_-]+$/.test(target)) {
+              throw new Error(`Invalid target name: ${target}`);
+            }
+            if (!eligibleByTarget.has(target)) {
+              throw new Error(
+                `Target "${target}" is not registered in policy-manifest.json (supported: ${[...eligibleByTarget.keys()].sort().join(', ')})`,
+              );
+            }
+          }
+
+          const GLOBAL_FILES = new Set([
+            'nx.json',
+            'package.json',
+            'yarn.lock',
+            '.github/scripts/nx-cache/policy-manifest.json',
+          ]);
+          const isGlobalInvalidator = file =>
+            GLOBAL_FILES.has(file) || file.startsWith('tools/workspace-plugin/');
+
+          let mode = 'full';
+          let reason = '';
+          let baseSha = '';
+
+          if (eventName === 'schedule') {
+            mode = 'full';
+            reason = 'scheduled full sweep';
+          } else if (eventName === 'workflow_dispatch' && requestedSweep === 'full') {
+            mode = 'full';
+            reason = 'workflow_dispatch sweep_mode=full';
+          } else {
+            let candidateBase = beforeSha;
+            if (!candidateBase && eventName === 'workflow_dispatch') {
+              try {
+                candidateBase = execFileSync('git', ['rev-parse', '--verify', 'HEAD~1^{commit}'], {
+                  encoding: 'utf8',
+                  stdio: ['ignore', 'pipe', 'ignore'],
+                }).trim();
+              } catch {
+                candidateBase = '';
+              }
+            }
+
+            if (!candidateBase || /^0+$/.test(candidateBase)) {
+              mode = 'full';
+              reason = 'base SHA missing or all zeros';
+            } else {
+              try {
+                execFileSync('git', ['cat-file', '-e', `${candidateBase}^{commit}`], { stdio: 'ignore' });
+                const changedFiles = execFileSync(
+                  'git',
+                  ['diff', '--name-only', candidateBase, headSha],
+                  { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+                )
+                  .split(/\r?\n/)
+                  .map(line => line.trim())
+                  .filter(Boolean);
+
+                const invalidator = changedFiles.find(isGlobalInvalidator);
+                if (invalidator) {
+                  mode = 'full';
+                  reason = `global cache invalidator changed (${invalidator})`;
+                } else {
+                  mode = 'affected';
+                  baseSha = candidateBase;
+                  reason = `affected diff ${candidateBase.slice(0, 12)}..${headSha.slice(0, 12)}`;
+                }
+              } catch {
+                mode = 'full';
+                reason = 'base SHA unreachable or git diff failed';
+              }
+            }
+          }
+
+          let affectedSet = null;
+          if (mode === 'affected') {
+            try {
+              const raw = execFileSync(
+                'yarn',
+                [
+                  'nx',
+                  'show',
+                  'projects',
+                  '--affected',
+                  `--base=${baseSha}`,
+                  `--head=${headSha}`,
+                  '--json',
+                  '--verbose=false',
+                ],
+                {
+                  encoding: 'utf8',
+                  maxBuffer: 16 * 1024 * 1024,
+                  env: { ...process.env, NX_VERBOSE_LOGGING: 'false' },
+                },
+              );
+              const affected = JSON.parse(raw);
+              if (!Array.isArray(affected)) {
+                throw new Error('Expected JSON array from nx show projects --affected');
+              }
+              affectedSet = new Set(affected);
+            } catch (err) {
+              console.log(`::warning::Affected project detection failed (${err.message}); falling back to full eligible set.`);
+              mode = 'full';
+              reason = 'affected query fallback';
+              affectedSet = null;
+            }
+          }
+
+          const plan = [];
+          let totalSelectedTasks = 0;
+          for (const target of requestedTargets) {
+            const eligible = [...eligibleByTarget.get(target)].sort();
+            const projects = affectedSet ? eligible.filter(project => affectedSet.has(project)) : eligible;
+            if (projects.length > 0) {
+              plan.push({ target, projects });
+              totalSelectedTasks += projects.length;
+            }
+          }
+
+          const planFile = join(process.env.FLUENT_NX_CACHE_DIR, 'record-plan.json');
+          writeFileSync(planFile, JSON.stringify(plan, null, 2) + '\n', { mode: 0o600 });
+
+          console.log(
+            JSON.stringify({
+              platform,
+              targets: requestedTargets,
+              mode,
+              reason,
+              plan: plan.map(entry => ({ target: entry.target, projectCount: entry.projects.length })),
+              selectedTaskCount: totalSelectedTasks,
+            }),
+          );
+
+          const out = process.env.GITHUB_OUTPUT;
+          if (out) {
+            appendFileSync(out, `mode=${mode}\n`);
+            appendFileSync(out, `targets=${requestedTargets.join(',')}\n`);
+            appendFileSync(out, `plan_file=${planFile}\n`);
+            appendFileSync(out, `count=${totalSelectedTasks}\n`);
+          }
+          EOF
+
+      - name: Record eligible cache candidates
+        if: steps.select.outputs.count != '0'
+        env:
+          PLAN_FILE: ${{ steps.select.outputs.plan_file }}
+        run: |
+          node - <<'EOF'
+          const { execFileSync } = require('node:child_process');
+          const { readFileSync } = require('node:fs');
+
+          const plan = JSON.parse(readFileSync(process.env.PLAN_FILE, 'utf8'));
+          for (const { target, projects } of plan) {
+            if (!Array.isArray(projects) || projects.length === 0) continue;
+            console.log(`Recording target "${target}" for ${projects.length} eligible projects...`);
+            execFileSync(
+              'yarn',
+              ['nx', 'run-many', '-t', target, `--projects=${projects.join(',')}`, '--parallel=4', '--nxBail'],
+              { stdio: 'inherit' },
+            );
+          }
+          EOF
+
+      - name: Stop Nx cache recorder
+        if: always()
+        uses: ./.github/actions/nx-cache
+        with:
+          action: stop
+          job-label: record (${{ matrix.platform }})
+
+      - name: Filter and stage eligible cache candidates
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          SELECTED_COUNT: ${{ steps.select.outputs.count }}
+        run: |
+          set -euo pipefail
+          STAGE_DIR="$FLUENT_NX_CACHE_DIR/staged"
+          TELEMETRY_FILE="$FLUENT_NX_CACHE_DIR/tasks.jsonl"
+          mkdir -m 700 -p "$STAGE_DIR"
+          stage_args=(
+            "--stage-filter"
+            "--record-dir=$FLUENT_NX_CACHE_RECORD_DIR"
+            "--telemetry-file=$TELEMETRY_FILE"
+            "--out-dir=$STAGE_DIR"
+            "--platform=$PLATFORM"
+          )
+          if [ "${SELECTED_COUNT:-0}" != "0" ]; then
+            stage_args+=("--require-telemetry")
+          fi
+          node .github/scripts/nx-cache/publish.js "${stage_args[@]}"
+          if [ ! -f "$STAGE_DIR/tasks.jsonl" ] && [ -f "$TELEMETRY_FILE" ]; then
+            cp "$TELEMETRY_FILE" "$STAGE_DIR/tasks.jsonl"
+          fi
+          echo "FLUENT_NX_CACHE_STAGE_DIR=$STAGE_DIR" >> "$GITHUB_ENV"
+
+      - name: Upload filtered cache candidates
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: nx-candidates-${{ matrix.platform }}
+          path: ${{ env.FLUENT_NX_CACHE_STAGE_DIR }}
+          if-no-files-found: ignore
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    name: Publish cache candidates (${{ matrix.platform }})
+    needs: [record]
+    if: >-
+      github.ref == 'refs/heads/master' && (
+        (
+          (github.event_name == 'push' || github.event_name == 'schedule') &&
+          github.repository_owner == 'microsoft' &&
+          vars.FLUENT_NX_CACHE_ENABLE_PUBLISH == 'true' &&
+          vars.FLUENT_NX_CACHE_WRITE_URL != ''
+        ) || (
+          github.event_name == 'workflow_dispatch' &&
+          vars.FLUENT_NX_CACHE_WRITE_URL != ''
+        )
+      )
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: nx-cache-publish
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS-ARM64
+          - platform: Linux-X64
+    steps:
+      # Sparse checkout only trusted publisher scripts and policy manifest from master.
+      # Zero yarn install, zero Nx execution; keep downloaded artifacts outside workspace.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts/nx-cache
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Download filtered cache candidates
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nx-candidates-${{ matrix.platform }}
+          path: ${{ runner.temp }}/nx-candidates/${{ matrix.platform }}
+
+      - name: Validate, sign and publish immutable cache objects
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          WRITE_URL: ${{ vars.FLUENT_NX_CACHE_WRITE_URL }}
+          CANDIDATES_DIR: ${{ runner.temp }}/nx-candidates/${{ matrix.platform }}
+          FLUENT_NX_CACHE_SIGNING_KEY: ${{ secrets.FLUENT_NX_CACHE_SIGNING_KEY }}
+          FLUENT_NX_CACHE_WRITE_TOKEN: ${{ secrets.FLUENT_NX_CACHE_WRITE_TOKEN }}
+        run: |
+          set -euo pipefail
+          while [[ "$WRITE_URL" == */ ]]; do
+            WRITE_URL="${WRITE_URL%/}"
+          done
+          EFFECTIVE_WRITE_URL="$WRITE_URL"
+          if [[ "$EFFECTIVE_WRITE_URL" != *"/$PLATFORM" ]]; then
+            EFFECTIVE_WRITE_URL="$EFFECTIVE_WRITE_URL/$PLATFORM"
+          fi
+          publish_args=(
+            "--record-dir=$CANDIDATES_DIR"
+            "--telemetry-file=$CANDIDATES_DIR/tasks.jsonl"
+            "--write-url=$EFFECTIVE_WRITE_URL"
+            "--signing-key-env=FLUENT_NX_CACHE_SIGNING_KEY"
+            "--platform=$PLATFORM"
+          )
+          if [ -n "${FLUENT_NX_CACHE_WRITE_TOKEN:-}" ]; then
+            publish_args+=("--write-token-env=FLUENT_NX_CACHE_WRITE_TOKEN")
+          fi
+          node .github/scripts/nx-cache/publish.js "${publish_args[@]}"

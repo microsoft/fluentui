@@ -36,6 +36,10 @@ const projects = browsers.flatMap(browser =>
 
 export default defineConfig({
   ...defaultConfig,
+  // Override @microsoft/fast-test-harness's `fullyParallel: !CI` so large spec
+  // files (text-input, textarea) run across workers and Playwright shards at
+  // the test level instead of serializing per file on one worker.
+  fullyParallel: true,
   projects,
   reporter: CI ? 'github' : 'list',
   testMatch: 'src/**/*.spec.ts',
