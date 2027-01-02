@@ -1,0 +1,64 @@
+name: Nx loopback cache
+description: Start a verified Nx cache adapter, or stop it and summarize the run.
+inputs:
+  operation:
+    description: Call start before Nx and stop in an always() step afterwards.
+    default: start
+  mode:
+    description: read-only for consumers, record for credential-free master builds.
+    default: read-only
+  remote-base-url:
+    description: Optional public object base URL, partitioned by OS and architecture.
+    default: ''
+  public-key:
+    description: Trusted Ed25519 public key (PEM). Required for remote hits.
+    default: ''
+runs:
+  using: composite
+  steps:
+    - if: inputs.operation == 'start'
+      shell: bash
+      env:
+        FLUENT_NX_CACHE_MODE: ${{ inputs.mode }}
+        FLUENT_NX_CACHE_URL: ${{ inputs.remote-base-url }}
+        FLUENT_NX_CACHE_PUBLIC_KEY: ${{ inputs.public-key }}
+      run: |
+        set -eu
+        dir="$RUNNER_TEMP/nx-cache-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+        mkdir -m 700 "$dir"
+        export FLUENT_NX_CACHE_DIR="$dir"
+        touch "$dir/tasks.jsonl"
+        node "$GITHUB_ACTION_PATH/../../scripts/nx-cache/server.js" >"$dir/events.jsonl" 2>&1 &
+        pid=$!
+        for i in {1..100}; do
+          if [[ -s "$dir/ready.json" ]]; then
+            url=$(node -p "require(process.argv[1]).url" "$dir/ready.json")
+            {
+              echo "NX_SELF_HOSTED_REMOTE_CACHE_SERVER=$url"
+              echo "FLUENT_NX_CACHE_DIR=$dir"
+              echo "FLUENT_NX_TELEMETRY_FILE=$dir/tasks.jsonl"
+              echo "FLUENT_NX_CACHE_PID=$pid"
+            } >> "$GITHUB_ENV"
+            exit 0
+          fi
+          kill -0 "$pid" || exit 1
+          sleep 0.1
+        done
+        kill "$pid"
+        exit 1
+    - if: inputs.operation == 'stop'
+      shell: bash
+      run: |
+        set -eu
+        if [[ -z "${FLUENT_NX_CACHE_PID:-}" ]]; then exit 0; fi
+        kill -TERM "$FLUENT_NX_CACHE_PID"
+        for i in {1..100}; do
+          if [[ -s "$FLUENT_NX_CACHE_DIR/stats.json" ]]; then
+            node "$GITHUB_ACTION_PATH/../../scripts/nx-cache/metrics.js"
+            echo 'NX_SELF_HOSTED_REMOTE_CACHE_SERVER=' >> "$GITHUB_ENV"
+            echo 'FLUENT_NX_TELEMETRY_FILE=' >> "$GITHUB_ENV"
+            exit 0
+          fi
+          sleep 0.1
+        done
+        exit 1
