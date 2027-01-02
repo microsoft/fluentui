@@ -1,4 +1,5 @@
 import { resetIdsForTests } from '@fluentui/react-utilities';
+import { MotionRefForwarder, useMotionForwardedRef } from '@fluentui/react-motion';
 import * as React from 'react';
 import { PopoverSurface } from './PopoverSurface';
 import { render, fireEvent } from '@testing-library/react';
@@ -109,5 +110,26 @@ describe('PopoverSurface', () => {
     const surface = getByTestId(testid);
     expect(surface.textContent).toBe('Content');
     expect(surface.firstElementChild).not.toBeNull();
+  });
+
+  it('does not leak MotionRefForwarder context to nested children', () => {
+    const surfaceMotionRef = React.createRef<HTMLDivElement>();
+    let childForwardedRef: React.Ref<HTMLElement> | undefined;
+
+    const NestedChild = () => {
+      childForwardedRef = useMotionForwardedRef();
+      return <div data-testid="nested-child" ref={childForwardedRef as React.Ref<HTMLDivElement>} />;
+    };
+
+    const { getByTestId } = render(
+      <MotionRefForwarder ref={surfaceMotionRef}>
+        <PopoverSurface {...props}>
+          <NestedChild />
+        </PopoverSurface>
+      </MotionRefForwarder>,
+    );
+
+    expect(surfaceMotionRef.current).toBe(getByTestId(testid));
+    expect(childForwardedRef).toBeUndefined();
   });
 });

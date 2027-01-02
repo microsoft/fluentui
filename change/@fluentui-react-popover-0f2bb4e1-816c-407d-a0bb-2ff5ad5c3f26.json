@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "fix: reset MotionRefForwarder context in renderPopoverSurface to prevent nested motion components from capturing Popover's motion ref",
+  "packageName": "@fluentui/react-popover",
+  "email": "jankozhang@microsoft.com",
+  "dependentChangeType": "patch"
+}

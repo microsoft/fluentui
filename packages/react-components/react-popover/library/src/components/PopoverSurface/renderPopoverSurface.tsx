@@ -2,6 +2,7 @@
 /** @jsxImportSource @fluentui/react-jsx-runtime */
 import { assertSlots } from '@fluentui/react-utilities';
 import type { JSXElement } from '@fluentui/react-utilities';
+import { MotionRefForwarderReset } from '@fluentui/react-motion';
 import { Portal } from '@fluentui/react-portal';
 import type { PopoverSurfaceSlots, PopoverSurfaceState } from './PopoverSurface.types';
 
@@ -19,13 +20,17 @@ export const renderPopoverSurface_unstable = (state: PopoverSurfaceState): JSXEl
     (children === undefined || children === null) &&
     !state.withArrow;
 
-  const surface = htmlOnly ? (
-    <state.root />
-  ) : (
-    <state.root>
-      {state.withArrow && <div ref={state.arrowRef} className={state.arrowClassName} />}
-      {children}
-    </state.root>
+  const surface = (
+    <MotionRefForwarderReset>
+      {htmlOnly ? (
+        <state.root />
+      ) : (
+        <state.root>
+          {state.withArrow && <div ref={state.arrowRef} className={state.arrowClassName} />}
+          {children}
+        </state.root>
+      )}
+    </MotionRefForwarderReset>
   );
 
   if (state.inline) {
