@@ -478,6 +478,7 @@ export const VerticalBarChart: React.FunctionComponent<VerticalBarChartProps> = 
       updatePosition(mouseEvent.clientX, mouseEvent.clientY);
       setPopoverOpen(_noLegendHighlighted() || _legendHighlighted(point.legend));
       setDataForHoverCard(point.y);
+      setYCalloutValue(point.yAxisCalloutData);
       setCalloutLegend(point.legend!);
       setColor(point.color || color);
       // To display callout value, if no callout value given, taking given point.x value as a string.

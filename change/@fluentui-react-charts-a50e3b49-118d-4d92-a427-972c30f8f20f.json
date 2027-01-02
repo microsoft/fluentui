@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "Fix vertical bar chart callout values when hovering after focusing a bar.",
+  "packageName": "@fluentui/react-charts",
+  "email": "Hellbringer.Online@gmail.com"
+}
