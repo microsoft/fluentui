@@ -26,8 +26,38 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          fetch-depth: 0
           fetch-tags: false
           filter: blob:none
+
+      - name: Detect whether suite generate-api verification is needed
+        id: suite_api
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          run_suite_api=false
+          if [ "$EVENT_NAME" != "pull_request" ] || [ -z "$PR_BASE_SHA" ]; then
+            run_suite_api=true
+          elif ! changed_files=$(git diff --name-only "${PR_BASE_SHA}...HEAD" 2>/dev/null); then
+            run_suite_api=true
+          else
+            while IFS= read -r file; do
+              file=${file%$'\r'}
+              case "$file" in
+                tools/workspace-plugin/src/executors/generate-api/* | \
+                tools/workspace-plugin/src/generators/prepare-initial-release/* | \
+                packages/react-components/react-components/config/api-extractor.json)
+                  run_suite_api=true
+                  break
+                  ;;
+              esac
+            done <<< "$changed_files"
+          fi
+          echo "run_suite_api=$run_suite_api" >> "$GITHUB_OUTPUT"
+          echo "run_suite_api=$run_suite_api"
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -57,7 +87,18 @@ jobs:
       - run: yarn nx g @fluentui/workspace-plugin:cypress-component-configuration --project hello-world-preview --no-interactive
       - run: yarn nx g @fluentui/workspace-plugin:bundle-size-configuration --project hello-world-preview --no-interactive
       - run: yarn nx g @fluentui/workspace-plugin:prepare-initial-release --project hello-world-preview --phase=preview --no-interactive
-      - run: yarn nx g @fluentui/workspace-plugin:prepare-initial-release --project hello-world-preview --phase=stable --no-interactive
+      - name: Promote hello-world-preview to stable (full suite generate-api)
+        if: steps.suite_api.outputs.run_suite_api == 'true'
+        run: yarn nx g @fluentui/workspace-plugin:prepare-initial-release --project hello-world-preview --phase=stable --no-interactive
+      - name: Promote hello-world-preview to stable (skip suite generate-api, verify hello-world:generate-api & suite exports)
+        if: steps.suite_api.outputs.run_suite_api != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          yarn nx g @fluentui/workspace-plugin:prepare-initial-release --project hello-world-preview --phase=stable --skip-generate-api --no-interactive
+          yarn nx run hello-world:generate-api
+          grep -Fq '@fluentui/hello-world' packages/react-components/react-components/src/index.ts
+          grep -Fq '"@fluentui/hello-world"' packages/react-components/react-components/package.json
       - run: yarn nx g @nx/workspace:remove --project hello-world --forceRemove --no-interactive
       - run: yarn nx g @nx/workspace:remove --project hello-world-stories --forceRemove --no-interactive
       - run: yarn nx g @fluentui/workspace-plugin:tsconfig-base-all --no-interactive

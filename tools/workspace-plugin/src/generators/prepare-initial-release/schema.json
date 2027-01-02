@@ -37,6 +37,11 @@
           }
         ]
       }
+    },
+    "skipGenerateApi": {
+      "type": "boolean",
+      "default": false,
+      "description": "Skip running react-components:generate-api during the stable promotion post-task"
     }
   },
   "required": ["project", "phase"]

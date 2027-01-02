@@ -62,6 +62,7 @@ function normalizeOptions(tree: Tree, options: ReleasePackageGeneratorSchema) {
 
   return {
     ...options,
+    skipGenerateApi: options.skipGenerateApi ?? false,
     ...project,
     ...names(options.project),
     npmPackageName: `@${project.workspaceConfig.npmScope}/${project.projectConfig.name}`,
@@ -241,7 +242,9 @@ async function stableRelease(tree: Tree, options: NormalizedSchema & { isSplitPr
       message: `feat: add ${newPackage.npmName} to suite`,
       changeType: 'minor',
     });
-    generateApiMarkdownTask(tree, suiteProjectName);
+    if (!options.skipGenerateApi) {
+      generateApiMarkdownTask(tree, suiteProjectName);
+    }
   };
 
   async function updateProjectsThatUsedPreviewPackage() {
