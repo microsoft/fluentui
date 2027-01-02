@@ -64,6 +64,7 @@ describe(`type-check-plugin`, () => {
                       "^production",
                       "{projectRoot}/tsconfig.json",
                       "{projectRoot}/tsconfig*.json",
+                      "{workspaceRoot}/tsconfig.base.json",
                       Object {
                         "externalDependencies": Array [
                           "typescript",
@@ -146,5 +147,16 @@ describe(`type-check-plugin`, () => {
       results[0][1].projects?.['packages/react-components/babel-preset-storybook-full-source']?.targets?.['type-check'];
 
     expect(typeCheck?.dependsOn).toEqual(['build', '^build']);
+  });
+
+  it('should include the extended root tsconfig variant in inputs', async () => {
+    await tempFs.createFiles({
+      'proj/tsconfig.json': JSON.stringify({ extends: '../tsconfig.base.all.json' }),
+    });
+    const results = await createNodesFunction(['proj/tsconfig.json'], { targetName: 'type-check' }, context);
+    const typeCheck = results[0][1].projects?.proj?.targets?.['type-check'];
+
+    expect(typeCheck?.inputs).toContain('{workspaceRoot}/tsconfig.base.all.json');
+    expect(typeCheck?.inputs).not.toContain('{workspaceRoot}/tsconfig.base.json');
   });
 });

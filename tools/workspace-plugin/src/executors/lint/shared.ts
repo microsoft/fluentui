@@ -455,32 +455,26 @@ export function partitionEslintResultsByTask(
       prefixSet.add(lexicalPrefix);
       prefixSet.add(tryRealpath(lexicalPrefix));
     }
-    return { taskId: task.taskId, absProjectRoot, prefixes: Array.from(prefixSet) };
+    return { taskId: task.taskId, prefixes: Array.from(prefixSet) };
   });
 
-  // Match deepest project root first in case one project root ever nests inside another,
-  // while delivering results to all matching tasks that share that deepest project root
-  // (for example, `proj:lint` and `proj:lint-strict` targeting the same paths).
-  taskMatchers.sort((a, b) => b.absProjectRoot.length - a.absProjectRoot.length);
-
+  // Attribute each file's diagnostics to every task whose lint targets include that file
+  // (e.g. sibling targets on the same project or a nested project inside a parent's lint target).
   for (const result of eslintResults) {
     const absFile = resolve(result.filePath);
     const canonicalFile = tryRealpath(absFile);
     const candidateFiles = canonicalFile === absFile ? [absFile] : [absFile, canonicalFile];
-    let matchedRootLength: number | null = null;
+    let matchedAny = false;
     for (const matcher of taskMatchers) {
-      if (matchedRootLength !== null && matcher.absProjectRoot.length < matchedRootLength) {
-        break;
-      }
       const matched = matcher.prefixes.some(prefix =>
         candidateFiles.some(file => file === prefix || file.startsWith(prefix + sep)),
       );
       if (matched) {
         byTask.get(matcher.taskId)!.push(result);
-        matchedRootLength = matcher.absProjectRoot.length;
+        matchedAny = true;
       }
     }
-    if (matchedRootLength === null) {
+    if (!matchedAny) {
       unassigned.push(result);
     }
   }
