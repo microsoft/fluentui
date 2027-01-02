@@ -1,0 +1,7 @@
+{
+  "type": "none",
+  "comment": "chore: scope root tsconfig.base input to project build target",
+  "packageName": "@fluentui/react-migration-v0-v9",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "none"
+}

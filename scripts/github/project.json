@@ -9,6 +9,7 @@
         "default",
         "^production",
         "{workspaceRoot}/jest.preset.js",
+        "{workspaceRoot}/.github/scripts/merge-vr-screenshots.js",
         "{workspaceRoot}/.github/workflows/create-experimental-branch.yml"
       ]
     }
