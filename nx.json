@@ -179,7 +179,7 @@
       "cache": true
     },
     "test-rit--*--prepare": {
-      "dependsOn": ["^build"]
+      "dependsOn": []
     },
     "@nx/jest:jest": {
       "inputs": [

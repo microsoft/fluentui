@@ -397,7 +397,9 @@ jobs:
             tmp/rit/react-${{ matrix.react-version }}/package.json
             tmp/rit/react-${{ matrix.react-version }}/yarn.lock
             tmp/rit/react-${{ matrix.react-version }}/.yarnrc.yml
-          key: rit-deps-${{ runner.os }}-${{ runner.arch }}-node22-react${{ matrix.react-version }}-${{ hashFiles('tools/react-integration-tester/src/files/**', 'tools/react-integration-tester/src/setup.ts', 'tools/react-integration-tester/src/shared.ts') }}
+          key: rit-deps-${{ runner.os }}-${{ runner.arch }}-node22-react${{ matrix.react-version }}-${{ hashFiles(format('tools/react-integration-tester/src/files/react-{0}.json.template', matrix.react-version), 'tools/react-integration-tester/package.json') }}
+          restore-keys: |
+            rit-deps-${{ runner.os }}-${{ runner.arch }}-node22-react${{ matrix.react-version }}-
 
       - name: Install RIT dependencies (React ${{ matrix.react-version }})
         if: (steps.affected_rit.outputs.has_e2e == 'true' || steps.affected_rit.outputs.has_test == 'true') && steps.rit-cache.outputs.cache-hit != 'true'
@@ -414,7 +416,7 @@ jobs:
         env:
           SHARD_PROJECTS: ${{ steps.affected_rit.outputs.e2e_projects }}
         run: |
-          yarn nx run-many -t test-rit--${{ matrix.react-version }}--e2e --projects="$SHARD_PROJECTS"
+          yarn nx run-many -t test-rit--${{ matrix.react-version }}--e2e --projects="$SHARD_PROJECTS" --parallel=2
 
       - name: Upload E2E failure artifacts if exist
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

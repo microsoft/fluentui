@@ -568,6 +568,7 @@ describe(`workspace-plugin`, () => {
             "command": "rit --project-id ci --react 17 --run type-check --verbose",
             "dependsOn": Array [
               "react-integration-testing--17--prepare",
+              "^build",
             ],
             "inputs": Array [
               "default",
@@ -692,6 +693,11 @@ describe(`workspace-plugin`, () => {
         expect(targets['react-integration-testing--17--e2e'].command).toMatchInlineSnapshot(
           `"rit --project-id ci --react 17 --run e2e --verbose"`,
         );
+        expect(targets['react-integration-testing--17--e2e'].dependsOn).toEqual([
+          'react-integration-testing--17--prepare',
+          { target: 'build', projects: ['scripts-cypress'] },
+        ]);
+        expect(targets['react-integration-testing--17--e2e'].parallelism).toBe(true);
         expect(targets['react-integration-testing--17--prepare']).toBeDefined();
       });
       it(`should --run test within targets for projects which have jest config`, async () => {
@@ -718,7 +724,55 @@ describe(`workspace-plugin`, () => {
         expect(targets['react-integration-testing--17--test'].command).toMatchInlineSnapshot(
           `"rit --project-id ci --react 17 --run test --verbose"`,
         );
+        expect(targets['react-integration-testing--17--test'].dependsOn).toEqual([
+          'react-integration-testing--17--prepare',
+        ]);
         expect(targets['react-integration-testing--17--prepare']).toBeDefined();
+      });
+      it(`should propagate explicit test.dependsOn and preserve ^build for v8 RIT test targets`, async () => {
+        await tempFs.createFiles({
+          'proj-custom/library/project.json': serializeJson({
+            root: 'proj-custom/library',
+            name: 'proj-custom',
+            projectType: 'library',
+            tags: ['vNext'],
+            targets: {
+              test: {
+                dependsOn: [{ projects: 'a11y-testing', target: 'build' }],
+              },
+            },
+          } satisfies ProjectConfiguration),
+          'proj-custom/library/package.json': serializeJson({
+            name: '@proj/proj-custom',
+            private: true,
+          } satisfies Partial<PackageJson>),
+          'proj-custom/library/jest.config.js': `module.exports = {};`,
+          'proj-v8/project.json': serializeJson({
+            root: 'proj-v8',
+            name: 'proj-v8',
+            projectType: 'library',
+            tags: ['v8'],
+          } satisfies ProjectConfiguration),
+          'proj-v8/package.json': serializeJson({
+            name: '@proj/proj-v8',
+            private: true,
+          } satisfies Partial<PackageJson>),
+          'proj-v8/jest.config.js': `module.exports = {};`,
+        });
+
+        const results = await createNodesFunction(
+          ['proj-custom/library/project.json', 'proj-v8/project.json'],
+          options,
+          context,
+        );
+
+        expect(getTargets(results, 'proj-custom/library')!['react-integration-testing--17--test'].dependsOn).toEqual([
+          'react-integration-testing--17--prepare',
+          { projects: 'a11y-testing', target: 'build' },
+        ]);
+        expect(results[1][1].projects?.['proj-v8']?.targets?.['react-integration-testing--17--test'].dependsOn).toEqual(
+          ['react-integration-testing--17--prepare', '^build'],
+        );
       });
       it(`should create the targets name based on user provided options `, async () => {
         await tempFs.createFiles({
