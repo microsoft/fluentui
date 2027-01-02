@@ -607,6 +607,36 @@ describe('Lint Batch Executor', () => {
     expect(evaluateTaskEslintResults(root, strictTask, bucketed.get('pkg-a:lint-strict')!).success).toBe(false);
   });
 
+  it('attributes nested child diagnostics to both the child and enclosing parent lint tasks', () => {
+    const parentTask: BatchTaskDescriptor = {
+      taskId: 'parent:lint',
+      projectName: 'parent',
+      projectRoot: 'packages/react-components/parent',
+      options: {},
+      fileCount: 1,
+    };
+    const childTask: BatchTaskDescriptor = {
+      taskId: 'child:lint',
+      projectName: 'child',
+      projectRoot: 'packages/react-components/parent/src/child',
+      options: {},
+      fileCount: 1,
+    };
+    const childErrorFile = {
+      filePath: join(root, 'packages/react-components/parent/src/child/src/index.ts'),
+      messages: [{ ruleId: 'no-undef', severity: 2 as const, message: 'boom', line: 1, column: 1 }],
+      errorCount: 1,
+      fatalErrorCount: 0,
+      warningCount: 0,
+    };
+
+    const bucketed = bucketEslintResultsByTask(root, [parentTask, childTask], [childErrorFile]);
+    expect(bucketed.get('child:lint')).toEqual([childErrorFile]);
+    expect(bucketed.get('parent:lint')).toEqual([childErrorFile]);
+    expect(evaluateTaskEslintResults(root, childTask, bucketed.get('child:lint')!).success).toBe(false);
+    expect(evaluateTaskEslintResults(root, parentTask, bucketed.get('parent:lint')!).success).toBe(false);
+  });
+
   it('attributes lint failures under a symlinked workspace root using canonical file paths', async () => {
     const symlinkRoot = `${root}-link`;
     symlinkSync(root, symlinkRoot, 'dir');

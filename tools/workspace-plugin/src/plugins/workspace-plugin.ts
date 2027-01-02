@@ -20,7 +20,7 @@ import { type PackageJson } from '../types';
 import { assetGlobsToFiles } from '../executors/build/lib/assets';
 import { type BuildExecutorSchema } from '../executors/build/schema';
 
-import { assertProjectExists, projectConfigGlob } from './shared';
+import { assertProjectExists, projectConfigGlob, resolveRootTsconfigInput } from './shared';
 import { buildCleanTarget } from './clean-plugin';
 import { buildFormatTarget } from './format-plugin';
 import { buildTypeCheckTarget } from './type-check-plugin';
@@ -496,28 +496,6 @@ function resolveExportSubpathsOption(config: TaskBuilderConfig): {
   const value = config.projectJSON.targets?.['generate-api']?.options?.exportSubpaths;
   const enabled = value === true || (typeof value === 'object' && value !== null);
   return { value, enabled };
-}
-
-function resolveRootTsconfigInput(projectRoot: string, workspaceRoot: string): string {
-  const absProjectRoot = join(workspaceRoot, projectRoot);
-  for (const fileName of ['tsconfig.lib.json', 'tsconfig.json']) {
-    const tsconfigPath = join(absProjectRoot, fileName);
-    if (!existsSync(tsconfigPath)) {
-      continue;
-    }
-    try {
-      const parsed = readJsonFile<{ extends?: string }>(tsconfigPath);
-      const extended = typeof parsed.extends === 'string' ? parsed.extends : '';
-      const match = extended.match(/(?:^|[/\\])(tsconfig\.base[^/\\]*\.json)$/);
-      if (match) {
-        return `{workspaceRoot}/${match[1]}`;
-      }
-    } catch {
-      // Fall through to default root tsconfig input.
-    }
-  }
-
-  return '{workspaceRoot}/tsconfig.base.json';
 }
 
 function buildGenerateApiTarget(
