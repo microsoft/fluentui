@@ -15,7 +15,8 @@
       ]
     },
     "bundle": {
-      "dependsOn": ["build", "^build"]
+      "dependsOn": ["build", "^build"],
+      "outputs": ["{projectRoot}/dist/demo"]
     }
   }
 }
