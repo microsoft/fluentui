@@ -1034,6 +1034,7 @@ describe(`workspace-plugin`, () => {
                         "^production",
                         "{projectRoot}/tsconfig.json",
                         "{projectRoot}/tsconfig*.json",
+                        "{workspaceRoot}/tsconfig.base.json",
                         Object {
                           "externalDependencies": Array [
                             "typescript",
