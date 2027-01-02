@@ -71,6 +71,129 @@ describe('merge-vr-screenshots', () => {
     rmSync(tempRoot, { recursive: true, force: true });
   });
 
+  describe('planned PR partitions', () => {
+    const projects = [
+      'vr-tests-react-components',
+      'vr-tests-react-components',
+      'vr-tests-react-components',
+      'vr-tests-react-components',
+      'vr-tests',
+      'vr-tests-web-components',
+    ];
+
+    function fixture(partitionIndex: number): ShardFixture {
+      const project = projects[partitionIndex];
+      return {
+        name: `vrscreenshot-shard-${partitionIndex}`,
+        partitionIndex,
+        totalPartitions: 6,
+        expectedProjects: [project],
+        filesByProject: { [project]: { [`screenshot-${partitionIndex}.png`]: 'image' } },
+      };
+    }
+
+    function merge(...indices: number[]) {
+      const plannedPartitions = Object.fromEntries(indices.map(index => [index, [projects[index]]]));
+      return mergeVrScreenshots({ shardsDir, outputDir, plannedPartitions });
+    }
+
+    it.each([[5], [4], [0, 1, 2, 3], [0, 1, 2, 3, 5], [4, 5]].map(indices => ({ indices })))(
+      'preserves the original partition IDs for $indices',
+      ({ indices }) => {
+        for (const index of indices) {
+          writeShardFixture(shardsDir, fixture(index));
+        }
+        const result = merge(...indices);
+        expect(result.totalFiles).toBe(indices.length);
+        expect(Object.keys(result.report).sort()).toEqual([...new Set(indices.map(index => projects[index]))].sort());
+      },
+    );
+
+    it('writes an empty report without requiring a download or retaining prior output', () => {
+      rmSync(shardsDir, { recursive: true });
+      mkdirSync(outputDir);
+      writeFileSync(join(outputDir, 'stale.png'), 'stale');
+      expect(merge().totalFiles).toBe(0);
+      expect(readFileSync(join(outputDir, 'screenshots-report.json'), 'utf8')).toBe('{}');
+      expect(existsSync(join(outputDir, 'stale.png'))).toBe(false);
+      expect(() => merge(5)).toThrow();
+    });
+
+    it('rejects missing, extra, and wrongly named artifacts, including unplanned output for an empty plan', () => {
+      writeShardFixture(shardsDir, fixture(5));
+      expect(() => merge(4, 5)).toThrow(/planned shard/i);
+      expect(() => merge()).toThrow(/planned shard/i);
+      expect(() => merge(4)).toThrow(/planned shard/i);
+      writeShardFixture(shardsDir, fixture(4));
+      expect(() => merge(5)).toThrow(/planned shard/i);
+    });
+
+    it.each<Partial<ShardFixture>>([
+      { omitManifest: true },
+      { partitionIndex: 4 },
+      { totalPartitions: 7 },
+      { expectedProjects: [] },
+      { expectedProjects: ['vr-tests'] },
+      { expectedProjects: [projects[5], projects[5]] },
+      { filesByProject: { [projects[5]]: { 'empty.png': '' } } },
+      { filesByProject: { [projects[5]]: { 'notes.txt': 'not a screenshot' } } },
+      { filesByProject: { [projects[5]]: { 'ok.png': 'image' }, 'vr-tests': { 'extra.png': 'image' } } },
+      { manifestOverride: { projects: { [projects[5]]: { files: ['../escape.png'], count: 1 } } } },
+    ])('rejects inconsistent shard data: %j', overrides => {
+      writeShardFixture(shardsDir, { ...fixture(5), ...overrides });
+      expect(() => merge(5)).toThrow();
+      expect(existsSync(outputDir)).toBe(false);
+    });
+
+    it('rejects extra project directories omitted from a manifest', () => {
+      writeShardFixture(shardsDir, fixture(5));
+      mkdirSync(join(shardsDir, fixture(5).name, 'extra'));
+      expect(() => merge(5)).toThrow(/project/i);
+    });
+
+    it('rejects duplicate partition indices and collisions between planned React shards', () => {
+      writeShardFixture(shardsDir, fixture(0));
+      writeShardFixture(shardsDir, { ...fixture(1), partitionIndex: 0 });
+      expect(() => merge(0, 1)).toThrow(/partitionIndex/);
+      writeShardFixture(shardsDir, fixture(1));
+      writeShardFixture(shardsDir, { ...fixture(2), filesByProject: fixture(1).filesByProject });
+      expect(() => merge(0, 1, 2)).toThrow(/collision/i);
+    });
+
+    it('keeps strict contiguous baseline validation separate from PR planning', () => {
+      const baseline = () => mergeVrScreenshots({ shardsDir, outputDir, expectedShards: 6, requireManifest: true });
+      for (const index of [0, 1, 2, 3, 5]) {
+        writeShardFixture(shardsDir, { ...fixture(index), name: `vrscreenshot-baseline-shard-${index}` });
+      }
+      expect(() => baseline()).toThrow(/Expected 6/);
+      writeShardFixture(shardsDir, { ...fixture(4), name: 'vrscreenshot-baseline-shard-4' });
+      expect(baseline().totalFiles).toBe(6);
+      expect(() => merge(0, 1, 2, 3, 4, 5)).toThrow(/planned shard/i);
+    });
+
+    it('accepts explicit plans and rejects ambiguous or malformed CLI input', () => {
+      const args = ['--shards-dir', shardsDir, '--output-dir', outputDir];
+      expect(parseArgs([...args, '--planned-partitions', '{"4":["vr-tests"]}']).plannedPartitions).toEqual({
+        4: ['vr-tests'],
+      });
+      expect(parseArgs([...args, '--allow-empty-plan']).plannedPartitions).toEqual({});
+      for (const value of [
+        'null',
+        '[]',
+        '{"1":[]}',
+        '{"1":["../x"]}',
+        '{"01":["x"]}',
+        '{"6":["x"]}',
+        '{"1":["x","x"]}',
+        '{"1":["x"],"1":["x"]}',
+      ]) {
+        expect(() => parseArgs([...args, '--planned-partitions', value])).toThrow();
+      }
+      expect(() => parseArgs([...args, '--expected-shards', '6', '--planned-partitions', '{}'])).toThrow();
+      expect(() => parseArgs([...args, '--allow-empty-plan', '--expected-shards', '6'])).toThrow();
+    });
+  });
+
   it('merges screenshots from multiple shards and writes screenshots-report.json and summary', () => {
     const summaryPath = join(tempRoot, 'summary.md');
 
