@@ -16,6 +16,10 @@ const STORYBOOK_CONFIG_FILES = ['main.js', 'main.cjs', 'main.ts', 'preview.js', 
 const BABEL_PRESET_STORYBOOK_PROJECT = 'babel-preset-storybook-full-source';
 const BABEL_PRESET_STORYBOOK_ROOT = 'packages/react-components/babel-preset-storybook-full-source';
 const ROOT_STORYBOOK_TYPE_INPUT_PROJECTS = [BABEL_PRESET_STORYBOOK_PROJECT, 'react-storybook-addon-export-to-sandbox'];
+const DECLARATION_INPUT_PILOT_ROOTS = new Set([
+  'packages/react-components/react-utilities',
+  'packages/react-components/react-button/library',
+]);
 
 interface TypeCheckPluginOptions {
   targetName?: string;
@@ -116,7 +120,19 @@ export function buildTypeCheckTarget(
     // Match common tsconfig variants (tsconfig.json, tsconfig.lib.json, tsconfig.spec.json, ...)
     inputs: [
       'default',
-      '^production',
+      ...(projectRoot && DECLARATION_INPUT_PILOT_ROOTS.has(projectRoot)
+        ? [
+            '^packageJson',
+            'declarationOutputs',
+            '{workspaceRoot}/package.json',
+            '{workspaceRoot}/yarn.lock',
+            '{workspaceRoot}/.yarnrc.yml',
+            '{workspaceRoot}/typings/**/*',
+            '{workspaceRoot}/tools/workspace-plugin/src/executors/type-check/**/*',
+            '{workspaceRoot}/tools/workspace-plugin/src/plugins/type-check-plugin.ts',
+            '{workspaceRoot}/tools/workspace-plugin/src/plugins/shared.ts',
+          ]
+        : ['^production']),
       '{projectRoot}/tsconfig.json',
       '{projectRoot}/tsconfig*.json',
       rootTsconfigInput,
