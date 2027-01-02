@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "version": 2,
+  "title": "Build JS executor",
+  "description": "Transpiles TS files with SWC/Babel (Griffel/React Compiler) to specified JS module outputs and copies static JS assets without running TypeScript declaration emit or API Extractor.",
+  "type": "object",
+  "properties": {
+    "sourceRoot": {
+      "type": "string",
+      "description": "Directory where the source files are located (relative to {projectRoot})."
+    },
+    "outputPathRoot": {
+      "type": "string",
+      "description": "Root directory where all output assets will live. Relative to {workspaceRoot}"
+    },
+    "moduleOutput": {
+      "type": "array",
+      "description": "Which JS module type to use to transpile to provided output.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "module": { "type": "string", "enum": ["es6", "commonjs", "amd"], "description": "The module type" },
+          "outputPath": {
+            "type": "string",
+            "description": "The output path of the generated files (relative to {outputPathRoot})"
+          }
+        },
+        "required": ["module", "outputPath"]
+      }
+    },
+    "compileJs": {
+      "type": "boolean",
+      "description": "Ignored by build-js (JS compilation is always enabled).",
+      "default": true
+    },
+    "generateApi": {
+      "oneOf": [
+        { "type": "boolean" },
+        {
+          "type": "object",
+          "properties": {
+            "exportSubpaths": {
+              "oneOf": [
+                { "type": "boolean" },
+                {
+                  "type": "object",
+                  "properties": {
+                    "apiReport": {
+                      "type": "boolean",
+                      "description": "Whether to generate api.md reports for each resolved sub-path entry."
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "assets": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "glob": { "type": "string" },
+                      "input": { "type": "string" },
+                      "output": { "type": "string" },
+                      "substitutions": {
+                        "type": "object",
+                        "additionalProperties": { "type": "string" }
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": ["glob", "input", "output"]
+                  },
+                  { "type": "string" }
+                ]
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ],
+      "description": "Disabled by build-js (accepted for schema compatibility when CLI flags are forwarded from build; always forced to false).",
+      "default": false
+    },
+    "enableGriffelRawStyles": {
+      "type": "boolean",
+      "description": "Enable Griffel raw styles output. This will generate additional files with '.styles.raw.js' extension that contain Griffel raw styles",
+      "default": false
+    },
+    "reactCompiler": {
+      "type": "boolean",
+      "description": "Enable babel-plugin-react-compiler processing. When enabled, source is processed with React Compiler as a separate Babel pass before Griffel AOT.",
+      "default": false
+    },
+    "__esmFirst": {
+      "type": "boolean",
+      "description": "TEMPORARY/INTERNAL: opts this build into ESM-first postprocessing (.cjs extension rewrite) ahead of the package's own package.json declaring \"type\": \"module\".",
+      "default": false
+    },
+    "assets": {
+      "type": "array",
+      "description": "List of static assets.",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "glob": { "type": "string", "description": "The pattern to match." },
+              "input": { "type": "string", "description": "The input directory path in which to apply 'glob'" },
+              "output": { "type": "string", "description": "Absolute path within the output" },
+              "substitutions": {
+                "type": "object",
+                "description": "Key-value pairs to replace in the output path",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            },
+            "additionalProperties": false,
+            "required": ["glob", "input", "output"]
+          },
+          { "type": "string" }
+        ]
+      }
+    },
+    "clean": {
+      "type": "boolean",
+      "description": "Remove previous JS output before build",
+      "default": true
+    }
+  },
+  "required": ["sourceRoot", "outputPathRoot", "moduleOutput"]
+}

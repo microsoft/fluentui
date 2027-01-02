@@ -3,6 +3,7 @@
 const path = require('path');
 const { pathsToModuleNameMapper } = require('ts-jest');
 
+const { resolveMaxWorkers, shouldUseConformanceCache } = require('./scripts/jest/src/shared');
 const tsConfig = require('./tsconfig.base.json');
 
 const tsPathAliases = pathsToModuleNameMapper(tsConfig.compilerOptions.paths, {
@@ -36,7 +37,9 @@ const baseConfig = {
   testMatch: ['**/+(*.)+(spec|test).+(ts|js)?(x)'],
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
   testPathIgnorePatterns: ['/node_modules/', '/lib/', '/lib-commonjs/', '/dist/'],
-  testEnvironment: 'jsdom',
+  testEnvironment: shouldUseConformanceCache()
+    ? path.join(__dirname, 'scripts/jest/src/conformance-cache-env.js')
+    : 'jsdom',
   moduleNameMapper: { ...tsPathAliases, ...reactDepsPaths },
   cacheDirectory: '<rootDir>/node_modules/.cache/jest',
   clearMocks: true,
@@ -54,9 +57,10 @@ const baseConfig = {
    *
    *  **CI:**
    *
-   * based on testing not spawning additional workers and rely on task orchestrator (NX) parallelization is fastest on our CI env atm ( 8 Core machine, 16GB RAM)
+   * Rely on Nx task-level parallelization by default (`1` worker per v9 Jest task) to avoid
+   * oversubscribing 4-core runners, while supporting explicit overrides via `FLUENT_JEST_V9_MAX_WORKERS`.
    */
-  maxWorkers: isCI() ? 1 : '50%',
+  maxWorkers: resolveMaxWorkers({ defaultCi: 1, defaultLocal: '50%' }),
 };
 
 module.exports = {
@@ -72,11 +76,3 @@ module.exports = {
    */
   snapshotFormat: { escapeString: true, printBasicPrototype: true },
 };
-
-function isCI() {
-  return (
-    (process.env.CI && process.env.CI !== 'false') ||
-    (process.env.TF_BUILD && process.env.TF_BUILD.toLowerCase() === 'true') ||
-    process.env.GITHUB_ACTIONS === 'true'
-  );
-}

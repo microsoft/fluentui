@@ -1,0 +1,7 @@
+{
+  "type": "none",
+  "comment": "chore: declare build target outputs in project.json for Nx remote caching",
+  "packageName": "@fluentui/monaco-editor",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "none"
+}

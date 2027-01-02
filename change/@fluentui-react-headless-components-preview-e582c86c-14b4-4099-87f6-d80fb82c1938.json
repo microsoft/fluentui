@@ -1,0 +1,7 @@
+{
+  "type": "none",
+  "comment": "perf: use 2 Jest workers in CI for react-headless-components-preview test straggler",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "none"
+}

@@ -1,0 +1,7 @@
+{
+  "type": "none",
+  "comment": "chore: declare build outputs, scope root tsconfig.base.wc input, and enable Playwright fullyParallel in CI",
+  "packageName": "@fluentui/web-components",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "none"
+}

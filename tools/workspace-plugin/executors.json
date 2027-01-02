@@ -5,6 +5,11 @@
       "schema": "./src/executors/build/schema.json",
       "description": "build executor"
     },
+    "build-js": {
+      "implementation": "./src/executors/build/build-js-executor",
+      "schema": "./src/executors/build/build-js-schema.json",
+      "description": "build-js executor - transpile JS/Griffel without declaration emit or API Extractor"
+    },
     "type-check": {
       "implementation": "./src/executors/type-check/executor",
       "schema": "./src/executors/type-check/schema.json",
@@ -24,6 +29,13 @@
       "implementation": "./src/executors/clean/executor",
       "schema": "./src/executors/clean/schema.json",
       "description": "clean executor - remove build artifacts."
+    },
+    "lint": {
+      "implementation": "./src/executors/lint/executor",
+      "batchImplementation": "./src/executors/lint/batch-executor",
+      "preferBatch": true,
+      "schema": "./src/executors/lint/schema.json",
+      "description": "lint executor - run ESLint with native post-cache-miss Nx batching for validated v9 packages."
     }
   }
 }

@@ -10,7 +10,7 @@ import {
   type ExtractorResult,
 } from '@microsoft/api-extractor';
 import { basename, join } from 'node:path';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 
 import { type TsConfig } from '../../types';
@@ -563,5 +563,76 @@ describe('GenerateApi Executor – export subpath resolution', () => {
     expect(messages.secondPreamble.handled).toBe(true);
     // unrelated console messages keep api-extractor's default handling
     expect(messages.apiReport.handled).toBe(false);
+  });
+
+  it('copies configured declaration assets and emits *.d.cts for "type": "module" packages', async () => {
+    const { paths, context } = prepareFixture('valid', {});
+    writeFileSync(
+      join(paths.projRoot, 'package.json'),
+      serializeJson({ name: '@proj/proj', type: 'module', types: 'dist/index.d.ts' }),
+      'utf-8',
+    );
+    mkdirSync(join(paths.projRoot, 'src/unstable'), { recursive: true });
+    writeFileSync(
+      join(paths.projRoot, 'src/unstable/unstable.d.ts__tmpl__'),
+      'export declare const unstable: boolean;\n',
+      'utf-8',
+    );
+
+    execSyncMock.mockImplementation(() => {
+      mkdirSync(join(paths.projRoot, 'dts'), { recursive: true });
+      writeFileSync(join(paths.projRoot, 'dts', 'index.d.ts'), 'export const foo: number;', 'utf-8');
+    });
+
+    jest.spyOn(Extractor, 'invoke').mockImplementation(() => {
+      mkdirSync(join(paths.projRoot, 'dist'), { recursive: true });
+      writeFileSync(join(paths.projRoot, 'dist/index.d.ts'), 'export declare const foo: number;\n', 'utf-8');
+      return { succeeded: true } as ExtractorResult;
+    });
+
+    const output = await executor(
+      {
+        ...options,
+        assets: [
+          {
+            input: '{projectRoot}/src/unstable',
+            output: 'dist',
+            glob: '*.d.ts__tmpl__',
+            substitutions: { __tmpl__: '' },
+          },
+        ],
+      },
+      context,
+    );
+
+    expect(output.success).toBe(true);
+    expect(readFileSync(join(paths.projRoot, 'dist/index.d.cts'), 'utf-8')).toBe('export declare const foo: number;\n');
+    expect(readFileSync(join(paths.projRoot, 'dist/unstable.d.ts'), 'utf-8')).toBe(
+      'export declare const unstable: boolean;\n',
+    );
+    expect(readFileSync(join(paths.projRoot, 'dist/unstable.d.cts'), 'utf-8')).toBe(
+      'export declare const unstable: boolean;\n',
+    );
+  });
+
+  it('does not emit *.d.cts when package.json does not declare "type": "module"', async () => {
+    const { paths, context } = prepareFixture('valid', {});
+
+    execSyncMock.mockImplementation(() => {
+      mkdirSync(join(paths.projRoot, 'dts'), { recursive: true });
+      writeFileSync(join(paths.projRoot, 'dts', 'index.d.ts'), 'export const foo: number;', 'utf-8');
+    });
+
+    jest.spyOn(Extractor, 'invoke').mockImplementation(() => {
+      mkdirSync(join(paths.projRoot, 'dist'), { recursive: true });
+      writeFileSync(join(paths.projRoot, 'dist/index.d.ts'), 'export declare const foo: number;\n', 'utf-8');
+      return { succeeded: true } as ExtractorResult;
+    });
+
+    const output = await executor(options, context);
+
+    expect(output.success).toBe(true);
+    expect(existsSync(join(paths.projRoot, 'dist/index.d.ts'))).toBe(true);
+    expect(existsSync(join(paths.projRoot, 'dist/index.d.cts'))).toBe(false);
   });
 });

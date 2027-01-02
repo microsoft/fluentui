@@ -9,21 +9,29 @@ env:
   NX_PARALLEL: 5 # ubuntu-latest = 4-core CPU / 16 GB of RAM | macos-15-xlarge (arm) = 5-core CPU / 14 GB of RAM
   NX_PREFER_TS_NODE: true
   NX_VERBOSE_LOGGING: true
+  CYPRESS_INSTALL_BINARY: '0'
+  PUPPETEER_SKIP_DOWNLOAD: 'true'
 
 permissions:
   contents: 'read'
   actions: 'read'
-  id-token: write
 
 jobs:
   generate_vrt_screenshots:
     if: ${{ github.repository_owner == 'microsoft' }}
-    name: Upload VRT Baseline
+    name: Generate VRT Baseline (shard ${{ matrix.partition }})
     runs-on: macos-15-xlarge
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          fetch-tags: false
+          filter: blob:none
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -31,23 +39,141 @@ jobs:
           node-version: '22'
 
       - run: yarn install --immutable
-      - run: yarn playwright install --with-deps
+        env:
+          YARN_ENABLE_SCRIPTS: '0'
 
-      - name: Run VR tests (generate screenshots)
-        run: yarn nx run-many -t test-vr --nxBail
+      - name: Get Playwright version
+        id: playwright-version
+        run: |
+          version=$(node -p "require('./node_modules/playwright/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Chromium
+        id: playwright-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/Library/Caches/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.version }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: yarn playwright install --with-deps chromium
+
+      - name: Run VR tests (shard ${{ matrix.partition }})
+        id: run_vr
+        env:
+          PARTITION: ${{ matrix.partition }}
+        run: |
+          set -euo pipefail
+          # Mirror pr-vrt.yml 6-way balanced macOS sharding so master baselines match PR VRT rendering and runtime:
+          # - Shard 0: vr-tests-react-components partition 1/4 + storybook-fonts
+          # - Shards 1..3: vr-tests-react-components partitions 2/4..4/4
+          # - Shard 4: vr-tests (v8)
+          # - Shard 5: vr-tests-web-components
+          case "$PARTITION" in
+            0|1|2|3)
+              STORYWRIGHT_PARTITION=$((PARTITION + 1))
+              if [ "$PARTITION" = "0" ]; then
+                yarn nx run-many -t build-storybook build-storybook-fonts -p vr-tests-react-components --nxBail
+              else
+                yarn nx run vr-tests-react-components:build-storybook
+              fi
+              rm -rf apps/vr-tests-react-components/dist/screenshots
+              yarn workspace @fluentui/vr-tests-react-components test-vr:storybook --url dist/storybook --totalPartitions 4 --partitionIndex "$STORYWRIGHT_PARTITION"
+              MAIN_PNG_COUNT=$({ find apps/vr-tests-react-components/dist/screenshots -maxdepth 1 -name '*.png' 2>/dev/null || true; } | wc -l | tr -d ' ')
+              if [ "${MAIN_PNG_COUNT:-0}" -eq 0 ]; then
+                echo "::error::vr-tests-react-components dist/storybook partition ${STORYWRIGHT_PARTITION}/4 produced 0 screenshots."
+                exit 1
+              fi
+              if [ "$PARTITION" = "0" ]; then
+                yarn workspace @fluentui/vr-tests-react-components test-vr:storybook --url dist/storybook-fonts
+                TOTAL_PNG_COUNT=$({ find apps/vr-tests-react-components/dist/screenshots -maxdepth 1 -name '*.png' 2>/dev/null || true; } | wc -l | tr -d ' ')
+                if [ "${TOTAL_PNG_COUNT:-0}" -le "$MAIN_PNG_COUNT" ]; then
+                  echo "::error::vr-tests-react-components dist/storybook-fonts produced 0 new screenshots (main=${MAIN_PNG_COUNT}, total=${TOTAL_PNG_COUNT})."
+                  exit 1
+                fi
+              fi
+              echo "expected_projects=vr-tests-react-components" >> "$GITHUB_OUTPUT"
+              ;;
+            4)
+              yarn nx run-many -t test-vr -p vr-tests --nxBail
+              echo "expected_projects=vr-tests" >> "$GITHUB_OUTPUT"
+              ;;
+            5)
+              yarn nx run-many -t test-vr -p vr-tests-web-components --nxBail
+              echo "expected_projects=vr-tests-web-components" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
 
       - name: Prepare VR screenshots for upload
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         id: screenshots_root
+        env:
+          PARTITION_INDEX: ${{ matrix.partition }}
+          TOTAL_PARTITIONS: '6'
+          EXPECTED_PROJECTS: ${{ steps.run_vr.outputs.expected_projects }}
         with:
           script: |
             const run = require('./.github/scripts/prepare-vr-screenshots-for-upload');
+            const expectedProjects = (process.env.EXPECTED_PROJECTS || '')
+              .split(',')
+              .map(project => project.trim())
+              .filter(Boolean);
             const config = {
-              projects: ['vr-tests-web-components', 'vr-tests-react-components', 'vr-tests']
+              projects: ['vr-tests-web-components', 'vr-tests-react-components', 'vr-tests'],
+              partitionIndex: Number(process.env.PARTITION_INDEX),
+              totalPartitions: Number(process.env.TOTAL_PARTITIONS),
+              expectedProjects,
             };
             const result = await run({github,context,core,config});
             return result;
           result-encoding: string
+
+      - name: Upload VR screenshot baseline shard
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: vrscreenshot-baseline-shard-${{ matrix.partition }}
+          retention-days: 1
+          path: ${{steps.screenshots_root.outputs.result}}
+
+  upload_vrt_baseline:
+    if: ${{ always() && github.repository_owner == 'microsoft' }}
+    needs: [generate_vrt_screenshots]
+    name: Upload VRT Baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: 'read'
+      actions: 'read'
+      id-token: write
+    steps:
+      - name: Fail if any baseline screenshot shard did not succeed
+        if: ${{ needs.generate_vrt_screenshots.result != 'success' }}
+        env:
+          SHARDS_RESULT: ${{ needs.generate_vrt_screenshots.result }}
+        run: |
+          echo "::error::Cannot upload VRT baseline because generate_vrt_screenshots finished with result '${SHARDS_RESULT}'."
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-tags: false
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+
+      - name: Download VR screenshot baseline shards
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: vrscreenshot-baseline-shard-*
+          path: ./shards
+
+      - name: Merge VR screenshots and check for filename collisions
+        run: node .github/scripts/merge-vr-screenshots.js --shards-dir ./shards --output-dir ./screenshots --expected-shards 6 --require-manifest
 
       - name: Login via Azure CLI
         uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
@@ -63,7 +189,7 @@ jobs:
           PRINCIPAL_CLIENT_ID: ${{ secrets.AZURE_VRT_CLIENT_ID }}
         run: |
           npx vr-approval-cli@0.5.1 run-diff \
-            --screenshotsDirectory "${{steps.screenshots_root.outputs.result}}" \
+            --screenshotsDirectory "./screenshots" \
             --buildType release \
             --ciDefinitionId 'vrt-baseline.yml' \
             --clientType "FLUENTUI" \

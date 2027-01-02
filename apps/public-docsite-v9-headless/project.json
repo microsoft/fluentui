@@ -8,6 +8,7 @@
     "build-storybook": {
       "inputs": [
         "default",
+        "^production",
         "{workspaceRoot}/.storybook/**",
         "{workspaceRoot}/scripts/storybook/**",
         "{projectRoot}/.storybook/**",
@@ -41,6 +42,7 @@
       ],
       "inputs": [
         "default",
+        "^production",
         "{workspaceRoot}/.storybook/**",
         "{workspaceRoot}/scripts/storybook/**",
         "{projectRoot}/.storybook/**",
