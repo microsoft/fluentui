@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-shadow */
 
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import {
   type CreateNodesContextV2,
   type CreateNodesResult,
@@ -52,6 +52,30 @@ interface TargetPluginOption {
  * CI error message for each failed task, which will be visible in the CI provider's UI.
  */
 export const postTasksExecution: PostTasksExecution<WorkspacePluginOptions> = (_options, context) => {
+  const telemetryFile = process.env.FLUENT_NX_TELEMETRY_FILE;
+  if (telemetryFile) {
+    try {
+      const records = Object.values(context.taskResults).map(({ task, status }) => {
+        const { startTime = null, endTime = null } = task;
+        return JSON.stringify({
+          taskId: task.id,
+          project: task.target?.project ?? null,
+          target: task.target?.target ?? null,
+          hash: task.hash ?? null,
+          status,
+          startTime,
+          endTime,
+          durationMs: startTime === null || endTime === null ? null : endTime - startTime,
+        });
+      });
+      if (records.length) {
+        appendFileSync(telemetryFile, records.join('\n') + '\n');
+      }
+    } catch {
+      // A telemetry write failure must not change task results or suppress CI errors.
+    }
+  }
+
   const errorPrefix =
     process.env.GITHUB_ACTIONS === 'true'
       ? '::error::'

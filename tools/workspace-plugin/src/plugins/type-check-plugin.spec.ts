@@ -87,6 +87,36 @@ describe(`type-check-plugin`, () => {
     `);
   });
 
+  it.each(['packages/react-components/react-utilities', 'packages/react-components/react-button/library'])(
+    'hashes dependency declarations and tooling for %s',
+    async root => {
+      await tempFs.createFiles({
+        [`${root}/project.json`]: '{}',
+        [`${root}/package.json`]: '{}',
+        [`${root}/tsconfig.json`]: JSON.stringify({ extends: '../../../tsconfig.base.all.json' }),
+      });
+      const results = await createNodesFunction([`${root}/tsconfig.json`], {}, context);
+      const target = results[0][1].projects?.[root]?.targets?.['type-check'];
+      expect(target?.dependsOn).toEqual(['build', '^build']);
+      expect(target?.inputs).toEqual([
+        'default',
+        '^packageJson',
+        'declarationOutputs',
+        '{workspaceRoot}/package.json',
+        '{workspaceRoot}/yarn.lock',
+        '{workspaceRoot}/.yarnrc.yml',
+        '{workspaceRoot}/typings/**/*',
+        '{workspaceRoot}/tools/workspace-plugin/src/executors/type-check/**/*',
+        '{workspaceRoot}/tools/workspace-plugin/src/plugins/type-check-plugin.ts',
+        '{workspaceRoot}/tools/workspace-plugin/src/plugins/shared.ts',
+        '{projectRoot}/tsconfig.json',
+        '{projectRoot}/tsconfig*.json',
+        '{workspaceRoot}/tsconfig.base.all.json',
+        { externalDependencies: ['typescript'] },
+      ]);
+    },
+  );
+
   it('should depend on babel-preset-storybook-full-source:build when .storybook references root config', async () => {
     await tempFs.createFiles({
       'proj/tsconfig.json': '{}',
@@ -96,6 +126,8 @@ describe(`type-check-plugin`, () => {
     const results = await createNodesFunction(['proj/tsconfig.json'], { targetName: 'type-check' }, context);
     const typeCheck = results[0][1].projects?.proj?.targets?.['type-check'];
 
+    expect(typeCheck?.inputs).toContain('^production');
+    expect(typeCheck?.inputs).not.toContain('declarationOutputs');
     expect(typeCheck?.dependsOn).toEqual([
       'build',
       '^build',

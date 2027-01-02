@@ -6,6 +6,7 @@ import {
   TaskResult,
   serializeJson,
 } from '@nx/devkit';
+import { existsSync, readFileSync } from 'node:fs';
 
 import { TempFs } from './testing-utils/index';
 import { WorkspacePluginOptions, createNodesV2, postTasksExecution } from './workspace-plugin';
@@ -49,6 +50,7 @@ describe(`workspace-plugin`, () => {
     process.env = { ...originalEnv };
     delete process.env.GITHUB_ACTIONS;
     delete process.env.TF_BUILD;
+    delete process.env.FLUENT_NX_TELEMETRY_FILE;
 
     context = {
       nxJsonConfiguration: {
@@ -69,7 +71,45 @@ describe(`workspace-plugin`, () => {
     process.chdir(cwd);
   });
 
-  it('should report failed tasks as GitHub Actions errors', async () => {
+  it('only appends task metadata when telemetry is enabled, outside CI too', async () => {
+    const id = 'react-button:build-js';
+    const result = createTaskResult(id, 'success');
+    Object.assign(result.task, {
+      target: { project: 'react-button', target: 'build-js' },
+      hash: '1234567890123456',
+      startTime: 100,
+      endTime: 145,
+    });
+    const execution = {
+      ...postTasksExecutionContext,
+      taskResults: { [id]: { ...result, terminalOutput: 'private output' } },
+    };
+    const file = 'tasks.jsonl';
+    await postTasksExecution(undefined, execution);
+    expect(existsSync(file)).toBe(false);
+    process.env.FLUENT_NX_TELEMETRY_FILE = file;
+    await postTasksExecution(undefined, execution);
+    await postTasksExecution(undefined, execution);
+    const record = {
+      taskId: id,
+      project: 'react-button',
+      target: 'build-js',
+      hash: '1234567890123456',
+      status: 'success',
+      startTime: 100,
+      endTime: 145,
+      durationMs: 45,
+    };
+    expect(
+      readFileSync(file, 'utf8')
+        .trim()
+        .split('\n')
+        .map(line => JSON.parse(line)),
+    ).toEqual([record, record]);
+  });
+
+  it('should report failed tasks as GitHub Actions errors even when telemetry cannot be written', async () => {
+    process.env.FLUENT_NX_TELEMETRY_FILE = tempFs.tempDir;
     process.env.GITHUB_ACTIONS = 'true';
     const consoleLog = jest.spyOn(console, 'log').mockImplementation();
 
