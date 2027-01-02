@@ -8,6 +8,7 @@
   "targets": {
     "build": {
       "executor": "@nx/js:tsc",
+      "inputs": ["production", "^production", "{workspaceRoot}/tsconfig.base.json"],
       "outputs": ["{options.outputPath}"],
       "options": {
         "outputPath": "dist/tools/workspace-plugin",

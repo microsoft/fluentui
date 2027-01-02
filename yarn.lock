@@ -3091,7 +3091,7 @@ __metadata:
     schema-utils: "npm:3.1.1"
     semver: "npm:^6.2.0"
     source-map-loader: "npm:4.0.0"
-    storybook: "npm:9.1.21"
+    storybook: "patch:storybook@npm%3A9.1.21#~/.yarn/patches/storybook-npm-9.1.21-wait-for-animations-clear-timeout.patch"
     storywright: "patch:storywright@npm%3A0.0.27-storybook7.14#~/.yarn/patches/storywright-npm-0.0.27-storybook7.14-bfcc4eb382.patch"
     strip-ansi: "npm:6.0.0"
     style-loader: "npm:2.0.0"
@@ -30186,6 +30186,33 @@ __metadata:
   languageName: node
   linkType: hard
 
+"storybook@patch:storybook@npm%3A9.1.21#~/.yarn/patches/storybook-npm-9.1.21-wait-for-animations-clear-timeout.patch":
+  version: 9.1.21
+  resolution: "storybook@patch:storybook@npm%3A9.1.21#~/.yarn/patches/storybook-npm-9.1.21-wait-for-animations-clear-timeout.patch::version=9.1.21&hash=31c34d"
+  dependencies:
+    "@storybook/global": "npm:^5.0.0"
+    "@testing-library/jest-dom": "npm:^6.6.3"
+    "@testing-library/user-event": "npm:^14.6.1"
+    "@vitest/expect": "npm:3.2.4"
+    "@vitest/mocker": "npm:3.2.4"
+    "@vitest/spy": "npm:3.2.4"
+    better-opn: "npm:^3.0.2"
+    esbuild: "npm:^0.18.0 || ^0.19.0 || ^0.20.0 || ^0.21.0 || ^0.22.0 || ^0.23.0 || ^0.24.0 || ^0.25.0"
+    esbuild-register: "npm:^3.5.0"
+    recast: "npm:^0.23.5"
+    semver: "npm:^7.6.2"
+    ws: "npm:^8.18.0"
+  peerDependencies:
+    prettier: ^2 || ^3
+  peerDependenciesMeta:
+    prettier:
+      optional: true
+  bin:
+    storybook: ./bin/index.cjs
+  checksum: 10c0/6e8635a3c903de77531cd54d0837be65270adb729b378ff0d0bebbef09d3e1d4db005261870dbc4e853cc6201ca5e61dbda2fcbc0db84907f9fc005d7a2dbfbb
+  languageName: node
+  linkType: hard
+
 "storywright@npm:0.0.27-storybook7.14":
   version: 0.0.27-storybook7.14
   resolution: "storywright@npm:0.0.27-storybook7.14"
@@ -30204,7 +30231,7 @@ __metadata:
 
 "storywright@patch:storywright@npm%3A0.0.27-storybook7.14#~/.yarn/patches/storywright-npm-0.0.27-storybook7.14-bfcc4eb382.patch":
   version: 0.0.27-storybook7.14
-  resolution: "storywright@patch:storywright@npm%3A0.0.27-storybook7.14#~/.yarn/patches/storywright-npm-0.0.27-storybook7.14-bfcc4eb382.patch::version=0.0.27-storybook7.14&hash=5f7c72"
+  resolution: "storywright@patch:storywright@npm%3A0.0.27-storybook7.14#~/.yarn/patches/storywright-npm-0.0.27-storybook7.14-bfcc4eb382.patch::version=0.0.27-storybook7.14&hash=6b56ea"
   dependencies:
     playwright: "npm:^1.34.3"
     prop-types: "npm:^15.6.0"
@@ -30214,7 +30241,7 @@ __metadata:
     react: ^18.0.0 || ^17.0.0 || ^16.0.0
   bin:
     storywright: bin/storywright.js
-  checksum: 10c0/3b4b3f981a247a6dcf8014b5d7c2628950613bf7fba74751db322358b9fe78fc2f473bd162aa57f96d5074619d0a35191c4af63340d6d528f8be1c16b2b881fc
+  checksum: 10c0/2bfd050f57951b0d65f0245535cdd8fa717ffc1870337c4f0903ed6d58a72a59664f4ae326955295dab553b41e8173ded80b46a569b7bea4c11fef20683a837f
   languageName: node
   linkType: hard
 

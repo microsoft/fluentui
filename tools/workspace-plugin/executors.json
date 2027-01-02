@@ -24,6 +24,13 @@
       "implementation": "./src/executors/clean/executor",
       "schema": "./src/executors/clean/schema.json",
       "description": "clean executor - remove build artifacts."
+    },
+    "lint": {
+      "implementation": "./src/executors/lint/executor",
+      "batchImplementation": "./src/executors/lint/batch-executor",
+      "preferBatch": true,
+      "schema": "./src/executors/lint/schema.json",
+      "description": "lint executor - run ESLint with native post-cache-miss Nx batching for validated v9 packages."
     }
   }
 }

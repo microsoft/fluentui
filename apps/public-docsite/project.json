@@ -20,7 +20,21 @@
       "dependsOn": ["prebundle"]
     },
     "prebundle": {
-      "dependsOn": ["^build"]
+      "cache": true,
+      "dependsOn": ["^build"],
+      "inputs": [
+        "production",
+        "^production",
+        "!{projectRoot}/src/**/*.scss.ts",
+        "{workspaceRoot}/tsconfig.base.v8.json",
+        { "env": "FLUENT_PROD_BUILD" }
+      ],
+      "outputs": [
+        "{projectRoot}/lib",
+        "{projectRoot}/lib-commonjs",
+        "{projectRoot}/lib-amd",
+        "{projectRoot}/src/**/*.scss.ts"
+      ]
     },
     "bundle": {
       "dependsOn": ["prebundle"],
