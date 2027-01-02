@@ -1,0 +1,2591 @@
+{
+  "policyVersion": 2,
+  "tasks": {
+    "babel-preset-global-context:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/babel-preset-global-context",
+      "outputs": [
+        "packages/react-components/babel-preset-global-context/lib",
+        "packages/react-components/babel-preset-global-context/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/babel-preset-global-context/lib",
+        "packages/react-components/babel-preset-global-context/lib-commonjs"
+      ]
+    },
+    "babel-preset-global-context:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/babel-preset-global-context",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "babel-preset-global-context:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/babel-preset-global-context",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "babel-preset-global-context:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/babel-preset-global-context",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "babel-preset-storybook-full-source:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/babel-preset-storybook-full-source",
+      "outputs": [
+        "packages/react-components/babel-preset-storybook-full-source/lib",
+        "packages/react-components/babel-preset-storybook-full-source/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/babel-preset-storybook-full-source/lib",
+        "packages/react-components/babel-preset-storybook-full-source/lib-commonjs"
+      ]
+    },
+    "babel-preset-storybook-full-source:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/babel-preset-storybook-full-source",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "babel-preset-storybook-full-source:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/babel-preset-storybook-full-source",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "babel-preset-storybook-full-source:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/babel-preset-storybook-full-source",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "component-selector-preview:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/component-selector-preview/library",
+      "outputs": [
+        "packages/react-components/component-selector-preview/library/lib",
+        "packages/react-components/component-selector-preview/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/component-selector-preview/library/lib",
+        "packages/react-components/component-selector-preview/library/lib-commonjs"
+      ]
+    },
+    "component-selector-preview:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/component-selector-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "component-selector-preview:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/component-selector-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "component-selector-preview:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/component-selector-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "eslint-plugin-react-components:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/eslint-plugin-react-components",
+      "outputs": [
+        "packages/react-components/eslint-plugin-react-components/lib",
+        "packages/react-components/eslint-plugin-react-components/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/eslint-plugin-react-components/lib",
+        "packages/react-components/eslint-plugin-react-components/lib-commonjs"
+      ]
+    },
+    "eslint-plugin-react-components:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/eslint-plugin-react-components",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "eslint-plugin-react-components:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/eslint-plugin-react-components",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "eslint-plugin-react-components:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/eslint-plugin-react-components",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "global-context:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/global-context",
+      "outputs": [
+        "packages/react-components/global-context/lib",
+        "packages/react-components/global-context/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/global-context/lib",
+        "packages/react-components/global-context/lib-commonjs"
+      ]
+    },
+    "global-context:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/global-context",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "global-context:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/global-context",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "global-context:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/global-context",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "keyboard-keys:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/keyboard-keys",
+      "outputs": [
+        "packages/react-components/keyboard-keys/lib",
+        "packages/react-components/keyboard-keys/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/keyboard-keys/lib",
+        "packages/react-components/keyboard-keys/lib-commonjs"
+      ]
+    },
+    "keyboard-keys:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/keyboard-keys",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "keyboard-keys:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/keyboard-keys",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "keyboard-keys:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/keyboard-keys",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "priority-overflow:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/priority-overflow",
+      "outputs": [
+        "packages/react-components/priority-overflow/lib",
+        "packages/react-components/priority-overflow/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/priority-overflow/lib",
+        "packages/react-components/priority-overflow/lib-commonjs"
+      ]
+    },
+    "priority-overflow:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/priority-overflow",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "priority-overflow:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/priority-overflow",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "priority-overflow:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/priority-overflow",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-accordion:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-accordion/library",
+      "outputs": [
+        "packages/react-components/react-accordion/library/lib",
+        "packages/react-components/react-accordion/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-accordion/library/lib",
+        "packages/react-components/react-accordion/library/lib-commonjs"
+      ]
+    },
+    "react-accordion:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-accordion/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-accordion:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-accordion/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-accordion:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-accordion/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-alert:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/deprecated/react-alert",
+      "outputs": [
+        "packages/react-components/deprecated/react-alert/lib",
+        "packages/react-components/deprecated/react-alert/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/deprecated/react-alert/lib",
+        "packages/react-components/deprecated/react-alert/lib-commonjs"
+      ]
+    },
+    "react-alert:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/deprecated/react-alert",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-alert:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/deprecated/react-alert",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-alert:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/deprecated/react-alert",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-aria:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-aria/library",
+      "outputs": [
+        "packages/react-components/react-aria/library/lib",
+        "packages/react-components/react-aria/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-aria/library/lib",
+        "packages/react-components/react-aria/library/lib-commonjs"
+      ]
+    },
+    "react-aria:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-aria/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-aria:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-aria/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-aria:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-aria/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-avatar:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-avatar/library",
+      "outputs": [
+        "packages/react-components/react-avatar/library/lib",
+        "packages/react-components/react-avatar/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-avatar/library/lib",
+        "packages/react-components/react-avatar/library/lib-commonjs"
+      ]
+    },
+    "react-avatar:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-avatar/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-avatar:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-avatar/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-avatar:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-avatar/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-badge:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-badge/library",
+      "outputs": [
+        "packages/react-components/react-badge/library/lib",
+        "packages/react-components/react-badge/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-badge/library/lib",
+        "packages/react-components/react-badge/library/lib-commonjs"
+      ]
+    },
+    "react-badge:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-badge/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-badge:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-badge/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-badge:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-badge/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-breadcrumb:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-breadcrumb/library",
+      "outputs": [
+        "packages/react-components/react-breadcrumb/library/lib",
+        "packages/react-components/react-breadcrumb/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-breadcrumb/library/lib",
+        "packages/react-components/react-breadcrumb/library/lib-commonjs"
+      ]
+    },
+    "react-breadcrumb:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-breadcrumb/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-breadcrumb:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-breadcrumb/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-breadcrumb:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-breadcrumb/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-button:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-button/library",
+      "outputs": [
+        "packages/react-components/react-button/library/lib",
+        "packages/react-components/react-button/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-button/library/lib",
+        "packages/react-components/react-button/library/lib-commonjs"
+      ]
+    },
+    "react-button:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-button/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-button:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-button/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-button:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-button/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-calendar-compat:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-calendar-compat/library",
+      "outputs": [
+        "packages/react-components/react-calendar-compat/library/lib",
+        "packages/react-components/react-calendar-compat/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-calendar-compat/library/lib",
+        "packages/react-components/react-calendar-compat/library/lib-commonjs"
+      ]
+    },
+    "react-calendar-compat:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-calendar-compat/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-calendar-compat:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-calendar-compat/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-calendar-compat:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-calendar-compat/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-calendar-preview:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-calendar-preview/library",
+      "outputs": [
+        "packages/react-components/react-calendar-preview/library/lib",
+        "packages/react-components/react-calendar-preview/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-calendar-preview/library/lib",
+        "packages/react-components/react-calendar-preview/library/lib-commonjs"
+      ]
+    },
+    "react-calendar-preview:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-calendar-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-calendar-preview:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-calendar-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-calendar-preview:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-calendar-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-card:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-card/library",
+      "outputs": [
+        "packages/react-components/react-card/library/lib",
+        "packages/react-components/react-card/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-card/library/lib",
+        "packages/react-components/react-card/library/lib-commonjs"
+      ]
+    },
+    "react-card:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-card/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-card:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-card/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-card:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-card/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-carousel:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-carousel/library",
+      "outputs": [
+        "packages/react-components/react-carousel/library/lib",
+        "packages/react-components/react-carousel/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-carousel/library/lib",
+        "packages/react-components/react-carousel/library/lib-commonjs"
+      ]
+    },
+    "react-carousel:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-carousel/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-carousel:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-carousel/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-carousel:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-carousel/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-checkbox:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-checkbox/library",
+      "outputs": [
+        "packages/react-components/react-checkbox/library/lib",
+        "packages/react-components/react-checkbox/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-checkbox/library/lib",
+        "packages/react-components/react-checkbox/library/lib-commonjs"
+      ]
+    },
+    "react-checkbox:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-checkbox/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-checkbox:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-checkbox/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-checkbox:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-checkbox/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-color-picker:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-color-picker/library",
+      "outputs": [
+        "packages/react-components/react-color-picker/library/lib",
+        "packages/react-components/react-color-picker/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-color-picker/library/lib",
+        "packages/react-components/react-color-picker/library/lib-commonjs"
+      ]
+    },
+    "react-color-picker:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-color-picker/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-color-picker:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-color-picker/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-color-picker:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-color-picker/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-colorpicker-compat:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-colorpicker-compat",
+      "outputs": [
+        "packages/react-components/react-colorpicker-compat/lib",
+        "packages/react-components/react-colorpicker-compat/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-colorpicker-compat/lib",
+        "packages/react-components/react-colorpicker-compat/lib-commonjs"
+      ]
+    },
+    "react-colorpicker-compat:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-colorpicker-compat",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-colorpicker-compat:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-colorpicker-compat",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-colorpicker-compat:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-colorpicker-compat",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-combobox:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-combobox/library",
+      "outputs": [
+        "packages/react-components/react-combobox/library/lib",
+        "packages/react-components/react-combobox/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-combobox/library/lib",
+        "packages/react-components/react-combobox/library/lib-commonjs"
+      ]
+    },
+    "react-combobox:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-combobox/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-combobox:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-combobox/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-combobox:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-combobox/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-components:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-components",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-components:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-components",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-components:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-components",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-conformance-griffel:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-conformance-griffel",
+      "outputs": [
+        "packages/react-components/react-conformance-griffel/lib",
+        "packages/react-components/react-conformance-griffel/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-conformance-griffel/lib",
+        "packages/react-components/react-conformance-griffel/lib-commonjs"
+      ]
+    },
+    "react-conformance-griffel:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-conformance-griffel",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-conformance-griffel:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-conformance-griffel",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-conformance-griffel:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-conformance-griffel",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-context-selector:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-context-selector",
+      "outputs": [
+        "packages/react-components/react-context-selector/lib",
+        "packages/react-components/react-context-selector/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-context-selector/lib",
+        "packages/react-components/react-context-selector/lib-commonjs"
+      ]
+    },
+    "react-context-selector:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-context-selector",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-context-selector:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-context-selector",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-context-selector:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-context-selector",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-datepicker-compat:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-datepicker-compat/library",
+      "outputs": [
+        "packages/react-components/react-datepicker-compat/library/lib",
+        "packages/react-components/react-datepicker-compat/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-datepicker-compat/library/lib",
+        "packages/react-components/react-datepicker-compat/library/lib-commonjs"
+      ]
+    },
+    "react-datepicker-compat:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-datepicker-compat/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-datepicker-compat:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-datepicker-compat/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-datepicker-compat:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-datepicker-compat/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-datepicker-preview:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-datepicker-preview/library",
+      "outputs": [
+        "packages/react-components/react-datepicker-preview/library/lib",
+        "packages/react-components/react-datepicker-preview/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-datepicker-preview/library/lib",
+        "packages/react-components/react-datepicker-preview/library/lib-commonjs"
+      ]
+    },
+    "react-datepicker-preview:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-datepicker-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-datepicker-preview:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-datepicker-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-datepicker-preview:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-datepicker-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-dialog:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-dialog/library",
+      "outputs": [
+        "packages/react-components/react-dialog/library/lib",
+        "packages/react-components/react-dialog/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-dialog/library/lib",
+        "packages/react-components/react-dialog/library/lib-commonjs"
+      ]
+    },
+    "react-dialog:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-dialog/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-dialog:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-dialog/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-dialog:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-dialog/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-divider:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-divider/library",
+      "outputs": [
+        "packages/react-components/react-divider/library/lib",
+        "packages/react-components/react-divider/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-divider/library/lib",
+        "packages/react-components/react-divider/library/lib-commonjs"
+      ]
+    },
+    "react-divider:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-divider/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-divider:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-divider/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-divider:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-divider/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-drawer:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-drawer/library",
+      "outputs": [
+        "packages/react-components/react-drawer/library/lib",
+        "packages/react-components/react-drawer/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-drawer/library/lib",
+        "packages/react-components/react-drawer/library/lib-commonjs"
+      ]
+    },
+    "react-drawer:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-drawer/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-drawer:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-drawer/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-drawer:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-drawer/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-field:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-field/library",
+      "outputs": [
+        "packages/react-components/react-field/library/lib",
+        "packages/react-components/react-field/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-field/library/lib",
+        "packages/react-components/react-field/library/lib-commonjs"
+      ]
+    },
+    "react-field:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-field/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-field:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-field/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-field:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-field/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-headless-components-preview:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-headless-components-preview/library",
+      "outputs": [
+        "packages/react-components/react-headless-components-preview/library/lib",
+        "packages/react-components/react-headless-components-preview/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-headless-components-preview/library/lib",
+        "packages/react-components/react-headless-components-preview/library/lib-commonjs"
+      ]
+    },
+    "react-headless-components-preview:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-headless-components-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-headless-components-preview:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-headless-components-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-headless-components-preview:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-headless-components-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-icons-compat:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-icons-compat/library",
+      "outputs": [
+        "packages/react-components/react-icons-compat/library/lib",
+        "packages/react-components/react-icons-compat/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-icons-compat/library/lib",
+        "packages/react-components/react-icons-compat/library/lib-commonjs"
+      ]
+    },
+    "react-icons-compat:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-icons-compat/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-icons-compat:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-icons-compat/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-icons-compat:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-icons-compat/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-image:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-image/library",
+      "outputs": [
+        "packages/react-components/react-image/library/lib",
+        "packages/react-components/react-image/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-image/library/lib",
+        "packages/react-components/react-image/library/lib-commonjs"
+      ]
+    },
+    "react-image:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-image/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-image:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-image/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-image:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-image/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-infobutton:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/deprecated/react-infobutton",
+      "outputs": [
+        "packages/react-components/deprecated/react-infobutton/lib",
+        "packages/react-components/deprecated/react-infobutton/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/deprecated/react-infobutton/lib",
+        "packages/react-components/deprecated/react-infobutton/lib-commonjs"
+      ]
+    },
+    "react-infobutton:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/deprecated/react-infobutton",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-infobutton:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/deprecated/react-infobutton",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-infobutton:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/deprecated/react-infobutton",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-infolabel:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-infolabel/library",
+      "outputs": [
+        "packages/react-components/react-infolabel/library/lib",
+        "packages/react-components/react-infolabel/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-infolabel/library/lib",
+        "packages/react-components/react-infolabel/library/lib-commonjs"
+      ]
+    },
+    "react-infolabel:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-infolabel/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-infolabel:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-infolabel/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-infolabel:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-infolabel/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-input:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-input/library",
+      "outputs": [
+        "packages/react-components/react-input/library/lib",
+        "packages/react-components/react-input/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-input/library/lib",
+        "packages/react-components/react-input/library/lib-commonjs"
+      ]
+    },
+    "react-input:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-input/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-input:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-input/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-input:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-input/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-jsx-runtime:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-jsx-runtime",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-jsx-runtime:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-jsx-runtime",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-jsx-runtime:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-jsx-runtime",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-label:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-label/library",
+      "outputs": [
+        "packages/react-components/react-label/library/lib",
+        "packages/react-components/react-label/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-label/library/lib",
+        "packages/react-components/react-label/library/lib-commonjs"
+      ]
+    },
+    "react-label:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-label/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-label:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-label/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-label:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-label/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-link:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-link/library",
+      "outputs": [
+        "packages/react-components/react-link/library/lib",
+        "packages/react-components/react-link/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-link/library/lib",
+        "packages/react-components/react-link/library/lib-commonjs"
+      ]
+    },
+    "react-link:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-link/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-link:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-link/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-link:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-link/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-list:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-list/library",
+      "outputs": [
+        "packages/react-components/react-list/library/lib",
+        "packages/react-components/react-list/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-list/library/lib",
+        "packages/react-components/react-list/library/lib-commonjs"
+      ]
+    },
+    "react-list:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-list/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-list:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-list/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-list:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-list/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-menu-grid-preview:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-menu-grid-preview/library",
+      "outputs": [
+        "packages/react-components/react-menu-grid-preview/library/lib",
+        "packages/react-components/react-menu-grid-preview/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-menu-grid-preview/library/lib",
+        "packages/react-components/react-menu-grid-preview/library/lib-commonjs"
+      ]
+    },
+    "react-menu-grid-preview:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-menu-grid-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-menu-grid-preview:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-menu-grid-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-menu-grid-preview:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-menu-grid-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-menu:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-menu/library",
+      "outputs": [
+        "packages/react-components/react-menu/library/lib",
+        "packages/react-components/react-menu/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-menu/library/lib",
+        "packages/react-components/react-menu/library/lib-commonjs"
+      ]
+    },
+    "react-menu:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-menu/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-menu:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-menu/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-menu:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-menu/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-message-bar:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-message-bar/library",
+      "outputs": [
+        "packages/react-components/react-message-bar/library/lib",
+        "packages/react-components/react-message-bar/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-message-bar/library/lib",
+        "packages/react-components/react-message-bar/library/lib-commonjs"
+      ]
+    },
+    "react-message-bar:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-message-bar/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-message-bar:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-message-bar/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-message-bar:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-message-bar/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-motion-components-preview:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-motion-components-preview/library",
+      "outputs": [
+        "packages/react-components/react-motion-components-preview/library/lib",
+        "packages/react-components/react-motion-components-preview/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-motion-components-preview/library/lib",
+        "packages/react-components/react-motion-components-preview/library/lib-commonjs"
+      ]
+    },
+    "react-motion-components-preview:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-motion-components-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-motion-components-preview:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-motion-components-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-motion-components-preview:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-motion-components-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-motion:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-motion/library",
+      "outputs": [
+        "packages/react-components/react-motion/library/lib",
+        "packages/react-components/react-motion/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-motion/library/lib",
+        "packages/react-components/react-motion/library/lib-commonjs"
+      ]
+    },
+    "react-motion:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-motion/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-motion:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-motion/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-motion:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-motion/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-nav:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-nav/library",
+      "outputs": [
+        "packages/react-components/react-nav/library/lib",
+        "packages/react-components/react-nav/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-nav/library/lib",
+        "packages/react-components/react-nav/library/lib-commonjs"
+      ]
+    },
+    "react-nav:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-nav/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-nav:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-nav/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-nav:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-nav/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-overflow:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-overflow/library",
+      "outputs": [
+        "packages/react-components/react-overflow/library/lib",
+        "packages/react-components/react-overflow/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-overflow/library/lib",
+        "packages/react-components/react-overflow/library/lib-commonjs"
+      ]
+    },
+    "react-overflow:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-overflow/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-overflow:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-overflow/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-overflow:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-overflow/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-persona:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-persona/library",
+      "outputs": [
+        "packages/react-components/react-persona/library/lib",
+        "packages/react-components/react-persona/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-persona/library/lib",
+        "packages/react-components/react-persona/library/lib-commonjs"
+      ]
+    },
+    "react-persona:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-persona/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-persona:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-persona/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-persona:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-persona/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-popover:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-popover/library",
+      "outputs": [
+        "packages/react-components/react-popover/library/lib",
+        "packages/react-components/react-popover/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-popover/library/lib",
+        "packages/react-components/react-popover/library/lib-commonjs"
+      ]
+    },
+    "react-popover:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-popover/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-popover:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-popover/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-popover:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-popover/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-portal-compat-context:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-portal-compat-context",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-portal-compat-context:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-portal-compat-context",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-portal-compat-context:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-portal-compat-context",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-portal-compat:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-portal-compat",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-portal-compat:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-portal-compat",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-portal-compat:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-portal-compat",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-portal:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-portal/library",
+      "outputs": [
+        "packages/react-components/react-portal/library/lib",
+        "packages/react-components/react-portal/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-portal/library/lib",
+        "packages/react-components/react-portal/library/lib-commonjs"
+      ]
+    },
+    "react-portal:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-portal/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-portal:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-portal/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-portal:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-portal/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-positioning:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-positioning/library",
+      "outputs": [
+        "packages/react-components/react-positioning/library/lib",
+        "packages/react-components/react-positioning/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-positioning/library/lib",
+        "packages/react-components/react-positioning/library/lib-commonjs"
+      ]
+    },
+    "react-positioning:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-positioning/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-positioning:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-positioning/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-positioning:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-positioning/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-progress:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-progress/library",
+      "outputs": [
+        "packages/react-components/react-progress/library/lib",
+        "packages/react-components/react-progress/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-progress/library/lib",
+        "packages/react-components/react-progress/library/lib-commonjs"
+      ]
+    },
+    "react-progress:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-progress/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-progress:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-progress/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-progress:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-progress/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-provider:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-provider/library",
+      "outputs": [
+        "packages/react-components/react-provider/library/lib",
+        "packages/react-components/react-provider/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-provider/library/lib",
+        "packages/react-components/react-provider/library/lib-commonjs"
+      ]
+    },
+    "react-provider:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-provider/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-provider:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-provider/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-provider:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-provider/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-radio:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-radio/library",
+      "outputs": [
+        "packages/react-components/react-radio/library/lib",
+        "packages/react-components/react-radio/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-radio/library/lib",
+        "packages/react-components/react-radio/library/lib-commonjs"
+      ]
+    },
+    "react-radio:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-radio/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-radio:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-radio/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-radio:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-radio/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-range-slider-preview:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-range-slider-preview/library",
+      "outputs": [
+        "packages/react-components/react-range-slider-preview/library/lib",
+        "packages/react-components/react-range-slider-preview/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-range-slider-preview/library/lib",
+        "packages/react-components/react-range-slider-preview/library/lib-commonjs"
+      ]
+    },
+    "react-range-slider-preview:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-range-slider-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-range-slider-preview:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-range-slider-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-range-slider-preview:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-range-slider-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-rating:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-rating/library",
+      "outputs": [
+        "packages/react-components/react-rating/library/lib",
+        "packages/react-components/react-rating/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-rating/library/lib",
+        "packages/react-components/react-rating/library/lib-commonjs"
+      ]
+    },
+    "react-rating:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-rating/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-rating:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-rating/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-rating:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-rating/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-search:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-search/library",
+      "outputs": [
+        "packages/react-components/react-search/library/lib",
+        "packages/react-components/react-search/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-search/library/lib",
+        "packages/react-components/react-search/library/lib-commonjs"
+      ]
+    },
+    "react-search:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-search/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-search:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-search/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-search:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-search/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-select:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-select/library",
+      "outputs": [
+        "packages/react-components/react-select/library/lib",
+        "packages/react-components/react-select/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-select/library/lib",
+        "packages/react-components/react-select/library/lib-commonjs"
+      ]
+    },
+    "react-select:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-select/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-select:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-select/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-select:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-select/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-shared-contexts:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-shared-contexts/library",
+      "outputs": [
+        "packages/react-components/react-shared-contexts/library/lib",
+        "packages/react-components/react-shared-contexts/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-shared-contexts/library/lib",
+        "packages/react-components/react-shared-contexts/library/lib-commonjs"
+      ]
+    },
+    "react-shared-contexts:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-shared-contexts/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-shared-contexts:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-shared-contexts/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-shared-contexts:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-shared-contexts/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-skeleton:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-skeleton/library",
+      "outputs": [
+        "packages/react-components/react-skeleton/library/lib",
+        "packages/react-components/react-skeleton/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-skeleton/library/lib",
+        "packages/react-components/react-skeleton/library/lib-commonjs"
+      ]
+    },
+    "react-skeleton:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-skeleton/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-skeleton:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-skeleton/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-skeleton:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-skeleton/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-slider:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-slider/library",
+      "outputs": [
+        "packages/react-components/react-slider/library/lib",
+        "packages/react-components/react-slider/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-slider/library/lib",
+        "packages/react-components/react-slider/library/lib-commonjs"
+      ]
+    },
+    "react-slider:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-slider/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-slider:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-slider/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-slider:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-slider/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-spinbutton:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-spinbutton/library",
+      "outputs": [
+        "packages/react-components/react-spinbutton/library/lib",
+        "packages/react-components/react-spinbutton/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-spinbutton/library/lib",
+        "packages/react-components/react-spinbutton/library/lib-commonjs"
+      ]
+    },
+    "react-spinbutton:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-spinbutton/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-spinbutton:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-spinbutton/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-spinbutton:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-spinbutton/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-spinner:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-spinner/library",
+      "outputs": [
+        "packages/react-components/react-spinner/library/lib",
+        "packages/react-components/react-spinner/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-spinner/library/lib",
+        "packages/react-components/react-spinner/library/lib-commonjs"
+      ]
+    },
+    "react-spinner:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-spinner/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-spinner:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-spinner/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-spinner:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-spinner/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-swatch-picker:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-swatch-picker/library",
+      "outputs": [
+        "packages/react-components/react-swatch-picker/library/lib",
+        "packages/react-components/react-swatch-picker/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-swatch-picker/library/lib",
+        "packages/react-components/react-swatch-picker/library/lib-commonjs"
+      ]
+    },
+    "react-swatch-picker:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-swatch-picker/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-swatch-picker:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-swatch-picker/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-swatch-picker:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-swatch-picker/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-switch:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-switch/library",
+      "outputs": [
+        "packages/react-components/react-switch/library/lib",
+        "packages/react-components/react-switch/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-switch/library/lib",
+        "packages/react-components/react-switch/library/lib-commonjs"
+      ]
+    },
+    "react-switch:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-switch/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-switch:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-switch/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-switch:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-switch/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-table:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-table/library",
+      "outputs": [
+        "packages/react-components/react-table/library/lib",
+        "packages/react-components/react-table/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-table/library/lib",
+        "packages/react-components/react-table/library/lib-commonjs"
+      ]
+    },
+    "react-table:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-table/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-table:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-table/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-table:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-table/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tabs:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-tabs/library",
+      "outputs": [
+        "packages/react-components/react-tabs/library/lib",
+        "packages/react-components/react-tabs/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-tabs/library/lib",
+        "packages/react-components/react-tabs/library/lib-commonjs"
+      ]
+    },
+    "react-tabs:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tabs/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tabs:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tabs/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tabs:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tabs/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tabster:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-tabster",
+      "outputs": [
+        "packages/react-components/react-tabster/lib",
+        "packages/react-components/react-tabster/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-tabster/lib",
+        "packages/react-components/react-tabster/lib-commonjs"
+      ]
+    },
+    "react-tabster:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tabster",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tabster:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tabster",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tabster:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tabster",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tag-picker:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-tag-picker/library",
+      "outputs": [
+        "packages/react-components/react-tag-picker/library/lib",
+        "packages/react-components/react-tag-picker/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-tag-picker/library/lib",
+        "packages/react-components/react-tag-picker/library/lib-commonjs"
+      ]
+    },
+    "react-tag-picker:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tag-picker/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tag-picker:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tag-picker/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tag-picker:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tag-picker/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tags:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-tags/library",
+      "outputs": [
+        "packages/react-components/react-tags/library/lib",
+        "packages/react-components/react-tags/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-tags/library/lib",
+        "packages/react-components/react-tags/library/lib-commonjs"
+      ]
+    },
+    "react-tags:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tags/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tags:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tags/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tags:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tags/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-teaching-popover:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-teaching-popover/library",
+      "outputs": [
+        "packages/react-components/react-teaching-popover/library/lib",
+        "packages/react-components/react-teaching-popover/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-teaching-popover/library/lib",
+        "packages/react-components/react-teaching-popover/library/lib-commonjs"
+      ]
+    },
+    "react-teaching-popover:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-teaching-popover/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-teaching-popover:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-teaching-popover/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-teaching-popover:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-teaching-popover/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-text:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-text/library",
+      "outputs": [
+        "packages/react-components/react-text/library/lib",
+        "packages/react-components/react-text/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-text/library/lib",
+        "packages/react-components/react-text/library/lib-commonjs"
+      ]
+    },
+    "react-text:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-text/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-text:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-text/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-text:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-text/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-textarea:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-textarea/library",
+      "outputs": [
+        "packages/react-components/react-textarea/library/lib",
+        "packages/react-components/react-textarea/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-textarea/library/lib",
+        "packages/react-components/react-textarea/library/lib-commonjs"
+      ]
+    },
+    "react-textarea:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-textarea/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-textarea:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-textarea/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-textarea:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-textarea/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-theme-sass:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-theme-sass",
+      "outputs": [
+        "packages/react-components/react-theme-sass/lib",
+        "packages/react-components/react-theme-sass/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-theme-sass/lib",
+        "packages/react-components/react-theme-sass/lib-commonjs"
+      ]
+    },
+    "react-theme-sass:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-theme-sass",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-theme-sass:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-theme-sass",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-theme-sass:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-theme-sass",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-theme:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-theme/library",
+      "outputs": [
+        "packages/react-components/react-theme/library/lib",
+        "packages/react-components/react-theme/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-theme/library/lib",
+        "packages/react-components/react-theme/library/lib-commonjs"
+      ]
+    },
+    "react-theme:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-theme/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-theme:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-theme/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-theme:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-theme/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-timepicker-compat:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-timepicker-compat/library",
+      "outputs": [
+        "packages/react-components/react-timepicker-compat/library/lib",
+        "packages/react-components/react-timepicker-compat/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-timepicker-compat/library/lib",
+        "packages/react-components/react-timepicker-compat/library/lib-commonjs"
+      ]
+    },
+    "react-timepicker-compat:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-timepicker-compat/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-timepicker-compat:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-timepicker-compat/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-timepicker-compat:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-timepicker-compat/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-timepicker-preview:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-timepicker-preview/library",
+      "outputs": [
+        "packages/react-components/react-timepicker-preview/library/lib",
+        "packages/react-components/react-timepicker-preview/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-timepicker-preview/library/lib",
+        "packages/react-components/react-timepicker-preview/library/lib-commonjs"
+      ]
+    },
+    "react-timepicker-preview:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-timepicker-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-timepicker-preview:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-timepicker-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-timepicker-preview:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-timepicker-preview/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-toast:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-toast/library",
+      "outputs": [
+        "packages/react-components/react-toast/library/lib",
+        "packages/react-components/react-toast/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-toast/library/lib",
+        "packages/react-components/react-toast/library/lib-commonjs"
+      ]
+    },
+    "react-toast:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-toast/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-toast:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-toast/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-toast:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-toast/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-toolbar:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-toolbar/library",
+      "outputs": [
+        "packages/react-components/react-toolbar/library/lib",
+        "packages/react-components/react-toolbar/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-toolbar/library/lib",
+        "packages/react-components/react-toolbar/library/lib-commonjs"
+      ]
+    },
+    "react-toolbar:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-toolbar/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-toolbar:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-toolbar/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-toolbar:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-toolbar/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tooltip:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-tooltip/library",
+      "outputs": [
+        "packages/react-components/react-tooltip/library/lib",
+        "packages/react-components/react-tooltip/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-tooltip/library/lib",
+        "packages/react-components/react-tooltip/library/lib-commonjs"
+      ]
+    },
+    "react-tooltip:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tooltip/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tooltip:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tooltip/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tooltip:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tooltip/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tree:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-tree/library",
+      "outputs": [
+        "packages/react-components/react-tree/library/lib",
+        "packages/react-components/react-tree/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-tree/library/lib",
+        "packages/react-components/react-tree/library/lib-commonjs"
+      ]
+    },
+    "react-tree:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tree/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tree:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tree/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-tree:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-tree/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-utilities-compat:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-utilities-compat/library",
+      "outputs": [
+        "packages/react-components/react-utilities-compat/library/lib",
+        "packages/react-components/react-utilities-compat/library/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-utilities-compat/library/lib",
+        "packages/react-components/react-utilities-compat/library/lib-commonjs"
+      ]
+    },
+    "react-utilities-compat:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-utilities-compat/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-utilities-compat:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-utilities-compat/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-utilities-compat:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-utilities-compat/library",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-utilities:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/react-utilities",
+      "outputs": [
+        "packages/react-components/react-utilities/lib",
+        "packages/react-components/react-utilities/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/react-utilities/lib",
+        "packages/react-components/react-utilities/lib-commonjs"
+      ]
+    },
+    "react-utilities:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-utilities",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-utilities:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-utilities",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-utilities:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/react-utilities",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-virtualizer:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/react-components/deprecated/react-virtualizer",
+      "outputs": [
+        "packages/react-components/deprecated/react-virtualizer/lib",
+        "packages/react-components/deprecated/react-virtualizer/lib-commonjs"
+      ],
+      "requiredOutputs": [
+        "packages/react-components/deprecated/react-virtualizer/lib",
+        "packages/react-components/deprecated/react-virtualizer/lib-commonjs"
+      ]
+    },
+    "react-virtualizer:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/deprecated/react-virtualizer",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-virtualizer:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/deprecated/react-virtualizer",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "react-virtualizer:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/react-components/deprecated/react-virtualizer",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "tokens:build-js": {
+      "kind": "files",
+      "projectRoot": "packages/tokens",
+      "outputs": ["packages/tokens/lib", "packages/tokens/lib-commonjs"],
+      "requiredOutputs": ["packages/tokens/lib", "packages/tokens/lib-commonjs"]
+    },
+    "tokens:lint": {
+      "kind": "success-only",
+      "projectRoot": "packages/tokens",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "tokens:test": {
+      "kind": "success-only",
+      "projectRoot": "packages/tokens",
+      "outputs": [],
+      "requiredOutputs": []
+    },
+    "tokens:type-check": {
+      "kind": "success-only",
+      "projectRoot": "packages/tokens",
+      "outputs": [],
+      "requiredOutputs": []
+    }
+  }
+}
