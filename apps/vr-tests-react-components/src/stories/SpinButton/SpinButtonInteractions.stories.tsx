@@ -1,15 +1,32 @@
 import * as React from 'react';
 import type { Meta } from '@storybook/react-webpack5';
-import { Steps, StoryParameters } from 'storywright';
+import type { StoryParameters } from 'storywright';
+import { Steps } from 'storywright';
 import { SpinButton, spinButtonClassNames } from '@fluentui/react-spinbutton';
 
 import { getStoryVariant, TestWrapperDecoratorFixedWidth, DARK_MODE, RTL, HIGH_CONTRAST } from '../../utilities';
 
 const cropTo = '.testWrapper';
 
+// Suppress SpinButton's hold-repeat setTimeout chain during VRT mouseDown snapshots.
+// All stories here render a controlled value={10} without onChange, so the CSS :active
+// button styling is preserved natively while preventing infinite pending timers that trigger
+// Storywright's E2223 5s+2s busy stall on every mouseDown snapshot.
+const suppressSpinHoldRepeatTimer = (Story: React.ComponentType) => (
+  <div
+    onMouseDownCapture={event => {
+      if (event.target instanceof Element && event.target.closest('button')) {
+        event.stopPropagation();
+      }
+    }}
+  >
+    <Story />
+  </div>
+);
+
 export default {
   title: 'SpinButton Converged',
-  decorators: [TestWrapperDecoratorFixedWidth],
+  decorators: [TestWrapperDecoratorFixedWidth, suppressSpinHoldRepeatTimer],
   parameters: {
     storyWright: {
       steps: new Steps()

@@ -1,0 +1,7 @@
+{
+  "type": "none",
+  "comment": "chore: declare babel-preset-storybook-full-source build dependency on react-storybook-addon type-check",
+  "packageName": "@fluentui/react-storybook-addon",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "none"
+}

@@ -19,6 +19,14 @@
     },
     "build": {
       "dependsOn": ["^build", "build-playground"],
+      "outputs": [
+        "{projectRoot}/lib",
+        "{projectRoot}/lib-commonjs",
+        "{projectRoot}/dist/*.d.ts",
+        "{projectRoot}/dist/*.d.cts",
+        "{projectRoot}/dist/styles.css",
+        "{projectRoot}/etc/*.api.md"
+      ],
       "options": {
         "assets": [
           {
@@ -40,8 +48,9 @@
     },
     "build-playground": {
       "executor": "nx:run-commands",
+      "cache": true,
       "dependsOn": ["^build"],
-      "inputs": ["default", "^production"],
+      "inputs": ["production", "^production", "{workspaceRoot}/tsconfig.base.all.json"],
       "outputs": ["{projectRoot}/dist/playground"],
       "options": {
         "cwd": "{projectRoot}",
