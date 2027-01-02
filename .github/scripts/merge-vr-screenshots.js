@@ -9,6 +9,7 @@ const {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } = require('node:fs');
 const { basename, dirname, isAbsolute, join, posix, relative, resolve } = require('node:path');
@@ -90,6 +91,41 @@ function assertSafeProjectName(project, context) {
 }
 
 /**
+ * Sparse PR artifacts retain their partition numbers in the six-way VRT layout.
+ * The baseline uses expectedShards instead, and must never accept gaps.
+ *
+ * @param {Record<string, string[]>} partitions
+ */
+function validatePlannedPartitions(partitions) {
+  if (!partitions || typeof partitions !== 'object' || Array.isArray(partitions)) {
+    throw new Error('Expected a JSON object for --planned-partitions');
+  }
+  for (const [id, projects] of Object.entries(partitions)) {
+    if (
+      !/^[0-5]$/.test(id) ||
+      !Array.isArray(projects) ||
+      !projects.length ||
+      new Set(projects).size !== projects.length
+    ) {
+      throw new Error(`Invalid planned partition or project set: ${id}`);
+    }
+    for (const project of projects) {
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(assertSafeProjectName(project, `planned partition ${id}`))) {
+        throw new Error(`Invalid planned project: ${project}`);
+      }
+    }
+  }
+}
+
+/**
+ * @param {string[]} actual
+ * @param {string[]} expected
+ */
+function sameNames(actual, expected) {
+  return actual.length === expected.length && expected.every(name => actual.includes(name));
+}
+
+/**
  * Validate that a manifest relative file path uses safe POSIX path segments without traversal.
  *
  * @param {unknown} relFile
@@ -167,7 +203,12 @@ function resolveContainedPath(baseDir, segments, context) {
  *
  * @param {string} shardName
  * @param {string} shardPath
- * @param {{ requireManifest: boolean; expectedShards?: number; summaryPath?: string }} options
+ * @param {{
+ *   requireManifest: boolean;
+ *   expectedShards?: number;
+ *   summaryPath?: string;
+ *   plannedProjects?: string[];
+ * }} options
  * @returns {{
  *   projects: Map<string, string[]>;
  *   manifest?: ShardManifest;
@@ -177,6 +218,17 @@ function readShard(shardName, shardPath, options) {
   /** @type {Map<string, string[]>} */
   const projects = new Map();
   const manifestPath = join(shardPath, 'shard-manifest.json');
+  if (options.plannedProjects) {
+    const entries = readdirSync(shardPath, { withFileTypes: true });
+    const directories = entries.filter(entry => entry.isDirectory()).map(entry => entry.name);
+    const metadata = ['shard-manifest.json', 'screenshots-report.json'];
+    const unexpected = entries.some(
+      entry => !entry.isDirectory() && !(entry.isFile() && metadata.includes(entry.name)),
+    );
+    if (!sameNames(directories, options.plannedProjects) || unexpected) {
+      throw new Error(`Artifact contents do not match planned projects in shard "${shardName}"`);
+    }
+  }
 
   if (!existsSync(manifestPath)) {
     if (options.requireManifest) {
@@ -267,6 +319,18 @@ function readShard(shardName, shardPath, options) {
     throw new Error(`Invalid or missing projects object in shard "${shardName}" (${manifestPath})`);
   }
 
+  if (options.plannedProjects) {
+    if (`vrscreenshot-shard-${manifest.partitionIndex}` !== shardName) {
+      throw new Error(`Manifest partitionIndex=${manifest.partitionIndex} does not match artifact "${shardName}"`);
+    }
+    if (
+      !sameNames(manifest.expectedProjects, options.plannedProjects) ||
+      !sameNames(Object.keys(manifest.projects), options.plannedProjects)
+    ) {
+      throw new Error(`Manifest does not match planned projects in shard "${shardName}"`);
+    }
+  }
+
   for (const [project, meta] of Object.entries(manifest.projects)) {
     assertSafeProjectName(project, `shard "${shardName}" manifest.projects`);
     if (!meta || typeof meta !== 'object' || !Array.isArray(meta.files) || typeof meta.count !== 'number') {
@@ -292,6 +356,12 @@ function readShard(shardName, shardPath, options) {
     }
 
     if (hasPngFiles(actualFiles)) {
+      if (
+        options.plannedProjects &&
+        actualFiles.some(file => /\.png$/i.test(file) && statSync(join(projectDir, file)).size === 0)
+      ) {
+        throw new Error(`Empty PNG for project "${project}" in shard "${shardName}"`);
+      }
       projects.set(project, actualFiles);
     }
   }
@@ -352,6 +422,7 @@ function isSameOrInside(baseDir, targetDir) {
  *   shardsDir: string;
  *   outputDir: string;
  *   expectedShards?: number;
+ *   plannedPartitions?: Record<string, string[]>;
  *   requireManifest?: boolean;
  *   summaryPath?: string;
  * }} options
@@ -361,8 +432,16 @@ function mergeVrScreenshots(options) {
   const outputDir = resolve(options.outputDir);
   const canonicalShardsDir = canonicalizePath(shardsDir);
   const canonicalOutputDir = canonicalizePath(outputDir);
-  const { expectedShards, summaryPath } = options;
-  const requireManifest = options.requireManifest ?? (expectedShards !== undefined || process.env.CI === 'true');
+  const { expectedShards, plannedPartitions, summaryPath } = options;
+  if (plannedPartitions !== undefined) {
+    if (expectedShards !== undefined) {
+      throw new Error('Cannot combine planned partitions and expected shards');
+    }
+    validatePlannedPartitions(plannedPartitions);
+  }
+  const requireManifest =
+    plannedPartitions !== undefined ||
+    (options.requireManifest ?? (expectedShards !== undefined || process.env.CI === 'true'));
 
   if (
     isSameOrInside(outputDir, shardsDir) ||
@@ -373,14 +452,21 @@ function mergeVrScreenshots(options) {
     throw new Error(`Output directory (${outputDir}) must not equal or overlap shards directory (${shardsDir})`);
   }
 
-  if (!existsSync(shardsDir)) {
+  const plannedNames = plannedPartitions && Object.keys(plannedPartitions).map(id => `vrscreenshot-shard-${id}`);
+  if (!existsSync(shardsDir) && plannedNames?.length !== 0) {
     throw new Error(`Shards directory does not exist: ${shardsDir}`);
   }
 
-  const shardNames = readdirSync(shardsDir, { withFileTypes: true })
+  const entries = existsSync(shardsDir) ? readdirSync(shardsDir, { withFileTypes: true }) : [];
+  const shardNames = entries
     .filter(entry => entry.isDirectory())
     .map(entry => entry.name)
     .sort((a, b) => a.localeCompare(b));
+
+  if (plannedNames && (entries.length !== shardNames.length || !sameNames(shardNames, plannedNames))) {
+    const found = entries.map(entry => entry.name).join(', ');
+    throw new Error(`Expected planned shards [${plannedNames.join(', ')}], found [${found}]`);
+  }
 
   if (expectedShards !== undefined && shardNames.length !== expectedShards) {
     throw new Error(
@@ -403,7 +489,8 @@ function mergeVrScreenshots(options) {
     const shardPath = resolveContainedPath(shardsDir, [shardName], `shard "${shardName}"`);
     const { projects, manifest } = readShard(shardName, shardPath, {
       requireManifest,
-      expectedShards,
+      expectedShards: plannedPartitions ? 6 : expectedShards,
+      plannedProjects: plannedPartitions?.[shardName.slice('vrscreenshot-shard-'.length)],
       summaryPath,
     });
 
@@ -432,7 +519,7 @@ function mergeVrScreenshots(options) {
     }
   }
 
-  if (seenPartitionIndices.size > 0) {
+  if (plannedPartitions === undefined && seenPartitionIndices.size > 0) {
     const expectedTotal = expectedShards ?? declaredTotalPartitions ?? seenPartitionIndices.size;
     /** @type {number[]} */
     const missingPartitionIndices = [];
@@ -627,7 +714,7 @@ function mergeVrScreenshots(options) {
  * @param {string[]} argv
  */
 function parseArgs(argv) {
-  /** @type {{ shardsDir?: string, outputDir?: string, expectedShards?: number, requireManifest?: boolean }} */
+  /** @type {Partial<Parameters<typeof mergeVrScreenshots>[0]>} */
   const parsed = {};
 
   for (let i = 0; i < argv.length; i++) {
@@ -642,6 +729,19 @@ function parseArgs(argv) {
         throw new Error(`Invalid --expected-shards value: ${argv[i]}`);
       }
       parsed.expectedShards = value;
+    } else if ((arg === '--planned-partitions' && argv[i + 1]) || arg === '--allow-empty-plan') {
+      if (parsed.plannedPartitions !== undefined) {
+        throw new Error('Specify only one planned partition map');
+      }
+      const json = arg === '--allow-empty-plan' ? '{}' : argv[++i];
+      const partitions = JSON.parse(json);
+      validatePlannedPartitions(partitions);
+      // JSON.parse silently keeps only the last value for repeated keys. The validated
+      // grammar permits colons only between a partition key and its project list.
+      if ((json.match(/:/g) ?? []).length !== Object.keys(partitions).length) {
+        throw new Error('Duplicate planned partition ID');
+      }
+      parsed.plannedPartitions = partitions;
     } else if (arg === '--require-manifest') {
       parsed.requireManifest = true;
     } else {
@@ -649,15 +749,17 @@ function parseArgs(argv) {
     }
   }
 
-  if (!parsed.shardsDir || !parsed.outputDir) {
+  if (
+    !parsed.shardsDir ||
+    !parsed.outputDir ||
+    (parsed.expectedShards !== undefined && parsed.plannedPartitions !== undefined)
+  ) {
     throw new Error(
-      'Usage: node merge-vr-screenshots.js --shards-dir <dir> --output-dir <dir> [--expected-shards <N>] [--require-manifest]',
+      'Usage: node merge-vr-screenshots.js --shards-dir <dir> --output-dir <dir> [--expected-shards <N> | --planned-partitions <json> | --allow-empty-plan] [--require-manifest]',
     );
   }
 
-  return /** @type {{ shardsDir: string, outputDir: string, expectedShards?: number, requireManifest?: boolean }} */ (
-    parsed
-  );
+  return { ...parsed, shardsDir: parsed.shardsDir, outputDir: parsed.outputDir };
 }
 
 if (require.main === module) {

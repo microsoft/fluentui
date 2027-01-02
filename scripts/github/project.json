@@ -12,6 +12,9 @@
         "{workspaceRoot}/scripts/jest/src/shared.js",
         "{workspaceRoot}/scripts/jest/src/conformance-cache-env.js",
         "{workspaceRoot}/.github/workflows/create-experimental-branch.yml",
+        "{workspaceRoot}/.github/workflows/pr.yml",
+        "{workspaceRoot}/.github/workflows/pr-vrt.yml",
+        "{workspaceRoot}/.github/scripts/plan-affected-projects.js",
         "{workspaceRoot}/.github/scripts/shard-affected-projects.js",
         "{workspaceRoot}/.github/scripts/merge-vr-screenshots.js"
       ]
