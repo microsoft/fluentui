@@ -107,7 +107,6 @@
       "cache": true
     },
     "lint": {
-      "executor": "nx:run-commands",
       "dependsOn": [
         "^build",
         {
@@ -120,6 +119,7 @@
         "default",
         "^production",
         "^packageJson",
+        "lintExtra",
         "{projectRoot}/eslint.config.{js,cjs,mjs}",
         "{workspaceRoot}/eslint.config.{js,cjs,mjs}",
         "{workspaceRoot}/packages/eslint-plugin/src/**/*.js",
@@ -131,10 +131,7 @@
         {
           "externalDependencies": ["eslint", "eslint-plugin-import", "minimatch"]
         }
-      ],
-      "options": {
-        "command": "eslint src"
-      }
+      ]
     },
     "format": {
       "executor": "nx:run-commands",
@@ -184,6 +181,7 @@
     "default": ["{projectRoot}/**/*", "sharedGlobals", "{workspaceRoot}/.github/workflows/pr.yml"],
     "sharedGlobals": [],
     "packageJson": ["{projectRoot}/package.json"],
+    "lintExtra": [],
     "production": [
       "default",
       "!{projectRoot}/**/?(*.)+(spec|test).[jt]s?(x)?(.snap)",
