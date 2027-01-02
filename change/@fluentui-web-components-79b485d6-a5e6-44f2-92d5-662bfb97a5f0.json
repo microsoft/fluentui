@@ -1,6 +1,0 @@
-{
-  "type": "none",
-  "comment": "Enable Playwright fullyParallel in CI for test-level sharding",
-  "packageName": "@fluentui/web-components",
-  "email": "robertpenner@microsoft.com"
-}
