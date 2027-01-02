@@ -394,7 +394,7 @@ jobs:
             tmp/rit/react-${{ matrix.react-version }}/package.json
             tmp/rit/react-${{ matrix.react-version }}/yarn.lock
             tmp/rit/react-${{ matrix.react-version }}/.yarnrc.yml
-          key: rit-deps-${{ runner.os }}-${{ runner.arch }}-node22-react${{ matrix.react-version }}-${{ hashFiles('tools/react-integration-tester/src/files/**') }}
+          key: rit-deps-${{ runner.os }}-${{ runner.arch }}-node22-react${{ matrix.react-version }}-${{ hashFiles('tools/react-integration-tester/src/files/**', 'tools/react-integration-tester/src/setup.ts', 'tools/react-integration-tester/src/shared.ts') }}
 
       - name: Install RIT dependencies (React ${{ matrix.react-version }})
         if: (steps.affected_rit.outputs.has_e2e == 'true' || steps.affected_rit.outputs.has_test == 'true') && steps.rit-cache.outputs.cache-hit != 'true'
