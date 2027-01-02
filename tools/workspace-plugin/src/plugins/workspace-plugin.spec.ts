@@ -218,13 +218,13 @@ describe(`workspace-plugin`, () => {
       executor: '@fluentui/workspace-plugin:lint',
       cache: true,
       inputs: expect.arrayContaining([
+        '^production',
         '{workspaceRoot}/tools/workspace-plugin/src/executors/lint/**',
         '{workspaceRoot}/tools/workspace-plugin/executors.json',
       ]),
       outputs: ['{options.outputFile}', '{projectRoot}/{options.outputFile}'],
       options: { lintTargets: ['src'] },
     });
-    expect(batchedLint?.inputs).not.toContain('^production');
 
     const fallbackLint = getTargets(packageDirResults, 'packages/react-components/react-bar')?.lint;
     expect(fallbackLint).toMatchObject({
@@ -255,6 +255,13 @@ describe(`workspace-plugin`, () => {
         '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
       ]),
     );
+    expect(storiesResults[0][1].projects?.['stories-proj']?.namedInputs).toEqual({
+      lintExtra: [
+        '{workspaceRoot}/packages/react-components/react-components/package.json',
+        '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
+      ],
+    });
+    expect(libResults[0][1].projects?.['lib-proj']?.namedInputs).toBeUndefined();
     expect(getTargets(libResults, 'lib-proj')?.lint?.inputs).not.toContain(
       '{workspaceRoot}/packages/react-components/react-components/package.json',
     );

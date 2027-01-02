@@ -156,10 +156,23 @@ function createNodesInternal(
     taskBuilderConfig,
   );
 
+  const isV9StoriesProject =
+    taskBuilderConfig.tags.includes('vNext') && taskBuilderConfig.tags.includes('type:stories');
+
   return {
     projects: {
       [projectRoot]: {
         targets: { ...workspaceConfig.targets, ...ritConfig.targets },
+        ...(isV9StoriesProject
+          ? {
+              namedInputs: {
+                lintExtra: [
+                  '{workspaceRoot}/packages/react-components/react-components/package.json',
+                  '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
+                ],
+              },
+            }
+          : null),
         metadata: {
           ...workspaceConfig.metadata,
           ...ritConfig.metadata,
@@ -753,6 +766,7 @@ function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): Target
 
   const inputs = [
     'default',
+    '^production',
     '^packageJson',
     '{projectRoot}/eslint.config.{js,cjs,mjs}',
     '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
@@ -803,7 +817,7 @@ function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): Target
     executor: 'nx:run-commands',
     cache: true,
     options: { cwd: projectRoot, command: `eslint src` },
-    inputs: [inputs[0], '^production', ...inputs.slice(1)],
+    inputs,
     outputs: lintOutputs,
     metadata,
   };
