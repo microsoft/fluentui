@@ -1,8 +1,8 @@
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer, Server } from 'node:http';
+import { Server, createServer } from 'node:http';
 import { join, resolve } from 'node:path';
-import { gzipSync, gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 
 const scripts = resolve(__dirname, '../../../.github/scripts/nx-cache');
 const { createManifest, validateArchive, verifyManifest, sha256 } = require(join(scripts, 'validate.js'));
@@ -135,7 +135,9 @@ describe('Nx cache adapter and publisher', () => {
       response.writeHead(body ? 200 : 503);
       response.end(body);
     });
-    await new Promise<void>(done => upstream.listen(0, '127.0.0.1', done));
+    await new Promise<void>(done => {
+      upstream.listen(0, '127.0.0.1', done);
+    });
     const address = upstream.address();
     if (!address || typeof address === 'string') {
       throw new Error('Missing loopback address');
@@ -146,7 +148,9 @@ describe('Nx cache adapter and publisher', () => {
   afterEach(async () => {
     await cache?.close();
     cache = undefined;
-    await new Promise<void>(done => upstream.close(() => done()));
+    await new Promise<void>(done => {
+      upstream.close(() => done());
+    });
     rmSync(stagingDir, { recursive: true, force: true });
   });
 
