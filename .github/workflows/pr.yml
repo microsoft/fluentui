@@ -22,9 +22,13 @@ env:
   DEPLOY_BASE_PATH: ${{ github.event.pull_request.number != '' && format('pull/{0}', github.event.pull_request.number) || format('heads/{0}', github.ref_name) }}
 
 jobs:
-  main:
+  main-hygiene:
+    name: main (hygiene)
     if: ${{ github.repository_owner == 'microsoft' }}
     runs-on: macos-15-xlarge
+    env:
+      CYPRESS_INSTALL_BINARY: '0'
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
     permissions:
       contents: 'read'
       actions: 'read'
@@ -33,6 +37,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          fetch-tags: false
+          filter: blob:none
 
       - name: Derive appropriate SHAs for base and head for `nx affected` commands
         uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
@@ -47,6 +53,8 @@ jobs:
       - run: echo number of CPUs "$(getconf _NPROCESSORS_ONLN)"
 
       - run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: '0'
 
       - name: Workspace lint
         run: |
@@ -73,18 +81,81 @@ jobs:
         run: |
           yarn nx format:check --base origin/master
 
-      - name: build, test, lint, test-ssr (affected)
+      - name: 'Check for unstaged changes'
         run: |
-          FLUENT_JEST_WORKER=2 yarn nx affected -t build test lint type-check test-ssr test-integration verify-packaging verify-bundle-isolation attw --nxBail
+          git status --porcelain
+          git diff-index --quiet HEAD -- || exit 1
+
+  main-integration:
+    name: main (test-integration)
+    if: ${{ github.repository_owner == 'microsoft' }}
+    runs-on: macos-15-xlarge
+    env:
+      CYPRESS_INSTALL_BINARY: '0'
+    permissions:
+      contents: 'read'
+      actions: 'read'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          fetch-tags: false
+          filter: blob:none
+
+      - name: Derive appropriate SHAs for base and head for `nx affected` commands
+        uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+        with:
+          main-branch-name: 'master'
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          cache: 'yarn'
+          node-version: '22'
+
+      - run: echo number of CPUs "$(getconf _NPROCESSORS_ONLN)"
+
+      - run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: '0'
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Get Puppeteer version
+        id: puppeteer-version
+        run: |
+          version=$(node -p "require('./node_modules/puppeteer/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Puppeteer Chrome
+        id: puppeteer-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/puppeteer
+          key: puppeteer-chrome-${{ runner.os }}-${{ runner.arch }}-${{ steps.puppeteer-version.outputs.version }}
+
+      - name: Install Puppeteer Chrome
+        if: steps.puppeteer-cache.outputs.cache-hit != 'true'
+        run: node ./node_modules/puppeteer/install.mjs
+
+      - name: Integration tests (affected)
+        run: |
+          yarn nx affected -t test-integration --nxBail
 
       - name: 'Check for unstaged changes'
         run: |
           git status --porcelain
           git diff-index --quiet HEAD -- || exit 1
 
-  react-compiler-analyzer:
+  main-matrix:
+    name: main (shard ${{ matrix.shard }})
     if: ${{ github.repository_owner == 'microsoft' }}
-    runs-on: ubuntu-latest
+    runs-on: macos-15-xlarge
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    env:
+      CYPRESS_INSTALL_BINARY: '0'
     permissions:
       contents: 'read'
       actions: 'read'
@@ -93,6 +164,125 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          fetch-tags: false
+          filter: blob:none
+
+      - name: Derive appropriate SHAs for base and head for `nx affected` commands
+        uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+        with:
+          main-branch-name: 'master'
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          cache: 'yarn'
+          node-version: '22'
+
+      - run: echo number of CPUs "$(getconf _NPROCESSORS_ONLN)"
+
+      - run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: '0'
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Determine affected main projects (shard ${{ matrix.shard }})
+        id: affected
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          raw_affected=$(NX_VERBOSE_LOGGING=false yarn nx show projects --affected \
+            -t build -t test -t lint -t type-check -t test-ssr -t verify-packaging -t verify-bundle-isolation -t attw \
+            --verbose false)
+          shard_csv=$(printf '%s\n' "$raw_affected" | node .github/scripts/shard-affected-projects.js \
+            --shard "$SHARD" \
+            --total 6 \
+            --heavy react-components,react-headless-components-preview,react,react-charting,react-table,react-menu,react-combobox,web-components)
+          if [ -n "$shard_csv" ]; then
+            echo "has_affected=true" >> "$GITHUB_OUTPUT"
+            echo "projects=$shard_csv" >> "$GITHUB_OUTPUT"
+            echo "Shard ${SHARD}/6 main projects: $shard_csv"
+          else
+            echo "has_affected=false" >> "$GITHUB_OUTPUT"
+            echo "projects=" >> "$GITHUB_OUTPUT"
+            echo "No affected main projects for shard ${SHARD}/6."
+          fi
+
+      - name: Get Puppeteer version
+        if: steps.affected.outputs.has_affected == 'true'
+        id: puppeteer-version
+        run: |
+          version=$(node -p "require('./node_modules/puppeteer/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Puppeteer Chrome
+        if: steps.affected.outputs.has_affected == 'true'
+        id: puppeteer-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/puppeteer
+          key: puppeteer-chrome-${{ runner.os }}-${{ runner.arch }}-${{ steps.puppeteer-version.outputs.version }}
+
+      - name: Install Puppeteer Chrome
+        if: steps.affected.outputs.has_affected == 'true' && steps.puppeteer-cache.outputs.cache-hit != 'true'
+        run: node ./node_modules/puppeteer/install.mjs
+
+      - name: build, test, lint, test-ssr (shard ${{ matrix.shard }})
+        if: steps.affected.outputs.has_affected == 'true'
+        env:
+          SHARD_PROJECTS: ${{ steps.affected.outputs.projects }}
+        run: |
+          FLUENT_JEST_WORKER=2 yarn nx run-many -t build test lint type-check test-ssr verify-packaging verify-bundle-isolation attw --projects="$SHARD_PROJECTS" --nxBail
+
+      - name: 'Check for unstaged changes'
+        run: |
+          git status --porcelain
+          git diff-index --quiet HEAD -- || exit 1
+
+  main:
+    name: main
+    if: ${{ always() && github.repository_owner == 'microsoft' }}
+    needs: [main-hygiene, main-integration, main-matrix]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Verify main jobs succeeded
+        env:
+          HYGIENE_RESULT: ${{ needs.main-hygiene.result }}
+          INTEGRATION_RESULT: ${{ needs.main-integration.result }}
+          MATRIX_RESULT: ${{ needs.main-matrix.result }}
+        run: |
+          echo "main-hygiene: ${HYGIENE_RESULT}"
+          echo "main-integration: ${INTEGRATION_RESULT}"
+          echo "main-matrix: ${MATRIX_RESULT}"
+          failed=false
+          for pair in "main-hygiene:${HYGIENE_RESULT}" "main-integration:${INTEGRATION_RESULT}" "main-matrix:${MATRIX_RESULT}"; do
+            name="${pair%%:*}"
+            result="${pair#*:}"
+            if [ "${result}" != "success" ]; then
+              echo "::error::${name} did not succeed (result: ${result})"
+              failed=true
+            fi
+          done
+          if [ "${failed}" = true ]; then
+            exit 1
+          fi
+
+  react-compiler-analyzer:
+    if: ${{ github.repository_owner == 'microsoft' }}
+    runs-on: macos-15-xlarge
+    env:
+      CYPRESS_INSTALL_BINARY: '0'
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+    permissions:
+      contents: 'read'
+      actions: 'read'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          fetch-tags: false
+          filter: blob:none
 
       - name: Derive appropriate SHAs for base and head for `nx affected` commands
         uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
@@ -105,77 +295,32 @@ jobs:
           node-version: '22'
 
       - run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: '0'
 
       - name: React Compiler analysis (affected)
         run: |
           yarn nx affected -t react-compiler-analyzer--lint --nxBail
 
-  react-major-versions-integration:
+  react-major-versions-integration-matrix:
+    name: react-major-versions-integration (React ${{ matrix.react-version }}, shard ${{ matrix.shard }})
     if: ${{ github.repository_owner == 'microsoft' }}
     runs-on: macos-15-xlarge
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-
-      - name: Derive appropriate SHAs for base and head for `nx affected` commands
-        uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
-        with:
-          main-branch-name: 'master'
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          cache: 'yarn'
-          node-version: '22'
-
-      - run: echo number of CPUs "$(getconf _NPROCESSORS_ONLN)"
-
-      - run: |
-          yarn install --immutable
-      - run: |
-          yarn rit --react 17 --install-deps
-          yarn rit --react 18 --install-deps
-
-      - name: Verify Cypress installs from RIT temp workspaces (React 17 -> v13, React 18 -> v14)
-        run: |
-          "$GITHUB_WORKSPACE"/tmp/rit/react-17/node_modules/.bin/cypress verify
-          "$GITHUB_WORKSPACE"/tmp/rit/react-18/node_modules/.bin/cypress verify
-
-      - name: React Versions Integration Tests (17,18) - E2E
-        id: e2e
-        run: |
-          yarn nx affected -t test-rit--17--e2e,test-rit--18--e2e --exclude='react-19-tests-v9,react-charting,react'
-
-      - name: Upload E2E failure artifacts if exist
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: always() && steps.e2e.outcome == 'failure'
-        with:
-          name: cypress-screenshots-react-test-rit
-          path: |
-            tmp/rit/**/cypress/screenshots/**/*.png
-          retention-days: 1
-
-      - name: React Versions Integration Tests (17,18) - Type-check & Test
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
-        run: |
-          FLUENT_JEST_WORKER=2 yarn nx affected -t test-rit--17--type-check,test-rit--18--type-check,test-rit--17--test,test-rit--18--test --exclude='react-19-tests-v9'
-
-  e2e:
-    if: ${{ github.repository_owner == 'microsoft' }}
-    # TODO: switch to macos once problematic tests are fixed
-    # https://github.com/microsoft/fluentui/issues/33173
-    # https://github.com/microsoft/fluentui/issues/33172
-    # Pinned: Playwright 1.56 can't install browsers on ubuntu-latest (26.04). Unpin with the upgrade in #37154.
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: 'read'
-      actions: 'read'
+    strategy:
+      fail-fast: false
+      matrix:
+        react-version: ['17', '18']
+        shard: [0, 1, 2, 3]
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+      CYPRESS_CACHE_FOLDER: ~/.cache/Cypress
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          fetch-tags: false
+          filter: blob:none
 
       - name: Derive appropriate SHAs for base and head for `nx affected` commands
         uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
@@ -190,23 +335,563 @@ jobs:
       - run: echo number of CPUs "$(getconf _NPROCESSORS_ONLN)"
 
       - run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: '0'
+          CYPRESS_INSTALL_BINARY: '0'
 
-      - name: Install Playwright dependencies
-        run: yarn playwright install --with-deps
+      - name: Determine affected RIT projects (React ${{ matrix.react-version }}, shard ${{ matrix.shard }})
+        id: affected_rit
+        env:
+          REACT_VERSION: ${{ matrix.react-version }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          raw_e2e=$(NX_VERBOSE_LOGGING=false yarn nx show projects --affected -t "test-rit--${REACT_VERSION}--e2e" --verbose false)
+          e2e_csv=$(printf '%s\n' "$raw_e2e" | node .github/scripts/shard-affected-projects.js \
+            --shard "$SHARD" \
+            --total 4 \
+            --exclude react-19-tests-v9,react-charting,react \
+            --solo react-headless-components-preview \
+            --heavy react-examples,react-menu,react-combobox,react-table,rit-tests-v8)
+
+          raw_test=$(NX_VERBOSE_LOGGING=false yarn nx show projects --affected \
+            -t "test-rit--${REACT_VERSION}--type-check" -t "test-rit--${REACT_VERSION}--test" \
+            --verbose false)
+          test_csv=$(printf '%s\n' "$raw_test" | node .github/scripts/shard-affected-projects.js \
+            --shard "$SHARD" \
+            --total 4 \
+            --exclude react-19-tests-v9 \
+            --heavy react-combobox,react-headless-components-preview,react-components,react-table,react-menu)
+
+          has_e2e=false
+          if [ -n "$e2e_csv" ]; then
+            has_e2e=true
+            echo "Shard ${SHARD}/4 RIT React ${REACT_VERSION} E2E projects: $e2e_csv"
+          else
+            echo "No affected RIT React ${REACT_VERSION} E2E projects for shard ${SHARD}/4."
+          fi
+
+          has_test=false
+          if [ -n "$test_csv" ]; then
+            has_test=true
+            echo "Shard ${SHARD}/4 RIT React ${REACT_VERSION} type-check/test projects: $test_csv"
+          else
+            echo "No affected RIT React ${REACT_VERSION} type-check/test projects for shard ${SHARD}/4."
+          fi
+
+          echo "has_e2e=$has_e2e" >> "$GITHUB_OUTPUT"
+          echo "e2e_projects=$e2e_csv" >> "$GITHUB_OUTPUT"
+          echo "has_test=$has_test" >> "$GITHUB_OUTPUT"
+          echo "test_projects=$test_csv" >> "$GITHUB_OUTPUT"
+
+      - name: Cache RIT dependencies and Cypress binary (React ${{ matrix.react-version }})
+        id: rit-cache
+        if: steps.affected_rit.outputs.has_e2e == 'true' || steps.affected_rit.outputs.has_test == 'true'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cache/Cypress
+            tmp/rit/react-${{ matrix.react-version }}/node_modules
+            tmp/rit/react-${{ matrix.react-version }}/package.json
+            tmp/rit/react-${{ matrix.react-version }}/yarn.lock
+            tmp/rit/react-${{ matrix.react-version }}/.yarnrc.yml
+          key: rit-deps-${{ runner.os }}-${{ runner.arch }}-node22-react${{ matrix.react-version }}-${{ hashFiles('tools/react-integration-tester/src/files/**', 'tools/react-integration-tester/src/setup.ts', 'tools/react-integration-tester/src/shared.ts') }}
+
+      - name: Install RIT dependencies (React ${{ matrix.react-version }})
+        if: (steps.affected_rit.outputs.has_e2e == 'true' || steps.affected_rit.outputs.has_test == 'true') && steps.rit-cache.outputs.cache-hit != 'true'
+        run: yarn rit --react ${{ matrix.react-version }} --install-deps
+
+      - name: Verify Cypress install from RIT temp workspace (React ${{ matrix.react-version }})
+        if: steps.affected_rit.outputs.has_e2e == 'true'
+        run: |
+          "$GITHUB_WORKSPACE"/tmp/rit/react-${{ matrix.react-version }}/node_modules/.bin/cypress verify
+
+      - name: React Version Integration Tests (${{ matrix.react-version }}, shard ${{ matrix.shard }}) - E2E
+        id: e2e
+        if: steps.affected_rit.outputs.has_e2e == 'true'
+        env:
+          SHARD_PROJECTS: ${{ steps.affected_rit.outputs.e2e_projects }}
+        run: |
+          yarn nx run-many -t test-rit--${{ matrix.react-version }}--e2e --projects="$SHARD_PROJECTS"
+
+      - name: Upload E2E failure artifacts if exist
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: always() && steps.e2e.outcome == 'failure'
+        with:
+          name: cypress-screenshots-react-${{ matrix.react-version }}-shard-${{ matrix.shard }}-test-rit
+          path: |
+            tmp/rit/**/cypress/screenshots/**/*.png
+          retention-days: 1
+
+      - name: React Version Integration Tests (${{ matrix.react-version }}, shard ${{ matrix.shard }}) - Type-check & Test
+        if: steps.affected_rit.outputs.has_test == 'true'
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+          SHARD_PROJECTS: ${{ steps.affected_rit.outputs.test_projects }}
+        run: |
+          FLUENT_JEST_WORKER=2 yarn nx run-many -t test-rit--${{ matrix.react-version }}--type-check,test-rit--${{ matrix.react-version }}--test --projects="$SHARD_PROJECTS"
+
+  react-major-versions-integration:
+    name: react-major-versions-integration
+    if: ${{ always() && github.repository_owner == 'microsoft' }}
+    needs: [react-major-versions-integration-matrix]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Verify React major versions integration matrix succeeded
+        env:
+          MATRIX_RESULT: ${{ needs.react-major-versions-integration-matrix.result }}
+        run: |
+          echo "react-major-versions-integration-matrix: ${MATRIX_RESULT}"
+          case "${MATRIX_RESULT}" in
+            success)
+              ;;
+            failure|cancelled)
+              echo "::error::react-major-versions-integration-matrix did not succeed (result: ${MATRIX_RESULT})"
+              exit 1
+              ;;
+            *)
+              echo "::error::react-major-versions-integration-matrix ended with unexpected result: ${MATRIX_RESULT}"
+              exit 1
+              ;;
+          esac
+
+  e2e-apps:
+    name: e2e-apps (${{ matrix.label }})
+    if: ${{ github.repository_owner == 'microsoft' }}
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      contents: 'read'
+      actions: 'read'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: docsite
+            include_only: public-docsite
+          - label: playground-tokens
+            include_only: react-storybook-addon-playground,tokens
+          - label: storybooks
+            include_only: vr-tests-react-components,chart-web-components
+    env:
+      CYPRESS_INSTALL_BINARY: '0'
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          fetch-tags: false
+          filter: blob:none
+
+      - name: Trust workspace directory inside container
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config --system --add safe.directory "$GITHUB_WORKSPACE" 2>/dev/null || true
+
+      - name: Derive appropriate SHAs for base and head for `nx affected` commands
+        uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+        with:
+          main-branch-name: 'master'
+
+      - name: Ensure NX_BASE and NX_HEAD are populated inside container
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NX_BASE:-}" ] || [ -z "${NX_HEAD:-}" ]; then
+            head_sha=$(git rev-parse HEAD)
+            if [ -n "${PR_BASE_SHA:-}" ]; then
+              base_sha=$(git merge-base "$PR_BASE_SHA" "$head_sha" 2>/dev/null || echo "$PR_BASE_SHA")
+            elif [ -n "${PUSH_BEFORE_SHA:-}" ] && [ "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+              base_sha="$PUSH_BEFORE_SHA"
+            else
+              base_sha=$(git merge-base origin/master "$head_sha" 2>/dev/null || git rev-parse HEAD~1)
+            fi
+            echo "Fallback NX_BASE=$base_sha NX_HEAD=$head_sha"
+            echo "NX_BASE=$base_sha" >> "$GITHUB_ENV"
+            echo "NX_HEAD=$head_sha" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          cache: 'yarn'
+          node-version: '22'
+
+      - run: echo number of CPUs "$(getconf _NPROCESSORS_ONLN)"
+
+      - run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: '0'
+
+      - name: Determine affected Playwright app E2E projects (${{ matrix.label }})
+        id: affected
+        env:
+          INCLUDE_ONLY: ${{ matrix.include_only }}
+        run: |
+          set -euo pipefail
+          raw_affected=$(NX_VERBOSE_LOGGING=false yarn nx show projects --affected -t e2e --verbose false)
+          apps_csv=$(printf '%s\n' "$raw_affected" | node .github/scripts/shard-affected-projects.js \
+            --shard 0 \
+            --total 1 \
+            --include-only "$INCLUDE_ONLY")
+          if [ -n "$apps_csv" ]; then
+            echo "has_affected=true" >> "$GITHUB_OUTPUT"
+            echo "projects=$apps_csv" >> "$GITHUB_OUTPUT"
+            echo "Affected Playwright app E2E projects (${{ matrix.label }}): $apps_csv"
+          else
+            echo "has_affected=false" >> "$GITHUB_OUTPUT"
+            echo "projects=" >> "$GITHUB_OUTPUT"
+            echo "No affected Playwright app E2E projects (${{ matrix.label }})."
+          fi
+
+      - name: Pre-build Playwright app E2E prerequisite targets in parallel
+        if: steps.affected.outputs.has_affected == 'true'
+        env:
+          AFFECTED_PROJECTS: ${{ steps.affected.outputs.projects }}
+        run: |
+          set -euo pipefail
+          IFS=',' read -ra affected_list <<< "$AFFECTED_PROJECTS"
+          build_projects=()
+          has_vr_tests=false
+          has_chart_wc=false
+          has_public_docsite=false
+
+          for proj in "${affected_list[@]}"; do
+            case "$proj" in
+              # react-storybook-addon-playground:build also pulls in ^build and build-playground
+              tokens|react-storybook-addon-playground)
+                build_projects+=("$proj")
+                ;;
+              vr-tests-react-components)
+                has_vr_tests=true
+                ;;
+              chart-web-components)
+                has_chart_wc=true
+                ;;
+              public-docsite)
+                has_public_docsite=true
+                ;;
+            esac
+          done
+
+          if [ ${#build_projects[@]} -gt 0 ]; then
+            build_csv=$(IFS=','; echo "${build_projects[*]}")
+            yarn nx run-many -t build --projects="$build_csv" --parallel=4 --nxBail
+          fi
+
+          if [ "$has_vr_tests" = true ]; then
+            yarn nx run-many -t build-storybook-icons-svg,build-storybook-fonts --projects=vr-tests-react-components --parallel=4 --nxBail
+          fi
+
+          if [ "$has_chart_wc" = true ]; then
+            yarn nx run chart-web-components:build-storybook --parallel=4
+          fi
+
+          if [ "$has_public_docsite" = true ]; then
+            yarn nx run-many -t bundle,type-check --projects=public-docsite --parallel=4 --nxBail
+          fi
+
+      - name: Playwright app E2E tests
+        if: steps.affected.outputs.has_affected == 'true'
+        env:
+          HOME: /root
+          AFFECTED_PROJECTS: ${{ steps.affected.outputs.projects }}
+        run: yarn nx run-many -t e2e --projects="$AFFECTED_PROJECTS" --nxBail --parallel 1
+
+      - name: Upload Playwright app E2E artifacts if exist
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: failure()
+        with:
+          name: playwright-e2e-apps-results-${{ matrix.label }}
+          path: |
+            apps/vr-tests-react-components/dist/e2e-results/**
+          retention-days: 1
+
+  e2e-react:
+    name: e2e-react (shard ${{ matrix.shard }})
+    if: ${{ github.repository_owner == 'microsoft' }}
+    # TODO: switch to macos once problematic tests are fixed
+    # https://github.com/microsoft/fluentui/issues/33173
+    # https://github.com/microsoft/fluentui/issues/33172
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: 'read'
+      actions: 'read'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          fetch-tags: false
+          filter: blob:none
+
+      - name: Derive appropriate SHAs for base and head for `nx affected` commands
+        uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+        with:
+          main-branch-name: 'master'
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          cache: 'yarn'
+          node-version: '22'
+
+      - run: echo number of CPUs "$(getconf _NPROCESSORS_ONLN)"
+
+      - run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: '0'
+          CYPRESS_INSTALL_BINARY: '0'
+
+      - name: Determine affected Cypress E2E projects (shard ${{ matrix.shard }})
+        id: affected
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          raw_affected=$(NX_VERBOSE_LOGGING=false yarn nx show projects --affected -t e2e --verbose false)
+          shard_csv=$(printf '%s\n' "$raw_affected" | node .github/scripts/shard-affected-projects.js \
+            --shard "$SHARD" \
+            --total 4 \
+            --exclude web-components,public-docsite,vr-tests-react-components,chart-web-components,tokens,react-storybook-addon-playground \
+            --heavy react-headless-components-preview,react-examples,react-menu,react-table,react-combobox \
+            --co-locate react:react-examples)
+          if [ -n "$shard_csv" ]; then
+            echo "has_affected=true" >> "$GITHUB_OUTPUT"
+            echo "projects=$shard_csv" >> "$GITHUB_OUTPUT"
+            echo "Shard ${SHARD}/4 affected Cypress E2E projects: $shard_csv"
+          else
+            echo "has_affected=false" >> "$GITHUB_OUTPUT"
+            echo "projects=" >> "$GITHUB_OUTPUT"
+            echo "No affected Cypress E2E projects for shard ${SHARD}/4."
+          fi
+
+      - name: Get Cypress version
+        if: steps.affected.outputs.has_affected == 'true'
+        id: cypress-version
+        run: |
+          version=$(node -p "require('./node_modules/cypress/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Cypress binary
+        if: steps.affected.outputs.has_affected == 'true'
+        id: cypress-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/Cypress
+          key: cypress-binary-${{ runner.os }}-${{ runner.arch }}-${{ steps.cypress-version.outputs.version }}
+
+      - name: Install Cypress binary
+        if: steps.affected.outputs.has_affected == 'true' && steps.cypress-cache.outputs.cache-hit != 'true'
+        run: yarn run -T cypress install
 
       - name: Verify Cypress install
+        if: steps.affected.outputs.has_affected == 'true'
         run: yarn cypress verify
 
-      - name: Cypress/Playwright E2E tests
-        run: yarn nx affected -t e2e --nxBail --parallel 1
+      - name: Pre-build Cypress prerequisite targets in parallel
+        if: steps.affected.outputs.has_affected == 'true'
+        run: yarn nx run scripts-cypress:build --parallel=4
+
+      - name: Cypress E2E tests (shard ${{ matrix.shard }})
+        if: steps.affected.outputs.has_affected == 'true'
+        env:
+          SHARD_PROJECTS: ${{ steps.affected.outputs.projects }}
+        run: yarn nx run-many -t e2e --projects="$SHARD_PROJECTS" --nxBail --parallel 1
 
       - name: Upload Cypress screenshots if exist
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: failure()
         with:
-          name: cypress-screenshots
+          name: cypress-screenshots-shard-${{ matrix.shard }}
           path: |
             apps/*/cypress/screenshots/**/*.png
             packages/**/cypress/screenshots/**/*.png
-            apps/vr-tests-react-components/dist/e2e-results/**
           retention-days: 1
+
+  e2e-web-components:
+    name: e2e-web-components (${{ matrix.label }})
+    if: ${{ github.repository_owner == 'microsoft' }}
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      contents: 'read'
+      actions: 'read'
+    strategy:
+      fail-fast: false
+      # Covers all 6 Playwright projects defined in packages/web-components/playwright.config.ts
+      # with per-browser sharding (combined with fullyParallel: true in playwright.config.ts)
+      # so Firefox, WebKit, and Chromium CSR/SSR suites balance evenly.
+      matrix:
+        include:
+          - label: chromium-csr-1/2
+            project: chromium-csr
+            shard: '1/2'
+          - label: chromium-csr-2/2
+            project: chromium-csr
+            shard: '2/2'
+          - label: chromium-ssr
+            project: chromium-ssr
+            shard: ''
+          - label: firefox-csr-1/4
+            project: firefox-csr
+            shard: '1/4'
+          - label: firefox-csr-2/4
+            project: firefox-csr
+            shard: '2/4'
+          - label: firefox-csr-3/4
+            project: firefox-csr
+            shard: '3/4'
+          - label: firefox-csr-4/4
+            project: firefox-csr
+            shard: '4/4'
+          - label: firefox-ssr-1/2
+            project: firefox-ssr
+            shard: '1/2'
+          - label: firefox-ssr-2/2
+            project: firefox-ssr
+            shard: '2/2'
+          - label: webkit-csr-1/2
+            project: webkit-csr
+            shard: '1/2'
+          - label: webkit-csr-2/2
+            project: webkit-csr
+            shard: '2/2'
+          - label: webkit-ssr-1/2
+            project: webkit-ssr
+            shard: '1/2'
+          - label: webkit-ssr-2/2
+            project: webkit-ssr
+            shard: '2/2'
+    env:
+      CYPRESS_INSTALL_BINARY: '0'
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          fetch-tags: false
+          filter: blob:none
+
+      - name: Trust workspace directory inside container
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config --system --add safe.directory "$GITHUB_WORKSPACE" 2>/dev/null || true
+
+      - name: Derive appropriate SHAs for base and head for `nx affected` commands
+        uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+        with:
+          main-branch-name: 'master'
+
+      - name: Ensure NX_BASE and NX_HEAD are populated inside container
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NX_BASE:-}" ] || [ -z "${NX_HEAD:-}" ]; then
+            head_sha=$(git rev-parse HEAD)
+            if [ -n "${PR_BASE_SHA:-}" ]; then
+              base_sha=$(git merge-base "$PR_BASE_SHA" "$head_sha" 2>/dev/null || echo "$PR_BASE_SHA")
+            elif [ -n "${PUSH_BEFORE_SHA:-}" ] && [ "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+              base_sha="$PUSH_BEFORE_SHA"
+            else
+              base_sha=$(git merge-base origin/master "$head_sha" 2>/dev/null || git rev-parse HEAD~1)
+            fi
+            echo "Fallback NX_BASE=$base_sha NX_HEAD=$head_sha"
+            echo "NX_BASE=$base_sha" >> "$GITHUB_ENV"
+            echo "NX_HEAD=$head_sha" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          cache: 'yarn'
+          node-version: '22'
+
+      - run: echo number of CPUs "$(getconf _NPROCESSORS_ONLN)"
+
+      - run: yarn install --immutable
+        env:
+          YARN_ENABLE_SCRIPTS: '0'
+
+      - name: Check if web-components E2E is affected
+        id: affected
+        run: |
+          raw_affected=$(NX_VERBOSE_LOGGING=false yarn nx show projects --affected -t e2e --verbose false)
+          if printf '%s\n' "$raw_affected" | grep -qx 'web-components'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "web-components is affected; running E2E (${{ matrix.label }})."
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "web-components is not affected; skipping E2E tests."
+          fi
+
+      - name: Web Components E2E tests (${{ matrix.label }})
+        if: steps.affected.outputs.run == 'true'
+        env:
+          HOME: /root
+          PW_PROJECT: ${{ matrix.project }}
+          PW_SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          args=(--project="$PW_PROJECT")
+          if [ -n "$PW_SHARD" ]; then
+            args+=(--shard="$PW_SHARD")
+          fi
+          yarn nx run web-components:e2e -- "${args[@]}"
+
+  e2e:
+    name: e2e
+    if: ${{ always() && github.repository_owner == 'microsoft' }}
+    needs: [e2e-react, e2e-apps, e2e-web-components]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Verify E2E jobs succeeded
+        env:
+          E2E_REACT_RESULT: ${{ needs.e2e-react.result }}
+          E2E_APPS_RESULT: ${{ needs.e2e-apps.result }}
+          E2E_WC_RESULT: ${{ needs.e2e-web-components.result }}
+        run: |
+          echo "e2e-react: ${E2E_REACT_RESULT}"
+          echo "e2e-apps: ${E2E_APPS_RESULT}"
+          echo "e2e-web-components: ${E2E_WC_RESULT}"
+          failed=false
+          for pair in "e2e-react:${E2E_REACT_RESULT}" "e2e-apps:${E2E_APPS_RESULT}" "e2e-web-components:${E2E_WC_RESULT}"; do
+            name="${pair%%:*}"
+            result="${pair#*:}"
+            case "${result}" in
+              success|skipped)
+                ;;
+              failure|cancelled)
+                echo "::error::${name} did not succeed (result: ${result})"
+                failed=true
+                ;;
+              *)
+                echo "::error::${name} ended with unexpected result: ${result}"
+                failed=true
+                ;;
+            esac
+          done
+          if [ "${failed}" = true ]; then
+            exit 1
+          fi

@@ -17,18 +17,18 @@
         { "env": "FLUENTUI_ICON_VARIANT" },
         { "env": "FLUENTUI_VRT_ICON_SIZING" }
       ],
-      "dependsOn": [{ "projects": ["react-storybook-addon"], "target": "build" }]
+      "dependsOn": [{ "projects": ["react-storybook-addon"], "target": "build-js" }]
     },
     "build-storybook-fonts": {
       "inputs": ["storybookSources", "^production", "{workspaceRoot}/.storybook/**", "{projectRoot}/.storybook/**"],
       "outputs": ["{projectRoot}/dist/storybook-fonts"],
-      "dependsOn": [{ "projects": ["react-storybook-addon"], "target": "build" }],
+      "dependsOn": [{ "projects": ["react-storybook-addon"], "target": "build-js" }],
       "cache": true
     },
     "build-storybook-icons-svg": {
       "inputs": ["storybookSources", "^production", "{workspaceRoot}/.storybook/**", "{projectRoot}/.storybook/**"],
       "outputs": ["{projectRoot}/dist/storybook-icons-svg"],
-      "dependsOn": [{ "projects": ["react-storybook-addon"], "target": "build" }],
+      "dependsOn": [{ "projects": ["react-storybook-addon"], "target": "build-js" }],
       "cache": true
     },
     "e2e": {
