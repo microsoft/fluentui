@@ -2,16 +2,27 @@ import * as path from 'path';
 import * as fs from 'fs';
 import * as ts from 'typescript';
 
+import { getConformanceTsCacheBridge } from './conformanceCache';
+
 let program: ts.Program;
 
 /**
- * Creates a ~cached~ TS Program.
- * @remarks this will be never cached with current use/setup as jest creates this for every it/describe() block 🐌
+ * Creates a cached TS Program.
+ *
+ * In CI Jest runs, the custom JSDOM environment injects a host-realm bounded cache
+ * via `globalThis.__FLUENT_CONFORMANCE_TS_CACHE__` so multiple conformance test files
+ * executed by the same worker reuse the project's `ts.Program` across Jest VM sandboxes.
+ * Outside CI (and in watch mode), this falls back to the module-scoped instance.
  */
 export function createTsProgram(
   sourcePath: string,
   options: Partial<{ configDir: string; configName: string }> = {},
 ): ts.Program {
+  const cacheBridge = getConformanceTsCacheBridge();
+  if (cacheBridge) {
+    return cacheBridge.createTsProgram(sourcePath, options);
+  }
+
   const { configName, configDir } = options;
   if (!program) {
     // Calling parse() from react-docgen-typescript would create a new ts.Program for every component,

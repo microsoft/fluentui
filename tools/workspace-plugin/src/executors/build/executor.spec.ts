@@ -2,6 +2,7 @@ import { type ExecutorContext, logger, stripIndents } from '@nx/devkit';
 
 import { BuildExecutorSchema } from './schema';
 import executor from './executor';
+import buildJsExecutor from './build-js-executor';
 import { join } from 'node:path';
 import { existsSync, readFileSync, readdirSync, appendFileSync, writeFileSync } from 'node:fs';
 
@@ -598,6 +599,164 @@ describe('Build Executor', () => {
 
       // assert intermediate directory is cleaned up
       expect(existsSync(join(workspaceRoot, 'libs/proj/temp/react-compiler-intermediate'))).toBe(false);
+    }, 60000);
+  });
+
+  describe(`#generateApi: false`, () => {
+    it('skips generate-api and copyCjsTypes without touching dist declarations', async () => {
+      jest.spyOn(logger, 'log').mockImplementation(() => {
+        return;
+      });
+      jest.spyOn(logger, 'verbose').mockImplementation(() => {
+        return;
+      });
+
+      const projDistDir = join(workspaceRoot, 'libs/react-compiler-proj/dist');
+      const sentinelDts = join(projDistDir, 'index.d.ts');
+      const sentinelDcts = join(projDistDir, 'index.d.cts');
+      const swcrcPath = join(workspaceRoot, 'libs/react-compiler-proj/.swcrc');
+      const originalSwcrc = readFileSync(swcrcPath, 'utf-8');
+
+      // Enable jsc.baseUrl temporarily so __esmFirst passes the resolveFully guard.
+      const parsedSwcrc = JSON.parse(originalSwcrc);
+      parsedSwcrc.jsc = { ...parsedSwcrc.jsc, baseUrl: '.' };
+      writeFileSync(swcrcPath, JSON.stringify(parsedSwcrc, null, 2), 'utf-8');
+
+      try {
+        await rm(projDistDir, { recursive: true, force: true });
+        require('node:fs').mkdirSync(projDistDir, { recursive: true });
+        writeFileSync(sentinelDts, 'export declare const sentinel: true;\n', 'utf-8');
+
+        const jsOnlyContext: ExecutorContext = {
+          ...context,
+          projectName: 'react-compiler-proj',
+          projectsConfigurations: {
+            version: 2,
+            projects: {
+              'react-compiler-proj': {
+                root: 'libs/react-compiler-proj',
+                name: 'react-compiler-proj',
+              },
+            },
+          },
+        };
+
+        const jsOnlyOptions: BuildExecutorSchema = {
+          sourceRoot: 'src',
+          outputPathRoot: 'libs/react-compiler-proj',
+          moduleOutput: [
+            { module: 'es6', outputPath: 'lib' },
+            { module: 'commonjs', outputPath: 'lib-commonjs' },
+          ],
+          assets: [],
+          generateApi: false,
+          __esmFirst: true,
+          clean: true,
+        };
+
+        const output = await executor(jsOnlyOptions, jsOnlyContext);
+        expect(output.success).toBe(true);
+
+        // JS outputs exist (with .cjs rename), while dist/*.d.ts is untouched and *.d.cts was not created.
+        expect(existsSync(join(workspaceRoot, 'libs/react-compiler-proj/lib/Counter.js'))).toBe(true);
+        expect(existsSync(join(workspaceRoot, 'libs/react-compiler-proj/lib-commonjs/Counter.cjs'))).toBe(true);
+        expect(readFileSync(sentinelDts, 'utf-8')).toBe('export declare const sentinel: true;\n');
+        expect(existsSync(sentinelDcts)).toBe(false);
+      } finally {
+        writeFileSync(swcrcPath, originalSwcrc, 'utf-8');
+        await rm(projDistDir, { recursive: true, force: true });
+      }
+    }, 60000);
+  });
+
+  describe(`#compileJs: false`, () => {
+    it('skips cleanOutput, JS compilation, and asset copy while emitting declarations without touching lib', async () => {
+      jest.spyOn(logger, 'log').mockImplementation(() => {
+        return;
+      });
+      jest.spyOn(logger, 'verbose').mockImplementation(() => {
+        return;
+      });
+
+      const libDir = join(workspaceRoot, 'libs/proj/lib');
+      const sentinelJs = join(libDir, 'sentinel.js');
+      require('node:fs').mkdirSync(libDir, { recursive: true });
+      writeFileSync(sentinelJs, 'export const sentinel = true;\n', 'utf-8');
+      rmMock.mockClear();
+
+      try {
+        const output = await executor({ ...options, compileJs: false }, context);
+        expect(output.success).toBe(true);
+        expect(rmMock).not.toHaveBeenCalled();
+        expect(readFileSync(sentinelJs, 'utf-8')).toBe('export const sentinel = true;\n');
+        expect(existsSync(join(workspaceRoot, 'libs/proj/dist/index.d.ts'))).toBe(true);
+      } finally {
+        await rm(sentinelJs, { force: true });
+      }
+    }, 60000);
+  });
+
+  describe('build-js executor wrapper', () => {
+    it('enforces JS-only build even when generateApi is omitted or overridden with compileJs: false', async () => {
+      jest.spyOn(logger, 'log').mockImplementation(() => {
+        return;
+      });
+      jest.spyOn(logger, 'verbose').mockImplementation(() => {
+        return;
+      });
+
+      const projDistDir = join(workspaceRoot, 'libs/react-compiler-proj/dist');
+      const sentinelDts = join(projDistDir, 'index.d.ts');
+      require('node:fs').mkdirSync(projDistDir, { recursive: true });
+      writeFileSync(sentinelDts, 'export declare const untouched: true;\n', 'utf-8');
+
+      const jsContext: ExecutorContext = {
+        root: workspaceRoot,
+        cwd: process.cwd(),
+        isVerbose: false,
+        projectName: 'react-compiler-proj',
+        projectsConfigurations: {
+          version: 2,
+          projects: {
+            'react-compiler-proj': {
+              root: 'libs/react-compiler-proj',
+              name: 'react-compiler-proj',
+            },
+          },
+        },
+        nxJsonConfiguration: {},
+        projectGraph: { nodes: {}, dependencies: {} },
+      };
+
+      const baseJsOptions: BuildExecutorSchema = {
+        sourceRoot: 'src',
+        outputPathRoot: 'libs/react-compiler-proj',
+        moduleOutput: [
+          { module: 'es6', outputPath: 'lib' },
+          { module: 'commonjs', outputPath: 'lib-commonjs' },
+        ],
+        assets: [],
+        clean: true,
+      };
+
+      try {
+        // Explicit `build-js` target omitting `generateApi` must default to JS-only.
+        const omittedRes = await buildJsExecutor(baseJsOptions, jsContext);
+        expect(omittedRes.success).toBe(true);
+        expect(existsSync(join(workspaceRoot, 'libs/react-compiler-proj/lib/Counter.js'))).toBe(true);
+        expect(readFileSync(sentinelDts, 'utf-8')).toBe('export declare const untouched: true;\n');
+
+        // Forwarded CLI flags from `build` (`--generateApi=true --compileJs=false`) must still run JS-only.
+        const forwardedRes = await buildJsExecutor(
+          { ...baseJsOptions, generateApi: true, compileJs: false },
+          jsContext,
+        );
+        expect(forwardedRes.success).toBe(true);
+        expect(existsSync(join(workspaceRoot, 'libs/react-compiler-proj/lib/Counter.js'))).toBe(true);
+        expect(readFileSync(sentinelDts, 'utf-8')).toBe('export declare const untouched: true;\n');
+      } finally {
+        await rm(projDistDir, { recursive: true, force: true });
+      }
     }, 60000);
   });
 });

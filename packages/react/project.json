@@ -5,6 +5,14 @@
   "sourceRoot": "packages/react/src",
   "tags": ["v8", "ships-bundle", "ships-umd"],
   "targets": {
+    "build-storybook": {
+      "dependsOn": [
+        {
+          "projects": ["storybook"],
+          "target": "build"
+        }
+      ]
+    },
     "test": {
       "dependsOn": ["^build"]
     },

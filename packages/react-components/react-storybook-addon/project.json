@@ -6,8 +6,41 @@
   "tags": ["vNext", "platform:any", "tools"],
   "implicitDependencies": [],
   "targets": {
+    "type-check": {
+      "dependsOn": [
+        "build",
+        "^build",
+        {
+          "projects": ["babel-preset-storybook-full-source"],
+          "target": "build"
+        }
+      ]
+    },
+    "build-js": {
+      "dependsOn": [
+        {
+          "projects": [
+            "react-aria",
+            "react-button",
+            "react-label",
+            "react-link",
+            "react-menu",
+            "react-provider",
+            "react-shared-contexts",
+            "react-spinner",
+            "react-switch",
+            "react-text",
+            "react-theme",
+            "react-toast",
+            "react-utilities"
+          ],
+          "target": "build-js"
+        }
+      ]
+    },
     "build": {
       "dependsOn": [
+        "build-js",
         {
           "projects": [
             "react-aria",
