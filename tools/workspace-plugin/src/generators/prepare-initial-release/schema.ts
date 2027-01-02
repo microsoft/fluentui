@@ -14,4 +14,8 @@ export interface ReleasePackageGeneratorSchema {
    * Phase of npm release life cycle for fluent v9 core package
    */
   phase: 'preview' | 'stable' | 'compat';
+  /**
+   * Skip running react-components:generate-api during the stable promotion post-task
+   */
+  skipGenerateApi?: boolean;
 }

@@ -149,9 +149,9 @@ describe('rit CLI e2e', () => {
       Object {
         "dependencies": Object {
           "@cypress/react": "9.0.1",
-          "@testing-library/dom": "^10.1.0",
-          "@testing-library/jest-dom": "^5.16.5",
-          "@testing-library/react": "^16.0.0",
+          "@testing-library/dom": "10.4.0",
+          "@testing-library/jest-dom": "5.16.5",
+          "@testing-library/react": "16.3.0",
           "@types/react": "18.3.20",
           "@types/react-dom": "18.3.6",
           "@types/react-test-renderer": "18.3.1",
@@ -161,7 +161,7 @@ describe('rit CLI e2e', () => {
           "react": "18.3.1",
           "react-dom": "18.3.1",
           "react-test-renderer": "18.3.1",
-          "tslib": "^2.8.0",
+          "tslib": "2.8.1",
           "typescript": "5.7.3",
         },
         "dependenciesMeta": Object {

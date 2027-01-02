@@ -18,6 +18,20 @@
     }
   },
   "targets": {
+    "generate-api": {
+      "options": {
+        "assets": [
+          {
+            "input": "{projectRoot}/src/unstable",
+            "output": "dist",
+            "glob": "*.d.ts__tmpl__",
+            "substitutions": {
+              "__tmpl__": ""
+            }
+          }
+        ]
+      }
+    },
     "build": {
       "options": {
         "assets": [
@@ -25,14 +39,6 @@
             "input": "{projectRoot}/src/unstable",
             "output": "unstable",
             "glob": "*.json__tmpl__",
-            "substitutions": {
-              "__tmpl__": ""
-            }
-          },
-          {
-            "input": "{projectRoot}/src/unstable",
-            "output": "dist",
-            "glob": "*.d.ts__tmpl__",
             "substitutions": {
               "__tmpl__": ""
             }

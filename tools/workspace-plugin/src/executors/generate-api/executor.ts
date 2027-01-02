@@ -14,6 +14,8 @@ import {
 import type { GenerateApiExecutorSchema } from './schema';
 import type { PackageJson, TsConfig } from '../../types';
 import { measureEnd, measureStart } from '../../utils';
+import { assetGlobsToFiles, copyAssets } from '../build/lib/assets';
+import { copyCjsTypes } from '../build/lib/cjs-extension';
 import { isCI, verboseLog } from './lib/shared';
 import { getExportSubpathConfigs } from './lib/utils';
 
@@ -71,6 +73,23 @@ async function runGenerateApi(options: NormalizedOptions, context: ExecutorConte
     if (!invoked) {
       return false;
     }
+  }
+
+  if (options.assets.length > 0) {
+    const assetFiles = assetGlobsToFiles(options.assets, context.root, options.project.root);
+    const copied = await copyAssets(assetFiles);
+    if (!copied) {
+      return false;
+    }
+  }
+
+  const packageJson: PackageJson = parseJson(readFileSync(options.packageJsonPath, 'utf-8'));
+  const cjsTypesCopied = await copyCjsTypes({
+    absoluteProjectRoot: options.projectAbsolutePath,
+    isEsmPackage: packageJson.type === 'module',
+  });
+  if (!cjsTypesCopied) {
+    return false;
   }
 
   return true;
@@ -142,8 +161,19 @@ function normalizeOptions(schema: GenerateApiExecutorSchema, context: ExecutorCo
     throw new Error(resolveConfig.error);
   }
 
+  const assets = (resolvedSchema.assets ?? []).map(asset => {
+    if (typeof asset === 'string') {
+      return asset.replace('{projectRoot}', project.root);
+    }
+    return {
+      ...asset,
+      input: asset.input.replace('{projectRoot}', project.root),
+    };
+  });
+
   return {
     ...resolvedSchema,
+    assets,
     exportSubpaths,
     local: resolveLocalFlag,
     config: resolveConfig.result!,
