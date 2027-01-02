@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/naming-convention -- Asserts GitHub Actions snake_case matrix/output keys */
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 
