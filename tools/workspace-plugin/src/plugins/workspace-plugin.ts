@@ -156,10 +156,23 @@ function createNodesInternal(
     taskBuilderConfig,
   );
 
+  const isV9StoriesProject =
+    taskBuilderConfig.tags.includes('vNext') && taskBuilderConfig.tags.includes('type:stories');
+
   return {
     projects: {
       [projectRoot]: {
         targets: { ...workspaceConfig.targets, ...ritConfig.targets },
+        ...(isV9StoriesProject
+          ? {
+              namedInputs: {
+                lintExtra: [
+                  '{workspaceRoot}/packages/react-components/react-components/package.json',
+                  '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
+                ],
+              },
+            }
+          : null),
         metadata: {
           ...workspaceConfig.metadata,
           ...ritConfig.metadata,

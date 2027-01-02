@@ -255,6 +255,13 @@ describe(`workspace-plugin`, () => {
         '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
       ]),
     );
+    expect(storiesResults[0][1].projects?.['stories-proj']?.namedInputs).toEqual({
+      lintExtra: [
+        '{workspaceRoot}/packages/react-components/react-components/package.json',
+        '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
+      ],
+    });
+    expect(libResults[0][1].projects?.['lib-proj']?.namedInputs).toBeUndefined();
     expect(getTargets(libResults, 'lib-proj')?.lint?.inputs).not.toContain(
       '{workspaceRoot}/packages/react-components/react-components/package.json',
     );
