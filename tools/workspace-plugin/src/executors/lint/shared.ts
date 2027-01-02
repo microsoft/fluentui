@@ -256,6 +256,11 @@ export function canBatchTask(workspaceRoot: string, projectRoot: string, options
   if (options.fix) {
     return false;
   }
+  // ESLint's --quiet modifies rule execution (skipping warning-level rules) and changes how
+  // --max-warnings behaves, so quiet tasks run standalone to preserve exact CLI semantics.
+  if (options.quiet) {
+    return false;
+  }
   if (getOutputFile(options)) {
     return false;
   }
