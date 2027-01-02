@@ -287,23 +287,10 @@ describe('Lint Batch Executor', () => {
     expect(evaluateTaskEslintResults(root, tasks[1], bucketed.get('a-extra:lint')!).success).toBe(true);
   });
 
-  it('omits --quiet in batched ESLint when any task enforces maxWarnings so warnings are still counted', async () => {
-    const fileA = join(root, 'packages/react-components/pkg-a/library/src/index.ts');
-    const fileB = join(root, 'packages/react-components/pkg-b/library/src/index.ts');
-
-    mockedSpawn.mockResolvedValueOnce({
-      exitCode: 0,
-      stdout: JSON.stringify([
-        { filePath: fileA, messages: [], errorCount: 0, warningCount: 0 },
-        {
-          filePath: fileB,
-          messages: [{ ruleId: 'prefer-const', severity: 1, message: 'Use const.', line: 1, column: 7 }],
-          errorCount: 0,
-          warningCount: 1,
-        },
-      ]),
-      stderr: '',
-    });
+  it('routes quiet tasks to standalone execution so ESLint native --quiet semantics are preserved', async () => {
+    mockedSpawn
+      .mockResolvedValueOnce({ exitCode: 0, stdout: '', stderr: '' })
+      .mockResolvedValueOnce({ exitCode: 0, stdout: '', stderr: '' });
 
     const taskGraph: TaskGraph = {
       roots: ['pkg-a:lint', 'pkg-b:lint'],
@@ -354,10 +341,11 @@ describe('Lint Batch Executor', () => {
       results[item.task] = item.result.success;
     }
 
-    expect(mockedSpawn).toHaveBeenCalledTimes(1);
-    expect(mockedSpawn.mock.calls[0][1]).not.toContain('--quiet');
+    expect(mockedSpawn).toHaveBeenCalledTimes(2);
+    expect(mockedSpawn.mock.calls[0][1]).toEqual(['--quiet', 'src']);
+    expect(mockedSpawn.mock.calls[1][1]).toEqual(['--quiet', '--max-warnings', '0', 'src']);
     expect(results['pkg-a:lint']).toBe(true);
-    expect(results['pkg-b:lint']).toBe(false);
+    expect(results['pkg-b:lint']).toBe(true);
   });
 
   it('falls back to isolated standalone execution when batched spawn rejects', async () => {
@@ -498,14 +486,22 @@ describe('Lint Batch Executor', () => {
 
     // Known executor and ESLint flags echoed into __unparsed__ by Nx still allow batching and are never duplicated.
     const batchableOpts = {
-      quiet: true,
       maxWarnings: 0,
       maxBatchSize: 3,
       batchConcurrency: 2,
-      __unparsed__: ['--quiet', '--max-warnings=0', '--maxBatchSize=3', '--batch-concurrency', '2'],
+      __unparsed__: ['--max-warnings=0', '--maxBatchSize=3', '--batch-concurrency', '2'],
     };
     expect(canBatchTask(root, projRoot, batchableOpts)).toBe(true);
-    expect(buildStandaloneEslintArgs(batchableOpts)).toEqual(['--quiet', '--max-warnings', '0', 'src']);
+    expect(buildStandaloneEslintArgs(batchableOpts)).toEqual(['--max-warnings', '0', 'src']);
+
+    // --quiet routes standalone without duplicating echoed flags from __unparsed__.
+    const quietOpts = {
+      quiet: true,
+      maxWarnings: 0,
+      __unparsed__: ['--quiet', '--max-warnings=0'],
+    };
+    expect(canBatchTask(root, projRoot, quietOpts)).toBe(false);
+    expect(buildStandaloneEslintArgs(quietOpts)).toEqual(['--quiet', '--max-warnings', '0', 'src']);
 
     // Unparsed-only ESLint flags (not echoed as parsed option keys) disable batching and are preserved.
     const unparsedOnlyMaxWarnings = { __unparsed__: ['--max-warnings', '0'] };
