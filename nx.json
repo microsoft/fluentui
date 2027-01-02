@@ -7,15 +7,44 @@
   "targetDefaults": {
     "bundle-size": {
       "dependsOn": ["build"],
+      "outputs": ["{projectRoot}/dist/bundle-size"],
       "cache": true
     },
     "bundle": {
       "cache": true,
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "outputs": ["{projectRoot}/dist", "{projectRoot}/lib", "{projectRoot}/lib-commonjs"]
     },
     "build": {
       "dependsOn": ["^build"],
-      "inputs": ["production", "^production", "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json"],
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json",
+        { "env": "FLUENT_PROD_BUILD" }
+      ],
+      "outputs": [
+        "{projectRoot}/dist",
+        "{projectRoot}/lib",
+        "{projectRoot}/lib-commonjs",
+        "{projectRoot}/lib-amd",
+        "{projectRoot}/etc",
+        "{projectRoot}/src/**/*.scss.ts"
+      ],
+      "cache": true,
+      "syncGenerators": [
+        "@fluentui/workspace-plugin:export-maps-sync",
+        "@fluentui/workspace-plugin:bundle-size-fixtures-sync"
+      ]
+    },
+    "@fluentui/workspace-plugin:build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "production",
+        "^production",
+        "{workspaceRoot}/tsconfig.base.json",
+        "{workspaceRoot}/scripts/api-extractor/api-extractor.*.json"
+      ],
       "cache": true,
       "syncGenerators": [
         "@fluentui/workspace-plugin:export-maps-sync",
@@ -25,7 +54,7 @@
     "build-storybook": {
       "dependsOn": [],
       "outputs": ["{projectRoot}/dist/storybook"],
-      "inputs": ["default", "{workspaceRoot}/.storybook/**", "{projectRoot}/.storybook/**"],
+      "inputs": ["default", "^production", "{workspaceRoot}/.storybook/**", "{projectRoot}/.storybook/**"],
       "cache": true
     },
     "generate-api": {
@@ -34,6 +63,9 @@
     },
     "type-check": {
       "dependsOn": ["build", "^build"],
+      "cache": true
+    },
+    "@fluentui/workspace-plugin:type-check": {
       "cache": true
     },
     "prepare": {
@@ -53,11 +85,13 @@
       "cache": true
     },
     "test-ssr": {
+      "dependsOn": ["^build"],
+      "inputs": ["default", "^production"],
       "cache": true
     },
     "test-vr": {
       "dependsOn": ["build-storybook"],
-      "cache": true
+      "cache": false
     },
     "test-perf": {
       "dependsOn": [],
@@ -70,17 +104,34 @@
           "projects": "scripts-cypress"
         }
       ],
-      "cache": true,
-      "inputs": ["default", "{projectRoot}/cypress.config.ts", "!{projectRoot}/**/?(*.)+cy.[jt]s?(x)?"]
+      "cache": true
     },
     "lint": {
-      "executor": "nx:run-commands",
-      "dependsOn": ["build"],
+      "dependsOn": [
+        "^build",
+        {
+          "target": "build",
+          "projects": "eslint-plugin-react-components"
+        }
+      ],
       "cache": true,
-      "inputs": ["default", "{workspaceRoot/eslint.config.js}"],
-      "options": {
-        "command": "eslint src"
-      }
+      "inputs": [
+        "default",
+        "^production",
+        "^packageJson",
+        "lintExtra",
+        "{projectRoot}/eslint.config.{js,cjs,mjs}",
+        "{workspaceRoot}/eslint.config.{js,cjs,mjs}",
+        "{workspaceRoot}/packages/eslint-plugin/src/**/*.js",
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/tools/workspace-plugin/src/plugins/workspace-manifest-index.js",
+        {
+          "runtime": "node ./tools/workspace-plugin/src/plugins/workspace-manifest-index.js"
+        },
+        {
+          "externalDependencies": ["eslint", "eslint-plugin-import", "minimatch"]
+        }
+      ]
     },
     "format": {
       "executor": "nx:run-commands",
@@ -123,12 +174,14 @@
     "@nx/js:swc": {
       "cache": true,
       "dependsOn": ["^build"],
-      "inputs": ["production", "^production"]
+      "inputs": ["production", "^production", "{workspaceRoot}/tsconfig.base.json"]
     }
   },
   "namedInputs": {
     "default": ["{projectRoot}/**/*", "sharedGlobals", "{workspaceRoot}/.github/workflows/pr.yml"],
     "sharedGlobals": [],
+    "packageJson": ["{projectRoot}/package.json"],
+    "lintExtra": [],
     "production": [
       "default",
       "!{projectRoot}/**/?(*.)+(spec|test).[jt]s?(x)?(.snap)",
