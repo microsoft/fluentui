@@ -248,6 +248,7 @@ describe('TeachingPopover', () => {
               <button autoFocus>Tour help</button>
               <TeachingPopoverCarousel
                 value={value}
+                announcement={page => `Step ${['one', 'two', 'three'].indexOf(page) + 1} of 3: ${page}`}
                 onValueChange={(_, data) => {
                   if (data.value) {
                     setValue(data.value);
@@ -299,6 +300,16 @@ describe('TeachingPopover', () => {
       describe(inertTrapFocus ? 'modal' : 'non-modal', () => {
         beforeEach(() => mount(<Example inertTrapFocus={inertTrapFocus} />));
 
+        it('keeps step announcements inside the open surface', () => {
+          cy.contains('button', 'Next').focus().realPress('Enter');
+          cy.get('[aria-label="Feature tour"]')
+            .should(inertTrapFocus ? 'match' : 'not.match', ':modal')
+            .find('[role="status"]')
+            .should('have.text', 'Step 2 of 3: two');
+          cy.contains('button', 'Previous').focus().realPress('Enter');
+          cy.get('[aria-label="Feature tour"] [role="status"]').should('have.text', 'Step 1 of 3: one');
+        });
+
         it('restores trigger focus after Got it closes the tour and resets its value', () => {
           cy.contains('button', 'Tour help').should('have.focus');
           cy.contains('button', 'Next').focus().realPress('Enter');
@@ -331,6 +342,21 @@ describe('TeachingPopover', () => {
     ([false, true] as const).forEach(inertTrapFocus => {
       describe(`shadow root ${inertTrapFocus ? 'modal' : 'non-modal'}`, () => {
         beforeEach(() => mount(<ShadowRootExample inertTrapFocus={inertTrapFocus} />));
+
+        it('keeps step announcements inside the open surface', () => {
+          cy.get('[data-testid="shadow-host"]').shadow().contains('button', 'Next').focus().realPress('Enter');
+          cy.get('[data-testid="shadow-host"]')
+            .shadow()
+            .find('[aria-label="Feature tour"]')
+            .should(inertTrapFocus ? 'match' : 'not.match', ':modal')
+            .find('[role="status"]')
+            .should('have.text', 'Step 2 of 3: two');
+          cy.get('[data-testid="shadow-host"]').shadow().contains('button', 'Previous').focus().realPress('Enter');
+          cy.get('[data-testid="shadow-host"]')
+            .shadow()
+            .find('[aria-label="Feature tour"] [role="status"]')
+            .should('have.text', 'Step 1 of 3: one');
+        });
 
         it('restores trigger focus after Got it closes the tour', () => {
           cy.get('[data-testid="shadow-host"]').shadow().contains('button', 'Tour help').should('have.focus');

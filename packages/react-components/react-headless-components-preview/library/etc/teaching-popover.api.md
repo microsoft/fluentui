@@ -14,7 +14,7 @@ import type { JSXElement } from '@fluentui/react-utilities';
 import type { PopoverContextValue as PopoverContextValue_2 } from '@fluentui/react-popover';
 import type { PopoverTriggerChildProps } from '@fluentui/react-popover';
 import { PositioningShorthand } from '@fluentui/react-positioning';
-import type * as React_2 from 'react';
+import * as React_2 from 'react';
 import { renderTeachingPopoverBody_unstable as renderTeachingPopoverBody } from '@fluentui/react-teaching-popover';
 import { renderTeachingPopoverCarouselCard_unstable as renderTeachingPopoverCarouselCard } from '@fluentui/react-teaching-popover';
 import { renderTeachingPopoverCarouselNav_unstable as renderTeachingPopoverCarouselNav } from '@fluentui/react-teaching-popover';
@@ -23,6 +23,8 @@ import type { Slot } from '@fluentui/react-utilities';
 import { TeachingPopoverBodyProps } from '@fluentui/react-teaching-popover';
 import { TeachingPopoverBodySlots } from '@fluentui/react-teaching-popover';
 import { TeachingPopoverBodyState } from '@fluentui/react-teaching-popover';
+import type { TeachingPopoverCarouselBaseProps } from '@fluentui/react-teaching-popover';
+import type { TeachingPopoverCarouselBaseState } from '@fluentui/react-teaching-popover';
 import { TeachingPopoverCarouselCardProps } from '@fluentui/react-teaching-popover';
 import { TeachingPopoverCarouselCardSlots } from '@fluentui/react-teaching-popover';
 import { TeachingPopoverCarouselCardState } from '@fluentui/react-teaching-popover';
@@ -39,9 +41,7 @@ import { TeachingPopoverCarouselPageCountProps } from '@fluentui/react-teaching-
 import { TeachingPopoverCarouselPageCountRenderFunction } from '@fluentui/react-teaching-popover';
 import { TeachingPopoverCarouselPageCountSlots } from '@fluentui/react-teaching-popover';
 import { TeachingPopoverCarouselPageCountState } from '@fluentui/react-teaching-popover';
-import { TeachingPopoverCarouselBaseProps as TeachingPopoverCarouselProps } from '@fluentui/react-teaching-popover';
-import { TeachingPopoverCarouselSlots } from '@fluentui/react-teaching-popover';
-import { TeachingPopoverCarouselBaseState as TeachingPopoverCarouselState } from '@fluentui/react-teaching-popover';
+import type { TeachingPopoverCarouselSlots as TeachingPopoverCarouselSlots_2 } from '@fluentui/react-teaching-popover';
 import { TeachingPopoverFooterBaseProps as TeachingPopoverFooterProps } from '@fluentui/react-teaching-popover';
 import { TeachingPopoverFooterBaseState as TeachingPopoverFooterState } from '@fluentui/react-teaching-popover';
 import { TeachingPopoverHeaderBaseProps as TeachingPopoverHeaderProps } from '@fluentui/react-teaching-popover';
@@ -53,7 +53,6 @@ import { TeachingPopoverTitleBaseState as TeachingPopoverTitleState } from '@flu
 import type { TriggerProps } from '@fluentui/react-utilities';
 import { UsePositioningReturn } from '@fluentui/react-positioning';
 import { useTeachingPopoverBody_unstable as useTeachingPopoverBody } from '@fluentui/react-teaching-popover';
-import { useTeachingPopoverCarouselBase_unstable as useTeachingPopoverCarousel } from '@fluentui/react-teaching-popover';
 import { useTeachingPopoverCarouselCard_unstable as useTeachingPopoverCarouselCard } from '@fluentui/react-teaching-popover';
 import type { useTeachingPopoverCarouselContextValues_unstable } from '@fluentui/react-teaching-popover';
 import { useTeachingPopoverCarouselFooterButtonBase_unstable as useTeachingPopoverCarouselFooterButton } from '@fluentui/react-teaching-popover';
@@ -193,11 +192,16 @@ export { TeachingPopoverCarouselPageCountSlots }
 
 export { TeachingPopoverCarouselPageCountState }
 
-export { TeachingPopoverCarouselProps }
+// @public (undocumented)
+export type TeachingPopoverCarouselProps = TeachingPopoverCarouselBaseProps & Pick<ComponentProps<Partial<TeachingPopoverCarouselSlots>>, 'liveRegion'>;
 
-export { TeachingPopoverCarouselSlots }
+// @public (undocumented)
+export type TeachingPopoverCarouselSlots = TeachingPopoverCarouselSlots_2 & {
+    liveRegion: NonNullable<Slot<'span'>>;
+};
 
-export { TeachingPopoverCarouselState }
+// @public (undocumented)
+export type TeachingPopoverCarouselState = TeachingPopoverCarouselBaseState & ComponentState<TeachingPopoverCarouselSlots>;
 
 // @public (undocumented)
 export type TeachingPopoverContextValues = {
@@ -315,7 +319,8 @@ export const useTeachingPopover: (props: TeachingPopoverProps) => TeachingPopove
 
 export { useTeachingPopoverBody }
 
-export { useTeachingPopoverCarousel }
+// @public (undocumented)
+export const useTeachingPopoverCarousel: (props: TeachingPopoverCarouselProps, ref: React_2.Ref<HTMLDivElement>) => TeachingPopoverCarouselState;
 
 export { useTeachingPopoverCarouselCard }
 

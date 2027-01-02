@@ -19,6 +19,7 @@ import styles from './teaching-popover.module.css';
 import popoverStyles from '../Popover/popover.module.css';
 
 const PAGES = ['intro', 'features', 'wrap-up'] as const;
+const TITLES = ['Welcome', 'Better workflows', "You're ready"];
 
 const dismissButtonSlot = {
   className: styles.dismissButton,
@@ -31,7 +32,14 @@ export const WithCarousel = (): React.ReactNode => (
       <button className={popoverStyles.trigger}>Start tour</button>
     </TeachingPopoverTrigger>
     <TeachingPopoverSurface className={`${popoverStyles.surfaceWithArrow} ${styles.surface}`}>
-      <TeachingPopoverCarousel defaultValue={PAGES[0]} announcement={i => `Slide ${i + 1} of ${PAGES.length}`}>
+      <TeachingPopoverCarousel
+        defaultValue={PAGES[0]}
+        liveRegion={{ className: styles.liveRegion }}
+        announcement={value => {
+          const index = PAGES.findIndex(page => page === value);
+          return `Step ${index + 1} of ${PAGES.length}: ${TITLES[index]}`;
+        }}
+      >
         <div className={styles.carousel}>
           <TeachingPopoverCarouselCard value="intro">
             <TeachingPopoverHeader
@@ -93,3 +101,12 @@ export const WithCarousel = (): React.ReactNode => (
     </TeachingPopoverSurface>
   </TeachingPopover>
 );
+
+WithCarousel.parameters = {
+  docs: {
+    description: {
+      story:
+        'Use announcement to provide localized step text. The carousel renders its own polite liveRegion inside the surface, so no external AnnounceProvider is required, including in modal surfaces. Visually hide the liveRegion slot without display: none, visibility: hidden, or aria-hidden.',
+    },
+  },
+};

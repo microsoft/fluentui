@@ -21,7 +21,11 @@ export const WithCarouselFooterSlots = (): React.ReactNode => (
       <button className={popoverStyles.trigger}>Start tour</button>
     </TeachingPopoverTrigger>
     <TeachingPopoverSurface className={`${popoverStyles.surfaceWithArrow} ${styles.surface}`}>
-      <TeachingPopoverCarousel defaultValue={PAGES[0]} announcement={i => `Slide ${i + 1} of ${PAGES.length}`}>
+      <TeachingPopoverCarousel
+        defaultValue={PAGES[0]}
+        liveRegion={{ className: styles.liveRegion }}
+        announcement={value => `Step ${PAGES.findIndex(page => page === value) + 1} of ${PAGES.length}`}
+      >
         <div className={styles.carousel}>
           <TeachingPopoverCarouselCard value="intro">
             <TeachingPopoverBody className={styles.body}>

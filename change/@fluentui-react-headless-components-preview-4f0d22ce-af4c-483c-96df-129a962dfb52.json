@@ -1,0 +1,6 @@
+{
+  "type": "patch",
+  "comment": "fix: announce TeachingPopoverCarousel steps inside its surface without an external provider",
+  "packageName": "@fluentui/react-headless-components-preview",
+  "email": "viktorgenaev@microsoft.com"
+}
