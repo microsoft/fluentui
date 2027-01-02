@@ -1,5 +1,6 @@
 import { expect, test } from '../../test/playwright/index.js';
 import { tagName as DropdownTagName } from '../dropdown/dropdown.options.js';
+import { tagName as SliderTagName } from '../slider/slider.options.js';
 import type { TextInput } from '../text-input/text-input.js';
 import { tagName as TextInputTagName } from '../text-input/text-input.options.js';
 import type { Field } from './field.js';
@@ -491,6 +492,62 @@ test.describe('Field', () => {
     });
 
     await expect(element.locator('input:right-of(label)')).toHaveCount(1);
+  });
+
+  test('should label the slider’s internal range directly and delegate label clicks', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    await fastPage.setTemplate({
+      innerHTML: /* html */ `
+        <label slot="label">Volume</label>
+        <${SliderTagName} slot="input"></${SliderTagName}>
+      `,
+    });
+
+    const slider = element.locator(SliderTagName);
+    const control = element.getByRole('slider');
+    const label = element.locator('label');
+    await expect(slider).toHaveJSProperty('constructor.elementIdentity', 'slider');
+    await expect(slider).not.toHaveAttribute('aria-labelledby');
+    await expect(label).toHaveAttribute('for', (await slider.getAttribute('id')) ?? '');
+    await expect
+      .poll(() => control.evaluate(node => Reflect.get(node, 'ariaLabelledByElements')?.[0]?.textContent))
+      .toBe('Volume');
+
+    await label.click();
+    await expect(control).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(slider).toHaveJSProperty('value', '51');
+
+    await label.evaluate(node => {
+      const replacement = node.ownerDocument.createElement('label');
+      replacement.slot = 'label';
+      replacement.textContent = 'Output level';
+      node.replaceWith(replacement);
+    });
+    await expect
+      .poll(() => control.evaluate(node => Reflect.get(node, 'ariaLabelledByElements')?.[0]?.textContent))
+      .toBe('Output level');
+    await label.click();
+    await expect(control).toBeFocused();
+  });
+
+  test('should show field focus indication for the slider’s internal range', async ({ fastPage, page }) => {
+    const { element } = fastPage;
+    await fastPage.setTemplate(/* html */ `
+      <button id="before">Before</button>
+      <${tagName}>
+        <label slot="label">Volume</label>
+        <${SliderTagName} slot="input"></${SliderTagName}>
+      </${tagName}>
+    `);
+    const control = element.getByRole('slider');
+    await page.locator('#before').focus();
+    await page.keyboard.press('Tab');
+
+    await expect(control).toBeFocused();
+    await expect(element).toHaveCustomState('focus-visible');
+    await page.keyboard.press('Tab');
+    await expect(element).not.toHaveCustomState('focus-visible');
   });
 
   test('should connect label to dropdown’s combobox element', async ({ fastPage }) => {

@@ -1,4 +1,4 @@
-import { FASTElement, observable } from '@microsoft/fast-element';
+import { FASTElement, observable, Updates } from '@microsoft/fast-element';
 import { uniqueId } from '../utils/unique-id.js';
 import { toggleState } from '../utils/element-internals.js';
 import { type SlottableInput, ValidationFlags } from './field.options.js';
@@ -177,7 +177,10 @@ export class BaseField extends FASTElement {
    * @internal
    */
   public focusinHandler(e: FocusEvent): boolean | void {
-    if (this.matches(':focus-within:has(> :focus-visible)')) {
+    if (
+      this.matches(':focus-within:has(> :focus-visible)') ||
+      (this.input?.constructor.elementIdentity === 'slider' && this.input.control?.matches(':focus-visible'))
+    ) {
       toggleState(this.elementInternals, 'focus-visible', true);
     }
 
@@ -215,13 +218,27 @@ export class BaseField extends FASTElement {
    * @internal
    */
   private async setLabelProperties() {
+    const slottedInput = this.input;
     const input = await this.getLabelableInput();
 
-    if (!input) {
+    if (!input || this.input !== slottedInput) {
       return;
     }
 
     input.id ||= uniqueId('input');
+
+    if (this.input.constructor.elementIdentity === 'slider') {
+      this.input.id ||= uniqueId('input');
+      const labels = this.labelSlot.filter((label): label is HTMLLabelElement => label instanceof HTMLLabelElement);
+      for (const label of labels) {
+        label.htmlFor ||= this.input.id;
+        label.id ||= `${this.input.id}--label`;
+      }
+      // Element references can cross into the slider's shadow root; IDREFs cannot.
+      // @ts-expect-error Baseline 2025 (April): remove when lib.dom includes ariaLabelledByElements.
+      input.ariaLabelledByElements = labels;
+      return;
+    }
 
     this.labelSlot?.forEach(label => {
       if (label instanceof HTMLLabelElement) {
@@ -232,26 +249,38 @@ export class BaseField extends FASTElement {
     });
   }
 
-  private getLabelableInput(): Promise<HTMLElement | null> {
+  private async getLabelableInput(): Promise<HTMLElement | null> {
+    const input = this.input;
+    if (!input) {
+      return null;
+    }
+
+    if (input.localName.includes('-') && !input.matches(':defined')) {
+      // SSR can hydrate Field before the custom input exposes its element identity.
+      await this.ownerDocument.defaultView?.customElements.whenDefined(input.localName);
+    }
+
     return new Promise(resolve => {
-      if (!this.input) {
-        return resolve(null);
+      const identity = input.constructor.elementIdentity;
+      if (identity !== 'dropdown' && identity !== 'slider') {
+        return resolve(input);
       }
 
-      if (this.input.constructor.elementIdentity !== 'dropdown') {
-        return resolve(this.input);
+      if (input.control) {
+        return resolve(input.control);
       }
 
-      if (this.input.control) {
-        return resolve(this.input.control);
+      if (identity === 'slider') {
+        Updates.enqueue(() => resolve(input.control ?? null));
+        return;
       }
 
       new MutationObserver((_, observer) => {
-        if (this.input.control) {
-          resolve(this.input.control);
+        if (input.control) {
+          resolve(input.control);
           observer.disconnect();
         }
-      }).observe(this.input, {
+      }).observe(input, {
         childList: true,
       });
     });
