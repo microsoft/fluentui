@@ -1,0 +1,7 @@
+{
+  "type": "patch",
+  "comment": "perf: support host-realm conformance ts.Program and FileParser cache bridge in CI Jest runs",
+  "packageName": "@fluentui/react-conformance",
+  "email": "robertpenner@microsoft.com",
+  "dependentChangeType": "patch"
+}

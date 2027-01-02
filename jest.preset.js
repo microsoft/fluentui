@@ -3,6 +3,7 @@
 const path = require('path');
 const { pathsToModuleNameMapper } = require('ts-jest');
 
+const { isCI, shouldUseConformanceCache } = require('./scripts/jest/src/shared');
 const tsConfig = require('./tsconfig.base.json');
 
 const tsPathAliases = pathsToModuleNameMapper(tsConfig.compilerOptions.paths, {
@@ -36,7 +37,9 @@ const baseConfig = {
   testMatch: ['**/+(*.)+(spec|test).+(ts|js)?(x)'],
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
   testPathIgnorePatterns: ['/node_modules/', '/lib/', '/lib-commonjs/', '/dist/'],
-  testEnvironment: 'jsdom',
+  testEnvironment: shouldUseConformanceCache()
+    ? path.join(__dirname, 'scripts/jest/src/conformance-cache-env.js')
+    : 'jsdom',
   moduleNameMapper: { ...tsPathAliases, ...reactDepsPaths },
   cacheDirectory: '<rootDir>/node_modules/.cache/jest',
   clearMocks: true,
@@ -72,11 +75,3 @@ module.exports = {
    */
   snapshotFormat: { escapeString: true, printBasicPrototype: true },
 };
-
-function isCI() {
-  return (
-    (process.env.CI && process.env.CI !== 'false') ||
-    (process.env.TF_BUILD && process.env.TF_BUILD.toLowerCase() === 'true') ||
-    process.env.GITHUB_ACTIONS === 'true'
-  );
-}

@@ -1,0 +1,270 @@
+diff --git a/dist/csf/index.cjs b/dist/csf/index.cjs
+index fd229e1..2f72392 100644
+--- a/dist/csf/index.cjs
++++ b/dist/csf/index.cjs
+@@ -948,11 +948,13 @@ async function ar(e) {
+   if (!("document" in globalThis && "getAnimations" in globalThis.document && "querySelectorAll" in globalThis.document))
+     return;
+   let t = !1;
+-  await Promise.race([
+-    // After 50ms, retrieve any running animations and wait for them to finish
+-    // If new animations are created while waiting, we'll wait for them too
+-    new Promise((r) => {
+-      setTimeout(() => {
++  let __sbAnimInnerTimer, __sbAnimFallbackTimer;
++  try {
++    await Promise.race([
++      // After 50ms, retrieve any running animations and wait for them to finish
++      // If new animations are created while waiting, we'll wait for them too
++      new Promise((r) => {
++        __sbAnimInnerTimer = setTimeout(() => {
+         let o = [globalThis.document, ...pr(globalThis.document)], i = /* @__PURE__ */ n(async () => {
+           if (t || e?.aborted)
+             return;
+@@ -960,15 +962,19 @@ async function ar(e) {
+-          s.length > 0 && (await Promise.all(s.map((a) => a.finished)), await i());
++          s.length > 0 && (await Promise.allSettled(s.map((a) => a.finished)), await i());
+         }, "checkAnimationsFinished");
+-        i().then(r);
++        i().then(r, r);
+-      }, 100);
+-    }),
+-    // If animations don't finish within the timeout, continue without waiting
+-    new Promise(
+-      (r) => setTimeout(() => {
+-        t = !0, r(void 0);
+-      }, 5e3)
+-    )
+-  ]);
++        }, 100);
++      }),
++      // If animations don't finish within the timeout, continue without waiting
++      new Promise((r) => {
++        __sbAnimFallbackTimer = setTimeout(() => {
++          t = !0, r(void 0);
++        }, 5e3);
++      })
++    ]);
++  } finally {
++    clearTimeout(__sbAnimInnerTimer);
++    clearTimeout(__sbAnimFallbackTimer);
++  }
+ }
+ n(ar, "waitForAnimations");
+ function pr(e) {
+diff --git a/dist/csf/index.js b/dist/csf/index.js
+index 794920d..b4c6bc5 100644
+--- a/dist/csf/index.js
++++ b/dist/csf/index.js
+@@ -933,11 +933,13 @@ async function _t(e) {
+   if (!("document" in globalThis && "getAnimations" in globalThis.document && "querySelectorAll" in globalThis.document))
+     return;
+   let t = !1;
+-  await Promise.race([
+-    // After 50ms, retrieve any running animations and wait for them to finish
+-    // If new animations are created while waiting, we'll wait for them too
+-    new Promise((r) => {
+-      setTimeout(() => {
++  let __sbAnimInnerTimer, __sbAnimFallbackTimer;
++  try {
++    await Promise.race([
++      // After 50ms, retrieve any running animations and wait for them to finish
++      // If new animations are created while waiting, we'll wait for them too
++      new Promise((r) => {
++        __sbAnimInnerTimer = setTimeout(() => {
+         let o = [globalThis.document, ...Ht(globalThis.document)], i = /* @__PURE__ */ n(async () => {
+           if (t || e?.aborted)
+             return;
+@@ -945,15 +947,19 @@ async function _t(e) {
+-          s.length > 0 && (await Promise.all(s.map((a) => a.finished)), await i());
++          s.length > 0 && (await Promise.allSettled(s.map((a) => a.finished)), await i());
+         }, "checkAnimationsFinished");
+-        i().then(r);
++        i().then(r, r);
+-      }, 100);
+-    }),
+-    // If animations don't finish within the timeout, continue without waiting
+-    new Promise(
+-      (r) => setTimeout(() => {
+-        t = !0, r(void 0);
+-      }, 5e3)
+-    )
+-  ]);
++        }, 100);
++      }),
++      // If animations don't finish within the timeout, continue without waiting
++      new Promise((r) => {
++        __sbAnimFallbackTimer = setTimeout(() => {
++          t = !0, r(void 0);
++        }, 5e3);
++      })
++    ]);
++  } finally {
++    clearTimeout(__sbAnimInnerTimer);
++    clearTimeout(__sbAnimFallbackTimer);
++  }
+ }
+ n(_t, "waitForAnimations");
+ function Ht(e) {
+diff --git a/dist/preview-api/index.cjs b/dist/preview-api/index.cjs
+index f8e49c5..a17e730 100644
+--- a/dist/preview-api/index.cjs
++++ b/dist/preview-api/index.cjs
+@@ -3300,11 +3300,13 @@ async function he(r) {
+   if (!("document" in globalThis && "getAnimations" in globalThis.document && "querySelectorAll" in globalThis.document))
+     return;
+   let e = !1;
+-  await Promise.race([
+-    // After 50ms, retrieve any running animations and wait for them to finish
+-    // If new animations are created while waiting, we'll wait for them too
+-    new Promise((t) => {
+-      setTimeout(() => {
++  let __sbAnimInnerTimer, __sbAnimFallbackTimer;
++  try {
++    await Promise.race([
++      // After 50ms, retrieve any running animations and wait for them to finish
++      // If new animations are created while waiting, we'll wait for them too
++      new Promise((t) => {
++        __sbAnimInnerTimer = setTimeout(() => {
+         let o = [globalThis.document, ...$o(globalThis.document)], n = /* @__PURE__ */ s(async () => {
+           if (e || r?.aborted)
+             return;
+@@ -3312,15 +3314,19 @@ async function he(r) {
+-          i.length > 0 && (await Promise.all(i.map((a) => a.finished)), await n());
++          i.length > 0 && (await Promise.allSettled(i.map((a) => a.finished)), await n());
+         }, "checkAnimationsFinished");
+-        n().then(t);
++        n().then(t, t);
+-      }, 100);
+-    }),
+-    // If animations don't finish within the timeout, continue without waiting
+-    new Promise(
+-      (t) => setTimeout(() => {
+-        e = !0, t(void 0);
+-      }, 5e3)
+-    )
+-  ]);
++        }, 100);
++      }),
++      // If animations don't finish within the timeout, continue without waiting
++      new Promise((t) => {
++        __sbAnimFallbackTimer = setTimeout(() => {
++          e = !0, t(void 0);
++        }, 5e3);
++      })
++    ]);
++  } finally {
++    clearTimeout(__sbAnimInnerTimer);
++    clearTimeout(__sbAnimFallbackTimer);
++  }
+ }
+ s(he, "waitForAnimations");
+ function $o(r) {
+diff --git a/dist/preview-api/index.js b/dist/preview-api/index.js
+index 75f0cf6..c4cd7c9 100644
+--- a/dist/preview-api/index.js
++++ b/dist/preview-api/index.js
+@@ -3275,11 +3275,13 @@ async function be(r) {
+   if (!("document" in globalThis && "getAnimations" in globalThis.document && "querySelectorAll" in globalThis.document))
+     return;
+   let e = !1;
+-  await Promise.race([
+-    // After 50ms, retrieve any running animations and wait for them to finish
+-    // If new animations are created while waiting, we'll wait for them too
+-    new Promise((t) => {
+-      setTimeout(() => {
++  let __sbAnimInnerTimer, __sbAnimFallbackTimer;
++  try {
++    await Promise.race([
++      // After 50ms, retrieve any running animations and wait for them to finish
++      // If new animations are created while waiting, we'll wait for them too
++      new Promise((t) => {
++        __sbAnimInnerTimer = setTimeout(() => {
+         let o = [globalThis.document, ...xo(globalThis.document)], s = /* @__PURE__ */ n(async () => {
+           if (e || r?.aborted)
+             return;
+@@ -3287,15 +3289,19 @@ async function be(r) {
+-          i.length > 0 && (await Promise.all(i.map((a) => a.finished)), await s());
++          i.length > 0 && (await Promise.allSettled(i.map((a) => a.finished)), await s());
+         }, "checkAnimationsFinished");
+-        s().then(t);
++        s().then(t, t);
+-      }, 100);
+-    }),
+-    // If animations don't finish within the timeout, continue without waiting
+-    new Promise(
+-      (t) => setTimeout(() => {
+-        e = !0, t(void 0);
+-      }, 5e3)
+-    )
+-  ]);
++        }, 100);
++      }),
++      // If animations don't finish within the timeout, continue without waiting
++      new Promise((t) => {
++        __sbAnimFallbackTimer = setTimeout(() => {
++          e = !0, t(void 0);
++        }, 5e3);
++      })
++    ]);
++  } finally {
++    clearTimeout(__sbAnimInnerTimer);
++    clearTimeout(__sbAnimFallbackTimer);
++  }
+ }
+ n(be, "waitForAnimations");
+ function xo(r) {
+diff --git a/dist/preview/runtime.js b/dist/preview/runtime.js
+index a04bca7..9e63ca1 100644
+--- a/dist/preview/runtime.js
++++ b/dist/preview/runtime.js
+@@ -41274,11 +41274,13 @@ async function Jn(e) {
+   if (!("document" in globalThis && "getAnimations" in globalThis.document && "querySelectorAll" in globalThis.document))
+     return;
+   let t = !1;
+-  await Promise.race([
+-    // After 50ms, retrieve any running animations and wait for them to finish
+-    // If new animations are created while waiting, we'll wait for them too
+-    new Promise((r) => {
+-      setTimeout(() => {
++  let __sbAnimInnerTimer, __sbAnimFallbackTimer;
++  try {
++    await Promise.race([
++      // After 50ms, retrieve any running animations and wait for them to finish
++      // If new animations are created while waiting, we'll wait for them too
++      new Promise((r) => {
++        __sbAnimInnerTimer = setTimeout(() => {
+         let n = [globalThis.document, ...OU(globalThis.document)], i = /* @__PURE__ */ o(async () => {
+           if (t || e?.aborted)
+             return;
+@@ -41286,15 +41288,19 @@ async function Jn(e) {
+-          s.length > 0 && (await Promise.all(s.map((a) => a.finished)), await i());
++          s.length > 0 && (await Promise.allSettled(s.map((a) => a.finished)), await i());
+         }, "checkAnimationsFinished");
+-        i().then(r);
++        i().then(r, r);
+-      }, 100);
+-    }),
+-    // If animations don't finish within the timeout, continue without waiting
+-    new Promise(
+-      (r) => setTimeout(() => {
+-        t = !0, r(void 0);
+-      }, 5e3)
+-    )
+-  ]);
++        }, 100);
++      }),
++      // If animations don't finish within the timeout, continue without waiting
++      new Promise((r) => {
++        __sbAnimFallbackTimer = setTimeout(() => {
++          t = !0, r(void 0);
++        }, 5e3);
++      })
++    ]);
++  } finally {
++    clearTimeout(__sbAnimInnerTimer);
++    clearTimeout(__sbAnimFallbackTimer);
++  }
+ }
+ o(Jn, "waitForAnimations");
+ function OU(e) {

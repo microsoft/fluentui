@@ -1,12 +1,19 @@
 import * as ts from 'typescript';
 import { ComponentDoc, FileParser, withCompilerOptions } from 'react-docgen-typescript';
 
+import { getConformanceTsCacheBridge } from './conformanceCache';
+
 let parser: FileParser;
 
 /**
  * Run `react-docgen-typescript` on a component file to get info about its props.
  */
 export function getComponentDoc(componentPath: string, program: ts.Program): ComponentDoc[] {
+  const cacheBridge = getConformanceTsCacheBridge();
+  if (cacheBridge) {
+    return cacheBridge.getComponentDoc(componentPath, program);
+  }
+
   if (!parser) {
     parser = withCompilerOptions(program.getCompilerOptions(), {
       // Props need to be filtered since react-docgen shows all the props including inherited

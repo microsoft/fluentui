@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-shadow */
 
-import { basename, dirname, join, resolve } from 'node:path';
-import { existsSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import {
   type CreateNodesContextV2,
   type CreateNodesResult,
@@ -17,9 +17,10 @@ import { type RunCommandsOptions } from 'nx/src/executors/run-commands/run-comma
 import { type Config as JestConfig } from '@jest/types';
 
 import { type PackageJson } from '../types';
+import { assetGlobsToFiles } from '../executors/build/lib/assets';
 import { type BuildExecutorSchema } from '../executors/build/schema';
 
-import { assertProjectExists, projectConfigGlob } from './shared';
+import { assertProjectExists, projectConfigGlob, resolveRootTsconfigInput } from './shared';
 import { buildCleanTarget } from './clean-plugin';
 import { buildFormatTarget } from './format-plugin';
 import { buildTypeCheckTarget } from './type-check-plugin';
@@ -155,10 +156,23 @@ function createNodesInternal(
     taskBuilderConfig,
   );
 
+  const isV9StoriesProject =
+    taskBuilderConfig.tags.includes('vNext') && taskBuilderConfig.tags.includes('type:stories');
+
   return {
     projects: {
       [projectRoot]: {
         targets: { ...workspaceConfig.targets, ...ritConfig.targets },
+        ...(isV9StoriesProject
+          ? {
+              namedInputs: {
+                lintExtra: [
+                  '{workspaceRoot}/packages/react-components/react-components/package.json',
+                  '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
+                ],
+              },
+            }
+          : null),
         metadata: {
           ...workspaceConfig.metadata,
           ...ritConfig.metadata,
@@ -200,9 +214,9 @@ function buildWorkspaceProjectConfiguration(
 
   targets.clean = buildCleanTarget({}, context, config);
   targets.format = buildFormatTarget({}, context, config);
-  targets['type-check'] = buildTypeCheckTarget({}, context, config);
+  targets['type-check'] = buildTypeCheckTarget({}, context, config, projectRoot);
 
-  const lintTarget = buildLintTarget(projectRoot, options, context, config);
+  const lintTarget = buildLintTarget(projectRoot, config);
   if (lintTarget) {
     targets.lint = lintTarget;
   }
@@ -245,11 +259,29 @@ function buildWorkspaceProjectConfiguration(
 
     // library
 
-    targets['generate-api'] = buildGenerateApiTarget(projectRoot, config);
+    targets['generate-api'] = buildGenerateApiTarget(projectRoot, context, config);
 
     const { value: userExportSubpaths, enabled: userEnabledExportSubpaths } = resolveExportSubpathsOption(config);
+    const buildOptions = config.projectJSON.targets?.build?.options as Partial<BuildExecutorSchema> | undefined;
 
     const isReactProject = Boolean(config.packageJSON.peerDependencies?.react);
+
+    const baseOutputs = [
+      `{projectRoot}/lib`,
+      `{projectRoot}/lib-commonjs`,
+      config.tags.includes('ships-amd') ? `{projectRoot}/lib-amd` : null,
+      `{projectRoot}/dist`,
+      // only spread etc/ outputs from generate-api (dist/ is already covered by {projectRoot}/dist above)
+      ...targets['generate-api'].outputs!.filter(outputPath => !outputPath.startsWith('{projectRoot}/dist')),
+    ].filter(Boolean) as string[];
+
+    const assetOutputs = resolveAssetOutputGlobs(
+      buildOptions?.assets,
+      buildOptions?.outputPathRoot,
+      projectRoot,
+      context.workspaceRoot,
+      baseOutputs,
+    );
 
     targets.build = {
       cache: true,
@@ -279,14 +311,7 @@ function buildWorkspaceProjectConfiguration(
           externalDependencies: ['@swc/core', '@microsoft/api-extractor', 'typescript', 'babel-plugin-react-compiler'],
         },
       ],
-      outputs: [
-        `{projectRoot}/lib`,
-        `{projectRoot}/lib-commonjs`,
-        config.tags.includes('ships-amd') ? `{projectRoot}/lib-amd` : null,
-        `{projectRoot}/dist`,
-        // only spread etc/ outputs from generate-api (dist/ is already covered by {projectRoot}/dist above)
-        ...targets['generate-api'].outputs!.filter(outputPath => !outputPath.startsWith('{projectRoot}/dist')),
-      ].filter(Boolean) as string[],
+      outputs: [...baseOutputs, ...assetOutputs],
       metadata: {
         technologies: ['swc', 'typescript', 'api-extractor'],
         help: {
@@ -355,7 +380,7 @@ function buildReactCompilerAnalyzerTargets(
   const dependsOn = [{ target: 'build', projects: 'react-compiler-analyzer' }];
 
   targets['react-compiler-analyzer--lint'] = {
-    command: `${config.pmc.exec} react-compiler-analyzer lint ./src`,
+    command: `react-compiler-analyzer lint ./src`,
     options: { cwd: projectRoot },
     dependsOn,
     cache: true,
@@ -375,7 +400,7 @@ function buildReactCompilerAnalyzerTargets(
   };
 
   targets['react-compiler-analyzer--analyze'] = {
-    command: `${config.pmc.exec} react-compiler-analyzer analyze ./src`,
+    command: `react-compiler-analyzer analyze ./src`,
     options: { cwd: projectRoot },
     dependsOn,
     cache: true,
@@ -414,6 +439,56 @@ function buildReactCompilerAnalyzerTargets(
   return { targets, metadata };
 }
 
+function expandAssetPathTokens(value: string, projectRoot: string): string {
+  return value.replace(/\{projectRoot\}/g, projectRoot).replace(/\{workspaceRoot\}\/?/g, '');
+}
+
+function resolveAssetOutputGlobs(
+  assets: BuildExecutorSchema['assets'] | undefined,
+  outputPathRoot: string | undefined,
+  projectRoot: string,
+  workspaceRoot: string,
+  existingOutputs: string[],
+): string[] {
+  if (!assets?.length) {
+    return [];
+  }
+
+  const resolvedOutDir = expandAssetPathTokens(outputPathRoot ?? '{projectRoot}', projectRoot);
+  const expandedAssets = assets.map(asset => {
+    if (typeof asset === 'string') {
+      return expandAssetPathTokens(asset, projectRoot);
+    }
+
+    return {
+      ...asset,
+      input: expandAssetPathTokens(asset.input, projectRoot),
+      output: expandAssetPathTokens(asset.output, projectRoot),
+    };
+  });
+
+  const absoluteProjectRoot = join(workspaceRoot, projectRoot);
+  const seen = new Set(existingOutputs);
+  const resolved: string[] = [];
+
+  for (const file of assetGlobsToFiles(expandedAssets, workspaceRoot, resolvedOutDir)) {
+    const relativeToProject = relative(absoluteProjectRoot, file.output).replace(/\\/g, '/');
+    const outputPath =
+      relativeToProject && !relativeToProject.startsWith('..') && !isAbsolute(relativeToProject)
+        ? `{projectRoot}/${relativeToProject}`
+        : `{workspaceRoot}/${relative(workspaceRoot, file.output).replace(/\\/g, '/')}`;
+
+    const alreadyCovered =
+      seen.has(outputPath) || existingOutputs.some(existing => outputPath.startsWith(`${existing}/`));
+    if (!alreadyCovered) {
+      seen.add(outputPath);
+      resolved.push(outputPath);
+    }
+  }
+
+  return resolved;
+}
+
 function resolveExportSubpathsOption(config: TaskBuilderConfig): {
   value: boolean | { apiReport?: boolean };
   enabled: boolean;
@@ -423,17 +498,24 @@ function resolveExportSubpathsOption(config: TaskBuilderConfig): {
   return { value, enabled };
 }
 
-function buildGenerateApiTarget(projectRoot: string, config: TaskBuilderConfig): TargetConfiguration {
+function buildGenerateApiTarget(
+  projectRoot: string,
+  context: CreateNodesContextV2,
+  config: TaskBuilderConfig,
+): TargetConfiguration {
   const { enabled: hasExportSubpaths } = resolveExportSubpathsOption(config);
+  const rootTsconfigInput = resolveRootTsconfigInput(projectRoot, context.workspaceRoot);
 
   return {
     cache: true,
     executor: '@fluentui/workspace-plugin:generate-api',
     inputs: [
+      '^production',
       '{projectRoot}/config/api-extractor.json',
       '{projectRoot}/tsconfig.json',
       '{projectRoot}/tsconfig.lib.json',
-      '{projectRoot}/src/**/*.tsx?',
+      '{projectRoot}/src/**/*.{ts,tsx}',
+      rootTsconfigInput,
       // trigger affected or cache invalidation on generate-api target if scripts-api-extractor changed
       '{workspaceRoot}/scripts/api-extractor/api-extractor.*.json',
       { externalDependencies: ['@microsoft/api-extractor', 'typescript'] },
@@ -468,10 +550,17 @@ function buildTestTarget(
   }
 
   return {
-    command: `${config.pmc.exec} jest`,
+    command: `jest`,
     options: { cwd: projectRoot, passWithNoTests: true },
     cache: true,
-    inputs: ['default', '^production', '{workspaceRoot}/jest.preset.js', { externalDependencies: ['jest'] }],
+    inputs: [
+      'default',
+      '^production',
+      '{workspaceRoot}/jest.preset.js',
+      '{workspaceRoot}/scripts/jest/src/shared.js',
+      '{workspaceRoot}/scripts/jest/src/conformance-cache-env.js',
+      { externalDependencies: ['jest'] },
+    ],
     outputs: ['{projectRoot}/coverage'],
     metadata: {
       technologies: ['jest'],
@@ -505,9 +594,9 @@ function buildAttwTarget(projectRoot: string, config: TaskBuilderConfig): Target
     dependsOn: ['build'],
     options: {
       cwd: projectRoot,
-      command: `${config.pmc.exec} attw --pack --profile node16`,
+      command: `attw --pack --profile node16`,
     },
-    inputs: ['default', { externalDependencies: ['@arethetypeswrong/cli'] }],
+    inputs: ['default', '^production', { externalDependencies: ['@arethetypeswrong/cli'] }],
     metadata: {
       description: 'Validate package types & export map with @arethetypeswrong/cli',
       technologies: ['typescript'],
@@ -515,58 +604,79 @@ function buildAttwTarget(projectRoot: string, config: TaskBuilderConfig): Target
   };
 }
 
-function buildLintTarget(
-  projectRoot: string,
-  options: Required<WorkspacePluginOptions>,
-  context: CreateNodesContextV2,
-  config: TaskBuilderConfig,
-): TargetConfiguration | null {
-  const hasEslintConfig =
-    existsSync(join(projectRoot, 'eslint.config.js')) ||
-    existsSync(join(projectRoot, 'eslint.config.cjs')) ||
-    existsSync(join(projectRoot, 'eslint.config.mjs'));
+function buildLintTarget(projectRoot: string, config: TaskBuilderConfig): TargetConfiguration | null {
+  const eslintConfigFile = ['eslint.config.js', 'eslint.config.cjs', 'eslint.config.mjs']
+    .map(name => join(projectRoot, name))
+    .find(filePath => existsSync(filePath));
 
-  if (!hasEslintConfig) {
+  if (!eslintConfigFile) {
     return null;
   }
 
-  const rootManifest = join(context.workspaceRoot, 'package.json');
-  const { workspaces } = existsSync(rootManifest)
-    ? readJsonFile<{ workspaces?: string[] | { packages: string[] } }>(rootManifest)
-    : {};
-  const workspacePatterns = Array.isArray(workspaces) ? workspaces : workspaces?.packages ?? [];
-  const workspaceManifestInputs = workspacePatterns.map(pattern =>
-    pattern.startsWith('!')
-      ? `!{workspaceRoot}/${pattern.slice(1)}/package.json`
-      : `{workspaceRoot}/${pattern}/package.json`,
-  );
+  const normalizedRoot = projectRoot.replace(/\\/g, '/');
+  const isV9StoriesProject = config.tags.includes('vNext') && config.tags.includes('type:stories');
+  const isBatchableV9Package =
+    config.tags.includes('vNext') &&
+    normalizedRoot.startsWith('packages/react-components/') &&
+    existsSync(join(projectRoot, 'src')) &&
+    !readFileSync(eslintConfigFile, 'utf8').includes('packageDir');
+
+  const inputs = [
+    'default',
+    '^production',
+    '^packageJson',
+    '{projectRoot}/eslint.config.{js,cjs,mjs}',
+    '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
+    '{workspaceRoot}/packages/eslint-plugin/src/**/*.js',
+    '{workspaceRoot}/package.json',
+    ...(isV9StoriesProject
+      ? [
+          '{workspaceRoot}/packages/react-components/react-components/package.json',
+          '{workspaceRoot}/packages/react-components/react-components/src/unstable/index.ts',
+        ]
+      : []),
+    '{workspaceRoot}/tools/workspace-plugin/src/plugins/workspace-manifest-index.js',
+    { runtime: 'node ./tools/workspace-plugin/src/plugins/workspace-manifest-index.js' },
+    { externalDependencies: ['eslint', 'eslint-plugin-import', 'minimatch'] },
+  ];
+
+  const metadata = {
+    description: 'Runs ESLint on project',
+    technologies: ['eslint'],
+    help: {
+      command: `${config.pmc.exec} eslint --help`,
+      example: {
+        options: {
+          'max-warnings': 0,
+        },
+      },
+    },
+  };
+
+  const lintOutputs = ['{options.outputFile}', '{projectRoot}/{options.outputFile}'];
+
+  if (isBatchableV9Package) {
+    return {
+      executor: '@fluentui/workspace-plugin:lint',
+      cache: true,
+      options: { lintTargets: ['src'] },
+      inputs: [
+        ...inputs,
+        '{workspaceRoot}/tools/workspace-plugin/src/executors/lint/**',
+        '{workspaceRoot}/tools/workspace-plugin/executors.json',
+      ],
+      outputs: lintOutputs,
+      metadata,
+    };
+  }
 
   return {
     executor: 'nx:run-commands',
     cache: true,
-    options: { cwd: projectRoot, command: `${config.pmc.exec} eslint src` },
-    inputs: [
-      'default',
-      '{projectRoot}/eslint.{js,cjs,mjs}',
-      '{workspaceRoot}/eslint.config.{js,cjs,mjs}',
-      '{workspaceRoot}/packages/eslint-plugin/src/**/*.js',
-      '{workspaceRoot}/package.json',
-      ...workspaceManifestInputs,
-      { externalDependencies: ['eslint', 'eslint-plugin-import', 'minimatch'] },
-    ],
-    outputs: ['{options.outputFile}'],
-    metadata: {
-      description: 'Runs ESLint on project',
-      technologies: ['eslint'],
-      help: {
-        command: `${config.pmc.exec} eslint --help`,
-        example: {
-          options: {
-            'max-warnings': 0,
-          },
-        },
-      },
-    },
+    options: { cwd: projectRoot, command: `eslint src` },
+    inputs,
+    outputs: lintOutputs,
+    metadata,
   };
 }
 
@@ -607,13 +717,15 @@ function buildBundleSizeTarget(
 
   return {
     cache: true,
-    command: `${config.pmc.exec} monosize measure`,
+    command: `monosize measure`,
     options: { cwd: projectRoot },
     inputs: [
+      '^production',
       `{workspaceRoot}/monosize.config.mjs`,
       `{projectRoot}/monosize.config.mjs`,
+      `{projectRoot}/package.json`,
       `{projectRoot}/bundle-size`,
-      `{projectRoot}/src/**/*.tsx?`,
+      `{projectRoot}/src/**/*.{ts,tsx}`,
       { externalDependencies: ['monosize', 'monosize-bundler-webpack'] },
     ],
     outputs: ['{projectRoot}/dist/bundle-size'],
@@ -629,9 +741,9 @@ function buildBundleSizeTarget(
 
 function buildVerifyBundleIsolationTarget(
   projectRoot: string,
-  options: Required<WorkspacePluginOptions>,
-  context: CreateNodesContextV2,
-  config: TaskBuilderConfig,
+  _options: Required<WorkspacePluginOptions>,
+  _context: CreateNodesContextV2,
+  _config: TaskBuilderConfig,
 ): TargetConfiguration | null {
   if (!existsSync(join(projectRoot, 'bundle-isolation.config.json'))) {
     return null;
@@ -641,7 +753,7 @@ function buildVerifyBundleIsolationTarget(
     cache: true,
     // Must bundle built output - resolving to sources makes the verdict meaningless, and the tool errors on it.
     dependsOn: ['build', '^build'],
-    command: `${config.pmc.exec} verify-bundle-isolation`,
+    command: `verify-bundle-isolation`,
     options: { cwd: projectRoot },
     inputs: [
       'default',
@@ -674,17 +786,17 @@ function buildE2eTarget(
 
   if (hasCypress) {
     return {
-      command: `${config.pmc.exec} cypress run --component`,
+      command: `cypress run --component`,
       options: { cwd: projectRoot },
       configurations: {
         local: {
-          command: `${config.pmc.exec} cypress open --component`,
+          command: `cypress open --component`,
         },
       },
       inputs: [
         'default',
+        '^production',
         '{projectRoot}/cypress.config.ts',
-        '!{projectRoot}/**/?(*.)+cy.[jt]s?(x)?',
         { externalDependencies: ['cypress', '@cypress/react'] },
       ],
       metadata: {
@@ -704,19 +816,18 @@ function buildE2eTarget(
       env = { NODE_OPTIONS: '--no-experimental-strip-types' };
     }
     return {
-      command: `${config.pmc.exec} playwright test`,
+      command: `playwright test`,
       options: { cwd: projectRoot, env },
       configurations: {
         local: {
-          command: `${config.pmc.exec} playwright test --ui`,
+          command: `playwright test --ui`,
           options: { env },
         },
       },
       inputs: [
         'default',
+        '^production',
         '{projectRoot}/playwright.config.ts',
-        '!{projectRoot}/**/?(*.)+spec.[jt]s?(x)?',
-        '!{projectRoot}/**/?(*.)+spec-e2e.[jt]s?(x)?',
         { externalDependencies: ['@playwright/test'] },
       ],
       metadata: {
@@ -747,7 +858,9 @@ function buildTestSsrTarget(
 
   return {
     cache: true,
-    command: `${config.pmc.exec} test-ssr "./src/**/*.stories.tsx"`,
+    dependsOn: ['^build'],
+    inputs: ['default', '^production'],
+    command: `test-ssr "./src/**/*.stories.tsx"`,
     options: { cwd: projectRoot },
     metadata: {
       technologies: ['test-ssr'],
@@ -773,7 +886,7 @@ function buildStorybookTarget(
   }
 
   return {
-    command: `${config.pmc.exec} storybook dev`,
+    command: `storybook dev`,
     cache: true,
     inputs: [
       'production',
@@ -833,9 +946,10 @@ function buildReactIntegrationTesterProjectConfiguration(
     return {};
   }
 
-  // rit is provided by @fluentui/react-integration-tester which is a root devDependency,
-  // so `yarn run -T rit` resolves it correctly.
-  const ritBin = `${config.pmc.exec} rit`;
+  // rit is provided by @fluentui/react-integration-tester in root node_modules/.bin,
+  // which nx:run-commands adds to PATH via npm-run-path.
+  const ritBin = 'rit';
+  const ritHelpBin = `${config.pmc.exec} rit`;
 
   const targets: Record<string, TargetConfiguration> = {};
   const inputs = [
@@ -843,6 +957,8 @@ function buildReactIntegrationTesterProjectConfiguration(
     'production',
     '^production',
     '{workspaceRoot}/jest.preset.js',
+    '{workspaceRoot}/scripts/jest/src/shared.js',
+    '{workspaceRoot}/scripts/jest/src/conformance-cache-env.js',
     '{workspaceRoot}/tools/react-integration-tester/**',
   ];
 
@@ -892,7 +1008,7 @@ function buildReactIntegrationTesterProjectConfiguration(
           technologies: ['react-integration-tester'],
           description: `Run react integration tests against React ${reactVersion}`,
           help: {
-            command: `${ritBin} --help`,
+            command: `${ritHelpBin} --help`,
             example: {},
           },
         },
@@ -915,7 +1031,7 @@ function buildReactIntegrationTesterProjectConfiguration(
             technologies: ['react-integration-tester'],
             description: `Run react integration tests against React ${reactVersion}`,
             help: {
-              command: `${ritBin} --help`,
+              command: `${ritHelpBin} --help`,
               example: {},
             },
           },
@@ -947,7 +1063,7 @@ function buildReactIntegrationTesterProjectConfiguration(
             technologies: ['react-integration-tester'],
             description: `Run react integration tests against React ${reactVersion}`,
             help: {
-              command: `${ritBin} --help`,
+              command: `${ritHelpBin} --help`,
               example: {},
             },
           },
@@ -978,7 +1094,7 @@ function buildReactIntegrationTesterProjectConfiguration(
       technologies: ['react-integration-tester'],
       description: `Run react integration tests against React ${reactVersions.join(', ')}`,
       help: {
-        command: `${ritBin} --help`,
+        command: `${ritHelpBin} --help`,
         example: {},
       },
     },
